@@ -124,6 +124,29 @@ public sealed class ByteTextValueTests
 		Assert.Equal("ab|W:cd", string.Join("|", (string[])read.Value!));
 	}
 
+	/// <summary>
+	/// The same through more than one array: an array of an array of a built string, a text rule that comes through an array of
+	/// its own, and an array that calls itself. The refusal names the rules the author wrote at the top.
+	/// </summary>
+	[Theory]
+	[InlineData("Start : @string[] = '<' & Bare & ',' & R & '>'\nR : @string[] = W\nW : @string[] = Word", "<ab,cd>")]
+	[InlineData("Start : @string[] = '<' & T & ',' & Word & '>'\nT : @string[] = Bare", "<ab,cd>")]
+	[InlineData("Start : @string[] = '<' & Bare & ',' & W & '>'\nW : @string[] = Word & (',' & W)?", "<ab,cd,ef>")]
+	public void An_array_mixing_the_two_through_several_arrays_is_refused_over_bytes(string rules, string input)
+	{
+		var grammar = rules + "\nBare : @string = ['a'..'z']{2}\nWord : @string = c: ['a'..'z']{2} => @(\"W:\" + Text(c))\nparse Start";
+
+		var refused = Compiled(grammar + " stream bytes", Host, bytes: true);
+		var said    = Assert.Single(refused.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		Assert.Equal(GramCompiler.BufferedUnsupported, said.Id);
+		Assert.Contains("'Start' collects into one array a piece of the input, from 'Bare', and a built string, from 'Word'", said.Message, StringComparison.Ordinal);
+
+		var read = EmittedCode.Match(Build(grammar, Host), "Grammar", "TryParseStart", input);
+
+		Assert.True(read.IsSuccess);
+	}
+
 	/// <summary>The same in a specialization of a template: the message names the rules the author wrote, not one made for them.</summary>
 	[Fact]
 	public void An_array_of_a_template_mixing_the_two_is_refused_over_bytes_by_the_names_written()

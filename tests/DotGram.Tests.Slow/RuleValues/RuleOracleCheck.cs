@@ -85,8 +85,8 @@ static class RuleOracleCheck
 	/// <remarks>
 	/// A name inside a lookahead is told before anything else of the rule, so where the oracle finds one the head names it
 	/// (GRAM4006), whatever else is wrong. A refusal of the rule's own whose message says its cause apart (a piece with no
-	/// text, an array no call fills or one that could hold itself, a left-recursive value) is held to that cause too, where it
-	/// is the only diagnostic the head gave; the rest are one GRAM4008.
+	/// text, an array no call fills or one that could hold itself, a left-recursive value, a type nothing builds, a construction
+	/// some routes leave out) is held to that cause too, where it is the only diagnostic the head gave.
 	/// </remarks>
 	static bool Refuses(Outcome head, Expectation expected)
 	{
@@ -110,6 +110,8 @@ static class RuleOracleCheck
 			"E-SEQ"       => "and no call it reads gives one",
 			"E-AMBIGUOUS" => "it is one element, or its elements in place",
 			"E-LR"        => "is left-recursive and declares",
+			"E-VALUE"     => "and does not say how to build it",
+			"E-PARTIAL"   => "is built by '",
 			_             => null,
 		};
 	}

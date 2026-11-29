@@ -959,8 +959,9 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>
 	/// Every name inside a lookahead of every rule, told (GRAM4006) before the rules' values are decided: one error is said at
-	/// one place, and this is the one the author fixes first, as the published version tells it. <see cref="CheckCaptures"/>
-	/// tells the same of a rule as the passes left it, which says nothing twice.
+	/// one place, and where a rule has this fault and another at its declaration (GRAM4007, GRAM4008, GRAM4039) this is the one
+	/// told, whether or not the rule has a value of its own; the other follows once the name is out of the lookahead.
+	/// <see cref="CheckCaptures"/> tells the same of a rule as the passes left it, which says nothing twice.
 	/// </summary>
 	void CheckLookaheadCaptures()
 	{

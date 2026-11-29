@@ -671,6 +671,10 @@ static class RuleShapes
 				new Sequence(L("<"), C(Helper.Bare), L(","), C(Helper.Ws, Atom.Built), L(">"))),
 			Direct("text array, a text rule and a template array of a built one", "@string[]",
 				new Sequence(L("<"), C(Helper.Bare), L(","), C(Helper.Lw, Atom.Built), L(">"))),
+			Direct("text array, a text rule and an array of an array of a built one", "@string[]",
+				new Sequence(L("<"), C(Helper.Bare), L(","), C(Helper.Wa, Atom.Built), L(">"))),
+			Direct("text array, an array of a text rule and a built one", "@string[]",
+				new Sequence(L("<"), C(Helper.Ta, Atom.Built), L(","), C(Helper.Word, Atom.Built), L(">"))),
 
 			// A host or generated type: a name that the compiler uses.
 			Direct("box, a name that the compiler uses on the last literal", ":Bx", new Sequence(L("<"), C(Helper.Bx), new Named("items", L(">")))),

@@ -117,7 +117,7 @@ sealed partial class Grammar
 		ReadThrough,
 	}
 
-	static readonly HashSet<string> Composites = ["Mid", "C4", "Mids", "Ow", "Ows", "Mw", "Mws", "Mx", "P2", "P(Word)", "Ws", "L(Word)"];
+	static readonly HashSet<string> Composites = ["Mid", "C4", "Mids", "Ow", "Ows", "Mw", "Mws", "Mx", "P2", "P(Word)", "Ws", "L(Word)", "Wa", "Ta"];
 
 	readonly RuleShape _shape;
 	readonly List<Rule> _rules = [];

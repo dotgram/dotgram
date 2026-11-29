@@ -383,6 +383,24 @@ sealed class Helper
 		IsArray = true,
 	};
 
+	// An array of an array of a built string, and an array of a text rule: the elements of the inner array come in place,
+	// through two arrays, and a text rule comes through an array of its own.
+	public static readonly Helper Wa = new(
+		"Wa", "Wa : @string[] = Ws", Making.Arrow, RuleValues.Family.Text, "string", ["Ws"],
+		static s => s.Letters(), null)
+	{
+		IsArray = true,
+		Inline  = static _ => new Call(Ws, RuleValues.Atom.Built),
+	};
+
+	public static readonly Helper Ta = new(
+		"Ta", "Ta : @string[] = Bare", Making.Arrow, RuleValues.Family.Text, "string", ["Bare"],
+		static s => s.Letters(), null)
+	{
+		IsArray = true,
+		Inline  = static _ => new Call(Bare, RuleValues.Atom.Implicit),
+	};
+
 	// A type the generator makes from two integers.
 	public static readonly Helper Pair = new(
 		"Pair", "Pair = a: Num & '=' & b: Num", Making.Generated, RuleValues.Family.Generated, "Pair", ["Num"],
@@ -398,7 +416,7 @@ sealed class Helper
 
 	/// <summary>Every helper, by name.</summary>
 	public static readonly IReadOnlyDictionary<string, Helper> All =
-		new[] { Word, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Pair }.ToDictionary(static h => h.Name);
+		new[] { Word, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Wa, Ta, Pair }.ToDictionary(static h => h.Name);
 }
 
 /// <summary>
