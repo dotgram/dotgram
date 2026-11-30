@@ -472,8 +472,9 @@ abstract record Node
 		public bool? Stands { get; init; }
 
 		/// <summary>
-		/// Known to move wherever it is read, because it is read only where the same recognizer at the same position
-		/// did not stand: for the analyses, never emitted differently.
+		/// Taken only where it moves: read as it is, and refused where it succeeds without moving, so the analyses take
+		/// it at its word that it consumes. A reading of a prefix the guarded left-recursion rewrite keeps apart from
+		/// the readings that stand.
 		/// </summary>
 		public bool Moves { get; init; }
 
@@ -641,6 +642,27 @@ sealed class RecognitionGraph(
 	/// not take, each told why (GRAM5021): a cycle through one is not told again (<see cref="Reentry.Check"/>).
 	/// </summary>
 	public IReadOnlyCollection<RuleSymbol> StandingRefused { get; init; } = [];
+
+	/// <summary>
+	/// The rules the rewrite of a rule that comes back to itself past a prefix that may stand made from it, each with that
+	/// rule: generated names, which a message says as the rule the author wrote (<see cref="Written"/>).
+	/// </summary>
+	public IReadOnlyDictionary<RuleSymbol, RuleSymbol> SplitFrom { get; init; } = new Dictionary<RuleSymbol, RuleSymbol>();
+
+	/// <summary>
+	/// Why a rule that comes back to itself past a prefix that may stand, with something read after the call back, is
+	/// read as it is written: what GRAM5021 says of a cycle through it (<see cref="Reentry.Check"/>).
+	/// </summary>
+	public IReadOnlyDictionary<RuleSymbol, string> StandingKept { get; init; } = new Dictionary<RuleSymbol, string>();
+
+	/// <summary>The rules a split made a dispatch of, each with its body as it was before the split (<see cref="TriviaOverlap"/>).</summary>
+	public IReadOnlyDictionary<RuleSymbol, Node> SplitWritten { get; init; } = new Dictionary<RuleSymbol, Node>();
+
+	/// <summary>The rule a message names for <paramref name="rule"/>: the one the author wrote where a split made it.</summary>
+	public RuleSymbol Written(RuleSymbol rule)
+	{
+		return SplitFrom.TryGetValue(rule, out var from) ? from : rule;
+	}
 
 	/// <summary>
 	/// The body of a rule lifted out of another one's element, which keeps its captures in the slots

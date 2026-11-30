@@ -818,9 +818,9 @@ static class SharedRecursion
 			var names = new List<string>();
 
 			foreach (var rule in rules)
-				if (!names.Contains(graph.Counted(rule).Name))
+				if (!names.Contains(graph.Written(graph.Counted(rule)).Name))
 				{
-					names.Add(graph.Counted(rule).Name);
+					names.Add(graph.Written(graph.Counted(rule)).Name);
 
 					if (names.Count > most)
 						break;

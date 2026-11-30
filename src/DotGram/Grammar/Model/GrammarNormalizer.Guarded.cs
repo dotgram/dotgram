@@ -8,28 +8,33 @@ namespace DotGram.Grammar.Model;
 
 /// <summary>
 /// A rule that comes back to itself past a prefix that may succeed without moving — a recognizer of the host, and
-/// whatever stands with it — read as the left recursion it is without the prefix, wherever the prefix does not move
-/// at the rule's entry.
+/// whatever stands with it — read as the left recursion it is without the prefix, wherever the prefix can stand at the
+/// rule's entry.
 /// </summary>
 /// <remarks>
 /// <para>
 /// <c>Sum = Num | @Ws &amp; Sum &amp; '+' &amp; Num</c>. Where <c>Ws</c> moves, the call back is an ordinary call
 /// from a later position. Where it stands, it is the same rule at the same position — left recursion, which §4.3
 /// reads as a loop over the tails and which the recognizer only hid. A recognizer's answer depends only on the text
-/// and the position (§7.2), so whether the prefix stands is settled once at the entry, and the rule becomes a choice
-/// between two rules it is the name of:
+/// and the position (§7.2), so whether the prefix can stand is settled once at the entry, and the rule becomes a
+/// choice between two rules it is the name of:
 /// </para>
 /// <code>
 /// Sum       = stands(@Ws) &amp; Sum_Left | !stands(@Ws) &amp; Sum_Plain
-/// Sum_Left  = Num | Sum_Left &amp; '+' &amp; Num            (the twin: folded as §4.3 folds it)
-/// Sum_Plain = Num | @Ws &amp; Sum &amp; '+' &amp; Num        (the rule as written, @Ws known to move)
+/// Sum_Left  = Num | moves(@Ws) &amp; Sum &amp; '+' &amp; Num | Sum_Left &amp; '+' &amp; Num   (folded as §4.3 folds it)
+/// Sum_Plain = Num | moves(@Ws) &amp; Sum &amp; '+' &amp; Num                          (the rule as written)
 /// </code>
 /// <para>
 /// The prefix is everything read before the call back: recognizers, lookaheads, the seam of trivia §4.5 weaves after
-/// them, and rules that read nothing but those. It stands where its first reading ends where it began; that is asked
-/// once, at the entry, of a test that reads nothing (<see cref="StandsTest"/>). Where the recursive alternatives
-/// have different prefixes, each is asked once and the rule is split once for every set of them that may stand
-/// together.
+/// them, and rules that read nothing but those. It may be read in several ways (<c>@X &amp; '-'*</c> gives the dashes
+/// back one at a time, <c>(@A | @B)</c> tries both), and each reading either moves or stands (<see cref="Readings"/>).
+/// The readings that move are kept in every rule of the split, as written, in the order 0.3.0 tried them: the call
+/// back after them is a call from a later position. The readings that stand are the call back at the entry, which
+/// 0.3.0 read as the rule again, its base first and the steps left to what follows: the left recursion, read here as
+/// §4.3 reads it. Whether any reading stands is asked once, at the entry, of a test that reads nothing
+/// (<see cref="AnyStands"/>). So every reading 0.3.0 could end with is one the rule still has, and the rule ends
+/// where 0.3.0 went round for ever. Where the recursive alternatives have different prefixes, each is asked once and
+/// the rule is split once for every set of them that may stand together.
 /// </para>
 /// <para>
 /// A rule is taken only if its twin — the rule with the standing prefixes taken off — is a left recursion §4.3
@@ -69,6 +74,15 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>The rules a split made that are folded as left recursion: their loop is <see cref="StandingLoop"/>.</summary>
 	readonly HashSet<RuleSymbol> _standing = [];
+
+	/// <summary>Each rule a split made, and the rule it was made from: the name a message says of it.</summary>
+	readonly Dictionary<RuleSymbol, RuleSymbol> _splitFrom = [];
+
+	/// <summary>Each rule a split made a dispatch of, and its body as it was before: what the trivia check judges (TriviaOverlap).</summary>
+	readonly Dictionary<RuleSymbol, Node> _splitWritten = [];
+
+	/// <summary>Why each rule that comes back to itself past a prefix that may stand is read as written, where GRAM5021 says it of a cycle.</summary>
+	readonly Dictionary<RuleSymbol, string> _standingKept = [];
 
 	/// <summary>
 	/// The records read past a prefix that stands, folded in place (<see cref="Folded"/>): a fold the rule keeps, which no
@@ -188,8 +202,24 @@ sealed partial class GrammarNormalizer
 
 	void Guard(RuleSymbol rule, Node body, Dictionary<RuleSymbol, HashSet<RuleSymbol>> callers)
 	{
-		if (rule.Declaration is not { } declaration || declaration.Params.Count > 0 || body is Node.Choice { Selection: not null })
+		if (rule.Declaration is not { } declaration)
 			return;
+
+		// Said of the rule only where it is on a cycle through a recognizer that stands (Reentry): why it is read as
+		// written there.
+		if (declaration.Params.Count > 0)
+		{
+			Kept(rule, "it has parameters");
+
+			return;
+		}
+
+		if (body is Node.Choice { Selection: not null })
+		{
+			Kept(rule, "it is a 'switch'");
+
+			return;
+		}
 
 		var alternatives = Alternatives(body);
 		var recursive    = new List<Recursive>();
@@ -223,24 +253,42 @@ sealed partial class GrammarNormalizer
 		var reaching = Reaching(rule, callers);
 
 		if (_context is not null || _model.Context is not null)
+		{
+			Kept(rule, "the grammar declares a 'context', which a recognizer or a construction may read and write");
+
 			return;
+		}
 
 		foreach (var caller in reaching)
 			if (_bodies.TryGetValue(caller, out var read) &&
 				NodeWalk.Descendants(read).Any(static node => node is Node.Guard or Node.Condition or Node.Choice { Selection: not null }))
+			{
+				Kept(rule, ReferenceEquals(caller, rule)
+					? "it reads a 'when', a 'switch' or a condition, which may read more than the text and the position"
+					: $"'{Authored(caller).Name}', which calls into it, reads a 'when', a 'switch' or a condition, which may read more than the text and the position");
+
 				return;
+			}
 
 		// What the rule reads keeps its facts by node, and is not copied into several rules here.
 		foreach (var node in NodeWalk.Descendants(body))
 			if (node is Node.Bind or Node.Same or Node.Counted || node is Node.Repeat && _recoveries.ContainsKey(node))
+			{
+				Kept(rule, "it has a binding, a back-reference, a count or a 'recover', which keep facts the rule cannot be copied with");
+
 				return;
+			}
 
 		// A value as the twin has it: built by every alternative, or by none. Built by some and not the rest, the rule is
 		// refused as written (GRAM4008), and it is not rewritten here.
 		var builds = alternatives.All(static one => one is Node.Construct);
 
 		if (builds ? !_types.ContainsKey(rule) : NodeWalk.Descendants(body).Any(static node => node is Node.Construct))
+		{
+			Kept(rule, "some of its alternatives build a value and the rest do not");
+
 			return;
+		}
 
 		// Built by none, and captures: the record of what its bases captured, the type made from its captures (§4.1 case 3).
 		var record = !builds && !_types.ContainsKey(rule) && NodeWalk.Descendants(body).Any(static node => node is Node.Capture);
@@ -248,8 +296,19 @@ sealed partial class GrammarNormalizer
 		// Built by none, a left recursion is only that record, and its steps only extend what the bases matched (§4.3).
 		// A declared type then has nothing to build it from, and a capture in a step — the call back's own, or one after
 		// it — nowhere to go: the twin has no value. Read as written, as it always was, and told so by GRAM5021.
-		if (!builds && (_types.ContainsKey(rule) || recursive.Any(StepCaptures)))
+		if (!builds && _types.ContainsKey(rule))
+		{
+			Kept(rule, "it declares a type that no '=>' builds, and the rule without the recognizer has no value to give it (§4.3)");
+
 			return;
+		}
+
+		if (!builds && recursive.Any(StepCaptures))
+		{
+			Kept(rule, "built by no '=>', it captures after the recognizer, and the rule without it, a left recursion, keeps only what its bases capture (§4.3)");
+
+			return;
+		}
 
 		if (TwinRefusal(rule, alternatives, recursive) is { } refusal)
 		{
@@ -266,31 +325,59 @@ sealed partial class GrammarNormalizer
 			return;
 		}
 
+		var how   = new Unfolding();
 		var tests = new List<Node>();
 
 		foreach (var prefix in prefixes)
-			if (StandsTest(new Node.Sequence(prefix), []) is { } test)
-			{
+			if (AnyStands(prefix, how) is { } test)
 				tests.Add(test);
-			}
-			else
-			{
-				Refused(rule, declaration, prefixes, "whether what is read before the call back moves cannot be asked of it where the rule is entered");
 
-				return;
-			}
+		// The readings of each prefix that move, the alternative as written after each: kept in every rule of the split,
+		// as the alternatives 0.3.0 read before it came back to the rule where it stood.
+		var moving = new Dictionary<int, List<List<Node>>>();
 
-		Split(rule, alternatives, recursive, keys, tests, builds, record);
+		foreach (var one in recursive)
+			if (one.Key is not null)
+				moving[one.Index] = Readings(new Node.Sequence([.. one.Operands.Take(one.Head)]), [[.. one.Operands.Skip(one.Head)]], [], [], how);
+
+		// Where a prefix stands, a reading of it that moves is read only where it has more than one; and through a
+		// forwarder, that reading would capture the forwarder's value beside the twin's own in one rule.
+		var mixed = new HashSet<string>(keys.Where((_, at) => Mixed(new Node.Sequence(prefixes[at]), [])));
+
+		if (how.Refusal is null && recursive.Any(one => one.Through is not null && one.Key is not null && mixed.Contains(one.Key)))
+			how.Refusal = "the call back goes through a rule that forwards it, past a prefix that may be read both in a way that moves and in a way that stands";
+
+		if (how.Refusal is { } why)
+		{
+			Refused(rule, declaration, prefixes, why);
+
+			return;
+		}
+
+		Split(rule, alternatives, recursive, keys, tests, moving, mixed, builds, record);
 
 		Told(new GramDiagnostic(
 			Reentry.Reenters,
 			$"'{rule.Name}' comes back to itself past {shown}, which may succeed without moving (docs/syntax.md §7.2). " +
 			$"Where it does not move, '{rule.Name}' is read as the left recursion it is without {shown} (§4.3): as many " +
 			"steps as what follows accepts, given back one at a time from the end. Where it moves, the rule is read as " +
-			"it is written.",
+			"it is written, and so is every way of reading it that moves where another stands.",
 			declaration.At.Position,
 			declaration.At.Length,
 			GramSeverity.Info));
+	}
+
+	/// <summary>Why a rule that comes back to itself past a prefix that may stand is read as written: the first reason found.</summary>
+	void Kept(RuleSymbol rule, string why)
+	{
+		if (!_standingKept.ContainsKey(rule))
+			_standingKept[rule] = why;
+	}
+
+	/// <summary>The rule a message names: the one the author wrote where a split or a specialization made this one.</summary>
+	RuleSymbol Authored(RuleSymbol rule)
+	{
+		return Written(_splitFrom.TryGetValue(rule, out var from) ? from : _lifted.TryGetValue(rule, out var lift) ? lift.Origin : rule);
 	}
 
 	/// <summary>A rule the rewrite cannot take, told so (GRAM5021, Information: the build cannot know that a recognizer ever stands).</summary>
@@ -426,89 +513,242 @@ sealed partial class GrammarNormalizer
 		return prefix.Any(part => NodeWalk.Descendants(part).Any(node => node is Node.External || node is Node.Call(var called, _) && _hosted.Contains(called)));
 	}
 
+	/// <summary>The most ways a prefix is read in: each is an alternative of its own in the rules the split makes.</summary>
+	const int MostReadings = 32;
+
+	/// <summary>Why the readings of a prefix cannot be told apart, where they cannot (<see cref="Readings"/>).</summary>
+	sealed class Unfolding
+	{
+		public string? Refusal;
+	}
+
 	/// <summary>
-	/// A node that reads nothing and succeeds exactly where the first reading of <paramref name="node"/> ends where it
-	/// began, or null where that cannot be asked of it.
+	/// The readings of <paramref name="node"/>, in the order a parse tries them, each followed by every path of
+	/// <paramref name="moved"/> where it moved and by every path of <paramref name="stood"/> where it ended where it
+	/// began: a path is a sequence of operands, and the paths are the alternatives of a choice.
 	/// </summary>
 	/// <remarks>
-	/// A recognizer is asked from a copy of the position and compared with it (<see cref="Node.External.Stands"/>);
-	/// a lookahead is asked as it is; a repetition's first reading is empty where its body does not match; a choice's
-	/// is its first alternative's where that matches and the next one's where it does not; a sequence's, where each
-	/// part's is. That last is the first reading only where no part has to give back for the next to match, which a
-	/// prefix of recognizers, lookaheads and trivia does not need.
+	/// A recognizer has one reading, asked whether it moved (<see cref="Node.External.Moves"/>) or stood
+	/// (<see cref="Node.External.Stands"/>); a choice's are its alternatives'; a sequence's, each reading of its first
+	/// part followed, where that moved, by the rest as written, and where it stood, by the readings of the rest; a
+	/// repetition's, the readings of its first turn, a turn that stands ending it as the reader ends one, and then none;
+	/// an atomic group's, its first, asked whether it stands before it is read. A part that cannot stand is one reading
+	/// that moves. Nothing is given up or put in another order, so a path that moved is followed by what 0.3.0 read after
+	/// it, in the order 0.3.0 read it.
 	/// </remarks>
-	Node? StandsTest(Node node, HashSet<RuleSymbol> seen)
+	List<List<Node>> Readings(Node node, List<List<Node>> moved, List<List<Node>> stood, HashSet<RuleSymbol> seen, Unfolding how)
 	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => StandsTest(node, seen));
+			return DeepStack.Run(() => Readings(node, moved, stood, seen, how));
 
-		switch (node)
+		if (how.Refusal is not null)
+			return [];
+
+		List<List<Node>> found;
+
+		if (!MayStand(node))
+			found = Then([node], moved);
+		else
 		{
-			case Node.External external:
-				return external with { Stands = true };
-
-			case Node.Lookahead or Node.Behind or Node.Glue:
-				return CloneAndRewrite(node, NoTargets, [], "Standing");
-
-			case Node.Empty:
-				return node;
-
-			case Node.Atomic(var body):
-				return StandsTest(body, seen);
-
-			case Node.Sequence(var parts):
+			switch (node)
 			{
-				var tests = new List<Node>();
+				case Node.External external:
+					found = [.. Then([external with { Moves = true }], moved), .. Then([external with { Stands = true }], stood)];
 
-				foreach (var part in parts)
-					if (StandsTest(part, seen) is { } test)
-						tests.Add(test);
-					else
-						return null;
+					break;
 
-				return tests.Count == 1 ? tests[0] : new Node.Sequence(tests);
+				case Node.Empty or Node.Literal { Text.Length: 0 }:
+					found = [.. stood];
+
+					break;
+
+				case Node.Lookahead or Node.Behind or Node.Glue:
+					found = Then([node], stood);
+
+					break;
+
+				case Node.Sequence(var parts):
+					found = Sequence(parts, 0, moved, stood, seen, how);
+
+					break;
+
+				case Node.Choice { Selection: null } choice:
+					found = [];
+
+					foreach (var alternative in choice.Nodes)
+						found.AddRange(Readings(alternative, moved, stood, seen, how));
+
+					break;
+
+				// One reading, the first of the body: whether that stands is asked of a look at the body's readings. Where
+				// it moves, it is the first of the readings that move, which is how it is read there, so that nothing
+				// before the call back may match nothing as the analyses see it either.
+				case Node.Atomic(var body):
+				{
+					var test  = FirstStands(body, seen, how);
+					var moves = Readings(body, [[]], [], seen, how);
+
+					found = moves.Count == 0 ? [] : Then([NotStands(test), new Node.Atomic(Choice(moves))], moved);
+
+					found.AddRange(Then([test], stood));
+
+					break;
+				}
+
+				// The first turn's readings: one that moved goes on with the rest of the turns as written; one that stood
+				// ends the repetition, as the reader ends it (counted as the fewest where it is short of them); and with no
+				// turn asked for, no turn at all, last, as the greedy loop gives it.
+				case Node.Repeat(var body, var least, var most) repeat when !_recoveries.ContainsKey(repeat):
+				{
+					if (most == 0)
+					{
+						found = [.. stood];
+
+						break;
+					}
+
+					Node? rest = most == 1 ? null : new Node.Repeat(body, Math.Max(least - 1, 0), most - 1);
+
+					var turn = rest is null ? moved : Then([rest], moved);
+
+					found = least == 0
+						? [.. Readings(body, turn, [], seen, how), .. stood]
+						: Readings(body, turn, rest is null ? stood : Readings(rest, moved, stood, seen, how), seen, how);
+
+					break;
+				}
+
+				// The rules on the way to this one, not every rule asked: a rule read twice in a prefix — the seam of trivia
+				// woven after each of its parts, a wrapper written twice — is read in place each time.
+				case Node.Call(var called, { Count: 0 }) when !seen.Contains(called) && _bodies.TryGetValue(called, out var body):
+					seen.Add(called);
+
+					found = Readings(body, moved, stood, seen, how);
+
+					seen.Remove(called);
+
+					break;
+
+				default:
+					how.Refusal = "whether what is read before the call back moves cannot be told of it";
+
+					return [];
 			}
-
-			case Node.Choice(var alternatives):
-			{
-				var first = StandsTest(alternatives[0], seen);
-
-				if (first is null || alternatives.Count == 1 || IsNullable(alternatives[0]) && Pure(alternatives[0], null, []) && !Hosted([alternatives[0]]))
-					return first;
-
-				var rest = StandsTest(alternatives.Count == 2 ? alternatives[1] : new Node.Choice([.. alternatives.Skip(1)]), seen);
-
-				return rest is null
-					? null
-					: new Node.Choice([first, new Node.Sequence([new Node.Lookahead(false, CloneAndRewrite(alternatives[0], NoTargets, [], "Standing")), rest])]);
-			}
-
-			case Node.Repeat(var body, 0, _) when !MayStand(body):
-				return new Node.Lookahead(false, CloneAndRewrite(body, NoTargets, [], "Standing"));
-
-			// A body that may stand: a turn that stands ends the repetition where it began, so the first reading stands
-			// where the first turn does, and, where none has to be read, where the body does not match either.
-			case Node.Repeat(var body, var least, _) when StandsTest(body, seen) is { } turn:
-				return least > 0
-					? turn
-					: new Node.Choice([turn, new Node.Lookahead(false, CloneAndRewrite(body, NoTargets, [], "Standing"))]);
-
-			// The rules on the way to this one, not every rule asked: a rule read twice in a prefix — the seam of trivia
-			// woven after each of its parts, a wrapper written twice — is asked each time.
-			case Node.Call(var called, _) when !seen.Contains(called) && _bodies.TryGetValue(called, out var body):
-			{
-				seen.Add(called);
-
-				var test = StandsTest(body, seen);
-
-				seen.Remove(called);
-
-				return test;
-			}
-
-			default:
-				return null;
 		}
+
+		if (found.Count > MostReadings)
+		{
+			how.Refusal = $"what is read before the call back can be read in more than {MostReadings} ways, and each is an alternative of its own";
+
+			return [];
+		}
+
+		return found;
+	}
+
+	/// <summary>The readings of <paramref name="parts"/> from <paramref name="at"/> on (<see cref="Readings"/>).</summary>
+	List<List<Node>> Sequence(IReadOnlyList<Node> parts, int at, List<List<Node>> moved, List<List<Node>> stood, HashSet<RuleSymbol> seen, Unfolding how)
+	{
+		if (at == parts.Count)
+			return [.. stood];
+
+		return Readings(parts[at], Then([.. parts.Skip(at + 1)], moved), Sequence(parts, at + 1, moved, stood, seen, how), seen, how);
+	}
+
+	/// <summary>Each path of <paramref name="next"/>, <paramref name="read"/> before it.</summary>
+	static List<List<Node>> Then(IReadOnlyList<Node> read, List<List<Node>> next)
+	{
+		return [.. next.Select(path => (List<Node>)[.. read, .. path])];
+	}
+
+	/// <summary>
+	/// A node that reads nothing and succeeds where some reading of <paramref name="prefix"/> ends where it began, or
+	/// null where that cannot be told of it.
+	/// </summary>
+	Node? AnyStands(IReadOnlyList<Node> prefix, Unfolding how)
+	{
+		var paths = Readings(new Node.Sequence(prefix), [], [[]], [], how);
+
+		if (how.Refusal is not null)
+			return null;
+
+		// Never: a prefix every reading of which moves where it is read.
+		if (paths.Count == 0)
+			return new Node.Lookahead(false, new Node.Empty());
+
+		// Tests that read nothing, each with one answer: a choice of them is looked at, so that it answers once.
+		return paths.Count == 1 ? Path(paths[0]) : new Node.Lookahead(true, new Node.Choice([.. paths.Select(Path)]));
+	}
+
+	/// <summary>
+	/// A node that reads nothing and succeeds where the first reading of <paramref name="body"/> that matches ends where
+	/// it began: some reading that stands, with every reading before it that moves refused.
+	/// </summary>
+	Node FirstStands(Node body, HashSet<RuleSymbol> seen, Unfolding how)
+	{
+		var moves = new Node.Empty();
+		var stays = new Node.Empty();
+		var paths = Readings(body, [[moves]], [[stays]], seen, how);
+		var tests = new List<Node>();
+		var fails = new List<Node>();
+
+		foreach (var path in paths)
+		{
+			var read = path.Take(path.Count - 1).ToList();
+
+			if (ReferenceEquals(path[^1], stays))
+				tests.Add(Path([.. fails, .. read]));
+			else
+				fails.Add(new Node.Lookahead(false, Path(read)));
+		}
+
+		return tests.Count switch
+		{
+			0 => new Node.Lookahead(false, new Node.Empty()),
+			1 => new Node.Lookahead(true, tests[0]),
+			_ => new Node.Lookahead(true, new Node.Choice(tests)),
+		};
+	}
+
+	/// <summary>Paths as one node: the one there is, or the choice of them.</summary>
+	static Node Choice(List<List<Node>> paths)
+	{
+		return paths.Count == 1 ? Path(paths[0]) : new Node.Choice([.. paths.Select(Path)]);
+	}
+
+	/// <summary>
+	/// Whether a prefix may be read both in a way that moves and in a way that stands at one position: a choice or a
+	/// repetition that may stand, anywhere in it. A prefix of recognizers, lookaheads and atomic groups has one reading,
+	/// which moves or stands; where it stands, no reading of it moves.
+	/// </summary>
+	bool Mixed(Node node, HashSet<RuleSymbol> seen)
+	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => Mixed(node, seen));
+
+		if (!MayStand(node))
+			return false;
+
+		return node switch
+		{
+			Node.Sequence(var parts)                     => parts.Any(part => Mixed(part, seen)),
+			Node.Choice or Node.Repeat                   => true,
+			Node.Call(var called, _) when seen.Add(called) => _bodies.TryGetValue(called, out var body) && Mixed(body, seen),
+			_                                            => false,
+		};
+	}
+
+	/// <summary>A path as one node: nothing, its one operand, or the sequence of them.</summary>
+	static Node Path(IReadOnlyList<Node> path)
+	{
+		return path.Count switch
+		{
+			0 => new Node.Empty(),
+			1 => path[0],
+			_ => new Node.Sequence(path),
+		};
 	}
 
 	/// <summary>
@@ -615,7 +855,8 @@ sealed partial class GrammarNormalizer
 	/// The rule split: one rule for each set of prefixes that may stand together at the entry, each the rule with those
 	/// prefixes taken off, and the rule itself a dispatch on which of them stand.
 	/// </summary>
-	void Split(RuleSymbol rule, IReadOnlyList<Node> alternatives, IReadOnlyList<Recursive> recursive, IReadOnlyList<string> keys, IReadOnlyList<Node> tests, bool builds, bool record)
+	void Split(RuleSymbol rule, IReadOnlyList<Node> alternatives, IReadOnlyList<Recursive> recursive, IReadOnlyList<string> keys, IReadOnlyList<Node> tests,
+		Dictionary<int, List<List<Node>>> moving, HashSet<string> mixed, bool builds, bool record)
 	{
 		var sets     = 1 << keys.Count;
 		var parts    = new RuleSymbol[sets];
@@ -648,43 +889,40 @@ sealed partial class GrammarNormalizer
 					continue;
 				}
 
-				var stood = one.Key is null || (set & (1 << IndexOf(keys, one.Key))) != 0;
+				// The readings of the prefix that move, in every rule of the split: the alternative as written after each,
+				// the call back a call from a later position. Where the prefix also stands, 0.3.0 read these before it came
+				// back to the rule there, and they are the bases of the loop as much as the rule's own.
+				var stands = one.Key is null || (set & (1 << IndexOf(keys, one.Key))) != 0;
 
-				if (stood)
+				if (moving.TryGetValue(i, out var paths) && (!stands || mixed.Contains(one.Key!)))
+					foreach (var path in paths)
+						built.Add(Rebuilt(one, [.. path.Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]));
+
+				// Where it stands, a turn of the loop: the call back is this rule's own, at once.
+				if (!stands)
+					continue;
+
+				// One with nothing after the call reads only what the entry it came back to reads, and is left out.
+				if (one.Operands.Count == one.Head + 1)
+					continue;
+
+				// Through a forwarder: the alternative as §4.3 makes it direct, one for each rule it forwards, the call
+				// back to this rule's own.
+				if (one.Through is not null)
 				{
-					// A turn of the loop: the call back is this rule's own, at once. One with nothing after the call reads
-					// only what the entry it came back to reads, and is left out.
-					if (one.Operands.Count == one.Head + 1)
-						continue;
+					var twin = Rebuilt(one, [.. one.Operands.Skip(one.Head).Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]);
 
-					// Through a forwarder: the alternative as §4.3 makes it direct, one for each rule it forwards, the
-					// call back to this rule's own.
-					if (one.Through is not null)
-					{
-						var twin = Rebuilt(one, [.. one.Operands.Skip(one.Head).Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]);
+					foreach (var each in Distribute(rule, twin, forwards))
+						built.Add(Retargeted(each, rule, made));
 
-						foreach (var each in Distribute(rule, twin, forwards))
-							built.Add(Retargeted(each, rule, made));
-
-						continue;
-					}
-
-					var head = one.Operands[one.Head] is Node.Capture(var name, _)
-						? (Node)new Node.Capture(name, new Node.Call(made, []))
-						: new Node.Call(made, []);
-
-					built.Add(Rebuilt(one, [head, .. one.Operands.Skip(one.Head + 1).Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]));
+					continue;
 				}
-				else
-				{
-					// The prefix moves here: the alternative as written, its prefix read once, and known to move.
-					var prefix = one.Operands.Take(one.Head).Select(node => MovingPrefix(node, [])).ToList();
-					var read   = prefix.All(static node => node is Node.External or Node.Lookahead or Node.Empty)
-						? prefix
-						: [new Node.Atomic(prefix.Count == 1 ? prefix[0] : new Node.Sequence(prefix))];
 
-					built.Add(Rebuilt(one, [.. read, .. one.Operands.Skip(one.Head).Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]));
-				}
+				var head = one.Operands[one.Head] is Node.Capture(var name, _)
+					? (Node)new Node.Capture(name, new Node.Call(made, []))
+					: new Node.Call(made, []);
+
+				built.Add(Rebuilt(one, [head, .. one.Operands.Skip(one.Head + 1).Select(node => CloneAndRewrite(node, NoTargets, [], "Standing"))]));
 			}
 
 			if (record)
@@ -720,7 +958,8 @@ sealed partial class GrammarNormalizer
 				: new Node.Sequence([.. leads, new Node.Call(parts[set], [])]));
 		}
 
-		_bodies[rule] = new Node.Choice(dispatch);
+		_splitWritten[rule] = _bodies[rule];
+		_bodies[rule]       = new Node.Choice(dispatch);
 
 		static int IndexOf(IReadOnlyList<string> keys, string key)
 		{
@@ -789,37 +1028,6 @@ sealed partial class GrammarNormalizer
 		return test is Node.External { Stands: true } external
 			? external with { Stands = false }
 			: new Node.Lookahead(false, CloneAndRewrite(test, NoTargets, [], "Standing"));
-	}
-
-	/// <summary>
-	/// A part of a prefix read where the prefix does not stand: its recognizers known to move, so that no analysis finds
-	/// the call back on the left, and a rule that only wraps one read in place, so that its recognizers can be marked.
-	/// </summary>
-	Node MovingPrefix(Node node, HashSet<RuleSymbol> seen)
-	{
-		if (DeepStack.Low)
-			return DeepStack.Run(() => MovingPrefix(node, seen));
-
-		// The rules on the way to this one, as in StandsTest: a wrapper read twice is read in place each time.
-		if (node is Node.Call(var called, _) && Hosted([node]) && !seen.Contains(called) && _bodies.TryGetValue(called, out var body))
-		{
-			seen.Add(called);
-
-			var moving = MovingPrefix(body, seen);
-
-			seen.Remove(called);
-
-			return moving;
-		}
-
-		return node switch
-		{
-			Node.External external => external with { Moves = true },
-			Node.Sequence(var nodes) => new Node.Sequence([.. nodes.Select(one => MovingPrefix(one, seen))]),
-			Node.Choice choice       => choice.Rebuild([.. choice.Nodes.Select(one => MovingPrefix(one, seen))]),
-			Node.Atomic(var inner)   => new Node.Atomic(MovingPrefix(inner, seen)),
-			_                        => CloneAndRewrite(node, NoTargets, [], "Standing"),
-		};
 	}
 
 	/// <summary>What a prefix is read as, the way the grammar writes it: its parts but the trivia woven after them.</summary>
@@ -948,6 +1156,8 @@ sealed partial class GrammarNormalizer
 		var origin = _lifted.TryGetValue(rule, out var outer) ? outer.Origin : rule;
 
 		_lifted[made] = new Lift(rule, origin, Transparent: false);
+
+		_splitFrom[made] = rule;
 
 		return made;
 	}

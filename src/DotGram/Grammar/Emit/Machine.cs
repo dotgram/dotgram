@@ -1980,7 +1980,8 @@ sealed partial class Machine
 	/// Called through a method of the generated class (<see cref="CSharpEmitter.HostCall"/>), which
 	/// the parameters of this reader cannot hide. A recognizer asked whether it stands
 	/// (<see cref="Node.External.Stands"/>) is read from a copy of the position and compared with
-	/// it, and consumes nothing either way.
+	/// it, and consumes nothing either way; one taken only where it moves (<see cref="Node.External.Moves"/>)
+	/// is read where it is and refused where it stood.
 	/// </remarks>
 	string ExternalCall(Node.External external, string position, string? value = null, string? valueType = null)
 	{
@@ -1991,6 +1992,15 @@ sealed partial class Machine
 			var asked = ExternalCall(external with { Stands = null }, still, value, valueType);
 
 			return $"{(stands ? "" : "!")}({position} is var {still} && {asked} && {still} == {position})";
+		}
+
+		// Read where it is, and taken only where it moved: a success that stood is refused, at the position it stood at.
+		if (external.Moves)
+		{
+			var from  = $"from{_stills++}";
+			var asked = ExternalCall(external with { Moves = false }, position, value, valueType);
+
+			return $"({position} is var {from} && {asked} && {position} != {from})";
 		}
 
 		var view       = $"ParserInput<{(BufferedBytes ? "byte" : "char")}>";

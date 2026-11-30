@@ -1440,10 +1440,12 @@ woven after it (§4.5), a rule that only wraps it — does not move at the rule'
 read as the rule without the prefix, `Sum = Num | Sum & '+' & Num`: a base, and a loop over the
 steps that takes as many as what follows accepts and gives them back one at a time from the end.
 Where the prefix moves, the call back is a call from a later position, and the rule is read as
-it is written, but for one thing: the prefix is read once there and not given back, so a prefix
-that could match less (`@Ws & ' '*`) is not read again shorter. Where the prefix stands, it is
-asked once, where the rule is entered, and the loop enters the rule no more; where it moves, it
-is asked at the entry and then read. `GRAM5021` says that a rule is read so.
+it is written. A prefix may be read in more than one way — `@X & '-'*` gives its dashes back one
+at a time, `(@A | @B)` tries both — and some of them may move where another stands: the prefix
+stands at the entry where any of them does, and every one that moves is read as well, as it is
+written and in the order the prefix tries it, so nothing a prefix could read is lost. Whether the
+prefix stands is asked once, where the rule is entered, and the loop enters the rule no more; a
+recognizer asked there is read again where the prefix is. `GRAM5021` says that a rule is read so.
 
 ```dotgram
 T   : @int = s: Sum & ('+' & Num)* & eof => @(s)
@@ -1465,10 +1467,12 @@ back-reference, parameter or `recover` in the rule. Where the rule without the p
 it has no alternative to start from, an alternative is recursive on both sides, a step may read
 nothing, it states strengths (§4.3.1), or the call back goes through a rule that does more than
 forward it — or the rule cannot be split — it is read past more than three different prefixes,
-or whether its prefix moves cannot be asked where it is entered — `GRAM5021` says which. Where it has no
-value (`Nest = @Still & n: Nest & 'b' | 'x'+`, whose call back is captured, which a left
-recursion does not allow), or something on the way reads more than the text and the position, the
-rule is read as it is written, and `GRAM5021` says what that does (§7.2). Where nothing is read
+a prefix can be read in more than 32 ways, or the call back goes through a rule that forwards it
+past a prefix that can be read both in a way that moves and in one that stands — `GRAM5021` says
+which. Where it has no value (`Nest = @Still & n: Nest & 'b' | 'x'+`, whose call back is captured,
+which a left recursion does not allow), or something on the way reads more than the text and the
+position, the rule is read as it is written, and `GRAM5021` says what that does and which of these
+it is (§7.2). Where nothing is read
 after the call back, as in `Frames = @ReadFrame & Frames | eof`, the rule is the same left
 recursion, found while parsing: the entry that came back fails as an alternative that did not
 match does, and the rule's other alternatives are read, as the rewritten left recursion would
@@ -3934,8 +3938,9 @@ ordinary C# rules.
   takes all of `1+2+3` where nothing after it refuses that, and fewer where something does. The
   recognizer is asked once, where the rule is entered, and the loop enters the rule no more. Where
   it moves, the rule is read as it is written — the call back is then a call from a later
-  position — except that the recognizer, asked at the entry, is read again there, and what stands
-  with it is read once and not given back. `GRAM5021` says that a rule is read so, and why where the rule
+  position — except that the recognizer, asked at the entry, is read again there; where what stands
+  with it can be read in several ways, every way that moves is read as written beside the left
+  recursion (§4.3). `GRAM5021` says that a rule is read so, and why where the rule
   without the recognizer is no left recursion §4.3 folds. In 0.3.0 such a rule was read as it is
   written wherever the recognizer stood, which gave the base first and the steps to what
   follows: `Sum` was the fewest steps that let the rest be read, and where the parse had to give

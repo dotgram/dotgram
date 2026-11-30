@@ -421,6 +421,9 @@ sealed partial class GrammarNormalizer
 			Trivia     = normalizer._trivia,
 			Recoveries = normalizer._recoveries,
 			StandingRefused = normalizer._standingRefused,
+			SplitFrom  = normalizer._splitFrom,
+			SplitWritten = normalizer._splitWritten,
+			StandingKept = normalizer._standingKept,
 			Lifted     = normalizer._lifted
 				.Where(pair => normalizer._rules.Contains(pair.Key))
 				.ToDictionary(pair => pair.Key, pair => pair.Value),

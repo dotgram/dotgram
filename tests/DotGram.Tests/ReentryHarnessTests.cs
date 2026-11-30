@@ -137,6 +137,11 @@ public sealed class ReentryHarnessTests
 		// what the lookahead wanted only where such a bound leaves room for it.
 		"T = R & 'c'\nR = @Still | @Still & ?=R & 'x'",
 
+		// A prefix that gives back what the call back needs, and a choice whose first way moves where the second stands.
+		"T = A & 'c'\nA = '.' & 'a' | @Dot & '.'* & A & 'b'",
+		"T = A & 'c'\nA = '.' & 'a' | (@Dot | @Still) & A & 'b'",
+		"T = A & 'c'\nA = '.' & 'a' | @Half & '.'* & A & 'b'",
+
 		// Two recursive alternatives: the search is exponential in the input left, accepted or not.
 		"T = A & 'c'\nA = 'a' | @Still & A & 'b' | @Still & A & 'd'",
 
@@ -190,6 +195,14 @@ public sealed class ReentryHarnessTests
 		"A = ?!({R} & A & 'b' & 'b') & {B} | {R} & A & {S}",
 		"A = {B} | {R} & C & {S}\nC = ?='a' & A | ?!'a' & A",
 		"A = {B} | {R} & C\nC = ?!(A & 'c') & A & {S} | A & 'b' & 'b'",
+
+		// A prefix read in more than one way, some moving and some standing at one position: a run after the
+		// recognizer that gives back what a base needs, a choice whose first way moves and whose second stands, the
+		// other way round, and an optional.
+		"A = '.' & {B} | {R} & '.'* & A & {S}",
+		"A = {B} | (@Dot | {R}) & A & {S}",
+		"A = {B} | ({R} | @Dot) & A & {S}",
+		"A = '.' & {B} | {R} & '.'? & A & {S}",
 
 		// Nothing read after the call back.
 		"A = {B} & {S} | {R} & A",
