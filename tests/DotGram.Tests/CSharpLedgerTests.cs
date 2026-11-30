@@ -125,6 +125,23 @@ public class CSharpLedgerTests
 	}
 
 	/// <summary>
+	/// A rule that says its own refusal is entered by its call even where it reads one character: the
+	/// refusal is the rule's own words, which any target says, so the plan holds it (not read in place, a
+	/// place of its words) and the ledger holds no spelling of a test of it.
+	/// </summary>
+	[Fact]
+	public void A_rule_saying_its_own_refusal_is_the_plans_and_not_the_ledgers()
+	{
+		var result = GramCompiler.Compile("Digit on fail \"Expected a digit.\" = ['0'..'9']\nA = '(' & A & ')' | Digit+ & ';'\nparse A", Options());
+		var reader = Reader(result);
+
+		Assert.DoesNotContain(reader.ReadInPlace!, static rule => rule.Name == "Digit");
+		Assert.Contains(reader.Sites!.All(), static one => one.Owner.Name == "Digit");
+		Assert.Contains("Expected a digit.", Text(result), StringComparison.Ordinal);
+		Assert.DoesNotContain(reader.Ledger!.Tests, static one => one.Key is Node.Call { Rule.Name: "Digit" });
+	}
+
+	/// <summary>
 	/// A run of a rule meant in place whose body, written out, would pass the ceiling on what is written in
 	/// place: still one character to the plan, tested by the distinct tests it reaches, each once.
 	/// </summary>
