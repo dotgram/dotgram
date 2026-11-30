@@ -54,6 +54,13 @@ static class Program
 			? Stand.AnnounceWindow(LimitOf(args), string.Join(' ', args))
 			: null;
 
+		if (args.Length >= 1 && args[0] == "--m1")
+		{
+			M1.Run(args);
+
+			return;
+		}
+
 		// `--load-order` first, and first for a reason: it checks what the process has loaded, so
 		// every line of work above it is a chance for something to load the assembly it asks
 		// about. It prints whether that happened (see LoadOrder.cs) rather than trusting this
