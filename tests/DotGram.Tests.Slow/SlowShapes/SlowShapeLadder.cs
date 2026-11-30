@@ -52,7 +52,18 @@ static class SlowShapeLadder
 	/// <summary>The sizes a ladder takes from its first: six, each twice the one before, so that 2,048 gives 16, 32 and 64 thousand characters at its top.</summary>
 	const int Doublings = 6;
 
-	/// <summary>A reading this long, in milliseconds, ends the ladder: the next would take four times as long and a refusal that costs a minute is no row.</summary>
+	/// <summary>
+	/// A reading of more rule entries than this ends a ladder held by its count: the next would cost four times as much, and a refusal
+	/// that costs a minute is no row. It is a count and not a time, so a ladder reaches the same sizes on every machine: a slower runner
+	/// takes longer over them, but does not read fewer of them and fail for it.
+	/// </summary>
+	/// <remarks>
+	/// The largest third reading of a quadratic row, an 8,192-character Gram choice, is 43 million entries, so every row read from its
+	/// First reaches <see cref="LeastSizes"/>; the costliest last reading, 172 million entries of that row, takes about nine seconds here.
+	/// </remarks>
+	const long GiveUpEntries = 50_000_000;
+
+	/// <summary>A reading this long, in milliseconds, ends a ladder held by its time, whose cost the entries do not see.</summary>
 	const double GiveUpMilliseconds = 3000;
 
 	/// <summary>The fewest sizes a ladder must reach to have an exponent.</summary>
@@ -76,7 +87,7 @@ static class SlowShapeLadder
 			entries.Add(count);
 			times.Add(milliseconds);
 
-			if (milliseconds > GiveUpMilliseconds)
+			if (input.ByTime ? milliseconds > GiveUpMilliseconds : count > GiveUpEntries)
 				break;
 		}
 
@@ -137,7 +148,11 @@ static class SlowShapeLadder
 		for (var i = 0; i < ladder.Sizes.Length; i++)
 			write($"    {ladder.Sizes[i],7:N0}  {ladder.Entries[i],14:N0} rule entries  {ladder.Milliseconds[i],9:F1} ms");
 
-		Assert.True(ladder.Sizes.Length >= LeastSizes, $"{label}: only {ladder.Sizes.Length} sizes reached before a reading took over {GiveUpMilliseconds:N0} ms; give the input a lower First.");
+		Assert.True(
+			ladder.Sizes.Length >= LeastSizes,
+			input.ByTime
+				? $"{label}: only {ladder.Sizes.Length} sizes reached before a reading took over {GiveUpMilliseconds:N0} ms; give the input a lower First."
+				: $"{label}: only {ladder.Sizes.Length} sizes reached before a reading made over {GiveUpEntries:N0} rule entries; give the input a lower First.");
 
 		if (input.Linear)
 		{
