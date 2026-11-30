@@ -12,10 +12,20 @@ static class Reading
 {
 	static readonly ConcurrentDictionary<(string, IrLowering.Options?), IrProgram> _programs = new();
 
+	/// <remarks>
+	/// The grammar of a fixture of a kind of place (<see cref="Cases.Fixture.AsRecorded"/>) is always lowered to record as
+	/// the plan's readers do: where it refuses, and what it says, is right only so.
+	/// </remarks>
 	public static IrProgram Program(string grammar, IrLowering.Options? options = null)
 	{
+		if (Recorded.Contains(grammar) && options is not { AsRecorded: true })
+			options = (options ?? new IrLowering.Options()) with { AsRecorded = true };
+
 		return _programs.GetOrAdd((grammar, options), static key => IrLowering.Lower(Graphs.Of(key.Item1), key.Item2));
 	}
+
+	/// <summary>The grammars of the fixtures held as the plan's readers record.</summary>
+	static readonly HashSet<string> Recorded = [.. Cases.Fixtures.Values.Where(static one => one.AsRecorded).Select(static one => one.Grammar)];
 
 	/// <summary>What the evaluator makes of an input, and the host calls it made on the way.</summary>
 	public static (IrOutcome Outcome, List<string> Log, IrEvaluator Evaluator) Evaluated(

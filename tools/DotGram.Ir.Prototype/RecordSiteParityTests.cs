@@ -64,7 +64,7 @@ public sealed class RecordSiteParityTests
 
 	static readonly ConcurrentDictionary<(string, string, string), string> _strategies = new();
 
-	static (string[]? First, string[][]? Tied, bool Accepted) Theirs(Type parser, string entry, string input)
+	internal static (string[]? First, string[][]? Tied, bool Accepted) Theirs(Type parser, string entry, string input)
 	{
 		var method = parser.GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 		object? match = null;
@@ -122,7 +122,7 @@ public sealed class RecordSiteParityTests
 	/// Which machine the generated parser prints for the entry: the generator's plan of the graph,
 	/// the machine whose publications include the entry's method.
 	/// </summary>
-	static string Strategy(Cases.Fixture fixture)
+	internal static string Strategy(Cases.Fixture fixture)
 	{
 		var carrier = CarrierKind.Auto;
 

@@ -79,6 +79,10 @@ typedef struct KeptRefusal
 {
 	int32_t at, count;
 	int32_t refused[64];
+
+	/* The sets as said, a copy of its own. */
+	int32_t *said;
+	int32_t  saidCount, saidSize;
 } KeptRefusal;
 
 typedef struct Parser
@@ -97,6 +101,24 @@ typedef struct Parser
 	int32_t refusedAt;
 	int32_t refused[64];
 	int32_t refusedCount;
+
+	/* The furthest refusal as the generated C# parser keeps it (Refuse_DotGram and the rest), sets told
+	   apart by number as the C# parser tells its arrays apart by reference: the sets as said, the first
+	   (RT_NOTHING where it named nothing) and then each that tied with it in order, the mark of a cut
+	   list (RT_TRUNCATED) last where more than RT_TIE_CAP tied. */
+	int32_t *said;
+	int32_t  saidCount, saidSize;
+
+	/* The reading that records only how far it got, as a published C# parse reads a refused input first. */
+	bool silent;
+
+	/* Per set, by number, printed with the parser: a guard's, and one that holds a rule's own words.
+	   How many times each set is among the ties, and how many ties hold a rule's own words: what the
+	   C# parser's counted list answers without a search. */
+	const unsigned char *guarding, *spoken;
+	int32_t              sets;
+	int32_t             *tiedCount;
+	int32_t              tiedSize, worded;
 
 	/* The tape: a decision and the last value it can take, an entry. */
 	int32_t *ways;
@@ -182,6 +204,117 @@ RT_HOT void *rt_alloc(Parser *P, size_t size)
 	return at;
 }
 
+#define RT_UNRECORDED (-1)
+#define RT_NOTHING    (-2)
+#define RT_TRUNCATED  (-3)
+#define RT_TIE_CAP    16384
+
+static inline void rt_said_push(Parser *P, int32_t expected)
+{
+	if (P->saidCount == P->saidSize)
+	{
+		P->saidSize = P->saidSize == 0 ? 64 : P->saidSize * 2;
+		P->said     = realloc(P->said, sizeof(int32_t) * (size_t)P->saidSize);
+	}
+
+	P->said[P->saidCount++] = expected;
+}
+
+static inline int32_t rt_tied_count(Parser *P, int32_t expected)
+{
+	return expected < P->tiedSize ? P->tiedCount[expected] : 0;
+}
+
+/* The ties' list changed only through these, so that the counts stay its own. */
+static void rt_tied(Parser *P, int32_t expected)
+{
+	if (expected >= 0)
+	{
+		if (expected >= P->tiedSize)
+		{
+			int32_t size = P->tiedSize == 0 ? 16 : P->tiedSize * 2;
+
+			if (size <= expected)
+				size = expected + 1;
+
+			P->tiedCount = realloc(P->tiedCount, sizeof(int32_t) * (size_t)size);
+			memset(P->tiedCount + P->tiedSize, 0, sizeof(int32_t) * (size_t)(size - P->tiedSize));
+			P->tiedSize = size;
+		}
+
+		P->tiedCount[expected]++;
+
+		if (P->spoken[expected])
+			P->worded++;
+	}
+
+	rt_said_push(P, expected);
+}
+
+static void rt_untie(Parser *P, int32_t at)
+{
+	int32_t expected = P->said[at];
+
+	if (expected >= 0)
+	{
+		P->tiedCount[expected]--;
+
+		if (P->spoken[expected])
+			P->worded--;
+	}
+
+	memmove(P->said + at, P->said + at + 1, sizeof(int32_t) * (size_t)(P->saidCount - at - 1));
+	P->saidCount--;
+}
+
+static void rt_untie_from(Parser *P, int32_t from)
+{
+	while (P->saidCount > from)
+		rt_untie(P, P->saidCount - 1);
+}
+
+static void rt_untie_all(Parser *P)
+{
+	rt_untie_from(P, 1);
+	P->saidCount = 0;
+}
+
+/* A set that tied (Tie_DotGram): kept while fewer than the cap tied, then the mark of the cut once,
+   then nothing; a guard's only below the cap and once, and at the cap a guard gives its place up. */
+static __attribute__((noinline, unused)) void rt_tie(Parser *P, int32_t expected)
+{
+	int32_t ties = P->saidCount - 1;
+
+	if (P->guarding[expected])
+	{
+		if (ties < RT_TIE_CAP && P->said[0] != expected && rt_tied_count(P, expected) == 0)
+			rt_tied(P, expected);
+
+		return;
+	}
+
+	if (ties < RT_TIE_CAP)
+	{
+		rt_tied(P, expected);
+
+		return;
+	}
+
+	if (ties > RT_TIE_CAP)
+		return;
+
+	for (int32_t at = P->saidCount - 1; at >= 1; at--)
+		if (P->said[at] >= 0 && P->guarding[P->said[at]])
+		{
+			rt_untie(P, at);
+			rt_tied(P, expected);
+
+			return;
+		}
+
+	rt_tied(P, RT_TRUNCATED);
+}
+
 RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 {
 	while (P->arena != NULL)
@@ -207,6 +340,7 @@ RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 	P->unbuilt      = 0;
 	P->refusedAt    = -1;
 	P->refusedCount = 0;
+	rt_untie_all(P);
 	P->count        = 0;
 	P->cursor       = 0;
 	P->retries      = 0;
@@ -233,13 +367,35 @@ RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 	}
 }
 
+
+/* A refusal: furthest, it clears what was said short of it (one that names nothing too); where the
+   reading stands, a set ties unless it is the first or the last tie; a guard's set is said once. Only
+   how far, on the reading that records nothing else. The sets recorded, once each, for the head line. */
 RT_HOT void rt_refuse(Parser *P, int32_t at, int32_t expected)
 {
+	if (expected == RT_UNRECORDED)
+		return;
+
+	if (P->silent)
+	{
+		if (at > P->refusedAt)
+			P->refusedAt = at;
+
+		return;
+	}
+
 	if (at > P->refusedAt)
 	{
 		P->refusedAt    = at;
 		P->refusedCount = 0;
+		rt_untie_all(P);
+		rt_said_push(P, expected);
 	}
+	else if (expected >= 0 && at == P->refusedAt && P->said[0] != expected && !(P->saidCount > 1 && P->said[P->saidCount - 1] == expected))
+		rt_tie(P, expected);
+
+	if (at != P->refusedAt || expected < 0)
+		return;
 
 	for (int32_t i = 0; i < P->refusedCount; i++)
 		if (P->refused[i] == expected)
@@ -247,6 +403,63 @@ RT_HOT void rt_refuse(Parser *P, int32_t at, int32_t expected)
 
 	if (P->refusedCount < 64)
 		P->refused[P->refusedCount++] = expected;
+}
+
+/* What a choice wanted, said over what the call that begins its widest group said at the same place
+   (Refuse_DotGram_Over): what the call said there goes for it - all of it where nothing was recorded
+   there before the call (stood below 0), otherwise the ties after the first that many - unless what is
+   there holds a rule's own words; and the set the call said is dropped for it. */
+static __attribute__((noinline, unused)) void rt_refuseOver(Parser *P, int32_t at, int32_t expected, int32_t covered, int32_t stood)
+{
+	if (!P->silent && at == P->refusedAt && !(P->saidCount > 0 && P->said[0] >= 0 && P->spoken[P->said[0]]) && P->worded == 0)
+	{
+		if (stood < 0)
+		{
+			rt_untie_all(P);
+			rt_said_push(P, expected);
+			P->refusedCount = 1;
+			P->refused[0]   = expected;
+
+			return;
+		}
+
+		rt_untie_from(P, 1 + stood);
+	}
+
+	if (!P->silent && at == P->refusedAt)
+	{
+		if (P->saidCount > 0 && P->said[0] == covered)
+			P->said[0] = expected;
+
+		if (rt_tied_count(P, covered) > 0)
+			for (int32_t i = 1; i < P->saidCount; i++)
+				if (P->said[i] == covered)
+				{
+					rt_untie(P, i);
+					break;
+				}
+
+		P->refusedCount = 0;
+
+		for (int32_t i = 0; i < P->saidCount; i++)
+		{
+			int32_t one = P->said[i], held = 0;
+
+			for (int32_t j = 0; j < P->refusedCount; j++)
+				held |= P->refused[j] == one;
+
+			if (one >= 0 && !held && P->refusedCount < 64)
+				P->refused[P->refusedCount++] = one;
+		}
+	}
+
+	rt_refuse(P, at, expected);
+}
+
+/* How many sets tied after the first where the reading stands, before a call: -1 where nothing is recorded there yet. */
+static inline int32_t rt_stoodAt(Parser *P, int32_t p)
+{
+	return P->refusedAt < p ? -1 : P->saidCount - 1;
 }
 
 RT_HOT int32_t rt_enter(Parser *P, int32_t last)
@@ -579,6 +792,15 @@ RT_HOT void rt_replayed(Parser *P)
 	P->refusedAt    = kept->at;
 	P->refusedCount = kept->count;
 	memcpy(P->refused, kept->refused, sizeof(int32_t) * (size_t)kept->count);
+
+	/* The said list put back from the copy, counted again. */
+	rt_untie_all(P);
+
+	if (kept->saidCount > 0)
+		rt_said_push(P, kept->said[0]);
+
+	for (int32_t i = 1; i < kept->saidCount; i++)
+		rt_tied(P, kept->said[i]);
 }
 
 /* An attempt stood after the loop stopped building: it is read once more, built, from the loop's
@@ -591,6 +813,13 @@ RT_HOT int32_t rt_stood(Parser *P, int32_t u, int32_t segment)
 		{
 			P->refusalsSize = P->refusalsSize == 0 ? 8 : P->refusalsSize * 2;
 			P->refusals     = realloc(P->refusals, sizeof(KeptRefusal) * (size_t)P->refusalsSize);
+
+			for (int32_t i = P->refusalsCount; i < P->refusalsSize; i++)
+			{
+				P->refusals[i].said      = NULL;
+				P->refusals[i].saidSize  = 0;
+				P->refusals[i].saidCount = 0;
+			}
 		}
 
 		KeptRefusal *kept = &P->refusals[P->refusalsCount++];
@@ -598,6 +827,15 @@ RT_HOT int32_t rt_stood(Parser *P, int32_t u, int32_t segment)
 		kept->at    = P->refusedAt;
 		kept->count = P->refusedCount;
 		memcpy(kept->refused, P->refused, sizeof(int32_t) * (size_t)P->refusedCount);
+
+		if (kept->saidSize < P->saidCount)
+		{
+			kept->saidSize = P->saidCount;
+			kept->said     = realloc(kept->said, sizeof(int32_t) * (size_t)kept->saidSize);
+		}
+
+		kept->saidCount = P->saidCount;
+		memcpy(kept->said, P->said, sizeof(int32_t) * (size_t)P->saidCount);
 		P->unbuilt = 0;
 		P->cursor  = segment;
 
@@ -805,6 +1043,7 @@ static __attribute__((noinline, cold, unused)) void rt_restarted(Parser *P)
 	P->unbuilt        = 0;
 	P->refusedAt      = -1;
 	P->refusedCount   = 0;
+	rt_untie_all(P);
 	P->count          = 0;
 	P->cursor         = 0;
 	P->kCount         = 0;

@@ -7,7 +7,16 @@ namespace DotGram.Ir.Prototype;
 /// <summary>The fixtures and the inputs each is read on, for every test that reads them all.</summary>
 static class Cases
 {
-	public sealed record Fixture(string Grammar, Type Parser, string Entry, Func<IrFragment, object?[], bool>? Guards = null);
+	public sealed record Fixture(string Grammar, Type Parser, string Entry, Func<IrFragment, object?[], bool>? Guards = null)
+	{
+		/// <summary>
+		/// Whether the fixture is always read through the lowering that records what the plan's readers record
+		/// (<see cref="IrLowering.Options.AsRecorded"/>; <see cref="Reading.Program"/>): a fixture of a kind of place,
+		/// whose refusals (and where they stand) are right only so.
+		/// </summary>
+		public bool AsRecorded { get; init; }
+
+	}
 
 	public static readonly Dictionary<string, Fixture> Fixtures = new(StringComparer.Ordinal)
 	{
@@ -61,8 +70,24 @@ static class Cases
 		["GivesBackPastStopBuilt"] = new(GiveBackGrammars.GivesBackPastStopBuilt, typeof(GivesBackPastStopBuiltParser), "ParseStart"),
 		["TurnDefers"]            = new(GiveBackGrammars.TurnDefers, typeof(TurnDefersParser), "ParseStart"),
 		["LastAlternativeGivesBack"] = new(GiveBackGrammars.LastAlternativeGivesBack, typeof(LastAlternativeGivesBackParser), "ParseStart"),
+		["RunSite"]               = new(SiteGrammars.Run,               typeof(RunSiteParser),               "ParseStart") { AsRecorded = true },
+		["ShortSite"]             = new(SiteGrammars.Short,             typeof(ShortSiteParser),             "ParseStart") { AsRecorded = true },
+		["ShortSiteScanned"]      = new(SiteGrammars.Short,             typeof(ShortSiteParser),             "ParseOther") { AsRecorded = true },
+		["UnguardedSite"]         = new(SiteGrammars.Guarded,           typeof(GuardedSiteParser),           "ParseStart", Answered) { AsRecorded = true },
+		["GuardedGroupSite"]      = new(SiteGrammars.Guarded,           typeof(GuardedSiteParser),           "ParseOther", Answered) { AsRecorded = true },
+		["OptionalDoor"]          = new(SiteGrammars.Optional,          typeof(OptionalSiteParser),          "ParseStart") { AsRecorded = true },
+		["MessageSite"]           = new(SiteGrammars.Message,           typeof(MessageSiteParser),           "ParseStart") { AsRecorded = true },
+		["EndSite"]               = new(SiteGrammars.End,               typeof(EndSiteParser),               "ParseStart") { AsRecorded = true },
+		["SharedSets"]            = new(SiteGrammars.Shared,            typeof(SharedSetsParser),            "ParseStart") { AsRecorded = true },
+		["DoorSite"]              = new(SiteGrammars.Door,              typeof(DoorSiteParser),              "ParseStart") { AsRecorded = true },
 		["Json"]                  = new(Grammars.Json,                  typeof(JsonTwinParser),              "ParseJson"),
 	};
+
+	/// <summary>A guard answers as its fragment does: no where the fragment says <c>false</c>.</summary>
+	static bool Answered(IrFragment fragment, object?[] arguments)
+	{
+		return !fragment.Text.Contains("false", StringComparison.Ordinal);
+	}
 
 	public static TheoryData<string, string> Inputs()
 	{
@@ -134,6 +159,16 @@ static class Cases
 		Add("GivesBackPastStopBuilt",     "0\"a,b;\"", "\"\"", "00\"ab;\"", "\"a,b,c;\"\"\"d,e;\"", "\"a,;\"", "\"\"\"\"", "0\"a,b;", "\"\"\"", "\"a;\"", "a");
 		Add("TurnDefers",            "0a,b,c,d;", "0a,b,cd;", "0abcd;ef;", "a,b;", "0a,b,c,d,e;f,g,h;", "0a;", "00a,b,c,d,e,f!", "ab;", "0a,b,c,d,e;f");
 		Add("LastAlternativeGivesBack", "0a,b,c!", "0a,b,cd!", "0a,b,c;", "0abc!", "0a!", "a,b!", "0a,b,c,d!x", "00a,b,c,d,e!", "ab;");
+		Add("RunSite",               "select", "se", "sex", "sux", "x", "", "setz", "sele", "sumo", "(sel)", "((set)", "(x");
+		Add("ShortSite",             "ab:abc:1.2.", "abc:ab:1.2.", "a:a:1.", "ab:abc:1.", "ab:abc:1.2.3.4.", "ab:abc:", "abc:a:", "ab:abc:1x");
+		Add("ShortSiteScanned",      "ab:abc:12", "abc:ab:12", "a:a:1", "ab:abc:1", "ab:abc:1234", "ab:abc:", "abc:a:");
+		Add("UnguardedSite",         "c", "d", "ab", "x", "", "cd");
+		Add("GuardedGroupSite",      "ac", "d", "ab", "ax", "x", "", "a");
+		Add("OptionalDoor",          "abcd", "ad", "abd", "ax", "a", "abc", "", "abcx", "a(bc)d", "a(bd", "a(x");
+		Add("MessageSite",           "a=b", "", "=", "a=", "a=1", "1", "ab=cd!", "(a)=b", "(=b", "a=(1)");
+		Add("EndSite",               "ab", "ab;", "", "(ab)", "(ab", "(ab)c", "1");
+		Add("SharedSets",            "xz", "x", "(xz", "xr", "xq", "xrs", "xqt", "", "((x)");
+		Add("DoorSite",              "ab;cd!xyxy", "", "c", "a", "ab;", "ab;c!", "abab;cde!xy", "ab;cd!xyxyxyxy", "ab;cd!x", "ab;cd");
 		Add("Json",                  "1", " [1, 2 ,{\"a\":null}] ", "{}", "[]", "[1,]", "{\"a\" 1}", "tru", "\"\\u12G4\"", "[[[", "01", "1e", "-", "{\"a\":[true,false,{\"b\":\"\\n\"}]}");
 
 		return data;
