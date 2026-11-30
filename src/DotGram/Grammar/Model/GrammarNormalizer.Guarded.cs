@@ -270,6 +270,19 @@ sealed partial class GrammarNormalizer
 				return;
 			}
 
+		// Braces keep only the first reading of what they hold, and the left recursion's first reading takes every step
+		// it can where the rule as written took none: what follows the braces would be left another text. Read as
+		// written, as it always was, wherever the rule is reached inside braces.
+		foreach (var caller in reaching)
+			if (_bodies.TryGetValue(caller, out var read) &&
+				NodeWalk.Descendants(read).Any(node => node is Node.Atomic atomic &&
+					NodeWalk.Descendants(atomic).Any(inner => inner is Node.Call(var called, _) && reaching.Contains(called))))
+			{
+				Kept(rule, $"it is read inside braces in '{Authored(caller).Name}', which keep only the first reading of what they hold, and the first reading of the left recursion takes every step it can, where the rule as written takes none");
+
+				return;
+			}
+
 		// What the rule reads keeps its facts by node, and is not copied into several rules here.
 		foreach (var node in NodeWalk.Descendants(body))
 			if (node is Node.Bind or Node.Same or Node.Counted || node is Node.Repeat && _recoveries.ContainsKey(node))

@@ -79,7 +79,8 @@ public sealed class StandingPrefixReadingsTests
 			Num : string = ['0'..'9']+
 			""",
 
-		// Inside braces the rule keeps its first reading only, which now takes every step it can.
+		// Inside braces, which keep the rule's first reading only, the rule is read as written: the left recursion's first
+		// reading would take every step it can, where the rule as written takes none.
 		["braced"] = """
 			T : @string = s: { Sum } & '+' & n: Num & eof => @(s + "|" + n)
 			Sum : @string = n: Num => @(n)
@@ -90,9 +91,9 @@ public sealed class StandingPrefixReadingsTests
 
 	/// <summary>
 	/// What 0.3.0 answered (compiled as it compiled it, <see cref="Reentry.Unchecked"/>) and what the rule answers now:
-	/// the same verdict and end wherever 0.3.0 ended outside braces; the value is the left recursion's where the prefix
-	/// can stand at the entry (<c>-1+2</c> through a <c>Num</c> that may begin with the dash the prefix reads), and inside
-	/// braces, which keep the rule's first reading, the verdict too; where 0.3.0 went round, what the rule answers now.
+	/// the same verdict and end wherever 0.3.0 ended; the value is the left recursion's where the prefix can stand at the
+	/// entry (<c>-1+2</c> through a <c>Num</c> that may begin with the dash the prefix reads), whichever reading of the
+	/// prefix came first; where 0.3.0 went round, what the rule answers now.
 	/// </summary>
 	static readonly (string Grammar, string Input, string? V030, string Now)[] Rows =
 	[
@@ -118,8 +119,8 @@ public sealed class StandingPrefixReadingsTests
 		("spaces",   "--1+",      null,                  "no@4"),
 		("record",   "1+2",       "ok@3 null",           "ok@3 1"),
 		("record",   " 1+2",      "ok@4 null",           "ok@4 null"),
-		("braced",   "1+2",       "ok@3 1|2",            "no@3"),
-		("braced",   "1+2+3",     "no@3",                "no@5"),
+		("braced",   "1+2",       "ok@3 1|2",            "ok@3 1|2"),
+		("braced",   "1+2+3",     "no@3",                "no@3"),
 	];
 
 	public static TheoryData<string> Names()
@@ -182,6 +183,7 @@ public sealed class StandingPrefixReadingsTests
 	[InlineData("T = A & eof\nA = 'a' | @Ws & A & 'x' & when @(true)", "it reads a 'when'")]
 	[InlineData("T = U & eof\nU = when @(true) & A\nA = 'a' | @Ws & A & 'x'", "'U', which calls into it, reads a 'when'")]
 	[InlineData("context : @object\nT = A & eof\nA = 'a' | @Ws & A & 'x'", "the grammar declares a 'context'")]
+	[InlineData("T = { A } & eof\nA = 'a' | @Ws & A & 'x'", "it is read inside braces in 'T'")]
 	public void A_cycle_read_as_written_is_told_the_reason(string grammar, string reason)
 	{
 		var told = Compile(grammar).Where(static one => one.Id == "GRAM5021").ToList();
