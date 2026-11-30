@@ -7,6 +7,17 @@ using System.Text;
 
 namespace DotGram.Benchmarks;
 
+static partial class Stand
+{
+	/// <summary>The stand's rows, for the construction-hold measurement: id and reading name.</summary>
+	internal static IEnumerable<(string Id, string Reading, Func<int> Run)> M1Rows()
+	{
+		foreach (var workload in Workloads())
+			foreach (var reading in workload.Readings)
+				yield return (workload.Id, reading.Name, reading.Run);
+	}
+}
+
 /// <summary>
 /// Stopwatch harness of the construction-hold measurement: micro grammars and a throw-heavy refused input.
 /// One process reads every row once (warm-up, then rounds) and prints one line per row; the caller starts it once per variant.
@@ -72,11 +83,24 @@ static class M1
 
 	public static void Run(string[] args)
 	{
-		var only   = args.Length > 1 ? args[1] : "";
+		var only   = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal) ? args[1] : "";
 		var rounds = 9;
 		var label  = Environment.GetEnvironmentVariable("M1_LABEL") ?? "?";
 
-		foreach (var row in Rows().Where(r => r.Id.Contains(only, StringComparison.Ordinal)))
+		if (args.Contains("--list"))
+		{
+			foreach (var (id, reading, _) in Stand.M1Rows())
+				Console.WriteLine(id + "\t" + reading);
+
+			return;
+		}
+
+		// The stand's rows: the generated readings only (hand, regex and reference readings are other parsers).
+		var rows = args.Contains("--stand")
+			? Stand.M1Rows().Where(r => r.Reading is "generated" or "immediate").Select(r => new Row(r.Id + "[" + r.Reading + "]", r.Run))
+			: Rows();
+
+		foreach (var row in rows.Where(r => r.Id.Contains(only, StringComparison.Ordinal)))
 		{
 			var outcome = row.Run();
 
