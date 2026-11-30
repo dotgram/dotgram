@@ -34,7 +34,7 @@ namespace DotGram.Grammar.Model;
 /// <para>
 /// A rule is taken only if its twin — the rule with the standing prefixes taken off — is a left recursion §4.3
 /// folds (<see cref="TwinRefusal"/>). Where the twin would be refused, the rule is read as written and the build says
-/// why in the twin's terms (GRAM4066). Where what is read depends on more than the text and the position — a
+/// why in the twin's terms (GRAM5021). Where what is read depends on more than the text and the position — a
 /// <c>when</c> or a <c>switch</c> on the way or in a caller, a <c>context</c> — the rule is read as written, as it
 /// always was (GRAM5021).
 /// </para>
@@ -49,26 +49,22 @@ namespace DotGram.Grammar.Model;
 /// </remarks>
 sealed partial class GrammarNormalizer
 {
-	/// <summary>A rule comes back to itself past a prefix that may stand, and its twin is a left recursion §4.3 refuses.</summary>
-	public const string StandingRefused = "GRAM4066";
+	/// <summary>What the message of a rule the rewrite cannot take says of it; it is how that message is told from the other GRAM5021 ones.</summary>
+	public const string StandingRefusedMarker = "left recursion the rewrite cannot take";
 
-	/// <summary>
-	/// How a rule the rewrite cannot take is told (GRAM4066): the one place its level is chosen, and null for not at all.
-	/// </summary>
-	/// <remarks>
-	/// A Warning, because where the prefix does not move such a rule goes round on an input that needs the recursive
-	/// alternative given up. But the build cannot know that a recognizer ever stands, and for one that always moves
-	/// the grammar is sound and was clean in 0.3.0: whether that is worth a Warning is a choice of level only.
-	/// </remarks>
-	internal static readonly GramSeverity? StandingRefusedLevel = GramSeverity.Warning;
+	/// <summary>Whether <paramref name="diagnostic"/> tells a rule the rewrite cannot take (<see cref="Refused"/>).</summary>
+	public static bool IsStandingRefused(GramDiagnostic diagnostic)
+	{
+		return diagnostic.Id == Reentry.Reenters && diagnostic.Message.Contains(StandingRefusedMarker, StringComparison.Ordinal);
+	}
 
 	/// <summary>
 	/// The most different prefixes a rule is split for: the split makes one rule for each set of them that may stand
-	/// together, so each doubles the rules it is split into, and a rule past more is not taken (GRAM4066).
+	/// together, so each doubles the rules it is split into, and a rule past more is not taken (GRAM5021).
 	/// </summary>
 	const int MostPrefixes = 3;
 
-	/// <summary>The rules told GRAM4066, which GRAM5021 then says nothing more of (<see cref="Reentry.Check"/>).</summary>
+	/// <summary>The rules told as ones the rewrite cannot take, which GRAM5021 then says nothing more of (<see cref="Reentry.Check"/>).</summary>
 	readonly HashSet<RuleSymbol> _standingRefused = [];
 
 	/// <summary>The rules a split made that are folded as left recursion: their loop is <see cref="StandingLoop"/>.</summary>
@@ -297,25 +293,22 @@ sealed partial class GrammarNormalizer
 			GramSeverity.Info));
 	}
 
-	/// <summary>A rule the rewrite cannot take, told so (GRAM4066) at the level <see cref="StandingRefusedLevel"/> chooses.</summary>
+	/// <summary>A rule the rewrite cannot take, told so (GRAM5021, Information: the build cannot know that a recognizer ever stands).</summary>
 	void Refused(RuleSymbol rule, Parsing.Decl.Rule declaration, IReadOnlyList<List<Node>> prefixes, string why)
 	{
 		_standingRefused.Add(rule);
 
-		if (StandingRefusedLevel is not { } level)
-			return;
-
 		var shown = Shown(prefixes);
 
 		Told(new GramDiagnostic(
-			StandingRefused,
+			Reentry.Reenters,
 			$"'{rule.Name}' comes back to itself past {shown}, which may succeed without moving (docs/syntax.md §7.2). " +
-			$"Where it does not move, this is left recursion the rewrite cannot take: {why}. The rule is read as it is " +
+			$"Where it does not move, this is {StandingRefusedMarker}: {why}. The rule is read as it is " +
 			"written there, and a parse that has to give up on that alternative goes round until the stack or memory " +
 			$"runs out. Make the rule without {shown} one §4.3 accepts, or {Moving(prefixes, shown)}.",
 			declaration.At.Position,
 			declaration.At.Length,
-			level));
+			GramSeverity.Info));
 	}
 
 	/// <summary>Said once: a rule and the copies a specialization made of it say the same thing at the same place.</summary>

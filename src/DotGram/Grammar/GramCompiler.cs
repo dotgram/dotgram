@@ -720,13 +720,13 @@ static partial class GramCompiler
 	}
 
 	/// <summary>
-	/// How a rule would be read is not said of one the grammar refuses: GRAM4066 names a rule that comes back to itself past
+	/// How a rule would be read is not said of one the grammar refuses: GRAM5021 names, as one the rewrite cannot take, a rule that comes back to itself past
 	/// a prefix that may stand, and where an error is told of the same declaration — the left recursion it is refused for,
 	/// say — that is what the author is to mend first.
 	/// </summary>
 	static void DropStandingRefusedWhereRefused(List<GramDiagnostic> diagnostics, ParseResult parsed)
 	{
-		if (!diagnostics.Exists(static one => one.Id == GrammarNormalizer.StandingRefused))
+		if (!diagnostics.Exists(GrammarNormalizer.IsStandingRefused))
 			return;
 
 		var starts = new List<int>();
@@ -756,7 +756,7 @@ static partial class GramCompiler
 			if (diagnostic.Severity == GramSeverity.Error)
 				refused.Add(Declaration(diagnostic));
 
-		diagnostics.RemoveAll(one => one.Id == GrammarNormalizer.StandingRefused && refused.Contains(Declaration(one)));
+		diagnostics.RemoveAll(one => GrammarNormalizer.IsStandingRefused(one) && refused.Contains(Declaration(one)));
 	}
 
 	static bool HasErrors(List<GramDiagnostic> diagnostics)

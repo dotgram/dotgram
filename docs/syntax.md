@@ -1465,7 +1465,7 @@ back-reference, parameter or `recover` in the rule. Where the rule without the p
 it has no alternative to start from, an alternative is recursive on both sides, a step may read
 nothing, it states strengths (§4.3.1), or the call back goes through a rule that does more than
 forward it — or the rule cannot be split — it is read past more than three different prefixes,
-or whether its prefix moves cannot be asked where it is entered — `GRAM4066` says which. Where it has no
+or whether its prefix moves cannot be asked where it is entered — `GRAM5021` says which. Where it has no
 value (`Nest = @Still & n: Nest & 'b' | 'x'+`, whose call back is captured, which a left
 recursion does not allow), or something on the way reads more than the text and the position, the
 rule is read as it is written, and `GRAM5021` says what that does (§7.2). Where nothing is read
@@ -3935,7 +3935,7 @@ ordinary C# rules.
   recognizer is asked once, where the rule is entered, and the loop enters the rule no more. Where
   it moves, the rule is read as it is written — the call back is then a call from a later
   position — except that the recognizer, asked at the entry, is read again there, and what stands
-  with it is read once and not given back. `GRAM5021` says that a rule is read so, and `GRAM4066` says why where the rule
+  with it is read once and not given back. `GRAM5021` says that a rule is read so, and why where the rule
   without the recognizer is no left recursion §4.3 folds. In 0.3.0 such a rule was read as it is
   written wherever the recognizer stood, which gave the base first and the steps to what
   follows: `Sum` was the fewest steps that let the rest be read, and where the parse had to give
