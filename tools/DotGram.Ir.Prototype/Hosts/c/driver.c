@@ -43,6 +43,7 @@ static void *run(void *unused)
 	P.noCutCheck = getenv("IR_NO_CUT_CHECK") != NULL;
 
 	bool quietFirst = getenv("IR_QUIET_FIRST") != NULL;
+	bool quietOnly  = getenv("IR_QUIET_ONLY") != NULL;
 	bool said       = getenv("IR_SAID") != NULL;
 
 	int32_t  count = *(int32_t *)batch;
@@ -63,7 +64,14 @@ static void *run(void *unused)
 
 		/* As a published C# parse reads: quietly first, writing down only how far it got, and where that
 		   reading refuses, a second time for what the refusal says, with nothing built. */
-		if (quietFirst)
+		if (quietOnly)
+		{
+			/* The quiet reading alone: what it wrote down of a refusal is only how far it got. */
+			P.silent = true;
+			end      = parse(&P, entry);
+			P.silent = false;
+		}
+		else if (quietFirst)
 		{
 			P.silent = true;
 			end      = parse(&P, entry);

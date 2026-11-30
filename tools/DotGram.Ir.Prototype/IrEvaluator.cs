@@ -152,6 +152,9 @@ sealed record IrOutcome(bool Accepted, int Position, object? Value, IReadOnlyLis
 	/// </summary>
 	public IReadOnlyList<string> Said { get; init; } = [];
 
+	/// <summary><see cref="Said"/> by number: each set's index among the program's, the mark of a cut list as <see cref="IrEvaluator.Truncated"/>.</summary>
+	public IReadOnlyList<int> SaidSets { get; init; } = [];
+
 	/// <summary>The verdict, the position and the value in one line, the way every reading is compared.</summary>
 	public string Line => (Accepted ? "A " : "R ") + Position.ToString(CultureInfo.InvariantCulture) + (Accepted ? " " + Twin.Canon(Value) : "");
 }
@@ -905,7 +908,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			? new IrOutcome(true, _p, value, [])
 			: new IrOutcome(false, _refusedAt, null, [.. _refused.Select(index => program.Expected[index])])
 			{
-				Said = [.. _said.Where(static index => index >= 0 || index == Truncated).Select(index => index == Truncated ? TruncatedItem : program.Expected[index])],
+				Said     = [.. _said.Where(static index => index >= 0 || index == Truncated).Select(index => index == Truncated ? TruncatedItem : program.Expected[index])],
+				SaidSets = [.. _said.Where(static index => index >= 0 || index == Truncated)],
 			};
 	}
 

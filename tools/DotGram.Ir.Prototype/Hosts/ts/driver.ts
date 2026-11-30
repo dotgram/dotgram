@@ -37,6 +37,7 @@ const P = new Runtime();
 const counting = process.env.IR_COUNTS !== undefined;
 
 const quietFirst = process.env.IR_QUIET_FIRST !== undefined;
+const quietOnly = process.env.IR_QUIET_ONLY !== undefined;
 const said = process.env.IR_SAID !== undefined;
 
 P.anyOwner = process.env.IR_ANY_OWNER !== undefined;
@@ -74,7 +75,14 @@ for (let i = 0; i < count; i++)
 		// reading refuses, a second time for what the refusal says, with nothing built.
 		let end: number;
 
-		if (quietFirst)
+		if (quietOnly)
+		{
+			// The quiet reading alone: what it wrote down of a refusal is only how far it got.
+			P.silent = true;
+			end = parser.parse(P, entry);
+			P.silent = false;
+		}
+		else if (quietFirst)
 		{
 			P.silent = true;
 			end = parser.parse(P, entry);

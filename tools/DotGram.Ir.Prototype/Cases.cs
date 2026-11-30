@@ -79,6 +79,9 @@ static class Cases
 		["MessageSite"]           = new(SiteGrammars.Message,           typeof(MessageSiteParser),           "ParseStart") { AsRecorded = true },
 		["EndSite"]               = new(SiteGrammars.End,               typeof(EndSiteParser),               "ParseStart") { AsRecorded = true },
 		["SharedSets"]            = new(SiteGrammars.Shared,            typeof(SharedSetsParser),            "ParseStart") { AsRecorded = true },
+		["OverWords"]             = new(SiteGrammars.OverWords,         typeof(OverWordsParser),             "ParseStart") { AsRecorded = true },
+		["OverCalled"]            = new(SiteGrammars.OverWords,         typeof(OverWordsParser),             "ParseOther") { AsRecorded = true },
+		["GuardOnce"]             = new(SiteGrammars.GuardOnce,         typeof(GuardOnceParser),             "ParseStart", Answered) { AsRecorded = true },
 		["DoorSite"]              = new(SiteGrammars.Door,              typeof(DoorSiteParser),              "ParseStart") { AsRecorded = true },
 		["Json"]                  = new(Grammars.Json,                  typeof(JsonTwinParser),              "ParseJson"),
 	};
@@ -168,6 +171,9 @@ static class Cases
 		Add("MessageSite",           "a=b", "", "=", "a=", "a=1", "1", "ab=cd!", "(a)=b", "(=b", "a=(1)");
 		Add("EndSite",               "ab", "ab;", "", "(ab)", "(ab", "(ab)c", "1");
 		Add("SharedSets",            "xz", "x", "(xz", "xr", "xq", "xrs", "xqt", "", "((x)");
+		Add("OverWords",             "?", "g", "(", "(?", "!", "x!", "(g)", "((");
+		Add("OverCalled",            "?", "g", "(", "(?", "!", "x!", "(g)", "((");
+		Add("GuardOnce",             "aq", "q", "ae", "", "(aq", "(ae)", "aab");
 		Add("DoorSite",              "ab;cd!xyxy", "", "c", "a", "ab;", "ab;c!", "abab;cde!xy", "ab;cd!xyxyxyxy", "ab;cd!x", "ab;cd");
 		Add("Json",                  "1", " [1, 2 ,{\"a\":null}] ", "{}", "[]", "[1,]", "{\"a\" 1}", "tru", "\"\\u12G4\"", "[[[", "01", "1e", "-", "{\"a\":[true,false,{\"b\":\"\\n\"}]}");
 

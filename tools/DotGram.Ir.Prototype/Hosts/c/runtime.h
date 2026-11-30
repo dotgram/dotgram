@@ -370,12 +370,10 @@ RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 
 /* A refusal: furthest, it clears what was said short of it (one that names nothing too); where the
    reading stands, a set ties unless it is the first or the last tie; a guard's set is said once. Only
-   how far, on the reading that records nothing else. The sets recorded, once each, for the head line. */
+   how far, on the reading that records nothing else. The sets recorded, once each, for the head line. A
+   place that records nothing (RT_UNRECORDED) is never printed as a refusal, so never comes here. */
 RT_HOT void rt_refuse(Parser *P, int32_t at, int32_t expected)
 {
-	if (expected == RT_UNRECORDED)
-		return;
-
 	if (P->silent)
 	{
 		if (at > P->refusedAt)
