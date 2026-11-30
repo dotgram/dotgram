@@ -891,7 +891,7 @@ sealed partial class Machine
 			using var own = machine.OwnText(_factory < 0);
 
 			var missing = machine.BorrowedCaptures ? machine.EmptyCapture : member.Member.IsOptional ? "null" : "string.Empty";
-			var cut     = $"({from} < 0 ? {missing} : {machine.Cut(from, $"{to} - {from}")})";
+			var cut     = $"({from} < 0 ? {missing} : {machine.Cut(member.Member, from, $"{to} - {from}")})";
 
 			if (cached is null)
 			{

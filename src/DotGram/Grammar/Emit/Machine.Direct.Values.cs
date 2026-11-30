@@ -2103,7 +2103,7 @@ sealed partial class Machine
 				file.Line($"var to{i}   = log[read++];");
 				file.Line(
 					$"var captured{i} = from{i} < 0 ? {(BorrowedCaptures ? EmptyCapture : optional ? "null" : "string.Empty")} : " +
-					Cut($"from{i}", $"to{i} - from{i}") + ";");
+					Cut(member.Member, $"from{i}", $"to{i} - from{i}") + ";");
 				break;
 
 			case MemberShape.Pieces:

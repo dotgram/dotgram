@@ -815,7 +815,7 @@ sealed partial class Machine
 							arguments.Add(
 								$"captured{memberIndex}_{part}From < 0 ? " +
 								(BorrowedCaptures ? EmptyCapture : sited.Members[part].IsOptional ? "null" : "string.Empty") + " : " +
-								Cut($"captured{memberIndex}_{part}From",
+								Cut(sited.Members[part], $"captured{memberIndex}_{part}From",
 									$"captured{memberIndex}_{part}To - captured{memberIndex}_{part}From"));
 
 						var built = $"{_factories[sited.Callee][0].Method}({string.Join(", ", arguments)})";
@@ -952,7 +952,7 @@ sealed partial class Machine
 					file.Line(
 						$"var captured{memberIndex} = captured{memberIndex}From < 0 ? " +
 						(BorrowedCaptures ? EmptyCapture : member.IsOptional ? "null" : "string.Empty") + " : " +
-						Cut($"captured{memberIndex}From",
+						Cut(member, $"captured{memberIndex}From",
 							$"captured{memberIndex}To - captured{memberIndex}From") + ";");
 					file.Line();
 
@@ -1724,6 +1724,7 @@ sealed partial class Machine
 			? $"var foldCaptured{memberIndex} = foldCaptured{memberIndex}At < 0 ? " +
 				(BorrowedCaptures ? EmptyCapture : member.IsOptional ? "null" : "string.Empty") + " : " +
 				Cut(
+					member,
 					$"entries[foldCaptured{memberIndex}At].Position",
 					$"entries[foldCaptured{memberIndex}At].Value - " +
 					$"entries[foldCaptured{memberIndex}At].Position") + ";"

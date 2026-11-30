@@ -21,8 +21,9 @@ namespace DotGram.Tests;
 /// <para>
 /// <c>Name : Quoted = Quoted | Bare</c> takes the type of <c>Quoted</c>, a string, and is a string as one that declares
 /// <c>: @string</c> is (§4.1): its pieces joined, in order — a call of a string rule gives that rule's value, an untyped rule
-/// is read as if written in place, trivia gives nothing, anything else its own text. A rule whose every piece is its own
-/// text is the text it matched, and the generator gives it the slice it always did.
+/// is read as if written in place, trivia gives its text between two pieces and nothing at the edges, anything else its
+/// own text. A rule whose every piece is its own text is the text it matched, and the generator gives it the slice it
+/// always did.
 /// </para>
 /// <para>
 /// The value of one operand was once all a rule typed by a text rule could have, and an alternative with no such operand

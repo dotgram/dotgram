@@ -211,7 +211,7 @@ public class ReadingPlanTests
 	}
 
 	/// <summary>The flat machines of the snapshots, every one read by the reader without jumps.</summary>
-	const int FlatMachines     = 23;
+	const int FlatMachines     = 24;
 
 	/// <summary>The jump machines of the snapshots that read a publication, and how many of them the reader reads without jumps.</summary>
 	const int JumpMachines     = 14;
@@ -275,7 +275,7 @@ public class ReadingPlanTests
 		"Minimal: Recognize_DotGram_Spaced_Pair: flat",
 		"Minimal: Recognize_DotGram_Item: jump (it is read a window at a time)",
 		"Minimal: RecognizeAt_DotGram_Text: reader (it reads the forms of a flat machine's publications that begin where they are told)",
-		"Notation: Recognize_DotGram_Hashed: reader (a rule it reaches recurses, backtracks or holds a construction back)",
+		"Notation: Recognize_DotGram_Hashed: flat",
 		"Notation: Recognize_DotGram_Marked: flat",
 		"Notation: Recognize_DotGram_List_With1: reader (a rule it reaches recurses, backtracks or holds a construction back)",
 		"Notation: Recognize_DotGram_List: reader (a rule it reaches recurses, backtracks or holds a construction back)",
@@ -375,7 +375,7 @@ public class ReadingPlanTests
 	];
 
 	/// <summary>How many places of the snapshot readers each proof settled, and how many write a way (None).</summary>
-	const string ExpectedProofs = "None 33, LiteralRun 3, Exclusive 46, SettledText 1, Fixed 4, NeverGivesBack 60, NeverGivesBackPast 1";
+	const string ExpectedProofs = "None 32, LiteralRun 3, Exclusive 46, SettledText 1, Fixed 4, NeverGivesBack 60, NeverGivesBackPast 1";
 
 	static readonly CSharpLanguage Language = new(scanner: RoslynCSharpScanner.Instance);
 

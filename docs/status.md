@@ -947,6 +947,12 @@ Over characters the trivia woven inside the rule before operands at its end that
 is read by the rule, and stays in the value: `Word & Word?` in a spaced namespace, read whole
 from `ab  `, is `ab  ` over characters and `ab` over tokens, where the value ends with the last
 token. Telling those seams apart would cost every seam of the rule a write while it is read.
+A string joined from a built piece (§4.1 case 4) leaves that trivia out in both readings, as any trivia
+before its first piece or after its last: `Word & ('<' & Word & '>')?` with a `Word` that builds is
+`W:ab` from `ab  `. Where such a rule is a piece of another joined string, the trivia it read at its end
+is not between the caller's pieces either: `Start = Word & ('<' & Start & '>')?` from `a < b >` reads the
+space after `b` inside the inner `Start`, and the caller joins `W:a < W:b>`, with nothing between `W:b`
+and `>`.
 
 ## A lookahead produces what it saw
 

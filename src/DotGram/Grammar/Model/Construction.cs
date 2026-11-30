@@ -131,7 +131,11 @@ abstract record Construction
 /// <param name="Text">The text, where the grammar fixes it; null otherwise.</param>
 /// <param name="Capture">The capture, where the part is one; null otherwise.</param>
 /// <param name="Turn">The parts of one turn, joined turn by turn; null otherwise.</param>
-readonly record struct JoinPart(string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null)
+/// <param name="Seam">
+/// Whether the capture holds trivia, which gives its text where it stands between two pieces that gave any, and nothing
+/// before the first such piece or after the last.
+/// </param>
+readonly record struct JoinPart(string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null, bool Seam = false)
 {
 	public static JoinPart Fixed(string text)
 	{
@@ -141,6 +145,11 @@ readonly record struct JoinPart(string? Text, string? Capture, IReadOnlyList<Joi
 	public static JoinPart Held(string capture)
 	{
 		return new JoinPart(null, capture);
+	}
+
+	public static JoinPart Between(string capture)
+	{
+		return new JoinPart(null, capture, null, true);
 	}
 
 	public static JoinPart Turns(IReadOnlyList<JoinPart> turn)

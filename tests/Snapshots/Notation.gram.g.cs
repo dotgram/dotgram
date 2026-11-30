@@ -29,12 +29,12 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_Hashed(text, 0, ref failure);
+			var end = RecWhole_DotGram_Hashed(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_Hashed(text, 0, ref failure);
+				end     = RecWhole_DotGram_Hashed(text, 0, ref failure, out recognized);
 			}
 
 			if (end < 0)
@@ -45,10 +45,10 @@ namespace DotGram.Snapshots
 					? "Expected more input."
 					: "Input does not match 'Hashed'.";
 
-				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
 			}
 
-			return Match<string>.Success(input.Substring(0, end), 0, end);
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		/// <summary>Parses the whole input as <c>Hashed</c>, answering only whether it is one.</summary>
@@ -60,7 +60,7 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_Hashed(text, 0, ref failure);
+			var end = RecWhole_DotGram_Hashed(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
@@ -68,7 +68,7 @@ namespace DotGram.Snapshots
 				return false;
 			}
 
-			value = input.Substring(0, end);
+			value = recognized;
 
 			return true;
 		}
@@ -165,12 +165,12 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_List_With1(text, 0, ref failure);
+			var end = RecWhole_DotGram_List_With1(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_List_With1(text, 0, ref failure);
+				end     = RecWhole_DotGram_List_With1(text, 0, ref failure, out recognized);
 			}
 
 			if (end < 0)
@@ -184,7 +184,7 @@ namespace DotGram.Snapshots
 				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 			}
 
-			return Match<string>.Success(input.Substring(0, end), 0, end);
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		/// <summary>Parses the whole input as <c>List</c>, answering only whether it is one.</summary>
@@ -196,7 +196,7 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_List_With1(text, 0, ref failure);
+			var end = RecWhole_DotGram_List_With1(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
@@ -204,7 +204,7 @@ namespace DotGram.Snapshots
 				return false;
 			}
 
-			value = input.Substring(0, end);
+			value = recognized;
 
 			return true;
 		}
@@ -233,12 +233,12 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_List(text, 0, ref failure);
+			var end = RecWhole_DotGram_List(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_List(text, 0, ref failure);
+				end     = RecWhole_DotGram_List(text, 0, ref failure, out recognized);
 			}
 
 			if (end < 0)
@@ -252,7 +252,7 @@ namespace DotGram.Snapshots
 				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
 			}
 
-			return Match<string>.Success(input.Substring(0, end), 0, end);
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		/// <summary>Parses the whole input as <c>List</c>, answering only whether it is one.</summary>
@@ -264,7 +264,7 @@ namespace DotGram.Snapshots
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
-			var end = RecWhole_DotGram_List(text, 0, ref failure);
+			var end = RecWhole_DotGram_List(text, 0, ref failure, out var recognized);
 
 			if (end < 0)
 			{
@@ -272,7 +272,7 @@ namespace DotGram.Snapshots
 				return false;
 			}
 
-			value = input.Substring(0, end);
+			value = recognized;
 
 			return true;
 		}
@@ -664,6 +664,40 @@ namespace DotGram.Snapshots
                                             (target * 10);
 #line default
 
+		static string New_DotGram_List(string item0, string[] item1)
+		{
+			var length = 0;
+			length += item0?.Length ?? 0;
+			if (item1 != null)
+				foreach (var one in item1) length += one?.Length ?? 0;
+
+			var buffer = global::System.Buffers.ArrayPool<char>.Shared.Rent(length);
+			var at = 0;
+
+			if (item0 != null)
+			{
+				item0.CopyTo(0, buffer, at, item0.Length);
+				at += item0.Length;
+			}
+			if (item1 != null)
+			{
+				foreach (var one in item1)
+				{
+					if (one == null)
+						continue;
+
+					one.CopyTo(0, buffer, at, one.Length);
+					at += one.Length;
+				}
+			}
+
+			var made = new string(buffer, 0, length);
+
+			global::System.Buffers.ArrayPool<char>.Shared.Return(buffer);
+
+			return made;
+		}
+
 		static int New_DotGram_Small(int n) =>
 #line 30 "Notation.gram"
                                                                         (n);
@@ -684,6 +718,9 @@ namespace DotGram.Snapshots
                   (0);
 #line default
 
+		static string New_DotGram_Hashed(string item0) =>
+			item0 ?? "";
+
 		static string New_DotGram_Marked(string v) =>
 #line 42 "Notation.gram"
                                 (v);
@@ -694,337 +731,130 @@ namespace DotGram.Snapshots
                                                 (t + '#');
 #line default
 
-		private ref struct Reader_DotGram_Hashed
+		static string New_DotGram_List_With1(string item0, string[] item1)
 		{
-			readonly global::System.ReadOnlySpan<char> text;
-			internal Failure failure;
-			readonly Ways_DotGram ways;
-			internal string last0;
-			internal int unbuilt;
-			internal Failure replayed;
-			internal int replayedMore;
+			var length = 0;
+			length += item0?.Length ?? 0;
+			if (item1 != null)
+				foreach (var one in item1) length += one?.Length ?? 0;
 
-			internal Reader_DotGram_Hashed(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
+			var buffer = global::System.Buffers.ArrayPool<char>.Shared.Rent(length);
+			var at = 0;
+
+			if (item0 != null)
 			{
-				this.text    = text;
-				this.failure = default;
-				this.ways    = ways;
-				this.last0 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
+				item0.CopyTo(0, buffer, at, item0.Length);
+				at += item0.Length;
 			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			int Stood_DotGram(int u, int s)
+			if (item1 != null)
 			{
-				if (u == 2)
+				foreach (var one in item1)
 				{
-					replayed     = failure;
-					replayedMore = failure.ExpectedMore == null ? 0 : failure.ExpectedMore.Count;
-					unbuilt      = 0;
-					ways.Cursor  = s;
-
-					return 3;
-				}
-
-				Replayed_DotGram();
-
-				return 0;
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			void Replayed_DotGram()
-			{
-				var more = failure.ExpectedMore;
-
-				failure = replayed;
-
-				if (more != null && more.Count > replayedMore)
-					Untied_DotGram(more, replayedMore);
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			int Retried_DotGram(int u)
-			{
-				if (u == 1)
-				{
-					unbuilt = 1;
-
-					return 2;
-				}
-
-				return u == 0 && unbuilt == 0 ? 1 : u;
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-			void Undeferred_DotGram(int u)
-			{
-				if (u == 2)
-					unbuilt = 0;
-				else if (u == 3)
-					Replayed_DotGram();
-			}
-
-			public int Read_Hashed(int pos)
-			{
-				var s  = ways.Cursor;
-				var u  = 0;
-
-				while (true)
-				{
-					var q = ReadBody_Hashed(pos);
-
-					if (q >= 0)
-					{
-						if (u > 1)
-						{
-							u = Stood_DotGram(u, s);
-
-							if (u > 0)
-								continue;
-						}
-
-						return q;
-					}
-
-					if (ways.Cursor > s && ways.Retry(s))
-					{
-						u = Retried_DotGram(u);
-
+					if (one == null)
 						continue;
-					}
 
-					Undeferred_DotGram(u);
-
-					return -1;
+					one.CopyTo(0, buffer, at, one.Length);
+					at += one.Length;
 				}
 			}
 
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-			public int ReadBody_Hashed(int pos)
-			{
-				var p = pos;
-				unbuilt++;
-				var q0 = Read_Padded_Word_value1(p);
-				unbuilt--;
-				if (q0 < 0) return -1;
-				p = q0;
-				return p;
-			}
+			var made = new string(buffer, 0, length);
 
-			public int Read_Padded_Word_value1(int pos)
-			{
-				var s  = ways.Cursor;
-				var u  = 0;
+			global::System.Buffers.ArrayPool<char>.Shared.Return(buffer);
 
-				while (true)
-				{
-					var q = ReadBody_Padded_Word_value1(pos);
-
-					if (q >= 0)
-					{
-						if (u > 1)
-						{
-							u = Stood_DotGram(u, s);
-
-							if (u > 0)
-								continue;
-						}
-
-						return q;
-					}
-
-					if (ways.Cursor > s && ways.Retry(s))
-					{
-						u = Retried_DotGram(u);
-
-						continue;
-					}
-
-					Undeferred_DotGram(u);
-
-					return -1;
-				}
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-			public int ReadBody_Padded_Word_value1(int pos)
-			{
-				var p = pos;
-				string r0 = default!;
-				var q0 = Read_Word(p);
-				if (q0 < 0) return -1;
-				p = q0;
-				r0 = last0;
-				if (unbuilt == 0) last0 = New_DotGram_Padded_Word_value1(r0!);
-				return p;
-			}
-
-			public int Read_Word(int pos)
-			{
-				var s  = ways.Cursor;
-				var u  = 0;
-
-				while (true)
-				{
-					var q = ReadBody_Word(pos);
-
-					if (q >= 0)
-					{
-						if (u > 1)
-						{
-							u = Stood_DotGram(u, s);
-
-							if (u > 0)
-								continue;
-						}
-
-						return q;
-					}
-
-					if (ways.Cursor > s && ways.Retry(s))
-					{
-						u = Retried_DotGram(u);
-
-						continue;
-					}
-
-					Undeferred_DotGram(u);
-
-					return -1;
-				}
-			}
-
-			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
-			public int ReadBody_Word(int pos)
-			{
-				var p = pos;
-				var c = '\0';
-				var a0 = -1;
-				var b0 = -1;
-				a0 = p;
-				var m0 = p;
-				while (true)
-				{
-					if ((uint)p >= (uint)text.Length)
-						break;
-
-					c = text[p];
-
-					if (!(((c >= 'a' && c <= 'z'))))
-						break;
-
-					p++;
-
-					if (p == m0 + 2 && ways.Cursor < ways.Count)
-					{
-						p = ways.Places[ways.Cursor * 2];
-						break;
-					}
-				}
-
-				if (p < m0 + 1)
-				{
-					RefusedSet_DotGram(ref failure, p, 0);
-					return -1;
-				}
-
-				if (p > (m0 + 1))
-				{
-					var d0 = 0;
-
-					if (ways.Cursor < ways.Count)
-					{
-						d0 = ways.Items[ways.Cursor * 2];
-						ways.Cursor++;
-					}
-					else
-					{
-						ways.Open(0, p - (m0 + 1), p);
-					}
-
-					p -= d0;
-				}
-				b0 = p;
-				if (unbuilt == 0) last0 = New_DotGram_Word((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!);
-				return p;
-			}
-
-			public int RecWholeRead_Hashed(int pos)
-			{
-				var s  = ways.Cursor;
-				var u  = 0;
-
-				while (true)
-				{
-					var q = RecWholeReadBody_Hashed(pos);
-
-					if (q >= 0)
-					{
-						if (u > 1)
-						{
-							u = Stood_DotGram(u, s);
-
-							if (u > 0)
-								continue;
-						}
-
-						return q;
-					}
-
-					if (ways.Cursor > s && ways.Retry(s))
-					{
-						u = Retried_DotGram(u);
-
-						continue;
-					}
-
-					Undeferred_DotGram(u);
-
-					return -1;
-				}
-			}
-
-			public int RecWholeReadBody_Hashed(int pos)
-			{
-				var p = pos;
-				var q0 = Read_Hashed(p);
-				if (q0 < 0) return -1;
-				p = q0;
-				if (p != text.Length)
-				{
-					RefusedSet_DotGram(ref failure, p, 11);
-					return -1;
-				}
-				return p;
-			}
-
+			return made;
 		}
 
-		static int RecWhole_DotGram_Hashed(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
+		static string New_DotGram_List_Part1(string item0, string item1) =>
+			string.Concat(item0, item1);
+
+		static string New_DotGram_List_With1_Part2(string item0, string item1) =>
+			string.Concat(item0, item1);
+
+		static int RecWhole_DotGram_Hashed(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
-			var ways = Ways_DotGram.Rent();
+			var p = pos;
+			var c = '\0';
+			string[]? expected = null;
+			var flat0_0Start = -1;
+			var flat1_1Start = -1;
+			var flat2_2Start = -1;
+			var flat2_2End = 0;
 
-			try
 			{
-				var reader = new Reader_DotGram_Hashed(text, ways);
-
-				reader.failure = failure;
-
-				var end = reader.RecWholeRead_Hashed(pos);
-
-				failure = reader.failure;
-
-				return end;
+				flat0_0Start = p;
 			}
-			finally
+
 			{
-				Ways_DotGram.Return(ways);
+				flat1_1Start = p;
 			}
+
+			{
+				flat2_2Start = p;
+			}
+
+			{
+				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				{
+					expected = ExpectedSet_DotGram(0);
+					goto Fail;
+				}
+				c = text[p];
+				if (!(((c >= 'a' && c <= 'z'))))
+				{
+					expected = ExpectedSet_DotGram(0);
+					goto Fail;
+				}
+				p++;
+			}
+
+			S7:
+			{
+				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
+				{
+					expected = ExpectedSet_DotGram(0);
+					goto S8;
+				}
+				c = text[p];
+				if (!(((c >= 'a' && c <= 'z'))))
+				{
+					expected = ExpectedSet_DotGram(0);
+					goto S8;
+				}
+				p++;
+				goto S7;
+			}
+
+			S8:
+			{
+				flat2_2End = p;
+				goto Accept;
+			}
+
+			Accept:
+			if (p != text.Length) { expected = ExpectedSet_DotGram(11); goto Fail; }
+			string value2 = default!;
+			if (flat1_1Start >= 0 && flat0_0Start >= 0)
+			{
+				var captured2_0 = flat2_2Start < 0 ? string.Empty : text.Slice(flat2_2Start, flat2_2End - flat2_2Start).ToString();
+				value2 = New_DotGram_Word(captured2_0);
+			}
+			string value1 = default!;
+			if (flat0_0Start >= 0)
+			{
+				var captured1_0 = value2;
+				value1 = New_DotGram_Padded_Word_value1(captured1_0);
+			}
+			var captured0_0 = value1;
+			value = New_DotGram_Hashed(captured0_0);
+			return p;
+
+			Fail:
+			value = default!;
+			failure.Position = p;
+			failure.Expected = expected;
+			return -1;
 		}
-
-
 
 		static int RecWhole_DotGram_Marked(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
@@ -1116,16 +946,18 @@ namespace DotGram.Snapshots
 			readonly global::System.ReadOnlySpan<char> text;
 			internal Failure failure;
 			readonly Ways_DotGram ways;
+			readonly ImmediateValues_DotGram values;
 			internal string last0;
 			internal int unbuilt;
 			internal Failure replayed;
 			internal int replayedMore;
 
-			internal Reader_DotGram_List_With1(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
+			internal Reader_DotGram_List_With1(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
 				this.text    = text;
 				this.failure = default;
 				this.ways    = ways;
+				this.values = values;
 				this.last0 = default!;
 				this.unbuilt = default!;
 				this.replayed = default!;
@@ -1223,11 +1055,12 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				unbuilt++;
+				var rb_0 = values.Count0;
+				string r0 = default!;
 				var q0 = Read_Word(p);
-				unbuilt--;
 				if (q0 < 0) return -1;
 				p = q0;
+				r0 = last0;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -1245,11 +1078,12 @@ namespace DotGram.Snapshots
 
 					var s2  = ways.Cursor;
 					var u2  = 0;
+					var rr2_0 = values.Count0;
 					var q1 = -1;
 
 					while (true)
 					{
-						q1 = ReadPart0_List_With1(p);
+						q1 = ReadPart0_List_With1(p, rb_0);
 
 						if (q1 >= 0)
 						{
@@ -1258,11 +1092,17 @@ namespace DotGram.Snapshots
 								u2 = Stood_DotGram(u2, s2);
 
 								if (u2 > 0)
+								{
+									values.Count0 = rr2_0;
+
 									continue;
+								}
 							}
 
 							break;
 						}
+
+						values.Count0 = rr2_0;
 
 						if (ways.Cursor > s2 && ways.Retry(s2))
 						{
@@ -1284,20 +1124,17 @@ namespace DotGram.Snapshots
 
 					p = q1;
 				}
+				if (unbuilt == 0) last0 = New_DotGram_List_With1(r0!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
 				return p;
 			}
 
-			public int ReadPart0_List_With1(int pos)
+			public int ReadPart0_List_With1(int pos, int refs_0)
 			{
 				var p = pos;
-				var q0 = Read_Sep_With1(p);
+				var q0 = Read_List_With1_Part2(p);
 				if (q0 < 0) return -1;
 				p = q0;
-				unbuilt++;
-				var q1 = Read_Word(p);
-				unbuilt--;
-				if (q1 < 0) return -1;
-				p = q1;
+				values.Push0(last0);
 				return p;
 			}
 
@@ -1391,6 +1228,61 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			public int Read_List_With1_Part2(int pos)
+			{
+				var s  = ways.Cursor;
+				var u  = 0;
+
+				while (true)
+				{
+					var q = ReadBody_List_With1_Part2(pos);
+
+					if (q >= 0)
+					{
+						if (u > 1)
+						{
+							u = Stood_DotGram(u, s);
+
+							if (u > 0)
+								continue;
+						}
+
+						return q;
+					}
+
+					if (ways.Cursor > s && ways.Retry(s))
+					{
+						u = Retried_DotGram(u);
+
+						continue;
+					}
+
+					Undeferred_DotGram(u);
+
+					return -1;
+				}
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int ReadBody_List_With1_Part2(int pos)
+			{
+				var p = pos;
+				var a0 = -1;
+				var b0 = -1;
+				string r1 = default!;
+				a0 = p;
+				var q0 = Read_Sep_With1(p);
+				if (q0 < 0) return -1;
+				p = q0;
+				b0 = p;
+				var q1 = Read_Word(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				r1 = last0;
+				if (unbuilt == 0) last0 = New_DotGram_List_With1_Part2((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, r1!);
+				return p;
+			}
+
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int Read_Sep_With1(int pos)
 			{
@@ -1449,6 +1341,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List_With1(int pos)
 			{
 				var p = pos;
+				var rb_0 = values.Count0;
 				var q0 = Read_List_With1(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -1462,25 +1355,37 @@ namespace DotGram.Snapshots
 
 		}
 
-		static int RecWhole_DotGram_List_With1(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
+		static int RecWhole_DotGram_List_With1(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
 			var ways = Ways_DotGram.Rent();
+			var values = ImmediateValues_DotGram.Rent();
 
 			try
 			{
-				var reader = new Reader_DotGram_List_With1(text, ways);
+				var reader = new Reader_DotGram_List_With1(text, ways, values);
 
 				reader.failure = failure;
+				if (failure.Unasked) reader.unbuilt = 1;
 
 				var end = reader.RecWholeRead_List_With1(pos);
 
 				failure = reader.failure;
+
+				if (end < 0)
+				{
+					value = default!;
+
+					return end;
+				}
+
+				value = reader.last0;
 
 				return end;
 			}
 			finally
 			{
 				Ways_DotGram.Return(ways);
+				ImmediateValues_DotGram.Return(values);
 			}
 		}
 
@@ -1491,16 +1396,18 @@ namespace DotGram.Snapshots
 			readonly global::System.ReadOnlySpan<char> text;
 			internal Failure failure;
 			readonly Ways_DotGram ways;
+			readonly ImmediateValues_DotGram values;
 			internal string last0;
 			internal int unbuilt;
 			internal Failure replayed;
 			internal int replayedMore;
 
-			internal Reader_DotGram_List(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
+			internal Reader_DotGram_List(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
 				this.text    = text;
 				this.failure = default;
 				this.ways    = ways;
+				this.values = values;
 				this.last0 = default!;
 				this.unbuilt = default!;
 				this.replayed = default!;
@@ -1598,11 +1505,12 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				unbuilt++;
+				var rb_0 = values.Count0;
+				string r0 = default!;
 				var q0 = Read_Word(p);
-				unbuilt--;
 				if (q0 < 0) return -1;
 				p = q0;
+				r0 = last0;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -1620,11 +1528,12 @@ namespace DotGram.Snapshots
 
 					var s2  = ways.Cursor;
 					var u2  = 0;
+					var rr2_0 = values.Count0;
 					var q1 = -1;
 
 					while (true)
 					{
-						q1 = ReadPart0_List(p);
+						q1 = ReadPart0_List(p, rb_0);
 
 						if (q1 >= 0)
 						{
@@ -1633,11 +1542,17 @@ namespace DotGram.Snapshots
 								u2 = Stood_DotGram(u2, s2);
 
 								if (u2 > 0)
+								{
+									values.Count0 = rr2_0;
+
 									continue;
+								}
 							}
 
 							break;
 						}
+
+						values.Count0 = rr2_0;
 
 						if (ways.Cursor > s2 && ways.Retry(s2))
 						{
@@ -1659,20 +1574,17 @@ namespace DotGram.Snapshots
 
 					p = q1;
 				}
+				if (unbuilt == 0) last0 = New_DotGram_List(r0!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
 				return p;
 			}
 
-			public int ReadPart0_List(int pos)
+			public int ReadPart0_List(int pos, int refs_0)
 			{
 				var p = pos;
-				var q0 = Read_Sep(p);
+				var q0 = Read_List_Part1(p);
 				if (q0 < 0) return -1;
 				p = q0;
-				unbuilt++;
-				var q1 = Read_Word(p);
-				unbuilt--;
-				if (q1 < 0) return -1;
-				p = q1;
+				values.Push0(last0);
 				return p;
 			}
 
@@ -1766,6 +1678,61 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			public int Read_List_Part1(int pos)
+			{
+				var s  = ways.Cursor;
+				var u  = 0;
+
+				while (true)
+				{
+					var q = ReadBody_List_Part1(pos);
+
+					if (q >= 0)
+					{
+						if (u > 1)
+						{
+							u = Stood_DotGram(u, s);
+
+							if (u > 0)
+								continue;
+						}
+
+						return q;
+					}
+
+					if (ways.Cursor > s && ways.Retry(s))
+					{
+						u = Retried_DotGram(u);
+
+						continue;
+					}
+
+					Undeferred_DotGram(u);
+
+					return -1;
+				}
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public int ReadBody_List_Part1(int pos)
+			{
+				var p = pos;
+				var a0 = -1;
+				var b0 = -1;
+				string r1 = default!;
+				a0 = p;
+				var q0 = Read_Sep(p);
+				if (q0 < 0) return -1;
+				p = q0;
+				b0 = p;
+				var q1 = Read_Word(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				r1 = last0;
+				if (unbuilt == 0) last0 = New_DotGram_List_Part1((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, r1!);
+				return p;
+			}
+
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int Read_Sep(int pos)
 			{
@@ -1817,6 +1784,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List(int pos)
 			{
 				var p = pos;
+				var rb_0 = values.Count0;
 				var q0 = Read_List(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -1830,25 +1798,37 @@ namespace DotGram.Snapshots
 
 		}
 
-		static int RecWhole_DotGram_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
+		static int RecWhole_DotGram_List(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
 			var ways = Ways_DotGram.Rent();
+			var values = ImmediateValues_DotGram.Rent();
 
 			try
 			{
-				var reader = new Reader_DotGram_List(text, ways);
+				var reader = new Reader_DotGram_List(text, ways, values);
 
 				reader.failure = failure;
+				if (failure.Unasked) reader.unbuilt = 1;
 
 				var end = reader.RecWholeRead_List(pos);
 
 				failure = reader.failure;
+
+				if (end < 0)
+				{
+					value = default!;
+
+					return end;
+				}
+
+				value = reader.last0;
 
 				return end;
 			}
 			finally
 			{
 				Ways_DotGram.Return(ways);
+				ImmediateValues_DotGram.Return(values);
 			}
 		}
 
@@ -4279,6 +4259,168 @@ namespace DotGram.Snapshots
 
 		sealed class ImmediateValues_DotGram
 		{
+			internal string[] Stack0 = new string[8];
+			internal int Count0;
+			internal int High0;
+
+			internal void Push0(string item)
+			{
+				if (Count0 == Stack0.Length)
+					global::System.Array.Resize(ref Stack0, Count0 * 2);
+
+				Stack0[Count0++] = item;
+
+				if (Count0 > High0) High0 = Count0;
+			}
+
+			internal string[] Take0(int from)
+			{
+				var taken = Peek0(from);
+
+				Count0 = from;
+
+				return taken;
+			}
+
+			internal string[] Peek0(int from)
+			{
+				var count = Count0 - from;
+
+				if (count == 0)
+					return global::System.Array.Empty<string>();
+
+				var taken = new string[count];
+
+				global::System.Array.Copy(Stack0, from, taken, 0, count);
+
+				return taken;
+			}
+
+
+			[global::System.ThreadStatic]
+			static ImmediateValues_DotGram? _spare;
+
+			[global::System.ThreadStatic]
+			static ImmediateValues_DotGram?[]? _deeper;
+
+			[global::System.ThreadStatic]
+			static int _deeperCount;
+
+			[global::System.ThreadStatic]
+			static ImmediateValues_DotGram? _large;
+
+			[global::System.ThreadStatic]
+			static int _largeIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<ImmediateValues_DotGram>? _largeLetGo;
+
+			[global::System.ThreadStatic]
+			static int _spareIdle;
+
+			[global::System.ThreadStatic]
+			static global::System.WeakReference<ImmediateValues_DotGram>? _spareLetGo;
+
+			const int LargeIdle = 8;
+
+			const int SpareIdle = 8;
+
+			internal static ImmediateValues_DotGram Rent()
+			{
+				var spare = _spare;
+
+				if (spare != null)
+					_spare = null;
+				else if (_deeperCount > 0)
+				{
+					spare = _deeper![--_deeperCount]!;
+					_deeper![_deeperCount] = null;
+				}
+				else if (_large != null)
+				{
+					spare = _large;
+					_large = null;
+				}
+				else if (_largeLetGo != null && _largeLetGo.TryGetTarget(out var letGo))
+				{
+					spare = letGo;
+					_largeLetGo.SetTarget(null!);
+				}
+				else if (_spareLetGo != null && _spareLetGo.TryGetTarget(out var letGoSpare))
+				{
+					spare = letGoSpare;
+					_spareLetGo.SetTarget(null!);
+				}
+				else
+					return new ImmediateValues_DotGram();
+
+				return spare;
+			}
+
+			internal static void Return(ImmediateValues_DotGram values)
+			{
+				var used = 0L + values.High0;
+
+				if (values.High0 > 0)
+				{
+					global::System.Array.Clear(values.Stack0, 0, values.High0);
+					values.Count0 = values.High0 = 0;
+				}
+
+
+				// Past the bound the store is not thrown away - that was a cliff
+				// and not a bound - it is kept while the work keeps wanting it, and handed
+				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
+				// first, above: what is kept is the room, never what was built in it.
+				if (0L + values.Stack0.Length > 1048576)
+				{
+					// The same question the ordinary slot asks below: is the room far larger than
+					// the use. The bound decides WHICH slot holds the store; it does not decide
+					// whether to keep it. This read the parse's use against the BOUND until
+					// 2026-09-21, and for a dense store the two are not the same quantity: the
+					// room counts three hundred value tables and the use counted only records, so
+					// a parse that had just filled a seventeen-megabyte store read as idle and the
+					// eighth STEADY parse of the same document threw the store away and rebuilt it.
+					if (!(0L + values.Stack0.Length > 4L * used))
+						_largeIdle = 0;
+					else if (++_largeIdle >= LargeIdle)
+					{
+						(_largeLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
+						_large = null;
+						_largeIdle = 0;
+
+						return;
+					}
+
+					if (_large != null && !ReferenceEquals(_large, values))
+						(_largeLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(_large)).SetTarget(_large);
+
+					_large = values;
+
+					return;
+				}
+
+				// The ordinary slot lets go by the same rule as the parked one: counted where a
+				// parse ENDS, against what that parse USED. At the rental it could not arrive,
+				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
+				// wants the room straight back still gets it, while one that does not has stopped
+				// holding it against everybody else.
+				if (!(0L + values.Stack0.Length > 4L * used))
+					_spareIdle = 0;
+				else if (++_spareIdle >= SpareIdle)
+				{
+					(_spareLetGo ??= new global::System.WeakReference<ImmediateValues_DotGram>(values)).SetTarget(values);
+					_spareIdle = 0;
+
+					return;
+				}
+
+				if (_spare == null)
+					_spare = values;
+				else if (_deeperCount < 3)
+					(_deeper ??= new ImmediateValues_DotGram?[3])[_deeperCount++] = values;
+			}
+
 			internal static bool IsDefault<T>(T value) => global::System.Collections.Generic.EqualityComparer<T>.Default.Equals(value, default!);
 		}
 

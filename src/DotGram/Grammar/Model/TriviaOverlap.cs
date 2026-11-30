@@ -208,7 +208,8 @@ static class TriviaOverlap
 		{
 			for (var i = 0; i < parts.Count && Found is null; i++)
 			{
-				if (!(parts[i] is Node.Call(var called, _) && ReferenceEquals(called, Seam)))
+				// A seam a joined string captures, for the text it gives between two pieces, is a seam all the same.
+				if (!IsSeam(parts[i]))
 					continue;
 
 				// At the start or the end of a turn, what stands on the far side is the other end
@@ -238,6 +239,23 @@ static class TriviaOverlap
 					}
 				}
 			}
+		}
+
+		// A seam a joined string captures, for the text it gives between two pieces, is a seam all the same: the call of the
+		// trivia captured, or of the rule made to hand on its text once per turn.
+		bool IsSeam(Node part)
+		{
+			if (part is Node.Capture(_, var held))
+				part = held;
+
+			if (part is not Node.Call(var called, _))
+				return false;
+
+			if (ReferenceEquals(called, Seam))
+				return true;
+
+			return called.Declaration is not null && graph.Bodies.TryGetValue(called, out var body) &&
+				body is Node.Construct(Node.Capture(_, Node.Call(var read, _)), Construction.Expression) && ReferenceEquals(read, Seam);
 		}
 
 		bool Overlaps(FirstSets.First edge)

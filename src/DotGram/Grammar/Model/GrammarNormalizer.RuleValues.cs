@@ -71,10 +71,11 @@ sealed partial class GrammarNormalizer
 {
 	/// <summary>
 	/// Whether a published rule with no type and no names is a string, its pieces joined (§4.1), or, as before, the text
-	/// it matched. One with a piece that has no text to join, or that binds a text, is the text it matched either way. Off
-	/// until the published rule is decided: the switch is the whole of the change, and the gate reads the same setting.
+	/// it matched. One with a piece that has no text to join, or that binds a text, is the text it matched either way, and
+	/// so is one whose every piece is its own text: the join of those is the text they matched. The gate reads the same
+	/// setting.
 	/// </summary>
-	static readonly bool PublishedPlumbingJoins = false;
+	static readonly bool PublishedPlumbingJoins = true;
 
 	/// <summary>The decision for every rule that has a type.</summary>
 	readonly Dictionary<RuleSymbol, RuleValue> _ruleValues = [];
@@ -301,7 +302,7 @@ sealed partial class GrammarNormalizer
 	/// <summary>What a call is to a string rule that reads it: nothing, its text, a value to join, or a piece that has none.</summary>
 	enum Piece
 	{
-		/// <summary>Trivia: it gives nothing.</summary>
+		/// <summary>Trivia: its text where it stands between two pieces, and nothing at either edge of the string.</summary>
 		Nothing,
 
 		/// <summary>Its own text: a rule that builds nothing, or a string rule that is its own text.</summary>
@@ -342,7 +343,8 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>
 	/// The string rules, and the untyped rules a string reads through, that are not their own text: a least fixpoint over their
-	/// calls. A rule is its text unless it reads a built string, a character, a rule that is not its text, or a seam.
+	/// calls. A rule is its text unless it reads a built string, a character, or a rule that is not its text. A seam keeps it
+	/// its text: trivia between two pieces gives the text it matched, which is the text between them.
 	/// </summary>
 	HashSet<RuleSymbol> NotOwnText(IReadOnlyList<RuleSymbol> candidates)
 	{
@@ -361,7 +363,7 @@ sealed partial class GrammarNormalizer
 				{
 					var piece = PieceOf(rule, call, joined);
 
-					if (piece is Piece.Nothing or Piece.Built or Piece.Char || piece == Piece.Through && joined.Contains(call.Rule))
+					if (piece is Piece.Built or Piece.Char || piece == Piece.Through && joined.Contains(call.Rule))
 					{
 						joined.Add(rule);
 						changed = true;
@@ -1021,9 +1023,22 @@ sealed partial class GrammarNormalizer
 				case Node.Bind:
 					return null;
 
+				// Trivia gives its text where it stands between two pieces that gave any, and nothing at either edge of the
+				// string. A rule made for a part of another, or for an untyped rule read in place, is not a string of its own:
+				// its trivia stands between pieces of its owner's, and gives its text.
+				case Node.Call call when PieceOf(rule, call, empty) == Piece.Nothing:
+				{
+					var name = Unreserved("item" + reserved.Count, reserved);
+
+					parts.Add(Owned(rule) ? JoinPart.Between(name) : JoinPart.Held(name));
+					_listed.Add((rule, name));
+					_seamCaptures.Add((rule, name));
+
+					return new WalkStep(new Node.Capture(name, node), false);
+				}
+
 				// What reads nothing, a call of `eof` as a lookahead, gives nothing.
 				case Node.Call(var called, _) when _bodies.TryGetValue(called, out var read) && ReadsNothing(read):
-				case Node.Call call when PieceOf(rule, call, empty) == Piece.Nothing:
 				case Node.Lookahead or Node.Guard or Node.Condition or Node.Behind or Node.Glue or Node.Empty or Node.Reading:
 				case Node.Repeat(_, _, 0):
 				case Node.Counted(_, _, CountBound.Items(0)):
@@ -1107,6 +1122,17 @@ sealed partial class GrammarNormalizer
 								rebuilt.Add(new Node.Capture(named, Valued(call)));
 								break;
 
+							// Trivia between the pieces of a turn, and between one turn and the next, gives its text: a value per
+							// turn, as every other piece of the turn.
+							case Node.Call call when PieceOf(rule, call, empty) == Piece.Nothing:
+							{
+								var name = Unreserved("item" + reserved.Count, reserved);
+
+								turn.Add(Owned(rule) ? JoinPart.Between(name) : JoinPart.Held(name));
+								rebuilt.Add(new Node.Capture(name, new Node.Call(SeamRule(call.Rule, rule), [])));
+								break;
+							}
+
 							case Node.Call call when !Silent(call):
 							{
 								var name = Unreserved("item" + reserved.Count, reserved);
@@ -1136,10 +1162,10 @@ sealed partial class GrammarNormalizer
 
 				// A repetition of one call gives the value of each turn; of more, each turn is joined by a rule of its own.
 				case Node.Repeat(var body, var min, var max):
-					return Held(Repeated(node, new Node.Repeat(Turn(body), min, max)), inside: true);
+					return Turned(Seamed(body, max is not 1), turn => Repeated(node, new Node.Repeat(turn, min, max)));
 
 				case Node.Counted(var body, var min, var max):
-					return Held(Placed(node, new Node.Counted(Turn(body), min, max)), inside: true);
+					return Turned(Seamed(body, max is not CountBound.Items { Count: 0 or 1 }), turn => Placed(node, new Node.Counted(turn, min, max)));
 
 				default:
 					moved = true;
@@ -1198,6 +1224,10 @@ sealed partial class GrammarNormalizer
 				{
 					switch (node)
 					{
+						// Trivia read in the repetition is the text between the pieces gathered around it.
+						case Node.Call call when PieceOf(rule, call, empty) == Piece.Nothing:
+							return new WalkStep(Taken(new Node.Call(SeamRule(call.Rule, rule), [])), false);
+
 						case Node.Call(var called, _) when _bodies.TryGetValue(called, out var reads) && ReadsNothing(reads):
 						case Node.Call call when Silent(call):
 						case Node.Lookahead or Node.Guard or Node.Condition or Node.Behind or Node.Glue or Node.Empty or Node.Reading:
@@ -1307,6 +1337,36 @@ sealed partial class GrammarNormalizer
 					: call;
 			}
 
+			// The turns of a repetition. The seam a turn begins with, woven between turns or spacing a list (SpaceLists), is
+			// the rule's own, a capture of it per turn beside the turn's value: it gives its text between two pieces as every
+			// other seam of the rule does, whichever turns they stand in, and the rule a turn is given holds no seam at its edge.
+			WalkStep Turned(Node body, Func<Node, Node> repeated)
+			{
+				if (body is Node.Sequence(var pieces) && pieces.Count > 1 && pieces[0] is Node.Call call &&
+					PieceOf(rule, call, empty) == Piece.Nothing)
+				{
+					var seam = Unreserved("item" + reserved.Count, reserved);
+					var item = Unreserved("item" + reserved.Count, reserved);
+					var rest = pieces.Count == 2 ? pieces[1] : new Node.Sequence([.. pieces.Skip(1)]);
+
+					parts.Add(JoinPart.Turns([Owned(rule) ? JoinPart.Between(seam) : JoinPart.Held(seam), JoinPart.Held(item)]));
+					_listed.Add((rule, item));
+
+					// What a turn reads is a value of its own, one per turn: a string, a character, or a rule that joins it.
+					var turn = rest is Node.Call one ? Valued(one) : Turn(rest);
+
+					return new WalkStep(repeated(new Node.Sequence([new Node.Capture(seam, new Node.Call(SeamRule(call.Rule, rule), [])), new Node.Capture(item, turn)])), false);
+				}
+
+				return Held(repeated(Turn(body)), inside: true);
+			}
+
+			// The turn of a list, with the seam it is spaced by read first in it.
+			Node Seamed(Node body, bool many)
+			{
+				return many && _trivia.TryGetValue(rule, out var seam) && Listed(body) ? new Node.Sequence([seam, body]) : body;
+			}
+
 			// What one turn reads: the call it is, or a rule of its own that joins it.
 			Node Turn(Node body)
 			{
@@ -1326,7 +1386,7 @@ sealed partial class GrammarNormalizer
 		{
 			return CallsIn(node).Any(call => PieceOf(rule, call, empty) switch
 			{
-				Piece.Nothing or Piece.Built or Piece.Char => true,
+				Piece.Built or Piece.Char => true,
 				Piece.Through => _ruleValues.TryGetValue(call.Rule, out var through) ? through.Source == ValueSource.Joined : JoinedThrough(call.Rule),
 				_ => false,
 			});
@@ -1358,7 +1418,49 @@ sealed partial class GrammarNormalizer
 	/// <summary>A rule of its own for a part of a string that is joined from more than one reading.</summary>
 	RuleSymbol PartRule(RuleSymbol owner, Node node)
 	{
-		return Synthetic(owner, owner.Name + "_Part" + ++_parts, node, _language.Spelling(KnownType.Text), ValueSource.Joined);
+		var made = Synthetic(owner, owner.Name + "_Part" + ++_parts, node, _language.Spelling(KnownType.Text), ValueSource.Joined);
+
+		_joinParts.Add(made);
+
+		return made;
+	}
+
+	/// <summary>The rules <see cref="PartRule"/> made.</summary>
+	readonly HashSet<RuleSymbol> _joinParts = [];
+
+	/// <summary>The captures of trivia a joined string gives the text of, by rule (<see cref="ResultMember.Seam"/>).</summary>
+	readonly HashSet<(RuleSymbol Rule, string Name)> _seamCaptures = [];
+
+	/// <summary>The string rules made to hand on the text of a trivia, by the trivia.</summary>
+	readonly Dictionary<RuleSymbol, RuleSymbol> _seamRules = [];
+
+	/// <summary>
+	/// A string rule that reads a trivia and is the text it read, for a seam a joined string reads once per turn: a value per
+	/// turn, where a capture of the text would be the text of every turn at once.
+	/// </summary>
+	RuleSymbol SeamRule(RuleSymbol trivia, RuleSymbol owner)
+	{
+		if (_seamRules.TryGetValue(trivia, out var made))
+			return made;
+
+		made = Synthetic(
+			trivia.Declaration is null ? owner : trivia, trivia.Name + "_Seam",
+			new Node.Construct(new Node.Capture("seam", new Node.Call(trivia, [])), new Construction.Expression("seam.ToString()")),
+			_language.Spelling(KnownType.Text), ValueSource.Explicit);
+
+		_seamRules[trivia] = made;
+		_seamCaptures.Add((made, "seam"));
+
+		return made;
+	}
+
+	/// <summary>
+	/// Whether a joined rule is a string of its own, whose edges are its own: not one made for a part of another or for an
+	/// untyped rule read in place, whose trivia stands between pieces of its owner's.
+	/// </summary>
+	bool Owned(RuleSymbol rule)
+	{
+		return !_joinParts.Contains(rule) && !_readThrough.ContainsValue(rule);
 	}
 
 	/// <summary>

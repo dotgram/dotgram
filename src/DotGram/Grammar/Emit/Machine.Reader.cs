@@ -6866,7 +6866,7 @@ sealed partial class Machine
 				if (member.Rule is null)
 				{
 					var missing = machine.BorrowedCaptures ? machine.EmptyCapture : member.IsOptional ? "null" : "string.Empty";
-					var cut     = machine.Cut($"{handed}From", $"{handed}To - {handed}From");
+					var cut     = machine.Cut(member, $"{handed}From", $"{handed}To - {handed}From");
 
 					// A string the construction will want as well is kept for it: declared at the
 					// method's start, where the construction can see it, and taken there where it

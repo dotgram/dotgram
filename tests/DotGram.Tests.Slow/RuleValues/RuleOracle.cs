@@ -7,8 +7,9 @@ namespace DotGram.Tests.RuleValues;
 // The oracle of the rule-value gate: what a grammar of the gate must give, written from the rule alone and never from the
 // generator. A rule without => is one of four kinds, by its type:
 //   C (string): the pieces it matched on the route taken, joined: a call of a string rule gives its value, a call of a char
-//               rule its character, an untyped rule is read through, trivia and lookaheads give nothing, anything else gives
-//               its text; a piece of another type is an error.
+//               rule its character, an untyped rule is read through, lookaheads give nothing, anything else gives its text;
+//               between two pieces that give any, the input between them (the trivia read there), and nothing before the
+//               first or after the last; a piece of another type is an error.
 //   S (span):   the bounds of what it matched.
 //   A (array):  the value of every call of a rule of the element type, in order; untyped rules are read through.
 //   O (other):  the one unnamed call of a rule of its type on every route; else the constructor its names fill; else an error.
@@ -48,7 +49,13 @@ sealed class Rule
 	public bool LeftRecursive { get; init; }
 
 	/// <summary>A published rule with no type and no names, read as the published version did: its own text.</summary>
-	public bool OwnText { get; init; }
+	public bool OwnText { get; set; }
+
+	/// <summary>
+	/// A rule with no type and no names, which is a string rule. One with a piece that has no text to join, or that binds a
+	/// text, is its own text, as the published version read it.
+	/// </summary>
+	public bool Unsaid { get; init; }
 
 	/// <summary>The decision of the alternatives of the rule; for a left-recursive rule, of its seeds and then of its steps.</summary>
 	public Decision[] Groups { get; set; } = [];
@@ -83,10 +90,10 @@ static class RuleOracle
 	/// <summary>
 	/// A published rule with no type written and no names (<c>Start = '&lt;' &amp; Word &amp; '&gt;'</c>) is a string rule: its
 	/// value is its pieces joined. False reads it as the published version did, its own text. A rule typed by an untyped
-	/// helper (<c>Start : Plain = …</c>) is a string rule under either value. False by default, which is what the generator
-	/// does until the published rule is decided; <c>DOTGRAM_RULEVALUES_UNTYPED_JOINS=1</c> reads the other way.
+	/// helper (<c>Start : Plain = …</c>) is a string rule under either value. True by default, which is what the generator
+	/// does; <c>DOTGRAM_RULEVALUES_UNTYPED_JOINS=0</c> reads the other way.
 	/// </summary>
-	public static bool UntypedPublishedJoins { get; } = Environment.GetEnvironmentVariable("DOTGRAM_RULEVALUES_UNTYPED_JOINS") is "1" or "true";
+	public static bool UntypedPublishedJoins { get; } = Environment.GetEnvironmentVariable("DOTGRAM_RULEVALUES_UNTYPED_JOINS") is not ("0" or "false");
 
 	/// <summary>What the oracle expects of the input.</summary>
 	public static Expectation Expected(RuleShape shape, Mode mode, string input)
@@ -151,7 +158,7 @@ sealed partial class Grammar
 		var untyped = unsaid && Walk(body, true).OfType<Named>().Any();
 		var string_ = takesUntyped || (unsaid && !untyped);
 
-		Tested = Make(shape.RuleName, string_ ? "string" : TypeOf(type), type.How == TypeSaid.Sequence, untyped, body, shape.LeftRecursive, unsaid && string_ && !RuleOracle.UntypedPublishedJoins);
+		Tested = Make(shape.RuleName, string_ ? "string" : TypeOf(type), type.How == TypeSaid.Sequence, untyped, body, shape.LeftRecursive, unsaid && string_ && !RuleOracle.UntypedPublishedJoins, unsaid && string_);
 
 		_rules.Add(Tested);
 
@@ -197,7 +204,7 @@ sealed partial class Grammar
 		return type.Taken is { } taken ? LeafInfo(taken.Name).Type : type.ClrType;
 	}
 
-	static Rule Make(string name, string? type, bool array, bool untyped, IReadOnlyList<Expr> body, bool leftRecursive, bool ownText = false)
+	static Rule Make(string name, string? type, bool array, bool untyped, IReadOnlyList<Expr> body, bool leftRecursive, bool ownText = false, bool unsaid = false)
 	{
 		var kind = untyped || type is null ? Kind.Untyped : array ? Kind.A : type switch
 		{
@@ -206,7 +213,7 @@ sealed partial class Grammar
 			_            => Kind.O,
 		};
 
-		return new Rule { Name = name, Kind = kind, Type = type, Alternatives = body, LeftRecursive = leftRecursive, OwnText = ownText };
+		return new Rule { Name = name, Kind = kind, Type = type, Alternatives = body, LeftRecursive = leftRecursive, OwnText = ownText, Unsaid = unsaid };
 	}
 
 	/// <summary>The type of a helper that is read as a single token, and whether it builds its value.</summary>
@@ -396,7 +403,8 @@ sealed partial class Grammar
 
 	/// <summary>
 	/// A string rule is not its own text where a piece builds a value that differs from its text: a built string, a
-	/// character, or a rule that is not pure itself (a least fixpoint over its calls), or a woven seam that can be non-empty.
+	/// character, or a rule that is not pure itself (a least fixpoint over its calls). A woven seam keeps it its text: the
+	/// trivia between two pieces gives the text it read.
 	/// </summary>
 	bool Impure(Rule rule)
 	{
@@ -406,9 +414,6 @@ sealed partial class Grammar
 		try
 		{
 			var nodes = Walk(rule.Alternatives).ToList();
-
-			if (_shape.Trivia && nodes.OfType<Sequence>().Any(static s => s.Items.Length >= 2))
-				return true;
 
 			return nodes.Where(IsCall).Any(c => Classify(c, rule) is Piece.Built or Piece.Char);
 		}
@@ -505,6 +510,14 @@ sealed partial class Grammar
 			case Kind.C:
 				if (rule.OwnText)
 					return [Decision.Of(Source.Extent, "C")];
+
+				// A rule with no type and no names that has a piece of another type, or that binds a text, is its own text.
+				if (rule.Unsaid && (calls.Any(c => Classify(c, rule) == Piece.Other) || Walk(rule.Alternatives).Any(static e => e is Bind or BackRef)))
+				{
+					rule.OwnText = true;
+
+					return [Decision.Of(Source.Extent, "C")];
+				}
 
 				if (calls.Any(c => Classify(c, rule) == Piece.Other))
 					return [Decision.Fail("C", "E-NONTEXT")];
@@ -861,9 +874,6 @@ sealed partial class Grammar
 					}
 				}
 
-				if (_shape.Trivia && nodes.OfType<Sequence>().Any(static s => s.Items.Length >= 2))
-					Features.Add("C-seam");
-
 				if (nodes.OfType<Named>().Any(static n => n.Inner is Call { Atom: null }))
 					Features.Add("C-names-of-constructor");
 
@@ -954,6 +964,10 @@ sealed partial class Grammar
 
 			return new Expectation(Source.SamePublished, null, mode == Mode.B && RawCapture(Tested) ? "GRAM4026" : null, null, Decision.Row);
 		}
+
+		// Over tokens there is no form over bytes (GRAM4026, as in 0.3.0).
+		if (mode == Mode.B && _shape.Lexical)
+			return new Expectation(Source.Error, null, "GRAM4026", null, "C");
 
 		// Over bytes a string cannot be joined from a built string or a character without decoding.
 		if (mode == Mode.B && _rules.Any(r => r.Kind == Kind.C && Impure(r)))

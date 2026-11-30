@@ -135,7 +135,8 @@ public sealed class ComposedValueTests
 	[InlineData("Start : @string = '<' & (w: Bare & ',' & Esc)? & '>' & when @(w == null || w.Length > 0)", "<>", "<>")]
 	[InlineData("Start : Word = '<' & ((',' & w: P(Word))*)? & '>' & when @(w != null)\nP(x) = '(' & x & ')'", "<,(ab),(cd)>", "<,(W:ab),(W:cd)>")]
 	[InlineData("Start : @string = '<' & (w: Esc & Bare)* & '>' & when @(w != null)", "<\\nab\\ncd>", "<\nab\ncd>")]
-	[InlineData("trivia = [' ']*\nStart : @string = Bare & '.' & Bare", "a . b", "a.b")]
+	[InlineData("trivia = [' ']*\nStart : @string = Bare & '.' & Bare", "a . b", "a . b")]
+	[InlineData("trivia = [' ']*\nStart : @string = Word & '.' & Bare", "a . b", "W:a . b")]
 	public void A_string_is_its_pieces_joined(string grammar, string input, string expected)
 	{
 		const string helpers =

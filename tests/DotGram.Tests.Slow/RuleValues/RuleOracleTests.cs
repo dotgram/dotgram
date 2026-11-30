@@ -101,10 +101,18 @@ public sealed class RuleOracleTests
 		Assert.Equal("[0..5)", Value("left recursion, span", 1));
 		Assert.StartsWith("Pair{A=", Value("left recursion, a type with a constructing seed", 0));
 
+		// Trivia between two pieces gives its text: a string over text alone is the text it matched, and a joined one keeps
+		// the trivia between its pieces.
 		var spaced = RuleShapes.Fixed().First(f => f.Id == "fixed/trivia, a string rule over two text rules");
 		var text   = RulePrinter.Print(spaced).Routes[0].Input;
 
-		Assert.Equal("\"" + text.Replace(" ", "", StringComparison.Ordinal) + "\"", Value("trivia, a string rule over two text rules", 0));
+		Assert.Contains(" ", text, StringComparison.Ordinal);
+		Assert.Equal("\"" + text + "\"", Value("trivia, a string rule over two text rules", 0));
+
+		var built  = RuleShapes.Fixed().First(f => f.Id == "fixed/trivia, a string rule over two built strings");
+		var pieces = RulePrinter.Print(built).Routes[0].Input.Split(" . ");
+
+		Assert.Equal("\"W:" + pieces[0] + " . W:" + pieces[1] + "\"", Value("trivia, a string rule over two built strings", 0));
 	}
 
 	[Fact]

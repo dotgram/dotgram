@@ -1136,10 +1136,14 @@ is about. Over characters a rule earns its own commit only by being written insi
    the rule's names fill a constructor or the settable properties of the type, by name (§7.3), and a name written
    directly on a call, `x: Quoted`, makes the call one of them; a route that names none is `GRAM4008`.
 4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; a rule typed by a rule that
-   declares no type and captures nothing is a `string`. A **string** is its pieces joined, in order: a call of a string
-   or a `@char` rule gives its value, a rule that declares no type is read through, trivia gives nothing, and a literal
-   or any other piece of the input gives its text. Where every piece is its own text the value is the text the rule
-   matched, which is what most string rules are. A piece of another type, a number or a span, has no text to join and is
+   declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
+   of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
+   or a `@char` rule gives its value, a rule that declares no type is read through, and a literal or any other piece of
+   the input gives its text. Trivia (§4.5) gives the text it read where it stands between two pieces that give any, and
+   nothing before the first of them or after the last: with `trivia = { ' '* }` and `Word : @string = w: Letters =>
+   @("W:" + w)`, `Pair = Word & '=' & Word` on `a =  b` is `"W:a =  W:b"`. Over tokens it is the input between the two
+   tokens, which is the same text. Where every piece is its own text the value is the text the rule matched, the trivia
+   between its pieces included, which is what most string rules are. A piece of another type, a number or a span, has no text to join and is
    `GRAM4008`, which names it and shows the `=>` to write. A **span** is the bounds of what the rule matched. The
    value is the rule's own: the trivia a `parse` reads before and after a published rule is not in it (§6).
 

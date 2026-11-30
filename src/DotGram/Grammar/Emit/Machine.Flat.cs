@@ -746,7 +746,7 @@ sealed partial class Machine
 
 					expression =
 						$"{start} < 0 ? {expression} : " +
-						Cut(start, $"flat{instance}_{slot}End - {start}");
+						Cut(member, start, $"flat{instance}_{slot}End - {start}");
 				}
 
 				file.Line($"var {local} = {expression};");

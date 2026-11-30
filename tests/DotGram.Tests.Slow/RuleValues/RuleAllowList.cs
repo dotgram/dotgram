@@ -101,10 +101,6 @@ static class RuleAllowList
 			"a span rule is the bounds of what it matched, names or no names: a rule that takes a span's type and writes names no longer hands on its operand's bounds",
 			static c => c.Differs && c.Grammar.Start.Kind == DotGram.Tests.RuleValues.Kind.S && (c.Shape.Type.How == TypeSaid.Taken || c.Shape.SeenFrom != SeenFrom.Itself)),
 
-		new("trivia-dropped-in-string-rule", Impact.Silent,
-			"the trivia woven between the operands of a string rule is no part of its value, over characters and over kinds",
-			static c => c.Differs && c.Has("C-seam")),
-
 		new("char-piece-gives-character", Impact.Silent,
 			"a rule of type char inside a string rule gives its character, not the text it matched",
 			static c => c.Differs && c.Has("C-char")),

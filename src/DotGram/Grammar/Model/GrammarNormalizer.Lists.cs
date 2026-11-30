@@ -197,6 +197,20 @@ sealed partial class GrammarNormalizer
 	/// </remarks>
 	bool Spaceable(RuleSymbol called)
 	{
+		// A rule made for a turn of a joined string is spaced as the turn it was made from: the seam such a turn begins with is
+		// its owner's to read (GrammarNormalizer.RuleValues.cs). One made to read an untyped rule in place is spaced as that
+		// rule is.
+		if (_joinParts.Contains(called))
+			return false;
+
+		foreach (var through in _readThrough)
+			if (through.Value == called)
+			{
+				called = through.Key;
+
+				break;
+			}
+
 		return _types.ContainsKey(called) ||
 		_trivia.TryGetValue(called, out var inner) &&
 		_bodies.TryGetValue(called, out var body) &&

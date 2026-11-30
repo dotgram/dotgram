@@ -1646,6 +1646,26 @@ sealed partial class Machine
 			helper.Line("return source.Substring(began, ended - began);");
 		}
 
+		if (_gaps)
+		{
+			helper.Line();
+			helper.Line("/// <summary>The input the lexer skipped before a token: the trivia between it and the token before it.</summary>");
+
+			using (helper.Block(
+				$"static string {Tag.Named("Gap")}(" +
+				"string source, int[] starts, int[] lengths, int at)"))
+			{
+				// Before the first token the trivia stands at the edge of every rule, and gives nothing; after the last one,
+				// where the cutting stopped is written in the slot after it.
+				helper.Line("if (at <= 0 || at >= starts.Length)");
+				helper.Then("return string.Empty;");
+				helper.Line();
+				helper.Line("var began = starts[at - 1] + lengths[at - 1];");
+				helper.Line();
+				helper.Line("return starts[at] > began ? source.Substring(began, starts[at] - began) : string.Empty;");
+			}
+		}
+
 		if (!_spans)
 			return helper.ToString();
 
@@ -1700,6 +1720,22 @@ sealed partial class Machine
 			? $"{Tag.Named("Text")}(parserSource, parserStarts, parserLengths, {from}, {length})"
 			: $"text.Slice({from}, {length}){(BorrowedCaptures ? "" : ".ToString()")}";
 	}
+
+	/// <summary>
+	/// The text of a text member between a position and a length: a cut, except over kinds for the trivia a joined string
+	/// read, which the lexer skipped, and whose text is the input between the token before it and the token after it.
+	/// </summary>
+	string Cut(ResultMember member, string from, string length)
+	{
+		if (!OverKinds || !member.Seam)
+			return Cut(from, length);
+
+		_gaps = true;
+
+		return $"{Tag.Named("Gap")}(parserSource, parserStarts, parserLengths, {from})";
+	}
+
+	bool _gaps;
 
 	/// <summary>
 	/// The token a terminal that builds stands on: the source it came from, where it begins,
@@ -4489,6 +4525,7 @@ sealed partial class Machine
 							$"var guardCaptured{memberIndex} = guardCaptured{memberIndex}At < 0 ? " +
 							(BorrowedCaptures ? EmptyCapture : member.IsOptional ? "null" : "string.Empty") + " : " +
 							Cut(
+								member,
 								$"entries[guardCaptured{memberIndex}At].Position",
 								$"entries[guardCaptured{memberIndex}At].Value - " +
 								$"entries[guardCaptured{memberIndex}At].Position") + ";");

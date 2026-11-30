@@ -370,10 +370,11 @@ sealed partial class Grammar
 				{
 					var text = new StringBuilder();
 
-					if (rule.OwnText)
+					// A string whose every piece is its own text is the text it matched.
+					if (rule.OwnText || !grammar.Impure(rule))
 						text.Append(input, node.Start, node.End - node.Start);
 					else
-						Join(node, text);
+						Joined(node, text);
 
 					return mode == Mode.B ? Val.Bytes(text.ToString()) : Val.Str(text.ToString());
 				}
@@ -542,29 +543,52 @@ sealed partial class Grammar
 			return Val.Host(rule.Name, rule.Name + "{" + string.Join(",", members) + "}");
 		}
 
-		// Rule C: the pieces of the route, joined. Names change nothing; trivia, lookaheads, {0} and guards give nothing.
-		void Join(Node node, StringBuilder into)
+		// Rule C: the pieces of the route, joined, and between two pieces that give any, the input between them: the trivia
+		// read there. Nothing before the first such piece or after the last. Names change nothing; lookaheads, {0} and
+		// guards give nothing, and an untyped rule is read as if written in place.
+		void Joined(Node node, StringBuilder into)
+		{
+			var pieces = new List<(int Start, int End, string Text)>();
+
+			Join(node, pieces);
+
+			var last = -1;
+
+			foreach (var (start, end, text) in pieces)
+			{
+				if (text.Length == 0)
+					continue;
+
+				if (last >= 0 && start > last)
+					into.Append(input, last, start - last);
+
+				into.Append(text);
+				last = end;
+			}
+		}
+
+		void Join(Node node, List<(int Start, int End, string Text)> into)
 		{
 			switch (node.Expr)
 			{
 				case Literal or Lexeme or AnyItems:
-					into.Append(input, node.Start, node.End - node.Start);
+					into.Add((node.Start, node.End, input.Substring(node.Start, node.End - node.Start)));
 					break;
 
 				case Call c:
-					into.Append(Leaf(c.Rule.Name, node.Start, node.End).Raw);
+					into.Add((node.Start, node.End, Leaf(c.Rule.Name, node.Start, node.End).Raw));
 					break;
 
 				case SelfCall or RuleRef:
 					if (node.Rule!.Kind == Kind.Untyped)
 						Join(node.Body!, into);
 					else
-						into.Append(Eval(node.Rule, node.Body!).Raw);
+						into.Add((node.Start, node.End, Eval(node.Rule, node.Body!).Raw));
 
 					break;
 
 				case BackRef:
-					into.Append(input, node.Start, node.End - node.Start);
+					into.Add((node.Start, node.End, input.Substring(node.Start, node.End - node.Start)));
 					break;
 
 				case Bind:

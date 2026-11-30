@@ -1132,7 +1132,10 @@ sealed partial class GrammarNormalizer
 					// A sequence is never absent: no iterations is an empty one, the same way
 					// a run of no text is "".
 					IsOptional: !slot.IsSequence && !Writes(body, slot.Name),
-					[]));
+					[])
+				{
+					Seam = _seamCaptures.Contains((rule, slot.Name)),
+				});
 			}
 
 			for (var i = 0; i < members.Count; i++)

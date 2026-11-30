@@ -399,6 +399,12 @@ sealed record ResultMember(
 	/// </summary>
 	public string? Element { get; init; }
 
+	/// <summary>
+	/// Whether the member holds the trivia a joined string read where it stands (§4.1 case 4): its text. Over tokens it is the
+	/// input between the token before it and the token after it, which the lexer skipped.
+	/// </summary>
+	public bool Seam { get; init; }
+
 	/// <summary>Whether a slot of this name is one of this member's.</summary>
 	public bool Takes(string capture)
 	{
