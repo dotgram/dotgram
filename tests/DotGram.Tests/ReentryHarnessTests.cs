@@ -142,6 +142,13 @@ public sealed class ReentryHarnessTests
 		"T = A & 'c'\nA = '.' & 'a' | (@Dot | @Still) & A & 'b'",
 		"T = A & 'c'\nA = '.' & 'a' | @Half & '.'* & A & 'b'",
 
+		// Where only the first reading of the rule is kept: inside a lookahead, and inside braces, where the rule is read
+		// as written.
+		"T = ?=(A & 'b') & A & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = ?=A & A & 'c'\nA = 'a' | @Half & A & 'b'",
+		"T = { A } & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { A & 'b' } & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { A } & 'c'\nA = 'a' | @Half & A & 'b'",
 		// Two recursive alternatives: the search is exponential in the input left, accepted or not.
 		"T = A & 'c'\nA = 'a' | @Still & A & 'b' | @Still & A & 'd'",
 
