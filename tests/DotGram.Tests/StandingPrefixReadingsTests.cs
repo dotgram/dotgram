@@ -184,6 +184,7 @@ public sealed class StandingPrefixReadingsTests
 	[InlineData("T = U & eof\nU = when @(true) & A\nA = 'a' | @Ws & A & 'x'", "'U', which calls into it, reads a 'when'")]
 	[InlineData("context : @object\nT = A & eof\nA = 'a' | @Ws & A & 'x'", "the grammar declares a 'context'")]
 	[InlineData("T = { A } & eof\nA = 'a' | @Ws & A & 'x'", "it is read inside braces in 'T'")]
+	[InlineData("T = X & '#' & {Sum & '!'} & ';' | 'a'+ & '#' & {Sum & '!'} & eof\nX = 'a'* & 'a'*\nSum = Num | @Ws & Sum & '+' & Num\nNum = ['0'..'9']+", "it is read inside braces in 'T'")]
 	public void A_cycle_read_as_written_is_told_the_reason(string grammar, string reason)
 	{
 		var told = Compile(grammar).Where(static one => one.Id == "GRAM5021").ToList();
