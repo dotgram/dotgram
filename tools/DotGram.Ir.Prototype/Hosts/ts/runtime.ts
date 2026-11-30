@@ -171,12 +171,10 @@ export class Runtime
 	static readonly TIE_CAP = 16384;
 
 	// A refusal: furthest, it clears what was said short of it (one that names nothing too); where the
-	// reading stands, a set ties unless it is the first or the last tie; a guard's set is said once.
+	// reading stands, a set ties unless it is the first or the last tie; a guard's set is said once. A
+	// place that records nothing (UNRECORDED) is never printed as a refusal, so never comes here.
 	refuse(at: number, expected: number): void
 	{
-		if (expected === Runtime.UNRECORDED)
-			return;
-
 		if (this.silent)
 		{
 			if (at > this.refusedAt)

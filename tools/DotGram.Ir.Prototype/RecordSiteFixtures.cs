@@ -93,6 +93,43 @@ static class SiteGrammars
 		parse Start
 		""";
 
+	/// <summary>
+	/// A choice whose widest group is read by a call of a rule that says its own refusal, and the same with one that
+	/// does not: refused where nothing begins either, the choice's set is said over the call's — but where the rule's
+	/// own words stand there, nothing the call said goes; and where nothing stood there before the call, all of it does.
+	/// </summary>
+	public const string OverWords = """
+		Start : @V = v: Pick & eof  => @(Twin.C(0, v))
+		Pick  : @V = w: Word => @(Twin.C(1, w)) | '!' => @(Twin.C(2))
+		Word  : @V on fail "Expected a word."
+			= t: ['g'..'z']+         => @(Twin.C(3, t))
+			| '(' & w: Word & ')'    => @(Twin.C(4, w))
+		Other : @V = v: Plain & eof => @(Twin.C(5, v))
+		Plain : @V = w: Bare => @(Twin.C(6, w)) | '!' => @(Twin.C(7))
+		Bare  : @V
+			= t: ['g'..'z']+         => @(Twin.C(8, t))
+			| '(' & w: Bare & ')'    => @(Twin.C(9, w))
+
+		parse Start
+		parse Other
+		""";
+
+	/// <summary>
+	/// One guard asked twice where the reading stands, with another set said between: a guard's set is said once
+	/// however often it is asked.
+	/// </summary>
+	public const string GuardOnce = """
+		Start : @V = v: S & eof => @(Twin.C(0, v))
+		S  = Z1 & 'e' | Z2 & Gd & 'a' | Z3 & 'b' | Z4 & Gd & 'c' | '(' & S & ')'
+		Z1 = 'a'*
+		Z2 = 'a'*
+		Z3 = 'a'*
+		Z4 = 'a'*
+		Gd = when @(Twin.G(1, false))
+
+		parse Start
+		""";
+
 	/// <summary>Repetitions with doors, below their fewest turns and past them.</summary>
 	public const string Door = """
 		Start : @V = p: Pair+ & ';' & l: Letter{2,} & '!' & x: ('x' & 'y'){2,3} & eof => @(Twin.C(0, p, l, x))
@@ -137,4 +174,6 @@ static class CapGrammars
 [Gram(SiteGrammars.Message, Carrier = GramCarrier.Immediate)]  static partial class MessageSiteParser;
 [Gram(SiteGrammars.End, Carrier = GramCarrier.Immediate)]      static partial class EndSiteParser;
 [Gram(SiteGrammars.Shared, Carrier = GramCarrier.Immediate)]   static partial class SharedSetsParser;
+[Gram(SiteGrammars.OverWords, Carrier = GramCarrier.Immediate)] static partial class OverWordsParser;
+[Gram(SiteGrammars.GuardOnce, Carrier = GramCarrier.Immediate)] static partial class GuardOnceParser;
 [Gram(SiteGrammars.Door, Carrier = GramCarrier.Immediate)]     static partial class DoorSiteParser;

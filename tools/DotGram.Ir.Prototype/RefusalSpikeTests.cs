@@ -89,8 +89,8 @@ public sealed class RefusalSpikeTests
 
 			// The quiet reading alone already knows where; the second adds only what was expected. But for the places
 			// where the quiet reading writes down less than the one that records — the walk of a run of literals, a
-			// door's set below the fewest that is not furthest — which only fixtures of those kinds reach.
-			if (fixture.AsRecorded)
+			// door's set below the fewest that is not furthest — which only the fixtures of those kinds reach.
+			if (name is "RunSite" or "ShortSite" or "DoorSite")
 				Assert.True(quiet.Position <= outcome.Position, $"{name} {Twin.Quoted(input)}: the quiet reading stands further");
 			else
 				Assert.True(outcome.Position == quiet.Position, $"{name} {Twin.Quoted(input)}: the quiet reading stands at {quiet.Position}, the one that records at {outcome.Position}");

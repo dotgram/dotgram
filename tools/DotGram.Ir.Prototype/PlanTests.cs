@@ -97,7 +97,7 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
 	/// read, and of these the kinds: none.
 	/// </summary>
-	const int    SitesAsked  = 615;
+	const int    SitesAsked  = 652;
 	const int    SitesMissed = 0;
 	const string SitesUnread = "";
 
@@ -137,6 +137,6 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// The choices and repetitions of the fixtures, and those the plan has no reader's answer for: a
 	/// grammar the C# generator reads by its flat machine has no readers, and so no such decisions.
 	/// </summary>
-	const int Asked  = 202;
+	const int Asked  = 214;
 	const int Missed = 2;
 }
