@@ -181,7 +181,10 @@ sealed record GramHostOptions
 		options.BufferSize            = InitialBufferSize;
 		options.Trace                 = Trace;
 		// M1 measurement only (not for commit): force a variant from the environment.
-		switch (Environment.GetEnvironmentVariable("DOTGRAM_M1_VARIANT"))
+#pragma warning disable RS1035 // measurement hook, never committed
+		var m1 = Environment.GetEnvironmentVariable("DOTGRAM_M1_VARIANT");
+#pragma warning restore RS1035
+		switch (m1)
 		{
 			case "A": options.ConstructionsMayThrow = true; break;
 			case "N": options.ConstructionsMayThrow = false; break;
