@@ -32,7 +32,7 @@ namespace DotGram.Tests.RuleValues;
 /// A build runs the sample. The whole enumeration, with the allow-list's dead entries asked too, is one command, after a
 /// Release build:
 /// <c>DOTGRAM_RULEVALUES=full dotnet test --project tests/DotGram.Tests.Slow -c Release --no-build --filter-method "*The_gate_compiles_every_shape_with_both_generators"</c>
-/// (about twenty minutes on sixteen compilations at once, several gigabytes).
+/// (about fifty minutes on sixteen compilations at once, several gigabytes; every shape is read twice, once in a grammar with trivia).
 /// </para>
 /// </remarks>
 public sealed class RuleValueGateTests

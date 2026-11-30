@@ -102,8 +102,9 @@ sealed partial class Grammar
 				yield break;
 			}
 
+			// No trivia is woven before a guard, which reads nothing: what stands before it ends where its last operand did.
 			foreach (var inner in Match(items[index], at, rule))
-				foreach (var all in MatchItems(items, index + 1, Seam(inner.End), rule, [.. kids, inner]))
+				foreach (var all in MatchItems(items, index + 1, index + 1 < items.Length && items[index + 1] is Guard or SwitchOn ? inner.End : Seam(inner.End), rule, [.. kids, inner]))
 					yield return all;
 		}
 
@@ -280,7 +281,8 @@ sealed partial class Grammar
 		// The turns of a repetition: as many as can be read first, then one fewer at a time.
 		IEnumerable<List<Node>> Turns(Wrapped wrapped, int position, Rule rule, List<Node> kids)
 		{
-			var at = kids.Count == 0 ? position : kids[^1].End;
+			// Trivia is read between the turns of a sequence and of a rule that has a value, as between operands.
+			var at = kids.Count == 0 ? position : Spaced(wrapped.Inner) ? Seam(kids[^1].End) : kids[^1].End;
 
 			foreach (var turn in Match(wrapped.Inner, at, rule))
 				if (turn.End > at)
@@ -288,6 +290,19 @@ sealed partial class Grammar
 						yield return more;
 
 			yield return kids;
+		}
+
+		static bool Spaced(Expr turn)
+		{
+			return turn switch
+			{
+				Sequence      => true,
+				Group group   => Spaced(group.Inner),
+				Named named   => Spaced(named.Inner),
+				Call call     => call.Rule.Type is not null,
+				RuleRef or SelfCall => true,
+				_             => false,
+			};
 		}
 
 		int? Letters(int position, int count)

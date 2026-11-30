@@ -100,7 +100,8 @@ static class EmittedCode
 		string? declarationMembers = null,
 		IEnumerable<string>? sourceParts = null,
 		IEnumerable<string>? symbols = null,
-		bool utf8Literals = false)
+		bool utf8Literals = false,
+		bool collectible = false)
 	{
 		var compilation = Create(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals);
 
@@ -121,7 +122,21 @@ static class EmittedCode
 			string.Join("\n", complaints.Select(static diagnostic => diagnostic.ToString())) +
 			"\n\n" + source);
 
+		// A test that compiles many grammars loads each where it can be let go of (Unload), so that what it holds stays bounded.
+		if (collectible)
+		{
+			stream.Position = 0;
+
+			return new System.Runtime.Loader.AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
+		}
+
 		return Assembly.Load(stream.ToArray());
+	}
+
+	/// <summary>Lets go of an assembly <see cref="Compile"/> loaded where it can be.</summary>
+	public static void Unload(Assembly assembly)
+	{
+		System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly)?.Unload();
 	}
 
 	/// <summary>

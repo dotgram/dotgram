@@ -109,21 +109,28 @@ public sealed class JoinedTriviaTests
 		// A stream read beside a direct reading is told that a refusal in a long run of a rule takes time (GRAM5022).
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4052", "GRAM5022");
 
-		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text), collectible: true);
 
-		var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+		try
+		{
+			var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
-		Assert.True(isSuccess, error);
-		Assert.Equal(value, parsed);
+			Assert.True(isSuccess, error);
+			Assert.Equal(value, parsed);
 
-		// And read from a stream, the same.
-		var form  = assembly.GetType("Grammar")!.GetMethods().First(static one => one.Name == "TryStreamed" && one.GetParameters()[0].ParameterType == typeof(System.IO.TextReader));
-		var match = form.Invoke(null, [
-			new System.IO.StringReader(input),
-			.. form.GetParameters().Skip(1).Select(static one => one.HasDefaultValue ? one.DefaultValue : null)])!;
+			// And read from a stream, the same.
+			var form  = assembly.GetType("Grammar")!.GetMethods().First(static one => one.Name == "TryStreamed" && one.GetParameters()[0].ParameterType == typeof(System.IO.TextReader));
+			var match = form.Invoke(null, [
+				new System.IO.StringReader(input),
+				.. form.GetParameters().Skip(1).Select(static one => one.HasDefaultValue ? one.DefaultValue : null)])!;
 
-		Assert.True((bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
-		Assert.Equal(value, match.GetType().GetProperty("Value")!.GetValue(match));
+			Assert.True((bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
+			Assert.Equal(value, match.GetType().GetProperty("Value")!.GetValue(match));
+		}
+		finally
+		{
+			EmittedCode.Unload(assembly);
+		}
 	}
 
 	/// <summary>The grammars over tokens whose terminals are tokens of their own: the grammar, the input and the value.</summary>
@@ -178,12 +185,19 @@ public sealed class JoinedTriviaTests
 
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4018");
 
-		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text), collectible: true);
 
-		var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+		try
+		{
+			var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
-		Assert.True(isSuccess, error);
-		Assert.Equal(value, parsed);
+			Assert.True(isSuccess, error);
+			Assert.Equal(value, parsed);
+		}
+		finally
+		{
+			EmittedCode.Unload(assembly);
+		}
 	}
 
 	/// <summary>Over tokens: the text between two tokens of a string rule over text alone, and of one that joins a built piece.</summary>

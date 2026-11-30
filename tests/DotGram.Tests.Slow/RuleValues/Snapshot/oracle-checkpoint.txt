@@ -1,53 +1,53 @@
-cells 98241, shapes 19315, cells with no outcome in the files 0
+cells 196062, shapes 38507, cells with no outcome in the files 0
 
 cells by what the oracle says against 0.3.0
-    1153  0.3.0 failed: the generated type's value is expected
-   13220  agree
+    2306  0.3.0 failed: the generated type's value is expected
+   26317  agree
        3  allowed: array-call-splices-elements
-     258  allowed: array-collects-text-rule
-     405  allowed: char-piece-gives-character
-      56  allowed: named-text-not-collected
-     132  allowed: non-text-piece-is-error
-     150  allowed: object-rule-reads-two-calls
-     726  allowed: operand-beats-construction
-    1404  allowed: optional-operand-falls-to-construction
-      36  allowed: optional-text-route
-     418  allowed: partial-construction-refused
-    3134  allowed: string-not-built-from-names
-    2914  allowed: string-rule-joins-built-value
-    1068  allowed: taken-span-names-own-bounds
-    5612  allowed: taken-string-rule-keeps-own-literals
-      12  allowed: tied-constructor-refused
+     507  allowed: array-collects-text-rule
+     800  allowed: char-piece-gives-character
+     111  allowed: named-text-not-collected
+     243  allowed: non-text-piece-is-error
+     300  allowed: object-rule-reads-two-calls
+    1438  allowed: operand-beats-construction
+    2790  allowed: optional-operand-falls-to-construction
+      72  allowed: optional-text-route
+     836  allowed: partial-construction-refused
+    6216  allowed: string-not-built-from-names
+    5825  allowed: string-rule-joins-built-value
+    2136  allowed: taken-span-names-own-bounds
+   11145  allowed: taken-string-rule-keeps-own-literals
+      24  allowed: tied-constructor-refused
        3  allowed: untyped-rule-read-through
-      21  allowed: zero-repetition-operand-refused
-      46  oracle reads no match, 0.3.0 csharp
-      74  oracle reads no match, 0.3.0 gram
-       9  published version did not match the input
-   33694  published version refused, oracle builds
-   29992  refused by both
-     603  refused by both: a documented refusal of 0.3.0 is held
-    3098  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
+      42  allowed: zero-repetition-operand-refused
+     122  oracle reads no match, 0.3.0 csharp
+     184  oracle reads no match, 0.3.0 gram
+      57  published version did not match the input
+   67216  published version refused, oracle builds
+   59979  refused by both
+    1206  refused by both: a documented refusal of 0.3.0 is held
+    6184  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
 
 the allow-list, silent classes first: cells (and shapes) where 0.3.0 differs from the oracle on purpose
-    2914 differ (  649 shapes),    368 agree  Silent    string-rule-joins-built-value
-    5612 differ ( 1161 shapes),     22 agree  Silent    taken-string-rule-keeps-own-literals
-     780 differ (  180 shapes),   1121 agree  Silent    array-collects-text-rule
-       9 differ (    3 shapes),      9 agree  Silent    array-call-splices-elements
-    1068 differ (  261 shapes),   2838 agree  Silent    taken-span-names-own-bounds
-     463 differ (   93 shapes),     38 agree  Silent    char-piece-gives-character
-     614 differ (  137 shapes),     46 agree  Silent    untyped-rule-read-through
-      69 differ (   48 shapes),     13 agree  Silent    named-text-not-collected
-     774 differ (  184 shapes),    771 agree  Silent    operand-beats-construction
+    5825 differ ( 1288 shapes),    740 agree  Silent    string-rule-joins-built-value
+   11145 differ ( 2302 shapes),     42 agree  Silent    taken-string-rule-keeps-own-literals
+    1545 differ (  355 shapes),   2236 agree  Silent    array-collects-text-rule
+      15 differ (    5 shapes),     15 agree  Silent    array-call-splices-elements
+    2136 differ (  522 shapes),   5649 agree  Silent    taken-span-names-own-bounds
+     916 differ (  184 shapes),     74 agree  Silent    char-piece-gives-character
+    1216 differ (  270 shapes),     92 agree  Silent    untyped-rule-read-through
+     137 differ (   95 shapes),     26 agree  Silent    named-text-not-collected
+    1534 differ (  363 shapes),   1542 agree  Silent    operand-beats-construction
        1 differ (    1 shapes),      0 agree  Silent    compiler-named-capture
-    8573 differ ( 1846 shapes),      0 agree  Loud      string-not-built-from-names
-    1557 differ (  304 shapes),      0 agree  Loud      non-text-piece-is-error
-     159 differ (   25 shapes),      0 agree  Loud      object-rule-reads-two-calls
-      24 differ (    8 shapes),      0 agree  Loud      zero-repetition-operand-refused
-     418 differ (   87 shapes),      0 agree  Loud      partial-construction-refused
-      39 differ (   24 shapes),      0 agree  Loud      mixed-array-over-bytes-refused
-      12 differ (    2 shapes),      0 agree  Loud      tied-constructor-refused
-    1209 differ (  329 shapes),      0 agree  WarnOnly  optional-text-route
-    1558 differ (  269 shapes),      0 agree  WarnOnly  optional-operand-falls-to-construction
+   17067 differ ( 3669 shapes),      0 agree  Loud      string-not-built-from-names
+    3093 differ (  601 shapes),      0 agree  Loud      non-text-piece-is-error
+     318 differ (   50 shapes),      0 agree  Loud      object-rule-reads-two-calls
+      48 differ (   16 shapes),      0 agree  Loud      zero-repetition-operand-refused
+     836 differ (  174 shapes),      0 agree  Loud      partial-construction-refused
+      75 differ (   45 shapes),      0 agree  Loud      mixed-array-over-bytes-refused
+      24 differ (    4 shapes),      0 agree  Loud      tied-constructor-refused
+    2394 differ (  653 shapes),      0 agree  WarnOnly  optional-text-route
+    3098 differ (  535 shapes),      0 agree  WarnOnly  optional-operand-falls-to-construction
 
 unexplained: 0 cells in 0 distinct shapes
 
