@@ -5059,14 +5059,30 @@ file.Line("return spare;");
 						graph.Language.Classify(held, out _) == KnownType.Char;
 				}
 
+				// A joined string read as a part: its text and the trivia after its last piece.
+				bool Paired(string? type)
+				{
+					return type == graph.Language.PairOf(graph.Language.Spelling(KnownType.Text), graph.Language.Spelling(KnownType.Text));
+				}
+
+				bool PairedMember(ResultMember member)
+				{
+					return member.Rule is { } called && graph.Types.TryGetValue(called, out var held) && Paired(held);
+				}
+
 				bool Concatenated((string? Text, ResultMember? Member, List<(string? Text, ResultMember? Member)>? Turn) piece)
 				{
 					return piece.Turn is null && (piece.Member is not { } member || !member.IsSequence && !Character(member) && !SpanText(member));
 				}
 
 				// Trivia gives its text between two pieces that gave any, and nothing before the first of them or after the
-				// last, which only the match can tell: what it read is held back until a piece follows it.
-				if (joinedParts.Any(static part => part.Seam || part.Turn is { } turn && turn.Any(static one => one.Seam)))
+				// last, which only the match can tell: what it read is held back until a piece follows it. A joined string read
+				// as a part is a pair (GrammarNormalizer.JoinedPair): its text, and the trivia it read after its last piece,
+				// which is held back as this string's own; a rule that is a pair hands back what it held back after its last.
+				var paired = graph.Types.TryGetValue(rule, out var ruleType) && Paired(ruleType);
+
+				if (paired || joinedParts.Any(part => part.Seam || part.Leads || part.Capture is { } held && PairedMember(Member(held)) ||
+					part.Turn is { } turn && turn.Any(one => one.Seam || one.Capture is { } inTurn && PairedMember(Member(inTurn)))))
 				{
 					using (file.Block(head))
 					{
@@ -5074,6 +5090,7 @@ file.Line("return spare;");
 						var gap     = Unreserved("gap", taken);
 						var any     = Unreserved("any", taken);
 						var one     = Unreserved("one", taken);
+						var after   = Unreserved("after", taken);
 						var index   = Unreserved("turn", taken);
 						var piece   = Unreserved("Piece", taken);
 						var between = Unreserved("Between", taken);
@@ -5112,6 +5129,7 @@ file.Line("return spare;");
 										var element = $"{ResultTypes.ParameterOf(held)}[{index}]";
 
 										file.Line(each.Seam ? $"{between}({element});"
+											: PairedMember(held) ? $"{piece}({element}.Item1, {element}.Item2);"
 											: Character(held) ? $"{piece}({element}.ToString());"
 											: $"{piece}({element});");
 									}
@@ -5119,14 +5137,21 @@ file.Line("return spare;");
 								continue;
 							}
 
-							var member = Member(part.Capture!);
+							// Over tokens a seam after a piece that can read nothing gives what that piece's capture says.
+							var member = Member(graph.OverKinds && part.Trail is { } trail ? trail : part.Capture!);
 							var value  = ResultTypes.ParameterOf(member);
 							var call   = part.Seam ? between : piece;
 
 							if (member.IsSequence && Character(member))
 								file.Line($"if ({value} != null) {call}(new string({value}));");
+							else if (member.IsSequence && PairedMember(member))
+								file.Line($"if ({value} != null) foreach (var {one} in {value}) {piece}({one}.Item1, {one}.Item2);");
+							else if (member.IsSequence && part.Leads)
+								file.Line($"if ({value} != null) for (var {index} = 0; {index} < {value}.Length; {index}++) if ({index} == 0) {between}({value}[{index}]); else {call}({value}[{index}]);");
 							else if (member.IsSequence)
 								file.Line($"if ({value} != null) foreach (var {one} in {value}) {call}({one});");
+							else if (PairedMember(member))
+								file.Line(member.IsOptional ? $"if ({value} != null) {piece}({value}.Value.Item1, {value}.Value.Item2);" : $"{piece}({value}.Item1, {value}.Item2);");
 							else if (Character(member))
 								file.Line(member.IsOptional ? $"if ({value} != null) {call}({value}.Value.ToString());" : $"{call}({value}.ToString());");
 							else
@@ -5134,19 +5159,24 @@ file.Line("return spare;");
 						}
 
 						file.Line();
-						file.Line($"return {built}.ToString();");
+						file.Line(paired ? $"return ({built}.ToString(), {gap} ?? \"\");" : $"return {built}.ToString();");
 						file.Line();
 
-						using (file.Block($"void {piece}(string? {one})"))
+						// A piece with no text gives nothing, and what it read after its last piece is trivia all the same.
+						using (file.Block($"void {piece}(string? {one}, string? {after} = null)"))
 						{
-							file.Line($"if (string.IsNullOrEmpty({one}))");
-							file.Then("return;");
+							using (file.Block($"if (string.IsNullOrEmpty({one}))"))
+							{
+								file.Line($"{between}({after});");
+								file.Line("return;");
+							}
+
 							file.Line();
 							file.Line($"if ({any})");
 							file.Then($"{built}.Append({gap});");
 							file.Line();
 							file.Line($"{built}.Append({one});");
-							file.Line($"{gap} = null;");
+							file.Line($"{gap} = {after};");
 							file.Line($"{any} = true;");
 						}
 

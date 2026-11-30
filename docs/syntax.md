@@ -1139,11 +1139,14 @@ is about. Over characters a rule earns its own commit only by being written insi
    declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
    of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
    or a `@char` rule gives its value, a rule that declares no type is read through, and a literal or any other piece of
-   the input gives its text. Trivia (§4.5) gives the text it read where it stands between two pieces that give any, and
-   nothing before the first of them or after the last: with `trivia = { ' '* }` and `Word : @string = w: Letters =>
-   @("W:" + w)`, `Pair = Word & '=' & Word` on `a =  b` is `"W:a =  W:b"`. Over tokens it is the input between the two
-   tokens, which is the same text. Where every piece is its own text the value is the text the rule matched, the trivia
-   between its pieces included, which is what most string rules are. A piece of another type, a number or a span, has no text to join and is
+   the input gives its text. Between two pieces that give any stands the input from where the first piece's own reading
+   ends to where the second begins: the trivia (§4.5) read there. Nothing stands before the first of them or after the
+   last: with `trivia = { ' '* }` and `Word : @string = w: Letters => @("W:" + w)`, `Pair = Word & '=' & Word` on
+   `a =  b` is `"W:a =  W:b"`. A piece's own reading ends with the last character or token it read, without the trivia a
+   string read after its last piece, which is not its text: `Start = Word & ('<' & Start & '>')?` on `a < b >` is
+   `"W:a < W:b >"`, the space after `b` standing between the inner string and `>`. Over tokens it is the input between
+   the two tokens, which is the same text. Where every piece is its own text the value is the text the rule matched, the
+   trivia between its pieces included, which is what most string rules are. A piece of another type, a number or a span, has no text to join and is
    `GRAM4008`, which names it and shows the `=>` to write. A **span** is the bounds of what the rule matched. The
    value is the rule's own: the trivia a `parse` reads before and after a published rule is not in it (§6).
 

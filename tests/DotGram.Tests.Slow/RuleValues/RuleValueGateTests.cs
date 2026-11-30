@@ -238,15 +238,22 @@ public sealed class RuleValueGateTests
 
 		if (setting == "full")
 		{
-			shapes.AddRange(RuleShapes.Bounded());
-			shapes.AddRange(RuleShapes.Random(seed, randomCount));
+			var bounded = RuleShapes.Bounded();
+			var random  = RuleShapes.Random(seed, randomCount).ToList();
+
+			shapes.AddRange(bounded);
+			shapes.AddRange(random);
+			shapes.AddRange(RuleShapes.WithTrivia(bounded.Concat(random)));
 		}
 		else if (setting != "landmarks" && (string.IsNullOrEmpty(setting) ? BuildSample : int.TryParse(setting, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0) is var sample and > 0)
 		{
 			var all  = RuleShapes.Bounded();
 			var step = Math.Max(1, all.Count / Math.Max(1, sample));
 
-			shapes.AddRange(all.Where((_, i) => i % step == 0).Take(sample));
+			var taken = all.Where((_, i) => i % step == 0).Take(sample).ToList();
+
+			shapes.AddRange(taken);
+			shapes.AddRange(RuleShapes.WithTrivia(taken));
 		}
 
 		// Each shape that calls a text rule, once more with the rule's body written in place.

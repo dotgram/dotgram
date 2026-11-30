@@ -53,7 +53,7 @@ static partial class CSharpEmitter
 
 		foreach (var rule in rules)
 			if (read.Contains(rule) && NodeWalk.Descendants(graph.Bodies[rule]).Any(static node => node is Node.Construct { How: Construction.Join }))
-				return $"'{rule.Name}' is a string joined from its pieces, and some are not their own text: over bytes a piece of " +
+				return $"'{rule.Declaration?.Name ?? rule.Name}' is a string joined from its pieces, and some are not their own text: over bytes a piece of " +
 					"the input cannot be joined to a built string or a character without decoding; build the value with '=>'";
 
 		// A rule that takes the value of its operand or collects its operands (§4.1 cases 2 and 3) hands back what

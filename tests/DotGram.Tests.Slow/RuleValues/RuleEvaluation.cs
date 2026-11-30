@@ -319,6 +319,7 @@ sealed partial class Grammar
 			{
 				"Num" or "Dg" => Digits(position, 2),
 				"Ch"          => Letters(position, 1),
+				"Zw"          => position,
 				"Esc"         => position + 2 <= input.Length && string.CompareOrdinal(input, position, "\\n", 0, 2) == 0 ? position + 2 : null,
 				"Pair"        => Digits(position, 2) is { } a && a < input.Length && input[a] == '=' ? Digits(a + 1, 2) : null,
 				_             => Letters(position, 2),
@@ -336,6 +337,7 @@ sealed partial class Grammar
 			return name switch
 			{
 				"Word"        => Val.Str("W:" + text),
+				"Zw"          => Val.Str("M"),
 				"Nm" or "Dg"  => Val.Str(text),
 				"Num"         => Val.Int(int.Parse(text, CultureInfo.InvariantCulture)),
 				"O"           => new Val("object", "O:" + text, "\"O:" + text + "\""),
@@ -543,8 +545,9 @@ sealed partial class Grammar
 			return Val.Host(rule.Name, rule.Name + "{" + string.Join(",", members) + "}");
 		}
 
-		// Rule C: the pieces of the route, joined, and between two pieces that give any, the input between them: the trivia
-		// read there. Nothing before the first such piece or after the last. Names change nothing; lookaheads, {0} and
+		// Rule C: the pieces of the route, joined, and between two pieces that give any, the input from where the first one's
+		// own reading ends to where the second begins: the trivia read there, the trivia a joined string read after its last
+		// piece included. Nothing before the first such piece or after the last. Names change nothing; lookaheads, {0} and
 		// guards give nothing, and an untyped rule is read as if written in place.
 		void Joined(Node node, StringBuilder into)
 		{
@@ -579,11 +582,15 @@ sealed partial class Grammar
 					into.Add((node.Start, node.End, Leaf(c.Rule.Name, node.Start, node.End).Raw));
 					break;
 
+				// A typed rule's piece ends where its own reading does: the trivia a joined string read after its last piece is
+				// not its text, and is the input between it and the piece after it. A string that is its own text is the text it
+				// matched, that trivia included.
 				case SelfCall or RuleRef:
 					if (node.Rule!.Kind == Kind.Untyped)
 						Join(node.Body!, into);
 					else
-						into.Add((node.Start, node.End, Eval(node.Rule, node.Body!).Raw));
+						into.Add((node.Start, node.Rule.Kind == Kind.C && !node.Rule.OwnText && grammar.Impure(node.Rule) ? OwnEnd(node.Body!) : node.End,
+							Eval(node.Rule, node.Body!).Raw));
 
 					break;
 
@@ -601,6 +608,41 @@ sealed partial class Grammar
 				default:
 					foreach (var kid in node.Kids)
 						Join(kid, into);
+
+					break;
+			}
+		}
+
+		// Where what a node read ends, the trivia after its last piece of input left out; where it read none, where it begins.
+		static int OwnEnd(Node node)
+		{
+			var end = -1;
+
+			Last(node, ref end);
+
+			return end < 0 ? node.Start : end;
+		}
+
+		static void Last(Node node, ref int end)
+		{
+			switch (node.Expr)
+			{
+				case TriviaRef:
+					break;
+
+				case Literal or Lexeme or AnyItems or Call or BackRef:
+					if (node.End > node.Start)
+						end = Math.Max(end, node.End);
+
+					break;
+
+				case SelfCall or RuleRef:
+					Last(node.Body!, ref end);
+					break;
+
+				default:
+					foreach (var kid in node.Kids)
+						Last(kid, ref end);
 
 					break;
 			}

@@ -221,7 +221,7 @@ sealed partial class Grammar
 	{
 		return name switch
 		{
-			"Word" or "Nm" or "Dg" => ("string", true),
+			"Word" or "Nm" or "Dg" or "Zw" => ("string", true),
 			"Bare" or "G"          => ("string", false),
 			"Plain"                => (null, false),
 			"Span" or "Gs"         => ("SourceSpan", false),

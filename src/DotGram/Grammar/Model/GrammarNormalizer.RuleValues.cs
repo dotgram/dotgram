@@ -329,6 +329,10 @@ sealed partial class GrammarNormalizer
 
 		var called = call.Rule;
 
+		// A pair is a string, read with the trivia after its last piece (JoinedPair).
+		if (_paired.Contains(called))
+			return Piece.Built;
+
 		if (ValueTypeOf(called) is not { } type)
 			return called.Declaration is null ? Piece.Text : Piece.Through;
 
@@ -946,6 +950,8 @@ sealed partial class GrammarNormalizer
 	/// </remarks>
 	void RealiseJoins()
 	{
+		Pair();
+
 		for (var i = 0; i < _rules.Count; i++)
 		{
 			var rule = _rules[i];
@@ -972,6 +978,7 @@ sealed partial class GrammarNormalizer
 	{
 		var parts    = new List<JoinPart>();
 		var empty    = new HashSet<RuleSymbol>();
+		var trails   = new Dictionary<string, string>(StringComparer.Ordinal);
 
 		var moved       = false;
 		var conditional = 0;
@@ -979,6 +986,8 @@ sealed partial class GrammarNormalizer
 		var unreachable = (string?)null;
 
 		Walk(alternative, Visit, out var rewritten);
+
+		rewritten = Trailed(rewritten);
 
 		// A name a guard reads where it stands cannot go with a part to a rule of its own: told, and the alternative is left
 		// its text, so that nothing after this reads a rule half rewritten.
@@ -1009,7 +1018,85 @@ sealed partial class GrammarNormalizer
 			return new Node.Construct(alternative, new Construction.Expression("parserText.ToString()"));
 		}
 
-		return new Node.Construct(rewritten, new Construction.Join(parts));
+		return new Node.Construct(rewritten, new Construction.Join([.. parts.Select(Trailing)]));
+
+		// Over tokens a seam stands where the next token begins: after a piece that read no token it stands where the seam
+		// before the piece did, and the input there is given once. So a piece that can read nothing and give a text is
+		// captured for the seam after it, which gives the input after the piece's last token over tokens, and nothing where
+		// the piece read none (ResultMember.Trails).
+		Node Trailed(Node node)
+		{
+			// Follows the nesting of the body, as deep as the grammar writes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Trailed(node));
+
+			switch (node)
+			{
+				case Node.Sequence(var items):
+				{
+					var built = new List<Node>(items.Count);
+
+					foreach (var item in items)
+					{
+						var inner = Trailed(item);
+
+						if (inner is Node.Capture(var seam, Node.Call) && _seamCaptures.Contains((rule, seam)) && built.Count > 0 && Empty(built[^1]))
+						{
+							var name = Unreserved("item" + reserved.Count, reserved);
+
+							built[^1] = new Node.Capture(name, built[^1]);
+							trails[seam] = name;
+							_trailCaptures.Add((rule, name));
+							_listed.Add((rule, name));
+						}
+
+						built.Add(inner);
+					}
+
+					return built.Zip(items, ReferenceEquals).All(static same => same) ? node : new Node.Sequence(built);
+				}
+
+				case Node.Choice(var ways) choice:
+				{
+					var built = ways.Select(Trailed).ToList();
+
+					return built.Zip(ways, ReferenceEquals).All(static same => same) ? node : choice.Rebuild(built);
+				}
+
+				case Node.Repeat(var body, var min, var max):
+					return Trailed(body) is var repeated && ReferenceEquals(repeated, body) ? node : Repeated(node, new Node.Repeat(repeated, min, max));
+
+				case Node.Atomic(var body):
+					return Trailed(body) is var atomic && ReferenceEquals(atomic, body) ? node : new Node.Atomic(atomic);
+
+				case Node.Marked(var body, var text):
+					return Trailed(body) is var marked && ReferenceEquals(marked, body) ? node : new Node.Marked(marked, text);
+
+				case Node.Capture(var name, var held):
+					return Trailed(held) is var captured && ReferenceEquals(captured, held) ? node : new Node.Capture(name, captured);
+
+				default:
+					return node;
+			}
+		}
+
+		// A piece that can read nothing and still give a text: a call of a string or a character that matches the empty input.
+		bool Empty(Node piece)
+		{
+			if (piece is Node.Capture(_, var held))
+				piece = held;
+
+			return piece is Node.Call call && _nullable.TryGetValue(call.Rule, out var nullable) && nullable &&
+				PieceOf(rule, call, empty) is Piece.Built or Piece.Char;
+		}
+
+		JoinPart Trailing(JoinPart part)
+		{
+			if (part.Seam && part.Capture is { } seam && trails.TryGetValue(seam, out var trail))
+				return part with { Trail = trail };
+
+			return part.Turn is { } turn ? part with { Turn = [.. turn.Select(Trailing)] } : part;
+		}
 
 		WalkStep? Visit(Node node)
 		{
@@ -1030,7 +1117,7 @@ sealed partial class GrammarNormalizer
 				{
 					var name = Unreserved("item" + reserved.Count, reserved);
 
-					parts.Add(Owned(rule) ? JoinPart.Between(name) : JoinPart.Held(name));
+					parts.Add(JoinPart.Between(name));
 					_listed.Add((rule, name));
 					_seamCaptures.Add((rule, name));
 
@@ -1087,8 +1174,8 @@ sealed partial class GrammarNormalizer
 				}
 
 				// A call of a string or a char is its value; one of an untyped rule is that rule read in place.
-				case Node.Call(var called, var arguments):
-					return Held(ReadThrough(called) ? new Node.Call(ThroughRule(called), arguments) : node);
+				case Node.Call call:
+					return Held(PairOf(call) ?? node);
 
 				// A repetition whose turn holds a name a guard reads is joined turn by turn where it stands, so that the name
 				// stays where the guard reads it: each piece of the turn is captured once per turn.
@@ -1128,7 +1215,7 @@ sealed partial class GrammarNormalizer
 							{
 								var name = Unreserved("item" + reserved.Count, reserved);
 
-								turn.Add(Owned(rule) ? JoinPart.Between(name) : JoinPart.Held(name));
+								turn.Add(JoinPart.Between(name));
 								rebuilt.Add(new Node.Capture(name, new Node.Call(SeamRule(call.Rule, rule), [])));
 								break;
 							}
@@ -1138,7 +1225,7 @@ sealed partial class GrammarNormalizer
 								var name = Unreserved("item" + reserved.Count, reserved);
 
 								turn.Add(JoinPart.Held(name));
-								rebuilt.Add(new Node.Capture(name, Valued(call)));
+								rebuilt.Add(new Node.Capture(name, PairOf(call) ?? Valued(call)));
 								break;
 							}
 
@@ -1212,7 +1299,12 @@ sealed partial class GrammarNormalizer
 
 				if (group.Count > 0)
 				{
-					parts.Add(JoinPart.Held(first ?? group[0]));
+					// The seam a turn begins with is gathered with the turn's pieces: the first turn's stands before every piece
+					// the repetition gathers, and is trivia between them and what the string read before.
+					var turn  = repeated switch { Node.Repeat(var body, _, _) => body, Node.Counted(var body, _, _) => body, _ => null };
+					var leads = turn is Node.Sequence(var pieces) && pieces.Count > 0 && pieces[0] is Node.Call seam && PieceOf(rule, seam, empty) == Piece.Nothing;
+
+					parts.Add(JoinPart.Held(first ?? group[0]) with { Leads = leads });
 
 					if (first is not null)
 						(_gatheredJoins.TryGetValue(rule, out var groups) ? groups : _gatheredJoins[rule] = []).Add((first, group, made));
@@ -1349,11 +1441,11 @@ sealed partial class GrammarNormalizer
 					var item = Unreserved("item" + reserved.Count, reserved);
 					var rest = pieces.Count == 2 ? pieces[1] : new Node.Sequence([.. pieces.Skip(1)]);
 
-					parts.Add(JoinPart.Turns([Owned(rule) ? JoinPart.Between(seam) : JoinPart.Held(seam), JoinPart.Held(item)]));
+					parts.Add(JoinPart.Turns([JoinPart.Between(seam), JoinPart.Held(item)]));
 					_listed.Add((rule, item));
 
 					// What a turn reads is a value of its own, one per turn: a string, a character, or a rule that joins it.
-					var turn = rest is Node.Call one ? Valued(one) : Turn(rest);
+					var turn = rest is Node.Call one ? PairOf(one) ?? Valued(one) : Turn(rest);
 
 					return new WalkStep(repeated(new Node.Sequence([new Node.Capture(seam, new Node.Call(SeamRule(call.Rule, rule), [])), new Node.Capture(item, turn)])), false);
 				}
@@ -1361,17 +1453,25 @@ sealed partial class GrammarNormalizer
 				return Held(repeated(Turn(body)), inside: true);
 			}
 
-			// The turn of a list, with the seam it is spaced by read first in it.
+			// The turn of a list, with the seam it is spaced by read first in it. A choice whose ways read a seam inside them is
+			// spaced between its turns as a sequence that reads one is (§4.5): the seam inside a turn and the seam between two
+			// are the same question.
 			Node Seamed(Node body, bool many)
 			{
-				return many && _trivia.TryGetValue(rule, out var seam) && Listed(body) ? new Node.Sequence([seam, body]) : body;
+				return many && _trivia.TryGetValue(rule, out var seam) && (Listed(body) || SeamedWays(body)) ? new Node.Sequence([seam, body]) : body;
+			}
+
+			bool SeamedWays(Node body)
+			{
+				return body is Node.Choice { Selection: null } choice && choice.Nodes.Any(way =>
+					way is Node.Sequence(var items) && items.Any(item => item is Node.Call call && PieceOf(rule, call, empty) == Piece.Nothing));
 			}
 
 			// What one turn reads: the call it is, or a rule of its own that joins it.
 			Node Turn(Node body)
 			{
-				if (body is Node.Call(var called, var arguments))
-					return ReadThrough(called) ? new Node.Call(ThroughRule(called), arguments) : body;
+				if (body is Node.Call call)
+					return PairOf(call) ?? body;
 
 				moved = true;
 
@@ -1402,27 +1502,97 @@ sealed partial class GrammarNormalizer
 	/// <summary>The strings and the untyped rules they read through that are not their own text, as the decision found them.</summary>
 	HashSet<RuleSymbol> _joinedThrough = [];
 
-	/// <summary>The string rule that reads an untyped rule in place, made once per rule it reads.</summary>
-	RuleSymbol ThroughRule(RuleSymbol read)
+	/// <summary>
+	/// The string rule that reads an untyped rule in place, made once per rule it reads: as a string where a name or a gathering
+	/// holds it, and as a <see cref="JoinedPair"/> where it is a part of the string that reads it.
+	/// </summary>
+	RuleSymbol ThroughRule(RuleSymbol read, bool paired = false)
 	{
-		if (_readThrough.TryGetValue(read, out var made))
+		var those = paired ? _pairedThrough : _readThrough;
+
+		if (those.TryGetValue(read, out var made))
 			return made;
 
-		made = Synthetic(read, read.Name + "_Text", _bodies[read], _language.Spelling(KnownType.Text), ValueSource.Joined);
+		made = Synthetic(
+			read, read.Name + (paired ? "_Joined" : "_Text"), _bodies[read], paired ? JoinedPair : _language.Spelling(KnownType.Text),
+			ValueSource.Joined);
 
-		_readThrough[read] = made;
+		those[read] = made;
+
+		if (paired)
+			_paired.Add(made);
 
 		return made;
 	}
 
-	/// <summary>A rule of its own for a part of a string that is joined from more than one reading.</summary>
+	/// <summary>The rules made to read an untyped rule in place as a part of a string, by the rule they read.</summary>
+	readonly Dictionary<RuleSymbol, RuleSymbol> _pairedThrough = [];
+
+	/// <summary>
+	/// A rule of its own for a part of a string that is joined from more than one reading: a <see cref="JoinedPair"/> where the
+	/// string reads trivia, which the part may read after its last piece.
+	/// </summary>
 	RuleSymbol PartRule(RuleSymbol owner, Node node)
 	{
-		var made = Synthetic(owner, owner.Name + "_Part" + ++_parts, node, _language.Spelling(KnownType.Text), ValueSource.Joined);
+		var paired = _trivia.ContainsKey(owner);
+		var made   = Synthetic(owner, owner.Name + "_Part" + ++_parts, node, paired ? JoinedPair : _language.Spelling(KnownType.Text), ValueSource.Joined);
 
 		_joinParts.Add(made);
 
+		if (paired)
+			_paired.Add(made);
+
 		return made;
+	}
+
+	/// <summary>
+	/// The value of a joined string read as a part of another: its text, and the trivia it read after its last piece, which
+	/// it gives nothing for at its own edge and which is its caller's to give where a piece of the caller's follows. Over
+	/// characters that trivia is inside the part's own reading, where the caller cannot see it; over tokens it is the input
+	/// between the part's last token and the next one.
+	/// </summary>
+	string JoinedPair => _language.PairOf(_language.Spelling(KnownType.Text), _language.Spelling(KnownType.Text));
+
+	/// <summary>The rules whose value is a <see cref="JoinedPair"/>.</summary>
+	readonly HashSet<RuleSymbol> _paired = [];
+
+	/// <summary>The rule made to join a string another string reads as a part, by the string: its body, as a pair.</summary>
+	readonly Dictionary<RuleSymbol, RuleSymbol> _pairs = [];
+
+	/// <summary>
+	/// Every joined string that reads trivia and that another joined string reads, made a pair of its own
+	/// (<see cref="JoinedPair"/>) that the string is the text of: a call that is a part reads the pair, and the trivia after
+	/// its last piece is the caller's.
+	/// </summary>
+	void Pair()
+	{
+		var joined = _rules.Where(rule => _ruleValues.TryGetValue(rule, out var value) && value.Source == ValueSource.Joined).ToList();
+		var read   = new HashSet<RuleSymbol>(joined.SelectMany(rule => CallsIn(_bodies[rule])).Select(static call => call.Rule));
+
+		foreach (var rule in joined)
+		{
+			if (!read.Contains(rule) || rule.Declaration is not { Params.Count: 0 } || !_trivia.ContainsKey(rule))
+				continue;
+
+			var pair = Synthetic(rule, rule.Name + "_Joined", _bodies[rule], JoinedPair, ValueSource.Joined);
+
+			_paired.Add(pair);
+			_pairs[rule]      = pair;
+			_bodies[rule]     = new Node.Construct(new Node.Capture("joined", new Node.Call(pair, [])), new Construction.Expression("joined.Item1"));
+			_ruleValues[rule] = _ruleValues[rule] with { Source = ValueSource.Explicit };
+		}
+	}
+
+	/// <summary>
+	/// A call as a part of a joined string: the pair it is read as where it has one, or the rule that reads an untyped rule in
+	/// place; null where it is read as it stands. Where the rule reads no trivia there is none after its last piece either.
+	/// </summary>
+	Node.Call? PairOf(Node.Call call)
+	{
+		if (ReadThrough(call.Rule))
+			return new Node.Call(ThroughRule(call.Rule, paired: _trivia.ContainsKey(call.Rule)), call.Arguments);
+
+		return _pairs.TryGetValue(call.Rule, out var pair) ? new Node.Call(pair, call.Arguments) : null;
 	}
 
 	/// <summary>The rules <see cref="PartRule"/> made.</summary>
@@ -1430,6 +1600,9 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>The captures of trivia a joined string gives the text of, by rule (<see cref="ResultMember.Seam"/>).</summary>
 	readonly HashSet<(RuleSymbol Rule, string Name)> _seamCaptures = [];
+
+	/// <summary>The captures of a piece a seam follows, for that seam over tokens, by rule (<see cref="ResultMember.Trails"/>).</summary>
+	readonly HashSet<(RuleSymbol Rule, string Name)> _trailCaptures = [];
 
 	/// <summary>The string rules made to hand on the text of a trivia, by the trivia.</summary>
 	readonly Dictionary<RuleSymbol, RuleSymbol> _seamRules = [];
@@ -1452,15 +1625,6 @@ sealed partial class GrammarNormalizer
 		_seamCaptures.Add((made, "seam"));
 
 		return made;
-	}
-
-	/// <summary>
-	/// Whether a joined rule is a string of its own, whose edges are its own: not one made for a part of another or for an
-	/// untyped rule read in place, whose trivia stands between pieces of its owner's.
-	/// </summary>
-	bool Owned(RuleSymbol rule)
-	{
-		return !_joinParts.Contains(rule) && !_readThrough.ContainsValue(rule);
 	}
 
 	/// <summary>

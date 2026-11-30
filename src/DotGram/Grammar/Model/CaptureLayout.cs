@@ -405,6 +405,13 @@ sealed record ResultMember(
 	/// </summary>
 	public bool Seam { get; init; }
 
+	/// <summary>
+	/// Whether the member holds a piece of a joined string that can read nothing, for the seam after it (§4.1 case 4): over
+	/// tokens its text is the input after the piece's last token, and nothing where the piece read none, since a seam there
+	/// stands where the seam before the piece did. Over characters the seam's own text is the text, and this is empty.
+	/// </summary>
+	public bool Trails { get; init; }
+
 	/// <summary>Whether a slot of this name is one of this member's.</summary>
 	public bool Takes(string capture)
 	{

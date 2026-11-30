@@ -949,10 +949,10 @@ from `ab  `, is `ab  ` over characters and `ab` over tokens, where the value end
 token. Telling those seams apart would cost every seam of the rule a write while it is read.
 A string joined from a built piece (§4.1 case 4) leaves that trivia out in both readings, as any trivia
 before its first piece or after its last: `Word & ('<' & Word & '>')?` with a `Word` that builds is
-`W:ab` from `ab  `. Where such a rule is a piece of another joined string, the trivia it read at its end
-is not between the caller's pieces either: `Start = Word & ('<' & Start & '>')?` from `a < b >` reads the
-space after `b` inside the inner `Start`, and the caller joins `W:a < W:b>`, with nothing between `W:b`
-and `>`.
+`W:ab` from `ab  `. Where such a rule is a piece of another joined string, that trivia is between the
+caller's pieces, in both readings: `Start = Word & ('<' & Start & '>')?` from `a < b >` reads the space
+after `b` inside the inner `Start`, which hands it to the caller beside its text, and the caller joins
+`W:a < W:b >`.
 
 ## A lookahead produces what it saw
 

@@ -1727,6 +1727,18 @@ sealed partial class Machine
 	/// </summary>
 	string Cut(ResultMember member, string from, string length)
 	{
+		// A piece a seam follows, for that seam over tokens: the input after the piece's last token, and nothing where the piece
+		// read none, since the input there was given before the piece. Over characters the seam's text is its own.
+		if (member.Trails)
+		{
+			if (!OverKinds)
+				return "string.Empty";
+
+			_gaps = true;
+
+			return $"(({length}) > 0 ? {Tag.Named("Gap")}(parserSource, parserStarts, parserLengths, {from} + ({length})) : string.Empty)";
+		}
+
 		if (!OverKinds || !member.Seam)
 			return Cut(from, length);
 

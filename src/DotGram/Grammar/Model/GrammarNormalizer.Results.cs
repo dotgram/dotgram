@@ -1134,7 +1134,8 @@ sealed partial class GrammarNormalizer
 					IsOptional: !slot.IsSequence && !Writes(body, slot.Name),
 					[])
 				{
-					Seam = _seamCaptures.Contains((rule, slot.Name)),
+					Seam   = _seamCaptures.Contains((rule, slot.Name)),
+					Trails = _trailCaptures.Contains((rule, slot.Name)),
 				});
 			}
 

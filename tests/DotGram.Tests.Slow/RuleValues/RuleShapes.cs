@@ -560,6 +560,12 @@ static class RuleShapes
 	/// <summary>A grammar that declares trivia, with or without <c>Lexical</c>.</summary>
 	static RuleShape Spaced(string label, string type, bool lexical, params Expr[] alternatives)
 	{
+		return Spaced(label, type, lexical, 1, alternatives);
+	}
+
+	/// <summary>A grammar that declares trivia, with or without <c>Lexical</c>, and inputs with that many spaces where it is woven.</summary>
+	static RuleShape Spaced(string label, string type, bool lexical, int spaces, params Expr[] alternatives)
+	{
 		return new RuleShape
 		{
 			Id           = "fixed/" + label,
@@ -568,9 +574,43 @@ static class RuleShapes
 			Structure    = "fixed",
 			Names        = NameKind.None,
 			Trivia       = true,
+			Spaces       = spaces,
 			Lexical      = lexical,
 			Alternatives = alternatives,
 		};
+	}
+
+	/// <summary>
+	/// The trivia between the pieces of a joined string where a piece reads trivia at its own edge, or reads nothing, or is
+	/// one of several ways of a turn: over characters, and over tokens, with two spaces wherever trivia is woven.
+	/// </summary>
+	static IEnumerable<RuleShape> SpacedEdges()
+	{
+		var word = C(Helper.Word, Atom.Built);
+
+		foreach (var lexical in new[] { false, true })
+		{
+			var mode = lexical ? "kinds" : "trivia";
+
+			yield return Spaced(mode + ", a repetition of a built string and an optional literal between literals", "@string", lexical, 2,
+				new Sequence(L("<"), new Wrapped(Wrap.Star, new Sequence(word, new Wrapped(Wrap.Optional, L(";")))), L(">")));
+			yield return Spaced(mode + ", a built string with an optional tail, between literals", "@string", lexical, 2,
+				new Sequence(L("("), new Group(new Sequence(word, new Wrapped(Wrap.Optional, new Sequence(L("<"), word, L(">"))))), L(")")));
+			yield return Spaced(mode + ", a repetition of a repetition of a built string and a literal", "@string", lexical, 2,
+				new Sequence(word, new Wrapped(Wrap.Star, new Sequence(new Wrapped(Wrap.Plus, new Sequence(word, L(","))), L(";")))));
+			yield return Spaced(mode + ", a repetition of a built string and an optional text rule", "@string", lexical, 2,
+				new Sequence(L("["), new Wrapped(Wrap.Star, new Sequence(word, new Wrapped(Wrap.Optional, C(Helper.Bare)))), L("]")));
+			yield return Spaced(mode + ", a repetition of a named built string and a choice a guard follows", "@string", lexical, 2,
+				new Sequence(L("<"), new Wrapped(Wrap.Star, new Sequence(new Named("w", word), new Choice(L(","), L(";")))), L(">"), new Guard("Seen(w)", "w")));
+			yield return Spaced(mode + ", a repetition of a choice of two sequences after a built string", "@string", lexical, 2,
+				new Sequence(word, new Wrapped(Wrap.Star, new Choice(new Sequence(L(","), word), new Sequence(L(";"), word)))));
+			yield return Spaced(mode + ", a repetition of a choice of two sequences", "@string", lexical, 2,
+				new Wrapped(Wrap.Star, new Choice(new Sequence(word, L(",")), new Sequence(word, L(";")))));
+			yield return Spaced(mode + ", an untyped rule that calls itself in an optional tail", "none", lexical, 2,
+				new Sequence(word, new Wrapped(Wrap.Optional, new Sequence(L("<"), new SelfCall(), L(">")))));
+			yield return Spaced(mode + ", a string that reads nothing between built strings", "none", lexical, 2,
+				new Sequence(word, C(Helper.Zw, Atom.Built), word));
+		}
 	}
 
 	static Call C(Helper rule, Atom atom = Atom.Implicit)
@@ -715,6 +755,8 @@ static class RuleShapes
 				Alternatives = [new Sequence(new TriviaRef(), new Parameter())],
 			},
 
+			.. SpacedEdges(),
+
 			// Left recursion read as a seed and steps: a span, an array, a string and a type with a constructing seed.
 			Direct("left recursion, span", "@SourceSpan", C(Helper.Num, Atom.Other), new Sequence(new SelfCall(), L("+"), C(Helper.Num, Atom.Other))),
 			Direct("left recursion, array", "@string[]", C(Helper.Word, Atom.Built), new Sequence(new SelfCall(), L(","), C(Helper.Word, Atom.Built))),
@@ -854,9 +896,45 @@ static class RuleShapes
 			SeenFrom      = shape.SeenFrom,
 			Template      = shape.Template,
 			Trivia        = shape.Trivia,
+			Spaces        = shape.Spaces,
 			Lexical       = shape.Lexical,
 			Alternatives  = alternatives,
 		};
+	}
+
+	/// <summary>
+	/// Each shape once more in a grammar that declares trivia, woven between the operands of every sequence, with no space,
+	/// one or two where it is woven in turn: what trivia gives in a string, and that it leaves every other value as it was.
+	/// </summary>
+	public static IEnumerable<RuleShape> WithTrivia(IEnumerable<RuleShape> shapes)
+	{
+		var index = 0;
+
+		foreach (var shape in shapes)
+		{
+			if (shape.Trivia || shape.Lexical)
+				continue;
+
+			var spaces = index++ % 3;
+
+			yield return new RuleShape
+			{
+				Id            = "trivia" + spaces + "/" + shape.Id,
+				Tier          = shape.Tier + "+trivia",
+				Type          = shape.Type,
+				Structure     = shape.Structure,
+				First         = shape.First,
+				Second        = shape.Second,
+				Names         = shape.Names,
+				Reader        = shape.Reader,
+				LeftRecursive = shape.LeftRecursive,
+				SeenFrom      = shape.SeenFrom,
+				Template      = shape.Template,
+				Trivia        = true,
+				Spaces        = spaces,
+				Alternatives  = shape.Alternatives,
+			};
+		}
 	}
 
 	/// <summary>

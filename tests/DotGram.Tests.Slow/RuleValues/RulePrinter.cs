@@ -437,9 +437,9 @@ static class RulePrinter
 				{
 					var part = j == at ? chosen : parts[j][0];
 
-					// Trivia is woven between operands: one space where both sides have text.
-					if (shape.Trivia && whole.Text.Length > 0 && part.Text.Length > 0)
-						whole = whole.Then(new Variant(" ", []));
+					// Trivia is woven between operands: the shape's spaces where both sides have text.
+					if (shape.Trivia && shape.Spaces > 0 && whole.Text.Length > 0 && part.Text.Length > 0)
+						whole = whole.Then(new Variant(new string(' ', shape.Spaces), []));
 
 					whole = whole.Then(part);
 				}

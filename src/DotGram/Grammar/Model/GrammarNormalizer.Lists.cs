@@ -203,7 +203,7 @@ sealed partial class GrammarNormalizer
 		if (_joinParts.Contains(called))
 			return false;
 
-		foreach (var through in _readThrough)
+		foreach (var through in _readThrough.Concat(_pairedThrough))
 			if (through.Value == called)
 			{
 				called = through.Key;

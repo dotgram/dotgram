@@ -3590,9 +3590,10 @@ public sealed class SemanticTests
 
 		var assembly = EmittedCode.Compile(result.Sources[0].Text);
 
-		// The lifted rule is a rule, so §4.1 case 4 says what its value is: the extent it
-		// matched. An expression is published for what it recognizes; a value still comes
-		// from a rule that declares a type and builds one.
+		// The lifted rule is a rule with no type, so §4.1 case 4 says what its value is:
+		// its pieces joined, the two '#' and the string Word built, which is the text Word
+		// read. An expression is published for what it recognizes; a value of another type
+		// still comes from a rule that declares one and builds it.
 		Assert.Equal("#ab#", EmittedCode.Match(assembly, "Grammar", "TryHashed", "#ab#").Value);
 		Assert.False(EmittedCode.Match(assembly, "Grammar", "TryHashed", "ab").IsSuccess);
 		Assert.Equal("b",    EmittedCode.Match(assembly, "Grammar", "TryAb", "b").Value);

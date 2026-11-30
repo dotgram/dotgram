@@ -73,6 +73,9 @@ interface ITargetLanguage
 	/// <summary>The spelling of a sequence of <paramref name="element"/>.</summary>
 	string SequenceOf(string element);
 
+	/// <summary>The spelling of a pair of a <paramref name="first"/> and a <paramref name="second"/>, whose parts are <c>Item1</c> and <c>Item2</c>.</summary>
+	string PairOf(string first, string second);
+
 	// ── The generated code ────────────────────────────────────────────────────────────
 
 	/// <summary>

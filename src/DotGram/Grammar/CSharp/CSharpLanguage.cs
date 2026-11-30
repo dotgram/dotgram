@@ -198,6 +198,11 @@ sealed class CSharpLanguage : ITargetLanguage
 		return element + SequenceSuffix;
 	}
 
+	public string PairOf(string first, string second)
+	{
+		return $"global::System.ValueTuple<{first}, {second}>";
+	}
+
 	public string Spelling(KnownType kind)
 	{
 		if ((int)kind < 0 || (int)kind >= Keywords.Length || Keywords[(int)kind] is not { } keyword)

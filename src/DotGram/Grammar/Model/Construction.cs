@@ -135,7 +135,15 @@ abstract record Construction
 /// Whether the capture holds trivia, which gives its text where it stands between two pieces that gave any, and nothing
 /// before the first such piece or after the last.
 /// </param>
-readonly record struct JoinPart(string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null, bool Seam = false)
+/// <param name="Leads">
+/// Whether the first of the pieces a capture gathers is trivia: the seam the first turn of a repetition begins with.
+/// </param>
+/// <param name="Trail">
+/// For a seam after a piece that can read nothing and give a text, the capture of that piece, which over tokens gives the
+/// input after the piece's last token where it read one, and nothing where it read none (<see cref="ResultMember.Trails"/>).
+/// </param>
+readonly record struct JoinPart(
+	string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null, bool Seam = false, bool Leads = false, string? Trail = null)
 {
 	public static JoinPart Fixed(string text)
 	{

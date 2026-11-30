@@ -225,6 +225,11 @@ sealed class Helper
 		Inline = static _ => new Lexeme("['a'..'z']{2}", static s => s.Letters()),
 	};
 
+	// A string that reads nothing and gives a text: the trivia on both sides of it stands where it does.
+	public static readonly Helper Zw = new(
+		"Zw", "Zw : @string = when @(true) => @(\"M\")", Making.Arrow, RuleValues.Family.Text, "string", [],
+		static _ => "", static _ => "\"M\"");
+
 	public static readonly Helper Plain = new(
 		"Plain", "Plain = ['a'..'z']{2}", Making.Plumbing, null, null, [],
 		static s => s.Letters(), null);
@@ -416,7 +421,7 @@ sealed class Helper
 
 	/// <summary>Every helper, by name.</summary>
 	public static readonly IReadOnlyDictionary<string, Helper> All =
-		new[] { Word, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Wa, Ta, Pair }.ToDictionary(static h => h.Name);
+		new[] { Word, Zw, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Wa, Ta, Pair }.ToDictionary(static h => h.Name);
 }
 
 /// <summary>
@@ -884,6 +889,9 @@ sealed class RuleShape
 
 	/// <summary>The grammar declares <c>trivia = { [' ']* }</c>, which is woven between the operands of every sequence.</summary>
 	public bool Trivia { get; init; }
+
+	/// <summary>How many spaces an input holds where trivia is woven between two operands that both read text: 0, 1 or 2.</summary>
+	public int Spaces { get; init; } = 1;
 
 	/// <summary>The grammar is published with <c>Lexical = true</c>: read over tokens.</summary>
 	public bool Lexical { get; init; }

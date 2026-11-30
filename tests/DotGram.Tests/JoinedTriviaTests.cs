@@ -11,11 +11,11 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// What trivia gives in a string rule (docs/syntax.md §4.1 case 4): its text where it stands between two pieces that give
-/// any, and nothing before the first of them or after the last. A string over text alone is the text it matched, as it was
-/// in 0.3.0, and one that joins a built piece keeps the trivia between its pieces. Over tokens the text between two
-/// pieces is the input between the two tokens, so a grammar gives the same over tokens as over characters, but for trivia
-/// a joined rule reads after its last piece, which over characters is not between its caller's pieces.
+/// What trivia gives in a string rule (docs/syntax.md §4.1 case 4): the text between two pieces that give any is the input
+/// from the end of the first piece's own reading to the start of the second, and nothing stands before the first of them or
+/// after the last. A string over text alone is the text it matched, as it was in 0.3.0. Trivia a joined rule reads after
+/// its last piece is not its text, and is its caller's where a piece of the caller's follows. Over tokens the text between
+/// two pieces is the input between their tokens, which is the same text: a grammar gives the same either way.
 /// </summary>
 public sealed class JoinedTriviaTests
 {
@@ -24,15 +24,17 @@ public sealed class JoinedTriviaTests
 	/// <summary>A string rule that builds its value from the word it reads.</summary>
 	const string Built = "Word : @string = c: ['a'..'z']+ => @(\"W:\" + c.ToString())\n";
 
-	/// <summary>The examples over characters: the grammar, the input, and the value.</summary>
-	public static TheoryData<string, string, string> Examples
+	/// <summary>The examples over characters, under every carrier: the grammar, the input, the value, and the carrier.</summary>
+	public static TheoryData<string, string, string, CarrierKind, bool> Examples
 	{
 		get
 		{
-			var data = new TheoryData<string, string, string>();
+			var data = new TheoryData<string, string, string, CarrierKind, bool>();
 
 			foreach (var (grammar, input, value) in Rows)
-				data.Add(grammar, input, value);
+				foreach (var carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate })
+					foreach (var direct in new[] { true, false })
+						data.Add(grammar, input, value, carrier, direct);
 
 			return data;
 		}
@@ -75,6 +77,22 @@ public sealed class JoinedTriviaTests
 		(Spaces + Built + "Start : @string = '<' & (w: Word & ',' & when @(w.Length > 0))* & '>'", "< ab , cd ,>", "< W:ab , W:cd ,>"),
 		(Spaces + Built + "Start : @string = '<' & (w: Word & (',' | ';'))* & '>' & when @(w != null)", "< ab , cd; >", "< W:ab , W:cd; >"),
 
+		// Trivia a nested string reads after its last piece is the text between it and what its caller reads next, and a
+		// piece that reads nothing stands where it is read: the trivia on its two sides is given once.
+		(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b >", "W:a < W:b >"),
+		(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b < c > >", "W:a < W:b < W:c > >"),
+		(Spaces + Built + "T : @string = Word & ('<' & Word & '>')?\nStart = '(' & T & ')'", "( a )", "( W:a )"),
+		(Spaces + Built + "T = Word & ('<' & Word & '>')?\nStart = '(' & T & ')'", "( a )", "( W:a )"),
+		(Spaces + Built + "P = Word & ';'?\nStart = '<' & P* & '>'", "<  a ;  b  >", "<  W:a ;  W:b  >"),
+		(Spaces + Built + "Bare = ['a'..'z']+\nStart = '[' & (Word & Bare?)* & ']'", "[ a  b c  ]", "[ W:a  b W:c  ]"),
+		(Spaces + Built + "Start = Word & ((Word & ',')+ & ';')*", "a  b , c ,  ;  d ,;", "W:a  W:b , W:c ,  ;  W:d ,;"),
+		(Spaces + Built + "M : @string = when @(true) => @(\"M\")\nStart = Word & M & Word", "a  b", "W:a  MW:b"),
+
+		// The turns of a repetition that are a choice: the trivia between two turns is read, and gives its text.
+		(Spaces + Built + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c"),
+		(Spaces + Built + "Start : @string = (Word & ',' | Word & ';')*", "a , b ;", "W:a , W:b ;"),
+		(Spaces + Built + "Start : @string = (Word & ',' | Word & ';')*", "a,b;", "W:a,W:b;"),
+
 		// A rule with no type and a piece of another type is the text it matched, as in 0.3.0.
 		(Spaces + "Num : @int = d: ['0'..'9']+ => @(int.Parse(d.ToString()))\nStart = (Num & ';')* & eof", "1; 2;", "1; 2;"),
 		(Spaces + Built + "Num : @int = d: ['0'..'9']+ => @(int.Parse(d.ToString()))\nStart = '<' & Word & '>' & Num", "< ab > 1", "< ab > 1"),
@@ -82,9 +100,30 @@ public sealed class JoinedTriviaTests
 
 	[Theory]
 	[MemberData(nameof(Examples))]
-	public void Trivia_gives_its_text_between_two_pieces_and_nothing_at_the_edges(string grammar, string input, string value)
+	public void Trivia_gives_its_text_between_two_pieces_and_nothing_at_the_edges(string grammar, string input, string value, CarrierKind carrier, bool direct)
 	{
-		Assert.Equal(value, Parsed(grammar, input, lexical: false));
+		var result = GramCompiler.Compile(
+			grammar + "\nparse Start\nparse Start as Streamed stream",
+			new GramCompilerOptions { ClassName = "Grammar", Carrier = carrier, Direct = direct, CSharpScanner = RoslynCSharpScanner.Instance });
+
+		// A stream read beside a direct reading is told that a refusal in a long run of a rule takes time (GRAM5022).
+		EmittedCode.Quiet(result.Diagnostics, "GRAM4052", "GRAM5022");
+
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
+		var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+		Assert.True(isSuccess, error);
+		Assert.Equal(value, parsed);
+
+		// And read from a stream, the same.
+		var form  = assembly.GetType("Grammar")!.GetMethods().First(static one => one.Name == "TryStreamed" && one.GetParameters()[0].ParameterType == typeof(System.IO.TextReader));
+		var match = form.Invoke(null, [
+			new System.IO.StringReader(input),
+			.. form.GetParameters().Skip(1).Select(static one => one.HasDefaultValue ? one.DefaultValue : null)])!;
+
+		Assert.True((bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
+		Assert.Equal(value, match.GetType().GetProperty("Value")!.GetValue(match));
 	}
 
 	/// <summary>The grammars over tokens whose terminals are tokens of their own: the grammar, the input and the value.</summary>
@@ -111,6 +150,18 @@ public sealed class JoinedTriviaTests
 					data.Add(tokens + "Start = Word & ('<' & Word & '>')?", "a  ", "W:a", carrier, direct);
 					data.Add(tokens + "Start = Word & ('<' & Start & '>')?", "a < b >", "W:a < W:b >", carrier, direct);
 					data.Add(tokens + "Start = Bare & ('<' & Start & '>')?", "a < b >", "a < b >", carrier, direct);
+					data.Add(tokens + "P = Word & ';'?\nStart = '<' & P* & '>'", "<  a ;  b  >", "<  W:a ;  W:b  >", carrier, direct);
+					data.Add(tokens + "T = Word & ('<' & Word & '>')?\nStart = '(' & T & ')'", "( a )", "( W:a )", carrier, direct);
+					data.Add(tokens + "T : @string = Word & ('<' & Word & '>')?\nStart = '(' & T & ')'", "( a )", "( W:a )", carrier, direct);
+					data.Add(tokens + "Start = Word & ((Word & ',')+ & ';')*", "a  b , c ,  ;  d ,;", "W:a  W:b , W:c ,  ;  W:d ,;", carrier, direct);
+					data.Add(tokens + "Start = '[' & (Word & Bare?)* & ']'", "[ a  b c  ]", "[ W:a  b W:c  ]", carrier, direct);
+					data.Add(tokens + "Start : @string = '<' & (w: Word & (',' | ';'))* & '>' & when @(w != null)", "< ab , cd; >", "< W:ab , W:cd; >", carrier, direct);
+					data.Add(tokens + "M : @string = when @(true) => @(\"M\")\nStart = Word & M & Word", "a  b", "W:a  MW:b", carrier, direct);
+
+					// The turns of a repetition that are a choice.
+					data.Add(tokens + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c", carrier, direct);
+					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a , b ;", "W:a , W:b ;", carrier, direct);
+					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a,b;", "W:a,W:b;", carrier, direct);
 				}
 
 			return data;
@@ -150,11 +201,10 @@ public sealed class JoinedTriviaTests
 	}
 
 	/// <summary>
-	/// Trivia a joined string reads after its last piece, before a tail that read nothing, is at its edge and gives nothing:
-	/// in an element of an array, in a published rule, and in a rule that a caller reads before more of its own. The last
-	/// leaves the caller nothing between the two pieces either, since the trivia was read by the rule it called; over tokens
-	/// the caller has the input between the two tokens (<see cref="OverTokens"/>). A string over text alone is the text it
-	/// matched, that trivia included, as in 0.3.0.
+	/// Trivia a joined string reads after its last piece, before a tail that read nothing, is at its edge and gives nothing
+	/// in its own value: in an element of an array, and in a published rule. A caller that reads more of its own after it
+	/// has it between the two pieces, as over tokens. A string over text alone is the text it matched, that trivia included,
+	/// as in 0.3.0.
 	/// </summary>
 	[Fact]
 	public void Trivia_read_after_the_last_piece_is_at_the_edge()
@@ -162,8 +212,8 @@ public sealed class JoinedTriviaTests
 		Assert.Equal(["W:a", "W:b<W:c >"], (string[])Parsed(Spaces + Built + "T : @string = Word & ('<' & Word & '>')?\nStart : @string[] = T & ';' & T", "a ; b<c >", lexical: false)!);
 		Assert.Equal(["a ", "b<c >"], (string[])Parsed(Spaces + "Name = { ['a'..'z']+ }\nT : @string = Name & ('<' & Name & '>')?\nStart : @string[] = T & ';' & T", "a ; b<c >", lexical: false)!);
 		Assert.Equal("W:a", Parsed(Spaces + Built + "Start = Word & ('<' & Word & '>')?", "a  ", lexical: false));
-		Assert.Equal("W:a < W:b < W:c> >", Parsed(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b < c > >", lexical: false));
-		Assert.Equal("W:a < W:b>", Parsed(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b >", lexical: false));
+		Assert.Equal("W:a < W:b < W:c > >", Parsed(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b < c > >", lexical: false));
+		Assert.Equal("W:a < W:b >", Parsed(Spaces + Built + "Start = Word & ('<' & Start & '>')?", "a < b >", lexical: false));
 		Assert.Equal("a < b < c > >", Parsed(Spaces + "Name = { ['a'..'z']+ }\nStart = Name & ('<' & Start & '>')?", "a < b < c > >", lexical: false));
 	}
 
