@@ -638,7 +638,7 @@ sealed class RecognitionGraph(
 
 	/// <summary>
 	/// The rules that come back to themselves past a prefix that may stand and that the rewrite of such a rule could
-	/// not take, each told why (GRAM4066): a cycle through one is not told again (<see cref="Reentry.Check"/>).
+	/// not take, each told why (GRAM5021): a cycle through one is not told again (<see cref="Reentry.Check"/>).
 	/// </summary>
 	public IReadOnlyCollection<RuleSymbol> StandingRefused { get; init; } = [];
 

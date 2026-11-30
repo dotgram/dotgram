@@ -128,7 +128,7 @@ static class Reentry
 
 		foreach (var (closing, cycle, cut, refused) in facts.Told)
 		{
-			// GRAM4066 said of a rule of the cycle why it is read as written, and that is the reason; the one below,
+			// The message of a rule the rewrite cannot take said of it why it is read as written, and that is the reason; the one below,
 			// which names a guard or a hook, is not.
 			if (refused && !cut)
 				continue;
