@@ -225,7 +225,9 @@ sealed partial class Machine
 	/// raised under a value the guard names (<see cref="GuardAsks"/>) — and the journal is cut
 	/// back with the marks wherever a reading is given up (<see cref="MarkRecords"/>,
 	/// <see cref="UnwindRecords"/>), so one raised in a reading the parse abandons or refuses
-	/// never escapes a publication (§7.5).
+	/// never escapes a publication (§7.5). While one is held, a construction whose value nothing
+	/// asks for before the answer is not run at all (<see cref="Held"/>), so a refused input pays
+	/// for one exception and not for one an element.
 	/// </para>
 	/// <para>
 	/// A guard costs nothing extra here: what it asks for has been built already.
@@ -340,6 +342,11 @@ sealed partial class Machine
 					yield return ("global::System.Collections.Generic.List<global::System.Exception>?", "held");
 				}
 
+				// How many calls whose value something asks for while reading the reading is inside
+				// (Asks): once an exception is held, only a construction under one of them runs (Held).
+				if (Asks)
+					yield return ("int", "asking");
+
 				// What a loop that reads the attempt that stood once more puts back afterwards:
 				// the failure as it was before, and how many ties it held (Stood_DotGram). One
 				// of each: a replay follows the ways an attempt decided and fails nowhere, so
@@ -394,6 +401,23 @@ sealed partial class Machine
 		bool? _builds;
 
 		/// <summary>
+		/// Whether the reader holds what a construction throws (<see cref="Holds"/>) and some call of
+		/// this machine reads a value something asks for while reading — a guard, a <c>switch</c>, the
+		/// text of a <c>with state</c> (<see cref="Demand.Kind.Always"/>) — so that it has to know
+		/// whether it is inside one: the count <c>asking</c>, raised around such a call
+		/// (<see cref="AroundCall"/>) and read where a construction is skipped (<see cref="Held"/>).
+		/// </summary>
+		/// <remarks>
+		/// Where no call is such, nothing a construction builds is asked for before the answer is,
+		/// and the reader keeps no count: once an exception is held, no construction runs.
+		/// </remarks>
+		internal bool Asks => Holds && (_asks ??= machine._rules.Any(rule =>
+			machine._graph.Bodies.TryGetValue(rule, out var body) &&
+			NodeWalk.Descendants(body).Any(node => node is Node.Call call && machine.Demands.Of(call) == Demand.Kind.Always)));
+
+		bool? _asks;
+
+		/// <summary>
 		/// Whether the construction just written moved the fold's value so far inside its own
 		/// statement, so that <see cref="Accumulated"/> has nothing left to say for it.
 		/// </summary>
@@ -408,6 +432,7 @@ sealed partial class Machine
 		internal void Resettled()
 		{
 			_unbuilding = null;
+			_asks       = null;
 		}
 
 		/// <summary>
@@ -544,17 +569,29 @@ sealed partial class Machine
 		}
 
 		/// <summary>
-		/// <summary>
 		/// A call nobody asks the value of is read with the count raised; one a guard or a
 		/// <c>with state</c> asks for is read with it at zero, where the rule it stands in
-		/// can be read unbuilt.
+		/// can be read unbuilt — and, where the reader holds what a construction throws, with
+		/// <c>asking</c> raised besides (<see cref="Asks"/>, <see cref="Held"/>).
 		/// </summary>
 		/// <remarks>
-		/// Neither needs a <c>finally</c>, for the reasons the lookahead count does not
+		/// None needs a <c>finally</c>, for the reasons the lookahead count does not
 		/// (<c>LookingField</c>): a throw ends the parse, and the count lives in that parse's
 		/// reader.
 		/// </remarks>
 		public override (string Before, string After)? AroundCall(RuleSymbol owner, Node.Call call, string local)
+		{
+			var unbuilt = Unbuilt(owner, call, local);
+
+			if (!Asks || machine.Demands.Of(call) != Demand.Kind.Always)
+				return unbuilt;
+
+			return unbuilt is var (before, after)
+				? ("asking++; " + before, after + " asking--;")
+				: ("asking++;", "asking--;");
+		}
+
+		(string Before, string After)? Unbuilt(RuleSymbol owner, Node.Call call, string local)
 		{
 			if (!Unbuilding)
 				return null;
@@ -988,6 +1025,7 @@ sealed partial class Machine
 		/// (<see cref="HoldMethods"/>). An extent is two positions and throws nothing.
 		/// </summary>
 		/// <remarks>
+		/// <para>
 		/// Where an exception has been held since the method began, the construction does not run
 		/// and the register is left default as on a throw. Such an exception was raised building a
 		/// value this reading stands on: if the reading stands, the parse throws it, and the tape,
@@ -995,6 +1033,22 @@ sealed partial class Machine
 		/// it before this one ran; if it does not stand, what this one built goes with it. Running
 		/// it over a default would only let it act on what it was not given — record a place in
 		/// <c>context</c>, say, where the tape's reading records none.
+		/// </para>
+		/// <para>
+		/// Nor does it run where any exception is held and nothing asks for the value while reading:
+		/// outside every call a guard, a <c>switch</c> or a <c>with state</c> names (<see cref="Asks"/>).
+		/// A held exception stands until the reading it was raised in is given up, and that takes
+		/// with it everything read since — this value too, the memo of successes being off where the
+		/// reader holds (Machine.Memo.cs). So either the reading stands, the parse throws the first
+		/// exception held at acceptance and the value is never handed out, or it is given up and the
+		/// value goes with it; the tape would not have built it while reading either way. Without
+		/// this, a refused input of many elements that each throw caught one exception an element;
+		/// with it, one. Under a call something asks for, the construction runs whatever is held —
+		/// what it builds is asked before the answer is, and what it throws is thrown there
+		/// (<see cref="GuardAsks"/>), as the tape builds and throws it for the guard — except over an
+		/// exception held since its own method began, as above. The count is raised by the call and
+		/// stays raised through everything under it, which is what the asked value is made of.
+		/// </para>
 		/// </remarks>
 		/// <param name="mark">The name <see cref="EntryFaults"/> took the count under, where the method began.</param>
 		/// <param name="folding">
@@ -1013,7 +1067,9 @@ sealed partial class Machine
 
 			_folded = fold.Length > 0;
 
-			return $"{{ if (faults > {mark}f) {{ {fold}{into} = default!; }} else {{ try {{ {fold}{built} }} catch (global::System.Exception thrown) {{ {fold}{into} = default!; Faulted_DotGram(thrown); }} }} }}";
+			var skipped = Asks ? $"faults != 0 && (asking == 0 || faults > {mark}f)" : "faults != 0";
+
+			return $"{{ if ({skipped}) {{ {fold}{into} = default!; }} else {{ try {{ {fold}{built} }} catch (global::System.Exception thrown) {{ {fold}{into} = default!; Faulted_DotGram(thrown); }} }} }}";
 		}
 
 		string Built(RuleSymbol rule)

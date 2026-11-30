@@ -25,7 +25,8 @@ namespace DotGram.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A table of grammars is compiled under each carrier (left to choose, immediate, deferred). Every public
+/// A table of grammars is compiled under each carrier (left to choose, immediate, deferred), and
+/// immediate once more holding what a construction throws whether the grammar says so or not. Every public
 /// entry the generator wrote is found by reflection — the string, the lines of a segment grammar, a
 /// <see cref="TextReader"/> (as one block, in a small window, and handed over a few characters at a time),
 /// a <see cref="Stream"/> and bytes held — and each is called, in every way the publication offers
@@ -51,14 +52,27 @@ namespace DotGram.Tests;
 /// </remarks>
 public sealed class CarrierDifferentialTests
 {
-	static readonly CarrierKind[] Carriers = [CarrierKind.Auto, CarrierKind.Immediate, CarrierKind.Deferred];
+	/// <summary>
+	/// The ways a grammar is compiled: each carrier, and the immediate one holding what a construction
+	/// throws (<c>ConstructionsMayThrow</c>) whether the grammar says so or not — a hold must change no
+	/// answer of a grammar whose constructions do not throw, and must answer as the tape where they do.
+	/// </summary>
+	static readonly Way[] Carriers = [new(CarrierKind.Auto), new(CarrierKind.Immediate), new(CarrierKind.Immediate, Holds: true), new(CarrierKind.Deferred)];
+
+	sealed record Way(CarrierKind Carrier, bool Holds = false)
+	{
+		public override string ToString()
+		{
+			return Holds ? Carrier + " holding" : Carrier.ToString();
+		}
+	}
 
 	/// <summary>
 	/// A grammar and what to read it over. <c>Valid</c> are inputs the grammar accepts; the refused
 	/// ones are made from them and from <c>Extra</c>, which holds what no mutation would reach (a
 	/// corrupted record under <c>recover</c>, a guard that fails).
 	/// </summary>
-	sealed record Case(string Name, string Grammar, string[] Valid, string[] Extra, string Members = "", Shipped? From = null);
+	sealed record Case(string Name, string Grammar, string[] Valid, string[] Extra, string Members = "", Shipped? From = null, bool MayThrow = false);
 
 	/// <summary>
 	/// A grammar read out of an example the repository ships, compiled with the class the example
@@ -199,6 +213,33 @@ public sealed class CarrierDifferentialTests
 			["ab;cd;", "ab;", ""],
 			["ab;1;cd;", "ab;cd", "ab;;cd;", "1;", "ab;cd;1"]),
 
+		new("constructions that throw, in every shape",
+			"""
+			Num     : @int = d: ['0'..'9']+ => @(Over(d))
+			Item    : @int = n: Num & ';' => @(n)
+			                | ['0'..'9']+ & ',' => @(0)
+			Asked   : @int = n: Num & when @(n > 0) & '!' => @(n)
+			Deep    : @int = a: Plus & when @(a > 2) & '?' => @(a)
+			Plus    : @int = b: Num => @(b + 1)
+			Items   : @int[] = Item* & eof
+			Each    : @int[] = Item*
+			Mixed   : @int = b: Num & ':' & xs: Asked* & d: Deep? & eof => @(b + xs.Length)
+
+			parse Items
+			parse Each as Lazy yield
+			parse Items as Streamed stream
+			parse Mixed
+			find Item
+			""",
+			["1;2;3;", "1,2;", "", "5:1!2!", "5:3?", "5:"],
+			["99999999999;1;99999999999;", "99999999999,99999999999,", "99999999999;99999999999;x", "99999999999,7;",
+				"1:99999999999!", "99999999999:1!2!x", "99999999999:1!2!", "1:2!99999999999?", "99999999999:1?", "1:0!"],
+			Members:
+			"""
+			static int Over(string text) { return int.Parse(text); }
+			""",
+			MayThrow: true),
+
 		new("the calculator example",
 			"",
 			["1 + 2 * 3", "(1 + 2) * 3 - 4 / 2", "2 ^ 3 ^ 2", "-(1 + 2) * -3"],
@@ -299,7 +340,8 @@ public sealed class CarrierDifferentialTests
 	public void The_diagnostics_do_not_depend_on_the_carrier(string name)
 	{
 		var one = Cases.Single(c => c.Name == name);
-		var lists = Carriers.Select(carrier => string.Join("\n", Build(one, carrier).Diagnostics.Where(Neutral))).ToList();
+		// The hold is asked for, not chosen, and a grammar that asks is told other things about it.
+		var lists = Carriers.Where(carrier => !carrier.Holds).Select(carrier => string.Join("\n", Build(one, carrier).Diagnostics.Where(Neutral))).ToList();
 
 		Assert.Single(lists.Distinct());
 
@@ -321,7 +363,7 @@ public sealed class CarrierDifferentialTests
 	{
 		var one = Cases.Single(c => c.Name == name);
 		var table = Table(one);
-		var answers = table.Answers.Where(a => a.Key.Item1 == CarrierKind.Deferred).Select(a => a.Value).ToList();
+		var answers = table.Answers.Where(a => a.Key.Item1.Carrier == CarrierKind.Deferred).Select(a => a.Value).ToList();
 
 		Assert.Contains(answers, a => a.StartsWith("ok ", StringComparison.Ordinal));
 		Assert.Contains(answers, a => a.StartsWith("refused", StringComparison.Ordinal) || a.StartsWith("throws", StringComparison.Ordinal));
@@ -331,7 +373,7 @@ public sealed class CarrierDifferentialTests
 			$"{name}: {Carriers.Length} carriers x {table.Forms.Count} entries x {Inputs(one).Count} inputs = {table.Answers.Count} answers; {table.Answers.Count(a => a.Value != NotAsked)} asked");
 	}
 
-	sealed record Entries(List<Form> Forms, Dictionary<(CarrierKind, string, string), string> Answers);
+	sealed record Entries(List<Form> Forms, Dictionary<(Way, string, string), string> Answers);
 
 	static readonly Dictionary<string, Entries> Tables = [];
 
@@ -343,7 +385,7 @@ public sealed class CarrierDifferentialTests
 				return found;
 
 			var forms = new List<Form>();
-			var answers = new Dictionary<(CarrierKind, string, string), string>();
+			var answers = new Dictionary<(Way, string, string), string>();
 			var names = new List<string>();
 
 			foreach (var carrier in Carriers)
@@ -538,9 +580,9 @@ public sealed class CarrierDifferentialTests
 
 	sealed record Compiled(string Source, Assembly Assembly, string[] Diagnostics);
 
-	static readonly Dictionary<(string, CarrierKind), Compiled> Cache = [];
+	static readonly Dictionary<(string, Way), Compiled> Cache = [];
 
-	static Compiled Build(Case one, CarrierKind carrier)
+	static Compiled Build(Case one, Way carrier)
 	{
 		lock (Cache)
 		{
@@ -555,8 +597,8 @@ public sealed class CarrierDifferentialTests
 				ClassName     = from?.Class ?? "Probe",
 				Namespace     = from?.Namespace ?? "Carried",
 				CSharpScanner = RoslynCSharpScanner.Instance,
-				Carrier       = carrier,
-				ConstructionsMayThrow = from?.MayThrow ?? false,
+				Carrier       = carrier.Carrier,
+				ConstructionsMayThrow = carrier.Holds || (from?.MayThrow ?? one.MayThrow),
 			});
 
 			Assert.DoesNotContain(result.Diagnostics, d => d.Severity == GramSeverity.Error);

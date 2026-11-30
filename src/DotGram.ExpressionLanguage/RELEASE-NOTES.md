@@ -29,6 +29,7 @@ FASTER
 
 FIXED
 
+- A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
 - A dotted name with more parts than any type in reach, generic or not, is refused in time and bytes proportional to its length, where it was quadratic, and worse on names new to the caches: a parameter typed by 800 parts after an unknown root took 59 GB and 143 seconds, a generic one of 1,600 parts 3.2 GB. The first such name in a scope counts how deep the types in reach go, once an assembly; a member chain on a declared name never does. A long member chain on a parameter is read in linear time as well.
 - Generic arguments nested n levels deep, closed or not, allocate in proportion to n, where every level copied the text of the levels inside it (2.6 GB at 6,400 levels).
 - A chain of conditionals whose branches meet in no type, b ? 1 : b ? 1 : … : b, and nests of switches and new() of that kind are typed in linear time, where every level asked the whole nest below it (1.9 seconds for 12,800 levels).
