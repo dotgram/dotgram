@@ -59,6 +59,13 @@ static class M1
 		yield return new("micro.CallCost.Valued.accepted",  () => CallCost.Valued.TryParseStart(letters).IsSuccess ? 1 : 0);
 		yield return new("micro.CallCost.Valued.refused",   () => CallCost.Valued.TryParseStart(lettersNo).IsSuccess ? 1 : 0);
 
+		var jsonText = "{\"id\": 12345, \"name\": \"dotgram\", \"tags\": [\"a\", \"b\", \"c\"], \"nested\": {\"x\": 1.5, \"y\": null, \"z\": true}, \"list\": [1, 2, 3, 4, 5]}";
+		var jsonNo   = jsonText[..^3] + "]";
+		yield return new("example.JsonParser.accepted", () => DotGram.Examples.Formats.JsonParser.TryParseJson(jsonText).IsSuccess ? 1 : 0);
+		yield return new("example.JsonParser.refused",  () => DotGram.Examples.Formats.JsonParser.TryParseJson(jsonNo).IsSuccess ? 1 : 0);
+		yield return new("web.pointer.refused", () => DotGram.Web.JsonPointer.TryParse("/definitions/item/properties/0/a~2b/c~0d", out _) ? 1 : 0);
+		yield return new("web.pointer.accepted", () => DotGram.Web.JsonPointer.TryParse("/definitions/item/properties/0/a~1b/c~0d", out _) ? 1 : 0);
+
 		// Throw-heavy refused input: every item overflows int.Parse, and the text is refused at its end. Where a construction's exception
 		// escapes, the first item throws; where it is held, every item may throw and be caught. Absolute times; the call is inside try/catch.
 		foreach (var n in new[] { 1, 10, 1000, 100000 })
@@ -100,7 +107,10 @@ static class M1
 			? Stand.M1Rows().Where(r => r.Reading is "generated" or "immediate").Select(r => new Row(r.Id + "[" + r.Reading + "]", r.Run))
 			: Rows();
 
-		foreach (var row in rows.Where(r => r.Id.Contains(only, StringComparison.Ordinal)))
+		var file  = Environment.GetEnvironmentVariable("M1_ROWS");
+		var exact = file is null ? null : System.IO.File.ReadAllLines(file).Select(l => l.Trim()).Where(l => l.Length > 0).ToHashSet(StringComparer.Ordinal);
+
+		foreach (var row in rows.Where(r => exact is null ? r.Id.Contains(only, StringComparison.Ordinal) : exact.Contains(r.Id)))
 		{
 			var outcome = row.Run();
 
