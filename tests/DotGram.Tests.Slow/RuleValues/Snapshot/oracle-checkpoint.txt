@@ -1,11 +1,11 @@
-cells 98154, shapes 19293, cells with no outcome in the files 0
+cells 98241, shapes 19315, cells with no outcome in the files 0
 
 cells by what the oracle says against 0.3.0
     1153  0.3.0 failed: the generated type's value is expected
-   13809  agree
+   13220  agree
        3  allowed: array-call-splices-elements
-     255  allowed: array-collects-text-rule
-     339  allowed: char-piece-gives-character
+     258  allowed: array-collects-text-rule
+     405  allowed: char-piece-gives-character
       56  allowed: named-text-not-collected
      132  allowed: non-text-piece-is-error
      150  allowed: object-rule-reads-two-calls
@@ -14,30 +14,28 @@ cells by what the oracle says against 0.3.0
       36  allowed: optional-text-route
      418  allowed: partial-construction-refused
     3134  allowed: string-not-built-from-names
-    2323  allowed: string-rule-joins-built-value
+    2914  allowed: string-rule-joins-built-value
     1068  allowed: taken-span-names-own-bounds
     5612  allowed: taken-string-rule-keeps-own-literals
       12  allowed: tied-constructor-refused
-       8  allowed: trivia-dropped-in-string-rule
        3  allowed: untyped-rule-read-through
       21  allowed: zero-repetition-operand-refused
       46  oracle reads no match, 0.3.0 csharp
       74  oracle reads no match, 0.3.0 gram
        9  published version did not match the input
-   33680  published version refused, oracle builds
-   29982  refused by both
+   33694  published version refused, oracle builds
+   29992  refused by both
      603  refused by both: a documented refusal of 0.3.0 is held
     3098  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
 
 the allow-list, silent classes first: cells (and shapes) where 0.3.0 differs from the oracle on purpose
-    2323 differ (  525 shapes),    308 agree  Silent    string-rule-joins-built-value
+    2914 differ (  649 shapes),    368 agree  Silent    string-rule-joins-built-value
     5612 differ ( 1161 shapes),     22 agree  Silent    taken-string-rule-keeps-own-literals
-     777 differ (  179 shapes),   1121 agree  Silent    array-collects-text-rule
+     780 differ (  180 shapes),   1121 agree  Silent    array-collects-text-rule
        9 differ (    3 shapes),      9 agree  Silent    array-call-splices-elements
     1068 differ (  261 shapes),   2838 agree  Silent    taken-span-names-own-bounds
-      16 differ (    7 shapes),      2 agree  Silent    trivia-dropped-in-string-rule
-     387 differ (   75 shapes),     18 agree  Silent    char-piece-gives-character
-     532 differ (  115 shapes),     26 agree  Silent    untyped-rule-read-through
+     463 differ (   93 shapes),     38 agree  Silent    char-piece-gives-character
+     614 differ (  137 shapes),     46 agree  Silent    untyped-rule-read-through
       69 differ (   48 shapes),     13 agree  Silent    named-text-not-collected
      774 differ (  184 shapes),    771 agree  Silent    operand-beats-construction
        1 differ (    1 shapes),      0 agree  Silent    compiler-named-capture
@@ -46,7 +44,7 @@ the allow-list, silent classes first: cells (and shapes) where 0.3.0 differs fro
      159 differ (   25 shapes),      0 agree  Loud      object-rule-reads-two-calls
       24 differ (    8 shapes),      0 agree  Loud      zero-repetition-operand-refused
      418 differ (   87 shapes),      0 agree  Loud      partial-construction-refused
-      38 differ (   23 shapes),      0 agree  Loud      mixed-array-over-bytes-refused
+      39 differ (   24 shapes),      0 agree  Loud      mixed-array-over-bytes-refused
       12 differ (    2 shapes),      0 agree  Loud      tied-constructor-refused
     1209 differ (  329 shapes),      0 agree  WarnOnly  optional-text-route
     1558 differ (  269 shapes),      0 agree  WarnOnly  optional-operand-falls-to-construction
@@ -97,14 +95,6 @@ allowed cells, one example per class
     Sp : @SourceSpan = x: ['a'..'z']{2} => @(Shift(parserSpan))
       0.3.0:  [104..106)
       oracle: [0..6) (Extent, rule S)
-
-  trivia-dropped-in-string-rule: the trivia woven between the operands of a string rule is no part of its value, over characters and over kinds
-    fixed/trivia, a string rule over two text rules mode D input ef . gh
-    Start : @string = Bare & '.' & Bare
-    Bare : @string = ['a'..'z']{2}
-    trivia = { [' ']* }
-      0.3.0:  "ef . gh"
-      oracle: "ef.gh" (Joined, rule C)
 
   char-piece-gives-character: a rule of type char inside a string rule gives its character, not the text it matched
     fixed/string, a char rule between quotes mode D input "\n"
