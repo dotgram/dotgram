@@ -113,7 +113,8 @@ sealed class MachinePlan
 	/// <summary>
 	/// What its readers print that is C# and no other target's — set numbers, how a test is spelled, the
 	/// order of tables, names — held so that the C# printer prints what it printed before the plan held
-	/// the rest. A printer of another language reads none of it. Null where it has no readers.
+	/// the rest. A printer of another language reads none of it. Complete only once the machine is printed
+	/// (<see cref="CSharpLedger"/>). Null where it has no readers.
 	/// </summary>
 	public CSharpLedger? Ledger { get; init; }
 }

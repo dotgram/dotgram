@@ -703,6 +703,12 @@ sealed partial class Machine
 				file.ToString().Contains("ways.", StringComparison.Ordinal);
 		}
 
+		// What is printed after the readers' methods and their entries' readings — the entries, the struct,
+		// the builder, the walk that builds the values once the parse is done — is printed only, as an entry's
+		// reading is: it holds what it decides as it is printed.
+		if (_ledgerUse == LedgerUse.Printing)
+			_ledgerUse = LedgerUse.Filling;
+
 		foreach (var (rule, ends) in entryPoints)
 			RenderReaderEntry(entries, rule, ends);
 

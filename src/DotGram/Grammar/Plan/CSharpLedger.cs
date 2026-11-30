@@ -46,20 +46,28 @@ enum TestSpelling
 /// the call reads one character is the plan's (<c>ExecutionPlan.OneCharacter</c>), and the two
 /// spellings test the same characters.
 /// </item>
-/// <item>The order of the file's value tables, by which a value is numbered.</item>
+/// <item>
+/// The order of the file's value tables, by which a value is numbered, and the table each type the
+/// readers name a value by was found in, or none.
+/// </item>
 /// <item>The tag that tells this machine's names from its siblings'.</item>
 /// <item>The numbers a trace build gives the rules and the guards whose events the readers report.</item>
 /// </list>
 /// <para>
-/// Filled as <see cref="RecordSites"/> is: by the planning stage's pass over the rules, and the sets'
-/// numbers where the held sets are numbered, before a line of the machine is printed. The printer reads
-/// it; a fact it asks for that was not filled throws, and so does a fact answered twice otherwise.
+/// Filled as <see cref="RecordSites"/> is, and complete only once the readers are printed: by the
+/// planning stage's pass over the rules, by the numbering of the sets that pass held unnumbered, which is
+/// done where the machine is printed, and by what is printed only and holds what it decides as it is
+/// printed: each entry's reading, and what is printed after the readers' methods — the entries, the
+/// struct, the builder, the walk that builds the values after the parse. The readers' methods read it; a
+/// fact they ask for that was not held throws, and so does a fact answered twice otherwise.
 /// </para>
 /// <para>
 /// Not held here: what else the never-printed engine compilation numbers or orders before the readers
 /// ask — character class, set and bit tables, the shared helpers each written once, guard methods and
-/// the locals a folded comparison is held in. Those are names and orders too, and the readers' text
-/// depends on that compilation through nothing else.
+/// the locals a folded comparison is held in — and which sets the file's table of sets writes, and so
+/// its order: the calls that compilation wrote into states it never prints count as written. Those are
+/// names, orders and dead data too, and the readers' text depends on that compilation through nothing
+/// else.
 /// </para>
 /// </remarks>
 sealed class CSharpLedger
@@ -71,6 +79,7 @@ sealed class CSharpLedger
 	readonly Dictionary<Node, int> _traceGuards = new(NodeIdentity.Instance);
 
 	IReadOnlyList<string>? _valueTables;
+	readonly Dictionary<string, int> _tables = new(StringComparer.Ordinal);
 	(string Variant, string? Id)? _tag;
 
 	/// <summary>How many sets are held.</summary>
@@ -155,6 +164,41 @@ sealed class CSharpLedger
 
 			_valueTables = [.. value];
 		}
+	}
+
+	/// <summary>
+	/// Holds the table a value of <paramref name="type"/> is kept in, by where it stands among
+	/// <see cref="ValueTables"/>, or -1 where the type has none; answered otherwise before, or other than
+	/// the held order says, it throws.
+	/// </summary>
+	public int RecordTable(string type, int table)
+	{
+		var listed = ValueTables.Count;
+		var at     = -1;
+
+		for (var i = 0; i < listed; i++)
+			if (ValueTables[i] == type)
+				at = i;
+
+		if (at != table)
+			throw new InvalidOperationException($"The value table of {type} is {table}, where the ordered tables say {at}.");
+
+		if (_tables.TryGetValue(type, out var held) && held != table)
+			throw new InvalidOperationException($"The value table of {type} was given twice, as {held} and as {table}.");
+
+		_tables[type] = table;
+
+		return table;
+	}
+
+	/// <summary>The table a value of <paramref name="type"/> is kept in, or -1 where it has none, as it was held.</summary>
+	/// <exception cref="InvalidOperationException">Never asked while the readers were settled: the planning stage did not read it.</exception>
+	public int TableOf(string type)
+	{
+		if (!_tables.TryGetValue(type, out var table))
+			throw new InvalidOperationException($"A value of {type} is printed where the plan did not say which table holds it.");
+
+		return table;
 	}
 
 	/// <summary>What tells this machine's names from its siblings': the variant and the author's name; set once.</summary>

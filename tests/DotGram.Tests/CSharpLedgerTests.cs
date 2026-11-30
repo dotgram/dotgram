@@ -61,38 +61,133 @@ public class CSharpLedgerTests
 	}
 
 	/// <summary>
-	/// Every grammar of the repository read over characters, as the strategy census compiles it: printed
-	/// with every fact of the ledger found, and none answered twice otherwise.
+	/// Every grammar of the repository, in each way it is read — over characters as the strategy census
+	/// compiles it, and over kinds, T-SQL's among them: printed with every fact of the ledger found and
+	/// none answered twice otherwise, each reader tagged and given its value tables. And no reader of them
+	/// tests a call past the ceiling on what is written in place: the spelling the ceiling chooses is never
+	/// taken by a grammar of the repository.
 	/// </summary>
 	[Fact]
 	public void Every_reader_of_the_repository_prints_from_its_ledger()
 	{
 		var faults = new System.Collections.Concurrent.ConcurrentBag<string>();
 		var sets   = 0;
+		var kinds  = 0;
+
+		var jobs = ExponentialRepetitionTests.Grammars(SourceRoot.Directory)
+			.SelectMany(static grammar => grammar.Modes.Select(lexical => (Grammar: grammar, Lexical: lexical)))
+			.ToList();
 
 		System.Threading.Tasks.Parallel.ForEach(
-			ExponentialRepetitionTests.Grammars(SourceRoot.Directory).Where(static one => one.Modes.Contains(false)),
+			jobs,
 			new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 },
-			grammar =>
+			job =>
 			{
-				var (text, options) = Joined(grammar);
+				var (text, options) = Joined(job.Grammar);
+
+				options.Lexical = job.Lexical;
 
 				var result = GramCompiler.Compile(text, options);
+				var name   = $"{job.Grammar.Name} [{(job.Lexical ? "kinds" : "chars")}]";
 
 				// A generator that throws is told as a diagnostic.
 				foreach (var told in result.Diagnostics)
 					if (told.Id == "GRAM0001")
-						faults.Add($"{grammar.Name}: {told.Message}");
+						faults.Add($"{name}: {told.Message}");
 
 				foreach (var machine in result.Plan?.Machines ?? [])
-					if (machine.Ledger is { } ledger)
-						System.Threading.Interlocked.Add(ref sets, ledger.SetCount);
+				{
+					if (machine.Ledger is not { } ledger)
+						continue;
+
+					if (!ledger.Named)
+						faults.Add($"{name}: {machine.Name} is printed without its tag or its value tables");
+
+					foreach (var test in ledger.Tests.Where(static one => one.Value == TestSpelling.Capped))
+						faults.Add($"{name}: {machine.Name} tests {test.Key} past the ceiling");
+
+					System.Threading.Interlocked.Add(ref sets, ledger.SetCount);
+
+					if (job.Lexical && result.UsesLexical)
+						System.Threading.Interlocked.Add(ref kinds, ledger.SetCount);
+				}
 			});
 
-		TestContext.Current.SendDiagnosticMessage($"{sets} sets");
+		TestContext.Current.SendDiagnosticMessage($"{sets} sets, {kinds} of them read over kinds");
 
 		Assert.True(sets > 1000, $"only {sets} sets");
+		Assert.True(kinds > 1000, $"only {kinds} sets read over kinds");
 		Assert.True(faults.IsEmpty, string.Join("\n", faults.Order(StringComparer.Ordinal)));
+	}
+
+	/// <summary>
+	/// The ledger is complete once the machine is printed: what is printed only — an entry's reading, which
+	/// asks for the end of the input — holds what it decides as it is printed.
+	/// </summary>
+	[Fact]
+	public void What_only_an_entry_asks_for_is_held_once_printed()
+	{
+		var result = GramCompiler.Compile("A : @int = '(' & a: A & ')' => @(a + 1) | 'x' => @(0)\nparse A", Options());
+		var ledger = Reader(result).Ledger!;
+		var end    = ledger.Sets.Single(static one => one.Items == "\"end of input\"").Number;
+
+		Assert.Contains(end, Numbers(Text(result)));
+		Assert.Throws<InvalidOperationException>(() => ledger.TableOf("string"));
+	}
+
+	/// <summary>
+	/// What the lowering chooses beside the ledger, held as it is printed today: not C#'s spelling, and not a
+	/// fact of the plan yet. A run up to a stop is a search for the stop's first character; a machine some
+	/// reading of which records nothing asks before it records; and its quiet reading writes down how far it
+	/// got for the reading that records after it, but not in a trace build.
+	/// </summary>
+	[Fact]
+	public void The_lowering_choices_beside_the_ledger_are_pinned()
+	{
+		var until = Text(GramCompiler.Compile("A = '(' & A & ')' | \"/*\" & ((?!\"*/\") & any)* & \"*/\"\nparse A", Options()));
+
+		Assert.Contains("untilFound = global::System.MemoryExtensions.IndexOf(", until, StringComparison.Ordinal);
+
+		var found = Text(GramCompiler.Compile("A = '(' & A & ')' | 'x'\nfind A", Options()));
+
+		Assert.Contains("if (!failure.Quiet)", found, StringComparison.Ordinal);
+
+		var parsed = Text(GramCompiler.Compile("A = '(' & A & ')' | 'x'\nparse A", Options()));
+
+		Assert.Contains("Doors = failure.Position", parsed, StringComparison.Ordinal);
+
+		var options = Options();
+
+		options.Trace = true;
+
+		var traced = Text(GramCompiler.Compile("A = '(' & A & ')' | 'x'\nparse A", options));
+
+		Assert.DoesNotContain("Doors = failure.Position", traced, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Which places share one set: the same items in machines that look their sets up in one list are one
+	/// number, and so one array at run time; the machine that reads a token again keeps a list of its own,
+	/// and no number it prints is one a reader's ledger holds.
+	/// </summary>
+	[Fact]
+	public void Sets_are_shared_by_the_list_they_are_looked_up_in()
+	{
+		var result  = GramCompiler.Compile("A = '(' & A & ')' | 'x'\nB = '[' & B & ']' | 'x'\nparse A\nparse B", Options());
+		var readers = result.Plan!.Machines.Where(static one => one.Ledger is not null).ToList();
+
+		Assert.Equal(2, readers.Count);
+		Assert.Equal(readers[0].Ledger!.SetOf("\"'x'\""), readers[1].Ledger!.SetOf("\"'x'\""));
+		Assert.NotEqual(readers[0].Ledger!.SetOf("\"'('\""), readers[1].Ledger!.SetOf("\"'['\""));
+
+		var (_, begun) = Snapshots().First(static one => one.Name == "Begun");
+
+		var held   = begun.Plan!.Machines.Where(static one => one.Ledger is not null).SelectMany(static one => one.Ledger!.Sets.Select(static set => set.Number)).ToHashSet();
+		var valued = Numbers(Method(Text(begun), "static int RecognizeValue_DotGram("));
+
+		Assert.NotEmpty(held);
+		Assert.NotEmpty(valued);
+		Assert.Empty(valued.Intersect(held));
 	}
 
 	/// <summary>A set the readers name is held by its items with the number the printed refusal passes.</summary>
@@ -253,6 +348,14 @@ public class CSharpLedgerTests
 		ledger.Tag = ("", "A");
 
 		Assert.Throws<InvalidOperationException>(() => ledger.Tag = ("", "B"));
+
+		ledger.ValueTables = ["int", "string"];
+
+		Assert.Equal(1, ledger.RecordTable("string", 1));
+		Assert.Equal(-1, ledger.RecordTable("long", -1));
+		Assert.Throws<InvalidOperationException>(() => ledger.RecordTable("int", 1));
+		Assert.Throws<InvalidOperationException>(() => ledger.TableOf("int"));
+		Assert.Equal(-1, ledger.TableOf("long"));
 		Assert.Equal(3, ledger.SetOf("\"'x'\""));
 		Assert.Equal(1, ledger.SetCount);
 	}
@@ -272,41 +375,77 @@ public class CSharpLedgerTests
 
 		Assert.Contains(machines, static one => one.Strategy == ReadingStrategy.Jump);
 
-		var held    = machines.Where(static one => one.Ledger is not null).SelectMany(static one => one.Ledger!.Sets.Select(static set => set.Number)).ToHashSet();
-		var printed = new HashSet<int>();
+		var readers = machines.Where(static one => one.Ledger is not null).ToList();
+		var checkedReaders = 0;
 
+		// Each reader's struct by its machine's tag: the numbers it prints are its own ledger's.
 		foreach (var source in result.Sources)
-			foreach (var reader in Readers(source.Text))
-				foreach (Match number in PrintedSet.Matches(reader))
-					foreach (Group group in number.Groups.Values.Skip(1))
-						if (group.Success)
-							printed.Add(int.Parse(group.Value, System.Globalization.CultureInfo.InvariantCulture));
+			foreach (var (name, reader) in Readers(source.Text))
+			{
+				var machine = readers.Single(one => name == $"Reader{one.Ledger!.Tag.Variant}_DotGram{(one.Ledger.Tag.Id is { } id ? "_" + id : "")}");
+				var printed = Numbers(reader);
+				var held    = machine.Ledger!.Sets.Select(static set => set.Number).ToHashSet();
 
-		Assert.NotEmpty(printed);
-		Assert.Empty(printed.Except(held));
+				Assert.NotEmpty(printed);
+				Assert.Empty(printed.Except(held));
+
+				checkedReaders++;
+			}
+
+		Assert.Equal(readers.Count, checkedReaders);
 	}
 
-	/// <summary>A set's number where a reader passes one: to a refusal, to the accessor, or chosen between two.</summary>
+	/// <summary>Every set number a piece of generated code passes.</summary>
+	static HashSet<int> Numbers(string code)
+	{
+		var numbers = new HashSet<int>();
+
+		foreach (Match number in PrintedSet.Matches(code))
+			foreach (Group group in number.Groups.Values.Skip(1))
+				if (group.Success)
+					numbers.Add(int.Parse(group.Value, System.Globalization.CultureInfo.InvariantCulture));
+
+		return numbers;
+	}
+
+	/// <summary>A method of generated code, from the line that declares it to the brace that closes it.</summary>
+	static string Method(string text, string declared)
+	{
+		var lines = text.Split('\n');
+		var start = Array.FindIndex(lines, line => line.Contains(declared, StringComparison.Ordinal));
+
+		Assert.True(start >= 0, declared);
+
+		var indent = lines[start][..(lines[start].Length - lines[start].TrimStart().Length)];
+		var end    = Array.FindIndex(lines, start + 1, line => line.TrimEnd('\r') == indent + "}");
+
+		return string.Join("\n", lines[start..(end < 0 ? lines.Length : end)]);
+	}
+
+	/// <summary>A set's number where code passes one: to a refusal, to the accessor, or chosen between two.</summary>
 	static readonly Regex PrintedSet = new(
 		@"Set_DotGram\(ref failure, p, (\d+)\)|ExpectedSet_DotGram\((\d+)\)|ExpectedSet_DotGram\([^()]*\? (\d+) : (\d+)\)",
 		RegexOptions.CultureInvariant);
 
-	/// <summary>The readers' own code in a generated file: each reader struct, from its opening to its closing brace.</summary>
-	static IEnumerable<string> Readers(string text)
+	/// <summary>The readers' own code in a generated file: each reader struct by name, from its opening to its closing brace.</summary>
+	static IEnumerable<(string Name, string Code)> Readers(string text)
 	{
 		var lines = text.Split('\n');
 
 		for (var i = 0; i < lines.Length; i++)
 		{
-			if (!lines[i].Contains("ref struct Reader_DotGram", StringComparison.Ordinal))
+			if (ReaderStruct.Match(lines[i]) is not { Success: true } declared)
 				continue;
 
 			var indent = lines[i][..(lines[i].Length - lines[i].TrimStart().Length)];
 			var end    = Array.FindIndex(lines, i + 1, line => line.TrimEnd('\r') == indent + "}");
 
-			yield return string.Join("\n", lines[i..(end < 0 ? lines.Length : end)]);
+			yield return (declared.Groups[1].Value, string.Join("\n", lines[i..(end < 0 ? lines.Length : end)]));
 		}
 	}
+
+	/// <summary>The declaration of a reader struct, and its name.</summary>
+	static readonly Regex ReaderStruct = new(@"ref struct (Reader\w*_DotGram\w*)", RegexOptions.CultureInvariant);
 
 	/// <summary>Every snapshot compiled as each of its renderings is, by name.</summary>
 	static IEnumerable<(string Name, GramCompilation Result)> Snapshots()

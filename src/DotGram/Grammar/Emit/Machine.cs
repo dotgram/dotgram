@@ -1062,16 +1062,14 @@ sealed partial class Machine
 	/// </remarks>
 	int TableFor(string type)
 	{
-		if (_ledgerUse != LedgerUse.Printing)
-			return _valueTypes.IndexOf(type);
+		var table = _valueTypes.IndexOf(type);
 
-		var tables = Ledger.ValueTables;
+		// Read from the ledger once the readers print from it, and held there while they are settled: a type
+		// they print that was never asked for throws, and so does one whose table has moved since.
+		if (_ledgerUse == LedgerUse.Printing && Ledger.TableOf(type) != table)
+			throw new InvalidOperationException($"A value of {type} is printed in table {table}, where the plan held {Ledger.TableOf(type)}.");
 
-		for (var i = 0; i < tables.Count; i++)
-			if (tables[i] == type)
-				return i;
-
-		return -1;
+		return _ledgerUse == LedgerUse.Filling ? Ledger.RecordTable(type, table) : table;
 	}
 
 	/// <summary>A value table's number as the emitted text says it: by its type, until the file's order is known.</summary>
@@ -2068,8 +2066,9 @@ sealed partial class Machine
 	/// <remarks>
 	/// Asked of the grammar where the machine is made (<see cref="CSharpEmitter.Places"/>): only a
 	/// grammar that tells such places and is read a window at a time pays the field and the add.
+	/// Read from the plan once the machine is planned (<see cref="MachinePlan.Places"/>).
 	/// </remarks>
-	public bool Places => _settings.Places;
+	public bool Places => Plan?.Places ?? _settings.Places;
 
 	/// <summary>
 	/// Whether one of them tells a line or a column, for which the reading writes, beside where the
