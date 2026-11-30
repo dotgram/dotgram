@@ -228,7 +228,7 @@ Notes:
   of it where it already stands is cut as an alternative that did not match. Where something is read after
   the call back, as in `Sum = Num | @Ws & Sum & '+' & Num`, the rule is read, where `@Ws` does not move at its
   entry, as the left recursion it is without it, `Sum = Num | Sum & '+' & Num`: as many steps as what follows
-  accepts, given back one at a time from the end (`GRAM5021` says so; `GRAM4066` says why where the rule
+  accepts, given back one at a time from the end (`GRAM5021` says so, and why where the rule
   without `@Ws` is no left recursion the language folds). The repetition, `Frames = @ReadFrame* & eof`, needs
   no check at all.
 - **Nothing is caught.** An exception from the C# leaves the parse, from `TryParse…` too.

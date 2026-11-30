@@ -684,15 +684,15 @@ public sealed class StandingRecursionOrderTests
 	{
 		var result = GramCompiler.Compile("T = A & eof\n" + rules + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
 
-		var refused = result.Diagnostics.Where(static one => one.Id == GrammarNormalizer.StandingRefused).ToList();
+		var refused = result.Diagnostics.Where(static one => GrammarNormalizer.IsStandingRefused(one)).ToList();
 
 		Assert.NotEmpty(refused);
-		Assert.All(refused, static one => Assert.Equal(GramSeverity.Warning, one.Severity));
+		Assert.All(refused, static one => Assert.Equal(GramSeverity.Info, one.Severity));
 		Assert.Contains(refused, one => one.Message.Contains(reason, StringComparison.Ordinal));
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
 
-		// What GRAM4066 said is the reason; the cycle is not told again with another one.
-		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == "GRAM5021");
+		// What that message said is the reason; the cycle is not told again with another one.
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == "GRAM5021" && !GrammarNormalizer.IsStandingRefused(one));
 	}
 
 	/// <summary>
@@ -718,7 +718,7 @@ public sealed class StandingRecursionOrderTests
 				trivia + $"T = A & eof\nA = 'a' | {prefix} & A & '+' & A\nW = @Ws\nLead = 'x'?\nparse T",
 				Options(direct: true, tape: false, buffered: false, lexical: false));
 
-			var told = Assert.Single(result.Diagnostics, static one => one.Id == GrammarNormalizer.StandingRefused);
+			var told = Assert.Single(result.Diagnostics, static one => GrammarNormalizer.IsStandingRefused(one));
 
 			Assert.Contains($"past {shown}, which may succeed without moving", told.Message, StringComparison.Ordinal);
 			Assert.Contains($"without {shown} one §4.3 accepts, or {mend}.", told.Message, StringComparison.Ordinal);
@@ -734,7 +734,7 @@ public sealed class StandingRecursionOrderTests
 			"T = A & eof\nA = 'a' | @Ws & A & '+' & A | ?!'#' & W & A & '-' & A\nW = @Ws\nparse T",
 			Options(direct: true, tape: false, buffered: false, lexical: false));
 
-		var told = Assert.Single(result.Diagnostics, static one => one.Id == GrammarNormalizer.StandingRefused);
+		var told = Assert.Single(result.Diagnostics, static one => GrammarNormalizer.IsStandingRefused(one));
 
 		Assert.Contains("past '@Ws' and \"?!'#' & W\", which", told.Message, StringComparison.Ordinal);
 		Assert.Contains("or let the host code it reads, '@Ws', always move.", told.Message, StringComparison.Ordinal);
@@ -757,7 +757,7 @@ public sealed class StandingRecursionOrderTests
 			"Pre = @Op?\nA = 'a' | @Ws & A & '+' & A\nparse T",
 			Options(direct: true, tape: false, buffered: false, lexical: false));
 
-		var refused = result.Diagnostics.Where(static one => one.Id == GrammarNormalizer.StandingRefused).ToList();
+		var refused = result.Diagnostics.Where(static one => GrammarNormalizer.IsStandingRefused(one)).ToList();
 
 		Assert.Contains(result.Diagnostics, static one => one.Id == GrammarNormalizer.LeftRecursion && one.Severity == GramSeverity.Error);
 
@@ -777,7 +777,7 @@ public sealed class StandingRecursionOrderTests
 		var (many, manySize) = Generated(8);
 
 		Assert.Contains(one.Diagnostics, static told => told.Id == "GRAM5021" && told.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
-		Assert.Contains(many.Diagnostics, static told => told.Id == GrammarNormalizer.StandingRefused && told.Message.Contains("8 different prefixes", StringComparison.Ordinal));
+		Assert.Contains(many.Diagnostics, static told => GrammarNormalizer.IsStandingRefused(told) && told.Message.Contains("8 different prefixes", StringComparison.Ordinal));
 		Assert.True(manySize < oneSize * 3, $"{manySize} chars past 8 prefixes, {oneSize} past one");
 
 		static (GramCompilation Result, int Size) Generated(int prefixes)
@@ -862,7 +862,7 @@ public sealed class StandingRecursionOrderTests
 	{
 		var result = GramCompiler.Compile("T = A & eof\n" + rules + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
 
-		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == GrammarNormalizer.StandingRefused);
+		Assert.DoesNotContain(result.Diagnostics, static one => GrammarNormalizer.IsStandingRefused(one));
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
 
 		// Where the rule as written is refused too (GRAM4008, GRAM4039), that is what the build says, as it did.
@@ -913,7 +913,7 @@ public sealed class StandingRecursionOrderTests
 
 		var result = GramCompiler.Compile(grammar, Options(direct: true, tape: false, buffered: false, lexical: false));
 
-		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == GrammarNormalizer.StandingRefused);
+		Assert.DoesNotContain(result.Diagnostics, static one => GrammarNormalizer.IsStandingRefused(one));
 		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5021" && one.Message.Contains("is read as it is written", StringComparison.Ordinal));
 	}
 
