@@ -180,6 +180,13 @@ sealed record GramHostOptions
 		options.MaxRetained           = MaxBufferedInputLength;
 		options.BufferSize            = InitialBufferSize;
 		options.Trace                 = Trace;
+		// M1 measurement only (not for commit): force a variant from the environment.
+		switch (Environment.GetEnvironmentVariable("DOTGRAM_M1_VARIANT"))
+		{
+			case "A": options.ConstructionsMayThrow = true; break;
+			case "N": options.ConstructionsMayThrow = false; break;
+			case "D": options.Carrier = CarrierKind.Deferred; break;
+		}
 	}
 
 	/// <summary>Whether anything outside this assembly could name the class.</summary>
