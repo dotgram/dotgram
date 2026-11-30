@@ -128,6 +128,7 @@ public sealed class JoinedTriviaTests
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4018");
 
 		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
 		var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
 		Assert.True(isSuccess, error);
@@ -195,6 +196,7 @@ public sealed class JoinedTriviaTests
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4052");
 
 		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
 		var (isSuccess, value, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
 		Assert.True(isSuccess, error);
