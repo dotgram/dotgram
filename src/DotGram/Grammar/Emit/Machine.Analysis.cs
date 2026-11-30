@@ -829,15 +829,13 @@ sealed partial class Machine
 
 			// A rule that is inlined anyway is its body written somewhere else, and a grammar
 			// names its character classes far more often than it spells them out.
-			case Node.Call(var rule, _) when CanInline(rule):
-				return WrittenTest(_graph.Bodies[rule]);
-
+			//
 			// One the plan meant to write in place and the machine calls instead, its expansion past
 			// what the machine writes (ExecutionPlan.WrittenInPlace): still one character, as the
 			// analyses take it to be (GRAM4052), so still one test — written from its distinct tests,
 			// each rule asked once, and not from the expansion, which is what was too large.
-			case Node.Call(var rule, _) when MeantInPlace(rule):
-				return CappedTest(rule);
+			case Node.Call(var rule, _) call when MeantInPlace(rule):
+				return Spelled(call, rule) == TestSpelling.Expanded ? WrittenTest(_graph.Bodies[rule]) : CappedTest(rule);
 
 			case Node.Sequence(var nodes) when nodes.Count == 1:
 				return WrittenTest(nodes[0]);
@@ -861,6 +859,22 @@ sealed partial class Machine
 			default:
 				return null;
 		}
+	}
+
+	/// <summary>
+	/// How a one-character test spells a call of a rule meant in place: its body written out where the
+	/// machine writes it in place (<see cref="CanInline"/>), its distinct tests where the body is past the
+	/// ceiling (<see cref="CappedTest"/>). Both test the same characters; which one is C#'s to choose, and
+	/// the readers hold it in the ledger as they are settled and print what is held.
+	/// </summary>
+	TestSpelling Spelled(Node call, RuleSymbol rule)
+	{
+		if (_ledgerUse == LedgerUse.Printing && !_lowering)
+			return Ledger.TestOf(call);
+
+		var spelling = CanInline(rule) ? TestSpelling.Expanded : TestSpelling.Capped;
+
+		return _ledgerUse == LedgerUse.Filling && !_lowering ? Ledger.RecordTest(call, spelling) : spelling;
 	}
 
 	/// <summary>

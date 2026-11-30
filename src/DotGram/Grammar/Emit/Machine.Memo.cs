@@ -661,7 +661,7 @@ sealed partial class Machine
 
 				// Answered without being read: neither entered nor left, and said so.
 				if (Tracing is not null)
-					file.Line($"failure.Trace?.Remembered({Tracing.RuleOf(rule)}, pos);");
+					file.Line($"failure.Trace?.Remembered({TraceOf(rule)}, pos);");
 
 				file.Line("return -1;");
 			}
@@ -718,7 +718,7 @@ sealed partial class Machine
 		}
 
 		file.Line();
-		file.Line(Tracing is null ? Refused : $"return Exited_DotGram({Tracing.RuleOf(rule)}, pos, -1);");
+		file.Line(Tracing is null ? Refused : $"return Exited_DotGram({TraceOf(rule)}, pos, -1);");
 
 		return true;
 	}
@@ -851,7 +851,7 @@ sealed partial class Machine
 					}
 
 					if (Tracing is not null)
-						file.Line($"failure.Trace?.Remembered({Tracing.RuleOf(rule)}, pos);");
+						file.Line($"failure.Trace?.Remembered({TraceOf(rule)}, pos);");
 
 					file.Line("return -1;");
 				}

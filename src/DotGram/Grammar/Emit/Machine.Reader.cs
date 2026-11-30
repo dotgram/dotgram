@@ -305,6 +305,32 @@ sealed partial class Machine
 	internal TraceTables? Tracing => _settings.Tracing;
 
 	/// <summary>
+	/// The number a trace build's events of <paramref name="rule"/> carry where a reader reports them:
+	/// the file's (<see cref="TraceTables.RuleOf"/>), held in the ledger as the readers are settled and
+	/// read from it once they print.
+	/// </summary>
+	int TraceOf(RuleSymbol rule)
+	{
+		if (_ledgerUse == LedgerUse.Printing)
+			return Ledger.TraceOf(rule);
+
+		var number = Tracing!.RuleOf(rule);
+
+		return _ledgerUse == LedgerUse.Filling ? Ledger.RecordTrace(rule, number) : number;
+	}
+
+	/// <summary>The number a trace build's events of <paramref name="guard"/> carry, as <see cref="TraceOf(RuleSymbol)"/> a rule's.</summary>
+	int TraceOf(Node.Guard guard)
+	{
+		if (_ledgerUse == LedgerUse.Printing)
+			return Ledger.TraceOf(guard);
+
+		var number = Tracing!.GuardOf(guard);
+
+		return _ledgerUse == LedgerUse.Filling ? Ledger.RecordTrace(guard, number) : number;
+	}
+
+	/// <summary>
 	/// The counter of entries to a rule's method (<see cref="CountsRules"/>): a settled copy's are
 	/// counted as the rule's it was made from (<see cref="RecognitionGraph.Counted"/>).
 	/// </summary>
@@ -407,6 +433,14 @@ sealed partial class Machine
 	{
 		var used = _expectedUsed;
 
+		// What the readers print that is C# alone is held from here on (Ledger), and read once they print.
+		if (_ledgerUse == LedgerUse.None)
+		{
+			_ledgerUse         = LedgerUse.Filling;
+			Ledger.Tag         = (Tag.Variant, Tag.Id);
+			Ledger.ValueTables = _valueTypes;
+		}
+
 		_pendingSets    = [];
 		_pendingByItems = new(StringComparer.Ordinal);
 		_pendingUsed    = [];
@@ -477,6 +511,10 @@ sealed partial class Machine
 
 		Settle(publications);
 		NumberPendingSets();
+
+		// Settled ahead and numbered: from here what the ledger holds is what is printed.
+		if (_ledgerUse == LedgerUse.Filling)
+			_ledgerUse = LedgerUse.Printing;
 
 		if (_opens is not { } opens)
 			throw new InvalidOperationException("The readers were not settled.");
@@ -592,7 +630,7 @@ sealed partial class Machine
 					// carried onto another stack is entered there.
 					if (Tracing is not null)
 					{
-						file.Line($"failure.Trace?.Enter({Tracing.RuleOf(rule)}, pos);");
+						file.Line($"failure.Trace?.Enter({TraceOf(rule)}, pos);");
 						file.Line();
 					}
 
@@ -2004,6 +2042,26 @@ sealed partial class Machine
 	/// <summary>The entry's reading, including trivia and its continuation.</summary>
 	void RenderReaderEntryBody(Writer members, RuleSymbol rule, bool ends)
 	{
+		// An entry's reading is printed only, around a call of its rule made for it (RecordSites): what
+		// it decides of its own is held in the ledger as it is printed, and what it shares is read there.
+		var use = _ledgerUse;
+
+		if (use == LedgerUse.Printing)
+			_ledgerUse = LedgerUse.Filling;
+
+		try
+		{
+			RenderReaderEntryBodyHeld(members, rule, ends);
+		}
+		finally
+		{
+			_ledgerUse = use;
+		}
+	}
+
+	/// <summary>An entry's reading (<see cref="RenderReaderEntryBody"/>), as it is printed.</summary>
+	void RenderReaderEntryBodyHeld(Writer members, RuleSymbol rule, bool ends)
+	{
 		_seam = FollowSets.SeamOf(rule, _graph);
 
 		var core = CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule));
@@ -2479,7 +2537,7 @@ sealed partial class Machine
 				? "return -1;"
 				: Memoised
 					? "goto Failed;"
-					: $"return Exited_DotGram({tracing.RuleOf(owner)}, pos, -1);";
+					: $"return Exited_DotGram({machine.TraceOf(owner)}, pos, -1);";
 
 			if (_frames.Count == 0 && given.Length == 0)
 				return leave;
@@ -2512,7 +2570,7 @@ sealed partial class Machine
 		string Succeeds(string end)
 		{
 			var leave = Reports
-				? $"return Exited_DotGram({machine.Tracing!.RuleOf(owner)}, pos, {end});"
+				? $"return Exited_DotGram({machine.TraceOf(owner)}, pos, {end});"
 				: $"return {end};";
 
 			return SeamRoot ? $"{{ failure.Seaming--; {leave} }}" : leave;
@@ -2540,7 +2598,7 @@ sealed partial class Machine
 			if (chain.Count == 0)
 				return [];
 
-			var ids  = chain.Select(machine.Tracing.RuleOf).ToList();
+			var ids  = chain.Select(machine.TraceOf).ToList();
 			var open = Open();
 
 			for (var skip = Math.Min(open.Count, ids.Count); skip > 0; skip--)
@@ -5892,7 +5950,7 @@ sealed partial class Machine
 			// The element stepped over, told where the build traces: from where it began to where
 			// reading goes on, and how far it got.
 			if (machine.Tracing is { } tracing)
-				code.Line($"failure.Trace?.Recovered({tracing.RuleOf(owner)}, pos, p, reach);");
+				code.Line($"failure.Trace?.Recovered({machine.TraceOf(owner)}, pos, p, reach);");
 
 			code.Line("return p;");
 
@@ -7001,7 +7059,7 @@ sealed partial class Machine
 
 			// What the guard answered, told where the build traces.
 			if (machine.Tracing is { } tracing)
-				call = $"Guarded_DotGram({tracing.GuardOf(guard)}, p, {call})";
+				call = $"Guarded_DotGram({machine.TraceOf(guard)}, p, {call})";
 
 			using (code.Block($"if (!{call})"))
 			{
