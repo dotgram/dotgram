@@ -6,7 +6,7 @@ using Xunit;
 namespace DotGram.Tests.SlowShapes;
 
 /// <summary>
-/// The grammars as they were before they were rewritten to be fast, refused (or, for a contrast row, read) at six sizes, doubling from the input's first, which for most is 2,048 up to 64 KB: what each
+/// The grammars as they were before they were rewritten to be fast, refused (or, for a contrast row, read) at up to six sizes, doubling from the input's first, which for most is 2,048 up to 64 KB: what each
 /// refusal costs in rule entries, and the exponent between the smallest and the largest.
 /// </summary>
 /// <remarks>
