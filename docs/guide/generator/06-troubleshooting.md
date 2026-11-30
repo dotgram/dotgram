@@ -139,6 +139,15 @@ rather than through the package — and imports it in the project file itself ge
 folder beside the project when a report is on: the path is worked out before the SDK has said where
 `obj/` is. Import it from `Directory.Build.targets` instead, which is read after that.
 
+## The process crashes with SIGSEGV after a plugin is unloaded
+
+A host that loads an assembly containing a generated parser into a collectible
+`AssemblyLoadContext` and later unloads it can crash with SIGSEGV inside the garbage collector, while
+thread-pool threads exit. The generated parsers keep reusable buffers in `[ThreadStatic]` fields,
+and a .NET runtime bug mishandles the thread-static data of an unloaded collectible assembly
+([dotnet/runtime#134928](https://github.com/dotnet/runtime/issues/134928)). It affects .NET 9.0.x,
+.NET 10.0 up to 10.0.16 and .NET 11.0.0 to 11.0.1. Update to .NET 10.0.17 or 11.0.2 or later.
+
 ## The generator failed (GRAM0001)
 
 *The generator failed during …* is a defect in .Gram, not in the grammar: the message names the stage
