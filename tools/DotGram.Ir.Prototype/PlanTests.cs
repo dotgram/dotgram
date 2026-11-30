@@ -77,7 +77,7 @@ public sealed class PlanTests(ITestOutputHelper output)
 			var program = IrLowering.Lower(Graphs.Of(fixture.Grammar), new IrLowering.Options(AsRecorded: true));
 
 			output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-				$"{name}: asked {program.SitesAsked}, missed {program.SiteMisses} {string.Join(", ", program.UnreadKinds.Select(static one => $"{one.Key} {one.Value}"))}"));
+				$"{name}: asked {program.SitesAsked}, missed {program.SiteMisses} {string.Join(", ", program.UnreadKinds.Select(static one => $"{one.Key} {one.Value}"))}; read {string.Join(", ", program.ReadKinds.Select(static one => $"{one.Key} {one.Value}"))}"));
 
 			asked  += program.SitesAsked;
 			missed += program.SiteMisses;
@@ -95,16 +95,48 @@ public sealed class PlanTests(ITestOutputHelper output)
 
 	/// <summary>
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
-	/// read, and of these the kinds: the last literal of a run, which refuses for the run, in Csv and ListsInSequence.
+	/// read, and of these the kinds: none.
 	/// </summary>
-	const int    SitesAsked  = 532;
-	const int    SitesMissed = 2;
-	const string SitesUnread = "RunSite 2";
+	const int    SitesAsked  = 615;
+	const int    SitesMissed = 0;
+	const string SitesUnread = "";
+
+	/// <summary>
+	/// Every kind of place the plan's readers record at is read by the lowering of some fixture, and so held to
+	/// the C# parser by the parity of the refusals (<see cref="RecordSiteParityTests"/>) — but two, pinned here
+	/// as not reached, by kind:
+	/// <list type="bullet">
+	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: the lowering reads no fold, a rule
+	/// that recurses on its left (it is unsupported there), so no lowered grammar has the place.</item>
+	/// <item><c>OptionalSite</c>, a choice ending in an empty alternative read behind a door: the reader prints
+	/// it only for a choice the normalizer leaves ending in nothing, and no grammar tried here gives one — an
+	/// optional (<c>X?</c>) is a repetition of at most one turn, behind a repetition's door, and an empty
+	/// alternative written out is refused by the lowering. Its lowering (a gate that ends the choice as nothing
+	/// read) stands unexercised.</item>
+	/// </list>
+	/// A door that says what a turn would have begun with below the fewest is counted apart (<c>DoorSite short</c>).
+	/// </summary>
+	[Fact]
+	public void EveryKindOfPlaceIsReadByAFixture()
+	{
+		var kinds = new SortedSet<string>(StringComparer.Ordinal);
+
+		foreach (var (_, fixture) in Cases.Fixtures.DistinctBy(static one => one.Value.Grammar))
+			kinds.UnionWith(IrLowering.Lower(Graphs.Of(fixture.Grammar), new IrLowering.Options(AsRecorded: true)).ReadKinds.Keys);
+
+		var all = typeof(DotGram.Grammar.Plan.RecordSite).Assembly.GetTypes()
+			.Where(static type => type.IsSubclassOf(typeof(DotGram.Grammar.Plan.RecordSite)))
+			.Select(static type => type.Name)
+			.Append("DoorSite short")
+			.Order(StringComparer.Ordinal);
+
+		Assert.Equal("OptionalSite, TailsSite", string.Join(", ", all.Except(kinds)));
+	}
 
 	/// <summary>
 	/// The choices and repetitions of the fixtures, and those the plan has no reader's answer for: a
 	/// grammar the C# generator reads by its flat machine has no readers, and so no such decisions.
 	/// </summary>
-	const int Asked  = 185;
+	const int Asked  = 202;
 	const int Missed = 2;
 }

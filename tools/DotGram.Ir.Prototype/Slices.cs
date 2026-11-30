@@ -30,6 +30,12 @@ sealed record SliceAnswer(string Head, List<string> Log)
 	public long? Restart { get; init; }
 
 	/// <summary>
+	/// Where the parser was asked for them (<see cref="Slices.TypeScript"/>'s <c>said</c>) and refused: the sets as
+	/// said, in order, by number, the first and then those that tied, a cut list's mark as -3.
+	/// </summary>
+	public string? Said { get; init; }
+
+	/// <summary>
 	/// Whether a printed parser's host calls are the evaluator's: the same, or where both restarted,
 	/// the evaluator's calls up to the restart, the printed parser's calls after the trip, then the
 	/// evaluator's resuming calls.
@@ -218,17 +224,21 @@ static class Slices
 		List<string> log    = [];
 		long[]?      counts = null;
 		long?        after  = null;
+		string?      said   = null;
 
 		foreach (var line in output.Split('\n'))
 		{
 			if (line == ".")
 			{
-				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after });
+				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said });
 				head   = null;
 				log    = [];
 				counts = null;
 				after  = null;
+				said   = null;
 			}
+			else if (line.StartsWith("S ", StringComparison.Ordinal))
+				said = line[2..];
 			else if (line.StartsWith("C ", StringComparison.Ordinal))
 				after = long.Parse(line[2..], CultureInfo.InvariantCulture);
 			else if (line.StartsWith("L ", StringComparison.Ordinal))
@@ -251,15 +261,22 @@ static class Slices
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string host = "recording.ts", IEnumerable<string>? guardAnswers = null, string? throwOn = null,
 		int? stackKilobytes = null, int? systemStackKilobytes = null, SliceFrames frames = SliceFrames.Recursive, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false)
+		bool noCutCheck = false, bool said = false)
 	{
 		var (node, environment) = Node;
 
 		var directory = Workspace(name, "ts");
 
-		if (counted || anyOwner || noCutCheck)
+		if (counted || anyOwner || noCutCheck || said)
 		{
 			var more = new Dictionary<string, string>(environment);
+
+			// Read quietly first, as a published C# parse is, and say the sets in order.
+			if (said)
+			{
+				more["IR_QUIET_FIRST"] = "1";
+				more["IR_SAID"]        = "1";
+			}
 
 			if (counted)
 				more["IR_COUNTS"] = "1";
@@ -548,7 +565,7 @@ static class Slices
 	public static List<SliceAnswer> InC(
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string? host = null, IEnumerable<string>? guardAnswers = null, int? stackMegabytes = null, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false, SliceAblation? ablation = null, int? budget = null, bool noLookClause = false)
+		bool noCutCheck = false, SliceAblation? ablation = null, int? budget = null, bool noLookClause = false, bool said = false)
 	{
 		var gcc       = Gcc;
 		var directory = Workspace(name, "c");
@@ -595,6 +612,12 @@ static class Slices
 
 			if (noCutCheck)
 				environment["IR_NO_CUT_CHECK"] = "1";
+
+			if (said)
+			{
+				environment["IR_QUIET_FIRST"] = "1";
+				environment["IR_SAID"]        = "1";
+			}
 
 			var (exit, output, error) = Run(Path.Combine(directory, "slice"), [entry, "batch.bin", "answers.txt"], directory, environment);
 
