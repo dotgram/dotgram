@@ -54,6 +54,7 @@ All are words only where the notation reads them; elsewhere they are ordinary na
 | `when` | a guard or a condition | [guards](11-guards-and-switch.md) |
 | `is`, `not`, `and`, `or` | in a condition after `when` | [guards](11-guards-and-switch.md#conditions-when-a-is-b) |
 | `switch`, `case`, `default` | computed choice | [guards](11-guards-and-switch.md#computed-choice-switch) |
+| `true`, `false`, `null` | reserved everywhere, with no meaning yet: no name may be one, and none is an operand (`GRAM2025`); the literals `'true'` and `"null"`, and C# after `@`, are not touched | [the grammar and its host](01-grammar-and-host.md) |
 | `recover` | a recovering repetition | [recovery](13-recovery.md) |
 
 ## Built-in rules

@@ -58,6 +58,9 @@ static class GramVocabulary
 		["positional"] = "a publication option, before 'parse' and after the access: the parse is also read from a position and inside a window of the input, 'internal positional parse Rule'",
 		["context"]   = "'context : @T' declares the object every publication is handed and the C# code reads as 'context'",
 		["state"]     = "'state : @T' declares what holds while an operand is read; 'with state @(...)' sets it and 'parserState' reads it",
+		["true"]      = "reserved: it means nothing in a grammar yet and cannot name a rule, parameter, capture or binding; write \"true\" to match the text",
+		["false"]     = "reserved: it means nothing in a grammar yet and cannot name a rule, parameter, capture or binding; write \"false\" to match the text",
+		["null"]      = "reserved: it means nothing in a grammar yet and cannot name a rule, parameter, capture or binding; write \"null\" to match the text",
 		["stream"]    = "a publication option: the method also reads a TextReader, or with 'bytes' a byte Stream",
 		["bytes"]     = "a publication option after 'stream': the method reads bytes, from a Stream, a byte[] or a ReadOnlyMemory<byte>",
 		["yield"]     = "a publication option: the method returns the elements of a sequence lazily, 'yield : @T' naming their type",
@@ -134,8 +137,21 @@ static class GramVocabulary
 		"is", "not", "and", "or", "on", "fail", "public", "internal", "private", "positional",
 	};
 
-	/// <summary>The words completion offers where a name goes: the built-in rules, and the keywords.</summary>
-	public static IReadOnlyList<string> CompletionWords { get; } = [.. GrammarBinder.BuiltIn, .. Keywords.Keys];
+	/// <summary>
+	/// The words that are keywords wherever they stand, a name never: reserved, with no meaning yet,
+	/// and refused (GRAM2025) as the name of a rule, a parameter, a capture, a binding, a namespace or
+	/// an alias, and as an operand.
+	/// </summary>
+	public static IReadOnlyCollection<string> ReservedWords { get; } = new HashSet<string>(StringComparer.Ordinal)
+	{
+		"true", "false", "null",
+	};
+
+	/// <summary>
+	/// The words completion offers where a name goes: the built-in rules, and the keywords but the
+	/// reserved ones, which no operand may be.
+	/// </summary>
+	public static IReadOnlyList<string> CompletionWords { get; } = [.. GrammarBinder.BuiltIn, .. Keywords.Keys.Except(ReservedWords)];
 
 	/// <summary>The names a <c>=&gt;</c>, a <c>when</c> and a recovery's factory are supplied with.</summary>
 	public static IReadOnlyList<string> SuppliedNames { get; } = Grammar.Binding.SuppliedNames.All;
