@@ -117,6 +117,29 @@ public sealed class NamedRuleTypeTests
 			Shown(EmittedCode.Match(assembly, "Grammar", "TryParseMany", "1,2;3,4").Value));
 	}
 
+	/// <summary>
+	/// One name captured from a rule and from a rule typed by it holds one type: <c>Other : Pair</c>
+	/// builds what <c>Pair</c> does. The two were compared by declared types alone, which <c>Pair</c>
+	/// has none of, and refused as different (GRAM4007).
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Renderings))]
+	public void A_capture_of_a_rule_and_of_one_typed_by_it_is_one_member(CarrierKind carrier, bool direct)
+	{
+		var assembly = Built(
+			Numbers +
+			"Other : Pair = left: Number & ';' & right: Number\n" +
+			"Either : Pair = p: Pair & '!' => p | p: Other & '?' => p\n" +
+			"Held = p: Pair & '!' | p: Other & '?'\n" +
+			"Unheld : Pair = h: Held => @(h.P)\n" +
+			"parse Either\nparse Unheld", carrier, direct);
+
+		Assert.Equal("Pair { Left = 1, Right = 2 }", Shown(EmittedCode.Match(assembly, "Grammar", "TryParseEither", "1,2!").Value));
+		Assert.Equal("Pair { Left = 3, Right = 4 }", Shown(EmittedCode.Match(assembly, "Grammar", "TryParseEither", "3;4?").Value));
+		Assert.Equal("Pair { Left = 5, Right = 6 }", Shown(EmittedCode.Match(assembly, "Grammar", "TryParseUnheld", "5,6!").Value));
+		Assert.Equal("Pair { Left = 7, Right = 8 }", Shown(EmittedCode.Match(assembly, "Grammar", "TryParseUnheld", "7;8?").Value));
+	}
+
 	[Theory]
 	[InlineData(Numbers + "Swapped : Pair = left: Number & ';' & right: Number => Pair(right)",           "Pair(right)")]
 	[InlineData(Numbers + "Swapped : Pair = left: Number & ';' & right: Number => Pair(right, left, left)", "Pair(right, left, left)")]

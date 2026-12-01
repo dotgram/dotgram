@@ -2196,7 +2196,7 @@ sealed partial class Machine
 				file.Line($"var record{i} = log[read++];");
 				file.Line(
 					optional
-						? $"{valueType}? captured{i} = record{i} < 0 ? default({valueType}?) : {RecordValue(valueType, $"record{i}")};"
+						? $"{_results.Optional(valueType)} captured{i} = record{i} < 0 ? default({_results.Optional(valueType)}) : {RecordValue(valueType, $"record{i}")};"
 						: $"var captured{i} = {RecordValue(valueType, $"record{i}")};");
 
 				break;

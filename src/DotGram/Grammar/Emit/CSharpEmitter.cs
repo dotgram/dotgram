@@ -4342,7 +4342,9 @@ file.Line("return spare;");
 
 		string Type(ResultMember member)
 		{
-			return results.ValueOf(member.Rule) + (member.IsSequence ? "[]" : member.IsOptional ? "?" : "");
+			return member.IsSequence ? results.ValueOf(member.Rule) + "[]" :
+				member.IsOptional ? results.Optional(results.ValueOf(member.Rule)) :
+				results.ValueOf(member.Rule);
 		}
 
 		file.Line($"/// <summary>What the rule <c>{rule.Name}</c> recognized.</summary>");
@@ -4825,14 +4827,17 @@ file.Line("return spare;");
 
 		foreach (var member in factory.Members)
 			if (member.Name != "parserText" && member.Name != factory.Accumulator)
+			{
+				var type = spanCaptures && member.Rule is null ? captureType : results.ValueOf(member);
+
 				parameters.Add(
-					(spanCaptures && member.Rule is null ? captureType : results.ValueOf(member)) +
 
 					// A fold step's members already say what the step is handed (BuildFactories).
-					(member.IsSequence ? "[]" :
-						member.IsOptional && !(spanCaptures && member.Rule is null) ? "?" : "") +
+					(member.IsSequence ? type + "[]" :
+						member.IsOptional && !(spanCaptures && member.Rule is null) ? results.Optional(type) : type) +
 
 					" " + ResultTypes.ParameterOf(member));
+			}
 
 		var head    = $"static {graph.Types[rule]} {factory.Method}({string.Join(", ", parameters)})";
 		var summary = $"/// <summary>What <c>{rule.Name}</c> builds its value with";
@@ -4912,18 +4917,38 @@ file.Line("return spare;");
 
 			// §7.3's first way: the captures fill the declared type's constructor, in the
 			// order the case carries.
-			case Construction.Constructor(var order):
+			case Construction.Constructor(var order, var declared):
 			{
-				var arguments = new List<string>();
+				var arguments = new List<string?>(order.Count);
+				var leftOut   = false;
 
 				foreach (var name in order)
+				{
+					var argument = (string?)null;
+
 					foreach (var member in factory.Members)
 						if (member.Name == name)
-							arguments.Add(ResultTypes.ParameterOf(member));
+							argument = ResultTypes.ParameterOf(member);
+
+					arguments.Add(argument);
+
+					// A parameter with a default is left to it, which only a named argument can do.
+					leftOut |= argument is null && declared is not null && declared[arguments.Count - 1].IsOptional;
+				}
+
+				// What the alternative does not make is handed nothing (GrammarNormalizer.BuildByConstructor);
+				// where that is all of them, the call is the one it always was.
+				var written = new List<string>(arguments.Count);
+
+				for (var i = 0; i < arguments.Count; i++)
+					if (!leftOut)
+						written.Add(arguments[i] ?? "default");
+					else if (arguments[i] is not null || !declared![i].IsOptional)
+						written.Add($"{ResultTypes.ParameterOf(declared![i].Name)}: {arguments[i] ?? "default"}");
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {graph.Types[rule]}({string.Join(", ", arguments)});");
+				file.Line($"	new {graph.Types[rule]}({string.Join(", ", written)});");
 
 				break;
 			}
