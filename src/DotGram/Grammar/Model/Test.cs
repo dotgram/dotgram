@@ -35,9 +35,12 @@ abstract record Test
 	/// </remarks>
 	public sealed record Runs(string Text, int At) : Test
 	{
+		/// <summary>The C# as the author wrote it, where the compiler reads it through names of its own; null where it is the same.</summary>
+		public string? Written { get; init; }
+
 		public override string ToString()
 		{
-			return $"@({Text})";
+			return $"@({Written ?? Text})";
 		}
 	}
 

@@ -979,6 +979,7 @@ sealed partial class GrammarNormalizer
 		var parts    = new List<JoinPart>();
 		var empty    = new HashSet<RuleSymbol>();
 		var trails   = new Dictionary<string, string>(StringComparer.Ordinal);
+		var renamed  = new List<(string Name, string Pair, bool Optional, bool Many)>();
 		var afterPairs = new HashSet<string>(StringComparer.Ordinal);
 
 		var moved       = false;
@@ -989,6 +990,9 @@ sealed partial class GrammarNormalizer
 		Walk(alternative, Visit, out var rewritten);
 
 		rewritten = Trailed(rewritten);
+
+		if (renamed.Count > 0)
+			rewritten = ReadingPairs(rewritten, renamed);
 
 		// A pair hands on what stands after its last piece. Over characters that is the trivia it read there, which its seams
 		// already hold; over tokens it is the input after its last token, which a capture of its last reading says (as for a
@@ -1117,6 +1121,12 @@ sealed partial class GrammarNormalizer
 				PieceOf(rule, call, empty) is Piece.Built or Piece.Char;
 		}
 
+		// The pair a call of a joined string is read as, where it has one.
+		Node.Call? Paired(Node.Call call)
+		{
+			return PairOf(call) is { } pair && _paired.Contains(pair.Rule) ? pair : null;
+		}
+
 		JoinPart Trailing(JoinPart part)
 		{
 			if (part.Seam && part.Capture is { } seam && trails.TryGetValue(seam, out var trail))
@@ -1132,6 +1142,18 @@ sealed partial class GrammarNormalizer
 		{
 			switch (node)
 			{
+				// A name a guard reads, on a joined string read as a part: the part is its pair, which the join reads, and the
+				// guard reads the name as the pair's text, the trivia after its last piece left out.
+				case Node.Capture(var named, Node.Call call) when read.Contains(named) && Paired(call) is { } pair:
+				{
+					var name = Unreserved("item" + reserved.Count, reserved);
+
+					parts.Add(JoinPart.Held(name));
+					renamed.Add((named, name, conditional > 0, false));
+
+					return new WalkStep(new Node.Capture(name, pair), false);
+				}
+
 				// A group is gone into: what it holds is joined in place, and a brace keeps its commit around the captures.
 				case Node.Sequence or Node.Capture or Node.Marked or Node.Atomic:
 					return null;
@@ -1231,6 +1253,17 @@ sealed partial class GrammarNormalizer
 								turn.Add(JoinPart.Held(name));
 								rebuilt.Add(new Node.Capture(named, new Node.Capture(name, Valued(call))));
 								_listed.Add((rule, name));
+								break;
+							}
+
+							// A name on a joined string read as a part holds its pair, one per turn; the guard reads the texts.
+							case Node.Capture(var named, Node.Call call) when Paired(call) is { } pair:
+							{
+								var name = Unreserved("item" + reserved.Count, reserved);
+
+								turn.Add(JoinPart.Held(name));
+								rebuilt.Add(new Node.Capture(name, pair));
+								renamed.Add((named, name, false, true));
 								break;
 							}
 
@@ -1513,6 +1546,85 @@ sealed partial class GrammarNormalizer
 				Piece.Through => _ruleValues.TryGetValue(call.Rule, out var through) ? through.Source == ValueSource.Joined : JoinedThrough(call.Rule),
 				_ => false,
 			});
+		}
+	}
+
+	/// <summary>
+	/// The guards, conditions and switches of a node with the names that became pairs read as the pairs' texts
+	/// (<see cref="ITargetLanguage.ReadingFirstParts"/>).
+	/// </summary>
+	Node ReadingPairs(Node node, IReadOnlyList<(string Name, string Pair, bool Optional, bool Many)> renamed)
+	{
+		return Visit(node);
+
+		string Rewritten(string text)
+		{
+			var names = renamed.Where(one => CodeReads(text, one.Name)).ToList();
+
+			return names.Count > 0 ? _language.ReadingFirstParts(text, names) : text;
+		}
+
+		Test Tested(Test test)
+		{
+			return test switch
+			{
+				Test.Runs runs when Rewritten(runs.Text) is var text && text != runs.Text => runs with { Text = text, Written = runs.Written ?? runs.Text },
+				Test.All(var items)         => new Test.All([.. items.Select(Tested)]),
+				Test.Any(var items)         => new Test.Any([.. items.Select(Tested)]),
+				_                           => test,
+			};
+		}
+
+		Node Visit(Node one)
+		{
+			// Follows the nesting of the body, as deep as the grammar writes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Visit(one));
+
+			switch (one)
+			{
+				case Node.Guard guard when Rewritten(guard.Text) is var text && text != guard.Text:
+					return guard with { Text = text, Written = guard.Written ?? guard.Text };
+
+				case Node.Condition condition:
+					return condition with { Test = Tested(condition.Test) };
+
+				case Node.Sequence(var items):
+					return new Node.Sequence([.. items.Select(Visit)]);
+
+				case Node.Choice choice:
+				{
+					var selected = choice.Selection is { } selection
+						? choice with { Selection = selection with { Selector = (Node.Guard)Visit(selection.Selector) } }
+						: choice;
+
+					return selected.Rebuild([.. choice.Nodes.Select(Visit)]);
+				}
+
+				case Node.Repeat repeat:
+					return Repeated(one, repeat with { Body = Visit(repeat.Body) });
+
+				case Node.Counted counted:
+					return Placed(one, counted with { Body = Visit(counted.Body) });
+
+				case Node.Atomic(var body):
+					return new Node.Atomic(Visit(body));
+
+				case Node.Marked(var body, var text):
+					return new Node.Marked(Visit(body), text);
+
+				case Node.Capture(var name, var held):
+					return new Node.Capture(name, Visit(held));
+
+				case Node.Construct construct:
+					return construct with { Body = Visit(construct.Body) };
+
+				case Node.Lookahead lookahead:
+					return lookahead with { Body = Visit(lookahead.Body) };
+
+				default:
+					return one;
+			}
 		}
 	}
 

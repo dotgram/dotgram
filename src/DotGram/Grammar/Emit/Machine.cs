@@ -9635,7 +9635,7 @@ sealed partial class Machine
 	/// </remarks>
 	internal static string Guarded(Node.Guard guard)
 	{
-		return guard.OnFail is { } said ? "\u0002\u0000" + said : "\u0002when @" + OneLine(guard.Text);
+		return guard.OnFail is { } said ? "\u0002\u0000" + said : "\u0002when @" + OneLine(guard.Written ?? guard.Text);
 	}
 
 	/// <summary>

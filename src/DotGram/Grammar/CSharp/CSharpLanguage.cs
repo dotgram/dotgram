@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace DotGram.Grammar;
 
@@ -201,6 +202,20 @@ sealed class CSharpLanguage : ITargetLanguage
 	public string PairOf(string first, string second)
 	{
 		return $"global::System.ValueTuple<{first}, {second}>";
+	}
+
+	public string ReadingFirstParts(string code, IReadOnlyList<(string Name, string Pair, bool Optional, bool Many)> names)
+	{
+		var bound = new StringBuilder();
+
+		// Each name a pattern binds before the condition, which then reads it as the text it was: `is var` always matches.
+		foreach (var (name, pair, optional, many) in names)
+			bound.Append(
+				many ? $"global::System.Array.ConvertAll({pair}, one => one.Item1) is var {name} && "
+				: optional ? $"((global::System.ValueTuple<string, string>?){pair})?.Item1 is var {name} && "
+				: $"{pair}.Item1 is var {name} && ");
+
+		return "(" + bound + code + ")";
 	}
 
 	public string Spelling(KnownType kind)

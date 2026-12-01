@@ -409,6 +409,9 @@ abstract record Node
 		/// <summary>What a refusal says where this guard said no and nothing else is named (§7.5), or null.</summary>
 		public string? OnFail { get; init; }
 
+		/// <summary>The C# as the author wrote it, where the compiler reads it through names of its own; null where it is the same.</summary>
+		public string? Written { get; init; }
+
 		/// <summary>Without the position, for the passes that only read the C#.</summary>
 		public void Deconstruct(out string text)
 		{
@@ -417,7 +420,7 @@ abstract record Node
 
 		public override string ToString()
 		{
-			return $"when {Text}";
+			return $"when {Written ?? Text}";
 		}
 	}
 

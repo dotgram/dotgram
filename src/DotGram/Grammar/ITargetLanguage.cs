@@ -76,6 +76,13 @@ interface ITargetLanguage
 	/// <summary>The spelling of a pair of a <paramref name="first"/> and a <paramref name="second"/>, whose parts are <c>Item1</c> and <c>Item2</c>.</summary>
 	string PairOf(string first, string second);
 
+	/// <summary>
+	/// A condition of the host's that reads names a joined string holds as pairs (<see cref="PairOf"/>) of texts: each name is
+	/// the first part of its pair (<c>Pair</c>), absent where the pair is (<c>Optional</c>), or the first parts of a sequence
+	/// of them (<c>Many</c>), and <paramref name="code"/> reads it under its own name.
+	/// </summary>
+	string ReadingFirstParts(string code, IReadOnlyList<(string Name, string Pair, bool Optional, bool Many)> names);
+
 	// ── The generated code ────────────────────────────────────────────────────────────
 
 	/// <summary>
