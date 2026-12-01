@@ -4005,7 +4005,8 @@ parameter `symbol` and the property `Symbol`.
 
 A rule of several alternatives is built by the constructor every capture of the rule covers, and
 each alternative fills it with the captures it makes itself. An alternative that makes fewer is
-built by the largest constructor its own captures cover, where the type has one; where none does,
+built by the largest constructor its own captures cover, where the type has one (two of that size are
+refused, `GRAM4008`, as they are for the rule); where none does,
 by the rule's, and a parameter it does not capture is handed `default` of its type where that can
 be null (a `Nullable<T>`, or a class not declared never null), left to its default where it has
 one — the call then names its arguments — handed no element where it is a `params` array, and is

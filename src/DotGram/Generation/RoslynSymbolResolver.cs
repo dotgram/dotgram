@@ -124,6 +124,17 @@ sealed class RoslynSymbolResolver(
 		return TypeNamed(name);
 	}
 
+	/// <summary>Whether a type or a type it derives from declares a <c>required</c> field or property.</summary>
+	static bool HasRequiredMembers(INamedTypeSymbol type)
+	{
+		for (var current = type; current is not null; current = current.BaseType)
+			foreach (var member in current.GetMembers())
+				if (member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true })
+					return true;
+
+		return false;
+	}
+
 	/// <summary>
 	/// What the declared type can be built with, for §7.3's first way of filling one in.
 	/// </summary>
@@ -139,17 +150,6 @@ sealed class RoslynSymbolResolver(
 	/// called at all and the second cannot be reached from a grammar.
 	/// </para>
 	/// </remarks>
-	/// <summary>Whether a type or a type it derives from declares a <c>required</c> field or property.</summary>
-	static bool HasRequiredMembers(INamedTypeSymbol type)
-	{
-		for (var current = type; current is not null; current = current.BaseType)
-			foreach (var member in current.GetMembers())
-				if (member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true })
-					return true;
-
-		return false;
-	}
-
 	public bool TryResolveConstructors(
 		string qualifiedName,
 		out IReadOnlyList<IReadOnlyList<MethodParameter>> constructors)

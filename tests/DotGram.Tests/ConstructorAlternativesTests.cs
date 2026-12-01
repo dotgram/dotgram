@@ -143,6 +143,9 @@ public sealed class ConstructorAlternativesTests
 		"public sealed record Pair(int Left, string Right);",
 		"Num : long = ['0'..'9']+ => @long.Parse(parserText)\nOther : @Pair = left: Num & ';' & right: W", "left: Num", "GRAM4056")]
 	[InlineData(
+		"public sealed class Pair { public Pair(string left, string right) { } public Pair(string right) { } public Pair(int right) { } }",
+		"Other : @Pair = right: W | left: W & ';' & right: W", "right: W |", "GRAM4008")]
+	[InlineData(
 		"public sealed class Many { public Many(string head, string[] rest) { } }",
 		"Other : @Many = head: W & (',' & rest: W)+", "rest: W", "GRAM4056")]
 	public void What_the_host_type_cannot_take_is_said_on_the_grammar(string record, string rule, string at, string id)

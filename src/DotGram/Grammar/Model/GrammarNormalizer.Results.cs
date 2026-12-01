@@ -925,12 +925,31 @@ sealed partial class GrammarNormalizer
 				: new Construction.Initializer(written);
 
 			foreach (var alternative in alternatives)
+			{
+				if (written is not null || chosen!.All(name => Captures(alternative, name)))
+				{
+					rewritten.Add(new Node.Construct(alternative, whole));
+
+					continue;
+				}
+
+				var own = OwnConstructor(alternative, members, parameters is null ? null : constructors, out var ownTied);
+
+				// Two constructors of one size that this alternative's captures cover are as ambiguous here
+				// as they are for the rule: said, as the rule's tie is, rather than passed over for the
+				// rule's constructor handed nothing.
+				if (ownTied && rule.Declaration is { } declaration)
+					Report(
+						UnbuiltConstruction,
+						$"Two constructors of '{type}' of as many parameters are covered by the captures of an " +
+						$"alternative of '{declaration.Name}', and §7.3 cannot choose between them: build the value " +
+						"with '=>' on every alternative.",
+						WithoutCapture(declaration, chosen!.First(name => !Captures(alternative, name))));
+
 				rewritten.Add(new Node.Construct(
 					alternative,
-					written is not null || chosen!.All(name => Captures(alternative, name))
-						? whole
-						: OwnConstructor(alternative, members, parameters is null ? null : constructors) ??
-							new Construction.Constructor([.. chosen!.Select(name => Captures(alternative, name) ? name : null)], parameters)));
+					own ?? new Construction.Constructor([.. chosen!.Select(name => Captures(alternative, name) ? name : null)], parameters)));
+			}
 
 			_bodies[rule] = _bodies[rule] is Node.Choice { Selection: not null } selected
 				? selected.Rebuild(rewritten)
@@ -943,18 +962,20 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>
 	/// The largest constructor the captures of one alternative cover, where one is and no other of its
-	/// size is; null where there is none to choose.
+	/// size is; null where there is none to choose, or where two of the largest tie.
 	/// </summary>
 	static Construction.Constructor? OwnConstructor(
-		Node alternative, IReadOnlyList<ResultMember> members, IReadOnlyList<IReadOnlyList<MethodParameter>>? constructors)
+		Node alternative, IReadOnlyList<ResultMember> members, IReadOnlyList<IReadOnlyList<MethodParameter>>? constructors,
+		out bool tied)
 	{
+		tied = false;
+
 		if (constructors is null)
 			return null;
 
 		var own    = members.Where(member => Captures(alternative, member.Name)).ToList();
 		var chosen = (Construction.Constructor?)null;
 		var length = -1;
-		var tied   = false;
 
 		foreach (var constructor in constructors)
 		{
