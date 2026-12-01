@@ -58,6 +58,135 @@ sealed partial class Machine
 		return reads;
 	}
 
+	/// <summary>
+	/// What a call of a rule that <see cref="ReadsOneLexeme"/> says where it read nothing (docs/syntax.md §7.5): the
+	/// rule's name; its literals, where it is a few of them (<see cref="SaysItsLiterals"/>); and under a label that
+	/// is the rule's own name (<c>price: Price</c>), what the rule begins with (<see cref="Leading"/>).
+	/// </summary>
+	internal IReadOnlyList<string> LexemeSaid(Node call, RuleSymbol rule)
+	{
+		if (IsLabelled(call) && Leading(rule) is { } leading)
+			return leading;
+
+		if (SaysItsLiterals(rule))
+		{
+			var literals = new List<string>();
+
+			foreach (var alternative in WrittenAlternatives(rule.Declaration!.Body))
+				if (Unwrapped(alternative) is Parsing.Expr.Literal(_, var text) { IgnoreCase: var ignoring })
+					Lead(new Node.Literal(text) { IgnoreCase = ignoring }, literals);
+
+			return literals;
+		}
+
+		return [Named(rule)];
+	}
+
+	/// <summary>What a rule's body begins with, said as a call not begun says it (<see cref="Lead"/>); null where it is being said already.</summary>
+	IReadOnlyList<string>? Leading(RuleSymbol rule)
+	{
+		if (!_graph.Bodies.TryGetValue(rule, out var body) || !_leading.Add(rule))
+			return null;
+
+		try
+		{
+			return Displays(body, leading: true);
+		}
+		finally
+		{
+			_leading.Remove(rule);
+		}
+	}
+
+	/// <summary>Whether any call of a rule is written under a label that is its name (<see cref="IsLabelled"/>).</summary>
+	bool CalledLabelled(RuleSymbol rule)
+	{
+		_labelled ??= LabelledCalls();
+
+		return _labelled.Any(call => call is Node.Call(var called, _) && called.Equals(rule));
+	}
+
+	/// <summary>
+	/// Whether a call is written under a label that is its rule's own name, but for case (<c>price: Price</c>): a
+	/// message about the field says the field's name already, and <c>Price: Expected Price</c> tells nobody what to
+	/// write there. The call is said by what its rule begins with instead, <c>Price: Expected Digit</c>.
+	/// </summary>
+	bool IsLabelled(Node call)
+	{
+		_labelled ??= LabelledCalls();
+
+		return _labelled.Contains(_graph.Original(call));
+	}
+
+	HashSet<Node>? _labelled;
+
+	/// <summary>The calls of <see cref="IsLabelled"/>, by identity, as the rules' bodies hold them.</summary>
+	HashSet<Node> LabelledCalls()
+	{
+		var labelled = NodeWalk.ByIdentity([]);
+
+		foreach (var body in _graph.Bodies.Values)
+			foreach (var node in NodeWalk.Descendants(body))
+				if (node is Node.Capture(var label, Node.Call(var rule, { Count: 0 }) call) &&
+					string.Equals(label, Named(rule), StringComparison.OrdinalIgnoreCase))
+					labelled.Add(call);
+
+		return labelled;
+	}
+
+	/// <summary>The most literals a rule made of nothing else is said by; one with more is named.</summary>
+	const int LiteralsSaid = 5;
+
+	/// <summary>
+	/// Whether a rule is said by its literals rather than by its name: every alternative it is written with is one
+	/// literal, a string or a character, and they are at most <see cref="LiteralsSaid"/> (docs/syntax.md §7.5).
+	/// </summary>
+	/// <remarks>
+	/// <c>Scheme = "https" | "http" | "ftp"</c> is said <c>"https", "http" or "ftp"</c>: the words are what was
+	/// wanted, and no shorter. A longer list (a grammar's reserved words) is named, as a message that lists them
+	/// all is no longer read; so is a rule with a class or a call among its alternatives, which is a lexeme like
+	/// any other. Read off the declaration, as the author wrote it: a clone or a specialization is said as the
+	/// rule it was made from, and what normalization makes of a choice of characters is not what was written.
+	/// </remarks>
+	bool SaysItsLiterals(RuleSymbol rule)
+	{
+		if (rule.Declaration is not { } declared)
+			return false;
+
+		var alternatives = WrittenAlternatives(declared.Body);
+
+		return alternatives.Count <= LiteralsSaid && alternatives.All(static alternative => Unwrapped(alternative) is Parsing.Expr.Literal);
+	}
+
+	/// <summary>The alternatives a rule's body is written with: the body alone where it is no choice.</summary>
+	static IReadOnlyList<Parsing.Expr> WrittenAlternatives(Parsing.Expr body)
+	{
+		return Unwrapped(body) is Parsing.Expr.Choice(var written) ? written : [body];
+	}
+
+	/// <summary>An expression as written past a group, a construction after it and a sequence of one, which are the expression.</summary>
+	static Parsing.Expr Unwrapped(Parsing.Expr expression)
+	{
+		while (true)
+			switch (expression)
+			{
+				case Parsing.Expr.Group(var body):
+					expression = body;
+					break;
+
+				case Parsing.Expr.Construct(var pattern, _):
+					expression = pattern;
+					break;
+
+				case Parsing.Expr.Sequence { Operands: [var only] }:
+					expression = only;
+					break;
+
+				default:
+					return expression;
+			}
+	}
+
 	/// <summary>The rules a rule with a seam woven into its body calls with no arguments.</summary>
 	HashSet<RuleSymbol> CalledAcrossSeams => _calledAcrossSeams ??= AcrossSeams();
 
@@ -90,7 +219,9 @@ sealed partial class Machine
 	/// <summary>
 	/// Whether a body is spelled out of characters alone: literals, classes, the built-ins (<c>any</c>,
 	/// <c>eol</c>) and calls of rules that read one character, under sequences, choices, repetitions, groups, braces, captures
-	/// and looks — no other rule, guard, condition, recognizer of the host or text read again.
+	/// and looks — no other rule, condition, recognizer of the host or text read again. A guard reads nothing, and a body
+	/// with one is spelled as the body without it is, so that the code a turn asks does not change what the rule is
+	/// called; but not one that says its own words, which are the whole answer where it said no.
 	/// </summary>
 	bool Spelled(Node body)
 	{
@@ -103,6 +234,9 @@ sealed partial class Machine
 					break;
 
 				case Node.Call(var called, { Count: 0 }) when called.IsBuiltIn || OneCharacterRule(called, []):
+					break;
+
+				case Node.Guard { OnFail: null }:
 					break;
 
 				default:

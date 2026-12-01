@@ -3563,7 +3563,7 @@ sealed partial class Machine
 			// by what its body wanted.
 			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
 				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
-					? Expected(call, 0, () => new LexemeSite { Items = Said([Machine.Named(called)]) })
+					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
 					: null;
 			var lexemeStood = lexeme is null ? null : $"n{result}";
 

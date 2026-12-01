@@ -353,6 +353,54 @@ export class Runtime
 		return this.refusedAt < p ? -1 : this.said.length - 1;
 	}
 
+	// The name of a rule that reads one lexeme, said where a call of it refused having read nothing, over what the call
+	// said there (Refuse_DotGram_Named): all of it where nothing was named there before the call (stood below 0), otherwise
+	// the ties after the first that many — unless what is there holds a rule's own words. Where the call named nothing
+	// there, nothing is said for it either; quiet, nothing at all.
+	refuseNamed(at: number, expected: number, stood: number): void
+	{
+		if (this.silent || at !== this.refusedAt || (this.said.length > 0 && this.said[0] >= 0 && this.spoken[this.said[0]]) || this.worded !== 0)
+			return;
+
+		if (stood < 0)
+		{
+			if (this.namesNothing())
+				return;
+
+			this.untieAll();
+			this.said.push(expected);
+			this.refused.length = 0;
+			this.refused.push(expected);
+
+			return;
+		}
+
+		if (this.said.length - 1 <= stood)
+			return;
+
+		this.untieFrom(1 + stood);
+		this.refused.length = 0;
+
+		for (const one of this.said)
+			if (one >= 0 && !this.refused.includes(one))
+				this.refused.push(one);
+
+		this.refuse(at, expected);
+	}
+
+	// How many sets tied after the first where the reading stands, before a call of a lexeme: -1 where nothing is
+	// recorded there yet, or what is recorded there names nothing.
+	namedAt(p: number): number
+	{
+		return this.refusedAt < p || this.namesNothing() ? -1 : this.said.length - 1;
+	}
+
+	// Whether what is recorded where the reading stands furthest names nothing: no set, or one that names nothing, alone.
+	namesNothing(): boolean
+	{
+		return this.said.length === 0 || this.said.length === 1 && this.said[0] < 0;
+	}
+
 	// How far the input agrees with a run of literals at a place: the most any of them agrees with it.
 	runAgreed(at: number, texts: string[]): number
 	{

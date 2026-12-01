@@ -1320,12 +1320,16 @@ sealed class SlicePrinter
 
 	/// <summary>
 	/// What a call that failed records where it was made, as the plan's readers record it: the rule's own words
-	/// where it read nothing; the set of the choice whose widest group it begins, over what it said there.
+	/// where it read nothing; the name of a rule that reads one lexeme where it read nothing, over what it said
+	/// there; the set of the choice whose widest group it begins, over what it said there.
 	/// </summary>
-	void CallRefused(IrStmt.Call call, string stood)
+	void CallRefused(IrStmt.Call call, string stood, string named)
 	{
 		if (call.Says >= 0)
 			Line($"if ({Member("refusedAt")} <= p) {{ {Refuse("p", call.Says)} }}");
+
+		if (call.Names >= 0)
+			Line($"if ({Member("quiet")} == 0) {Runtime("refuseNamed", $"p, {call.Names.ToString(CultureInfo.InvariantCulture)}, {named}")};");
 
 		if (call.RefusesWith < 0)
 			return;
@@ -1539,6 +1543,7 @@ sealed class SlicePrinter
 			{
 				var end   = Temp("q");
 				var stood = Temp("s");
+				var named = Temp("n");
 
 				Line("{");
 				_indent++;
@@ -1547,18 +1552,22 @@ sealed class SlicePrinter
 				if (call.Over >= 0)
 					Line(Int(stood, Runtime("stoodAt", "p")));
 
+				// And what a lexeme's name is said over.
+				if (call.Names >= 0)
+					Line(Int(named, Runtime("namedAt", "p")));
+
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
 
 				// A machine further down may have outgrown the array of numbers and left another in its place.
 				if (_machine is not null && (_machines.Contains(call.Target) || _reach[call.Target].Overlaps(_machines)))
 					Line("I = P.I;");
 
-				if (call.Says >= 0 || call.RefusesWith >= 0)
+				if (call.Says >= 0 || call.Names >= 0 || call.RefusesWith >= 0)
 				{
 					Line($"if ({end} < 0)");
 					Line("{");
 					_indent++;
-					CallRefused(call, stood);
+					CallRefused(call, stood, named);
 					Line(fail);
 					_indent--;
 					Line("}");
@@ -2271,9 +2280,10 @@ sealed class SlicePrinter
 			case IrStmt.Call call:
 			{
 				var back     = State();
-				var recorded = call.Says >= 0 || call.RefusesWith >= 0;
+				var recorded = call.Says >= 0 || call.Names >= 0 || call.RefusesWith >= 0;
 				var at       = recorded ? FrameNumber() : "";
 				var stood    = call.Over >= 0 ? FrameNumber() : "";
+				var named    = call.Names >= 0 ? FrameNumber() : "";
 
 				// Where the call refused records something of its own, the position it was made at and how many
 				// sets tied there before it are kept; otherwise not, as whatever takes a failure puts its own back.
@@ -2282,6 +2292,9 @@ sealed class SlicePrinter
 
 				if (stood.Length > 0)
 					Line($"{stood} = {Runtime("stoodAt", "p")};");
+
+				if (named.Length > 0)
+					Line($"{named} = {Runtime("namedAt", "p")};");
 
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
@@ -2294,7 +2307,7 @@ sealed class SlicePrinter
 					Line("{");
 					_indent++;
 					Line($"p = {at};");
-					CallRefused(call, stood.Length > 0 ? stood : "0");
+					CallRefused(call, stood.Length > 0 ? stood : "0", named.Length > 0 ? named : "0");
 					Line(FailTo(fail));
 					_indent--;
 					Line("}");

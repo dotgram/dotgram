@@ -349,8 +349,8 @@ sealed partial class Machine
 
 		var after   = site.Boundary >= 0 ? Reserve(out atClose) : next;
 		// A rule that reads one lexeme says its name where it read nothing, as a call of it does (CompileNaming).
-		var inlined = NamesAtItsDoor(new Node.Call(site.Callee, []), site.Callee)
-			? CompileNaming(site.Callee, () => Compile(Expanded(site.Callee), after, handed))
+		var inlined = NamesAtItsDoor(capture.Body, site.Callee)
+			? CompileNaming(capture.Body, site.Callee, () => Compile(Expanded(site.Callee), after, handed))
 			: Compile(Expanded(site.Callee), after, handed);
 
 		_siteSlots = saved;
