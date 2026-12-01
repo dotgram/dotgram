@@ -4249,6 +4249,7 @@ static partial class CSharpEmitter
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		// <named>
 		/// <summary>
 		/// Records the name of a rule that reads one lexeme where a call of it refused having read nothing: what
 		/// the call recorded there is dropped for the name (docs/syntax.md §7.5).
@@ -4268,11 +4269,13 @@ static partial class CSharpEmitter
 
 			var more = failure.ExpectedMore;
 
+			// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
 			if (stood < 0)
 			{
 				if (failure.Expected == null && (more == null || more.Count == 0))
 					return;
 
+				/*REFUSED*/
 				failure.Expected = expected;
 				more?.Clear();
 
@@ -4285,6 +4288,7 @@ static partial class CSharpEmitter
 			Untied_DotGram(more, stood);
 			Refuse_DotGram(ref failure, at, expected);
 		}
+		// </named>
 
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

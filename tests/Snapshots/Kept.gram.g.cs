@@ -2639,30 +2639,6 @@ namespace DotGram.Snapshots
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
-		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
-		{
-			if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
-				return;
-
-			var more = failure.ExpectedMore;
-
-			if (stood < 0)
-			{
-				if (failure.Expected == null && (more == null || more.Count == 0))
-					return;
-
-				failure.Expected = expected;
-				more?.Clear();
-
-				return;
-			}
-
-			if (more == null || more.Count <= stood)
-				return;
-
-			Untied_DotGram(more, stood);
-			Refuse_DotGram(ref failure, at, expected);
-		}
 
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{

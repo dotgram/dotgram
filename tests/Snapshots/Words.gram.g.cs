@@ -687,7 +687,7 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 30);
+					RefusedSet_DotGram(ref failure, p, 19);
 					return -1;
 				}
 				c = text[p];
@@ -704,7 +704,7 @@ namespace DotGram.Snapshots
 						wg0 = 28;
 						break;
 					default:
-						RefusedSet_DotGram(ref failure, p, 30);
+						RefusedSet_DotGram(ref failure, p, 19);
 						return -1;
 				}
 				var wn1 = (int)Words0_DotGram_Spaced_List[wg0];
@@ -1970,12 +1970,13 @@ namespace DotGram.Snapshots
 
 			var more = failure.ExpectedMore;
 
+			// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
 			if (stood < 0)
 			{
 				if (failure.Expected == null && (more == null || more.Count == 0))
 					return;
 
-				failure.Expected = expected;
+					failure.Expected = expected;
 				more?.Clear();
 
 				return;
@@ -2047,8 +2048,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaKaMaOaQaSaUaWaYa\u005Ba\u005Da\u005FbAbCbFbHBABBBCBDBEBFBGBHBIBJBKBLBMBNBOLMLKJIHGFEONBPBQBRBSBTBUBVBWBXBYBZB\u005BCS\u005BB\u005CFZYXWU";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[31], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaKaMaOaQaWaYa\u005Ba\u005Da\u005FbAbCbEbGbNBABBBCBDBEBFBGBHBIBJBKBLBMBNBOLMLKJIHGFEONBPBQBRFSTUVWBXBWBYBVBUBTBSBZGSTUVWZB\u005B";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[30], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"';'",
@@ -2069,14 +2070,13 @@ namespace DotGram.Snapshots
 					"Char",
 					"['0'..'9' | 'A'..'Z' | '_' | 'a'..'z']",
 					"'.'",
-					"Key",
-					"?!wordboundary",
-					"\"with\"i",
-					"?<!['0'..'9' | 'A'..'Z' | '_' | 'a'..'z']",
-					"\"where\"i",
-					"\"from\"i",
-					"\"selected\"i",
 					"\"select\"i",
+					"\"selected\"i",
+					"\"from\"i",
+					"\"where\"i",
+					"\"with\"i",
+					"?!wordboundary",
+					"?<!['0'..'9' | 'A'..'Z' | '_' | 'a'..'z']",
 					"['0'..'9']",
 					"end of input",
 				}, null) ?? ExpectedItems_DotGram!;
@@ -2086,7 +2086,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[31];
+				starts = new int[30];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

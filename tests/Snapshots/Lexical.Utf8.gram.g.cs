@@ -537,7 +537,9 @@ namespace DotGram.Snapshots
 						return -1;
 					}
 					p += 1;
+					var nq0 = failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 					var q0 = Read_Expression(p);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(6), nq0);
 					if (q0 < 0) return -1;
 					p = q0;
 					r1 = last1;
@@ -562,7 +564,7 @@ namespace DotGram.Snapshots
 					var b2 = -1;
 					if ((uint)p >= (uint)text.Length)
 					{
-						RefusedSet_DotGram(ref failure, p, 8);
+						RefusedSet_DotGram(ref failure, p, 9);
 						return -1;
 					}
 					c = text[p];
@@ -591,7 +593,7 @@ namespace DotGram.Snapshots
 								break;
 							}
 						default:
-							RefusedSet_DotGram(ref failure, p, 8);
+							RefusedSet_DotGram(ref failure, p, 9);
 							return -1;
 					}
 					return p;
@@ -604,14 +606,14 @@ namespace DotGram.Snapshots
 					var b1 = -1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0006')
 					{
-						RefusedSet_DotGram(ref failure, p, 7);
+						RefusedSet_DotGram(ref failure, p, 8);
 						return -1;
 					}
 					p += 1;
 					a1 = p;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0003')
 					{
-						RefusedSet_DotGram(ref failure, p, 6);
+						RefusedSet_DotGram(ref failure, p, 7);
 						return -1;
 					}
 					p += 1;
@@ -2187,6 +2189,32 @@ namespace DotGram.Snapshots
 				Refuse_DotGram(ref failure, at, expected);
 			}
 
+			static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
+			{
+				if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
+					return;
+
+				var more = failure.ExpectedMore;
+
+				// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
+				if (stood < 0)
+				{
+					if (failure.Expected == null && (more == null || more.Count == 0))
+						return;
+
+						failure.Expected = expected;
+					more?.Clear();
+
+					return;
+				}
+
+				if (more == null || more.Count <= stood)
+					return;
+
+				Untied_DotGram(more, stood);
+				Refuse_DotGram(ref failure, at, expected);
+			}
+
 			static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 			{
 				if (tied == null)
@@ -2402,8 +2430,8 @@ namespace DotGram.Snapshots
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "ACIKMOQSUXZ\u005CBAFBCDEFBEBDBBBGBCBFCBCBHBIBJ"u8;
-				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[12], null) ?? ExpectedBuilt_DotGram!;
+				var data = "ACIKMOQSUWZ\u005C\u005EBAFBCDEFBEBDBBBGBHBCBFCBCBIBJCIJ"u8;
+				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[13], null) ?? ExpectedBuilt_DotGram!;
 				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 					{
 						"end of input",
@@ -2413,9 +2441,9 @@ namespace DotGram.Snapshots
 						"';'",
 						"'+'",
 						"\"let\"",
+						"Expression",
 						"['\\t'..'\\n' | '\\r' | ' ']",
 						"\"--\"",
-						"['\\t'..'\\n' | '\\r' | ' ' | '-']",
 					}, null) ?? ExpectedItems_DotGram!;
 				var starts = ExpectedStarts_DotGram;
 				var at = 0;
@@ -2423,7 +2451,7 @@ namespace DotGram.Snapshots
 
 				if (starts == null)
 				{
-					starts = new int[12];
+					starts = new int[13];
 
 					for (var i = 0; i < starts.Length; i++)
 					{

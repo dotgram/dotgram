@@ -95,9 +95,10 @@ public sealed class PlanTests(ITestOutputHelper output)
 
 	/// <summary>
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
-	/// read, and of these the kinds: none.
+	/// read, and of these the kinds: none. A call of a rule that reads one lexeme is counted where the plan names
+	/// it there (<c>LexemeSite</c>, 134 of them), as a call of a rule that says its own words is.
 	/// </summary>
-	const int    SitesAsked  = 652;
+	const int    SitesAsked  = 786;
 	const int    SitesMissed = 0;
 	const string SitesUnread = "";
 

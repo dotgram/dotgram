@@ -2203,7 +2203,7 @@ namespace DotGram.Snapshots
 					failure.ExpectedMore?.Clear();
 				}
 			}
-			else if (!failure.Quiet && p == failure.Position && expected != null)
+			else if (!failure.Quiet && p == failure.Position && expected != null && !global::System.Object.ReferenceEquals(expected, failure.Expected))
 			{
 				Tie_DotGram(ref failure, expected);
 			}
@@ -2363,7 +2363,7 @@ namespace DotGram.Snapshots
 					failure.ExpectedMore?.Clear();
 				}
 			}
-			else if (!failure.Quiet && p == failure.Position && expected != null)
+			else if (!failure.Quiet && p == failure.Position && expected != null && !global::System.Object.ReferenceEquals(expected, failure.Expected))
 			{
 				Tie_DotGram(ref failure, expected);
 			}
@@ -2485,7 +2485,7 @@ namespace DotGram.Snapshots
 					failure.ExpectedMore?.Clear();
 				}
 			}
-			else if (!failure.Quiet && p == failure.Position && expected != null)
+			else if (!failure.Quiet && p == failure.Position && expected != null && !global::System.Object.ReferenceEquals(expected, failure.Expected))
 			{
 				Tie_DotGram(ref failure, expected);
 			}
@@ -2635,7 +2635,7 @@ namespace DotGram.Snapshots
 			var flat0_0Start = -1;
 			var flat1_1Start = -1;
 			var flat1_1End = 0;
-			var turn0 = 0;
+			int turn0;
 
 			{
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
@@ -3985,7 +3985,7 @@ namespace DotGram.Snapshots
 			var flat2_2Start = -1;
 			var flat2_2End = 0;
 			var flatWhich0 = -1;
-			var turn0 = 0;
+			int turn0;
 
 			{
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
@@ -4166,7 +4166,7 @@ namespace DotGram.Snapshots
 			var flat1_3End = 0;
 			var flat2_2Start = -1;
 			var flat2_2End = 0;
-			var turn0 = 0;
+			int turn0;
 
 			{
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
@@ -7798,30 +7798,6 @@ namespace DotGram.Snapshots
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
-		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
-		{
-			if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
-				return;
-
-			var more = failure.ExpectedMore;
-
-			if (stood < 0)
-			{
-				if (failure.Expected == null && (more == null || more.Count == 0))
-					return;
-
-				failure.Expected = expected;
-				more?.Clear();
-
-				return;
-			}
-
-			if (more == null || more.Count <= stood)
-				return;
-
-			Untied_DotGram(more, stood);
-			Refuse_DotGram(ref failure, at, expected);
-		}
 
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{
