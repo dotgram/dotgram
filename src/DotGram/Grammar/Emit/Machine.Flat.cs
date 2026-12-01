@@ -24,6 +24,31 @@ namespace DotGram.Grammar.Emit;
 /// </remarks>
 sealed partial class Machine
 {
+	/// <summary>
+	/// The locals a flat method's turns keep where they began, one per depth a written turn is at. A depth only
+	/// lexemes' doors use (<see cref="CompileNaming"/>) is declared unassigned: the door is reached only from inside
+	/// the body its entry began, which sets it first, and a value written at the declaration would be one nothing
+	/// reads.
+	/// </summary>
+	void DeclareFlatTurns(Writer file)
+	{
+		var depths = new HashSet<int>();
+		var loops  = new HashSet<int>();
+
+		foreach (var turn in _turns)
+			if (Written(turn.State))
+			{
+				depths.Add(turn.Depth);
+
+				if (!_namingTurns.Contains(turn))
+					loops.Add(turn.Depth);
+			}
+
+		for (var i = 0; i <= _depth + _turns.Count; i++)
+			if (depths.Contains(i))
+				file.Line(loops.Contains(i) ? $"var turn{i} = 0;" : $"int turn{i};");
+	}
+
 	/// <summary>The recognizer itself: a plain method, no arena, no dispatch.</summary>
 	public string RenderFlat(RuleSymbol rule, string name, bool whole)
 	{
@@ -94,15 +119,7 @@ sealed partial class Machine
 			// One per possessive repetition written as a loop — the same locals
 			// RenderEngine declares, for the same reason: settled only once the states that
 			// might read one are known.
-			var depths = new HashSet<int>();
-
-			foreach (var turn in _turns)
-				if (Written(turn.State))
-					depths.Add(turn.Depth);
-
-			for (var i = 0; i <= _depth + _turns.Count; i++)
-				if (depths.Contains(i))
-					file.Line($"var turn{i} = 0;");
+			DeclareFlatTurns(file);
 
 			DeclareRanOuts(file);
 
@@ -170,7 +187,10 @@ sealed partial class Machine
 					}
 				}
 
-				using (file.Block($"else if ({quiet}p == failure.Position && expected != null)"))
+				// The same set said twice is one thing wanted, not two, as Refuse_DotGram has it: the
+				// alternatives of a lexeme refused where it began each say its name (CompileNaming).
+				using (file.Block($"else if ({quiet}p == failure.Position && expected != null && !global::System.Object.ReferenceEquals(expected, failure.Expected) && " +
+					"!(failure.ExpectedMore != null && failure.ExpectedMore.Count > 0 && global::System.Object.ReferenceEquals(failure.ExpectedMore[failure.ExpectedMore.Count - 1], expected)))"))
 				{
 					file.Line("Tie_DotGram(ref failure, expected);");
 				}
@@ -565,15 +585,7 @@ sealed partial class Machine
 			foreach (var tagged in _flatTags.OrderBy(static tag => tag))
 				file.Line($"var flatWhich{tagged} = -1;");
 
-			var depths = new HashSet<int>();
-
-			foreach (var turn in _turns)
-				if (Written(turn.State))
-					depths.Add(turn.Depth);
-
-			for (var i = 0; i <= _depth + _turns.Count; i++)
-				if (depths.Contains(i))
-					file.Line($"var turn{i} = 0;");
+			DeclareFlatTurns(file);
 
 			DeclareRanOuts(file);
 

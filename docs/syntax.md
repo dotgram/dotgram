@@ -4176,10 +4176,19 @@ three, and the reader, the engine and a flat method name the same things for the
   seam woven into its body calls — what stands between two seams — or a rule spelled out of
   characters alone: literals, classes, the built-ins and rules that read one character, however
   repeated, grouped or chosen between (`Atext`, `Digit`, `Eol`), which is how a grammar with no
-  seam anywhere writes its tokens. Whether it builds a value does not matter, and a
+  seam anywhere writes its tokens. A guard (`when @(…)`) reads nothing and does not count
+  against it, unless it says its own words. Whether it builds a value does not matter, and a
   specialization is named as the rule it was made from. Once it has read something, what it
   wanted further in is named by what it is made of: `"\x` against a JSON string wants what its
   escape wanted after the backslash.
+  - A rule whose every alternative is one literal, a string or a character, is said by its
+    literals where they are at most five — `Scheme = "https" | "http" | "ftp"` is
+    `Expected "https", "http" or "ftp".` — and by its name where there are more: a list of
+    forty reserved words is not read. An alternative that is a class or calls a rule makes it a
+    lexeme like any other, named.
+  - Under a label that is the rule's own name, but for case (`price: Price`), a call is said by
+    what the rule begins with: `Expected Digit.`, not `Expected Price.`, which a message that
+    names the field already says nothing by.
 - **A literal, whole**: `Expected "https", "http" or "ftp".`, never `['h' | 'f']`, the
   characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
   `"select"i`.

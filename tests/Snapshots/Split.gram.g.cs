@@ -303,7 +303,7 @@ namespace DotGram.Snapshots
 		static int RecWhole_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value)
 		{
 			object? recognized;
-			var end = Recognize_DotGram(text, pos, 117, 1, true, true, ref failure, out recognized);
+			var end = Recognize_DotGram(text, pos, 114, 1, true, true, ref failure, out recognized);
 			value = end < 0 ? default! : (string[])recognized!;
 			return end;
 		}
@@ -311,7 +311,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 113, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -325,7 +325,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 113, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -338,7 +338,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_Command(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 113, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -352,7 +352,7 @@ namespace DotGram.Snapshots
 		static int WholeTrivia_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? ignored;
-			return Recognize_DotGram(text, pos, 116, -1, false, false, ref failure, out ignored);
+			return Recognize_DotGram(text, pos, 113, -1, false, false, ref failure, out ignored);
 		}
 
 		/// <summary>Reads <c>Script</c> from a reader, a part at a time.</summary>
@@ -621,11 +621,11 @@ namespace DotGram.Snapshots
 				case 0: return 9;
 				case 1: return 10;
 				case 2: return 6;
-				case 3: return 18;
+				case 3: return 19;
 				case 4: return 16;
 				case 5: return 12;
 				case 6: return 11;
-				case 7: return 17;
+				case 7: return 18;
 				case 8: return 13;
 				case 9: return 7;
 			}
@@ -896,6 +896,16 @@ namespace DotGram.Snapshots
 		}
 
 		static readonly string[] RecognizeUnrecorded_DotGram = new string[0];
+
+			static string[] Lexeme_DotGram(int which)
+			{
+				switch (which)
+				{
+					case 1: return ExpectedSet_DotGram(3);
+					case 2: return ExpectedSet_DotGram(17);
+					default: return ExpectedSet_DotGram(3);
+				}
+			}
 
 		static readonly byte[] RecognizeClass0_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1,1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
@@ -1946,7 +1956,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaAaCaEaGaRaTaVBABBBCBDBEBFBGBHBIBJBKBLBMBNBOBPBQBRBSKJKGSQMLRNHBTBUBV";
+			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaAaCaEaGaIaTaVBABBBCBDBEBFBGBHBIBJBKBLBMBNBOBPBQBRBSBTKJKGTQMLSNHBUBV";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[23], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -1967,9 +1977,9 @@ namespace DotGram.Snapshots
 					"'}'",
 					"'{'",
 					"\"unless\"",
+					"Number",
 					"\"wait\"",
 					"\"while\"",
-					"Number",
 					"['0'..'9']",
 					"end of input",
 				}, null) ?? ExpectedItems_DotGram!;
