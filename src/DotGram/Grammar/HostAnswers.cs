@@ -71,4 +71,5 @@ readonly record struct ObjectMember(string Name, string Type, bool IsRequired);
 /// It may be handed nothing: a <c>Nullable&lt;T&gt;</c>, or a class the declaration does not say
 /// is never null. What a capture an alternative does not make is handed (§7.3).
 /// </param>
-readonly record struct MethodParameter(string Name, string Type, bool IsOptional, bool AdmitsNull = false);
+/// <param name="IsParams">A <c>params</c> array, which a call may hand one element, several or none.</param>
+readonly record struct MethodParameter(string Name, string Type, bool IsOptional, bool AdmitsNull = false, bool IsParams = false);

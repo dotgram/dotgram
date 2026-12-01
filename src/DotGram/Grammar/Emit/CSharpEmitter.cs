@@ -4941,10 +4941,21 @@ file.Line("return spare;");
 				var written = new List<string>(arguments.Count);
 
 				for (var i = 0; i < arguments.Count; i++)
+				{
+					// A params array the alternative does not fill is handed no element, and is the last.
+					if (arguments[i] is null && declared is not null && declared[i].IsParams)
+						continue;
+
+					// Typed, where the host said the type: between two overloads a bare default is no
+					// argument C# can place (CS0121).
+					var value = arguments[i] ??
+						(declared is not null && declared[i].Type.Length > 0 ? $"default({declared[i].Type})" : "default");
+
 					if (!leftOut)
-						written.Add(arguments[i] ?? "default");
+						written.Add(value);
 					else if (arguments[i] is not null || !declared![i].IsOptional)
-						written.Add($"{ResultTypes.ParameterOf(declared![i].Name)}: {arguments[i] ?? "default"}");
+						written.Add($"{ResultTypes.ParameterOf(declared![i].Name)}: {value}");
+				}
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");

@@ -139,6 +139,12 @@ public sealed class ConstructorAlternativesTests
 	[InlineData(
 		"public sealed class Pair { public required string Left { get; init; } public string? Right { get; init; } }",
 		"Other : @Pair = right: W | left: W & ';' & right: W", "right: W |", "GRAM4008")]
+	[InlineData(
+		"public sealed record Pair(int Left, string Right);",
+		"Num : long = ['0'..'9']+ => @long.Parse(parserText)\nOther : @Pair = left: Num & ';' & right: W", "left: Num", "GRAM4056")]
+	[InlineData(
+		"public sealed class Many { public Many(string head, string[] rest) { } }",
+		"Other : @Many = head: W & (',' & rest: W)+", "rest: W", "GRAM4056")]
 	public void What_the_host_type_cannot_take_is_said_on_the_grammar(string record, string rule, string at, string id)
 	{
 		var source = Hosted(Words + rule + "\nparse Other", record);
@@ -147,5 +153,108 @@ public sealed class ConstructorAlternativesTests
 
 		Assert.Equal(id, said.Id);
 		Assert.StartsWith(at, source.Substring(said.Location.SourceSpan.Start), StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// An alternative that makes fewer captures is built by the largest constructor they cover, where
+	/// the author wrote one: the rule's own constructor, handed nothing, is for an alternative no other
+	/// constructor fits.
+	/// </summary>
+	[Theory]
+	[InlineData("public sealed class Pair { public Pair(string? left, string right) { Left = left; Right = right; } public Pair(string right) : this(\"<one>\", right) { } public string? Left { get; } public string Right { get; } }")]
+	[InlineData("public sealed class Pair { public Pair(string left, string right) { Left = left; Right = right; } public Pair(string right) : this(\"<one>\", right) { } public string Left { get; } public string Right { get; } }")]
+	[InlineData("public sealed record Pair(string Left, string Right) { public Pair(string Right) : this(\"<one>\", Right) { } }")]
+	public void An_alternative_is_built_by_the_constructor_its_own_captures_cover(string type)
+	{
+		foreach (var carrier in new[] { "Immediate", "Deferred" })
+		{
+			var assembly = GeneratorDriverTests.Build(Hosted(
+				Words + "Other : @Pair = right: W | left: W & ';' & right: W\nparse Other", type, carrier));
+
+			Assert.Equal("Pair { Left = <one>, Right = ab }", Shown(EmittedCode.Match(assembly, "Probe", "TryParseOther", "ab").Value));
+			Assert.Equal("Pair { Left = ab, Right = cd }",    Shown(EmittedCode.Match(assembly, "Probe", "TryParseOther", "ab;cd").Value));
+		}
+	}
+
+	/// <summary>
+	/// A params array takes the text of a repeated capture as one element, and an alternative that does
+	/// not capture it hands it none.
+	/// </summary>
+	[Fact]
+	public void A_params_array_is_handed_one_element_or_none()
+	{
+		const string many =
+			"public sealed class Many { public Many(string head, params string[] rest) { Head = head; Rest = string.Join(\"|\", rest); } " +
+			"public string Head { get; } public string Rest { get; } }";
+
+		var assembly = GeneratorDriverTests.Build(Hosted(
+			Words + "Other : @Many = head: W | head: W & (',' & rest: W)+\nparse Other", many));
+
+		string Read(string input)
+		{
+			var value = EmittedCode.Match(assembly, "Probe", "TryParseOther", input).Value!;
+
+			return value.GetType().GetProperty("Head")!.GetValue(value) + "/" + value.GetType().GetProperty("Rest")!.GetValue(value);
+		}
+
+		Assert.Equal("ab/",      Read("ab"));
+		Assert.Equal("ab/cdef",  Read("ab,cd,ef"));
+	}
+
+	/// <summary>
+	/// What an alternative does not make is handed as a default of the parameter's type, which picks
+	/// one of two overloads where a bare default fits both (CS0121).
+	/// </summary>
+	[Fact]
+	public void What_is_handed_nothing_is_a_default_of_the_parameters_type()
+	{
+		var source = Hosted(
+			Words + "Other : @Pair = left: W | left: W & ';' & right: W\nparse Other",
+			"public sealed record Pair(string Left, string? Right);");
+		var generated = string.Concat(GeneratorDriverTests.RunGenerator(source).Results
+			.SelectMany(static one => one.GeneratedSources)
+			.Select(static one => one.SourceText.ToString()));
+
+		Assert.Contains("new Pair(left, default(string))", generated, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// A type with required members is not built by a constructor that does not say it sets them: the
+	/// call wrote nothing after it, and C# refused it in the generated file (CS9035).
+	/// </summary>
+	[Fact]
+	public void A_constructor_that_leaves_required_members_unset_is_not_chosen()
+	{
+		var source = Hosted(
+			Words + "Other : @Pair = left: W & ';' & right: W\nparse Other",
+			"public sealed class Pair { public Pair(string left, string right) { } public required string Tag { get; init; } }");
+		var said = Assert.Single(GeneratorDriverTests.RunGenerator(source).Diagnostics, static one => one.Severity == DiagnosticSeverity.Error);
+
+		Assert.Equal(GrammarNormalizer.UnbuiltConstruction, said.Id);
+
+		var built = GeneratorDriverTests.Build(Hosted(
+			Words + "Other : @Pair = left: W & ';' & right: W\nparse Other",
+			"public sealed class Pair { [System.Diagnostics.CodeAnalysis.SetsRequiredMembers] public Pair(string left, string right) { Left = left; Right = right; Tag = \"t\"; } " +
+			"public string Left { get; } public string Right { get; } public required string Tag { get; init; } }"), permittedWarning: "GRAM5007");
+
+		Assert.Equal("Pair { Left = ab, Right = cd }", Shown(EmittedCode.Match(built, "Probe", "TryParseOther", "ab;cd").Value));
+	}
+
+	/// <summary>
+	/// A type written in full and the same type written under an <c>@using</c> are one type: a rule
+	/// typed by the one is an element of a sequence of the other (§4.1 case 2), where it was GRAM4008.
+	/// </summary>
+	[Fact]
+	public void One_type_spelled_in_full_and_under_a_using_is_one_type()
+	{
+		var assembly = GeneratorDriverTests.Build(
+			"namespace Ns2 { public sealed class Item { } }\n" +
+			"[DotGram.Gram(\"@using Ns2;\\nIt : @Ns2.Item = 'a' => @(new Ns2.Item())\\nAll : @Item[] = It+\\nparse All\")]\n" +
+			"public partial class Probe { }\n",
+			permittedWarning: "GRAM5007");
+
+		var items = (Array)EmittedCode.Match(assembly, "Probe", "TryParseAll", "aaa").Value!;
+
+		Assert.Equal(3, items.Length);
 	}
 }

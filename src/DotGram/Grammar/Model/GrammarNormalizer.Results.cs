@@ -182,11 +182,18 @@ sealed partial class GrammarNormalizer
 	/// </para>
 	/// <para>
 	/// Between two of them the answer is no where one is text or a generated type and the other a
-	/// different one, or one is an array and the other is not; never where both are C#'s numbers,
-	/// which convert into one another, or the target is <c>object</c>.
+	/// different one, or one is an array and the other is not; between two of C#'s value types, where
+	/// C# has no implicit conversion from the one to the other (<c>long</c> to <c>int</c> is explicit
+	/// only, <c>bool</c> converts to no number); never where the target is <c>object</c>. Arrays of
+	/// value types convert only where the elements are the same type.
 	/// </para>
 	/// </remarks>
 	bool CannotHold(string to, string from)
+	{
+		return CannotHold(to, from, false);
+	}
+
+	bool CannotHold(string to, string from, bool elements)
 	{
 		to   = Plain(to);
 		from = Plain(from);
@@ -198,12 +205,20 @@ sealed partial class GrammarNormalizer
 		var fromElement = _language.ElementOf(from);
 
 		if (toElement is not null && fromElement is not null)
-			return CannotHold(toElement, fromElement);
+			return CannotHold(toElement, fromElement, true);
 
 		if (toElement is null != fromElement is null)
 			return true;
 
-		return IsKeyword(to, KnownType.Text) || IsKeyword(from, KnownType.Text) || Generated(to) || Generated(from);
+		if (IsKeyword(to, KnownType.Text) || IsKeyword(from, KnownType.Text) || Generated(to) || Generated(from))
+			return true;
+
+		var toKind   = _language.Classify(to,   out _);
+		var fromKind = _language.Classify(from, out _);
+
+		return toKind is >= KnownType.Boolean and <= KnownType.NUInt &&
+			fromKind is >= KnownType.Boolean and <= KnownType.NUInt &&
+			(elements || !ImplicitlyConverts(fromKind, toKind));
 
 		bool Known(string type)
 		{
@@ -231,6 +246,33 @@ sealed partial class GrammarNormalizer
 
 			return kind is KnownType.Text or KnownType.Object && form == TypeSpellingForm.Global ? _language.Spelling(kind) : type;
 		}
+	}
+
+	/// <summary>
+	/// Whether C# converts a value of one of its value types to another implicitly: the identity and the
+	/// implicit numeric conversions of the language specification (§10.2.3), nothing to or from <c>bool</c>.
+	/// </summary>
+	static bool ImplicitlyConverts(KnownType from, KnownType to)
+	{
+		if (from == to)
+			return true;
+
+		return from switch
+		{
+			KnownType.SByte  => to is KnownType.Int16 or KnownType.Int32 or KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.Byte   => to is KnownType.Int16 or KnownType.UInt16 or KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Int16  => to is KnownType.Int32 or KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.UInt16 => to is KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Int32  => to is KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.UInt32 => to is KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NUInt,
+			KnownType.Int64  => to is KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.UInt64 => to is KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.Char   => to is KnownType.UInt16 or KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Single => to is KnownType.Double,
+			KnownType.NInt   => to is KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.NUInt  => to is KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal,
+			_                => false,
+		};
 	}
 
 	/// <summary>The identifiers of the types the grammar generates (<see cref="CannotHold"/>).</summary>
@@ -404,7 +446,7 @@ sealed partial class GrammarNormalizer
 
 					if (arguments[i] is not { } name)
 					{
-						if (parameter.IsOptional || parameter.AdmitsNull)
+						if (parameter.IsOptional || parameter.AdmitsNull || parameter.IsParams)
 							continue;
 
 						var missing = Covered(parameters, members)![i];
@@ -432,9 +474,13 @@ sealed partial class GrammarNormalizer
 						continue;
 					}
 
-					if (parameter.Type.Length > 0 &&
+					// A params array takes one element as well as the array (CS1503 only where neither fits).
+					var to = parameter.AdmitsNull ? _language.OptionalElementOf(parameter.Type) ?? parameter.Type : parameter.Type;
+
+					if (to.Length > 0 &&
 						members.FirstOrDefault(member => member.Name == name) is { Element: null } held &&
-						CannotHold(parameter.Type, TypeOf(held)))
+						CannotHold(to, TypeOf(held)) &&
+						!(parameter.IsParams && _language.ElementOf(to) is { } element && !CannotHold(element, TypeOf(held))))
 					{
 						Report(
 							ConstructionTypeMismatch,
@@ -858,18 +904,22 @@ sealed partial class GrammarNormalizer
 			if (!tied && chosen is null or { Count: 0 } && written is null && _language.HostUnseen && !BuiltIn(type))
 				(chosen, parameters) = ([.. members.Select(static member => member.Name)], null);
 
+			if (tied)
+				_tiedConstructors.Add(rule);
+
 			if (tied || (chosen is null or { Count: 0 } && written is null))
 				continue;
 
 			var rewritten = new List<Node>(alternatives.Count);
 
-			// The case carries what it needs, so nothing has to be looked up later by rule. The
-			// constructor is chosen by the rule's captures and called by each alternative with its own:
-			// one that does not make a capture hands nothing for it, which CheckConstructorArguments
-			// holds to what the parameter admits. Every alternative was handed the rule's whole list,
-			// and the emitter dropped what the alternative did not make: a constructor of two was
-			// called with one, and with whichever capture that was in the first place (CS7036).
-			// One case for the alternatives that make every capture, as every alternative had.
+			// The case carries what it needs, so nothing has to be looked up later by rule. One case for
+			// the alternatives that make every capture of the constructor the rule's captures chose, as
+			// every alternative had; an alternative that makes fewer is built by the largest constructor
+			// its own captures cover, as the author may have written one for it, and by the rule's,
+			// handed nothing for what it lacks, where none is (CheckConstructorArguments holds that to
+			// what each parameter admits). Every alternative was handed the rule's whole list, and the
+			// emitter dropped what the alternative did not make: a constructor of two was called with
+			// one, and with whichever capture that was in the first place (CS7036).
 			Construction whole = written is null
 				? new Construction.Constructor([.. chosen!], parameters)
 				: new Construction.Initializer(written);
@@ -879,12 +929,45 @@ sealed partial class GrammarNormalizer
 					alternative,
 					written is not null || chosen!.All(name => Captures(alternative, name))
 						? whole
-						: new Construction.Constructor([.. chosen!.Select(name => Captures(alternative, name) ? name : null)], parameters)));
+						: OwnConstructor(alternative, members, parameters is null ? null : constructors) ??
+							new Construction.Constructor([.. chosen!.Select(name => Captures(alternative, name) ? name : null)], parameters)));
 
 			_bodies[rule] = _bodies[rule] is Node.Choice { Selection: not null } selected
 				? selected.Rebuild(rewritten)
 				: rewritten.Count == 1 ? rewritten[0] : new Node.Choice(rewritten);
 		}
+	}
+
+	/// <summary>The rules no constructor was chosen for because two of the largest tie (<see cref="BuildByConstructor"/>).</summary>
+	readonly HashSet<RuleSymbol> _tiedConstructors = [];
+
+	/// <summary>
+	/// The largest constructor the captures of one alternative cover, where one is and no other of its
+	/// size is; null where there is none to choose.
+	/// </summary>
+	static Construction.Constructor? OwnConstructor(
+		Node alternative, IReadOnlyList<ResultMember> members, IReadOnlyList<IReadOnlyList<MethodParameter>>? constructors)
+	{
+		if (constructors is null)
+			return null;
+
+		var own    = members.Where(member => Captures(alternative, member.Name)).ToList();
+		var chosen = (Construction.Constructor?)null;
+		var length = -1;
+		var tied   = false;
+
+		foreach (var constructor in constructors)
+		{
+			if (Covered(constructor, own) is not { } order)
+				continue;
+
+			if (order.Count > length)
+				(chosen, length, tied) = (new Construction.Constructor([.. order], constructor), order.Count, false);
+			else if (order.Count == length)
+				tied = true;
+		}
+
+		return tied ? null : chosen;
 	}
 
 	/// <summary>
@@ -1063,8 +1146,11 @@ sealed partial class GrammarNormalizer
 		// for, in the order the rule writes them; the host knows nothing of it yet.
 		if (_namedTypes.TryGetValue(type, out var named) && _results.TryGetValue(named, out var members))
 		{
-			constructors = [[.. members.Select(member => new MethodParameter(
-				member.Name, TypeOf(member), false, member.IsOptional && !member.IsSequence))]];
+			// A member that may be absent is declared as one that can be nothing, which is also what an
+			// alternative that does not make it is handed: default(int?), not default(int).
+			constructors = [[.. members.Select(member => member.IsOptional && !member.IsSequence
+				? new MethodParameter(member.Name, _language.OptionalElementOf(TypeOf(member)) is null ? TypeOf(member) + "?" : TypeOf(member), false, true)
+				: new MethodParameter(member.Name, TypeOf(member), false))]];
 
 			return true;
 		}
@@ -1333,7 +1419,30 @@ sealed partial class GrammarNormalizer
 		if (_namedTypes.ContainsKey(element))
 			return (_types.TryGetValue(called, out var declared) ? declared : GeneratedNameOf(called)) == element;
 
-		return _types.TryGetValue(called, out var type) && _language.Fits(type, element);
+		return _types.TryGetValue(called, out var type) &&
+			(_language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// A C# type's name as the generated file binds it: as written where that names a type, else under
+	/// the first <c>@using</c> it is declared in.
+	/// </summary>
+	/// <remarks>
+	/// Two spellings of one type, <c>Ns2.Item</c> and <c>Item</c> beside <c>@using Ns2</c>, are one type:
+	/// asked by spelling alone, a rule typed by the one did not fit a sequence of the other (GRAM4008).
+	/// Whether each spelling exists is asked of every type a declaration writes, bare and under each
+	/// import, before the grammar is read.
+	/// </remarks>
+	string Bound(string type)
+	{
+		if (!_language.HasHost || _language.TypeExists(type))
+			return type;
+
+		foreach (var import in Imports(_model.Root))
+			if (_language.TypeExists(import + "." + type))
+				return import + "." + type;
+
+		return type;
 	}
 
 	/// <summary>Whether a type is one a grammar may write by keyword alone, without <c>@</c> (§2).</summary>

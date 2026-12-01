@@ -139,6 +139,17 @@ sealed class RoslynSymbolResolver(
 	/// called at all and the second cannot be reached from a grammar.
 	/// </para>
 	/// </remarks>
+	/// <summary>Whether a type or a type it derives from declares a <c>required</c> field or property.</summary>
+	static bool HasRequiredMembers(INamedTypeSymbol type)
+	{
+		for (var current = type; current is not null; current = current.BaseType)
+			foreach (var member in current.GetMembers())
+				if (member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true })
+					return true;
+
+		return false;
+	}
+
 	public bool TryResolveConstructors(
 		string qualifiedName,
 		out IReadOnlyList<IReadOnlyList<MethodParameter>> constructors)
@@ -148,11 +159,19 @@ sealed class RoslynSymbolResolver(
 		if (TypeNamed(qualifiedName) is not { } type)
 			return false;
 
-		var found = new List<IReadOnlyList<MethodParameter>>();
+		var found    = new List<IReadOnlyList<MethodParameter>>();
+		var required = HasRequiredMembers(type);
 
 		foreach (var constructor in type.InstanceConstructors)
 		{
 			if (constructor.IsStatic || !_compilation.IsSymbolAccessibleWithin(constructor, _compilation.Assembly))
+				continue;
+
+			// A type with required members is not made by a constructor alone unless the constructor says
+			// it sets them: §7.3 calls one with nothing after it, which C# refuses (CS9035).
+			if (required && !constructor.GetAttributes().Any(static attribute =>
+					attribute.AttributeClass is { Name: "SetsRequiredMembersAttribute" } attributeClass &&
+					attributeClass.ContainingNamespace.ToDisplayString() == "System.Diagnostics.CodeAnalysis"))
 				continue;
 
 			var parameters = new List<MethodParameter>(constructor.Parameters.Length);
@@ -166,7 +185,8 @@ sealed class RoslynSymbolResolver(
 					// Nothing a struct but Nullable<T> can be; a class unless the declaration says it is
 					// never null, which a parameter declared outside a nullable context does not.
 					parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
-						(parameter.Type.IsReferenceType && parameter.NullableAnnotation != NullableAnnotation.NotAnnotated)));
+						(parameter.Type.IsReferenceType && parameter.NullableAnnotation != NullableAnnotation.NotAnnotated),
+					parameter.IsParams));
 
 			found.Add(parameters);
 		}
