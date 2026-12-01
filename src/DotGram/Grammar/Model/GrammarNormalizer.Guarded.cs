@@ -954,7 +954,7 @@ sealed partial class GrammarNormalizer
 				leads.Add((set & (1 << key)) != 0 ? CloneAndRewrite(tests[key], NoTargets, [], "Standing") : NotStands(tests[key]));
 
 			dispatch.Add(record ? new Node.Sequence([.. leads, inline[set]])
-				: builds ? new Node.Construct(new Node.Sequence([.. leads, new Node.Capture("item0", new Node.Call(parts[set], []))]), Construction.Operand.Instance)
+				: builds ? new Node.Construct(new Node.Sequence([.. leads, new Node.Capture("item0", new Node.Call(parts[set], []))]), new Construction.Operand("item0"))
 				: new Node.Sequence([.. leads, new Node.Call(parts[set], [])]));
 		}
 
