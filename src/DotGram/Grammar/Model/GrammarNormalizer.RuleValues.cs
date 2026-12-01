@@ -988,10 +988,13 @@ sealed partial class GrammarNormalizer
 
 		// A name a guard reads that is a joined string read as a part anywhere in the alternative is a pair wherever it is
 		// written, so that the guard reads one name of one kind.
+		// One written on a piece of another kind as well is left as written, for GRAM4007 to say.
+		var guarded   = NodeWalk.Descendants(alternative).OfType<Node.Capture>().Where(capture => read.Contains(capture.Name)).ToList();
 		var pairNames = new HashSet<string>(
-			NodeWalk.Descendants(alternative).OfType<Node.Capture>()
-				.Where(capture => read.Contains(capture.Name) && capture.Body is Node.Call call && HasPair(call))
-				.Select(static capture => capture.Name),
+			guarded.Where(capture => capture.Body is Node.Call call && HasPair(call))
+				.Select(static capture => capture.Name)
+				.Where(name => guarded.Where(capture => capture.Name == name)
+					.All(capture => capture.Body is Node.Call call && PieceOf(rule, call, empty) == Piece.Built)),
 			StringComparer.Ordinal);
 		var unreachable = (string?)null;
 
@@ -1862,7 +1865,7 @@ sealed partial class GrammarNormalizer
 		made = Synthetic(
 			call.Rule.Declaration is null || call.Arguments.Count > 0 ? owner : call.Rule, call.Rule.Name + "_Pair",
 			new Node.Construct(
-				new Node.Capture("after", new Node.Capture("text", call)), new Construction.Expression(_language.PairValue("text", "after"))),
+				new Node.Capture("after", new Node.Capture("text", call)), new Construction.Expression(_language.PairValue("text", "after.ToString()"))),
 			JoinedPair, ValueSource.Explicit);
 
 		_textPairs[key] = made;
