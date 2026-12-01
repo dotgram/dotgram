@@ -116,17 +116,17 @@ public sealed class SpanCaptureConstructionTests
 	}
 
 	/// <summary>
-	/// Names choose the construction for the whole rule, so a route on which none of them stands is refused: an option that took
-	/// no turn is no name, where a repetition that took none still fills the constructor with an empty text.
+	/// A name an alternative captures on some of its paths only is handed null where it is missing, which a parameter that cannot
+	/// be null refuses (§7.3); an alternative that names nothing and has no call of the type has nothing to build from.
 	/// </summary>
 	[Theory]
-	[InlineData("Start : @Box = '<' & (name: Plain)? & '>'\nPlain = ['a'..'z']{2}\nparse Start")]
-	[InlineData("Start : @Box = name: Plain & '<' & '>' | '!' & Plain\nPlain = ['a'..'z']{2}\nparse Start")]
-	public void A_route_on_which_no_name_of_the_constructor_stands_is_refused(string grammar)
+	[InlineData("Start : @Box = '<' & (name: Plain)? & '>'\nPlain = ['a'..'z']{2}\nparse Start", true)]
+	[InlineData("Start : @Box = name: Plain & '<' & '>' | '!' & Plain\nPlain = ['a'..'z']{2}\nparse Start", false)]
+	public void A_route_on_which_no_name_of_the_constructor_stands_is_refused(string grammar, bool nullable)
 	{
 		var host   = CSharpCompilation.Create(
 			"Host",
-			[CSharpSyntaxTree.ParseText($"public partial class Grammar {{ {Boxes} }}", cancellationToken: TestContext.Current.CancellationToken)],
+			[CSharpSyntaxTree.ParseText($"#nullable {(nullable ? "enable" : "disable")}\npublic partial class Grammar {{ {Boxes} }}", cancellationToken: TestContext.Current.CancellationToken)],
 			EmittedCode.References);
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -136,6 +136,43 @@ public sealed class SpanCaptureConstructionTests
 		});
 
 		Assert.Contains(result.Diagnostics, static one => one.Severity == GramSeverity.Error && one.Id == GrammarNormalizer.UnbuiltConstruction);
+	}
+
+	/// <summary>Where the parameter takes null, the alternative that did not make the name is built with it (§7.3).</summary>
+	[Fact]
+	public void A_route_on_which_no_name_of_the_constructor_stands_hands_null_where_it_is_taken()
+	{
+		var parser = Build(
+			"Start : @Box = '<' & (name: Plain)? & '>'\nPlain = ['a'..'z']{2}\nparse Start",
+			Host + "\n#nullable enable\npublic sealed class Box { public readonly string V; public Box(string? name) { V = \"box:\" + name; } public override string ToString() { return V; } }");
+
+		Assert.Equal("box:", EmittedCode.Match(parser, "Grammar", "TryParseStart", "<>").Value!.ToString());
+		Assert.Equal("box:ab", EmittedCode.Match(parser, "Grammar", "TryParseStart", "<ab>").Value!.ToString());
+	}
+
+	/// <summary>
+	/// An alternative built by a constructor of its own (§7.3) hands the text as that constructor takes it: the characters as a
+	/// span where its parameter takes a span, as the rule's constructor would.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void An_alternative_built_by_its_own_constructor_hands_a_span_where_it_takes_one(bool spans)
+	{
+		const string members = Host + """
+			public sealed class Two
+			{
+				public readonly string V;
+				public Two(System.ReadOnlySpan<char> text) { V = "two:" + text.ToString(); }
+				public Two(System.ReadOnlySpan<char> text, string other) { V = "two:" + text.ToString() + "+" + other; }
+				public override string ToString() { return V; }
+			}
+			""";
+
+		var parser = Build("Start : @Two = text: Plain | '(' & text: Plain & ',' & other: Plain & ')'\nPlain = ['a'..'z']{2}\nparse Start", members, spans);
+
+		Assert.Equal("two:ab", EmittedCode.Match(parser, "Grammar", "TryParseStart", "ab").Value!.ToString());
+		Assert.Equal("two:ab+cd", EmittedCode.Match(parser, "Grammar", "TryParseStart", "(ab,cd)").Value!.ToString());
 	}
 
 	static Assembly Build(string grammar, string members, bool spans = false)

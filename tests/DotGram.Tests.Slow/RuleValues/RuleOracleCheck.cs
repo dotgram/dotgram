@@ -111,7 +111,7 @@ static class RuleOracleCheck
 			"E-AMBIGUOUS" => "it is one element, or its elements in place",
 			"E-LR"        => "is left-recursive and declares",
 			"E-VALUE"     => "and does not say how to build it",
-			"E-PARTIAL"   => "is built by '",
+			"E-UNNAMED"   => "is built by '",
 			_             => null,
 		};
 	}

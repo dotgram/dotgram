@@ -698,10 +698,17 @@ sealed class RuleType
 	/// <summary>The type of <c>Pair</c>, said as <c>: Pair</c>; apart from <see cref="All"/>, which it would multiply.</summary>
 	public static readonly RuleType PairTaken = Taking(Helper.Pair);
 
+	/// <summary>
+	/// Host types built from names (§7.3), apart from <see cref="All"/>: overloads of several sizes with a parameter that takes null
+	/// and one with a default, a parameter with a default alone, a params array, a tie, and a required property.
+	/// </summary>
+	public static readonly IReadOnlyList<RuleType> Built =
+		[Own("Hx", Family.Box), Own("Hd", Family.Box), Own("Hp", Family.Box), Own("Ht", Family.Box), Own("Hq", Family.Record)];
+
 	/// <summary>The value of the dimension with the given short name.</summary>
 	public static RuleType Named(string name)
 	{
-		return All.Append(PairTaken).First(t => t.Name == name);
+		return All.Append(PairTaken).Concat(Built).First(t => t.Name == name);
 	}
 }
 

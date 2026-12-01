@@ -1141,8 +1141,8 @@ sealed partial class GrammarNormalizer
 				? [[.. made.Select(member => member.IsOptional && !member.IsSequence
 					? new MethodParameter(member.Name, _language.OptionalElementOf(TypeOf(member)) is null ? TypeOf(member) + "?" : TypeOf(member), false, true)
 					: new MethodParameter(member.Name, TypeOf(member), false))]]
-				: [[.. CaptureLayout.Of(body, BuildsValue, null).Slots.Select(static slot => slot.Name).Distinct(StringComparer.Ordinal)
-					.Select(static name => new MethodParameter(name, "", false))]];
+				: [[.. CaptureLayout.Of(body, BuildsValue, null).Slots.GroupBy(static slot => slot.Name, StringComparer.Ordinal)
+					.Select(slots => new MethodParameter(slots.Key, "", false, !slots.Any(static slot => slot.IsSequence) && !Writes(body, slots.Key)))]];
 
 			return true;
 		}

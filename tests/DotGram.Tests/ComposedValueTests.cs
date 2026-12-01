@@ -40,7 +40,7 @@ public sealed class ComposedValueTests
 	{
 		var found = Refused("Start : P = '<' & x: Num & '>' | a: Num & '=' & b: Num\nP = a: Num & '=' & b: Num\nQ = p: P\nNum : string = ['0'..'9']+");
 
-		Assert.Contains("names none of them", found.Message, StringComparison.Ordinal);
+		Assert.Contains("does not capture 'a'", found.Message, StringComparison.Ordinal);
 	}
 
 	[Theory]

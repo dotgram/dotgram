@@ -402,7 +402,7 @@ static class RuleRunner
 		if (type.Name == "SourceSpan")
 			return "[" + type.GetProperty("Start")!.GetValue(value) + ".." + type.GetProperty("End")!.GetValue(value) + ")";
 
-		if (type.Name is "Box" or "Pr" || type.IsPrimitive)
+		if (type.Name is "Box" or "Pr" or "Hx" or "Hd" or "Hp" or "Ht" or "Hq" || type.IsPrimitive)
 			return Convert.ToString(value, CultureInfo.InvariantCulture)!;
 
 		if (type.Name.StartsWith("Match", StringComparison.Ordinal) && type.GetProperty("IsSuccess") is { } success)

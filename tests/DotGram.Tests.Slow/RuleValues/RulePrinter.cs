@@ -126,6 +126,40 @@ static class RulePrinter
 		"\t\tpublic Pr? R { get; set; }\n" +
 		"\t\tpublic string? T { get; set; }\n" +
 		"\t\tpublic override string ToString() { return \"pr:\" + T + (L is null ? \"\" : \"[\" + L + \"]\") + (R is null ? \"\" : \"[\" + R + \"]\"); }\n" +
+		"\t}\n" +
+		"\tpublic sealed class Hx\n" +
+		"\t{\n" +
+		"\t\tpublic readonly string V;\n" +
+		"\t\tpublic Hx(string a) { V = \"hx1:\" + a; }\n" +
+		"\t\tpublic Hx(string a, string? b) { V = \"hx2:\" + a + \"/\" + (b ?? \"-\"); }\n" +
+		"\t\tpublic Hx(string a, string? b, string c = \"dc\") { V = \"hx3:\" + a + \"/\" + (b ?? \"-\") + \"/\" + c; }\n" +
+		"\t\tpublic override string ToString() { return V; }\n" +
+		"\t}\n" +
+		"\tpublic sealed class Hd\n" +
+		"\t{\n" +
+		"\t\tpublic readonly string V;\n" +
+		"\t\tpublic Hd(string a, string c = \"dc\") { V = \"hd:\" + a + \"/\" + c; }\n" +
+		"\t\tpublic override string ToString() { return V; }\n" +
+		"\t}\n" +
+		"\tpublic sealed class Hp\n" +
+		"\t{\n" +
+		"\t\tpublic readonly string V;\n" +
+		"\t\tpublic Hp(string a, params string[] rest) { V = \"hp:\" + a + \"/\" + string.Join(\"+\", rest); }\n" +
+		"\t\tpublic override string ToString() { return V; }\n" +
+		"\t}\n" +
+		"\tpublic sealed class Ht\n" +
+		"\t{\n" +
+		"\t\tpublic readonly string V;\n" +
+		"\t\tpublic Ht(string a, string b, string c) { V = \"ht3:\" + a + b + c; }\n" +
+		"\t\tpublic Ht(string a, int x) { V = \"hti:\" + a + x; }\n" +
+		"\t\tpublic Ht(string a, char x) { V = \"htc:\" + a + x; }\n" +
+		"\t\tpublic override string ToString() { return V; }\n" +
+		"\t}\n" +
+		"\tpublic sealed class Hq\n" +
+		"\t{\n" +
+		"\t\tpublic required string A { get; init; }\n" +
+		"\t\tpublic string? B { get; init; }\n" +
+		"\t\tpublic override string ToString() { return \"hq:\" + A + \"/\" + (B ?? \"-\"); }\n" +
 		"\t}\n";
 
 	/// <summary>Writes the shape.</summary>

@@ -137,9 +137,17 @@ static class RuleAllowList
 			"a call written only in X{0} reads nothing, so it is no call of the rule's type on any route (0.3.0 gave an empty list)",
 			static c => c.Differs && c.Has("O-zero-operand")),
 
-		new("partial-construction-refused", Impact.Loud,
-			"names choose the construction of the whole rule: an alternative that captures none of them is refused",
-			static c => c.Differs && c.Has("O-partial")),
+		new("unnamed-alternative-refused", Impact.Loud,
+			"an alternative of a rule built from names that names none of them and has no call of the type has nothing to build from",
+			static c => c.Differs && c.Has("O-unnamed")),
+
+		new("alternative-built-by-its-own-constructor", Impact.Silent,
+			"an alternative that makes fewer names than the rule is built by the largest constructor its own names cover, or by the rule's handed nothing for what it does not make (0.3.0 handed the rule's names in order to whichever constructor C# chose)",
+			static c => c.Differs && c.Has("O-own")),
+
+		new("uncovered-parameter-refused", Impact.Loud,
+			"an alternative that does not make what a parameter takes, where it takes no null, default or no element, or makes it on some routes only where it takes no null, or covers two constructors of one size, is refused (§7.3)",
+			static c => c.Differs && (c.Has("O-uncovered") || c.Has("O-tie-alternative"))),
 
 		new("mixed-array-over-bytes-refused", Impact.Loud,
 			"over bytes an array rule that collects both a text call (its bytes) and a building one (a string) has no one element type: refused (0.3.0 collected only the building call)",

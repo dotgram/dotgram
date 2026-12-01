@@ -431,6 +431,11 @@ sealed partial class Grammar
 			"Pr"   => ["t", "l", "r"],
 			"Item" => ["x"],
 			"Pair" => ["a", "b"],
+			"Hx"   => ["a", "b", "c"],
+			"Hd"   => ["a", "c"],
+			"Hp"   => ["a", "rest"],
+			"Ht"   => ["a", "b", "c", "x"],
+			"Hq"   => ["a", "b"],
 			_      => [],
 		};
 	}
@@ -582,20 +587,62 @@ sealed partial class Grammar
 			refusals.Add(rule.LeftRecursive ? "E-LR" : "E-VALUE");
 		}
 
-		// Names choose the construction of the whole rule: an alternative that captures none of them is refused.
-		else if (sets.Select(static s => string.Join(",", s)).Distinct().Count() > 1)
+		// §7.3: the rule's construction is the one the names of all its alternatives cover; two of its size tie.
+		else if (Whole(rule.Type!, sets.SelectMany(static s => s).Distinct().ToArray(), out var tie) is not { } whole)
 		{
-			Features.Add("O-partial");
-
-			refusals.Add("E-PARTIAL");
-		}
-
-		// A name two constructors take equally chooses none.
-		else if (sets[0].Contains("value"))
-		{
-			Features.Add("O-tie");
+			if (tie)
+				Features.Add("O-tie");
 
 			refusals.Add("E-VALUE");
+		}
+
+		else
+		{
+			foreach (var alternative in alternatives)
+			{
+				var own = RoutesOf(alternative, rule, false)
+					.Select(r => r.Names.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(n => parameters.Contains(n)).ToHashSet(StringComparer.Ordinal))
+					.ToList();
+
+				// An alternative that names nothing and has no call of the type has nothing to build from (§4.1).
+				if (own.All(static names => names.Count == 0))
+				{
+					Features.Add("O-unnamed");
+					refusals.Add("E-UNNAMED");
+
+					continue;
+				}
+
+				var made = own.SelectMany(static names => names).ToHashSet(StringComparer.Ordinal);
+
+				if (ConstructionOf(rule.Type!, whole, made, out var tied) is not { } built)
+				{
+					if (tied)
+					{
+						Features.Add("O-tie-alternative");
+						refusals.Add("E-ARG");
+					}
+
+					continue;
+				}
+
+				if (!ReferenceEquals(built, whole))
+					Features.Add("O-own");
+
+				// A parameter the alternative does not make takes null, its default or no element; one it makes on some of its
+				// routes only takes null; else the alternative is refused. A required property is made on every alternative.
+				foreach (var parameter in built)
+				{
+					var everywhere = own.All(names => names.Contains(parameter.Name));
+
+					if (!made.Contains(parameter.Name) ? !(parameter.Null || parameter.Optional || parameter.Params) || parameter.Required
+						: !everywhere && !parameter.Null)
+					{
+						Features.Add("O-uncovered");
+						refusals.Add("E-ARG");
+					}
+				}
+			}
 		}
 
 		if (refusals.Count > 0)
@@ -617,6 +664,111 @@ sealed partial class Grammar
 
 
 		return Decision.Of(Source.Constructed, "O");
+	}
+
+	/// <summary>A parameter of a constructor of a host type, or a property its initializer sets, as §7.3 reads it.</summary>
+	internal sealed record Param(string Name, bool Null = false, bool Optional = false, bool Params = false, bool Required = false);
+
+	/// <summary>
+	/// The ways the gate's types are built from names: each constructor's parameters, or (one list, marked) the properties an
+	/// initializer sets. Box's two constructors of <c>value</c> tie.
+	/// </summary>
+	internal static IReadOnlyList<IReadOnlyList<Param>> Ways(string type)
+	{
+		return type switch
+		{
+			"Box"  => [[new("name")], [new("inner")], [new("value")], [new("value")]],
+			"Item" => [[new("x")]],
+			"Pair" => [[new("a"), new("b")]],
+			"Hx"   => [[new("a")], [new("a"), new("b", Null: true)], [new("a"), new("b", Null: true), new("c", Optional: true)]],
+			"Hd"   => [[new("a"), new("c", Optional: true)]],
+			"Hp"   => [[new("a"), new("rest", Params: true)]],
+			"Ht"   => [[new("a"), new("b"), new("c")], [new("a"), new("x")], [new("a"), new("x")]],
+			_      => [],
+		};
+	}
+
+	/// <summary>The properties a type is built by where it has no constructor of names: Pr and Hq.</summary>
+	internal static IReadOnlyList<Param>? Properties(string type)
+	{
+		return type switch
+		{
+			"Pr" => [new("t", Null: true), new("l", Null: true), new("r", Null: true)],
+			"Hq" => [new("a", Required: true), new("b", Null: true)],
+			_    => null,
+		};
+	}
+
+	/// <summary>The largest constructor every parameter of which is named; null where none is, or two of that size tie.</summary>
+	static IReadOnlyList<Param>? Largest(string type, IReadOnlyCollection<string> names, out bool tied)
+	{
+		var chosen = (IReadOnlyList<Param>?)null;
+
+		tied = false;
+
+		foreach (var way in Ways(type))
+		{
+			if (!way.All(p => names.Contains(p.Name)))
+				continue;
+
+			if (chosen is null || way.Count > chosen.Count)
+				(chosen, tied) = (way, false);
+			else if (way.Count == chosen.Count)
+				tied = true;
+		}
+
+		return tied ? null : chosen;
+	}
+
+	/// <summary>The rule's construction from the names of all its alternatives (§7.3): a constructor, or the properties they set.</summary>
+	internal static IReadOnlyList<Param>? Whole(string type, IReadOnlyCollection<string> names, out bool tied)
+	{
+		var chosen = Largest(type, names, out tied);
+
+		if (chosen is not null || tied)
+			return chosen;
+
+		return Properties(type) is { } properties && properties.Any(p => names.Contains(p.Name)) &&
+			properties.Where(static p => p.Required).All(p => names.Contains(p.Name))
+			? properties.Where(p => names.Contains(p.Name)).ToList()
+			: null;
+	}
+
+	/// <summary>
+	/// An alternative's construction (§7.3): the rule's where it makes every name the rule's takes; else the largest
+	/// constructor its own names cover; else the rule's, handed nothing for what it does not make. Null where two of its own tie.
+	/// </summary>
+	internal static IReadOnlyList<Param>? ConstructionOf(string type, IReadOnlyList<Param> whole, IReadOnlyCollection<string> made, out bool tied)
+	{
+		tied = false;
+
+		if (Properties(type) is { } properties && Ways(type).Count == 0)
+			return [.. properties.Where(p => whole.Any(w => w.Name == p.Name) || p.Required)];
+
+		if (whole.All(p => made.Contains(p.Name)))
+			return whole;
+
+		if (Largest(type, made, out tied) is { } own)
+			return own;
+
+		return tied ? null : whole;
+	}
+
+	/// <summary>The names of a type's parameters an alternative makes on some route.</summary>
+	HashSet<string> NamesMade(Expr alternative, Rule rule)
+	{
+		var parameters = Parameters(rule.Type);
+
+		return RoutesOf(alternative, rule, false)
+			.SelectMany(static r => r.Names.Split(',', StringSplitOptions.RemoveEmptyEntries))
+			.Where(n => parameters.Contains(n))
+			.ToHashSet(StringComparer.Ordinal);
+	}
+
+	/// <summary>The names of a type's parameters the rule's alternatives make.</summary>
+	HashSet<string> NamesOf(Rule rule)
+	{
+		return rule.Alternatives.SelectMany(a => NamesMade(a, rule)).ToHashSet(StringComparer.Ordinal);
 	}
 
 	/// <summary>A name that nothing reads is not checked for the kind it captures, in any kind of rule.</summary>

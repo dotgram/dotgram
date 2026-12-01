@@ -750,6 +750,35 @@ sealed partial class Grammar
 				case "Pair":
 					return Val.Host("Pair", "Pair{A=" + captured["a"].Raw + ",B=" + captured["b"].Raw + "}");
 
+				// The constructor this alternative is built by (§7.3): its own largest, or the rule's handed nothing.
+				case "Hx":
+				{
+					var made  = grammar.NamesMade(node.Expr, rule);
+					var whole = Grammar.Whole("Hx", grammar.NamesOf(rule), out _)!;
+					var built = Grammar.ConstructionOf("Hx", whole, made, out _)!;
+					// A name the alternative makes on other routes is an empty text where captures are spans, not null.
+					var b     = captured.TryGetValue("b", out var bv) ? bv.Raw : made.Contains("b") && mode == Mode.S ? "" : "-";
+
+					return Val.Host("Hx", built.Count switch
+					{
+						1 => "hx1:" + captured["a"].Raw,
+						2 => "hx2:" + captured["a"].Raw + "/" + b,
+						_ => "hx3:" + captured["a"].Raw + "/" + b + "/" + (captured.TryGetValue("c", out var c) ? c.Raw : "dc"),
+					});
+				}
+
+				case "Hd":
+					return Val.Host("Hd", "hd:" + captured["a"].Raw + "/" + (captured.TryGetValue("c", out var dc) ? dc.Raw : "dc"));
+
+				case "Ht":
+					return Val.Host("Ht", "ht3:" + captured["a"].Raw + captured["b"].Raw + captured["c"].Raw);
+
+				case "Hp":
+					return Val.Host("Hp", "hp:" + captured["a"].Raw + "/" + (captured.TryGetValue("rest", out var rest) ? rest.Raw : ""));
+
+				case "Hq":
+					return Val.Host("Hq", "hq:" + captured["a"].Raw + "/" + (captured.TryGetValue("b", out var qb) ? qb.Raw : "-"));
+
 				default:
 					throw new InvalidOperationException("a construction of " + rule.Type);
 			}
