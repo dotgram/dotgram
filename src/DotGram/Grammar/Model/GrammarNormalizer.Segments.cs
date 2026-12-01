@@ -208,6 +208,8 @@ sealed partial class GrammarNormalizer
 		["Node.Behind.Test"]                      = "Boundary",
 		["Test.Meets.Left"]                       = "Decided",
 		["Test.Meets.Right"]                      = "Decided",
+		// A split rule's body as it was written: judged by the trivia check, never read by the parser.
+		["GrammarNormalizer._splitWritten"]       = "Decided",
 
 		// The loop a left recursion became is the last part of the rule's body.
 		["Fold.Accumulators"]                     = "Index",

@@ -2626,6 +2626,12 @@ static class FirstSets
 		return Nullable(node, rule, null, bound);
 	}
 
+	/// <summary>The same, a recognizer of the host taken to match nothing where <paramref name="hosts"/> says it may.</summary>
+	public static bool Nullable(Node node, Func<RuleSymbol, bool> rule, Func<TextBinding, IEnumerable<Node>> bound, bool hosts)
+	{
+		return Nullable(node, rule, null, bound, hosts);
+	}
+
 	/// <param name="hosts">
 	/// Whether a recognizer of the host may match nothing (<see cref="StandsStill"/>); otherwise it
 	/// is taken at its word, that it consumes.
@@ -2643,7 +2649,7 @@ static class FirstSets
 			Node.Empty or Node.Guard or Node.Lookahead or Node.Behind or Node.Glue or Node.Reading => true,
 			Node.Literal(var text) => text.Length == 0,
 			Node.Element => false,
-			Node.External => hosts,
+			Node.External external => external.Stands is not null || hosts && !external.Moves,
 			Node.Atomic(var body) => Nullable(body, rule, graph, bound, hosts),
 			Node.Marked(var body, _) => Nullable(body, rule, graph, bound, hosts),
 			Node.Capture(_, var captured) => Nullable(captured, rule, graph, bound, hosts),

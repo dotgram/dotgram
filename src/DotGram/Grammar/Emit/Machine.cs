@@ -2048,16 +2048,40 @@ sealed partial class Machine
 		return helper.ToString();
 	}
 
+	/// <summary>How many recognizers asked whether they stand this machine has written, for the locals that hold their copies.</summary>
+	int _stills;
+
 	/// <param name="value">
 	/// What the value is written to: <c>_</c> for none wanted, or a declaration, for which
 	/// <paramref name="valueType"/> is the type the method hands back.
 	/// </param>
 	/// <remarks>
 	/// Called through a method of the generated class (<see cref="CSharpEmitter.HostCall"/>), which
-	/// the parameters of this reader cannot hide.
+	/// the parameters of this reader cannot hide. A recognizer asked whether it stands
+	/// (<see cref="Node.External.Stands"/>) is read from a copy of the position and compared with
+	/// it, and consumes nothing either way; one taken only where it moves (<see cref="Node.External.Moves"/>)
+	/// is read where it is and refused where it stood.
 	/// </remarks>
 	string ExternalCall(Node.External external, string position, string? value = null, string? valueType = null)
 	{
+		// Read from a copy of the position, and taken only where it is where it was: consumes nothing.
+		if (external.Stands is { } stands)
+		{
+			var still = $"still{_stills++}";
+			var asked = ExternalCall(external with { Stands = null }, still, value, valueType);
+
+			return $"{(stands ? "" : "!")}({position} is var {still} && {asked} && {still} == {position})";
+		}
+
+		// Read where it is, and taken only where it moved: a success that stood is refused, at the position it stood at.
+		if (external.Moves)
+		{
+			var from  = $"from{_stills++}";
+			var asked = ExternalCall(external with { Moves = false }, position, value, valueType);
+
+			return $"({position} is var {from} && {asked} && {position} != {from})";
+		}
+
 		var view       = $"ParserInput<{(BufferedBytes ? "byte" : "char")}>";
 		var parameters = new List<(string Type, string Mode)>
 		{

@@ -55,7 +55,7 @@ static class Reentry
 		/// <summary>The rules cut at once: those of a cycle that passes on what follows it unchanged.</summary>
 		public readonly HashSet<RuleSymbol> Marked = [];
 
-		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut)> Told = [];
+		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept)> Told = [];
 	}
 
 	static readonly Facts None = new();
@@ -126,8 +126,13 @@ static class Reentry
 
 		var facts = Of(graph);
 
-		foreach (var (closing, cycle, cut) in facts.Told)
+		foreach (var (closing, cycle, cut, refused, kept) in facts.Told)
 		{
+			// The message of a rule the rewrite cannot take said of it why it is read as written, and that is the reason; the one below,
+			// which names a guard or a hook, is not.
+			if (refused && !cut)
+				continue;
+
 			var at       = (closing.Declaration ?? graph.Origin(closing).Declaration)?.At;
 			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
 			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
@@ -137,9 +142,12 @@ static class Reentry
 			var said = cut
 				? "An entry of it where one already stands, with nothing read after the call back, would only repeat that " +
 					"one, and fails as an alternative does instead of going round for ever."
-				: "Something is read after the call back, or what is read depends on more than the position, so nothing " +
-					"checks the entry: the rule is read as it is written, and where the recognizer does not move, a parse " +
-					"that has to give up on that alternative goes round until the stack or memory runs out.";
+				: "Something is read after the call back, so no check of the entry tells one that is needed from one that only " +
+					"goes round, and the rule is not read as its left recursion without the recognizer either: " +
+					(kept ?? "the recognizer and the call back are not in one alternative of a rule that calls itself, which is " +
+						"the one shape read so (write the recognizer before the call back in the rule that comes back)") +
+					". The rule is read as it is written, and where the recognizer does not " +
+					"move, a parse that has to give up on that alternative goes round until the stack or memory runs out.";
 
 			told.Add(new GramDiagnostic(
 				Reenters,
@@ -223,7 +231,12 @@ static class Reentry
 
 			var (cycle, closing) = Around(first, around, standing, graph);
 
-			facts.Told.Add((closing, cycle, cut));
+			// Why the rewrite left the cycle as written, said of the rule that closes it or else of the first that says it.
+			var kept = graph.StandingKept.TryGetValue(closing, out var why)
+				? why
+				: component.OrderBy(rule => order[rule]).Select(rule => graph.StandingKept.TryGetValue(rule, out var one) ? one : null).FirstOrDefault(static one => one is not null);
+
+			facts.Told.Add((closing, cycle, cut, component.Any(graph.StandingRefused.Contains), kept));
 		}
 
 		facts.Told.Sort((one, other) => order[one.Closing].CompareTo(order[other.Closing]));

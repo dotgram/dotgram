@@ -278,6 +278,10 @@ sealed partial class GrammarNormalizer
 		normalizer.ComputeTypes();
 		normalizer.LowerGroupValues();
 
+		// A rule that comes back to itself past a prefix that may stand is split as written, before its value is decided: the
+		// rules it is split into are decided as any rule is (GrammarNormalizer.Guarded.cs).
+		normalizer.RewriteGuardedLeftRecursion();
+
 		// Once every type is known, and the groups that build a value have become rules: one decision per rule, before
 		// anything rewrites a body (GrammarNormalizer.RuleValues.cs). A span, an operand and a construction are written
 		// before the left-recursive rules are rewritten, which makes a fold of the construction on each alternative.
@@ -424,6 +428,10 @@ sealed partial class GrammarNormalizer
 			Made       = normalizer._made,
 			Trivia     = normalizer._trivia,
 			Recoveries = normalizer._recoveries,
+			StandingRefused = normalizer._standingRefused,
+			SplitFrom  = normalizer._splitFrom,
+			SplitWritten = normalizer._splitWritten,
+			StandingKept = normalizer._standingKept,
 			Lifted     = normalizer._lifted
 				.Where(pair => normalizer._rules.Contains(pair.Key))
 				.ToDictionary(pair => pair.Key, pair => pair.Value),
@@ -877,8 +885,9 @@ sealed partial class GrammarNormalizer
 				continue;
 			}
 
-			var loop = new Node.Repeat(
-				tails.Count == 1 ? tails[0] : new Node.Choice(tails), 0, null);
+			// A rule a split made past a prefix that stood is read in the order chosen for it (GrammarNormalizer.Guarded.cs).
+			var steps = tails.Count == 1 ? tails[0] : new Node.Choice(tails);
+			var loop  = _standing.Contains(rule) ? StandingLoop(steps) : new Node.Repeat(steps, 0, null);
 
 			_bodies[rule] = new Node.Sequence(
 				[bases.Count == 1 ? bases[0] : new Node.Choice(bases), loop]);

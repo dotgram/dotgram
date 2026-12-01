@@ -75,7 +75,7 @@ static class TriviaOverlap
 		{
 			if (!graph.Trivia.TryGetValue(rule, out var seamNode) ||
 				seamNode is not Node.Call(var seam, _) ||
-				!graph.Bodies.TryGetValue(rule, out var body))
+				!Written(graph, rule, out var body))
 				continue;
 
 			if (!judged.TryGetValue(seam, out var judge))
@@ -112,6 +112,24 @@ static class TriviaOverlap
 					GramSeverity.Warning));
 
 		return reported;
+	}
+
+	/// <summary>
+	/// The body a rule is judged by: the one the author wrote where the rewrite of a rule that comes back to itself past a
+	/// prefix that may stand split it, and none for the rules that split made. They read what the written rule reads, the
+	/// trivia after the prefix among it, laid out once for each way the prefix can be read; judged as written, the
+	/// grammar is told what it was told before it was split, and nothing of that layout.
+	/// </summary>
+	static bool Written(RecognitionGraph graph, RuleSymbol rule, out Node body)
+	{
+		if (graph.SplitFrom.ContainsKey(rule))
+		{
+			body = null!;
+
+			return false;
+		}
+
+		return graph.SplitWritten.TryGetValue(rule, out body!) || graph.Bodies.TryGetValue(rule, out body!);
 	}
 
 	/// <summary>The characters two sets share, as a class would spell them, the first few of them.</summary>
@@ -309,15 +327,16 @@ static class TriviaOverlap
 
 				queued.Remove(rule);
 
-				if (!graph.Bodies.TryGetValue(rule, out var body) || seams.Contains(rule))
+				if (!Written(graph, rule, out var body) || seams.Contains(rule))
 					continue;
 
 				var changed = Learn(_heads, rule, body, head: true) | Learn(_tails, rule, body, head: false);
 
+				// A rule called from one a split made is called from the rule as written.
 				if (changed)
 					foreach (var caller in graph.Calls.CalledBy(rule))
-						if (queued.Add(caller))
-							pending.Enqueue(caller);
+						if (queued.Add(graph.Written(caller)))
+							pending.Enqueue(graph.Written(caller));
 			}
 		}
 
@@ -447,7 +466,7 @@ static class TriviaOverlap
 					if (witness is { Found: null } &&
 						witness.Reads.And(known).Ranges.Count > 0 &&
 						witness.Entered.Add(called) &&
-						_graph.Bodies.TryGetValue(called, out var body))
+						Written(_graph, called, out var body))
 						Edge(body, head, called, null, witness);
 
 					return known;

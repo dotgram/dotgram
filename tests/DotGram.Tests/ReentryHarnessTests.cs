@@ -39,6 +39,13 @@ namespace DotGram.Tests;
 /// Run on request (<c>DOTGRAM_REENTRY_HARNESS=1</c>; <c>DOTGRAM_REENTRY_HARNESS_OUT</c> for the report): it compiles
 /// thousands of parsers. <c>Fixtures</c> runs the short list on every request too.
 /// </para>
+/// <para>
+/// A rule read past a recognizer that stands, as the left recursion it is without it (GrammarNormalizer.Guarded.cs),
+/// takes the most steps what follows accepts; the oracle takes the fewest and leaves the rest to what follows. Where
+/// the top reads the same steps after the rule (<see cref="ValuedTop"/>), the two answer one verdict at one end with the
+/// text split between the rule and what follows in another place, and that, told apart from the rest by
+/// <see cref="Resplit"/>, is the one disagreement the harness allows; anything else is a defect.
+/// </para>
 /// </remarks>
 public sealed class ReentryHarnessTests
 {
@@ -53,6 +60,9 @@ public sealed class ReentryHarnessTests
 
 	const string Context = """
 		public sealed class Ctx { public int Depth; public int Bump() { return ++Depth; } }
+		static string Join(string a, string b) { return a + "|" + b; }
+		static string Join(System.ReadOnlySpan<char> a, System.ReadOnlySpan<char> b) { return a.ToString() + "|" + b.ToString(); }
+		static string Join(System.ReadOnlySpan<byte> a, System.ReadOnlySpan<byte> b) { return System.Text.Encoding.ASCII.GetString(a) + "|" + System.Text.Encoding.ASCII.GetString(b); }
 		""";
 
 	const string SpanHost = Counter + Context + """
@@ -127,8 +137,31 @@ public sealed class ReentryHarnessTests
 		// what the lookahead wanted only where such a bound leaves room for it.
 		"T = R & 'c'\nR = @Still | @Still & ?=R & 'x'",
 
+		// A prefix that gives back what the call back needs, and a choice whose first way moves where the second stands.
+		"T = A & 'c'\nA = '.' & 'a' | @Dot & '.'* & A & 'b'",
+		"T = A & 'c'\nA = '.' & 'a' | (@Dot | @Still) & A & 'b'",
+		"T = A & 'c'\nA = '.' & 'a' | @Half & '.'* & A & 'b'",
+
+		// Where only the first reading of the rule is kept: inside a lookahead, which answers as 0.3.0 did, and inside
+		// braces or an element of a repetition marked recover, where the rule reads greedily, as its twin does (Braced);
+		// a recover is compared in the readings it compiles in, and the report names the others.
+		"T = ?=(A & 'b') & A & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = ?=A & A & 'c'\nA = 'a' | @Half & A & 'b'",
+		"T = { A } & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { A & 'b' } & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { A } & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { U } & 'b' & 'c'\nU = A\nA = 'a' | @Still & A & 'b'",
+		"T = A+ recover ';' & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = U+ recover ';' & 'c'\nU = A & 'b'?\nA = 'a' | @Still & A & 'b'",
 		// Two recursive alternatives: the search is exponential in the input left, accepted or not.
 		"T = A & 'c'\nA = 'a' | @Still & A & 'b' | @Still & A & 'd'",
+
+		// The rule's text and what a loop after it reads: where the steps are split between the two.
+		ValuedTop + "\nA = 'a' | @Still & A & 'b'",
+		ValuedTop + "\nA = 'a' | @Half & A & 'b'",
+		ValuedTop + "\nA = @Still & A & 'b' | 'a'",
+		ValuedTop + "\nA = 'a' | @Still & A & 'b' | @Still & A & 'c'",
+		ValuedTop + "\nA = 'a' | @Still & C & 'b'\nC = ?='a' & A | ?!'a' & A",
 
 		// Nothing read after the call back, cut at once: by itself, mutual, moving at some positions, as the second
 		// alternative, given back into by the caller, behind a lookahead, and a list with what follows it optional.
@@ -174,6 +207,14 @@ public sealed class ReentryHarnessTests
 		"A = {B} | {R} & C & {S}\nC = ?='a' & A | ?!'a' & A",
 		"A = {B} | {R} & C\nC = ?!(A & 'c') & A & {S} | A & 'b' & 'b'",
 
+		// A prefix read in more than one way, some moving and some standing at one position: a run after the
+		// recognizer that gives back what a base needs, a choice whose first way moves and whose second stands, the
+		// other way round, and an optional.
+		"A = '.' & {B} | {R} & '.'* & A & {S}",
+		"A = {B} | (@Dot | {R}) & A & {S}",
+		"A = {B} | ({R} | @Dot) & A & {S}",
+		"A = '.' & {B} | {R} & '.'? & A & {S}",
+
 		// Nothing read after the call back.
 		"A = {B} & {S} | {R} & A",
 		"A = {R} & A | {B} & {S}",
@@ -190,7 +231,13 @@ public sealed class ReentryHarnessTests
 
 	static string[] Segments => Wide ? ["'b'", "'b'?", "('b')*", "'b' & 'b'?"] : ["'b'", "'b'?"];
 
-	static string[] Tops => Wide ? ["T = A", "T = A & 'c'", "T = A & A & 'c'"] : ["T = A & 'c'", "T = A & A & 'c'"];
+	/// <summary>
+	/// A top that reads the steps again after the rule and answers how the text was split between the two: the rule's
+	/// text, a bar, and what the loop after it read.
+	/// </summary>
+	const string ValuedTop = "T : @string = r: A & t: ('b')* & eof => @(Join(r, t))";
+
+	static string[] Tops => Wide ? ["T = A", "T = A & 'c'", "T = A & A & 'c'", ValuedTop] : ["T = A & 'c'", "T = A & A & 'c'", ValuedTop];
 
 	static IEnumerable<string> Enumerated()
 	{
@@ -205,6 +252,10 @@ public sealed class ReentryHarnessTests
 	/// <summary>One parser, compiled into a context of its own so that thousands of them come and go.</summary>
 	/// <param name="Source">What the generator wrote, every file of it.</param>
 	sealed record Built(Assembly Assembly, bool Marked, string Source);
+
+	/// <summary>Why the last <see cref="Build"/> on this thread compiled nothing: its first error.</summary>
+	[ThreadStatic]
+	static string? _refusal;
 
 	static Built? Build(string grammar, bool direct, bool tape, bool buffered, bool unchecked_, bool lexical = false)
 	{
@@ -232,7 +283,13 @@ public sealed class ReentryHarnessTests
 		}
 
 		if (result.Diagnostics.Any(static one => one.Severity == GramSeverity.Error) || result.Sources.Count == 0)
+		{
+			_refusal = result.Diagnostics.FirstOrDefault(static one => one.Severity == GramSeverity.Error) is { } error
+				? $"{error.Id} {error.Message}"
+				: "no source";
+
 			return null;
+		}
 
 		var compilation = (CSharpCompilation)CreateMethod.Invoke(null,
 		[
@@ -308,6 +365,33 @@ public sealed class ReentryHarnessTests
 			: $"no@{Read("Position")} {Read("Outcome")} {Read("Error")}";
 	}
 
+	/// <summary>
+	/// Whether a grammar reads its rule where only the first reading of what is read is kept — inside braces, in an
+	/// element of a repetition marked recover: there the rule reads as its twin, greedily, where 0.3.0 read the base
+	/// first, and the twin is what it is held to.
+	/// </summary>
+	static bool Braced(string grammar)
+	{
+		return grammar.Contains("{ ", StringComparison.Ordinal) || grammar.Contains(" recover ", StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// The verdict and where it ended, without what a refusal expected: the twin names what it expected by rules the
+	/// rule past the recognizer reads through others.
+	/// </summary>
+	static string Ended(string answer)
+	{
+		return answer.StartsWith("no@", StringComparison.Ordinal) && answer.IndexOf(' ', StringComparison.Ordinal) is > 0 and var space
+			? answer[..space]
+			: answer;
+	}
+
+	/// <summary>The grammar without the recognizer that always stands: the twin of the rule past it.</summary>
+	static string Twin(string grammar)
+	{
+		return grammar.Replace("@Still & ", "", StringComparison.Ordinal);
+	}
+
 	static IEnumerable<string> Inputs(string alphabet, int longest)
 	{
 		var all  = new List<string> { "" };
@@ -351,6 +435,10 @@ public sealed class ReentryHarnessTests
 		public long Loops;
 		public long Slow;
 		public long Same;
+		public long Resplit;
+		public int Twinned;
+		public readonly ConcurrentQueue<string> Uncompiled = new();
+		public int Valued;
 		public readonly ConcurrentQueue<string> Problems = new();
 	}
 
@@ -365,16 +453,29 @@ public sealed class ReentryHarnessTests
 		var strings  = Inputs(alphabet, longest).ToArray();
 		var streamed = strings.Where(one => one.Length <= longestStreamed).ToArray();
 		var marked   = false;
+		var compiled = false;
 
 		foreach (var direct in new[] { true, false })
 			foreach (var tape in new[] { false, true })
 				foreach (var buffered in new[] { false, true })
 				{
 					var checkedOne = Build(grammar, direct, tape, buffered, unchecked_: false);
-					var oracle     = Build(grammar, direct, tape, buffered, unchecked_: true);
+					// Inside braces the rule reads as its twin, greedily, and 0.3.0 read the base first: the twin is the oracle.
+					var oracle     = Build(Braced(grammar) ? Twin(grammar) : grammar, direct, tape, buffered, unchecked_: true);
 
+					// A grammar read where only the first reading is kept may not compile in every reading — a recover is
+					// not carried by every one: it is compared in those it compiles in, and the rest are told.
 					if (checkedOne is null || oracle is null)
-						return;
+					{
+						if (!Braced(grammar))
+							return;
+
+						tally.Uncompiled.Enqueue($"{(direct ? "direct" : "engine")}{(tape ? "/tape" : "/imm")}{(buffered ? "/view" : "/span")}: {_refusal}\n{grammar}");
+
+						continue;
+					}
+
+					compiled = true;
 
 					// The checked parser is let read far longer than the oracle: going round is the oracle's, and a
 					// search that is long but ends is told from one that does not.
@@ -421,8 +522,10 @@ public sealed class ReentryHarnessTests
 								else
 									System.Threading.Interlocked.Increment(ref tally.Ended);
 							}
-							else if (expected == got)
+							else if (expected == got || Braced(grammar) && Ended(expected) == Ended(got))
 								System.Threading.Interlocked.Increment(ref tally.Equal);
+							else if (grammar.StartsWith("T : @string", StringComparison.Ordinal) && Resplit(expected, got))
+								System.Threading.Interlocked.Increment(ref tally.Resplit);
 							else
 							{
 								System.Threading.Interlocked.Increment(ref tally.Differ);
@@ -431,10 +534,44 @@ public sealed class ReentryHarnessTests
 						}
 				}
 
+		if (!compiled && Braced(grammar))
+			return;
+
 		System.Threading.Interlocked.Increment(ref tally.Grammars);
+
+		if (Braced(grammar))
+			System.Threading.Interlocked.Increment(ref tally.Twinned);
+
+		if (grammar.StartsWith("T : @string", StringComparison.Ordinal))
+			System.Threading.Interlocked.Increment(ref tally.Valued);
 
 		if (marked)
 			System.Threading.Interlocked.Increment(ref tally.Marked);
+	}
+
+	/// <summary>
+	/// Whether two answers of a <see cref="ValuedTop"/> are one verdict at one end with the text split elsewhere: both
+	/// accepted, at the same place, the rule's text and what the loop read making the same text, the rule's text no
+	/// shorter where the rule reads as the left recursion it is, which takes the most steps.
+	/// </summary>
+	static bool Resplit(string oracle, string checkedOne)
+	{
+		if (!oracle.StartsWith("ok@", StringComparison.Ordinal) || !checkedOne.StartsWith("ok@", StringComparison.Ordinal))
+			return false;
+
+		var (end, split) = Cut(oracle);
+		var (now, again) = Cut(checkedOne);
+
+		return end == now && split is { } one && again is { } other && one.Whole == other.Whole && one.Rule.Length <= other.Rule.Length;
+
+		static (string End, (string Rule, string Whole)? Split) Cut(string answer)
+		{
+			var space = answer.IndexOf(' ', StringComparison.Ordinal);
+			var value = answer[(space + 1)..];
+			var bar   = value.LastIndexOf('|');
+
+			return bar < 0 ? (answer[..space], null) : (answer[..space], (value[..bar], value[..bar] + value[(bar + 1)..]));
+		}
 	}
 
 	static Tally Run(IEnumerable<string> grammars, int longest, int longestStreamed, string report)
@@ -472,15 +609,19 @@ public sealed class ReentryHarnessTests
 			worker.Join();
 
 		foreach (var one in thrown)
-			tally.Problems.Enqueue("THREW " + one.InnerException!.GetType().Name + ": " + one.InnerException.Message.Split('\n')[0] + "\n" + one.Message);
+			tally.Problems.Enqueue("THREW " + one.InnerException!.GetType().Name + ": " + string.Join(" | ", one.InnerException.Message.Split('\n').Take(4)) + "\n" + one.Message);
 
 		var problems = tally.Problems.ToArray();
 
 		File.WriteAllText(
 			Path.Combine(Out, report),
 			$"grammars {tally.Grammars}, marked {tally.Marked}; readings generated as without the check {tally.Same}; " +
-			$"answers equal {tally.Equal}, oracle went round {tally.Loops} " +
-			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}\n\n" + string.Join("\n\n", problems));
+			$"answers equal {tally.Equal}, same verdict and end with the steps split elsewhere {tally.Resplit} (of {tally.Valued} grammars with a top that shows it), oracle went round {tally.Loops} " +
+			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}; " +
+			$"{tally.Twinned} grammars read the rule where only its first reading is kept and are held to its twin, not to 0.3.0; " +
+			$"readings such a grammar does not compile in: {tally.Uncompiled.Count}\n\n" +
+			string.Join("\n\n", tally.Uncompiled.Select(static one => "NOT COMPILED " + one)) + (tally.Uncompiled.IsEmpty ? "" : "\n\n") +
+			string.Join("\n\n", problems));
 
 		return tally;
 	}
@@ -645,6 +786,9 @@ public sealed class ReentryHarnessTests
 
 		Assert.Equal(only.Length, tally.Grammars);
 		Assert.True(tally.Differ == 0, string.Join("\n\n", tally.Problems.Take(10)));
+
+		if (only.Any(static one => one.StartsWith(ValuedTop, StringComparison.Ordinal)))
+			Assert.True(tally.Resplit > 0, "no valued fixture was split differently from the oracle: the classifier saw nothing");
 	}
 
 	/// <summary>The grammars a check on the position would answer otherwise: found, told and generated as without the check, in every reading.</summary>
@@ -673,6 +817,7 @@ public sealed class ReentryHarnessTests
 		var tally = Run(Enumerated(), Wide ? 4 : 3, 2, Wide ? "reentry-harness-wide.txt" : "reentry-harness-enumeration.txt");
 
 		Assert.True(tally.Marked > 0);
+		Assert.True(tally.Valued > 0 && tally.Resplit > 0, "no valued top was built and split differently from the oracle: the classifier saw nothing");
 		Assert.True(tally.Differ == 0, string.Join("\n\n", tally.Problems.Take(10)));
 	}
 }
