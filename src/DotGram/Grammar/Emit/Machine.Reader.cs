@@ -3553,8 +3553,33 @@ sealed partial class Machine
 			if (stood is not null)
 				code.Line($"var {stood} = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
+			// A rule that reads one lexeme, refused where it read nothing, is said by its name over
+			// what it recorded there (docs/syntax.md §7.5): `Name` and not `['a'..'z']`. What it
+			// recorded is told from what was recorded here before the call as a choice's set said
+			// over its call is (Refuse_DotGram_Over). Not where a choice says its own set over the
+			// call (_refuseWith), which names the rule already; not for a rule that says its own
+			// refusal, whose words are the whole answer; not inside the trivia, which names nothing; and not
+			// the entry's own call of the rule it publishes, which nothing called: what it refused is said
+			// by what its body wanted.
+			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
+				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
+					? Expected(call, 0, () => new LexemeSite { Items = Said([Machine.Named(called)]) })
+					: null;
+			var lexemeStood = lexeme is null ? null : $"n{result}";
+
+			if (lexemeStood is not null)
+				code.Line($"var {lexemeStood} = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;");
+
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+
+			if (lexeme is not null)
+			{
+				machine._expectedUsed.Add(lexeme);
+				code.Line(
+					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
+					$"{Refusing}_Over(ref failure, p, {lexeme}, {lexeme}, {lexemeStood});");
+			}
 
 			if (around is { } after)
 				code.Line(after.After);
@@ -3799,7 +3824,7 @@ sealed partial class Machine
 							_refuseWith = name;
 							_refuseOver = Expected(alternatives[0], alternatives.Count, () => new OverSite
 							{
-								Items = Said(machine.ReaderDisplays(new Node.Element(false, [.. groups[widest].Set.Ranges], [], []))),
+								Items = Said(machine.ReaderPredicted(groups[widest].Members)),
 							});
 							_refuseUnless = asked;
 							apart.Next();
@@ -7409,7 +7434,7 @@ sealed partial class Machine
 
 			code.Line(Noted(Expected(repeat, 0, () => new TailsSite
 			{
-				Items    = Said(machine.ReaderDisplays(new Node.Element(false, [.. tails.Ranges], [], []))),
+				Items    = Said(machine.ReaderDisplays(machine.OverKinds ? new Node.Element(false, [.. tails.Ranges], [], []) : body)),
 				Noted    = true,
 				Furthest = furthest,
 			}), furthest));

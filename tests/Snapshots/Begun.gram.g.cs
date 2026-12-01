@@ -234,7 +234,9 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Items(int pos, int start, int refs)
 			{
 				var p = pos;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
 				ways.Push(0, ways.Last, -1);
@@ -259,7 +261,7 @@ namespace DotGram.Snapshots
 				var b7 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 29);
+					RefusedSet_DotGram(ref failure, p, 33);
 					return -1;
 				}
 				c = text[p];
@@ -271,14 +273,14 @@ namespace DotGram.Snapshots
 							a7 = p;
 							if ((uint)p >= (uint)text.Length || text[p] != '\b')
 							{
-								RefusedSet_DotGram(ref failure, p, 1);
+								RefusedSet_DotGram(ref failure, p, 2);
 								return -1;
 							}
 							p += 1;
 							b7 = p;
 							if ((uint)p >= (uint)text.Length || text[p] != '\u0003')
 							{
-								RefusedSet_DotGram(ref failure, p, 0);
+								RefusedSet_DotGram(ref failure, p, 1);
 								return -1;
 							}
 							p += 1;
@@ -319,7 +321,9 @@ namespace DotGram.Snapshots
 						}
 					case '\a':
 						{
+							var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 							var q0 = Read_Token_Heredoc(p);
+							if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(9), ExpectedSet_DotGram(9), nq0);
 							if (q0 < 0) return -1;
 							p = q0;
 							r3 = ways.Last;
@@ -352,7 +356,7 @@ namespace DotGram.Snapshots
 							break;
 						}
 					default:
-						RefusedSet_DotGram(ref failure, p, 29);
+						RefusedSet_DotGram(ref failure, p, 33);
 						return -1;
 				}
 				return p;
@@ -369,21 +373,21 @@ namespace DotGram.Snapshots
 				a4 = p;
 				if ((uint)p >= (uint)text.Length || text[p] != '\b')
 				{
-					RefusedSet_DotGram(ref failure, p, 1);
+					RefusedSet_DotGram(ref failure, p, 2);
 					return -1;
 				}
 				p += 1;
 				b4 = p;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
-					RefusedSet_DotGram(ref failure, p, 6);
+					RefusedSet_DotGram(ref failure, p, 7);
 					return -1;
 				}
 				p += 1;
 				a5 = p;
 				if ((uint)p >= (uint)text.Length || text[p] != '\b')
 				{
-					RefusedSet_DotGram(ref failure, p, 1);
+					RefusedSet_DotGram(ref failure, p, 2);
 					return -1;
 				}
 				p += 1;
@@ -402,7 +406,7 @@ namespace DotGram.Snapshots
 				var rb = ways.RefsCount;
 				if ((uint)p >= (uint)text.Length || text[p] != '\a')
 				{
-					RefusedSet_DotGram(ref failure, p, 8);
+					RefusedSet_DotGram(ref failure, p, 9);
 					return -1;
 				}
 				p += 1;
@@ -420,7 +424,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 30);
+					RefusedSet_DotGram(ref failure, p, 34);
 					return -1;
 				}
 				return p;
@@ -1720,6 +1724,8 @@ namespace DotGram.Snapshots
 					var negating = 0;
 					var c       = '\0';
 					string[]? expected = null;
+					var turn0 = 0;
+					var turn1 = 0;
 					var opened0 = -1;
 					var opened1 = -1;
 					var opened2 = -1;
@@ -1738,44 +1744,48 @@ namespace DotGram.Snapshots
 						case 1: goto Accept;
 						case 2:   expected = null; goto Fail;
 						case 3: goto S3;
-						case 21: goto S21;
-						case 22: goto S22;
-						case 24: goto S24;
+						case 23: goto S23;
 						case 25: goto S25;
-						case 34: goto S34;
-						case 36: goto S36;
+						case 27: goto S27;
+						case 28: goto S28;
 						case 37: goto S37;
-						case 38: goto S38;
+						case 39: goto S39;
+						case 40: goto S40;
 						case 41: goto S41;
-						case 43: goto S43;
-						case 45: goto S45;
+						case 44: goto S44;
 						case 46: goto S46;
-						case 47: goto S47;
 						case 48: goto S48;
+						case 49: goto S49;
 						case 50: goto S50;
 						case 51: goto S51;
-						case 71: goto S71;
-						case 73: goto S73;
-						case 74: goto S74;
-						case 75: goto S75;
+						case 53: goto S53;
+						case 55: goto S55;
+						case 76: goto S76;
 						case 78: goto S78;
+						case 79: goto S79;
 						case 80: goto S80;
-						case 82: goto S82;
 						case 83: goto S83;
-						case 84: goto S84;
 						case 85: goto S85;
 						case 87: goto S87;
 						case 88: goto S88;
-						case 106: goto S106;
-						case 107: goto S107;
-						case 108: goto S108;
-						case 111: goto S111;
-						case 121: goto S121;
-						case 122: goto S122;
+						case 89: goto S89;
+						case 90: goto S90;
+						case 92: goto S92;
+						case 93: goto S93;
+						case 113: goto S113;
+						case 114: goto S114;
+						case 115: goto S115;
+						case 119: goto S119;
+						case 130: goto S130;
+						case 131: goto S131;
 						default: expected = null; goto Fail;
 					}
 
 					S3:
+					{
+						turn0 = p;
+					}
+
 					{
 						var atomicIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Atomic, 0, p, call, atomic, repeat, lookahead, 0));
@@ -1786,17 +1796,17 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '<')) goto S51;
+							if (!(c == '<')) goto S55;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 51, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 55, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "<<", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(19);
-							goto Fail;
+							expected = ExpectedSet_DotGram(22);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("<<")))
 						{
@@ -1805,8 +1815,8 @@ namespace DotGram.Snapshots
 								if (text[p] == '<')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(19);
-							goto Fail;
+							expected = ExpectedSet_DotGram(22);
+							goto S24;
 						}
 						p += 2;
 					}
@@ -1817,38 +1827,42 @@ namespace DotGram.Snapshots
 					}
 
 					{
-						if ((uint)p >= (uint)text.Length)
-						{
-							expected = ExpectedSet_DotGram(17);
-							goto Fail;
-						}
-						c = text[p];
-						if (!(((c >= 'a' && c <= 'z'))))
-						{
-							expected = ExpectedSet_DotGram(17);
-							goto Fail;
-						}
-						p++;
+						turn1 = p;
 					}
 
-					S8:
 					{
 						if ((uint)p >= (uint)text.Length)
 						{
-							expected = ExpectedSet_DotGram(17);
-							goto S9;
+							expected = ExpectedSet_DotGram(20);
+							goto S54;
 						}
 						c = text[p];
 						if (!(((c >= 'a' && c <= 'z'))))
 						{
-							expected = ExpectedSet_DotGram(17);
-							goto S9;
+							expected = ExpectedSet_DotGram(20);
+							goto S54;
 						}
 						p++;
-						goto S8;
 					}
 
-					S9:
+					S10:
+					{
+						if ((uint)p >= (uint)text.Length)
+						{
+							expected = ExpectedSet_DotGram(20);
+							goto S11;
+						}
+						c = text[p];
+						if (!(((c >= 'a' && c <= 'z'))))
+						{
+							expected = ExpectedSet_DotGram(20);
+							goto S11;
+						}
+						p++;
+						goto S10;
+					}
+
+					S11:
 					{
 						var openedAt = opened2;
 
@@ -1889,17 +1903,17 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S48;
+							if (!(c == '\r')) goto S51;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 48, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 51, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -1908,13 +1922,13 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
 					}
 
-					S12:
+					S14:
 					{
 						opened0 = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.CaptureOpen, 0, p, call, atomic, repeat, lookahead, 0));
@@ -1924,12 +1938,12 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if ((c >= '\0' && c <= '\uFFFF')) goto S26;
+							if ((c >= '\0' && c <= '\uFFFF')) goto S29;
 						}
-						if (lookahead < 0 && !failure.Quiet) goto S26;
+						if (lookahead < 0 && !failure.Quiet) goto S29;
 					}
 
-					S14:
+					S16:
 					{
 						var openedAt = opened0;
 
@@ -1965,7 +1979,7 @@ namespace DotGram.Snapshots
 						entries.Add(new ParserEntry(ParserEntry.Capture, 0, entries[openedAt].Position, call, atomic, repeat, lookahead, p));
 					}
 
-					S15:
+					S17:
 					{
 						var boundAt = bound2;
 
@@ -1986,15 +2000,15 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(13);
-							goto Fail;
+							expected = ExpectedSet_DotGram(15);
+							goto S24;
 						}
 						p += bound.Value - bound.Position;
 					}
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 21, p, call, atomic, repeat, lookahead, 1));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 23, p, call, atomic, repeat, lookahead, 1));
 						lookahead = lookaheadIndex;
 					}
 
@@ -2002,26 +2016,26 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n' || c == '\r')) goto S25;
+							if (!(c == '\n' || c == '\r')) goto S28;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 25, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 28, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S22;
+							if (!(c == '\r')) goto S25;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 22, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 25, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2030,13 +2044,13 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
 					}
 
-					S20:
+					S22:
 					{
 						global::System.Diagnostics.Debug.Assert(lookahead >= 0 && lookahead < entries.Count);
 						var looked = entries[lookahead];
@@ -2049,7 +2063,7 @@ namespace DotGram.Snapshots
 						lookahead = looked.LookaheadIndex;
 					}
 
-					S21:
+					S23:
 					{
 						global::System.Diagnostics.Debug.Assert(atomic >= 0 && atomic < entries.Count);
 						var boundary = entries[atomic];
@@ -2089,67 +2103,73 @@ namespace DotGram.Snapshots
 						goto Return;
 					}
 
-					S22:
+					S24:
+					{
+						if (p == turn0) expected = ExpectedSet_DotGram(10);
+						goto Fail;
+					}
+
+					S25:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n')) goto S24;
-							goto S23;
+							if (!(c == '\n')) goto S27;
+							goto S26;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 24, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 27, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S23:
+					S26:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\n')
 						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
 						}
 						p += 1;
-						goto S20;
+						goto S22;
 					}
 
-					S24:
+					S27:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\r')
 						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
 						}
 						p += 1;
-						goto S20;
+						goto S22;
 					}
 
-					S25:
+					S28:
 					{
 						var scanned = ScanValue_DotGram_eof(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
-							expected = ExpectedSet_DotGram(9);
-							goto Fail;
+							expected = ExpectedSet_DotGram(11);
+							goto S24;
 						}
 						p = scanned;
-						goto S20;
+						goto S22;
 					}
 
-					S26:
+					S29:
 					{
 						var repeatIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Repeat, 0, p, call, atomic, repeat, lookahead, 0));
 						repeat = repeatIndex;
 					}
 
-					S27:
+					S30:
 					{
-						entries.Add(new ParserEntry(ParserEntry.Choice, 47, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 50, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 38, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 41, p, call, atomic, repeat, lookahead, 0));
 						lookahead = lookaheadIndex;
 						negating++;
 					}
@@ -2174,8 +2194,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(13);
-							goto Fail;
+							expected = ExpectedSet_DotGram(15);
+							goto S24;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -2184,26 +2204,26 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n' || c == '\r')) goto S37;
+							if (!(c == '\n' || c == '\r')) goto S40;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 37, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 40, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S34;
+							if (!(c == '\r')) goto S37;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 34, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 37, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2212,13 +2232,13 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
 					}
 
-					S33:
+					S36:
 					{
 						global::System.Diagnostics.Debug.Assert(lookahead >= 0 && lookahead < entries.Count);
 						var looked = entries[lookahead];
@@ -2234,82 +2254,82 @@ namespace DotGram.Snapshots
 						goto Fail;
 					}
 
-					S34:
+					S37:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n')) goto S36;
-							goto S35;
+							if (!(c == '\n')) goto S39;
+							goto S38;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 36, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 39, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S35:
+					S38:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\n')
 						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
 						}
 						p += 1;
-						goto S33;
+						goto S36;
 					}
 
-					S36:
+					S39:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\r')
 						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
 						}
 						p += 1;
-						goto S33;
+						goto S36;
 					}
 
-					S37:
+					S40:
 					{
 						var scanned = ScanValue_DotGram_eof(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
-							expected = ExpectedSet_DotGram(9);
-							goto Fail;
+							expected = ExpectedSet_DotGram(11);
+							goto S24;
 						}
 						p = scanned;
-						goto S33;
+						goto S36;
 					}
 
-					S38:
+					S41:
 					{
 						if ((uint)p >= (uint)text.Length)
 						{
-							expected = ExpectedSet_DotGram(16);
-							goto Fail;
+							expected = ExpectedSet_DotGram(18);
+							goto S24;
 						}
 						c = text[p];
-						if ((c >= '\0' && c <= '\t') || (c >= '\v' && c <= '\f') || (c >= '\u000E' && c <= '\uFFFF')) goto S44;
-						if (c == '\n' || c == '\r') goto S39;
-						expected = ExpectedSet_DotGram(16);
-						goto Fail;
+						if ((c >= '\0' && c <= '\t') || (c >= '\v' && c <= '\f') || (c >= '\u000E' && c <= '\uFFFF')) goto S47;
+						if (c == '\n' || c == '\r') goto S42;
+						expected = ExpectedSet_DotGram(18);
+						goto S24;
 					}
 
-					S39:
+					S42:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S41;
+							if (!(c == '\r')) goto S44;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 41, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 44, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2318,47 +2338,47 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
-						goto S27;
+						goto S30;
 					}
 
-					S41:
+					S44:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n')) goto S43;
-							goto S42;
+							if (!(c == '\n')) goto S46;
+							goto S45;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 43, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 46, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S42:
+					S45:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\n')
 						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
 						}
 						p += 1;
-						goto S27;
+						goto S30;
 					}
 
-					S43:
+					S46:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\r')
 						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
 						}
 						p += 1;
-						goto S27;
+						goto S30;
 					}
 
-					S44:
+					S47:
 					{
 						var runStart = p;
 						var stopFound = global::System.MemoryExtensions.IndexOfAny(text.Slice(p), '\n', '\r');
@@ -2366,38 +2386,38 @@ namespace DotGram.Snapshots
 						p = stop < 0 ? text.Length : stop;
 						if (p < runStart + 1)
 						{
-							expected = ExpectedSet_DotGram(15);
+							expected = ExpectedSet_DotGram(17);
 							goto Fail;
 						}
 						if (p > runStart + 1)
-							entries.Add(new ParserEntry(ParserEntry.Run, 45, runStart + 1, call, atomic, repeat, lookahead, p));
+							entries.Add(new ParserEntry(ParserEntry.Run, 48, runStart + 1, call, atomic, repeat, lookahead, p));
 					}
 
-					S45:
+					S48:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n' || c == '\r')) goto S46;
+							if (!(c == '\n' || c == '\r')) goto S49;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 46, p, call, atomic, repeat, lookahead, 0));
-						goto S39;
+						entries.Add(new ParserEntry(ParserEntry.Choice, 49, p, call, atomic, repeat, lookahead, 0));
+						goto S42;
 					}
 
-					S46:
+					S49:
 					{
 						var scanned = ScanValue_DotGram_eof(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
-							expected = ExpectedSet_DotGram(9);
-							goto Fail;
+							expected = ExpectedSet_DotGram(11);
+							goto S24;
 						}
 						p = scanned;
-						goto S27;
+						goto S30;
 					}
 
-					S47:
+					S50:
 					{
 						global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 						var finished = entries[repeat];
@@ -2406,49 +2426,55 @@ namespace DotGram.Snapshots
 						if (entries.Count == repeat + 1) entries.RemoveAt(repeat);
 						repeat = previousRepeat;
 						lookahead = finished.LookaheadIndex;
-						goto S14;
-					}
-
-					S48:
-					{
-						if ((uint)p < (uint)text.Length)
-						{
-							c = text[p];
-							if (!(c == '\n')) goto S50;
-							goto S49;
-						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 50, p, call, atomic, repeat, lookahead, 0));
-					}
-
-					S49:
-					{
-						if ((uint)p >= (uint)text.Length || text[p] != '\n')
-						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
-						}
-						p += 1;
-						goto S12;
-					}
-
-					S50:
-					{
-						if ((uint)p >= (uint)text.Length || text[p] != '\r')
-						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
-						}
-						p += 1;
-						goto S12;
+						goto S16;
 					}
 
 					S51:
 					{
+						if ((uint)p < (uint)text.Length)
+						{
+							c = text[p];
+							if (!(c == '\n')) goto S53;
+							goto S52;
+						}
+						entries.Add(new ParserEntry(ParserEntry.Choice, 53, p, call, atomic, repeat, lookahead, 0));
+					}
+
+					S52:
+					{
+						if ((uint)p >= (uint)text.Length || text[p] != '\n')
+						{
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
+						}
+						p += 1;
+						goto S14;
+					}
+
+					S53:
+					{
+						if ((uint)p >= (uint)text.Length || text[p] != '\r')
+						{
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
+						}
+						p += 1;
+						goto S14;
+					}
+
+					S54:
+					{
+						if (p == turn1) expected = ExpectedSet_DotGram(19);
+						goto S24;
+					}
+
+					S55:
+					{
 						if (text.Length - p < 3)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "<<-", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(18);
-							goto Fail;
+							expected = ExpectedSet_DotGram(21);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 3), global::System.MemoryExtensions.AsSpan("<<-")))
 						{
@@ -2462,8 +2488,8 @@ namespace DotGram.Snapshots
 										p += 2;
 								}
 							}
-							expected = ExpectedSet_DotGram(18);
-							goto Fail;
+							expected = ExpectedSet_DotGram(21);
+							goto S24;
 						}
 						p += 3;
 					}
@@ -2474,38 +2500,42 @@ namespace DotGram.Snapshots
 					}
 
 					{
-						if ((uint)p >= (uint)text.Length)
-						{
-							expected = ExpectedSet_DotGram(17);
-							goto Fail;
-						}
-						c = text[p];
-						if (!(((c >= 'a' && c <= 'z'))))
-						{
-							expected = ExpectedSet_DotGram(17);
-							goto Fail;
-						}
-						p++;
+						turn1 = p;
 					}
 
-					S54:
 					{
 						if ((uint)p >= (uint)text.Length)
 						{
-							expected = ExpectedSet_DotGram(17);
-							goto S55;
+							expected = ExpectedSet_DotGram(20);
+							goto S54;
 						}
 						c = text[p];
 						if (!(((c >= 'a' && c <= 'z'))))
 						{
-							expected = ExpectedSet_DotGram(17);
-							goto S55;
+							expected = ExpectedSet_DotGram(20);
+							goto S54;
 						}
 						p++;
-						goto S54;
 					}
 
-					S55:
+					S59:
+					{
+						if ((uint)p >= (uint)text.Length)
+						{
+							expected = ExpectedSet_DotGram(20);
+							goto S60;
+						}
+						c = text[p];
+						if (!(((c >= 'a' && c <= 'z'))))
+						{
+							expected = ExpectedSet_DotGram(20);
+							goto S60;
+						}
+						p++;
+						goto S59;
+					}
+
+					S60:
 					{
 						var openedAt = opened2;
 
@@ -2546,17 +2576,17 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S85;
+							if (!(c == '\r')) goto S90;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 85, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 90, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2565,13 +2595,13 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
 					}
 
-					S58:
+					S63:
 					{
 						opened1 = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.CaptureOpen, 1, p, call, atomic, repeat, lookahead, 0));
@@ -2581,12 +2611,12 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if ((c >= '\0' && c <= '\uFFFF')) goto S62;
+							if ((c >= '\0' && c <= '\uFFFF')) goto S67;
 						}
-						if (lookahead < 0 && !failure.Quiet) goto S62;
+						if (lookahead < 0 && !failure.Quiet) goto S67;
 					}
 
-					S60:
+					S65:
 					{
 						var openedAt = opened1;
 
@@ -2622,48 +2652,48 @@ namespace DotGram.Snapshots
 						entries.Add(new ParserEntry(ParserEntry.Capture, 1, entries[openedAt].Position, call, atomic, repeat, lookahead, p));
 					}
 
-					S61:
+					S66:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\t')
 						{
-							expected = ExpectedSet_DotGram(14);
-							goto S15;
+							expected = ExpectedSet_DotGram(16);
+							goto S17;
 						}
 						p += 1;
-						goto S61;
+						goto S66;
 					}
 
-					S62:
+					S67:
 					{
 						var repeatIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Repeat, 0, p, call, atomic, repeat, lookahead, 0));
 						repeat = repeatIndex;
 					}
 
-					S63:
+					S68:
 					{
-						entries.Add(new ParserEntry(ParserEntry.Choice, 84, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 89, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 75, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 80, p, call, atomic, repeat, lookahead, 0));
 						lookahead = lookaheadIndex;
 						negating++;
 					}
 
-					S65:
+					S70:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\t')
 						{
-							expected = ExpectedSet_DotGram(14);
-							goto S66;
+							expected = ExpectedSet_DotGram(16);
+							goto S71;
 						}
 						p += 1;
-						goto S65;
+						goto S70;
 					}
 
-					S66:
+					S71:
 					{
 						var boundAt = bound2;
 
@@ -2684,8 +2714,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(13);
-							goto Fail;
+							expected = ExpectedSet_DotGram(15);
+							goto S24;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -2694,26 +2724,26 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n' || c == '\r')) goto S74;
+							if (!(c == '\n' || c == '\r')) goto S79;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 74, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 79, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S71;
+							if (!(c == '\r')) goto S76;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 71, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 76, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2722,13 +2752,13 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
 					}
 
-					S70:
+					S75:
 					{
 						global::System.Diagnostics.Debug.Assert(lookahead >= 0 && lookahead < entries.Count);
 						var looked = entries[lookahead];
@@ -2744,82 +2774,82 @@ namespace DotGram.Snapshots
 						goto Fail;
 					}
 
-					S71:
-					{
-						if ((uint)p < (uint)text.Length)
-						{
-							c = text[p];
-							if (!(c == '\n')) goto S73;
-							goto S72;
-						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 73, p, call, atomic, repeat, lookahead, 0));
-					}
-
-					S72:
-					{
-						if ((uint)p >= (uint)text.Length || text[p] != '\n')
-						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
-						}
-						p += 1;
-						goto S70;
-					}
-
-					S73:
-					{
-						if ((uint)p >= (uint)text.Length || text[p] != '\r')
-						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
-						}
-						p += 1;
-						goto S70;
-					}
-
-					S74:
-					{
-						var scanned = ScanValue_DotGram_eof(text, p);
-						if (scanned < 0)
-						{
-							p = -1 - scanned;
-							expected = ExpectedSet_DotGram(9);
-							goto Fail;
-						}
-						p = scanned;
-						goto S70;
-					}
-
-					S75:
-					{
-						if ((uint)p >= (uint)text.Length)
-						{
-							expected = ExpectedSet_DotGram(16);
-							goto Fail;
-						}
-						c = text[p];
-						if ((c >= '\0' && c <= '\t') || (c >= '\v' && c <= '\f') || (c >= '\u000E' && c <= '\uFFFF')) goto S81;
-						if (c == '\n' || c == '\r') goto S76;
-						expected = ExpectedSet_DotGram(16);
-						goto Fail;
-					}
-
 					S76:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\r')) goto S78;
+							if (!(c == '\n')) goto S78;
+							goto S77;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 78, p, call, atomic, repeat, lookahead, 0));
+					}
+
+					S77:
+					{
+						if ((uint)p >= (uint)text.Length || text[p] != '\n')
+						{
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
+						}
+						p += 1;
+						goto S75;
+					}
+
+					S78:
+					{
+						if ((uint)p >= (uint)text.Length || text[p] != '\r')
+						{
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
+						}
+						p += 1;
+						goto S75;
+					}
+
+					S79:
+					{
+						var scanned = ScanValue_DotGram_eof(text, p);
+						if (scanned < 0)
+						{
+							p = -1 - scanned;
+							expected = ExpectedSet_DotGram(11);
+							goto S24;
+						}
+						p = scanned;
+						goto S75;
+					}
+
+					S80:
+					{
+						if ((uint)p >= (uint)text.Length)
+						{
+							expected = ExpectedSet_DotGram(18);
+							goto S24;
+						}
+						c = text[p];
+						if ((c >= '\0' && c <= '\t') || (c >= '\v' && c <= '\f') || (c >= '\u000E' && c <= '\uFFFF')) goto S86;
+						if (c == '\n' || c == '\r') goto S81;
+						expected = ExpectedSet_DotGram(18);
+						goto S24;
+					}
+
+					S81:
+					{
+						if ((uint)p < (uint)text.Length)
+						{
+							c = text[p];
+							if (!(c == '\r')) goto S83;
+						}
+						entries.Add(new ParserEntry(ParserEntry.Choice, 83, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						if (text.Length - p < 2)
 						{
 							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						if (!global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("\r\n")))
 						{
@@ -2828,47 +2858,47 @@ namespace DotGram.Snapshots
 								if (text[p] == '\r')
 									p += 1;
 							}
-							expected = ExpectedSet_DotGram(12);
-							goto Fail;
+							expected = ExpectedSet_DotGram(14);
+							goto S24;
 						}
 						p += 2;
-						goto S63;
+						goto S68;
 					}
 
-					S78:
+					S83:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n')) goto S80;
-							goto S79;
+							if (!(c == '\n')) goto S85;
+							goto S84;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 80, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 85, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S79:
+					S84:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\n')
 						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
 						}
 						p += 1;
-						goto S63;
+						goto S68;
 					}
 
-					S80:
+					S85:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\r')
 						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
 						}
 						p += 1;
-						goto S63;
+						goto S68;
 					}
 
-					S81:
+					S86:
 					{
 						var runStart = p;
 						var stopFound = global::System.MemoryExtensions.IndexOfAny(text.Slice(p), '\n', '\r');
@@ -2876,38 +2906,38 @@ namespace DotGram.Snapshots
 						p = stop < 0 ? text.Length : stop;
 						if (p < runStart + 1)
 						{
-							expected = ExpectedSet_DotGram(15);
+							expected = ExpectedSet_DotGram(17);
 							goto Fail;
 						}
 						if (p > runStart + 1)
-							entries.Add(new ParserEntry(ParserEntry.Run, 82, runStart + 1, call, atomic, repeat, lookahead, p));
+							entries.Add(new ParserEntry(ParserEntry.Run, 87, runStart + 1, call, atomic, repeat, lookahead, p));
 					}
 
-					S82:
+					S87:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n' || c == '\r')) goto S83;
+							if (!(c == '\n' || c == '\r')) goto S88;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 83, p, call, atomic, repeat, lookahead, 0));
-						goto S76;
+						entries.Add(new ParserEntry(ParserEntry.Choice, 88, p, call, atomic, repeat, lookahead, 0));
+						goto S81;
 					}
 
-					S83:
+					S88:
 					{
 						var scanned = ScanValue_DotGram_eof(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
-							expected = ExpectedSet_DotGram(9);
-							goto Fail;
+							expected = ExpectedSet_DotGram(11);
+							goto S24;
 						}
 						p = scanned;
-						goto S63;
+						goto S68;
 					}
 
-					S84:
+					S89:
 					{
 						global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 						var finished = entries[repeat];
@@ -2916,43 +2946,47 @@ namespace DotGram.Snapshots
 						if (entries.Count == repeat + 1) entries.RemoveAt(repeat);
 						repeat = previousRepeat;
 						lookahead = finished.LookaheadIndex;
-						goto S60;
+						goto S65;
 					}
 
-					S85:
+					S90:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if (!(c == '\n')) goto S87;
-							goto S86;
+							if (!(c == '\n')) goto S92;
+							goto S91;
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 87, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 92, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S86:
+					S91:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\n')
 						{
-							expected = ExpectedSet_DotGram(11);
-							goto Fail;
+							expected = ExpectedSet_DotGram(13);
+							goto S24;
 						}
 						p += 1;
-						goto S58;
+						goto S63;
 					}
 
-					S87:
+					S92:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '\r')
 						{
-							expected = ExpectedSet_DotGram(10);
-							goto Fail;
+							expected = ExpectedSet_DotGram(12);
+							goto S24;
 						}
 						p += 1;
-						goto S58;
+						goto S63;
 					}
 
-					S88:
+					S93:
+					{
+						turn0 = p;
+					}
+
 					{
 						var atomicIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Atomic, 0, p, call, atomic, repeat, lookahead, 0));
@@ -2962,8 +2996,8 @@ namespace DotGram.Snapshots
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '[')
 						{
-							expected = ExpectedSet_DotGram(24);
-							goto Fail;
+							expected = ExpectedSet_DotGram(27);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -2973,18 +3007,18 @@ namespace DotGram.Snapshots
 						entries.Add(new ParserEntry(ParserEntry.CaptureOpen, 3, p, call, atomic, repeat, lookahead, 0));
 					}
 
-					S91:
+					S97:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '=')
 						{
-							expected = ExpectedSet_DotGram(25);
-							goto S92;
+							expected = ExpectedSet_DotGram(28);
+							goto S98;
 						}
 						p += 1;
-						goto S91;
+						goto S97;
 					}
 
-					S92:
+					S98:
 					{
 						var openedAt = opened3;
 
@@ -3024,8 +3058,8 @@ namespace DotGram.Snapshots
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != '[')
 						{
-							expected = ExpectedSet_DotGram(24);
-							goto Fail;
+							expected = ExpectedSet_DotGram(27);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -3034,17 +3068,17 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if ((c >= '\0' && c <= '\uFFFF')) goto S99;
+							if ((c >= '\0' && c <= '\uFFFF')) goto S106;
 						}
-						if (lookahead < 0 && !failure.Quiet) goto S99;
+						if (lookahead < 0 && !failure.Quiet) goto S106;
 					}
 
-					S95:
+					S101:
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != ']')
 						{
-							expected = ExpectedSet_DotGram(21);
-							goto Fail;
+							expected = ExpectedSet_DotGram(25);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -3069,8 +3103,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(22);
-							goto Fail;
+							expected = ExpectedSet_DotGram(26);
+							goto S105;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -3078,8 +3112,8 @@ namespace DotGram.Snapshots
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != ']')
 						{
-							expected = ExpectedSet_DotGram(21);
-							goto Fail;
+							expected = ExpectedSet_DotGram(25);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -3123,14 +3157,20 @@ namespace DotGram.Snapshots
 						goto Return;
 					}
 
-					S99:
+					S105:
+					{
+						if (p == turn0) expected = ExpectedSet_DotGram(24);
+						goto Fail;
+					}
+
+					S106:
 					{
 						var repeatIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Repeat, 0, p, call, atomic, repeat, lookahead, 0));
 						repeat = repeatIndex;
 					}
 
-					S100:
+					S107:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
@@ -3141,15 +3181,15 @@ namespace DotGram.Snapshots
 								var until = untilFound < 0 ? -1 : p + untilFound;
 								var untilFrom = p;
 								p = until < 0 ? text.Length : until;
-								entries.Add(new ParserEntry(ParserEntry.Run, 107, untilFrom, call, atomic, repeat, lookahead, p));
+								entries.Add(new ParserEntry(ParserEntry.Run, 114, untilFrom, call, atomic, repeat, lookahead, p));
 							}
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 107, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 114, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 106, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 113, p, call, atomic, repeat, lookahead, 0));
 						lookahead = lookaheadIndex;
 						negating++;
 					}
@@ -3157,8 +3197,8 @@ namespace DotGram.Snapshots
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != ']')
 						{
-							expected = ExpectedSet_DotGram(21);
-							goto Fail;
+							expected = ExpectedSet_DotGram(25);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -3183,8 +3223,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(22);
-							goto Fail;
+							expected = ExpectedSet_DotGram(26);
+							goto S105;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -3192,8 +3232,8 @@ namespace DotGram.Snapshots
 					{
 						if ((uint)p >= (uint)text.Length || text[p] != ']')
 						{
-							expected = ExpectedSet_DotGram(21);
-							goto Fail;
+							expected = ExpectedSet_DotGram(25);
+							goto S105;
 						}
 						p += 1;
 					}
@@ -3213,20 +3253,20 @@ namespace DotGram.Snapshots
 						goto Fail;
 					}
 
-					S106:
+					S113:
 					{
 						var scanned = ScanValue_DotGram_any(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
 							expected = ExpectedSet_DotGram(23);
-							goto Fail;
+							goto S105;
 						}
 						p = scanned;
-						goto S100;
+						goto S107;
 					}
 
-					S107:
+					S114:
 					{
 						global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 						var finished = entries[repeat];
@@ -3235,10 +3275,14 @@ namespace DotGram.Snapshots
 						if (entries.Count == repeat + 1) entries.RemoveAt(repeat);
 						repeat = previousRepeat;
 						lookahead = finished.LookaheadIndex;
-						goto S95;
+						goto S101;
 					}
 
-					S108:
+					S115:
+					{
+						turn0 = p;
+					}
+
 					{
 						var atomicIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Atomic, 0, p, call, atomic, repeat, lookahead, 0));
@@ -3261,14 +3305,14 @@ namespace DotGram.Snapshots
 						}
 						if (p < runStart + 3)
 						{
-							expected = ExpectedSet_DotGram(28);
+							expected = ExpectedSet_DotGram(32);
 							goto Fail;
 						}
 						if (p > runStart + 3)
-							entries.Add(new ParserEntry(ParserEntry.Run, 111, runStart + 3, call, atomic, repeat, lookahead, p));
+							entries.Add(new ParserEntry(ParserEntry.Run, 119, runStart + 3, call, atomic, repeat, lookahead, p));
 					}
 
-					S111:
+					S119:
 					{
 						var openedAt = opened4;
 
@@ -3309,12 +3353,12 @@ namespace DotGram.Snapshots
 						if ((uint)p < (uint)text.Length)
 						{
 							c = text[p];
-							if ((c >= '\0' && c <= '\uFFFF')) goto S116;
+							if ((c >= '\0' && c <= '\uFFFF')) goto S125;
 						}
-						if (lookahead < 0 && !failure.Quiet) goto S116;
+						if (lookahead < 0 && !failure.Quiet) goto S125;
 					}
 
-					S113:
+					S121:
 					{
 						var boundAt = bound4;
 
@@ -3335,8 +3379,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(27);
-							goto Fail;
+							expected = ExpectedSet_DotGram(31);
+							goto S124;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -3347,8 +3391,8 @@ namespace DotGram.Snapshots
 							c = text[p];
 							if (c == '"')
 							{
-								expected = ExpectedSet_DotGram(26);
-								goto Fail;
+								expected = ExpectedSet_DotGram(30);
+								goto S124;
 							}
 						}
 					}
@@ -3392,14 +3436,20 @@ namespace DotGram.Snapshots
 						goto Return;
 					}
 
-					S116:
+					S124:
+					{
+						if (p == turn0) expected = ExpectedSet_DotGram(29);
+						goto Fail;
+					}
+
+					S125:
 					{
 						var repeatIndex = entries.Count;
 						entries.Add(new ParserEntry(ParserEntry.Repeat, 0, p, call, atomic, repeat, lookahead, 0));
 						repeat = repeatIndex;
 					}
 
-					S117:
+					S126:
 					{
 						if ((uint)p < (uint)text.Length)
 						{
@@ -3410,15 +3460,15 @@ namespace DotGram.Snapshots
 								var until = untilFound < 0 ? -1 : p + untilFound;
 								var untilFrom = p;
 								p = until < 0 ? text.Length : until;
-								entries.Add(new ParserEntry(ParserEntry.Run, 122, untilFrom, call, atomic, repeat, lookahead, p));
+								entries.Add(new ParserEntry(ParserEntry.Run, 131, untilFrom, call, atomic, repeat, lookahead, p));
 							}
 						}
-						entries.Add(new ParserEntry(ParserEntry.Choice, 122, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Choice, 131, p, call, atomic, repeat, lookahead, 0));
 					}
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 121, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 130, p, call, atomic, repeat, lookahead, 0));
 						lookahead = lookaheadIndex;
 						negating++;
 					}
@@ -3443,8 +3493,8 @@ namespace DotGram.Snapshots
 						var bound = entries[boundAt];
 						if (!SameValue_DotGram(text, p, bound.Position, bound.Value))
 						{
-							expected = ExpectedSet_DotGram(27);
-							goto Fail;
+							expected = ExpectedSet_DotGram(31);
+							goto S124;
 						}
 						p += bound.Value - bound.Position;
 					}
@@ -3464,20 +3514,20 @@ namespace DotGram.Snapshots
 						goto Fail;
 					}
 
-					S121:
+					S130:
 					{
 						var scanned = ScanValue_DotGram_any(text, p);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
 							expected = ExpectedSet_DotGram(23);
-							goto Fail;
+							goto S124;
 						}
 						p = scanned;
-						goto S117;
+						goto S126;
 					}
 
-					S122:
+					S131:
 					{
 						global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 						var finished = entries[repeat];
@@ -3486,7 +3536,7 @@ namespace DotGram.Snapshots
 						if (entries.Count == repeat + 1) entries.RemoveAt(repeat);
 						repeat = previousRepeat;
 						lookahead = finished.LookaheadIndex;
-						goto S113;
+						goto S121;
 					}
 
 					Return:
@@ -3509,7 +3559,7 @@ namespace DotGram.Snapshots
 					goto Dispatch;
 
 					Accept:
-					if (whole && p != text.Length) { expected = ExpectedSet_DotGram(9); goto Fail; }
+					if (whole && p != text.Length) { expected = ExpectedSet_DotGram(11); goto Fail; }
 					if (materialize)
 					{
 						if (rootRule >= 0)
@@ -3697,13 +3747,13 @@ namespace DotGram.Snapshots
 
 			static int Measure_DotGram_Token_Raw(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
-				var end = RecognizeValue_DotGram(text, pos, 108, -1, false, false, ref failure, out _);
+				var end = RecognizeValue_DotGram(text, pos, 115, -1, false, false, ref failure, out _);
 				return end;
 			}
 
 			static int Measure_DotGram_Token_Long(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
-				var end = RecognizeValue_DotGram(text, pos, 88, -1, false, false, ref failure, out _);
+				var end = RecognizeValue_DotGram(text, pos, 93, -1, false, false, ref failure, out _);
 				return end;
 			}
 
@@ -4961,10 +5011,11 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOWY\u005B\u005D\u005FaAaCaEaGaIaKaMaOaQaSaUaWaYa\u005Ba\u005Da\u005FbBbIbKbNBABBBCBDBEBFBGHHIJKLMNBOBPBQBRBSBTBUBVBWBXBYBGBZBAB\u005BB\u005CBCB\u005DB\u005EB\u005FBa@GDEFOBCBPBaABaB";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[33], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQY\u005B\u005D\u005FaAaCaEaGaIaKaPaRaTaVaXaZa\u005Ca\u005Eb@bBbDbFbHbJbLbSbUbXBABBBCBDBEBFBGBHHIJKLMNOBPBPBQBRBSBTBUBVBWEWTSRBCBXBYBHBZBGBBB\u005BBDB\u005CBEB\u005DB\u005EB\u005FGEFGPCDBQBa@CaAa@";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[37], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
+					"Item",
 					"']'",
 					"Name",
 					"'['",
@@ -4987,18 +5038,16 @@ namespace DotGram.Snapshots
 					"$tag",
 					"'\\t'",
 					"[^ '\\n' | '\\r']",
-					"['\\u0000'..'\\t' | '\\u000B'..'\\u000C' | '\\u000E'..'\uFFFF' | '\\n' | '\\r']",
 					"['a'..'z']",
 					"\"<<-\"",
-					"[^ ]",
-					"$eq",
 					"any",
+					"$eq",
 					"'='",
 					"?!'\"'",
 					"$q",
 					"'\"'",
 					"\"--\"",
-					"['\\n' | ' ' | '-']",
+					"['\\n' | ' ']",
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;
 			var at = 0;
@@ -5006,7 +5055,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[33];
+				starts = new int[37];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

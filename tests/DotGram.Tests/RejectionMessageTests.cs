@@ -181,7 +181,7 @@ public sealed class RejectionMessageTests
 			var match = EmittedCode.Match(host, "Grammar", "TryParseStart", input);
 
 			Assert.False(match.IsSuccess, rendering + ": " + input);
-			Assert.Equal("Expected ['(' | '-' | '0'..'9'].", match.Error);
+			Assert.Equal("Expected '(', '-' or Number.", match.Error);
 		}
 	}
 
@@ -216,7 +216,7 @@ public sealed class RejectionMessageTests
 		var told = Recovered(host, "a;b ENX q ENDa;");
 
 		Assert.True(told.Length == 3, rendering + ": " + string.Join(" / ", told));
-		Told(told[1], "1:3 1:3@2", "'a'", rendering);
+		Told(told[1], "1:3 1:3@2", "Item", rendering);
 	}
 
 	/// <summary>
@@ -237,7 +237,7 @@ public sealed class RejectionMessageTests
 
 		Assert.True(told.Length == 3, rendering + ": " + string.Join(" / ", told));
 		Told(told[0], "1:1 2:1@2", "'b'", rendering);
-		Told(told[1], "2:1 2:1@2", "'a'", rendering);
+		Told(told[1], "2:1 2:1@2", "Pair", rendering);
 		Assert.DoesNotContain("'b'", told[1], StringComparison.Ordinal);
 		Assert.Equal("a", told[2]);
 	}
@@ -256,8 +256,8 @@ public sealed class RejectionMessageTests
 		var told = Recovered(host, Mixed);
 
 		Assert.True(told.Length == 6, rendering + ": " + string.Join(" / ", told));
-		Told(told[2], "3:1 3:1@5", "'a'", rendering);
-		Told(told[4], "5:1 5:1@10", "'a'", rendering);
+		Told(told[2], "3:1 3:1@5", "Row", rendering);
+		Told(told[4], "5:1 5:1@10", "Row", rendering);
 	}
 
 	/// <summary>The same from a <c>TextReader</c>, through windows that cut a <c>\r\n</c> in two.</summary>
@@ -272,8 +272,8 @@ public sealed class RejectionMessageTests
 		var told = Read(host, "ReadStart", new StringReader(Mixed), window);
 
 		Assert.True(told.Length == 6, string.Join(" / ", told));
-		Told(told[2], "3:1 3:1@5", "'a'", "window " + window);
-		Told(told[4], "5:1 5:1@10", "'a'", "window " + window);
+		Told(told[2], "3:1 3:1@5", "Row", "window " + window);
+		Told(told[4], "5:1 5:1@10", "Row", "window " + window);
 	}
 
 	/// <summary>
@@ -305,8 +305,8 @@ public sealed class RejectionMessageTests
 			var told  = value.Cast<object>().Select(static one => one.ToString()!).ToArray();
 
 			Assert.True(told.Length == 6, form + ": " + string.Join(" / ", told));
-			Assert.EndsWith("'a' at 3:1.", told[2], StringComparison.Ordinal);
-			Assert.EndsWith("'a' at 5:1.", told[4], StringComparison.Ordinal);
+			Assert.EndsWith("Row at 3:1.", told[2], StringComparison.Ordinal);
+			Assert.EndsWith("Row at 5:1.", told[4], StringComparison.Ordinal);
 		}
 	}
 
@@ -325,7 +325,7 @@ public sealed class RejectionMessageTests
 			var told  = ((string)match.GetType().GetProperty("Value")!.GetValue(match)!).Split('\u0001');
 
 			Assert.True(told.Length == 3, rendering + ": " + string.Join(" / ", told));
-			Told(told[1], "3:1 3:1@5", "'a'", rendering);
+			Told(told[1], "3:1 3:1@5", "Row", rendering);
 		}
 	}
 
@@ -367,7 +367,7 @@ public sealed class RejectionMessageTests
 
 		Assert.False(error.Contains("Digit", StringComparison.Ordinal), rendering + ": " + error);
 		Assert.Contains("'q'", error, StringComparison.Ordinal);
-		Assert.Contains("['(' | '-' | '0'..'9']", error, StringComparison.Ordinal);
+		Assert.Contains("'(', '-' or Number", error, StringComparison.Ordinal);
 	}
 
 	/// <summary>A rule that says its own refusal is heard over the choice that calls it.</summary>
@@ -443,7 +443,7 @@ public sealed class RejectionMessageTests
 
 			Assert.True(told.Length == 2, rendering + ": " + string.Join(" / ", told));
 			Assert.EndsWith("'a' at 2:1.", told[0], StringComparison.Ordinal);
-			Assert.True(told[1].StartsWith("Expected ", StringComparison.Ordinal) && told[1].EndsWith("'a' at 2:1.", StringComparison.Ordinal), rendering + ": " + told[1]);
+			Assert.True(told[1].StartsWith("Expected ", StringComparison.Ordinal) && told[1].EndsWith("Pair at 2:1.", StringComparison.Ordinal), rendering + ": " + told[1]);
 		}
 	}
 
@@ -503,7 +503,7 @@ public sealed class RejectionMessageTests
 			var told = Recovered(Compiled(Grammar + start + "parse Start as ParseStart\n", direct, carrier), "x;]");
 
 			Assert.True(told.Length == 1, rendering + ": " + string.Join(" / ", told));
-			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("'a' at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
+			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("Item at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
 		}
 	}
 
@@ -559,7 +559,7 @@ public sealed class RejectionMessageTests
 		foreach (var (input, told) in new[]
 		{
 			("ab(ax;ab)az;ab", "ab,(!Expected \"ab\" at 1:5.,ab),!Expected \"ab\" at 1:11.,ab"),
-			("(a;)x;ab", "(!Expected \"ab\" at 1:3.),!Expected end of input or ['(' | 'a'] at 1:5.,ab"),
+			("(a;)x;ab", "(!Expected \"ab\" at 1:3.),!Expected end of input, '(' or \"ab\" at 1:5.,ab"),
 		})
 		{
 			var match = EmittedCode.Match(host, "Grammar", "TryParseStart", input);

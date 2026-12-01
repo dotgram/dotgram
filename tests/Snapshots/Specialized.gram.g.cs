@@ -267,7 +267,9 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				var rb_0 = values.Count0;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
 				r0 = last0;
@@ -335,7 +337,7 @@ namespace DotGram.Snapshots
 
 				if (p < m0 + 1)
 				{
-					RefusedSet_DotGram(ref failure, p, 0);
+					RefusedSet_DotGram(ref failure, p, 1);
 					return -1;
 				}
 
@@ -348,10 +350,14 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(2), ExpectedSet_DotGram(2), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
+				var nq1 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Item(p);
+				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq1);
 				if (q1 < 0) return -1;
 				p = q1;
 				r0 = last0;
@@ -365,7 +371,7 @@ namespace DotGram.Snapshots
 				var p = pos;
 				if ((uint)p >= (uint)text.Length || text[p] != ',')
 				{
-					RefusedSet_DotGram(ref failure, p, 1);
+					RefusedSet_DotGram(ref failure, p, 3);
 					return -1;
 				}
 				p += 1;
@@ -381,7 +387,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 5);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				return p;
@@ -446,7 +452,9 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				var rb_0 = values.Count0;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
 				r0 = last0;
@@ -514,7 +522,7 @@ namespace DotGram.Snapshots
 
 				if (p < m0 + 1)
 				{
-					RefusedSet_DotGram(ref failure, p, 0);
+					RefusedSet_DotGram(ref failure, p, 1);
 					return -1;
 				}
 
@@ -527,10 +535,14 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma_With1(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(4), ExpectedSet_DotGram(4), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
+				var nq1 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Item(p);
+				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq1);
 				if (q1 < 0) return -1;
 				p = q1;
 				r0 = last0;
@@ -544,7 +556,7 @@ namespace DotGram.Snapshots
 				var p = pos;
 				if ((uint)p >= (uint)text.Length || text[p] != ';')
 				{
-					RefusedSet_DotGram(ref failure, p, 2);
+					RefusedSet_DotGram(ref failure, p, 5);
 					return -1;
 				}
 				p += 1;
@@ -560,7 +572,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 5);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				return p;
@@ -625,7 +637,9 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				var rb_0 = values.Count0;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
 				r0 = last0;
@@ -693,7 +707,7 @@ namespace DotGram.Snapshots
 
 				if (p < m0 + 1)
 				{
-					RefusedSet_DotGram(ref failure, p, 0);
+					RefusedSet_DotGram(ref failure, p, 1);
 					return -1;
 				}
 
@@ -706,10 +720,14 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				int r0 = default!;
+				var nq0 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma_With2(p);
+				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(6), ExpectedSet_DotGram(6), nq0);
 				if (q0 < 0) return -1;
 				p = q0;
+				var nq1 = failure.Position < p ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Item(p);
+				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Over(ref failure, p, ExpectedSet_DotGram(0), ExpectedSet_DotGram(0), nq1);
 				if (q1 < 0) return -1;
 				p = q1;
 				r0 = last0;
@@ -724,13 +742,13 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 4);
+					RefusedSet_DotGram(ref failure, p, 7);
 					return -1;
 				}
 				c = text[p];
 				if (!((c == ',' || c == ';')))
 				{
-					RefusedSet_DotGram(ref failure, p, 4);
+					RefusedSet_DotGram(ref failure, p, 7);
 					return -1;
 				}
 				p++;
@@ -746,7 +764,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 5);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				return p;
@@ -1961,12 +1979,15 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKBABBBCBDBEBF";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[6], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQBABBBCBDBEBFBGBHBI";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[9], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
+					"Item",
 					"['0'..'9']",
+					"Comma",
 					"','",
+					"Comma_With1",
 					"';'",
 					"Comma_With2",
 					"[',' | ';']",
@@ -1978,7 +1999,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[6];
+				starts = new int[9];
 
 				for (var i = 0; i < starts.Length; i++)
 				{
