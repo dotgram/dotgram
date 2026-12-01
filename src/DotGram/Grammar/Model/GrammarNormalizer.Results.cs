@@ -1423,6 +1423,9 @@ sealed partial class GrammarNormalizer
 			(_language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal));
 	}
 
+	/// <summary>The C# types the declarations write, by spelling (<see cref="Bound"/>).</summary>
+	Dictionary<string, string>? _written;
+
 	/// <summary>
 	/// A C# type's name as the generated file binds it: as written where that names a type, else under
 	/// the first <c>@using</c> it is declared in.
@@ -1431,11 +1434,15 @@ sealed partial class GrammarNormalizer
 	/// Two spellings of one type, <c>Ns2.Item</c> and <c>Item</c> beside <c>@using Ns2</c>, are one type:
 	/// asked by spelling alone, a rule typed by the one did not fit a sequence of the other (GRAM4008).
 	/// Whether each spelling exists is asked of every type a declaration writes, bare and under each
-	/// import, before the grammar is read.
+	/// import, before the grammar is read; so only such a name is asked about, one a declaration wrote
+	/// as it stands (not an array, not a generic), and any other is its own spelling.
 	/// </remarks>
 	string Bound(string type)
 	{
-		if (!_language.HasHost || _language.TypeExists(type))
+		_written ??= WrittenTypes(_model.Root);
+
+		if (!_language.HasHost || !_written.TryGetValue(type, out var definition) || definition != type ||
+			_language.TypeExists(type))
 			return type;
 
 		foreach (var import in Imports(_model.Root))
