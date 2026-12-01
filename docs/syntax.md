@@ -3943,11 +3943,14 @@ Captures are matched to the result type by name, in a fixed order:
 Names are matched by one mechanical casing transform: the capture `symbol` fits the
 parameter `symbol` and the property `Symbol`.
 
-A rule of several alternatives is built one way, chosen by every capture the rule makes, and
-each alternative fills it with the captures it makes itself. A parameter an alternative does not
-capture is handed `null` where its type can be null (a `Nullable<T>`, or a class not declared
-never null), left to its default where it has one — the call then names its arguments — and is
-otherwise refused on that alternative (`GRAM4008`). A capture an alternative makes on some of its
+A rule of several alternatives is built by the constructor every capture of the rule covers, and
+each alternative fills it with the captures it makes itself. An alternative that makes fewer is
+built by the largest constructor its own captures cover, where the type has one; where none does,
+by the rule's, and a parameter it does not capture is handed `default` of its type where that can
+be null (a `Nullable<T>`, or a class not declared never null), left to its default where it has
+one — the call then names its arguments — handed no element where it is a `params` array, and is
+otherwise refused on that alternative (`GRAM4008`). A type with `required` members is built by a
+constructor only where the constructor says it sets them (`[SetsRequiredMembers]`). A capture an alternative makes on some of its
 paths only is held to the same: its parameter has to take `null`. A capture whose value the
 parameter cannot hold, text where an `int` is taken, is `GRAM4056` at the capture; and a `required`
 property an alternative does not capture is `GRAM4008` on that alternative. In

@@ -386,7 +386,11 @@ sealed partial class GrammarNormalizer
 				UnbuiltConstruction,
 				$"'{Shown(rule)}' declares a type and does not say how to build it. Only ': @string' " +
 				"can be left to the shape of the rule — §4.1 case 4, the extent it matched. " +
-				(HasCapture(body)
+				(_tiedConstructors.Contains(rule)
+					? $"Two constructors of '{_types[rule]}' of as many parameters are covered by the captures of " +
+						"this rule, and §7.3 cannot choose between them: build the value with '=>' on every " +
+						"alternative."
+				: HasCapture(body)
 					? $"No constructor of '{_types[rule]}' has every parameter covered by a capture " +
 						"of this rule, which is what §7.3 matches against, so give every alternative " +
 						"a '=>'."
