@@ -281,8 +281,9 @@ sealed partial class Grammar
 		// The turns of a repetition: as many as can be read first, then one fewer at a time.
 		IEnumerable<List<Node>> Turns(Wrapped wrapped, int position, Rule rule, List<Node> kids)
 		{
-			// Trivia is read between the turns of a sequence and of a rule that has a value, as between operands.
-			var at = kids.Count == 0 ? position : Spaced(wrapped.Inner) ? Seam(kids[^1].End) : kids[^1].End;
+			// Trivia is read between the turns of a sequence and of a rule that has a value, as between operands; over tokens
+			// between any two, since the lexer skipped it.
+			var at = kids.Count == 0 ? position : grammar._shape.Lexical || Spaced(wrapped.Inner) ? Seam(kids[^1].End) : kids[^1].End;
 
 			foreach (var turn in Match(wrapped.Inner, at, rule))
 				if (turn.End > at)

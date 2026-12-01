@@ -1,10 +1,10 @@
-shapes 38517, jobs 115551, cells 196119, batches 1806, seed 20261125, elapsed 2914 s, whole-batch crashes 0, unattributed errors 0, head warns new 0
+shapes 38517, jobs 115551, cells 196119, batches 1806, seed 20261125, elapsed 3978 s, whole-batch crashes 0, unattributed errors 0, head warns new 0
 the bounded enumeration: core 7918, deviations 2754, atoms 1890, left recursion 42, extraction pairs in this run 9179
 
-same	32507
+same	32515
 relaxed	69758
 refused-now	18530
-value-changed	6864
+value-changed	6856
 warn-only	7196
 error-to-error	61264
 
@@ -19,11 +19,11 @@ relaxed	B	19070
 relaxed	D	24475
 relaxed	S	26213
 same	B	9907
-same	D	12069
-same	S	10531
+same	D	12073
+same	S	10535
 value-changed	B	1214
-value-changed	D	2925
-value-changed	S	2725
+value-changed	D	2921
+value-changed	S	2721
 warn-only	B	2372
 warn-only	D	2452
 warn-only	S	2372
@@ -74,7 +74,7 @@ same	core	6644
 same	core+trivia	6644
 same	deviation	2740
 same	deviation+trivia	2740
-same	fixed	73
+same	fixed	81
 same	inlined	7813
 same	landmark	33
 same	leftrec	14
@@ -87,7 +87,7 @@ value-changed	core	1058
 value-changed	core+trivia	1058
 value-changed	deviation	892
 value-changed	deviation+trivia	892
-value-changed	fixed	142
+value-changed	fixed	134
 value-changed	inlined	1822
 value-changed	landmark	26
 value-changed	leftrec	12
@@ -120,11 +120,11 @@ relaxed	making	31446
 relaxed	none	11411
 relaxed	text	15763
 same	both	2973
-same	making	20193
+same	making	20201
 same	none	4405
 same	text	4936
 value-changed	both	1324
-value-changed	making	4802
+value-changed	making	4794
 value-changed	none	144
 value-changed	text	594
 warn-only	both	906
@@ -243,7 +243,7 @@ same	Sp (making)	4713
 same	Span (text)	3714
 same	Tx (text)	2
 same	Ux (plumbing)	2
-same	Word (making)	7648
+same	Word (making)	7656
 value-changed	(none)	22
 value-changed	Bare (text)	836
 value-changed	Bx (making)	478
@@ -266,7 +266,7 @@ value-changed	Span (text)	930
 value-changed	Tx (text)	10
 value-changed	Tz (text)	2
 value-changed	Ux (plumbing)	4
-value-changed	Word (making)	2486
+value-changed	Word (making)	2478
 value-changed	Zw (making)	6
 warn-only	(none)	72
 warn-only	Bare (text)	978
@@ -348,7 +348,7 @@ same	@Pr	1824
 same	@SourceSpan	2862
 same	@SourceSpan[]	1893
 same	@int[]	696
-same	@string	1727
+same	@string	1735
 same	@string[]	1118
 same	none	8061
 value-changed	:Bare	316
@@ -363,7 +363,7 @@ value-changed	@Box	494
 value-changed	@Pr	540
 value-changed	@SourceSpan	162
 value-changed	@SourceSpan[]	12
-value-changed	@string	1054
+value-changed	@string	1046
 value-changed	@string[]	297
 value-changed	none	826
 warn-only	:Bare	1344
