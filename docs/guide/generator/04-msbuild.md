@@ -128,7 +128,7 @@ public static class Explain
 
 ```text run example=trace-property
 Adder.ParseSum("1 + 2") → 3
-Explain.Why("1 +") → "Expected ['0'..'9']. (line 1, column 4)"
+Explain.Why("1 +") → "Expected Term. (line 1, column 4)"
 ```
 
 A trace build answers exactly what the plain parser answers. It adds the sinks (`GramWhy`,

@@ -43,12 +43,12 @@
 "hy-Latn-IT-arevla" | accepted hy [] Latn IT [arevla] [] [] -
 "zh-yue-HK" | accepted zh [yue] - HK [] [] [] -
 "zh-y" | Starved at 4: Expected Alpha, Alphanum or '-'.
-"zh-yue-" | Starved at 7: Expected Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"zh-yue-" | Starved at 7: Expected Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "h-yue-HK" | NoMatch at 1: Expected Alpha.
 "zh-yu-HK" | Starved at 8: Expected Alphanum.
 "zh-cmn-Hans-CN" | accepted zh [cmn] Hans CN [] [] [] -
 "zh-c" | Starved at 4: Expected Alpha, Alphanum or '-'.
-"zh-cmn-" | Starved at 7: Expected Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"zh-cmn-" | Starved at 7: Expected Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "zh-cmn-Han" | accepted zh [cmn,Han] - - [] [] [] -
 "zh-cmn-Hans-C" | Starved at 13: Expected Alpha, Alphanum or '-'.
 "h-cmn-Hans-CN" | NoMatch at 1: Expected Alpha.
@@ -99,7 +99,7 @@
 "en-Lan-US-valencia-a-abc-12-u-ca-gregory-co-phonebk" | accepted en [Lan] - US [valencia] [a:abc,12,u:ca,gregory,co,phonebk] [] -
 "en-Latn-USvalencia-a-abc-12-u-ca-gregory-co-phonebk" | NoMatch at 16: Expected End.
 "en-Latn-US-valecia-a-abc-12-u-ca-gregory-co-phonebk" | accepted en [] Latn US [valecia] [a:abc,12,u:ca,gregory,co,phonebk] [] -
-"en-Latn-US-valencia--abc-12-u-ca-gregory-co-phonebk" | NoMatch at 20: Expected ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en-Latn-US-valencia--abc-12-u-ca-gregory-co-phonebk" | NoMatch at 20: Expected Alphanum, Digit, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-Latn-US-valencia-a-abc12-u-ca-gregory-co-phonebk" | accepted en [] Latn US [valencia] [a:abc12,u:ca,gregory,co,phonebk] [] -
 "en-Latn-US-valencia-a-abc-12-uca-gregory-co-phonebk" | accepted en [] Latn US [valencia] [a:abc,12,uca,gregory,co,phonebk] [] -
 "en-Latn-US-valencia-a-abc-12-u-ca-gegory-co-phonebk" | accepted en [] Latn US [valencia] [a:abc,12,u:ca,gegory,co,phonebk] [] -
@@ -111,7 +111,7 @@
 "de-Latn" | accepted de [] Latn - [] [] [] -
 "de-Latn-DE" | accepted de [] Latn DE [] [] [] -
 "de-Latn-DE-19" | Starved at 13: Expected Alphanum.
-"de-Latn-DE-1996-" | Starved at 16: Expected ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"de-Latn-DE-1996-" | Starved at 16: Expected Alphanum, Digit, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "de-Latn-DE-1996-u-c" | Starved at 19: Expected Alphanum.
 "de-Latn-DE-1996-u-co-p" | Starved at 22: Expected Alphanum or '-'.
 "de-Latn-DE-1996-u-co-phon" | accepted de [] Latn DE [1996] [u:co,phon] [] -
@@ -135,7 +135,7 @@
 "x-whate" | accepted - [] - - [] [] [whate] -
 "x-whatever" | accepted - [] - - [] [] [whatever] -
 "x-whatever-it" | accepted - [] - - [] [] [whatever,it] -
-"-whatever-it-is" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
+"-whatever-it-is" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "x-whaever-it-is" | accepted - [] - - [] [] [whaever,it,is] -
 "x-whateverit-is" | NoMatch at 10: Expected End.
 "x-whatever-it-i" | accepted - [] - - [] [] [whatever,it,i] -
@@ -143,11 +143,11 @@
 "i" | Starved at 1: Expected "i-ami"i, "i-bnn"i, "i-default"i, "i-enochian"i, "i-hak"i, "i-klingon"i, "i-lux"i, "i-mingo"i, "i-navajo"i, "i-pwn"i, "i-tao"i, "i-tay"i, "i-tsu"i or Alpha.
 "i-kl" | Starved at 4: Expected "i-klingon"i.
 "i-kling" | Starved at 7: Expected "i-klingon"i.
-"-klingon" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
+"-klingon" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "i-kligon" | NoMatch at 5: Expected "i-klingon"i.
 "zh-min-nan" | accepted - [] - - [] [] [] zh-min-nan
 "zh-m" | Starved at 4: Expected "zh-min-nan"i, "zh-min"i, Alpha, Alphanum or '-'.
-"zh-min-" | Starved at 7: Expected "zh-min-nan"i, Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"zh-min-" | Starved at 7: Expected "zh-min-nan"i, Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "h-min-nan" | NoMatch at 1: Expected Alpha.
 "zh-mi-nan" | Starved at 9: Expected Alphanum.
 "zh-min-xyz" | accepted zh [min,xyz] - - [] [] [] -
@@ -160,13 +160,13 @@
 "en-GBoed" | accepted en [] - - [GBoed] [] [] -
 "art-lojban" | accepted - [] - - [] [] [] art-lojban
 "a" | Starved at 1: Expected "art-lojban"i or Alpha.
-"art-" | Starved at 4: Expected "art-lojban"i, Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"art-" | Starved at 4: Expected "art-lojban"i, Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "art-loj" | accepted art [loj] - - [] [] [] -
 "rt-lojban" | accepted rt [] - - [lojban] [] [] -
 "art-ljban" | accepted art [] - - [ljban] [] [] -
 "qaa-Qaaa-QM-x-southern" | accepted qaa [] Qaaa QM [] [] [southern] -
 "q" | Starved at 1: Expected Alpha.
-"qaa-" | Starved at 4: Expected Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"qaa-" | Starved at 4: Expected Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "qaa-Qaa" | accepted qaa [Qaa] - - [] [] [] -
 "qaa-Qaaa-Q" | Starved at 10: Expected Alpha, Alphanum or '-'.
 "qaa-Qaaa-QM-x" | Starved at 13: Expected Alphanum or '-'.
@@ -196,12 +196,12 @@
 "n-x" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
 "en-x-" | Starved at 5: Expected Alphanum.
 "n-x-" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en-US-" | Starved at 6: Expected ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en-US-" | Starved at 6: Expected Alphanum, Digit, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "n-US-" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en--US" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
-"en--" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en--US" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en--" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "n--US" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
-"en--U" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en--U" | NoMatch at 3: Expected "en-GB-oed"i, Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-u-ca-gregory-x" | Starved at 17: Expected Alphanum or '-'.
 "en-u" | Starved at 4: Expected Alpha, Alphanum or '-'.
 "en-u-ca" | accepted en [] - - [] [u:ca] [] -
@@ -256,11 +256,11 @@
 "enabcdefgh" | NoMatch at 8: Expected End.
 "nabcdefghi" | NoMatch at 8: Expected End.
 "enabcefghi" | NoMatch at 8: Expected End.
-"" | Starved at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
-"-" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
-"1234" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
-"1" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
-"234" | NoMatch at 0: Expected ['A' | 'C' | 'E' | 'I' | 'N' | 'S' | 'Z' | 'a' | 'c' | 'e' | 'i' | 'n' | 's' | 'z' | 'A'..'Z' | 'a'..'z'].
+"" | Starved at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
+"-" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
+"1234" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
+"1" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
+"234" | NoMatch at 0: Expected Grandfathered, Alpha or ['X' | 'x'].
 "en_US" | NoMatch at 2: Expected "en-GB-oed"i, '-', end of input or Alpha.
 "en_U" | NoMatch at 2: Expected "en-GB-oed"i, '-', end of input or Alpha.
 "n_US" | NoMatch at 1: Expected "no-bok"i, "no-nyn"i or Alpha.
@@ -289,7 +289,7 @@
 "bcdefgh-US" | accepted bcdefgh [] - US [] [] [] -
 "abcdegh-US" | accepted abcdegh [] - US [] [] [] -
 "en-abc-def-ghi-jkl" | Starved at 18: Expected Alpha or Alphanum.
-"en-abc-" | Starved at 7: Expected Alpha, ['A'..'Z' | 'a'..'z' | '0'..'9'], ['0'..'9' | 'A'..'Z' | 'a'..'z'], ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
+"en-abc-" | Starved at 7: Expected Alpha, Digit, Alphanum, ['0'..'9' | 'A'..'W' | 'Y'..'Z' | 'a'..'w' | 'y'..'z'] or ['X' | 'x'].
 "en-abc-def" | accepted en [abc,def] - - [] [] [] -
 "en-abc-def-gh" | accepted en [abc,def] - gh [] [] [] -
 "en-abc-def-ghi-j" | Starved at 16: Expected Alpha, Alphanum or '-'.

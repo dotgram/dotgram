@@ -303,7 +303,7 @@ namespace DotGram.Snapshots
 		static int RecWhole_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value)
 		{
 			object? recognized;
-			var end = Recognize_DotGram(text, pos, 112, 1, true, true, ref failure, out recognized);
+			var end = Recognize_DotGram(text, pos, 117, 1, true, true, ref failure, out recognized);
 			value = end < 0 ? default! : (string[])recognized!;
 			return end;
 		}
@@ -311,7 +311,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string[] value)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 111, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -325,7 +325,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 111, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -338,7 +338,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_Command(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value)
 		{
 			object? recognized;
-			var began = Recognize_DotGram(text, pos, 111, -1, false, true, ref failure, out recognized);
+			var began = Recognize_DotGram(text, pos, 116, -1, false, true, ref failure, out recognized);
 
 			if (began < 0) began = pos;
 
@@ -352,7 +352,7 @@ namespace DotGram.Snapshots
 		static int WholeTrivia_DotGram_Script(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? ignored;
-			return Recognize_DotGram(text, pos, 111, -1, false, false, ref failure, out ignored);
+			return Recognize_DotGram(text, pos, 116, -1, false, false, ref failure, out ignored);
 		}
 
 		/// <summary>Reads <c>Script</c> from a reader, a part at a time.</summary>
@@ -618,16 +618,16 @@ namespace DotGram.Snapshots
 		{
 			switch (alternative)
 			{
-				case 0: return 8;
-				case 1: return 9;
-				case 2: return 5;
-				case 3: return 17;
-				case 4: return 15;
-				case 5: return 11;
-				case 6: return 10;
-				case 7: return 16;
-				case 8: return 12;
-				case 9: return 6;
+				case 0: return 9;
+				case 1: return 10;
+				case 2: return 6;
+				case 3: return 18;
+				case 4: return 16;
+				case 5: return 12;
+				case 6: return 11;
+				case 7: return 17;
+				case 8: return 13;
+				case 9: return 7;
 			}
 			return -1;
 		}
@@ -1946,13 +1946,14 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaAaCaEaPaRBABBBCBDBEBFBGBHBIBJBKBLBMBNBOBPBQBRKIJFRPLKQMGBSBT";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[21], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQSUWY\u005B\u005D\u005FaAaCaEaGaRaTaVBABBBCBDBEBFBGBHBIBJBKBLBMBNBOBPBQBRBSKJKGSQMLRNHBTBUBV";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[23], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"' '",
 					"';'",
 					"')'",
+					"Word",
 					"['a'..'z']",
 					"'('",
 					"\"call\"",
@@ -1968,6 +1969,7 @@ namespace DotGram.Snapshots
 					"\"unless\"",
 					"\"wait\"",
 					"\"while\"",
+					"Number",
 					"['0'..'9']",
 					"end of input",
 				}, null) ?? ExpectedItems_DotGram!;
@@ -1977,7 +1979,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[21];
+				starts = new int[23];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

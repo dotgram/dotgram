@@ -170,6 +170,12 @@ sealed class NamedSite : RecordSite;
 sealed class MessageSite : RecordSite;
 
 /// <summary>
+/// A call of a rule that reads one lexeme, refused where the rule read nothing: the rule's name, said over
+/// what the rule recorded there.
+/// </summary>
+sealed class LexemeSite : RecordSite;
+
+/// <summary>
 /// The end of the input or of a segment, wanted: a look that refuses there, or an entry that reads the
 /// whole input and is left with some.
 /// </summary>

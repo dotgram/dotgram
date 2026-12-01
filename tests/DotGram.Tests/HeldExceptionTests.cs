@@ -270,7 +270,7 @@ public sealed class HeldExceptionTests
 	/// exception, not one an element, as the tape runs none; a list that stands throws the first.
 	/// </summary>
 	[Theory]
-	[InlineData("99999999999,99999999999,99999999999,y", "NoMatch at 36: Expected Digit or 'x'.", 0, 1)]
+	[InlineData("99999999999,99999999999,99999999999,y", "NoMatch at 36: Expected Digits or 'x'.", 0, 1)]
 	[InlineData("99999999999,1,99999999999,x",           "threw OverflowException: Value was either too large or too small for an Int32.", 1, 1)]
 	[InlineData("1,2,3,x",                               "accepted 3", 3, 3)]
 	public void Consecutive_throwers_run_once(string input, string expected, int onTheTape, int immediately)
@@ -329,7 +329,7 @@ public sealed class HeldExceptionTests
 	[Theory]
 	[InlineData("1:5!99999999999!x", "threw OverflowException: Value was either too large or too small for an Int32.", 2, 2)]
 	[InlineData("1:5!6!y",           "threw InvalidOperationException: boom 1", 2, 2)]
-	[InlineData("1:5!6!z",           "NoMatch at 6: Expected Digit or 'y'.", 4, 4)]
+	[InlineData("1:5!6!z",           "NoMatch at 6: Expected Digits or 'y'.", 4, 4)]
 	public void A_guard_asks_for_a_thrower_after_another_is_held(string input, string expected, int onTheTape, int immediately)
 	{
 		Counted(
