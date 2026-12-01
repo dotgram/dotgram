@@ -282,7 +282,7 @@ sealed partial class Grammar
 		IEnumerable<List<Node>> Turns(Wrapped wrapped, int position, Rule rule, List<Node> kids)
 		{
 			// Trivia is read between the turns of a sequence and of a rule that has a value, as between operands.
-			var at = kids.Count == 0 ? position : Spaced(wrapped.Inner) ? Seam(kids[^1].End) : kids[^1].End;
+			var at = kids.Count == 0 ? position : Spaced(wrapped.Inner) || Ways(wrapped.Inner, rule) ? Seam(kids[^1].End) : kids[^1].End;
 
 			foreach (var turn in Match(wrapped.Inner, at, rule))
 				if (turn.End > at)
@@ -290,6 +290,16 @@ sealed partial class Grammar
 						yield return more;
 
 			yield return kids;
+		}
+
+		// A joined string reads trivia between turns that are a choice whose ways read trivia inside them.
+		bool Ways(Expr turn, Rule rule)
+		{
+			while (turn is Group group)
+				turn = group.Inner;
+
+			return grammar._shape.Trivia && turn is Choice choice && rule.Kind == Kind.C && !rule.OwnText && grammar.Impure(rule) &&
+				choice.Alternatives.Any(static way => way is Sequence { Items.Length: >= 2 });
 		}
 
 		static bool Spaced(Expr turn)
@@ -645,7 +655,12 @@ sealed partial class Grammar
 				case TriviaRef:
 					break;
 
-				case Literal or Lexeme or AnyItems or Call or BackRef:
+				// A call that reads nothing and gives a text stands where it is read, the trivia before it read.
+				case Call:
+					end = Math.Max(end, node.End);
+					break;
+
+				case Literal or Lexeme or AnyItems or BackRef:
 					if (node.End > node.Start)
 						end = Math.Max(end, node.End);
 

@@ -979,6 +979,7 @@ sealed partial class GrammarNormalizer
 		var parts    = new List<JoinPart>();
 		var empty    = new HashSet<RuleSymbol>();
 		var trails   = new Dictionary<string, string>(StringComparer.Ordinal);
+		var afterPairs = new HashSet<string>(StringComparer.Ordinal);
 
 		var moved       = false;
 		var conditional = 0;
@@ -988,6 +989,22 @@ sealed partial class GrammarNormalizer
 		Walk(alternative, Visit, out var rewritten);
 
 		rewritten = Trailed(rewritten);
+
+		// A pair hands on what stands after its last piece. Over characters that is the trivia it read there, which its seams
+		// already hold; over tokens it is the input after its last token, which a capture of its last reading says (as for a
+		// seam after a piece that can read nothing), and nothing where that reading read none.
+		var end = (string?)null;
+
+		if (_paired.Contains(rule))
+		{
+			end       = Unreserved("item" + reserved.Count, reserved);
+			rewritten = rewritten is Node.Sequence(var items) && items.Count > 0
+				? new Node.Sequence([.. items.Take(items.Count - 1), new Node.Capture(end, items[^1])])
+				: new Node.Capture(end, rewritten);
+
+			_trailCaptures.Add((rule, end));
+			_listed.Add((rule, end));
+		}
 
 		// A name a guard reads where it stands cannot go with a part to a rule of its own: told, and the alternative is left
 		// its text, so that nothing after this reads a rule half rewritten.
@@ -1018,7 +1035,12 @@ sealed partial class GrammarNormalizer
 			return new Node.Construct(alternative, new Construction.Expression("parserText.ToString()"));
 		}
 
-		return new Node.Construct(rewritten, new Construction.Join([.. parts.Select(Trailing)]));
+		var joined = parts.Select(Trailing).ToList();
+
+		if (end is not null)
+			joined.Add(JoinPart.Between(end) with { Trail = end });
+
+		return new Node.Construct(rewritten, new Construction.Join(joined));
 
 		// Over tokens a seam stands where the next token begins: after a piece that read no token it stands where the seam
 		// before the piece did, and the input there is given once. So a piece that can read nothing and give a text is
@@ -1040,7 +1062,12 @@ sealed partial class GrammarNormalizer
 					{
 						var inner = Trailed(item);
 
-						if (inner is Node.Capture(var seam, Node.Call) && _seamCaptures.Contains((rule, seam)) && built.Count > 0 && Empty(built[^1]))
+						if (inner is Node.Capture(var after, Node.Call) && _seamCaptures.Contains((rule, after)) && built.Count > 0 &&
+							built[^1] is Node.Capture(_, Node.Call { Rule: var part }) && _paired.Contains(part))
+						{
+							afterPairs.Add(after);
+						}
+						else if (inner is Node.Capture(var seam, Node.Call) && _seamCaptures.Contains((rule, seam)) && built.Count > 0 && Empty(built[^1]))
 						{
 							var name = Unreserved("item" + reserved.Count, reserved);
 
@@ -1094,6 +1121,9 @@ sealed partial class GrammarNormalizer
 		{
 			if (part.Seam && part.Capture is { } seam && trails.TryGetValue(seam, out var trail))
 				return part with { Trail = trail };
+
+			if (part.Seam && part.Capture is { } after && afterPairs.Contains(after))
+				return part with { AfterPair = true };
 
 			return part.Turn is { } turn ? part with { Turn = [.. turn.Select(Trailing)] } : part;
 		}
@@ -1567,11 +1597,36 @@ sealed partial class GrammarNormalizer
 	void Pair()
 	{
 		var joined = _rules.Where(rule => _ruleValues.TryGetValue(rule, out var value) && value.Source == ValueSource.Joined).ToList();
-		var read   = new HashSet<RuleSymbol>(joined.SelectMany(rule => CallsIn(_bodies[rule])).Select(static call => call.Rule));
+
+		// What a joined string reads, an untyped rule it reads in place followed into, as far as that goes. A template is read
+		// as the instance its call names; a call that still hands arguments over is read as it stands.
+		var read    = new HashSet<RuleSymbol>();
+		var handed  = new HashSet<RuleSymbol>();
+		var pending = new Stack<RuleSymbol>(joined);
+		var seen    = new HashSet<RuleSymbol>();
+
+		while (pending.Count > 0)
+		{
+			var reader = pending.Pop();
+
+			if (!seen.Add(reader) || !_bodies.TryGetValue(reader, out var body))
+				continue;
+
+			foreach (var call in CallsIn(body))
+			{
+				read.Add(call.Rule);
+
+				if (call.Arguments.Count > 0)
+					handed.Add(call.Rule);
+
+				if (ReadThrough(call.Rule))
+					pending.Push(call.Rule);
+			}
+		}
 
 		foreach (var rule in joined)
 		{
-			if (!read.Contains(rule) || rule.Declaration is not { Params.Count: 0 } || !_trivia.ContainsKey(rule))
+			if (!read.Contains(rule) || handed.Contains(rule) || !_trivia.ContainsKey(rule))
 				continue;
 
 			var pair = Synthetic(rule, rule.Name + "_Joined", _bodies[rule], JoinedPair, ValueSource.Joined);

@@ -610,6 +610,21 @@ static class RuleShapes
 				new Sequence(word, new Wrapped(Wrap.Optional, new Sequence(L("<"), new SelfCall(), L(">")))));
 			yield return Spaced(mode + ", a string that reads nothing between built strings", "none", lexical, 2,
 				new Sequence(word, C(Helper.Zw, Atom.Built), word));
+			// Over tokens the helpers are terminals of a namespace of their own: what a part reads after its last piece is held
+			// over tokens by JoinedTriviaTests.
+			if (lexical)
+				continue;
+
+			yield return Spaced(mode + ", an untyped rule read in place over a string with an optional tail", "none", lexical, 2,
+				new Sequence(L("("), C(Helper.Ux, Atom.Wrapper), L(")")));
+			yield return Spaced(mode + ", a repetition of two untyped rules over a string with an optional tail", "none", lexical, 2,
+				new Sequence(L("("), new Wrapped(Wrap.Star, new Sequence(C(Helper.Ux, Atom.Wrapper), C(Helper.Ux, Atom.Wrapper))), L(")")));
+			yield return Spaced(mode + ", a template string with an optional tail", "none", lexical, 2,
+				new Sequence(L("("), C(Helper.Lx, Atom.TemplateCall), L(")")));
+			yield return Spaced(mode + ", a repetition of a template string with an optional tail", "none", lexical, 2,
+				new Sequence(L("("), new Wrapped(Wrap.Star, C(Helper.Lx, Atom.TemplateCall)), L(")")));
+			yield return Spaced(mode + ", a string that ends with a piece that reads nothing", "none", lexical, 2,
+				new Sequence(L("("), C(Helper.Tz, Atom.OwnOverMaking), L(")")));
 		}
 	}
 

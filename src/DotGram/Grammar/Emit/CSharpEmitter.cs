@@ -5137,6 +5137,10 @@ file.Line("return spare;");
 								continue;
 							}
 
+							// Over tokens a seam right after a joined part gives nothing: the part handed on what stands after its last piece.
+							if (graph.OverKinds && part.AfterPair)
+								continue;
+
 							// Over tokens a seam after a piece that can read nothing gives what that piece's capture says.
 							var member = Member(graph.OverKinds && part.Trail is { } trail ? trail : part.Capture!);
 							var value  = ResultTypes.ParameterOf(member);

@@ -230,6 +230,36 @@ sealed class Helper
 		"Zw", "Zw : @string = when @(true) => @(\"M\")", Making.Arrow, RuleValues.Family.Text, "string", [],
 		static _ => "", static _ => "\"M\"");
 
+	// Joined strings that read trivia after their last piece when the tail is absent: one of its own, an untyped rule read in
+	// place over it, a template, and one that ends with a piece that reads nothing.
+	public static readonly Helper Tx = new(
+		"Tx", "Tx : @string = Word & '!'?", Making.ExtentAroundMaking, RuleValues.Family.Text, "string", ["Word"],
+		static s => s.Letters(), null)
+	{
+		Inline = static _ => new Sequence(new Call(Word, RuleValues.Atom.Built), new Wrapped(Wrap.Optional, new Literal("!"))),
+	};
+
+	public static readonly Helper Ux = new(
+		"Ux", "Ux = Tx & ','?", Making.Plumbing, null, null, ["Tx"],
+		static s => s.Letters(), null)
+	{
+		Inline = static _ => new Sequence(new Call(Tx, RuleValues.Atom.Built), new Wrapped(Wrap.Optional, new Literal(","))),
+	};
+
+	public static readonly Helper Lx = new(
+		"Lx(Word)", "Lx(x) : @string = x & '!'?", Making.ExtentAroundMaking, RuleValues.Family.Text, "string", ["Word"],
+		static s => s.Letters(), null)
+	{
+		Inline = static _ => new Sequence(new Call(Word, RuleValues.Atom.Built), new Wrapped(Wrap.Optional, new Literal("!"))),
+	};
+
+	public static readonly Helper Tz = new(
+		"Tz", "Tz : @string = Word & Zw", Making.ExtentAroundMaking, RuleValues.Family.Text, "string", ["Word", "Zw"],
+		static s => s.Letters(), null)
+	{
+		Inline = static _ => new Sequence(new Call(Word, RuleValues.Atom.Built), new Call(Zw, RuleValues.Atom.Built)),
+	};
+
 	public static readonly Helper Plain = new(
 		"Plain", "Plain = ['a'..'z']{2}", Making.Plumbing, null, null, [],
 		static s => s.Letters(), null);
@@ -421,7 +451,7 @@ sealed class Helper
 
 	/// <summary>Every helper, by name.</summary>
 	public static readonly IReadOnlyDictionary<string, Helper> All =
-		new[] { Word, Zw, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Wa, Ta, Pair }.ToDictionary(static h => h.Name);
+		new[] { Word, Zw, Tx, Ux, Lx, Tz, Bare, Plain, Mid, C4, G, Sp, Span, Mids, Gs, Ow, Ows, Mw, Mws, Mx, Nm, Dg, Bx, Bxa, Lf, Lfa, Item, Num, O, Ch, Esc, P2, Pw, Ws, Lw, Wa, Ta, Pair }.ToDictionary(static h => h.Name);
 }
 
 /// <summary>

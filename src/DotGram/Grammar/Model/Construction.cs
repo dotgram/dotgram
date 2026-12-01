@@ -142,8 +142,13 @@ abstract record Construction
 /// For a seam after a piece that can read nothing and give a text, the capture of that piece, which over tokens gives the
 /// input after the piece's last token where it read one, and nothing where it read none (<see cref="ResultMember.Trails"/>).
 /// </param>
+/// <param name="AfterPair">
+/// For a seam right after a joined string read as a part: over tokens it gives nothing, as the part handed on the input after
+/// its last piece itself, which is nothing where its last piece read nothing.
+/// </param>
 readonly record struct JoinPart(
-	string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null, bool Seam = false, bool Leads = false, string? Trail = null)
+	string? Text, string? Capture, IReadOnlyList<JoinPart>? Turn = null, bool Seam = false, bool Leads = false, string? Trail = null,
+	bool AfterPair = false)
 {
 	public static JoinPart Fixed(string text)
 	{
