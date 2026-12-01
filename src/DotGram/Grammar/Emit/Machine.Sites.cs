@@ -348,7 +348,10 @@ sealed partial class Machine
 		Writer? atClose = null;
 
 		var after   = site.Boundary >= 0 ? Reserve(out atClose) : next;
-		var inlined = Compile(Expanded(site.Callee), after, handed);
+		// A rule that reads one lexeme says its name where it read nothing, as a call of it does (CompileNaming).
+		var inlined = NamesAtItsDoor(new Node.Call(site.Callee, []), site.Callee)
+			? CompileNaming(site.Callee, () => Compile(Expanded(site.Callee), after, handed))
+			: Compile(Expanded(site.Callee), after, handed);
 
 		_siteSlots = saved;
 		_seam      = outerSeam;

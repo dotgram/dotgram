@@ -43,7 +43,7 @@ public class TargetLanguageTests
 		var (isSuccess, _, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseOther", "x");
 
 		Assert.False(isSuccess);
-		Assert.Equal("Expected ['0'..'9'].", error);
+		Assert.Equal("Expected Leaf.", error);
 		Assert.Equal(7, EmittedCode.Match(assembly, "Grammar", "TryParseRoot", "7").Value);
 	}
 

@@ -272,8 +272,11 @@ public sealed class NestedPairTests
 		foreach (var input in inputs.Append(new string('(', 30) + new string(')', 30)))
 			Agree(reference, counted, input, messages: false);
 
+		// The unrolled rule reaches no rule that reaches itself, so it reads one lexeme and is named where it
+		// has not begun (docs/syntax.md §7.5); the counted one is said by what begins it. Where it has begun,
+		// the two say the same.
 		foreach (var input in inputs)
-			Agree(unrolled, counted, input);
+			Agree(unrolled, counted, input, messages: input.StartsWith('('));
 	}
 
 	/// <summary>
