@@ -133,6 +133,9 @@ parse A
 Version = "2000" | "2022"
 Test = 'a' & when Version is ['0'..'9']+
 parse Test with (Version = "2000") as P
+=== GRAM2025
+null = 'a'
+parse null
 === GRAM3001
 A = 'a'
 A = 'b'

@@ -75,6 +75,7 @@ static class DiagnosticCatalog
 		["GRAM2022"] = new("A switch's labels are numbers and strings both", GramSeverity.Error),
 		["GRAM2023"] = new("A switch has no case, or a label has no body after its :", GramSeverity.Error),
 		["GRAM2024"] = new("A side of is has a quantifier: when Version is ['0'..'9']+", GramSeverity.Error),
+		["GRAM2025"] = new("true, false or null names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand", GramSeverity.Error),
 		["GRAM3001"] = new("A rule of this name is already defined in this namespace", GramSeverity.Error),
 		["GRAM3002"] = new("No rule of that name", GramSeverity.Error),
 		["GRAM3003"] = new("No namespace of that name is in view", GramSeverity.Error),

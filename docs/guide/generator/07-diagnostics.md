@@ -182,6 +182,7 @@ reference, and a test fails where the two differ.
 | [`GRAM2022`](../../diagnostics.md#gram2022) | Error | A `switch`'s labels are numbers and strings both. |
 | [`GRAM2023`](../../diagnostics.md#gram2023) | Error | A `switch` has no case, or a label has no body after its `:`. |
 | [`GRAM2024`](../../diagnostics.md#gram2024) | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. |
+| [`GRAM2025`](../../diagnostics.md#gram2025) | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. |
 | [`GRAM3001`](../../diagnostics.md#gram3001) | Error | A rule of this name is already defined in this namespace. |
 | [`GRAM3002`](../../diagnostics.md#gram3002) | Error | No rule of that name. |
 | [`GRAM3003`](../../diagnostics.md#gram3003) | Error | No namespace of that name is in view. |

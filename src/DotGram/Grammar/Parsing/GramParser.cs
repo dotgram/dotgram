@@ -90,6 +90,13 @@ sealed class GramParser
 	public const string QuantifiedSideOfIs   = "GRAM2024";
 
 	/// <summary>
+	/// <c>true</c>, <c>false</c> or <c>null</c> naming something, or standing as an operand. The three
+	/// are reserved and mean nothing in a grammar yet, so that they can be given a meaning without
+	/// breaking a grammar that used one as a name.
+	/// </summary>
+	public const string ReservedWord         = "GRAM2025";
+
+	/// <summary>
 	/// The deepest the parser goes into what nests: an operand inside another (a group, braces, a
 	/// lookahead, a capture, a binding, a call's arguments, a rebinding, a switch), a condition's
 	/// parentheses, a C# type's arguments, a namespace inside another — one level each, so a group
@@ -248,6 +255,13 @@ sealed class GramParser
 			Report(ExpectedToken, $"Expected '{kind.Spelling() ?? kind.ToString()}'.");
 	}
 
+	string ExpectName(string kind)
+	{
+		RefuseReservedName(Current, kind);
+
+		return ExpectName();
+	}
+
 	string ExpectName()
 	{
 		if (At(TokenKind.Identifier))
@@ -256,6 +270,33 @@ sealed class GramParser
 		Report(ExpectedName, "Expected a name.");
 
 		return "";
+	}
+
+	static bool IsReservedWord(Token token)
+	{
+		return token.Kind is TokenKind.Identifier or TokenKind.BindingName or TokenKind.LengthName &&
+			token.Value is "true" or "false" or "null";
+	}
+
+	/// <summary>A reserved word where a name is declared; <paramref name="kind"/> says what it would name.</summary>
+	void RefuseReservedName(Token token, string kind)
+	{
+		if (IsReservedWord(token))
+			Report(
+				ReservedWord,
+				$"'{token.Value}' is reserved in a grammar and cannot name {kind}; rename it (for example '{token.Value}Value').",
+				new Location(token.Position, token.Length));
+	}
+
+	/// <summary>A reserved word where an operand is read.</summary>
+	void RefuseReservedOperand(Token token)
+	{
+		if (IsReservedWord(token))
+			Report(
+				ReservedWord,
+				$"'{token.Value}' is reserved in a grammar and has no meaning in a grammar yet. Write it as a literal " +
+				$"('{token.Value}') to match the text, or as C# after '@' to hand the value over.",
+				new Location(token.Position, token.Length));
 	}
 
 	/// <summary>A qualified name, dots and all: <c>System.Text</c>, <c>Lexical.Token</c>.</summary>
@@ -704,7 +745,7 @@ sealed class GramParser
 
 		Take();                                     // `namespace`
 
-		var name    = ExpectName();
+		var name    = ExpectName("a namespace");
 		var hasWith = TakeIfKeyword("with");
 
 		if (!hasWith && At(TokenKind.OpenParen))
@@ -818,7 +859,7 @@ sealed class GramParser
 		var target     = At(TokenKind.Identifier) && Next.Kind == TokenKind.Colon
 			? ParseReference() : ParseQuantifiedCore(targetAt);
 		var rebindings = TakeIfSuffixKeyword("with") ? ParseRebindings() : [];
-		var alias      = TakeIfSuffixKeyword("as") ? ExpectName() : null;
+		var alias      = TakeIfSuffixKeyword("as") ? ExpectName("an alias") : null;
 
 		// The third part a rule has, in the place it reads as the method's own: `parse
 		// … as Name : @T`. For a named rule it declares the public result contract;
@@ -908,7 +949,7 @@ sealed class GramParser
 		_toldDeep = false;
 
 		var start      = Current.Position;
-		var name       = ExpectName();
+		var name       = ExpectName("a rule");
 		var givesBack  = TakeIf(TokenKind.Question);
 		var parameters = At(TokenKind.OpenParen) ? ParseParameters() : [];
 		var type       = TakeIf(TokenKind.Colon) ? ParseType() : null;
@@ -979,7 +1020,7 @@ sealed class GramParser
 		while (!AtEnd && !At(TokenKind.CloseParen))
 		{
 			var start = Current.Position;
-			var name  = ExpectName();
+			var name  = ExpectName("a parameter");
 			var type  = TakeIf(TokenKind.Colon) ? ParseType() : null;
 
 			parameters.Add(new Param(name, type, From(start)));
@@ -1657,10 +1698,16 @@ sealed class GramParser
 	(int? Value, string? Name, LengthOf? Length) ParseCount()
 	{
 		if (At(TokenKind.Identifier))
+		{
+			RefuseReservedOperand(Current);
+
 			return (null, Take().Value, null);
+		}
 
 		if (At(TokenKind.LengthName))
 		{
+			RefuseReservedName(Current, "a binding");
+
 			var length = Take();
 
 			return (null, null, new LengthOf(length.Value!, new Location(length.Position, length.Length)));
@@ -1802,6 +1849,9 @@ sealed class GramParser
 		if (At(TokenKind.BindingName) && Next.Kind == TokenKind.Colon)
 		{
 			var at    = Current.Position;
+
+			RefuseReservedName(Current, "a binding");
+
 			var bound = Take().Value!;
 
 			Take();                                 // `:`
@@ -1813,6 +1863,9 @@ sealed class GramParser
 			return ParsePrimary();
 
 		var start = Current.Position;
+
+		RefuseReservedName(Current, "a capture");
+
 		var name  = Take().Value!;
 
 		Take();                                     // `:`
@@ -1894,12 +1947,16 @@ sealed class GramParser
 				return ParseReferenceOrCall();
 
 			case TokenKind.BindingName:
+				RefuseReservedName(Current, "a binding");
+
 				return new Expr.Same(Take().Value!) { At = From(start) };
 
 			// Reported and read past, not left to the generic message: what was meant is
 			// clear, and the fix is to write it where a count goes.
 			case TokenKind.LengthName:
 			{
+				RefuseReservedName(Current, "a binding");
+
 				var length = Take();
 
 				Report(
@@ -2166,6 +2223,10 @@ sealed class GramParser
 	{
 		var start         = Current.Position;
 		var isHost        = TakeIf(TokenKind.At);
+
+		if (!isHost && Next.Kind != TokenKind.Dot && At(TokenKind.Identifier))
+			RefuseReservedOperand(Current);
+
 		var name          = ExpectQualifiedName();
 		var typeArguments = new List<TypeRef>();
 
