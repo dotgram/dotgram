@@ -604,8 +604,9 @@ sealed partial class Grammar
 					.Select(r => r.Names.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(n => parameters.Contains(n)).ToHashSet(StringComparer.Ordinal))
 					.ToList();
 
-				// An alternative that names nothing and has no call of the type has nothing to build from (§4.1).
-				if (own.All(static names => names.Count == 0))
+				// An alternative that names nothing and has no call of the type has nothing to build from (§4.1). One that names
+				// only what the construction does not take is built with nothing from it, as §7.3 builds it.
+				if (!Walk([alternative], true).OfType<Named>().Any())
 				{
 					Features.Add("O-unnamed");
 					refusals.Add("E-UNNAMED");

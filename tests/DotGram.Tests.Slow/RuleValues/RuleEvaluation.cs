@@ -726,8 +726,9 @@ sealed partial class Grammar
 
 			Captures(node, Parameters(rule.Type), captured);
 
-			// Over bytes a text capture is a span of bytes: no constructor of a host type takes it, and C# says so.
-			if (mode == Mode.B && captured.Keys.Any(n => grammar.NameIsText(rule, n)))
+			// Over bytes a text capture is a span of bytes: no constructor of a host type takes it, and C# says so, whether or
+			// not the route made it.
+			if (mode == Mode.B && captured.Keys.Concat(grammar.NamesMade(node.Expr, rule)).Any(n => grammar.NameIsText(rule, n)))
 				throw new BytesIntoConstructor();
 
 			switch (rule.Type)
@@ -756,8 +757,8 @@ sealed partial class Grammar
 					var made  = grammar.NamesMade(node.Expr, rule);
 					var whole = Grammar.Whole("Hx", grammar.NamesOf(rule), out _)!;
 					var built = Grammar.ConstructionOf("Hx", whole, made, out _)!;
-					// A name the alternative makes on other routes is an empty text where captures are spans, not null.
-					var b     = captured.TryGetValue("b", out var bv) ? bv.Raw : made.Contains("b") && mode == Mode.S ? "" : "-";
+					// Printed alike where a name is missing, null or, where captures are spans, an empty text.
+					var b     = captured.TryGetValue("b", out var bv) && bv.Raw.Length > 0 ? bv.Raw : "-";
 
 					return Val.Host("Hx", built.Count switch
 					{

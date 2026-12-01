@@ -131,8 +131,8 @@ static class RulePrinter
 		"\t{\n" +
 		"\t\tpublic readonly string V;\n" +
 		"\t\tpublic Hx(string a) { V = \"hx1:\" + a; }\n" +
-		"\t\tpublic Hx(string a, string? b) { V = \"hx2:\" + a + \"/\" + (b ?? \"-\"); }\n" +
-		"\t\tpublic Hx(string a, string? b, string c = \"dc\") { V = \"hx3:\" + a + \"/\" + (b ?? \"-\") + \"/\" + c; }\n" +
+		"\t\tpublic Hx(string a, string? b) { V = \"hx2:\" + a + \"/\" + (string.IsNullOrEmpty(b) ? \"-\" : b); }\n" +
+		"\t\tpublic Hx(string a, string? b, string c = \"dc\") { V = \"hx3:\" + a + \"/\" + (string.IsNullOrEmpty(b) ? \"-\" : b) + \"/\" + c; }\n" +
 		"\t\tpublic override string ToString() { return V; }\n" +
 		"\t}\n" +
 		"\tpublic sealed class Hd\n" +
