@@ -67,6 +67,7 @@ input, and compile-time diagnostics that point back into the grammar.
 | [Visual Studio](visual-studio.md) | The extension, and the `StringSyntax` annotations. |
 | [VS Code](vscode.md) | The extension for `.gram` files and grammars in C# strings, and the language server it runs. |
 | [Untrusted input](untrusted-input.md) | What a parser bounds, what it does not, and what to do. |
+| [Query language](query-language.md) | `DotGram.QueryLanguage`: queries in untrusted text over the data a host exposes, run by its LINQ provider. Not published yet. |
 | [Status](status.md) | What this version does, held against the specification. |
 | [API reference](api/index.md) | The public types of the runtime libraries. |
 

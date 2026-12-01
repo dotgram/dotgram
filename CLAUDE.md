@@ -75,6 +75,10 @@ src/
 	                      referencing the package (docs/cli.md)
 	DotGram.ExpressionLanguage/ the C#-style expression language, a package of its own:
 	                      ExpressionParser, in the namespace the project is named for
+	DotGram.QueryLanguage/ the query language for untrusted text, a package of its own, not yet
+	                      published: QlModelBuilder declares what may be queried, QlModel turns a
+	                      text into the host's IQueryable. README.md and skills/ ship in the
+	                      package (docs/query-language.md)
 	DotGram.Finance/      FIX, a package of its own: the wire read into typed fields and the
 	                      messages built over them, one door (FixParser) and the checks per
 	                      version. README.md and SKILL.md ship on NuGet
