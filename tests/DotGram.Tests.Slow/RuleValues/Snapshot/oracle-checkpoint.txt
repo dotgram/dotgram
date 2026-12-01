@@ -1,4 +1,4 @@
-cells 196119, shapes 38517, cells with no outcome in the files 0
+cells 196179, shapes 38525, cells with no outcome in the files 0
 
 cells by what the oracle says against 0.3.0
     2306  0.3.0 failed: the generated type's value is expected
@@ -21,10 +21,10 @@ cells by what the oracle says against 0.3.0
        3  allowed: untyped-rule-read-through
       42  allowed: zero-repetition-operand-refused
      122  oracle reads no match, 0.3.0 csharp
-     184  oracle reads no match, 0.3.0 gram
+     188  oracle reads no match, 0.3.0 gram
       61  published version did not match the input
-   67222  published version refused, oracle builds
-   59982  refused by both
+   67254  published version refused, oracle builds
+   60006  refused by both
     1206  refused by both: a documented refusal of 0.3.0 is held
     6184  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
 
