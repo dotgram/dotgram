@@ -611,6 +611,10 @@ static class RuleShapes
 			yield return Spaced(mode + ", a string that reads nothing between built strings", "none", lexical, 2,
 				new Sequence(word, C(Helper.Zw, Atom.Built), word));
 
+			yield return Spaced(mode + ", turns read two ways with names a guard reads", "@string", lexical, 2,
+				new Sequence(L("<"), new Wrapped(Wrap.Star, new Choice(new Sequence(new Named("w", word), L(",")), new Sequence(new Named("v", word), L(";")))),
+					L(">"), new Guard("Seen(w) && Seen(v)", "w")));
+
 			// Over tokens the helpers are terminals of a namespace of their own: what a part reads after its last piece is held
 			// over tokens by JoinedTriviaTests.
 			if (lexical)
@@ -626,6 +630,14 @@ static class RuleShapes
 				new Sequence(L("("), new Wrapped(Wrap.Star, C(Helper.Lx, Atom.TemplateCall)), L(")")));
 			yield return Spaced(mode + ", a string that ends with a piece that reads nothing", "none", lexical, 2,
 				new Sequence(L("("), C(Helper.Tz, Atom.OwnOverMaking), L(")")));
+			yield return Spaced(mode + ", a switch on a name of a string with an optional tail", "@string", lexical, 2,
+				new Sequence(L("<"), new Named("w", C(Helper.Tx, Atom.OwnOverMaking)), new SwitchOn("w"), L(">")));
+			yield return Spaced(mode + ", one name on a string with an optional tail in two ways", "@string", lexical, 2,
+				new Sequence(L("<"), new Choice(new Sequence(new Named("w", C(Helper.Tx, Atom.OwnOverMaking)), L("!")),
+					new Sequence(new Named("w", C(Helper.Tx, Atom.OwnOverMaking)), L("?"))), L(">"), new Guard("Seen(w)", "w")));
+			yield return Spaced(mode + ", one name on a string with an optional tail and on a text rule", "@string", lexical, 2,
+				new Sequence(L("<"), new Choice(new Sequence(new Named("w", C(Helper.Tx, Atom.OwnOverMaking)), L("!")),
+					new Sequence(new Named("w", C(Helper.Bare)), L("?"))), L(">"), new Guard("Seen(w)", "w")));
 		}
 	}
 

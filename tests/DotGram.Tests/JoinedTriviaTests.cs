@@ -110,6 +110,12 @@ public sealed class JoinedTriviaTests
 		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';'))* & '>' & when @(w != null)", "< a  , b ! ;>", "< W:a  , W:b ! ;>"),
 		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';') & when @(w.Length > 0))* & '>'", "< a  , b ! ;>", "< W:a  , W:b ! ;>"),
 
+		// A name a switch reads, one name in two ways, and a guard as the last piece.
+		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & w: T & switch @(w) { case \"W:a\": '?' default: ';' } & '>'", "< a  ? >", "< W:a  ? >"),
+		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: T & '?') & '>' & when @(w == \"W:a\")", "< a  ? >", "< W:a  ? >"),
+		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: Word & '?') & '>' & when @(w != null)", "< a  ? >", "< W:a  ? >"),
+		(Spaces + Built + "T3 : @string = Word & when @(true)\nStart = '(' & T3 & ')'", "( a  )", "( W:a  )"),
+
 		// The turns of a repetition that are a choice: the trivia inside a turn gives its text. Between two turns none is read,
 		// as in any rule (Choice_turns_are_read_the_same_whatever_reads_the_value).
 		(Spaces + Built + "Start : @string = Word & (',' & Word | ';' & Word)*", "a, b; c", "W:a, W:b; W:c"),
@@ -204,6 +210,12 @@ public sealed class JoinedTriviaTests
 
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';'))* & '>' & when @(w != null)", "< a  , b ! ;>", "< W:a  , W:b ! ;>", carrier, direct);
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';') & when @(w.Length > 0))* & '>'", "< a  , b ! ;>", "< W:a  , W:b ! ;>", carrier, direct);
+
+					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & w: T & switch @(w) { case \"W:a\": '?' default: ';' } & '>'", "< a  ? >", "< W:a  ? >", carrier, direct);
+					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: T & '?') & '>' & when @(w == \"W:a\")", "< a  ? >", "< W:a  ? >", carrier, direct);
+					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: Word & '?') & '>' & when @(w != null)", "< a  ? >", "< W:a  ? >", carrier, direct);
+					data.Add(tokens + "T3 : @string = Word & when @(true)\nStart = '(' & T3 & ')'", "( a  )", "( W:a  )", carrier, direct);
+					data.Add(tokens + "Start : @string = '<' & (w: Word & ',' | v: Word & ';')* & '>' & when @(w.Length + v.Length > 0)", "< a , b ; >", "< W:a , W:b ; >", carrier, direct);
 
 					// The turns of a repetition that are a choice.
 					data.Add(tokens + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c", carrier, direct);

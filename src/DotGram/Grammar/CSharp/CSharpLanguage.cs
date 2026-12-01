@@ -213,14 +213,22 @@ sealed class CSharpLanguage : ITargetLanguage
 	{
 		var bound = new StringBuilder();
 
-		// Each name a pattern binds before the condition, which then reads it as the text it was: `is var` always matches.
-		foreach (var (name, pair, optional, many) in names)
-			bound.Append(
-				many ? $"global::System.Array.ConvertAll({pair}, one => one.Item1) is var {name} && "
-				: optional ? $"((global::System.ValueTuple<string, string>?){pair})?.Item1 is var {name} && "
-				: $"{pair}.Item1 is var {name} && ");
+		// Each name a pattern binds before the code, which then reads it as the text it was: `is var` always matches, and
+		// what the code gives is what it gave, whatever its type. A name written in more than one place is the one that read.
+		foreach (var name in names.Select(static one => one.Name).Distinct(StringComparer.Ordinal))
+		{
+			var all = names.Where(one => one.Name == name).ToList();
 
-		return "(" + bound + code + ")";
+			var text = all.Count == 1 && !all[0].Optional
+				? all[0].Many ? $"global::System.Array.ConvertAll({all[0].Pair}, one => one.Item1)" : $"{all[0].Pair}.Item1"
+				: string.Join(" ?? ", all.Select(static one => one.Many
+					? $"(global::System.Array.ConvertAll({one.Pair}, one => one.Item1) is {{ Length: > 0 }} {one.Pair}Texts ? {one.Pair}Texts : null)"
+					: $"((global::System.ValueTuple<string, string>?){one.Pair})?.Item1"));
+
+			bound.Append($"({text}) is var {name} && ");
+		}
+
+		return "(" + bound + "true ? " + code + " : throw new global::System.InvalidOperationException())";
 	}
 
 	public string Spelling(KnownType kind)

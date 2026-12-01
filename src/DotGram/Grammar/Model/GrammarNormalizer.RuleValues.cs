@@ -985,6 +985,14 @@ sealed partial class GrammarNormalizer
 		var moved       = false;
 		var conditional = 0;
 		var read        = NamesReadIn(_bodies[rule], alternative);
+
+		// A name a guard reads that is a joined string read as a part anywhere in the alternative is a pair wherever it is
+		// written, so that the guard reads one name of one kind.
+		var pairNames = new HashSet<string>(
+			NodeWalk.Descendants(alternative).OfType<Node.Capture>()
+				.Where(capture => read.Contains(capture.Name) && capture.Body is Node.Call call && HasPair(call))
+				.Select(static capture => capture.Name),
+			StringComparer.Ordinal);
 		var unreachable = (string?)null;
 
 		Walk(alternative, Visit, out var rewritten);
@@ -1001,10 +1009,25 @@ sealed partial class GrammarNormalizer
 
 		if (_paired.Contains(rule))
 		{
-			end       = Unreserved("item" + reserved.Count, reserved);
-			rewritten = rewritten is Node.Sequence(var items) && items.Count > 0
-				? new Node.Sequence([.. items.Take(items.Count - 1), new Node.Capture(end, items[^1])])
-				: new Node.Capture(end, rewritten);
+			// From the last piece that reads to the end: a guard or a lookahead after it reads nothing, and stands before the
+			// input after that piece.
+			end = Unreserved("item" + reserved.Count, reserved);
+
+			if (rewritten is Node.Sequence(var items) && items.Count > 0)
+			{
+				var last = items.Count - 1;
+
+				while (last > 0 && items[last] is Node.Guard or Node.Condition or Node.Lookahead or Node.Behind or Node.Glue or Node.Empty)
+					last--;
+
+				var tail = items.Skip(last).ToList();
+
+				rewritten = new Node.Sequence([.. items.Take(last), new Node.Capture(end, tail.Count == 1 ? tail[0] : new Node.Sequence(tail))]);
+			}
+			else
+			{
+				rewritten = new Node.Capture(end, rewritten);
+			}
 
 			_trailCaptures.Add((rule, end));
 			_listed.Add((rule, end));
@@ -1067,7 +1090,7 @@ sealed partial class GrammarNormalizer
 						var inner = Trailed(item);
 
 						if (inner is Node.Capture(var after, Node.Call) && _seamCaptures.Contains((rule, after)) && built.Count > 0 &&
-							built[^1] is Node.Capture(_, Node.Call { Rule: var part }) && _paired.Contains(part))
+							built[^1] is Node.Capture(_, Node.Call { Rule: var part }) && _paired.Contains(part) && !_plainPairs.Contains(part))
 						{
 							afterPairs.Add(after);
 						}
@@ -1121,6 +1144,12 @@ sealed partial class GrammarNormalizer
 				PieceOf(rule, call, empty) is Piece.Built or Piece.Char;
 		}
 
+		// Whether a call of a joined string is read as a pair, made or not yet.
+		bool HasPair(Node.Call call)
+		{
+			return _pairs.ContainsKey(call.Rule) || ReadThrough(call.Rule) && _trivia.ContainsKey(call.Rule);
+		}
+
 		// The pair a call of a joined string is read as, where it has one.
 		Node.Call? Paired(Node.Call call)
 		{
@@ -1144,14 +1173,14 @@ sealed partial class GrammarNormalizer
 			{
 				// A name a guard reads, on a joined string read as a part: the part is its pair, which the join reads, and the
 				// guard reads the name as the pair's text, the trivia after its last piece left out.
-				case Node.Capture(var named, Node.Call call) when read.Contains(named) && Paired(call) is { } pair:
+				case Node.Capture(var named, Node.Call call) when pairNames.Contains(named):
 				{
 					var name = Unreserved("item" + reserved.Count, reserved);
 
 					parts.Add(JoinPart.Held(name));
 					renamed.Add((named, name, conditional > 0, false));
 
-					return new WalkStep(new Node.Capture(name, pair), false);
+					return new WalkStep(new Node.Capture(name, Paired(call) ?? new Node.Call(TextPair(rule, call), [])), false);
 				}
 
 				// A group is gone into: what it holds is joined in place, and a brace keeps its commit around the captures.
@@ -1257,12 +1286,12 @@ sealed partial class GrammarNormalizer
 							}
 
 							// A name on a joined string read as a part holds its pair, one per turn; the guard reads the texts.
-							case Node.Capture(var named, Node.Call call) when Paired(call) is { } pair:
+							case Node.Capture(var named, Node.Call call) when pairNames.Contains(named) || HasPair(call):
 							{
 								var name = Unreserved("item" + reserved.Count, reserved);
 
 								turn.Add(JoinPart.Held(name));
-								rebuilt.Add(new Node.Capture(name, pair));
+								rebuilt.Add(new Node.Capture(name, Paired(call) ?? new Node.Call(TextPair(rule, call), [])));
 								renamed.Add((named, name, false, true));
 								break;
 							}
@@ -1360,7 +1389,9 @@ sealed partial class GrammarNormalizer
 
 				// Where a piece is a joined string read as a part, every piece is gathered as a pair, so that the part's trivia
 				// after its last piece is the join's: a piece of text is its text and nothing after it, trivia nothing and itself.
-				var pairs = NodeWalk.Descendants(repeated).OfType<Node.Call>().Any(call => Paired(call) is not null);
+				// So is every piece where the string reads trivia: over tokens a piece hands on the input after its last token,
+				// which is the text between two turns read in more than one way, as between the turns of a rule of their own.
+				var pairs = _trivia.ContainsKey(rule) || NodeWalk.Descendants(repeated).OfType<Node.Call>().Any(call => Paired(call) is not null);
 
 				Walk(repeated, Gather, out var rewritten);
 
@@ -1827,18 +1858,28 @@ sealed partial class GrammarNormalizer
 		if (_textPairs.TryGetValue(key, out var made))
 			return made;
 
+		// Over tokens the input after the piece's last token stands after it (ResultMember.Trails); over characters nothing.
 		made = Synthetic(
 			call.Rule.Declaration is null || call.Arguments.Count > 0 ? owner : call.Rule, call.Rule.Name + "_Pair",
-			new Node.Construct(new Node.Capture("text", call), new Construction.Expression(_language.PairValue("text", null))),
+			new Node.Construct(
+				new Node.Capture("after", new Node.Capture("text", call)), new Construction.Expression(_language.PairValue("text", "after"))),
 			JoinedPair, ValueSource.Explicit);
 
 		_textPairs[key] = made;
 		_paired.Add(made);
+		_plainPairs.Add(made);
+		_trailCaptures.Add((made, "after"));
 
 		return made;
 	}
 
 	readonly Dictionary<(RuleSymbol, string), RuleSymbol> _textPairs = [];
+
+	/// <summary>
+	/// The pairs of a piece that is no joined string (<see cref="TextPair"/>): a seam after one gives its text as after the
+	/// piece itself.
+	/// </summary>
+	readonly HashSet<RuleSymbol> _plainPairs = [];
 
 	/// <summary>
 	/// The pieces of a repetition a string joins where it stands, by rule: the member that gathers them, named by the first
