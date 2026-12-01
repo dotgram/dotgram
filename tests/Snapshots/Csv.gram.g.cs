@@ -86,7 +86,6 @@ namespace DotGram.Snapshots
 					case 30: goto S30;
 					case 31: goto S31;
 					case 32: goto S32;
-					case 33: goto S33;
 					default: expected = null; goto Fail;
 				}
 
@@ -136,7 +135,7 @@ namespace DotGram.Snapshots
 				S7:
 				{
 					var callIndex = entries.Count;
-					entries.Add(new ParserEntry(ParserEntry.Call, 13, p, call, atomic, repeat, lookahead, 0, 2));
+					entries.Add(new ParserEntry(ParserEntry.Call, 13, p, call, atomic, repeat, lookahead, 1, 2));
 					call = callIndex;
 				}
 
@@ -150,13 +149,13 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(9);
+						expected = ExpectedSet_DotGram(7);
 						goto Fail;
 					}
 					c = text[p];
 					if (!(((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))))
 					{
-						expected = ExpectedSet_DotGram(9);
+						expected = ExpectedSet_DotGram(7);
 						goto Fail;
 					}
 					p++;
@@ -166,13 +165,13 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(9);
+						expected = ExpectedSet_DotGram(7);
 						goto S11;
 					}
 					c = text[p];
 					if (!(((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))))
 					{
-						expected = ExpectedSet_DotGram(9);
+						expected = ExpectedSet_DotGram(7);
 						goto S11;
 					}
 					p++;
@@ -246,7 +245,7 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length || text[p] != ',')
 					{
-						expected = ExpectedSet_DotGram(7);
+						expected = ExpectedSet_DotGram(6);
 						goto Fail;
 					}
 					p += 1;
@@ -267,13 +266,13 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S21;
 					}
 					c = text[p];
 					if (!(((c >= '0' && c <= '9'))))
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S21;
 					}
 					p++;
@@ -283,13 +282,13 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S19;
 					}
 					c = text[p];
 					if (!(((c >= '0' && c <= '9'))))
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S19;
 					}
 					p++;
@@ -428,13 +427,13 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S25;
 					}
 					c = text[p];
 					if (!(((c >= '0' && c <= '9'))))
 					{
-						expected = ExpectedSet_DotGram(6);
+						expected = ExpectedSet_DotGram(5);
 						goto S25;
 					}
 					p++;
@@ -445,14 +444,14 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(6);
-						goto S21;
+						expected = ExpectedSet_DotGram(5);
+						goto Fail;
 					}
 					c = text[p];
 					if (!(((c >= '0' && c <= '9'))))
 					{
-						expected = ExpectedSet_DotGram(6);
-						goto S21;
+						expected = ExpectedSet_DotGram(5);
+						goto Fail;
 					}
 					p++;
 					goto S26;
@@ -467,38 +466,32 @@ namespace DotGram.Snapshots
 
 				S29:
 				{
-					turn0 = p;
-					goto S28;
-				}
-
-				S30:
-				{
 					p = turn0;
 					goto Return;
 				}
 
-				S31:
+				S30:
 				{
 					p = turn0;
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
 				}
 
-				S32:
+				S31:
 				{
 					if ((uint)p >= (uint)text.Length)
 					{
-						expected = ExpectedSet_DotGram(10);
-						goto S30;
+						expected = ExpectedSet_DotGram(9);
+						goto S29;
 					}
 					p++;
-					goto S31;
+					goto S30;
 				}
 
-				S33:
+				S32:
 				{
 					turn0 = p;
-					goto S32;
+					goto S31;
 				}
 
 				Return:
@@ -555,6 +548,7 @@ namespace DotGram.Snapshots
 				return p;
 
 				Fail:
+				if (expected != null && call >= 0 && entries[call].Value > 0 && p == entries[call].Position) expected = Lexeme_DotGram(entries[call].Value);
 				if (lookahead < 0 && p > failure.Position)
 				{
 					failure.Position = p;
@@ -702,7 +696,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_Amount(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value)
 		{
 			object? recognized;
-			var end = Recognize_DotGram(text, pos, 29, 3, false, true, ref failure, out recognized);
+			var end = Recognize_DotGram(text, pos, 28, 3, false, true, ref failure, out recognized);
 			value = end < 0 ? default! : (int)recognized!;
 			return end;
 		}
@@ -710,7 +704,7 @@ namespace DotGram.Snapshots
 		static int Rec_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			object? recognized;
-			var end = Recognize_DotGram(text, pos, 33, -1, false, true, ref failure, out recognized);
+			var end = Recognize_DotGram(text, pos, 32, -1, false, true, ref failure, out recognized);
 			return end;
 		}
 
@@ -916,6 +910,15 @@ namespace DotGram.Snapshots
 				}
 			}
 		}
+
+			static string[] Lexeme_DotGram(int which)
+			{
+				switch (which)
+				{
+					case 1: return ExpectedSet_DotGram(7);
+					default: return ExpectedSet_DotGram(7);
+				}
+			}
 
 		struct Failure
 		{
@@ -1498,19 +1501,18 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACGJLNPRTVXBADBCDCBDBBBCBEBFBGBHBIBJ";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[11], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACGJLNPRTVBADBCDCBDBBBCBEBFBGBHBI";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[10], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"end of input",
 					"\"\\r\\n\"",
 					"'\\n'",
 					"'\\r'",
-					"Amount",
 					"['0'..'9']",
 					"','",
-					"\u0002when @(text.Length <= 16)",
 					"['A'..'Z' | 'a'..'z']",
+					"\u0002when @(text.Length <= 16)",
 					"any",
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;
@@ -1519,7 +1521,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[11];
+				starts = new int[10];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

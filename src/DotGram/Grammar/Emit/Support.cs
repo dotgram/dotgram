@@ -4249,6 +4249,7 @@ static partial class CSharpEmitter
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		// <named>
 		/// <summary>
 		/// Records the name of a rule that reads one lexeme where a call of it refused having read nothing: what
 		/// the call recorded there is dropped for the name (docs/syntax.md §7.5).
@@ -4268,11 +4269,13 @@ static partial class CSharpEmitter
 
 			var more = failure.ExpectedMore;
 
+			// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
 			if (stood < 0)
 			{
 				if (failure.Expected == null && (more == null || more.Count == 0))
 					return;
 
+				/*REFUSED*/
 				failure.Expected = expected;
 				more?.Clear();
 
@@ -4285,6 +4288,47 @@ static partial class CSharpEmitter
 			Untied_DotGram(more, stood);
 			Refuse_DotGram(ref failure, at, expected);
 		}
+		// </named>
+		// <namedkinds>
+
+		/// <summary>
+		/// <c>Refuse_DotGram_Named</c> where the parser reads tokens: where what the call recorded here, after
+		/// what stood here before it, is said already — every kind of it named by a set that stood here
+		/// first — the call adds nothing, and its name is not said for it.
+		/// </summary>
+		/// <remarks>
+		/// A choice over kinds says what its alternatives begin with by their kinds, and a call it says its
+		/// set over is dropped for that set (<c>Refuse_DotGram_Over</c>), the call's name with it. Read again
+		/// at the same place the call records its kinds again, which the choice's set holds; naming it there
+		/// would say the name where it refused a second time and not where it refused once, and a memo of
+		/// failures, answering for the second, would say otherwise than the reading without one.
+		/// </remarks>
+		static void Refuse_DotGram_NamedKinds(ref Failure failure, int at, string[] expected, int stood)
+		{
+			if (stood >= 0 && at == failure.Position && failure.ExpectedMore is { } more && more.Count > stood && HeldTies_DotGram(failure.Expected, more, stood))
+				return;
+
+			Refuse_DotGram_Named(ref failure, at, expected, stood);
+		}
+
+		/// <summary>Whether every item of the sets tied after the first <paramref name="stood"/> is named by the first set or one of those.</summary>
+		static bool HeldTies_DotGram(string[]? first, global::System.Collections.Generic.List<string[]> more, int stood)
+		{
+			for (var at = stood; at < more.Count; at++)
+				foreach (var item in more[at])
+				{
+					var held = first != null && global::System.Array.IndexOf(first, item) >= 0;
+
+					for (var before = 0; !held && before < stood; before++)
+						held = global::System.Array.IndexOf(more[before], item) >= 0;
+
+					if (!held)
+						return false;
+				}
+
+			return true;
+		}
+		// </namedkinds>
 
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
