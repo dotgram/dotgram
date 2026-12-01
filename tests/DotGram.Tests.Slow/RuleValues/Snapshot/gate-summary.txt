@@ -1,94 +1,94 @@
-shapes 38525, jobs 115575, cells 196179, batches 1806, seed 20261125, elapsed 2683 s, whole-batch crashes 0, unattributed errors 0, head warns new 0
-the bounded enumeration: core 7918, deviations 2754, atoms 1890, left recursion 42, extraction pairs in this run 9182
+shapes 38547, jobs 115641, cells 196311, batches 1807, seed 20261125, elapsed 3372 s, whole-batch crashes 0, unattributed errors 0, head warns new 0
+the bounded enumeration: core 7918, deviations 2754, atoms 1890, left recursion 42, extraction pairs in this run 9193
 
-same	32515
-relaxed	69794
-refused-now	18530
-value-changed	6856
-warn-only	7196
-error-to-error	61288
+same	32739
+relaxed	69906
+refused-now	18334
+value-changed	6858
+warn-only	7200
+error-to-error	61274
 
 by mode
-error-to-error	B	25436
-error-to-error	D	17847
-error-to-error	S	18005
-refused-now	B	7394
-refused-now	D	5607
-refused-now	S	5529
-relaxed	B	19070
-relaxed	D	24493
-relaxed	S	26231
-same	B	9907
-same	D	12073
-same	S	10535
+error-to-error	B	25462
+error-to-error	D	17839
+error-to-error	S	17973
+refused-now	B	7338
+refused-now	D	5523
+refused-now	S	5473
+relaxed	B	19088
+relaxed	D	24511
+relaxed	S	26307
+same	B	9963
+same	D	12185
+same	S	10591
 value-changed	B	1214
-value-changed	D	2921
+value-changed	D	2923
 value-changed	S	2721
 warn-only	B	2372
-warn-only	D	2452
+warn-only	D	2456
 warn-only	S	2372
 
 by tier
 error-to-error	atoms	1665
 error-to-error	atoms+trivia	1665
-error-to-error	core	11804
-error-to-error	core+trivia	11804
+error-to-error	core	11788
+error-to-error	core+trivia	11788
 error-to-error	deviation	3219
 error-to-error	deviation+trivia	3219
-error-to-error	fixed	58
-error-to-error	inlined	11912
+error-to-error	fixed	94
+error-to-error	inlined	11948
 error-to-error	landmark	6
 error-to-error	leftrec	24
 error-to-error	leftrec+trivia	24
-error-to-error	random	7942
-error-to-error	random+trivia	7946
+error-to-error	random	7915
+error-to-error	random+trivia	7919
 refused-now	atoms	1334
 refused-now	atoms+trivia	1334
-refused-now	core	2889
-refused-now	core+trivia	2889
+refused-now	core	2849
+refused-now	core+trivia	2849
 refused-now	deviation	1402
 refused-now	deviation+trivia	1402
-refused-now	fixed	79
-refused-now	inlined	6303
+refused-now	fixed	81
+refused-now	inlined	6305
 refused-now	landmark	26
 refused-now	leftrec	6
 refused-now	leftrec+trivia	6
-refused-now	random	432
-refused-now	random+trivia	428
+refused-now	random	372
+refused-now	random+trivia	368
 relaxed	atoms	3844
 relaxed	atoms+trivia	3844
-relaxed	core	11707
-relaxed	core+trivia	11707
+relaxed	core	11723
+relaxed	core+trivia	11723
 relaxed	deviation	4443
 relaxed	deviation+trivia	4443
-relaxed	fixed	89
-relaxed	inlined	20132
+relaxed	fixed	102
+relaxed	inlined	20145
 relaxed	landmark	41
 relaxed	leftrec	214
 relaxed	leftrec+trivia	214
-relaxed	random	4556
-relaxed	random+trivia	4560
+relaxed	random	4583
+relaxed	random+trivia	4587
 same	atoms	1401
 same	atoms+trivia	1401
-same	core	6644
-same	core+trivia	6644
+same	core	6684
+same	core+trivia	6684
 same	deviation	2740
 same	deviation+trivia	2740
-same	fixed	81
-same	inlined	7813
+same	fixed	93
+same	inlined	7825
 same	landmark	33
 same	leftrec	14
 same	leftrec+trivia	14
-same	random	1497
-same	random+trivia	1493
+same	random	1557
+same	random+trivia	1553
 value-changed	atoms	408
 value-changed	atoms+trivia	408
 value-changed	core	1058
 value-changed	core+trivia	1058
 value-changed	deviation	892
 value-changed	deviation+trivia	892
-value-changed	fixed	134
-value-changed	inlined	1822
+value-changed	fixed	135
+value-changed	inlined	1823
 value-changed	landmark	26
 value-changed	leftrec	12
 value-changed	leftrec+trivia	12
@@ -100,41 +100,41 @@ warn-only	core	1970
 warn-only	core+trivia	1970
 warn-only	deviation	600
 warn-only	deviation+trivia	600
-warn-only	fixed	30
-warn-only	inlined	1494
+warn-only	fixed	32
+warn-only	inlined	1496
 warn-only	landmark	12
 warn-only	random	152
 warn-only	random+trivia	152
 
 by operand kind (the helpers a shape reads as operands: text, making, both, or none)
 error-to-error	both	5300
-error-to-error	making	40416
-error-to-error	none	12002
-error-to-error	text	3570
+error-to-error	making	40338
+error-to-error	none	12030
+error-to-error	text	3606
 refused-now	both	2944
-refused-now	making	9576
-refused-now	none	3003
-refused-now	text	3007
+refused-now	making	9384
+refused-now	none	2997
+refused-now	text	3009
 relaxed	both	11138
-relaxed	making	31476
-relaxed	none	11411
-relaxed	text	15769
+relaxed	making	31554
+relaxed	none	11432
+relaxed	text	15782
 same	both	2973
-same	making	20201
-same	none	4405
-same	text	4936
+same	making	20393
+same	none	4425
+same	text	4948
 value-changed	both	1324
 value-changed	making	4794
-value-changed	none	144
-value-changed	text	594
+value-changed	none	145
+value-changed	text	595
 warn-only	both	906
 warn-only	making	6118
-warn-only	none	100
-warn-only	text	72
+warn-only	none	102
+warn-only	text	74
 
 by operand helper (a cell counts once for each helper it reads)
-error-to-error	(none)	4206
-error-to-error	Bare (text)	5171
+error-to-error	(none)	4242
+error-to-error	Bare (text)	5207
 error-to-error	Bx (making)	3246
 error-to-error	Bxa (making)	4094
 error-to-error	C4 (text)	1274
@@ -143,8 +143,8 @@ error-to-error	G (text)	1290
 error-to-error	Gs (text)	156
 error-to-error	Item (making)	1722
 error-to-error	L(Word) (making)	1
-error-to-error	Lf (making)	2476
-error-to-error	Lfa (making)	2926
+error-to-error	Lf (making)	2444
+error-to-error	Lfa (making)	2888
 error-to-error	Lx(Word) (text)	3
 error-to-error	Mid (text)	1148
 error-to-error	Mids (text)	96
@@ -157,22 +157,22 @@ error-to-error	Ow (text)	1151
 error-to-error	Ows (text)	114
 error-to-error	P(Word) (plumbing)	910
 error-to-error	P2 (plumbing)	938
-error-to-error	Plain (plumbing)	16452
+error-to-error	Plain (plumbing)	16390
 error-to-error	Sp (making)	402
 error-to-error	Span (text)	336
 error-to-error	Ta (making)	1
 error-to-error	Tx (text)	9
 error-to-error	Wa (making)	1
-error-to-error	Word (making)	19881
+error-to-error	Word (making)	19819
 error-to-error	Ws (making)	1
-refused-now	(none)	1181
-refused-now	Bare (text)	5415
+refused-now	(none)	1183
+refused-now	Bare (text)	5417
 refused-now	Bx (making)	3
 refused-now	C4 (text)	76
 refused-now	Esc (making)	774
 refused-now	Item (making)	3
-refused-now	Lf (making)	406
-refused-now	Lfa (making)	228
+refused-now	Lf (making)	278
+refused-now	Lfa (making)	172
 refused-now	Mid (text)	68
 refused-now	Mids (text)	3
 refused-now	Mw (making)	740
@@ -181,16 +181,16 @@ refused-now	O (making)	240
 refused-now	Ow (text)	612
 refused-now	P(Word) (plumbing)	597
 refused-now	P2 (plumbing)	564
-refused-now	Plain (plumbing)	2083
+refused-now	Plain (plumbing)	1997
 refused-now	Sp (making)	3
 refused-now	Span (text)	6
 refused-now	Tx (text)	6
 refused-now	Tz (text)	1
 refused-now	Ux (plumbing)	3
-refused-now	Word (making)	8697
+refused-now	Word (making)	8593
 refused-now	Zw (making)	3
-relaxed	(none)	5945
-relaxed	Bare (text)	8782
+relaxed	(none)	5958
+relaxed	Bare (text)	8795
 relaxed	Bx (making)	913
 relaxed	Bxa (making)	1344
 relaxed	C4 (text)	1784
@@ -199,8 +199,8 @@ relaxed	G (text)	1875
 relaxed	Gs (text)	2628
 relaxed	Item (making)	608
 relaxed	L(Word) (making)	5
-relaxed	Lf (making)	908
-relaxed	Lfa (making)	1348
+relaxed	Lf (making)	940
+relaxed	Lfa (making)	1386
 relaxed	Lx(Word) (text)	6
 relaxed	Mid (text)	1560
 relaxed	Mids (text)	1668
@@ -213,23 +213,23 @@ relaxed	Ow (text)	1054
 relaxed	Ows (text)	1644
 relaxed	P(Word) (plumbing)	1118
 relaxed	P2 (plumbing)	1116
-relaxed	Plain (plumbing)	10810
+relaxed	Plain (plumbing)	10872
 relaxed	Sp (making)	15132
 relaxed	Span (text)	10542
 relaxed	Ta (making)	2
 relaxed	Tx (text)	6
 relaxed	Wa (making)	2
-relaxed	Word (making)	10319
+relaxed	Word (making)	10381
 relaxed	Ws (making)	8
-same	(none)	1723
-same	Bare (text)	2842
+same	(none)	1735
+same	Bare (text)	2854
 same	Bx (making)	1754
 same	Bxa (making)	2302
 same	C4 (text)	184
 same	Esc (making)	390
 same	Item (making)	1061
-same	Lf (making)	1730
-same	Lfa (making)	2212
+same	Lf (making)	1858
+same	Lfa (making)	2268
 same	Mid (text)	164
 same	Mids (text)	744
 same	Mw (making)	366
@@ -240,14 +240,14 @@ same	Ow (text)	204
 same	Ows (text)	771
 same	P(Word) (plumbing)	232
 same	P2 (plumbing)	218
-same	Plain (plumbing)	4826
+same	Plain (plumbing)	4912
 same	Sp (making)	4713
 same	Span (text)	3714
 same	Tx (text)	2
 same	Ux (plumbing)	2
-same	Word (making)	7656
-value-changed	(none)	22
-value-changed	Bare (text)	836
+same	Word (making)	7760
+value-changed	(none)	23
+value-changed	Bare (text)	837
 value-changed	Bx (making)	478
 value-changed	Bxa (making)	478
 value-changed	Esc (making)	166
@@ -270,8 +270,8 @@ value-changed	Tz (text)	2
 value-changed	Ux (plumbing)	4
 value-changed	Word (making)	2478
 value-changed	Zw (making)	6
-warn-only	(none)	72
-warn-only	Bare (text)	978
+warn-only	(none)	74
+warn-only	Bare (text)	980
 warn-only	Bx (making)	578
 warn-only	Bxa (making)	656
 warn-only	Esc (making)	30
@@ -288,7 +288,7 @@ by type
 error-to-error	:Bare	4594
 error-to-error	:Bx	3964
 error-to-error	:Item	2670
-error-to-error	:Lf	3106
+error-to-error	:Lf	3090
 error-to-error	:Num	3144
 error-to-error	:O	2274
 error-to-error	:Plain	6084
@@ -296,7 +296,12 @@ error-to-error	:Sp	378
 error-to-error	:Span	372
 error-to-error	:Word	5110
 error-to-error	@Box	4660
-error-to-error	@Pr	3692
+error-to-error	@Hd	4
+error-to-error	@Hp	4
+error-to-error	@Hq	16
+error-to-error	@Ht	18
+error-to-error	@Hx	30
+error-to-error	@Pr	3622
 error-to-error	@SourceSpan	408
 error-to-error	@SourceSpan[]	3399
 error-to-error	@int	3084
@@ -306,18 +311,19 @@ error-to-error	@string	3619
 error-to-error	@string[]	4706
 error-to-error	none	1920
 refused-now	:Bare	4024
-refused-now	:Lf	386
+refused-now	:Lf	292
 refused-now	:O	342
 refused-now	:Plain	2714
 refused-now	:Word	4148
-refused-now	@Pr	334
+refused-now	@Hx	4
+refused-now	@Pr	228
 refused-now	@string	5880
 refused-now	@string[]	113
 refused-now	none	589
 relaxed	:Bare	4836
 relaxed	:Bx	765
 relaxed	:Item	718
-relaxed	:Lf	820
+relaxed	:Lf	836
 relaxed	:Num	108
 relaxed	:O	252
 relaxed	:Pair	6
@@ -326,7 +332,11 @@ relaxed	:Sp	8718
 relaxed	:Span	8676
 relaxed	:Word	5215
 relaxed	@Box	1072
-relaxed	@Pr	948
+relaxed	@Hd	4
+relaxed	@Hp	4
+relaxed	@Hq	4
+relaxed	@Hx	14
+relaxed	@Pr	1018
 relaxed	@SourceSpan	9666
 relaxed	@SourceSpan[]	6456
 relaxed	@int	339
@@ -338,7 +348,7 @@ relaxed	none	2884
 same	:Bare	12
 same	:Bx	2214
 same	:Item	1501
-same	:Lf	2202
+same	:Lf	2296
 same	:Num	282
 same	:O	306
 same	:Plain	12
@@ -346,7 +356,11 @@ same	:Sp	2985
 same	:Span	2862
 same	:Word	18
 same	@Box	1932
-same	@Pr	1824
+same	@Hd	4
+same	@Hp	4
+same	@Hq	4
+same	@Hx	12
+same	@Pr	1930
 same	@SourceSpan	2862
 same	@SourceSpan[]	1893
 same	@int[]	696
@@ -362,6 +376,7 @@ value-changed	:Sp	1038
 value-changed	:Span	1020
 value-changed	:Word	365
 value-changed	@Box	494
+value-changed	@Hx	2
 value-changed	@Pr	540
 value-changed	@SourceSpan	162
 value-changed	@SourceSpan[]	12
@@ -376,6 +391,7 @@ warn-only	:O	330
 warn-only	:Plain	1332
 warn-only	:Word	1422
 warn-only	@Box	50
+warn-only	@Hx	4
 
 landmarks (mode D)
 named operand beside filling names, host type (A04)	34<cd>	same	box:34	->	box:34

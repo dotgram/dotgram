@@ -1,8 +1,9 @@
-cells 196179, shapes 38525, cells with no outcome in the files 0
+cells 196311, shapes 38547, cells with no outcome in the files 0
 
 cells by what the oracle says against 0.3.0
     2306  0.3.0 failed: the generated type's value is expected
-   26331  agree
+   26555  agree
+     398  allowed: alternative-built-by-its-own-constructor
        3  allowed: array-call-splices-elements
      507  allowed: array-collects-text-rule
      800  allowed: char-piece-gives-character
@@ -10,21 +11,22 @@ cells by what the oracle says against 0.3.0
      243  allowed: non-text-piece-is-error
      300  allowed: object-rule-reads-two-calls
     1438  allowed: operand-beats-construction
-    2790  allowed: optional-operand-falls-to-construction
+    2394  allowed: optional-operand-falls-to-construction
       72  allowed: optional-text-route
-     836  allowed: partial-construction-refused
     6216  allowed: string-not-built-from-names
     5855  allowed: string-rule-joins-built-value
     2136  allowed: taken-span-names-own-bounds
    11145  allowed: taken-string-rule-keeps-own-literals
       24  allowed: tied-constructor-refused
+     136  allowed: uncovered-parameter-refused
+     508  allowed: unnamed-alternative-refused
        3  allowed: untyped-rule-read-through
       42  allowed: zero-repetition-operand-refused
      122  oracle reads no match, 0.3.0 csharp
      188  oracle reads no match, 0.3.0 gram
       61  published version did not match the input
-   67254  published version refused, oracle builds
-   60006  refused by both
+   67366  published version refused, oracle builds
+   59992  refused by both
     1206  refused by both: a documented refusal of 0.3.0 is held
     6184  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
 
@@ -39,15 +41,17 @@ the allow-list, silent classes first: cells (and shapes) where 0.3.0 differs fro
      137 differ (   95 shapes),     26 agree  Silent    named-text-not-collected
     1534 differ (  363 shapes),   1542 agree  Silent    operand-beats-construction
        1 differ (    1 shapes),      0 agree  Silent    compiler-named-capture
+     930 differ (  162 shapes),   3320 agree  Silent    alternative-built-by-its-own-constructor
    17067 differ ( 3669 shapes),      0 agree  Loud      string-not-built-from-names
     3093 differ (  601 shapes),      0 agree  Loud      non-text-piece-is-error
      318 differ (   50 shapes),      0 agree  Loud      object-rule-reads-two-calls
       48 differ (   16 shapes),      0 agree  Loud      zero-repetition-operand-refused
-     836 differ (  174 shapes),      0 agree  Loud      partial-construction-refused
+     508 differ (   90 shapes),      0 agree  Loud      unnamed-alternative-refused
+     136 differ (   54 shapes),      0 agree  Loud      uncovered-parameter-refused
       75 differ (   45 shapes),      0 agree  Loud      mixed-array-over-bytes-refused
       24 differ (    4 shapes),      0 agree  Loud      tied-constructor-refused
     2394 differ (  653 shapes),      0 agree  WarnOnly  optional-text-route
-    3098 differ (  535 shapes),      0 agree  WarnOnly  optional-operand-falls-to-construction
+    3102 differ (  537 shapes),      0 agree  WarnOnly  optional-operand-falls-to-construction
 
 unexplained: 0 cells in 0 distinct shapes
 
@@ -133,6 +137,13 @@ allowed cells, one example per class
       0.3.0:  ">"
       oracle: "<W:cd>" (Joined, rule C)
 
+  alternative-built-by-its-own-constructor: an alternative that makes fewer names than the rule is built by the largest constructor its own names cover, or by the rule's handed nothing for what it does not make (0.3.0 handed the rule's names in order to whichever constructor C# chose)
+    fixed/host, an alternative of its own size and one of a smaller mode D input [no,pq]
+    Start : @Hx = '<' & a: Bare & ',' & b: Bare & '>' | '[' & a: Bare & ',' & c: Bare & ']'
+    Bare : @string = ['a'..'z']{2}
+      0.3.0:  hx2:no/pq
+      oracle: hx1:no (Constructed, rule O)
+
   string-not-built-from-names: names are not a constructor of a string: the call that fills one is a piece like any other
     landmark/:Word/one/Built,-/FillingAndOnOperand/None/noLR/Itself/written mode D input k03<cd>
     Start : Word = c: Ch & count: Num & '<' & w: Word & '>'
@@ -163,13 +174,22 @@ allowed cells, one example per class
       0.3.0:  []
       oracle: error E-VALUE
 
-  partial-construction-refused: names choose the construction of the whole rule: an alternative that captures none of them is refused
-    core/@Box/optional/Built,-/ParameterOnOperand/None/noLR/Itself/written mode D input <cd>
-    Start : @Box = '<' & (inner: Bxa)? & '>'
-    Bxa : @Box = n: Nm => @(new Box("A" + n))
+  unnamed-alternative-refused: an alternative of a rule built from names that names none of them and has no call of the type has nothing to build from
+    core/@Pr/alternatives/Built,Other/FillingFirstAlternative/None/noLR/Itself/written mode D input 34<ef>
+    Start : @Pr = t: Dg & '<' & Lfa & '>' | '!' & Word
+    Dg : @string = d: ['0'..'9']{2} => @(T(d))
+    Lfa : @Pr = n: Nm => @(new Pr { T = "A" + n })
     Nm : @string = n: ['a'..'z']{2} => @(T(n))
-      0.3.0:  box:[box:Acd] (warnings CS8604)
-      oracle: error E-PARTIAL
+    Word : @string = c: ['a'..'z']{2} => @("W:" + T(c))
+      0.3.0:  pr:34
+      oracle: error E-UNNAMED
+
+  uncovered-parameter-refused: an alternative that does not make what a parameter takes, where it takes no null, default or no element, or makes it on some routes only where it takes no null, or covers two constructors of one size, is refused (§7.3)
+    fixed/host, a name on some routes, not taking null mode D input <ef,gh>
+    Start : @Hx = '<' & (a: Bare & ',')? & b: Bare & '>'
+    Bare : @string = ['a'..'z']{2}
+      0.3.0:  hx2:ef/gh (warnings CS8604)
+      oracle: error E-ARG
 
   mixed-array-over-bytes-refused: over bytes an array rule that collects both a text call (its bytes) and a building one (a string) has no one element type: refused (0.3.0 collected only the building call)
     landmark/@string[]/two/Implicit,Built/None/None/noLR/Itself/written mode B input <ef,gh>
