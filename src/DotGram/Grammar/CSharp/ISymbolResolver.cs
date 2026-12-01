@@ -120,7 +120,7 @@ interface ISymbolResolver
 	/// <summary>Whether this is the framework's <c>System.Nullable&lt;T&gt;</c>, as the name is spelled.</summary>
 	/// <remarks>
 	/// Asked for a declared type spelled <c>Nullable&lt;…&gt;</c>, which may as well be a class of the
-	/// grammar's own with that name. A resolver that cannot be sure answers no.
+	/// grammar's own with that name. A resolver that cannot see the host answers by the spelling.
 	/// </remarks>
 	bool IsNullable(string qualifiedName);
 }
@@ -204,10 +204,21 @@ sealed class PermissiveSymbolResolver : ISymbolResolver
 		return false;
 	}
 
-	/// <remarks>No, which keeps the cast a struct needs: without a host nothing says which the type is.</remarks>
+	/// <remarks>
+	/// By the spelling: the framework's name, bare, under <c>System</c> or from <c>global::</c>. Without a
+	/// host nothing says whether a class of that name is the grammar's own, and the answer decides only
+	/// whether a value that may be absent is declared <c>T</c> or <c>T?</c> — where it is the framework's,
+	/// <c>Nullable&lt;int&gt;?</c> never compiles (CS0453).
+	/// </remarks>
 	public bool IsNullable(string qualifiedName)
 	{
-		return false;
+		if (qualifiedName is null)
+			throw new ArgumentNullException(nameof(qualifiedName));
+
+		return
+			qualifiedName.StartsWith("Nullable<",                StringComparison.Ordinal) ||
+			qualifiedName.StartsWith("System.Nullable<",         StringComparison.Ordinal) ||
+			qualifiedName.StartsWith("global::System.Nullable<", StringComparison.Ordinal);
 	}
 
 	public bool IsReferenceType(string qualifiedName)

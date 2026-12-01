@@ -798,7 +798,7 @@ sealed partial class Machine
 		{
 			var type = machine._results.ValueOf(rule);
 
-			return optional && !type.EndsWith("?", StringComparison.Ordinal) ? type + "?" : type;
+			return optional ? machine._results.Optional(type) : type;
 		}
 
 		public override string DeclareAccumulator(RuleSymbol rule)

@@ -180,11 +180,18 @@ sealed partial class GrammarNormalizer
 	/// </para>
 	/// <para>
 	/// Between two of them the answer is no where one is text or a generated type and the other a
-	/// different one, or one is an array and the other is not; never where both are C#'s numbers,
-	/// which convert into one another, or the target is <c>object</c>.
+	/// different one, or one is an array and the other is not; between two of C#'s value types, where
+	/// C# has no implicit conversion from the one to the other (<c>long</c> to <c>int</c> is explicit
+	/// only, <c>bool</c> converts to no number); never where the target is <c>object</c>. Arrays of
+	/// value types convert only where the elements are the same type.
 	/// </para>
 	/// </remarks>
 	bool CannotHold(string to, string from)
+	{
+		return CannotHold(to, from, false);
+	}
+
+	bool CannotHold(string to, string from, bool elements)
 	{
 		to   = Plain(to);
 		from = Plain(from);
@@ -196,7 +203,7 @@ sealed partial class GrammarNormalizer
 		var fromElement = _language.ElementOf(from);
 
 		if (toElement is not null && fromElement is not null)
-			return CannotHold(toElement, fromElement);
+			return CannotHold(toElement, fromElement, true);
 
 		if (toElement is null != fromElement is null)
 			return true;
@@ -205,7 +212,15 @@ sealed partial class GrammarNormalizer
 		if (Span(to) || Span(from))
 			return !(Span(to) && Span(from));
 
-		return IsKeyword(to, KnownType.Text) || IsKeyword(from, KnownType.Text) || Generated(to) || Generated(from);
+		if (IsKeyword(to, KnownType.Text) || IsKeyword(from, KnownType.Text) || Generated(to) || Generated(from))
+			return true;
+
+		var toKind   = _language.Classify(to,   out _);
+		var fromKind = _language.Classify(from, out _);
+
+		return toKind is >= KnownType.Boolean and <= KnownType.NUInt &&
+			fromKind is >= KnownType.Boolean and <= KnownType.NUInt &&
+			(elements || !ImplicitlyConverts(fromKind, toKind));
 
 		bool Span(string type)
 		{
@@ -238,6 +253,33 @@ sealed partial class GrammarNormalizer
 
 			return kind is KnownType.Text or KnownType.Object && form == TypeSpellingForm.Global ? _language.Spelling(kind) : type;
 		}
+	}
+
+	/// <summary>
+	/// Whether C# converts a value of one of its value types to another implicitly: the identity and the
+	/// implicit numeric conversions of the language specification (§10.2.3), nothing to or from <c>bool</c>.
+	/// </summary>
+	static bool ImplicitlyConverts(KnownType from, KnownType to)
+	{
+		if (from == to)
+			return true;
+
+		return from switch
+		{
+			KnownType.SByte  => to is KnownType.Int16 or KnownType.Int32 or KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.Byte   => to is KnownType.Int16 or KnownType.UInt16 or KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Int16  => to is KnownType.Int32 or KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.UInt16 => to is KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Int32  => to is KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt,
+			KnownType.UInt32 => to is KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NUInt,
+			KnownType.Int64  => to is KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.UInt64 => to is KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.Char   => to is KnownType.UInt16 or KnownType.Int32 or KnownType.UInt32 or KnownType.Int64 or KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal or KnownType.NInt or KnownType.NUInt,
+			KnownType.Single => to is KnownType.Double,
+			KnownType.NInt   => to is KnownType.Int64 or KnownType.Single or KnownType.Double or KnownType.Decimal,
+			KnownType.NUInt  => to is KnownType.UInt64 or KnownType.Single or KnownType.Double or KnownType.Decimal,
+			_                => false,
+		};
 	}
 
 	/// <summary>The identifiers of the types the grammar generates (<see cref="CannotHold"/>).</summary>
@@ -356,6 +398,127 @@ sealed partial class GrammarNormalizer
 						at >= 0 ? new Location(at, name.Length) : rule.Declaration.At);
 			}
 		}
+	}
+
+	/// <summary>
+	/// Each alternative of a rule built by a constructor (§7.3), held to the parameters it fills: a
+	/// capture the alternative does not make, or makes on some of its paths only, where the parameter
+	/// admits nothing; and a capture whose value the parameter cannot hold, as far as the grammar can
+	/// tell (<see cref="CannotHold"/>). And each alternative of a rule built by its properties, held to
+	/// the <c>required</c> ones.
+	/// </summary>
+	/// <remarks>
+	/// The constructor is chosen by the rule's captures, so one alternative that makes them all was
+	/// enough for every other to be built by it too, and what they lacked surfaced as the C#
+	/// compiler's error in the generated file, or as a constructor called with the wrong arguments.
+	/// Said here on the alternative, or on the capture, in the grammar. Not where the host could not
+	/// say what the parameters are: the C# compiler is then the only one who can.
+	/// </remarks>
+	void CheckConstructorArguments()
+	{
+		foreach (var rule in _rules)
+		{
+			if (rule.Declaration is not { } declaration || !_types.TryGetValue(rule, out var type) ||
+				!_results.TryGetValue(rule, out var members) || !_bodies.TryGetValue(rule, out var body))
+				continue;
+
+			foreach (var alternative in ValueAlternatives(body))
+			{
+				// §7.3's second way leaves a property this alternative does not capture unwritten, which a
+				// required one cannot be (CS9035).
+				if (alternative is Node.Construct(var filled, Construction.Initializer(var bindings)))
+				{
+					if (!TrySettable(type, out var properties))
+						continue;
+
+					foreach (var binding in bindings)
+						if (!Captures(filled, binding.Capture) &&
+							properties.Any(property => property.Name == binding.Property && property.IsRequired))
+							Report(
+								UnbuiltConstruction,
+								$"An alternative of '{declaration.Name}' does not capture '{binding.Capture}', and '{type}' " +
+								$"requires '{binding.Property}'. Capture '{binding.Capture}' in this alternative too, or build " +
+								"the value with '=>' (§7.3).",
+								WithoutCapture(declaration, binding.Capture));
+
+					continue;
+				}
+
+				if (alternative is not Node.Construct(var made, Construction.Constructor(var arguments, { } parameters)))
+					continue;
+
+				for (var i = 0; i < arguments.Count; i++)
+				{
+					var parameter = parameters[i];
+
+					if (arguments[i] is not { } name)
+					{
+						if (parameter.IsOptional || parameter.AdmitsNull || parameter.IsParams)
+							continue;
+
+						var missing = Covered(parameters, [.. members.Select(static member => member.Name)])![i];
+
+						Report(
+							UnbuiltConstruction,
+							$"An alternative of '{declaration.Name}' does not capture '{missing}', and the constructor of " +
+							$"'{type}' it is built by takes it as '{parameter.Name}', which has no default and cannot be " +
+							$"null. Capture '{missing}' in this alternative too, give the parameter a default or a type " +
+							"that can be null, or build the value with '=>' (§7.3).",
+							WithoutCapture(declaration, missing));
+
+						continue;
+					}
+
+					if (!Writes(made, name) && !parameter.AdmitsNull)
+					{
+						Report(
+							UnbuiltConstruction,
+							$"'{name}' is captured on some paths of this alternative of '{declaration.Name}' only, and the " +
+							$"constructor of '{type}' takes it as '{parameter.Name}', which cannot be null. Capture it on " +
+							"every path, give the parameter a type that can be null, or build the value with '=>' (§7.3).",
+							CaptureAt(declaration, name));
+
+						continue;
+					}
+
+					// A params array takes one element as well as the array (CS1503 only where neither fits).
+					var to = parameter.AdmitsNull ? _language.OptionalElementOf(parameter.Type) ?? parameter.Type : parameter.Type;
+
+					if (to.Length > 0 &&
+						members.FirstOrDefault(member => member.Name == name) is { Element: null } held &&
+						CannotHold(to, TypeOf(held)) &&
+						!(parameter.IsParams && _language.ElementOf(to) is { } element && !CannotHold(element, TypeOf(held))))
+					{
+						Report(
+							ConstructionTypeMismatch,
+							$"'{name}' holds {TypeOf(held)}, and the constructor of '{type}' that '{declaration.Name}' is " +
+							$"built by takes it as '{parameter.Name}', which holds {parameter.Type}.",
+							CaptureAt(declaration, name));
+					}
+				}
+			}
+		}
+	}
+
+	/// <summary>The first alternative a rule's declaration writes without a capture of this name, or the rule.</summary>
+	static Location WithoutCapture(Decl.Rule declaration, string name)
+	{
+		var alternatives = declaration.Body is Expr.Choice(var written) ? written : [declaration.Body];
+
+		foreach (var alternative in alternatives)
+			if (!Subexpressions(alternative).Any(one => one is Expr.Capture(var captured, _) && captured == name))
+				return alternative.At;
+
+		return declaration.At;
+	}
+
+	/// <summary>Where a rule's declaration first captures this name, or the rule.</summary>
+	static Location CaptureAt(Decl.Rule declaration, string name)
+	{
+		return Subexpressions(declaration.Body)
+			.Where(one => one is Expr.Capture(var captured, _) && captured == name)
+			.OrderBy(static one => one.At.Position)
+			.FirstOrDefault()?.At ?? declaration.At;
 	}
 
 	/// <summary>
@@ -972,11 +1135,14 @@ sealed partial class GrammarNormalizer
 		// for, in the order the rule writes them; the host knows nothing of it yet.
 		if (_namedTypes.TryGetValue(type, out var named) && _bodies.TryGetValue(named, out var body))
 		{
-			var members = _results.TryGetValue(named, out var made)
-				? made.Select(static member => member.Name)
-				: CaptureLayout.Of(body, BuildsValue, null).Slots.Select(static slot => slot.Name).Distinct(StringComparer.Ordinal);
-
-			constructors = [[.. members.Select(static name => new MethodParameter(name, "", false))]];
+			// A member that may be absent is declared as one that can be nothing, which is also what an
+			// alternative that does not make it is handed: default(int?), not default(int).
+			constructors = _results.TryGetValue(named, out var made)
+				? [[.. made.Select(member => member.IsOptional && !member.IsSequence
+					? new MethodParameter(member.Name, _language.OptionalElementOf(TypeOf(member)) is null ? TypeOf(member) + "?" : TypeOf(member), false, true)
+					: new MethodParameter(member.Name, TypeOf(member), false))]]
+				: [[.. CaptureLayout.Of(body, BuildsValue, null).Slots.Select(static slot => slot.Name).Distinct(StringComparer.Ordinal)
+					.Select(static name => new MethodParameter(name, "", false))]];
 
 			return true;
 		}
@@ -990,6 +1156,9 @@ sealed partial class GrammarNormalizer
 
 		return false;
 	}
+
+	/// <summary>The rules no constructor was chosen for because two of the largest tie (<see cref="Fill"/>).</summary>
+	readonly HashSet<RuleSymbol> _tiedConstructors = [];
 
 	bool TrySettable(string type, out IReadOnlyList<ObjectMember> properties)
 	{
@@ -1013,6 +1182,12 @@ sealed partial class GrammarNormalizer
 	/// that collects them has that one type. Declared, not assignable: a member has one
 	/// type and it has to be a type both alternatives certainly produce, so widening one
 	/// to the other's would be choosing for the author.
+	/// <para>
+	/// A type is the one the generated code gives the value, declared or generated: a rule typed by
+	/// another, <c>Other : Pair</c>, builds the type generated for <c>Pair</c>, so <c>p: Pair</c> and
+	/// <c>p: Other</c> hold one thing. Compared by declared types alone, the rule that declares none
+	/// had no type to compare, and the two captures were refused as different (GRAM4007).
+	/// </para>
 	/// </remarks>
 	bool SameValue(CaptureSlot left, CaptureSlot right)
 	{
@@ -1021,8 +1196,8 @@ sealed partial class GrammarNormalizer
 
 		return left.Rule is { } first &&
 			right.Rule is { } second &&
-			_types.TryGetValue(first, out var one) &&
-			_types.TryGetValue(second, out var other) &&
+			ValueTypeOf(first) is { } one &&
+			ValueTypeOf(second) is { } other &&
 			string.Equals(one, other, StringComparison.Ordinal);
 	}
 
@@ -1065,8 +1240,39 @@ sealed partial class GrammarNormalizer
 		if (_namedTypes.ContainsKey(element))
 			return ValueTypeOf(called) == element;
 
-		return (_types.TryGetValue(called, out var type) || _extents.TryGetValue(called, out type)) && _language.Fits(type, element);
+		return (_types.TryGetValue(called, out var type) || _extents.TryGetValue(called, out type)) &&
+			(_language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal));
 	}
+
+	/// <summary>The C# types the declarations write, by spelling (<see cref="Bound"/>).</summary>
+	Dictionary<string, string>? _written;
+
+	/// <summary>
+	/// A C# type's name as the generated file binds it: as written where that names a type, else under
+	/// the first <c>@using</c> it is declared in.
+	/// </summary>
+	/// <remarks>
+	/// Two spellings of one type, <c>Ns2.Item</c> and <c>Item</c> beside <c>@using Ns2</c>, are one type:
+	/// asked by spelling alone, a rule typed by the one did not fit a sequence of the other (GRAM4008).
+	/// Whether each spelling exists is asked of every type a declaration writes, bare and under each
+	/// import, before the grammar is read; so only such a name is asked about, one a declaration wrote
+	/// as it stands (not an array, not a generic), and any other is its own spelling.
+	/// </remarks>
+	string Bound(string type)
+	{
+		_written ??= WrittenTypes(_model.Root);
+
+		if (!_language.HasHost || !_written.TryGetValue(type, out var definition) || definition != type ||
+			_language.TypeExists(type))
+			return type;
+
+		foreach (var import in Imports(_model.Root))
+			if (_language.TypeExists(import + "." + type))
+				return import + "." + type;
+
+		return type;
+	}
+
 
 	/// <summary>
 	/// The strings that are their own text, by their type: the slice they matched is their value, so they are kept out of
@@ -1268,6 +1474,24 @@ sealed partial class GrammarNormalizer
 	bool BuildsValue(RuleSymbol rule)
 	{
 		return !_ownText.Contains(rule) && (_types.ContainsKey(rule) || (_bodies.TryGetValue(rule, out var body) && HasCapture(body)));
+	}
+
+	/// <summary>Whether a node makes a capture of this name on some path, by what <see cref="HasCapture"/> counts.</summary>
+	static bool Captures(Node node, string name)
+	{
+		return node switch
+		{
+			Node.Capture(var captured, var body) => captured == name || Captures(body, name),
+			Node.Sequence(var nodes) => nodes.Any(one => Captures(one, name)),
+			Node.Choice(var nodes) => nodes.Any(one => Captures(one, name)),
+			Node.Repeat(var body, _, _) => Captures(body, name),
+			Node.Atomic(var body) => Captures(body, name),
+			Node.Marked(var body, _) => Captures(body, name),
+			Node.Construct(var built, _) => Captures(built, name),
+			Node.Bind(_, var body, _) => Captures(body, name),
+			Node.Counted(var body, _, _) => Captures(body, name),
+			_ => false,
+		};
 	}
 
 	static bool HasCapture(Node node)

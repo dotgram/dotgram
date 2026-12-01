@@ -263,7 +263,7 @@ public sealed class ExponentialRepetitionScalingTests
 		var depth   = seed <= 2 ? 10_000 : random.Next(1, 10_001);
 		var grammar = new System.Text.StringBuilder(random.Next(2) == 0 ? "A0 = 'a'\n" : "A0 = 'a' | 'a' & 'a'\n");
 
-		string[] shapes = ["@", "@ | @", "@ | @ & any", "when @(true) & @", "@ & 'b'?"];
+		string[] shapes = ["%", "% | %", "% | % & any", "when @(true) & %", "% & 'b'?"];
 		string[] roots  =
 		[
 			"R = A# & 'z'", "R = A#* & 'z'", "R = (A# & 'a')* & 'z'", "R = (?!A# & 'x')* & 'z'",
@@ -271,7 +271,7 @@ public sealed class ExponentialRepetitionScalingTests
 		];
 
 		for (var i = 1; i <= depth; i++)
-			grammar.Append($"A{i} = {shapes[random.Next(shapes.Length)].Replace("@", $"A{i - 1}", StringComparison.Ordinal)}\n");
+			grammar.Append($"A{i} = {shapes[random.Next(shapes.Length)].Replace("%", $"A{i - 1}", StringComparison.Ordinal)}\n");
 
 		var root = roots[random.Next(roots.Length)].Replace("#", depth.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
 

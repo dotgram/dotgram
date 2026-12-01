@@ -533,37 +533,6 @@ sealed partial class GrammarNormalizer
 
 		var fill = names.Count > 0 ? Fill(type, [.. names]) : null;
 
-		// The names fill the construction on every route of every alternative it builds, or the rule says none: a route that
-		// writes none of the names the construction takes, `(name: X)?` or a name the type has no use for, has nothing to
-		// build from.
-		if (fill is not null)
-		{
-			var taken = new HashSet<string>(Taken(fill), StringComparer.Ordinal);
-
-			// A name under a repetition is never absent: no turns are a run of no text, or no values.
-			foreach (var (alternative, which) in building)
-				if (Walk(alternative, part => part switch
-					{
-						Node.Capture(var name, _) when taken.Contains(name) => new WalkStep(part, true),
-						Node.Repeat(var body, _, var max) when max != 1 && Names(body) => new WalkStep(part, true),
-						Node.Counted(var body, _, var max) when max is not CountBound.Items(1) && Names(body) => new WalkStep(part, true),
-						Node.Lookahead or Node.Construct => new WalkStep(part, false),
-						_ => null,
-					}, out _, written: true).Least == 0)
-					unsaid.Add($"a route through {which} names none of them");
-
-			// Whether a node writes a name the construction takes, outside a lookahead.
-			bool Names(Node node)
-			{
-				return Walk(node, part => part switch
-				{
-					Node.Capture(var name, _) when taken.Contains(name) => new WalkStep(part, true),
-					Node.Lookahead or Node.Construct => new WalkStep(part, false),
-					_ => null,
-				}, out _, written: true).Most > 0;
-			}
-		}
-
 		if (fill is not null && unsaid.Count == 0)
 			return new RuleValue(ValueSource.Constructed, type, Fill: fill, Ways: ways);
 
@@ -668,30 +637,8 @@ sealed partial class GrammarNormalizer
 		if (names.Count == 0)
 			return null;
 
-		var chosen    = (IReadOnlyList<string>?)null;
-		var chosenFor = (IReadOnlyList<MethodParameter>?)null;
-		var tied      = false;
-
-		if (TryConstructors(type, out var constructors))
-			foreach (var constructor in constructors)
-			{
-				if (Covered(constructor, names) is not { } order)
-					continue;
-
-				if (chosen is null || order.Count > chosen.Count)
-					(chosen, chosenFor, tied) = (order, constructor, false);
-				else if (order.Count == chosen.Count)
-					tied = true;
-			}
-
-		if (tied)
-			return null;
-
-		if (chosen is not null)
-			return new Construction.Constructor(chosen)
-			{
-				Spans = [.. chosen.Where((_, at) => _language.TakesCharacterView(chosenFor![at].Type))],
-			};
+		if (TryConstructors(type, out var constructors) && Largest(constructors, names, out var tied) is var chosen && (chosen is not null || tied))
+			return chosen;
 
 		if (Settable(type, names, out var spans) is { } written)
 			return new Construction.Initializer(written) { Spans = spans };
@@ -699,12 +646,62 @@ sealed partial class GrammarNormalizer
 		return _language.HostUnseen && !BuiltIn(type) ? new Construction.Constructor([.. names]) : null;
 	}
 
+	/// <summary>
+	/// §7.3 for one alternative of a rule the names build: the rule's construction where the alternative makes every name it
+	/// takes; else the largest constructor the alternative's own names cover, as the author may have written one for it; else
+	/// the rule's constructor, handed nothing for what the alternative does not make (CheckConstructorArguments holds that to
+	/// what each parameter admits). Two constructors of one size the alternative's names cover tie, as for the rule.
+	/// </summary>
+	Construction Fill(string type, Construction whole, IReadOnlyCollection<string> own, out bool tied)
+	{
+		tied = false;
+
+		if (whole is not Construction.Constructor(var chosen, var parameters) constructor || chosen.All(name => name is null || own.Contains(name)))
+			return whole;
+
+		if (parameters is not null && TryConstructors(type, out var constructors) && Largest(constructors, [.. own], out tied) is { } largest)
+			return largest;
+
+		return constructor with { Arguments = [.. chosen.Select(name => name is not null && own.Contains(name) ? name : null)] };
+	}
+
+	/// <summary>
+	/// The longest constructor every parameter of which is named, with the parameters it takes and those of them that take the
+	/// characters as a span; null where none is, or where two of the longest tie.
+	/// </summary>
+	Construction.Constructor? Largest(IReadOnlyList<IReadOnlyList<MethodParameter>> constructors, IReadOnlyList<string> names, out bool tied)
+	{
+		var chosen    = (IReadOnlyList<string>?)null;
+		var chosenFor = (IReadOnlyList<MethodParameter>?)null;
+
+		tied = false;
+
+		foreach (var constructor in constructors)
+		{
+			if (Covered(constructor, names) is not { } order)
+				continue;
+
+			if (chosen is null || order.Count > chosen.Count)
+				(chosen, chosenFor, tied) = (order, constructor, false);
+			else if (order.Count == chosen.Count)
+				tied = true;
+		}
+
+		if (tied || chosen is null)
+			return null;
+
+		return new Construction.Constructor(chosen, chosenFor)
+		{
+			Spans = [.. chosen.Where((_, at) => _language.TakesCharacterView(chosenFor![at].Type))],
+		};
+	}
+
 	/// <summary>The names a construction from names takes: the arguments of its constructor, or the captures it sets.</summary>
 	static IEnumerable<string> Taken(Construction? fill)
 	{
 		return fill switch
 		{
-			Construction.Constructor(var order)    => order,
+			Construction.Constructor(var order, _) => order.OfType<string>(),
 			Construction.Initializer(var bindings) => bindings.Select(static one => one.Capture),
 			_                                      => [],
 		};
@@ -792,17 +789,33 @@ sealed partial class GrammarNormalizer
 		// A name is read by a guard, a condition, a mark or a switch, or by the construction it fills; one nothing reads is
 		// dropped, so that it is held to no type (GRAM4007 asks only of a name that is read).
 		var guarded = NamesReadIn(_bodies[rule], _bodies[rule]);
-		var filled  = new HashSet<string>(guarded, StringComparer.Ordinal);
-
-		filled.UnionWith(Taken(value.Fill));
+		var names   = value.Fill is null ? [] : Taken(value.Fill).ToList();
 
 		for (var i = 0; i < alternatives.Count; i++)
 		{
 			var alternative = alternatives[i];
 
+			// Each alternative the names build is built by what its own names fill (§7.3): the rule's construction, the
+			// largest constructor of its own, or the rule's handed nothing for what it does not make.
 			if (!value.Ways![i])
 			{
-				rewritten.Add(new Node.Construct(Tail(alternative, rule) is null ? Unread(alternative, filled) : alternative, value.Fill!));
+				var own    = new HashSet<string>(names.Where(name => Captures(alternative, name)), StringComparer.Ordinal);
+				var fill   = Fill(value.Type, value.Fill!, own, out var tied);
+				var filled = new HashSet<string>(guarded, StringComparer.Ordinal);
+
+				// Two constructors of one size that this alternative's names cover are as ambiguous here as they are for the
+				// rule: said, as the rule's tie is, rather than passed over for the rule's constructor handed nothing.
+				if (tied && rule.Declaration is { } declaration)
+					Report(
+						UnbuiltConstruction,
+						$"Two constructors of '{value.Type}' of as many parameters are covered by the captures of an " +
+						$"alternative of '{declaration.Name}', and §7.3 cannot choose between them: build the value " +
+						"with '=>' on every alternative.",
+						WithoutCapture(declaration, names.First(name => !own.Contains(name))));
+
+				filled.UnionWith(Taken(fill));
+
+				rewritten.Add(new Node.Construct(Tail(alternative, rule) is null ? Unread(alternative, filled) : alternative, fill));
 
 				continue;
 			}
@@ -2019,7 +2032,7 @@ sealed partial class GrammarNormalizer
 		{
 			return construction switch
 			{
-				Construction.Constructor(var order) => $"{type}({string.Join(", ", order)})",
+				Construction.Constructor(var order, _) => $"{type}({string.Join(", ", order)})",
 				Construction.Initializer(var bindings) => $"{type} {{ {string.Join(", ", bindings.Select(static one => one.Property))} }}",
 				_ => type,
 			};

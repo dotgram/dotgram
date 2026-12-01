@@ -387,7 +387,11 @@ sealed partial class GrammarNormalizer
 				$"'{Shown(rule)}' declares a type and does not say how to build it. Without a '=>' the type says the value " +
 				"(§4.1): a string is its pieces joined, a span its bounds, an array the calls of its element type, and any other " +
 				"type the one call of it on each route or the constructor its names fill. " +
-				(HasCapture(body)
+				(_tiedConstructors.Contains(rule)
+					? $"Two constructors of '{_types[rule]}' of as many parameters are covered by the captures of " +
+						"this rule, and §7.3 cannot choose between them: build the value with '=>' on every " +
+						"alternative."
+				: HasCapture(body)
 					? $"No constructor of '{_types[rule]}' has every parameter covered by a capture " +
 						"of this rule, which is what §7.3 matches against, so give every alternative " +
 						"a '=>'."

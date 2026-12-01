@@ -94,7 +94,16 @@ abstract record Construction
 	/// §7.3's first way: the declared type's constructor, with the captures that fill it
 	/// in the constructor's own order.
 	/// </summary>
-	public sealed record Constructor(IReadOnlyList<string> Arguments) : Construction
+	/// <param name="Arguments">
+	/// The capture each parameter is filled from, or null for one this alternative does not make:
+	/// the constructor is matched against the rule's captures, and an alternative may make only some.
+	/// </param>
+	/// <param name="Parameters">
+	/// The constructor's parameters, one for each argument, where the host said what they are; null where
+	/// it could not. What an argument left null is handed is read from them: a parameter with a default
+	/// is left to it, and any other is handed <c>default</c>.
+	/// </param>
+	public sealed record Constructor(IReadOnlyList<string?> Arguments, IReadOnlyList<MethodParameter>? Parameters = null) : Construction
 	{
 		/// <summary>
 		/// The arguments whose parameter takes the characters as a span, which where captures are spans are handed as they

@@ -6923,8 +6923,10 @@ sealed partial class Machine
 				var type   = member.Rule is null ? machine.BorrowedCaptures ? machine.CaptureSpanType : "string" : machine._results.ValueOf(member.Rule);
 
 				parameters.Add(
-					$"{type}{(member.IsSequence ? "[]" : member.IsOptional && !(machine.BorrowedCaptures && member.Rule is null) ? "?" : "")} " +
-					ResultTypes.ParameterOf(member));
+					(member.IsSequence ? type + "[]" :
+						!member.IsOptional || (machine.BorrowedCaptures && member.Rule is null) ? type :
+						machine._results.Optional(type)) +
+					" " + ResultTypes.ParameterOf(member));
 				arguments.Add(handed);
 
 				if (member.Rule is null)
@@ -6973,7 +6975,7 @@ sealed partial class Machine
 					// guard a wrong value — and it throws under Release as much as Debug, which the
 					// engine rendering's Debug.Assert does not.
 					code.Line(member.IsOptional
-						? $"{type}? {handed} = {machine.Carrier.Absent(member.Rule!, handed + "At")} ? default({type}?) : {ValueAt(member.Rule!, handed + "At")};"
+						? $"{machine._results.Optional(type)} {handed} = {machine.Carrier.Absent(member.Rule!, handed + "At")} ? default({machine._results.Optional(type)}) : {ValueAt(member.Rule!, handed + "At")};"
 						// Declared and converted rather than `var`: the expression may be a record local the
 						// rendering typed nullable (the flat path reads `int? r1`), and `var` would inherit
 						// that and then not fit the parameter. The same idiom the factory call uses, and

@@ -755,7 +755,7 @@ sealed partial class Machine
 			{
 				var valueType  = _results.ValueOf(member.Rule);
 				var expression = member.IsOptional || member.Slots.Count > 1
-					? member.IsOptional ? $"default({valueType}?)" : SiteValue(instance, offset + member.Slots[member.Slots.Count - 1])
+					? member.IsOptional ? $"default({_results.Optional(valueType)})" : SiteValue(instance, offset + member.Slots[member.Slots.Count - 1])
 					: SiteValue(instance, offset + member.Slots[0]);
 
 				var from = member.IsOptional ? member.Slots.Count - 1 : member.Slots.Count - 2;
@@ -769,7 +769,7 @@ sealed partial class Machine
 				}
 
 				file.Line(member.IsOptional
-					? $"{valueType}? {local} = {expression};"
+					? $"{_results.Optional(valueType)} {local} = {expression};"
 					: $"var {local} = {expression};");
 			}
 

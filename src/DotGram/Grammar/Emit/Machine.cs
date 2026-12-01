@@ -4414,8 +4414,10 @@ sealed partial class Machine
 						: _results.ValueOf(member.Rule) + (member.IsSequence ? "[]" : "");
 
 					parameters.Add(
-						$"{parameterType}{(optional && !member.IsSequence && !(BorrowedCaptures && member.Rule is null) ? "?" : "")} " +
-						ResultTypes.ParameterOf(member));
+						(optional && !member.IsSequence && !(BorrowedCaptures && member.Rule is null)
+							? _results.Optional(parameterType)
+							: parameterType) +
+						" " + ResultTypes.ParameterOf(member));
 					arguments.Add($"guardCaptured{visible.Count}");
 					visible.Add((member with { IsOptional = optional }, slots));
 				}
@@ -4630,8 +4632,8 @@ sealed partial class Machine
 								writer.Line($"global::System.Diagnostics.Debug.Assert(guardCaptured{memberIndex}At >= 0);");
 
 							writer.Line(member.IsOptional
-								? $"{type}? guardCaptured{memberIndex} = guardCaptured{memberIndex}At < 0 ? " +
-									$"default({type}?) : " +
+								? $"{_results.Optional(type)} guardCaptured{memberIndex} = guardCaptured{memberIndex}At < 0 ? " +
+									$"default({_results.Optional(type)}) : " +
 									ValueFrom(type, $"guardCaptured{memberIndex}At") + ";"
 								: $"var guardCaptured{memberIndex} = " +
 									ValueFrom(type, $"guardCaptured{memberIndex}At") + ";");

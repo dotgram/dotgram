@@ -29,6 +29,7 @@ sealed class ResultTypes
 	readonly Dictionary<RuleSymbol, string> _names    = [];
 	readonly Dictionary<RuleSymbol, string> _declared = [];
 	readonly List<RuleSymbol>               _built    = [];
+	readonly IReadOnlyCollection<string>    _optional;
 	readonly string                         _prefix;
 	readonly RecognitionGraph               _graph;
 
@@ -65,8 +66,9 @@ sealed class ResultTypes
 	/// </param>
 	public ResultTypes(RecognitionGraph graph, string className, string? @namespace, bool lexical = false, IReadOnlyCollection<string>? classes = null)
 	{
-		_prefix = "global::" + (@namespace is null ? "" : @namespace + ".") + className + ".";
-		_graph  = graph;
+		_prefix   = "global::" + (@namespace is null ? "" : @namespace + ".") + className + ".";
+		_graph    = graph;
+		_optional = graph.OptionalTypes;
 
 		var taken  = CSharpEmitter.TypeNamesTaken(classes ?? [SimpleNameOf(className)], graph, lexical);
 		var wanted = new List<(RuleSymbol Rule, string Name)>();
@@ -137,6 +139,28 @@ sealed class ResultTypes
 		foreach (var (copy, from) in shared)
 			if (_names.TryGetValue(from, out var name))
 				_names[copy] = name;
+
+		// A rule typed by another's generated type, `Other : Pair`, is spelled as the type itself is,
+		// through the class: one type, one spelling. A value is kept and read by the spelling of its
+		// type, so a capture that held values of `Pair` and of `Other` read the one table and was
+		// handed what the other had written to its own.
+		var named = new Dictionary<string, string>(StringComparer.Ordinal);
+
+		foreach (var rule in graph.NamedTypes)
+			if (_names.TryGetValue(rule, out var name))
+				named[CSharpEmitter.IdentifierOf(rule)] = _prefix + name;
+
+		if (named.Count == 0)
+			return;
+
+		foreach (var rule in new List<RuleSymbol>(_declared.Keys))
+		{
+			var declared = _declared[rule];
+			var sequence = declared.EndsWith("[]", StringComparison.Ordinal);
+
+			if (named.TryGetValue(sequence ? declared.Substring(0, declared.Length - 2) : declared, out var spelled))
+				_declared[rule] = sequence ? spelled + "[]" : spelled;
+		}
 	}
 
 	/// <summary>The types again as the byte form has them, where the grammar holds the bytes a string matched as they are (<see cref="ByteValues"/>).</summary>
@@ -146,6 +170,7 @@ sealed class ResultTypes
 		_built    = basis._built;
 		_prefix   = basis._prefix;
 		_graph    = basis._graph;
+		_optional = basis._optional;
 		_bytes    = bytes;
 		Facade    = basis.Facade;
 		_declared = new Dictionary<RuleSymbol, string>(basis._declared);
@@ -255,6 +280,21 @@ sealed class ResultTypes
 	public string ValueOf(ResultMember member)
 	{
 		return member.Element ?? ValueOf(member.Rule);
+	}
+
+	/// <summary>
+	/// A type that can be nothing: <c>T?</c> for a <c>T</c>, and the type itself where it can be nothing
+	/// already — a <c>T?</c>, or the framework's <c>Nullable&lt;T&gt;</c> however the grammar spelled it
+	/// (<see cref="RecognitionGraph.OptionalTypes"/>).
+	/// </summary>
+	/// <remarks>
+	/// Every place that declares a value which may be absent asks here, rather than writing <c>?</c>
+	/// after the type: a rule typed <c>: @Nullable&lt;int&gt;</c> and captured on some paths only was
+	/// declared <c>Nullable&lt;int&gt;?</c>, which C# refuses (CS0453).
+	/// </remarks>
+	public string Optional(string type)
+	{
+		return type.EndsWith("?", StringComparison.Ordinal) || _optional.Contains(type) ? type : type + "?";
 	}
 
 	/// <summary>

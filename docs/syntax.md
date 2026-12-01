@@ -120,6 +120,7 @@ One rule, no exceptions and no clever resolution:
 | `Name` | among grammar rules |
 | `@Name` | among C# symbols (type, method, property) |
 | `string`, `int`, `bool`, `char`, `decimal`, … | always a C# type — these are keywords and cannot name a rule |
+| `true`, `false`, `null` | reserved: they mean nothing in a grammar yet, and no rule, parameter, capture, binding, namespace or alias may be called one, nor may one stand as an operand (`GRAM2025`); `'true'` and `"null"` are literals as ever, and `@(null)` is C# |
 
 `@` never qualifies or overrides — it switches vocabulary. There is no fallback in
 either direction (a bare name that sometimes finds a C# type and sometimes generates
@@ -1134,7 +1135,8 @@ is about. Over characters a rule earns its own commit only by being written insi
    (§7.3). A rule of any other type that is not a string, a span or an array takes the value of the one call of its
    type on each route: `Name : Quoted = Quoted | Bare` is whichever matched. Where a route has none or more than one,
    the rule's names fill a constructor or the settable properties of the type, by name (§7.3), and a name written
-   directly on a call, `x: Quoted`, makes the call one of them; a route that names none is `GRAM4008`.
+   directly on a call, `x: Quoted`, makes the call one of them. Each alternative is built with the names it makes, as
+   §7.3 says, and an alternative that names none and has no call of the type is `GRAM4008`.
 4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; a rule typed by a rule that
    declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
    of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
@@ -4039,6 +4041,22 @@ parameter `symbol` and the property `Symbol`.
 This is for a type that is not a string, a span or an array: those are never built from names
 (§4.1), and `Start : @string = c: Ch & count: Num` is the pieces it read joined, not
 `new string(c, count)` — write that `=>` where it is meant.
+
+A rule of several alternatives is built by the constructor every capture of the rule covers, and
+each alternative fills it with the captures it makes itself. An alternative that makes fewer is
+built by the largest constructor its own captures cover, where the type has one (two of that size are
+refused, `GRAM4008`, as they are for the rule); where none does,
+by the rule's, and a parameter it does not capture is handed `default` of its type where that can
+be null (a `Nullable<T>`, or a class not declared never null), left to its default where it has
+one — the call then names its arguments — handed no element where it is a `params` array, and is
+otherwise refused on that alternative (`GRAM4008`). A type with `required` members is built by a
+constructor only where the constructor says it sets them (`[SetsRequiredMembers]`). A capture an alternative makes on some of its
+paths only is held to the same: its parameter has to take `null`. A capture whose value the
+parameter cannot hold, text where an `int` is taken, is `GRAM4056` at the capture; and a `required`
+property an alternative does not capture is `GRAM4008` on that alternative. In
+`Other : @Pair = right: W | left: W & ';' & right: W`, the first alternative builds a `Pair` with
+`Left` null where the record is `Pair(string? Left, string Right)`, and is refused where it is
+`Pair(string Left, string Right)`.
 
 A handful of names are **supplied rather than captured**: declare a parameter with one
 of them and the generator fills it in. They are listed in §8.2, where the same names

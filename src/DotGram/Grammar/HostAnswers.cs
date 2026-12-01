@@ -66,4 +66,10 @@ readonly record struct ObjectMember(string Name, string Type, bool IsRequired);
 
 /// <summary>One parameter of a C# method or constructor, as the host sees it.</summary>
 /// <param name="Type">Fully qualified, so the grammar half can hand it back unchanged.</param>
-readonly record struct MethodParameter(string Name, string Type, bool IsOptional);
+/// <param name="IsOptional">It has a default value, which a call may leave to it.</param>
+/// <param name="AdmitsNull">
+/// It may be handed nothing: a <c>Nullable&lt;T&gt;</c>, or a class the declaration does not say
+/// is never null. What a capture an alternative does not make is handed (§7.3).
+/// </param>
+/// <param name="IsParams">A <c>params</c> array, which a call may hand one element, several or none.</param>
+readonly record struct MethodParameter(string Name, string Type, bool IsOptional, bool AdmitsNull = false, bool IsParams = false);

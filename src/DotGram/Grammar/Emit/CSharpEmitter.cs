@@ -4356,7 +4356,9 @@ file.Line("return spare;");
 
 		string Type(ResultMember member)
 		{
-			return results.ValueOf(member.Rule) + (member.IsSequence ? "[]" : member.IsOptional ? "?" : "");
+			return member.IsSequence ? results.ValueOf(member.Rule) + "[]" :
+				member.IsOptional ? results.Optional(results.ValueOf(member.Rule)) :
+				results.ValueOf(member.Rule);
 		}
 
 		file.Line($"/// <summary>What the rule <c>{rule.Name}</c> recognized.</summary>");
@@ -4853,14 +4855,17 @@ file.Line("return spare;");
 
 		foreach (var member in factory.Members)
 			if (member.Name != "parserText" && member.Name != factory.Accumulator)
+			{
+				var type = spanCaptures && member.Rule is null ? captureType : results.ValueOf(member);
+
 				parameters.Add(
-					(spanCaptures && member.Rule is null ? captureType : results.ValueOf(member)) +
 
 					// A fold step's members already say what the step is handed (BuildFactories).
-					(member.IsSequence ? "[]" :
-						member.IsOptional && !(spanCaptures && member.Rule is null) ? "?" : "") +
+					(member.IsSequence ? type + "[]" :
+						member.IsOptional && !(spanCaptures && member.Rule is null) ? results.Optional(type) : type) +
 
 					" " + ResultTypes.ParameterOf(member));
+			}
 
 		// What the factory's own text is called in: a member of the rule, which an author names as he likes, and
 		// the names the generator supplies. A local the factory declares is given a name none of them has.
@@ -4978,20 +4983,51 @@ file.Line("return spare;");
 
 			// §7.3's first way: the captures fill the declared type's constructor, in the
 			// order the case carries.
-			case Construction.Constructor(var order) constructor:
+			case Construction.Constructor(var order, var declared) constructor:
 			{
-				var arguments = new List<string>();
+				var arguments = new List<string?>(order.Count);
+				var leftOut   = false;
 
 				// The text of a piece is handed as the string a constructor takes it as, as where captures are strings, unless
 				// the parameter takes the characters as a span.
 				foreach (var name in order)
+				{
+					var argument = (string?)null;
+
 					foreach (var member in factory.Members)
 						if (member.Name == name)
-							arguments.Add(constructor.Spans.Contains(name) ? ResultTypes.ParameterOf(member) : Held(member));
+							argument = constructor.Spans.Contains(name) ? ResultTypes.ParameterOf(member) : Held(member);
+
+					arguments.Add(argument);
+
+					// A parameter with a default is left to it, which only a named argument can do.
+					leftOut |= argument is null && declared is not null && declared[arguments.Count - 1].IsOptional;
+				}
+
+				// What the alternative does not make is handed nothing (GrammarNormalizer.BuildByConstructor);
+				// where that is all of them, the call is the one it always was.
+				var written = new List<string>(arguments.Count);
+
+				for (var i = 0; i < arguments.Count; i++)
+				{
+					// A params array the alternative does not fill is handed no element, and is the last.
+					if (arguments[i] is null && declared is not null && declared[i].IsParams)
+						continue;
+
+					// Typed, where the host said the type: between two overloads a bare default is no
+					// argument C# can place (CS0121).
+					var value = arguments[i] ??
+						(declared is not null && declared[i].Type.Length > 0 ? $"default({declared[i].Type})" : "default");
+
+					if (!leftOut)
+						written.Add(value);
+					else if (arguments[i] is not null || !declared![i].IsOptional)
+						written.Add($"{ResultTypes.ParameterOf(declared![i].Name)}: {value}");
+				}
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {results.TypeOf(rule)}({string.Join(", ", arguments)});");
+				file.Line($"	new {results.TypeOf(rule)}({string.Join(", ", written)});");
 
 				break;
 			}
