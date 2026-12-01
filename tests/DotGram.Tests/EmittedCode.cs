@@ -122,6 +122,7 @@ static class EmittedCode
 			string.Join("\n", complaints.Select(static diagnostic => diagnostic.ToString())) +
 			"\n\n" + source);
 
+#if NET
 		// A test that compiles many grammars loads each where it can be let go of (Unload), so that what it holds stays bounded.
 		if (collectible)
 		{
@@ -129,6 +130,7 @@ static class EmittedCode
 
 			return new System.Runtime.Loader.AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
 		}
+#endif
 
 		return Assembly.Load(stream.ToArray());
 	}
@@ -136,7 +138,9 @@ static class EmittedCode
 	/// <summary>Lets go of an assembly <see cref="Compile"/> loaded where it can be.</summary>
 	public static void Unload(Assembly assembly)
 	{
+#if NET
 		System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly)?.Unload();
+#endif
 	}
 
 	/// <summary>
