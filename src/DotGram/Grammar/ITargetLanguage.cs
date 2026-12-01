@@ -83,6 +83,11 @@ interface ITargetLanguage
 	/// </summary>
 	string ReadingFirstParts(string code, IReadOnlyList<(string Name, string Pair, bool Optional, bool Many)> names);
 
+	/// <summary>
+	/// An expression of a pair of texts (<see cref="PairOf"/>) made of two expressions of text; an empty text where one is null.
+	/// </summary>
+	string PairValue(string? first, string? second);
+
 	// ── The generated code ────────────────────────────────────────────────────────────
 
 	/// <summary>

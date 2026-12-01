@@ -204,6 +204,11 @@ sealed class CSharpLanguage : ITargetLanguage
 		return $"global::System.ValueTuple<{first}, {second}>";
 	}
 
+	public string PairValue(string? first, string? second)
+	{
+		return $"({first ?? "\"\""}, {second ?? "\"\""})";
+	}
+
 	public string ReadingFirstParts(string code, IReadOnlyList<(string Name, string Pair, bool Optional, bool Many)> names)
 	{
 		var bound = new StringBuilder();

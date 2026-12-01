@@ -1358,6 +1358,10 @@ sealed partial class GrammarNormalizer
 				var made  = new List<string>();
 				var first = (string?)null;
 
+				// Where a piece is a joined string read as a part, every piece is gathered as a pair, so that the part's trivia
+				// after its last piece is the join's: a piece of text is its text and nothing after it, trivia nothing and itself.
+				var pairs = NodeWalk.Descendants(repeated).OfType<Node.Call>().Any(call => Paired(call) is not null);
+
 				Walk(repeated, Gather, out var rewritten);
 
 				if (group.Count > 0)
@@ -1381,7 +1385,7 @@ sealed partial class GrammarNormalizer
 					{
 						// Trivia read in the repetition is the text between the pieces gathered around it.
 						case Node.Call call when PieceOf(rule, call, empty) == Piece.Nothing:
-							return new WalkStep(Taken(new Node.Call(SeamRule(call.Rule, rule), [])), false);
+							return new WalkStep(Taken(new Node.Call(SeamRule(call.Rule, rule, pairs), [])), false);
 
 						case Node.Call(var called, _) when _bodies.TryGetValue(called, out var reads) && ReadsNothing(reads):
 						case Node.Call call when Silent(call):
@@ -1404,6 +1408,17 @@ sealed partial class GrammarNormalizer
 						// read as. A name on a built string is that string, one of the gathered pieces as it stands.
 						case Node.Capture(var named, Node.Call call) when HandsText(call):
 							return new WalkStep(new Node.Capture(named, Taken(Stringed(call))), false);
+
+						// In pairs, the name holds the pair under a name of the compiler's, and a guard reads its text.
+						case Node.Capture(var named, Node.Call call) when PieceOf(rule, call, empty) == Piece.Built && pairs:
+						{
+							var name = Unreserved("item" + reserved.Count, reserved);
+
+							group.Add(name);
+							renamed.Add((named, name, false, true));
+
+							return new WalkStep(new Node.Capture(name, Pairing(call)), false);
+						}
 
 						case Node.Capture(var named, Node.Call call) when PieceOf(rule, call, empty) == Piece.Built:
 							group.Add(named);
@@ -1431,7 +1446,13 @@ sealed partial class GrammarNormalizer
 					made.Add(name);
 					_listed.Add((rule, name));
 
-					return new Node.Capture(name, call);
+					return new Node.Capture(name, pairs && !_paired.Contains(call.Rule) ? Pairing(call) : call);
+				}
+
+				// A piece as a pair: the pair of a joined string, or a string and nothing after it.
+				Node.Call Pairing(Node.Call call)
+				{
+					return Paired(call) ?? new Node.Call(TextPair(rule, call), []);
 				}
 
 				bool HoldsReadName(string name)
@@ -1771,21 +1792,53 @@ sealed partial class GrammarNormalizer
 	/// A string rule that reads a trivia and is the text it read, for a seam a joined string reads once per turn: a value per
 	/// turn, where a capture of the text would be the text of every turn at once.
 	/// </summary>
-	RuleSymbol SeamRule(RuleSymbol trivia, RuleSymbol owner)
+	RuleSymbol SeamRule(RuleSymbol trivia, RuleSymbol owner, bool paired = false)
 	{
-		if (_seamRules.TryGetValue(trivia, out var made))
+		var those = paired ? _pairedSeamRules : _seamRules;
+
+		if (those.TryGetValue(trivia, out var made))
 			return made;
 
+		// As a pair the trivia is no text, and stands after it (JoinedPair).
 		made = Synthetic(
-			trivia.Declaration is null ? owner : trivia, trivia.Name + "_Seam",
-			new Node.Construct(new Node.Capture("seam", new Node.Call(trivia, [])), new Construction.Expression("seam.ToString()")),
-			_language.Spelling(KnownType.Text), ValueSource.Explicit);
+			trivia.Declaration is null ? owner : trivia, trivia.Name + (paired ? "_SeamPair" : "_Seam"),
+			new Node.Construct(
+				new Node.Capture("seam", new Node.Call(trivia, [])),
+				new Construction.Expression(paired ? _language.PairValue(null, "seam.ToString()") : "seam.ToString()")),
+			paired ? JoinedPair : _language.Spelling(KnownType.Text), ValueSource.Explicit);
 
-		_seamRules[trivia] = made;
+		those[trivia] = made;
 		_seamCaptures.Add((made, "seam"));
+
+		if (paired)
+			_paired.Add(made);
 
 		return made;
 	}
+
+	/// <summary>The rules <see cref="SeamRule"/> made as pairs, by the trivia.</summary>
+	readonly Dictionary<RuleSymbol, RuleSymbol> _pairedSeamRules = [];
+
+	/// <summary>A rule that reads a piece of text and is the pair of that text and nothing after it, made once per piece.</summary>
+	RuleSymbol TextPair(RuleSymbol owner, Node.Call call)
+	{
+		var key = (owner, call.ToString());
+
+		if (_textPairs.TryGetValue(key, out var made))
+			return made;
+
+		made = Synthetic(
+			call.Rule.Declaration is null || call.Arguments.Count > 0 ? owner : call.Rule, call.Rule.Name + "_Pair",
+			new Node.Construct(new Node.Capture("text", call), new Construction.Expression(_language.PairValue("text", null))),
+			JoinedPair, ValueSource.Explicit);
+
+		_textPairs[key] = made;
+		_paired.Add(made);
+
+		return made;
+	}
+
+	readonly Dictionary<(RuleSymbol, string), RuleSymbol> _textPairs = [];
 
 	/// <summary>
 	/// The pieces of a repetition a string joins where it stands, by rule: the member that gathers them, named by the first

@@ -106,6 +106,10 @@ public sealed class JoinedTriviaTests
 		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & ',')* & '>' & when @(w != null)", "< a , b ! ,>", "< W:a , W:b ! ,>"),
 		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & w: T & '>' & when @(w == \"W:a\")", "< a  >", "< W:a  >"),
 
+		// The same where the turns are read in more than one way, and the pieces gathered in the order they were read.
+		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';'))* & '>' & when @(w != null)", "< a  , b ! ;>", "< W:a  , W:b ! ;>"),
+		(Spaces + Built + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';') & when @(w.Length > 0))* & '>'", "< a  , b ! ;>", "< W:a  , W:b ! ;>"),
+
 		// The turns of a repetition that are a choice: the trivia inside a turn gives its text. Between two turns none is read,
 		// as in any rule (Choice_turns_are_read_the_same_whatever_reads_the_value).
 		(Spaces + Built + "Start : @string = Word & (',' & Word | ';' & Word)*", "a, b; c", "W:a, W:b; W:c"),
@@ -198,6 +202,9 @@ public sealed class JoinedTriviaTests
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & ',')* & '>' & when @(w != null)", "< a , b ! ,>", "< W:a , W:b ! ,>", carrier, direct);
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & w: T & '>' & when @(w == \"W:a\")", "< a  >", "< W:a  >", carrier, direct);
 
+					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';'))* & '>' & when @(w != null)", "< a  , b ! ;>", "< W:a  , W:b ! ;>", carrier, direct);
+					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & (',' | ';') & when @(w.Length > 0))* & '>'", "< a  , b ! ;>", "< W:a  , W:b ! ;>", carrier, direct);
+
 					// The turns of a repetition that are a choice.
 					data.Add(tokens + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c", carrier, direct);
 					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a , b ;", "W:a , W:b ;", carrier, direct);
@@ -270,6 +277,37 @@ public sealed class JoinedTriviaTests
 			{
 				EmittedCode.Unload(assembly);
 			}
+		}
+	}
+
+	/// <summary>
+	/// A name a guard reads on a joined string is the string's value, the trivia after its last piece left out, over characters
+	/// as over tokens: the guard says the same in both.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void A_guard_reads_a_part_as_its_value_without_the_trivia_after_it(bool lexical)
+	{
+		var grammar = (lexical
+				? "using Lexical;\n" + Spaces + "namespace Lexical\n{\n\ttrivia = none\n\tWord : @string = c: ['a'..'z']+ => @(\"W:\" + c.ToString())\n}\n"
+				: Spaces + Built) +
+			"T : @string = Word & '!'?\nStart : @string = '<' & w: T & '>' & when @(w == \"W:a\")\nparse Start";
+
+		var result = GramCompiler.Compile(grammar, new GramCompilerOptions { ClassName = "Grammar", Lexical = lexical, CSharpScanner = RoslynCSharpScanner.Instance });
+
+		EmittedCode.Quiet(result.Diagnostics, "GRAM4052", "GRAM4018");
+
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text), collectible: true);
+
+		try
+		{
+			Assert.Equal("< W:a  >", EmittedCode.Match(assembly, "Grammar", "TryParseStart", "< a  >").Value);
+			Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", "< b  >").IsSuccess);
+		}
+		finally
+		{
+			EmittedCode.Unload(assembly);
 		}
 	}
 
