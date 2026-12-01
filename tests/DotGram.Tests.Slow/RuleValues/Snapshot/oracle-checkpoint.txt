@@ -1,8 +1,8 @@
-cells 196062, shapes 38507, cells with no outcome in the files 0
+cells 196119, shapes 38517, cells with no outcome in the files 0
 
 cells by what the oracle says against 0.3.0
     2306  0.3.0 failed: the generated type's value is expected
-   26317  agree
+   26323  agree
        3  allowed: array-call-splices-elements
      507  allowed: array-collects-text-rule
      800  allowed: char-piece-gives-character
@@ -14,7 +14,7 @@ cells by what the oracle says against 0.3.0
       72  allowed: optional-text-route
      836  allowed: partial-construction-refused
     6216  allowed: string-not-built-from-names
-    5825  allowed: string-rule-joins-built-value
+    5855  allowed: string-rule-joins-built-value
     2136  allowed: taken-span-names-own-bounds
    11145  allowed: taken-string-rule-keeps-own-literals
       24  allowed: tied-constructor-refused
@@ -22,20 +22,20 @@ cells by what the oracle says against 0.3.0
       42  allowed: zero-repetition-operand-refused
      122  oracle reads no match, 0.3.0 csharp
      184  oracle reads no match, 0.3.0 gram
-      57  published version did not match the input
-   67216  published version refused, oracle builds
-   59979  refused by both
+      69  published version did not match the input
+   67222  published version refused, oracle builds
+   59982  refused by both
     1206  refused by both: a documented refusal of 0.3.0 is held
     6184  same as 0.3.0 by decision (an untyped rule that writes names, or a name captured twice on one route)
 
 the allow-list, silent classes first: cells (and shapes) where 0.3.0 differs from the oracle on purpose
-    5825 differ ( 1288 shapes),    740 agree  Silent    string-rule-joins-built-value
+    5855 differ ( 1296 shapes),    746 agree  Silent    string-rule-joins-built-value
    11145 differ ( 2302 shapes),     42 agree  Silent    taken-string-rule-keeps-own-literals
     1545 differ (  355 shapes),   2236 agree  Silent    array-collects-text-rule
       15 differ (    5 shapes),     15 agree  Silent    array-call-splices-elements
     2136 differ (  522 shapes),   5649 agree  Silent    taken-span-names-own-bounds
      916 differ (  184 shapes),     74 agree  Silent    char-piece-gives-character
-    1216 differ (  270 shapes),     92 agree  Silent    untyped-rule-read-through
+    1223 differ (  272 shapes),     94 agree  Silent    untyped-rule-read-through
      137 differ (   95 shapes),     26 agree  Silent    named-text-not-collected
     1534 differ (  363 shapes),   1542 agree  Silent    operand-beats-construction
        1 differ (    1 shapes),      0 agree  Silent    compiler-named-capture

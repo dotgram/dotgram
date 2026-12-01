@@ -610,6 +610,7 @@ static class RuleShapes
 				new Sequence(word, new Wrapped(Wrap.Optional, new Sequence(L("<"), new SelfCall(), L(">")))));
 			yield return Spaced(mode + ", a string that reads nothing between built strings", "none", lexical, 2,
 				new Sequence(word, C(Helper.Zw, Atom.Built), word));
+
 			// Over tokens the helpers are terminals of a namespace of their own: what a part reads after its last piece is held
 			// over tokens by JoinedTriviaTests.
 			if (lexical)
