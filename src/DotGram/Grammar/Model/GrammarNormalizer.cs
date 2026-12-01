@@ -333,6 +333,7 @@ sealed partial class GrammarNormalizer
 		// construction hands back can be the type it is declared to give.
 		normalizer.CheckNamedTypes();
 		normalizer.CheckConstructionTypes();
+		normalizer.CheckConstructorArguments();
 		normalizer.CheckRecognizersInHostCode();
 
 		normalizer.Check();
@@ -443,6 +444,9 @@ sealed partial class GrammarNormalizer
 
 			// The declared types the host vouches for as classes, for the one cast the emitter writes by kind.
 			ReferenceTypes = ReferenceTypes(normalizer, model.Root, Imports(model.Root)),
+
+			// The declared types that can be nothing already, which are made optional as they are.
+			OptionalTypes = OptionalTypes(normalizer, model.Root, Imports(model.Root)),
 
 			Settled    = normalizer._settledFrom
 				.Where(pair => normalizer._rules.Contains(pair.Key))
@@ -558,11 +562,8 @@ sealed partial class GrammarNormalizer
 		if (!language.HasHost)
 			return references;
 
-		var written = new Dictionary<string, string>(StringComparer.Ordinal);
-
-		Written(root);
-
-		var asked = new HashSet<string>(StringComparer.Ordinal);
+		var written = WrittenTypes(root);
+		var asked   = new HashSet<string>(StringComparer.Ordinal);
 
 		foreach (var type in normalizer._types.Values)
 		{
@@ -574,8 +575,58 @@ sealed partial class GrammarNormalizer
 		}
 
 		return references;
+	}
 
-		// Each type a declaration wrote, by its spelling, with the definition it is looked for by.
+	/// <summary>
+	/// The declared types that can already be nothing — <c>T?</c>, or the framework's
+	/// <c>Nullable&lt;T&gt;</c> however it is spelled — by the spelling <see cref="RecognitionGraph.Types"/>
+	/// carries: a member or a local of one that may be absent is declared as the type itself.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The emitter made a value optional by writing <c>?</c> after its type, and a rule typed
+	/// <c>: @Nullable&lt;int&gt;</c> captured on some paths only was declared <c>Nullable&lt;int&gt;?</c>,
+	/// which C# refuses (CS0453): a nullable value type cannot be made nullable again.
+	/// </para>
+	/// <para>
+	/// Asked of the host the way <see cref="CheckLocatedAreNotNullable"/> asks, since a class of the
+	/// grammar's own may be called <c>Nullable</c>; a resolver that cannot see the host answers by the
+	/// spelling (<see cref="CSharp.ISymbolResolver.IsNullable"/>).
+	/// </para>
+	/// </remarks>
+	static IReadOnlyCollection<string> OptionalTypes(
+		GrammarNormalizer normalizer, GrammarNamespace root, IReadOnlyList<string> imports)
+	{
+		var optional = new HashSet<string>(StringComparer.Ordinal);
+		var language = normalizer._language;
+
+		if (!language.HasHost)
+			return optional;
+
+		var written = WrittenTypes(root);
+
+		foreach (var type in normalizer._types.Values)
+		{
+			if (language.IsSequence(type) || optional.Contains(type))
+				continue;
+
+			if (language.OptionalElementOf(type) is not null ||
+				language.IsOptionalAsWritten(type, written.TryGetValue(type, out var definition) ? definition : null, imports))
+				optional.Add(type);
+		}
+
+		return optional;
+	}
+
+	/// <summary>Each type a declaration wrote, by its spelling, with the definition it is looked for by.</summary>
+	static Dictionary<string, string> WrittenTypes(GrammarNamespace root)
+	{
+		var written = new Dictionary<string, string>(StringComparer.Ordinal);
+
+		Written(root);
+
+		return written;
+
 		void Written(GrammarNamespace ns)
 		{
 			foreach (var rule in ns.Rules.Values)

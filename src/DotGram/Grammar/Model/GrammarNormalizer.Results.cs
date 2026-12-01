@@ -352,6 +352,123 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
+	/// Each alternative of a rule built by a constructor (§7.3), held to the parameters it fills: a
+	/// capture the alternative does not make, or makes on some of its paths only, where the parameter
+	/// admits nothing; and a capture whose value the parameter cannot hold, as far as the grammar can
+	/// tell (<see cref="CannotHold"/>). And each alternative of a rule built by its properties, held to
+	/// the <c>required</c> ones.
+	/// </summary>
+	/// <remarks>
+	/// The constructor is chosen by the rule's captures, so one alternative that makes them all was
+	/// enough for every other to be built by it too, and what they lacked surfaced as the C#
+	/// compiler's error in the generated file, or as a constructor called with the wrong arguments.
+	/// Said here on the alternative, or on the capture, in the grammar. Not where the host could not
+	/// say what the parameters are: the C# compiler is then the only one who can.
+	/// </remarks>
+	void CheckConstructorArguments()
+	{
+		foreach (var rule in _rules)
+		{
+			if (rule.Declaration is not { } declaration || !_types.TryGetValue(rule, out var type) ||
+				!_results.TryGetValue(rule, out var members) || !_bodies.TryGetValue(rule, out var body))
+				continue;
+
+			foreach (var alternative in ValueAlternatives(body))
+			{
+				// §7.3's second way leaves a property this alternative does not capture unwritten, which a
+				// required one cannot be (CS9035).
+				if (alternative is Node.Construct(var filled, Construction.Initializer(var bindings)))
+				{
+					if (!TrySettable(type, out var properties))
+						continue;
+
+					foreach (var binding in bindings)
+						if (!Captures(filled, binding.Capture) &&
+							properties.Any(property => property.Name == binding.Property && property.IsRequired))
+							Report(
+								UnbuiltConstruction,
+								$"An alternative of '{declaration.Name}' does not capture '{binding.Capture}', and '{type}' " +
+								$"requires '{binding.Property}'. Capture '{binding.Capture}' in this alternative too, or build " +
+								"the value with '=>' (§7.3).",
+								WithoutCapture(declaration, binding.Capture));
+
+					continue;
+				}
+
+				if (alternative is not Node.Construct(var made, Construction.Constructor(var arguments, { } parameters)))
+					continue;
+
+				for (var i = 0; i < arguments.Count; i++)
+				{
+					var parameter = parameters[i];
+
+					if (arguments[i] is not { } name)
+					{
+						if (parameter.IsOptional || parameter.AdmitsNull)
+							continue;
+
+						var missing = Covered(parameters, members)![i];
+
+						Report(
+							UnbuiltConstruction,
+							$"An alternative of '{declaration.Name}' does not capture '{missing}', and the constructor of " +
+							$"'{type}' it is built by takes it as '{parameter.Name}', which has no default and cannot be " +
+							$"null. Capture '{missing}' in this alternative too, give the parameter a default or a type " +
+							"that can be null, or build the value with '=>' (§7.3).",
+							WithoutCapture(declaration, missing));
+
+						continue;
+					}
+
+					if (!Writes(made, name) && !parameter.AdmitsNull)
+					{
+						Report(
+							UnbuiltConstruction,
+							$"'{name}' is captured on some paths of this alternative of '{declaration.Name}' only, and the " +
+							$"constructor of '{type}' takes it as '{parameter.Name}', which cannot be null. Capture it on " +
+							"every path, give the parameter a type that can be null, or build the value with '=>' (§7.3).",
+							CaptureAt(declaration, name));
+
+						continue;
+					}
+
+					if (parameter.Type.Length > 0 &&
+						members.FirstOrDefault(member => member.Name == name) is { Element: null } held &&
+						CannotHold(parameter.Type, TypeOf(held)))
+					{
+						Report(
+							ConstructionTypeMismatch,
+							$"'{name}' holds {TypeOf(held)}, and the constructor of '{type}' that '{declaration.Name}' is " +
+							$"built by takes it as '{parameter.Name}', which holds {parameter.Type}.",
+							CaptureAt(declaration, name));
+					}
+				}
+			}
+		}
+	}
+
+	/// <summary>The first alternative a rule's declaration writes without a capture of this name, or the rule.</summary>
+	static Location WithoutCapture(Decl.Rule declaration, string name)
+	{
+		var alternatives = declaration.Body is Expr.Choice(var written) ? written : [declaration.Body];
+
+		foreach (var alternative in alternatives)
+			if (!Subexpressions(alternative).Any(one => one is Expr.Capture(var captured, _) && captured == name))
+				return alternative.At;
+
+		return declaration.At;
+	}
+
+	/// <summary>Where a rule's declaration first captures this name, or the rule.</summary>
+	static Location CaptureAt(Decl.Rule declaration, string name)
+	{
+		return Subexpressions(declaration.Body)
+			.Where(one => one is Expr.Capture(var captured, _) && captured == name)
+			.OrderBy(static one => one.At.Position)
+			.FirstOrDefault()?.At ?? declaration.At;
+	}
+
+	/// <summary>
 	/// C# in a rule that names one of the rule's recognizer parameters, which stands for a piece of
 	/// grammar and is no value C# could read: <c>Value(tag) = switch @(Kind(tag)) { … }</c>.
 	/// </summary>
@@ -707,9 +824,10 @@ sealed partial class GrammarNormalizer
 			if (alternatives.Any(static alternative => alternative is Node.Construct))
 				continue;
 
-			var chosen = (IReadOnlyList<string>?)null;
-			var length = -1;
-			var tied   = false;
+			var chosen     = (IReadOnlyList<string>?)null;
+			var parameters = (IReadOnlyList<MethodParameter>?)null;
+			var length     = -1;
+			var tied       = false;
 
 			if (TryConstructors(type, out var constructors))
 				foreach (var constructor in constructors)
@@ -719,7 +837,7 @@ sealed partial class GrammarNormalizer
 
 					if (order.Count > length)
 					{
-						(chosen, length, tied) = (order, order.Count, false);
+						(chosen, parameters, length, tied) = (order, constructor, order.Count, false);
 					}
 					else if (order.Count == length)
 					{
@@ -738,20 +856,30 @@ sealed partial class GrammarNormalizer
 			// taken to be built by a constructor of its captures, which the build asks the host about. Not for a
 			// type of C#'s own, which no grammar's captures fill and which needs no host to say so.
 			if (!tied && chosen is null or { Count: 0 } && written is null && _language.HostUnseen && !BuiltIn(type))
-				chosen = [.. members.Select(static member => member.Name)];
+				(chosen, parameters) = ([.. members.Select(static member => member.Name)], null);
 
 			if (tied || (chosen is null or { Count: 0 } && written is null))
 				continue;
 
 			var rewritten = new List<Node>(alternatives.Count);
 
-			// The case carries what it needs, so nothing has to be looked up later by rule.
-			Construction how = written is null
-				? new Construction.Constructor(chosen!)
+			// The case carries what it needs, so nothing has to be looked up later by rule. The
+			// constructor is chosen by the rule's captures and called by each alternative with its own:
+			// one that does not make a capture hands nothing for it, which CheckConstructorArguments
+			// holds to what the parameter admits. Every alternative was handed the rule's whole list,
+			// and the emitter dropped what the alternative did not make: a constructor of two was
+			// called with one, and with whichever capture that was in the first place (CS7036).
+			// One case for the alternatives that make every capture, as every alternative had.
+			Construction whole = written is null
+				? new Construction.Constructor([.. chosen!], parameters)
 				: new Construction.Initializer(written);
 
 			foreach (var alternative in alternatives)
-				rewritten.Add(new Node.Construct(alternative, how));
+				rewritten.Add(new Node.Construct(
+					alternative,
+					written is not null || chosen!.All(name => Captures(alternative, name))
+						? whole
+						: new Construction.Constructor([.. chosen!.Select(name => Captures(alternative, name) ? name : null)], parameters)));
 
 			_bodies[rule] = _bodies[rule] is Node.Choice { Selection: not null } selected
 				? selected.Rebuild(rewritten)
@@ -935,7 +1063,8 @@ sealed partial class GrammarNormalizer
 		// for, in the order the rule writes them; the host knows nothing of it yet.
 		if (_namedTypes.TryGetValue(type, out var named) && _results.TryGetValue(named, out var members))
 		{
-			constructors = [[.. members.Select(static member => new MethodParameter(member.Name, "", false))]];
+			constructors = [[.. members.Select(member => new MethodParameter(
+				member.Name, TypeOf(member), false, member.IsOptional && !member.IsSequence))]];
 
 			return true;
 		}
@@ -972,6 +1101,12 @@ sealed partial class GrammarNormalizer
 	/// that collects them has that one type. Declared, not assignable: a member has one
 	/// type and it has to be a type both alternatives certainly produce, so widening one
 	/// to the other's would be choosing for the author.
+	/// <para>
+	/// A type is the one the generated code gives the value, declared or generated: a rule typed by
+	/// another, <c>Other : Pair</c>, builds the type generated for <c>Pair</c>, so <c>p: Pair</c> and
+	/// <c>p: Other</c> hold one thing. Compared by declared types alone, the rule that declares none
+	/// had no type to compare, and the two captures were refused as different (GRAM4007).
+	/// </para>
 	/// </remarks>
 	bool SameValue(CaptureSlot left, CaptureSlot right)
 	{
@@ -980,9 +1115,18 @@ sealed partial class GrammarNormalizer
 
 		return left.Rule is { } first &&
 			right.Rule is { } second &&
-			_types.TryGetValue(first, out var one) &&
-			_types.TryGetValue(second, out var other) &&
+			ValueTypeOf(first) is { } one &&
+			ValueTypeOf(second) is { } other &&
 			string.Equals(one, other, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// The type of a rule's value as the generated code names it: the one it declares, or the one the
+	/// grammar generates for it; null where it is neither, and its value is its text.
+	/// </summary>
+	string? ValueTypeOf(RuleSymbol rule)
+	{
+		return _types.TryGetValue(rule, out var declared) ? declared : GeneratedNameOf(rule);
 	}
 
 	/// <summary>
@@ -1345,6 +1489,24 @@ sealed partial class GrammarNormalizer
 	bool BuildsValue(RuleSymbol rule)
 	{
 		return _types.ContainsKey(rule) || (_bodies.TryGetValue(rule, out var body) && HasCapture(body));
+	}
+
+	/// <summary>Whether a node makes a capture of this name on some path, by what <see cref="HasCapture"/> counts.</summary>
+	static bool Captures(Node node, string name)
+	{
+		return node switch
+		{
+			Node.Capture(var captured, var body) => captured == name || Captures(body, name),
+			Node.Sequence(var nodes) => nodes.Any(one => Captures(one, name)),
+			Node.Choice(var nodes) => nodes.Any(one => Captures(one, name)),
+			Node.Repeat(var body, _, _) => Captures(body, name),
+			Node.Atomic(var body) => Captures(body, name),
+			Node.Marked(var body, _) => Captures(body, name),
+			Node.Construct(var built, _) => Captures(built, name),
+			Node.Bind(_, var body, _) => Captures(body, name),
+			Node.Counted(var body, _, _) => Captures(body, name),
+			_ => false,
+		};
 	}
 
 	static bool HasCapture(Node node)

@@ -827,9 +827,9 @@ sealed partial class Machine
 
 						if (member.IsOptional)
 							file.Line(
-								$"{_results.ValueOf(member.Rule)}? captured{memberIndex} = " +
+								$"{_results.Optional(_results.ValueOf(member.Rule))} captured{memberIndex} = " +
 								$"captured{memberIndex}_{witness}From < 0 ? " +
-								$"default({_results.ValueOf(member.Rule)}?) : {built};");
+								$"default({_results.Optional(_results.ValueOf(member.Rule))}) : {built};");
 						else
 						{
 							file.Line(
@@ -928,8 +928,8 @@ sealed partial class Machine
 						file.Line($"global::System.Diagnostics.Debug.Assert(captured{memberIndex}At >= 0);");
 
 					file.Line(member.IsOptional
-						? $"{capturedType}? captured{memberIndex} = captured{memberIndex}At < 0 ? " +
-							$"default({capturedType}?) : " +
+						? $"{_results.Optional(capturedType)} captured{memberIndex} = captured{memberIndex}At < 0 ? " +
+							$"default({_results.Optional(capturedType)}) : " +
 							ValueFrom(capturedType, $"captured{memberIndex}At") + ";"
 						: $"var captured{memberIndex} = " +
 							ValueFrom(capturedType, $"captured{memberIndex}At") + ";");
@@ -1721,8 +1721,8 @@ sealed partial class Machine
 					$"entries[foldCaptured{memberIndex}At].Value - " +
 					$"entries[foldCaptured{memberIndex}At].Position") + ";"
 			: member.IsOptional
-				? $"{type}? foldCaptured{memberIndex} = foldCaptured{memberIndex}At < 0 ? " +
-					$"default({type}?) : " +
+				? $"{_results.Optional(type)} foldCaptured{memberIndex} = foldCaptured{memberIndex}At < 0 ? " +
+					$"default({_results.Optional(type)}) : " +
 					ValueFrom(type, $"entries[foldCaptured{memberIndex}At].Position") + ";"
 				: $"var foldCaptured{memberIndex} = " +
 					ValueFrom(type, $"entries[foldCaptured{memberIndex}At].Position") + ";");
