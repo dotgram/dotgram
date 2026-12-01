@@ -5086,7 +5086,11 @@ file.Line("return spare;");
 				{
 					using (file.Block(head))
 					{
-						var built   = Unreserved("built", taken);
+						var buffer  = Unreserved("buffer", taken);
+						var at      = Unreserved("at", taken);
+						var made    = Unreserved("made", taken);
+						var larger  = Unreserved("larger", taken);
+						var append  = Unreserved("Append", taken);
 						var gap     = Unreserved("gap", taken);
 						var any     = Unreserved("any", taken);
 						var one     = Unreserved("one", taken);
@@ -5095,7 +5099,9 @@ file.Line("return spare;");
 						var piece   = Unreserved("Piece", taken);
 						var between = Unreserved("Between", taken);
 
-						file.Line($"var {built} = new global::System.Text.StringBuilder();");
+						// Copied into a buffer borrowed from the pool, as the join of pieces alone is, and made one string.
+						file.Line($"var {buffer} = global::System.Buffers.ArrayPool<char>.Shared.Rent(64);");
+						file.Line($"var {at} = 0;");
 						file.Line($"var {gap} = (string?)null;");
 						file.Line($"var {any} = false;");
 						file.Line();
@@ -5163,7 +5169,11 @@ file.Line("return spare;");
 						}
 
 						file.Line();
-						file.Line(paired ? $"return ({built}.ToString(), {gap} ?? \"\");" : $"return {built}.ToString();");
+						file.Line($"var {made} = new string({buffer}, 0, {at});");
+						file.Line();
+						file.Line($"global::System.Buffers.ArrayPool<char>.Shared.Return({buffer});");
+						file.Line();
+						file.Line(paired ? $"return ({made}, {gap} ?? \"\");" : $"return {made};");
 						file.Line();
 
 						// A piece with no text gives nothing, and what it read after its last piece is trivia all the same.
@@ -5177,9 +5187,9 @@ file.Line("return spare;");
 
 							file.Line();
 							file.Line($"if ({any})");
-							file.Then($"{built}.Append({gap});");
+							file.Then($"{append}({gap});");
 							file.Line();
-							file.Line($"{built}.Append({one});");
+							file.Line($"{append}({one});");
 							file.Line($"{gap} = {after};");
 							file.Line($"{any} = true;");
 						}
@@ -5192,6 +5202,28 @@ file.Line("return spare;");
 						{
 							file.Line(graph.OverKinds ? $"if ({any} && !string.IsNullOrEmpty({one}))" : $"if ({any})");
 							file.Then(graph.OverKinds ? $"{gap} = {one};" : $"{gap} += {one};");
+						}
+
+						file.Line();
+
+						using (file.Block($"void {append}(string? {one})"))
+						{
+							file.Line($"if ({one} == null || {one}.Length == 0)");
+							file.Then("return;");
+							file.Line();
+
+							using (file.Block($"if ({at} + {one}.Length > {buffer}.Length)"))
+							{
+								file.Line($"var {larger} = global::System.Buffers.ArrayPool<char>.Shared.Rent(global::System.Math.Max({buffer}.Length * 2, {at} + {one}.Length));");
+								file.Line();
+								file.Line($"global::System.Array.Copy({buffer}, {larger}, {at});");
+								file.Line($"global::System.Buffers.ArrayPool<char>.Shared.Return({buffer});");
+								file.Line($"{buffer} = {larger};");
+							}
+
+							file.Line();
+							file.Line($"{one}.CopyTo(0, {buffer}, {at}, {one}.Length);");
+							file.Line($"{at} += {one}.Length;");
 						}
 					}
 

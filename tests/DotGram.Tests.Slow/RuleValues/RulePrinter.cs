@@ -400,7 +400,7 @@ static class RulePrinter
 		{
 			var second = Of(inner).FirstOrDefault();
 
-			// Between two turns of a choice, the shape's spaces: a joined string reads trivia there, any other refuses them.
+			// Between two turns of a choice, the shape's spaces: no rule reads trivia there, whatever reads its value.
 			if (second is not null && shape.Trivia && shape.Spaces > 0 && inner is Choice && first.Text.Length > 0 && second.Text.Length > 0)
 				return first.Then(new Variant(new string(' ', shape.Spaces), [])).Then(second);
 

@@ -100,9 +100,10 @@ public sealed class JoinedTriviaTests
 		(Spaces + Built + "M : @string = when @(true) => @(\"M\")\nT4 : @string = Word & M\nStart = '(' & T4 & ')'", "( a )", "( W:a M)"),
 		(Spaces + Built + "M : @string = when @(true) => @(\"M\")\nT4 : @string = Word & M\nStart = '(' & T4 & ')'", "( a  )", "( W:a  M)"),
 
-		// The turns of a repetition that are a choice: the trivia between two turns is read, and gives its text.
-		(Spaces + Built + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c"),
-		(Spaces + Built + "Start : @string = (Word & ',' | Word & ';')*", "a , b ;", "W:a , W:b ;"),
+		// The turns of a repetition that are a choice: the trivia inside a turn gives its text. Between two turns none is read,
+		// as in any rule (Choice_turns_are_read_the_same_whatever_reads_the_value).
+		(Spaces + Built + "Start : @string = Word & (',' & Word | ';' & Word)*", "a, b; c", "W:a, W:b; W:c"),
+		(Spaces + Built + "Start : @string = (Word & ',' | Word & ';')*", "a ,b ;", "W:a ,W:b ;"),
 		(Spaces + Built + "Start : @string = (Word & ',' | Word & ';')*", "a,b;", "W:a,W:b;"),
 
 		// A rule with no type and a piece of another type is the text it matched, as in 0.3.0.
@@ -219,6 +220,46 @@ public sealed class JoinedTriviaTests
 		finally
 		{
 			EmittedCode.Unload(assembly);
+		}
+	}
+
+	/// <summary>
+	/// A rule reads the same input whatever reads its value: a choice of turns is read with no trivia between two turns in a
+	/// string that joins its pieces, as in a rule that builds a number and in one whose names a guard reads (as in 0.3.0).
+	/// </summary>
+	[Theory]
+	[InlineData("a,b;c", true)]
+	[InlineData("a, b; c", true)]
+	[InlineData("a ,b", true)]
+	[InlineData("a,b ;c", false)]
+	[InlineData("a , b ; c", false)]
+	public void Choice_turns_are_read_the_same_whatever_reads_the_value(string input, bool read)
+	{
+		const string body = "Word & (',' & Word | ';' & Word)*";
+
+		foreach (var grammar in new[]
+		{
+			"Start : @string = " + body,
+			"Start : @int = " + body + " => @(1)",
+			"Start = w: Word & (',' & Word | ';' & Word)* & when @(w != null)",
+			"S = " + body + "\nStart : @int = S => @(1)",
+		})
+		{
+			var result = GramCompiler.Compile(
+				Spaces + Built + grammar + "\nparse Start", new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance });
+
+			EmittedCode.Quiet(result.Diagnostics, "GRAM4052");
+
+			var assembly = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text), collectible: true);
+
+			try
+			{
+				Assert.True(read == EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess, grammar + " on '" + input + "'");
+			}
+			finally
+			{
+				EmittedCode.Unload(assembly);
+			}
 		}
 	}
 

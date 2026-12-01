@@ -1483,18 +1483,11 @@ sealed partial class GrammarNormalizer
 				return Held(repeated(Turn(body)), inside: true);
 			}
 
-			// The turn of a list, with the seam it is spaced by read first in it. A choice whose ways read a seam inside them is
-			// spaced between its turns as a sequence that reads one is (§4.5): the seam inside a turn and the seam between two
-			// are the same question.
+			// The turn of a list, with the seam it is spaced by read first in it. A choice is not spaced between its turns, here as
+			// in any other rule: what a rule reads does not depend on what reads its value.
 			Node Seamed(Node body, bool many)
 			{
-				return many && _trivia.TryGetValue(rule, out var seam) && (Listed(body) || SeamedWays(body)) ? new Node.Sequence([seam, body]) : body;
-			}
-
-			bool SeamedWays(Node body)
-			{
-				return body is Node.Choice { Selection: null } choice && choice.Nodes.Any(way =>
-					way is Node.Sequence(var items) && items.Any(item => item is Node.Call call && PieceOf(rule, call, empty) == Piece.Nothing));
+				return many && _trivia.TryGetValue(rule, out var seam) && Listed(body) ? new Node.Sequence([seam, body]) : body;
 			}
 
 			// What one turn reads: the call it is, or a rule of its own that joins it.
