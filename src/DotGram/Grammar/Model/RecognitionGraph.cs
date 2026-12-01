@@ -586,6 +586,13 @@ sealed class RecognitionGraph(
 	public IReadOnlyCollection<string> ReferenceTypes { get; init; } = [];
 
 	/// <summary>
+	/// The spellings in <see cref="Types"/> that can be nothing already — <c>T?</c>, or the framework's
+	/// <c>Nullable&lt;T&gt;</c> — which a value that may be absent is declared as, with no <c>?</c> added
+	/// (<see cref="Emit.ResultTypes.Optional"/>).
+	/// </summary>
+	public IReadOnlyCollection<string> OptionalTypes { get; init; } = [];
+
+	/// <summary>
 	/// The rules whose generated type the grammar names by the rule's identifier — a rule typed by
 	/// one, <c>Swapped : Pair</c>, and a construction of one, <c>=&gt; Pair(a, b)</c> — which that type
 	/// therefore has to be called (GeneratedNames.NameClashes).

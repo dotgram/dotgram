@@ -3943,6 +3943,18 @@ Captures are matched to the result type by name, in a fixed order:
 Names are matched by one mechanical casing transform: the capture `symbol` fits the
 parameter `symbol` and the property `Symbol`.
 
+A rule of several alternatives is built one way, chosen by every capture the rule makes, and
+each alternative fills it with the captures it makes itself. A parameter an alternative does not
+capture is handed `null` where its type can be null (a `Nullable<T>`, or a class not declared
+never null), left to its default where it has one — the call then names its arguments — and is
+otherwise refused on that alternative (`GRAM4008`). A capture an alternative makes on some of its
+paths only is held to the same: its parameter has to take `null`. A capture whose value the
+parameter cannot hold, text where an `int` is taken, is `GRAM4056` at the capture; and a `required`
+property an alternative does not capture is `GRAM4008` on that alternative. In
+`Other : @Pair = right: W | left: W & ';' & right: W`, the first alternative builds a `Pair` with
+`Left` null where the record is `Pair(string? Left, string Right)`, and is refused where it is
+`Pair(string Left, string Right)`.
+
 A handful of names are **supplied rather than captured**: declare a parameter with one
 of them and the generator fills it in. They are listed in §8.2, where the same names
 serve a rejected element — `parserSpan` and `parserText` for the extent and the input

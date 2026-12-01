@@ -161,7 +161,12 @@ sealed class RoslynSymbolResolver(
 				parameters.Add(new MethodParameter(
 					parameter.Name,
 					parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-					parameter.IsOptional));
+					parameter.IsOptional,
+
+					// Nothing a struct but Nullable<T> can be; a class unless the declaration says it is
+					// never null, which a parameter declared outside a nullable context does not.
+					parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+						(parameter.Type.IsReferenceType && parameter.NullableAnnotation != NullableAnnotation.NotAnnotated)));
 
 			found.Add(parameters);
 		}
