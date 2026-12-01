@@ -289,6 +289,7 @@ static class GramLanguageService
 				// referred to — is a name there: the parser read it as one, and so did the binder.
 				if (kind == GramSyntaxKind.Keyword && token.Kind == TokenKind.Identifier &&
 					GramVocabulary.Keywords.ContainsKey(token.Value!) &&
+					!GramVocabulary.ReservedWords.Contains(token.Value!) &&
 					!contextualKeywords.Contains(token.Position) &&
 					symbolsByPosition.ContainsKey(token.Position))
 					kind = GramSyntaxKind.Identifier;

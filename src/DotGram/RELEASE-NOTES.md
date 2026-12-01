@@ -2,6 +2,7 @@
 
 BREAKING CHANGES, and what to do about each. Regenerate the parser to take any of them.
 
+- `true`, `false` and `null` are reserved: a grammar naming a rule, a parameter, a capture, a binding, a namespace or an alias so gets GRAM2025 (error) at the name, as does one written where an operand goes (it was read as a reference to a rule of that name). Rename it, `trueValue` say. Literals (`'true'`, `"null"`) and C# after `@` (`=> @(null)`) are not affected.
 - LocationType compiled in (a reading without UsePerCallLocations): a rule that only hands back a value another rule made, => @(e), no longer tells it where it was written. The value keeps the range of the rule that built it, as a per-call reading already gave it and as docs/syntax.md section 6.8 says (Locate is called once, on a value just made): in Paren = '(' & e: Expr & ')' => @(e) the value read from (1+2) spans 1+2, where it spanned (1+2), and its Locate is called once, where it was called again by every rule that handed it on. To keep the delimiters inside the span, make the value where they are read: => @(e with { }) for a record, or a node of its own. A reading with UsePerCallLocations is unchanged.
 - Renamed attributes and options; the old names are gone from source, with no obsolete aliases. Rename them where you wrote them:
   [GramOptions(Suffix = "X", ...)]     -> [GramParserVariant("X", ...)]   (the name is the required argument)

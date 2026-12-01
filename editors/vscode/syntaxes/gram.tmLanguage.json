@@ -93,7 +93,7 @@
     },
     "keywords": {
       "name": "keyword.other.gram",
-      "match": "\\b(?:using|namespace|parse|find|as|with|when|is|not|and|or|switch|case|default|recover|on|fail|public|internal|private|positional|context|state|stream|bytes|yield)\\b"
+      "match": "\\b(?:using|namespace|parse|find|as|with|when|is|not|and|or|switch|case|default|recover|on|fail|public|internal|private|positional|context|state|stream|bytes|yield|true|false|null)\\b"
     },
     "builtins": {
       "name": "support.function.builtin.gram",

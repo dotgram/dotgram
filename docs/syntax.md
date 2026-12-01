@@ -120,6 +120,7 @@ One rule, no exceptions and no clever resolution:
 | `Name` | among grammar rules |
 | `@Name` | among C# symbols (type, method, property) |
 | `string`, `int`, `bool`, `char`, `decimal`, … | always a C# type — these are keywords and cannot name a rule |
+| `true`, `false`, `null` | reserved: they mean nothing in a grammar yet, and no rule, parameter, capture, binding, namespace or alias may be called one, nor may one stand as an operand (`GRAM2025`); `'true'` and `"null"` are literals as ever, and `@(null)` is C# |
 
 `@` never qualifies or overrides — it switches vocabulary. There is no fallback in
 either direction (a bare name that sometimes finds a C# type and sometimes generates

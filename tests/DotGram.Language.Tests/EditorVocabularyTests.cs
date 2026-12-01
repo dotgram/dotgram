@@ -58,7 +58,13 @@ public sealed class EditorVocabularyTests
 		["fail"]      = "Name on fail \"Expected a name.\" = ['a'..'z']+\nparse Name",
 		["context"]   = "context : @object\nstate : @int\nItem : @string = e: Word with state @(1) => @(e)\nWord = 'a'\nparse Item",
 		["state"]     = "context : @object\nstate : @int\nItem : @string = e: Word with state @(1) => @(e)\nWord = 'a'\nparse Item",
+		["true"]      = Reserved,
+		["false"]     = Reserved,
+		["null"]      = Reserved,
 	};
+
+	const string Reserved =
+		"Start = 'a' & true & false & null\nparse Start";
 
 	const string Namespaces =
 		"namespace Lexical\n{\n\tWord = ['a'..'z']+\n}\nnamespace Syntax\n{\n\tusing Lexical;\n\tPair = Word & ',' & Word\n}\nparse Syntax.Pair";
@@ -91,7 +97,8 @@ public sealed class EditorVocabularyTests
 	{
 		var offered = GramVocabulary.CompletionWords.ToHashSet(StringComparer.Ordinal);
 
-		Assert.Superset(ParserWords(), offered);
+		Assert.Superset(ParserWords().Except(GramVocabulary.ReservedWords).ToHashSet(StringComparer.Ordinal), offered);
+		Assert.DoesNotContain("null", offered);
 		Assert.Superset(GrammarBinder.BuiltIn.ToHashSet(StringComparer.Ordinal), offered);
 	}
 
@@ -125,7 +132,7 @@ public sealed class EditorVocabularyTests
 		var unreferenced = new List<string>();
 		var undeclared   = new List<string>();
 
-		foreach (var word in GramVocabulary.Keywords.Keys)
+		foreach (var word in GramVocabulary.Keywords.Keys.Except(GramVocabulary.ReservedWords))
 		{
 			// Declared first, then used where the parser reads the word as a name: after a
 			// connector, or else first in a group; where it reads it as a name at all.

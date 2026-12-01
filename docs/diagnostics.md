@@ -92,6 +92,7 @@ character the grammar's own position maps to. A grammar inherited from a base cl
 | <a id="gram2022"></a>`GRAM2022` | Error | A `switch`'s labels are numbers and strings both. | The value they are compared with has one type: all whole numbers or all strings. |
 | <a id="gram2023"></a>`GRAM2023` | Error | A `switch` has no case, or a label has no body after its `:`. | A label is followed by the grammar its value selects; `none` is a body that matches nothing. |
 | <a id="gram2024"></a>`GRAM2024` | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. | A side of `is` is a name, a literal, a set or a bracketed choice. Name the repetition as a rule and ask about that: `Digits = ['0'..'9']+`, then `when Version is Digits`. |
+| <a id="gram2025"></a>`GRAM2025` | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. | The three words are reserved: they mean nothing in a grammar yet, so that they can be given a meaning later without breaking a grammar. Rename the name (`trueValue`, `nullToken`). To match the text write a literal, `'true'`, and to hand the C# value over write `@(true)`. |
 
 ## GRAM3xxx — resolving the names
 
