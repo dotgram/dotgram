@@ -158,7 +158,7 @@ public sealed class CarrierDemandTests
 		// The one rule asks for its own value, so nothing in this grammar is ever read unbuilt.
 		var (outcome, _) = Run(carrier, "1,2,", EscapedAccumulator, unbuilds: false);
 
-		Assert.Equal("<refused at 4: Expected ['0'..'9'].>", outcome.Answer);
+		Assert.Equal("<refused at 4: Expected Digit.>", outcome.Answer);
 	}
 
 	/// <summary>

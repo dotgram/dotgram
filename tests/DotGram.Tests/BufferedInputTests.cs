@@ -382,7 +382,7 @@ public sealed partial class BufferedInputTests
 		{
 			var whole = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
 
-			Assert.Equal("Expected '.' or ['!' | '?'].", whole.Error);
+			Assert.Equal("Expected '.', '!' or '?'.", whole.Error);
 
 			for (var split = 1; split <= input.Length + 1; split++)
 			{
@@ -392,7 +392,7 @@ public sealed partial class BufferedInputTests
 
 				Assert.Equal(whole.IsSuccess, buffered.Success);
 				Assert.Equal(whole.Position, buffered.Position);
-				Assert.Equal("Expected ['!' | '?'].", buffered.Error);
+				Assert.Equal("Expected '!' or '?'.", buffered.Error);
 			}
 		}
 	}

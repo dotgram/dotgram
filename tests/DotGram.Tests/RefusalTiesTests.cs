@@ -35,8 +35,8 @@ public sealed class RefusalTiesTests
 	[InlineData(TieShapes.Once, 14, "Expected 'a' or 'b'.", "Expected 'a' or 'b'.")]
 	[InlineData(TieShapes.Once, 15, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b'.")]
 	[InlineData(TieShapes.Once, 22, "Expected 'a' or 'b', among others.", "Expected 'a' or 'b'.")]
-	[InlineData(TieShapes.Twice, 8, "Expected 'a', \"aa\" or 'b'.", "Expected ['a'], 'b' or \"aa\".")]
-	[InlineData(TieShapes.Twice, 14, "Expected 'a', \"aa\" or 'b', among others.", "Expected ['a'], 'b' or \"aa\", among others.")]
+	[InlineData(TieShapes.Twice, 8, "Expected 'a', \"aa\" or 'b'.", "Expected 'a', \"aa\" or 'b'.")]
+	[InlineData(TieShapes.Twice, 14, "Expected 'a', \"aa\" or 'b', among others.", "Expected 'a', \"aa\" or 'b', among others.")]
 	public void A_refusal_reached_in_many_ways_keeps_the_cap_at_most(string grammar, int length, string engine, string direct)
 	{
 		foreach (var (name, isDirect, carrier) in TieShapes.Renderings)
@@ -63,9 +63,9 @@ public sealed class RefusalTiesTests
 	{
 		var want = new Dictionary<string, string>
 		{
-			["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r' or ['0'..'9' | 'e'..'z' | '!'].",
-			["tape"]      = "Expected 'b', 'c', 'd', 'q', ['0'..'9' | 'e'..'z'], 'r' or ['0'..'9' | 'e'..'z' | '!'].",
-			["immediate"] = "Expected 'b', 'c', 'd', 'q', ['0'..'9' | 'e'..'z'], 'r' or ['0'..'9' | 'e'..'z' | '!'].",
+			["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+			["tape"]      = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+			["immediate"] = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
 		};
 
 		foreach (var (name, direct, carrier) in TieShapes.Renderings)
@@ -110,16 +110,16 @@ public sealed class RefusalTiesTests
 	/// recovery differently. The last rows reach the cap: the turn's message says so.
 	/// </summary>
 	[Theory]
-	[InlineData(TieShapes.Rows, "aaa?;", "[short|short|short|Expected end of input or 'x' at 1:4.]")]
-	[InlineData(TieShapes.Rows, "ax?;a;", "[long|Expected end of input or 'x' at 1:3.|short|Expected end of input or 'x' at 1:6.]")]
-	[InlineData(TieShapes.Rows, "xx;ax", "[x|x|Expected end of input or 'x' at 1:3.|long]")]
-	[InlineData(TieShapes.Pairs, "ab?;ac;ad;", "[i|Expected end of input or \"ac\" at 1:3.|j|Expected end of input or \"ac\" at 1:7.|Expected \"ab\" or \"ac\" at 1:9.]")]
-	[InlineData(TieShapes.Pairs, "abab;a", "[i|i|Expected end of input or \"ac\" at 1:5.|Expected \"ab\" or \"ac\" at 1:7.]")]
+	[InlineData(TieShapes.Rows, "aaa?;", "[short|short|short|Expected end of input or Row at 1:4.]")]
+	[InlineData(TieShapes.Rows, "ax?;a;", "[long|Expected end of input or Row at 1:3.|short|Expected end of input or Row at 1:6.]")]
+	[InlineData(TieShapes.Rows, "xx;ax", "[x|x|Expected end of input or Row at 1:3.|long]")]
+	[InlineData(TieShapes.Pairs, "ab?;ac;ad;", "[i|Expected end of input or Item at 1:3.|j|Expected end of input or Item at 1:7.|Expected \"ab\" or \"ac\" at 1:9.]")]
+	[InlineData(TieShapes.Pairs, "abab;a", "[i|i|Expected end of input or Item at 1:5.|Expected \"ab\" or \"ac\" at 1:7.]")]
 	[InlineData(TieShapes.Nested, "[ab,ad,ac];[ab,a,d];", "[L|Expected end of input or '[' at 1:11.|L|Expected end of input or '[' at 1:20.]")]
-	[InlineData(TieShapes.Nested, "[ab,ax];[", "[Expected ']', \"ab\", \"ac\" or 'd' at 1:10.|Expected ']', \"ab\", \"ac\" or 'd' at 1:10.]")]
+	[InlineData(TieShapes.Nested, "[ab,ax];[", "[Expected ']' or Cell at 1:10.|Expected ']' or Cell at 1:10.]")]
 	[InlineData(TieShapes.Cross, "aaaaaaaaaaaaaaa?;aaaaaaaaaaaaaaaaaaa?;", "[Expected 'a' or 'b', among others at 1:16.|Expected 'a' or 'b', among others at 1:37.]")]
-	[InlineData(TieShapes.Cross, "aaaaaaaaaaaaaaa;b;", "[Expected 'a' or 'b', among others at 1:16.|r|Expected end of input or 'b' at 1:18.]")]
-	[InlineData(TieShapes.Cross, "aaaaaaaaaaaaaaa?;b;", "[Expected 'a' or 'b', among others at 1:16.|r|Expected end of input or 'b' at 1:19.]")]
+	[InlineData(TieShapes.Cross, "aaaaaaaaaaaaaaa;b;", "[Expected 'a' or 'b', among others at 1:16.|r|Expected end of input or Row at 1:18.]")]
+	[InlineData(TieShapes.Cross, "aaaaaaaaaaaaaaa?;b;", "[Expected 'a' or 'b', among others at 1:16.|r|Expected end of input or Row at 1:19.]")]
 	public void What_a_recovery_says_was_wanted_is_told_in_every_form(string grammar, string input, string expected)
 	{
 		foreach (var (name, direct, carrier) in TieShapes.Renderings)

@@ -125,8 +125,8 @@ public sealed class NestedRecoveryTests
 				"Start : @object[] = ('[' & Inner & ']' & eol)* recover eol",
 			["Inner"],
 			[
-				("[a;b;]\n[c;9;d;]\n[e;]\n", "a,b,c,!9@10:Expected ']' or ['a'..'z'] at 2:4.,d,e"),
-				("[a;9]\n[b;]\n", "a,!9]\n[b@3:Expected ']' or ['a'..'z'] at 1:4."),
+				("[a;b;]\n[c;9;d;]\n[e;]\n", "a,b,c,!9@10:Expected ']' or Word at 2:4.,d,e"),
+				("[a;9]\n[b;]\n", "a,!9]\n[b@3:Expected ']' or Word at 1:4."),
 			]),
 
 		new(
