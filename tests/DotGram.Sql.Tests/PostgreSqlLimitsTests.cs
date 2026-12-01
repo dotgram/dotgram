@@ -27,10 +27,17 @@ public sealed class PostgreSqlLimitsTests
 	/// An expression nested past what the stack it is read on holds is read where nothing limits the extra stacks,
 	/// and refused with <see cref="InsufficientExecutionStackException"/> by either door where the limits allow none.
 	/// </summary>
+	/// <remarks>
+	/// The depth has to be past what the reading's own stack and one extra stack of 16 MiB hold at every tier the
+	/// reading may run at, and the reading at the default limits before it is what tiers the located door up. A
+	/// level is about 2.7 KiB at tier-0 and 0.8 KiB at tier-1: one extra stack holds some 6,000 levels of a cold
+	/// door and some 21,000 of a warm one. At 20,000 the located door was refused only while its first reading had
+	/// not been compiled again yet, which a fast machine finishes first and a CI runner sometimes does not.
+	/// </remarks>
 	[Fact]
 	public void The_limits_of_the_parser_bound_the_located_reading()
 	{
-		const int depth = 20_000;
+		const int depth = 100_000;
 
 		var text = new string('(', depth) + "1" + new string(')', depth);
 
