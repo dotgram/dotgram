@@ -1186,6 +1186,12 @@ sealed partial class GrammarNormalizer
 					return new WalkStep(new Node.Capture(name, Paired(call) ?? new Node.Call(TextPair(rule, call), [])), false);
 				}
 
+				// A name a guard reads on a built string holds that string, as in a repetition, and is the piece the join reads.
+				case Node.Capture(var named, Node.Call call) when read.Contains(named) && PieceOf(rule, call, empty) == Piece.Built:
+					parts.Add(JoinPart.Held(named));
+
+					return new WalkStep(node, false);
+
 				// A group is gone into: what it holds is joined in place, and a brace keeps its commit around the captures.
 				case Node.Sequence or Node.Capture or Node.Marked or Node.Atomic:
 					return null;
