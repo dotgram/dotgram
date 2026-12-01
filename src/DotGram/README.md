@@ -46,6 +46,8 @@ a `.gram` file listed as `<AdditionalFiles Include="Name.gram" />`. An inline gr
 raw string literal, so it needs C# 11; a `.gram` file needs C# 8, which `netstandard2.0` and
 `net472` do not default to (Compatibility, below).
 
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+
 ## Generation summary in Build Output
 
 Enable a per-parser build message in the consuming project:
