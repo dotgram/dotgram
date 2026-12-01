@@ -51,7 +51,7 @@
 	     own. Downloaded, not referenced: nothing of the package is compiled into or run over this project. -->
 	<ItemGroup>
 		<PackageDownload Include="DotGram" Version="[0.3.0]" />
-		<None Include="$(NuGetPackageRoot)dotgram/0.3.0/analyzers/dotnet/cs/DotGram.dll"
+		<None Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))dotgram/0.3.0/analyzers/dotnet/cs/DotGram.dll"
 		      Link="DotGram030/DotGram.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
 	</ItemGroup>
 
