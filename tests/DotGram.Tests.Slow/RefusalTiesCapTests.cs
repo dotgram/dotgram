@@ -30,9 +30,9 @@ static class RefusalTiesCap
 		var want = levels < 13
 			? new Dictionary<string, string>
 			{
-				["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r' or ['0'..'9' | 'e'..'z' | '!'].",
-				["tape"]      = "Expected 'b', 'c', 'd', 'q', ['0'..'9' | 'e'..'z'], 'r' or ['0'..'9' | 'e'..'z' | '!'].",
-				["immediate"] = "Expected 'b', 'c', 'd', 'q', ['0'..'9' | 'e'..'z'], 'r' or ['0'..'9' | 'e'..'z' | '!'].",
+				["engine"]    = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+				["tape"]      = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
+				["immediate"] = "Expected 'b', 'c', 'd', ['0'..'9' | 'e'..'z'], 'q', 'r', Wide or '!'.",
 			}
 			: new Dictionary<string, string>
 			{

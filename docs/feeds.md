@@ -200,10 +200,10 @@ EOD-TRADES 2026-10-02 from NORTHBRIDGE SECURITIES
 T-0101 Buy 1200 US0378331005 at 227.52 USD
 T-0102 Sell 350 DE0007164600 at 212.40 EUR
 line 4, Quantity: Expected '|' at 4:50.
-line 5, Price: Expected Digit at 5:54.
+line 5, Price: Expected Price at 5:54.
 line 6, TradeDate: Expected Date at 6:16.
 T-0106 Buy 600 US88160R1014 at 243.85 USD
-line 8, Side: Expected ['B' | 'S'] at 8:45.
+line 8, Side: Expected BuySell at 8:45.
 T-0108 Sell 250 US0231351067 at 186.20 USD
 read 4, rejected 4; trailer: expected 8 — OK
 ```
@@ -395,7 +395,7 @@ CA-88121 Dividend Siemens AG, Reg.: 5.20 EUR, ex 2027-02-06
 CA-88122 Split Alphabet Inc. "Class A": 20 for 1, ex 2026-11-03
 line 4, Issuer: Expected Character or '"' at 4:71.
 line 5, Rate: Expected ',' at 5:67.
-line 6, Rate: Expected Digit at 6:56.
+line 6, Rate: Expected Rate at 6:56.
 CA-88126 Dividend Apple Inc.: 0.26 USD, ex 2026-11-10
 read 3, rejected 3; trailer: expected 6 — OK
 ```
@@ -575,7 +575,7 @@ SETTLCONF 20261002 from NORTH HARBOUR CUSTODY SERVICES
 T-0101 Settled Receive 1200 US0378331005: 273024.00 USD
 T-0102 Pending Deliver 350 DE0007164600: 74340.00 EUR
 line 4, Quantity: Expected Digit at 4:35.
-line 5, Status: Expected ['S' | 'P' | 'F'] at 5:65.
+line 5, Status: Expected Status at 5:65.
 line 6, SettlementDate: Expected Digit at 6:33.
 T-0106 Settled Receive 600 US88160R1014: 146310.00 USD
 line 8, Record: Expected 'D' at 8:1.
@@ -660,7 +660,7 @@ Delivery { When = Monday, before 8 }
 Ordered { Quantity = 12, Product = milk 1l }
 Ordered { Quantity = 3, Product = oat milk, the barista one }
 Remark { Text = the croissants were stale last week, ask }
-Unclear { Line = 6, Text = x2 sugar, Message = Expected ['0'..'9' | '#'] at 6:1. }
+Unclear { Line = 6, Text = x2 sugar, Message = Expected Digit or '#' at 6:1. }
 Ordered { Quantity = 4, Product = butter }
 ```
 

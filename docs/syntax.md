@@ -4204,6 +4204,36 @@ form and tried in another — a turn not tried says nothing about what would hav
 The outcome, the position and the value do not vary this way: those are the same in every
 form, and what a host branches on.
 
+**What `Error` names is said one way, however the parser reads.** Each thing it names is one of
+three, and the reader, the engine and a flat method name the same things for the same refusal:
+
+- **A rule that reads one lexeme, by its name**, where a call of it was wanted and it has read
+  nothing: `Expected Name.`, `Expected Identifier or end of input.`, not the characters the rule
+  begins with. A rule reads one lexeme where no seam (§4.5) is woven into anything it reads —
+  its own body or a rule it reaches — it reaches no rule that reaches itself, it cannot match
+  nothing, it is not part of `trivia`, and it is either of two things: a rule that a rule with a
+  seam woven into its body calls — what stands between two seams — or a rule spelled out of
+  characters alone: literals, classes, the built-ins and rules that read one character, however
+  repeated, grouped or chosen between (`Atext`, `Digit`, `Eol`), which is how a grammar with no
+  seam anywhere writes its tokens. Whether it builds a value does not matter, and a
+  specialization is named as the rule it was made from. Once it has read something, what it
+  wanted further in is named by what it is made of: `"\x` against a JSON string wants what its
+  escape wanted after the backslash.
+- **A literal, whole**: `Expected "https", "http" or "ftp".`, never `['h' | 'f']`, the
+  characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
+  `"select"i`.
+- **A class, as written**, where the grammar wrote one: `['+' | '-']`, `['_' | \p{L}]`. Two
+  alternatives that are classes are two items, not one class.
+
+Any other rule a refusal could name is said by what can begin it, by the same three: a call of
+`Statement` is the words a statement begins with, `eol` the three line endings, and a line of a
+grammar with no seam anywhere — a `Header` made of fields, a `Section` — what the line begins
+with. So is a rule made of other rules inside a lexeme, where no rule with a seam calls it: it
+is a part of the lexeme, not one of its own. The publication's own rule is not named — nothing called it — and is said by what
+its body wanted. The built-ins say what they are (`any`, `end of input`), and a rule's own
+`on fail` is said as below. Where several things are named at one place, they come in the order
+the grammar writes them, each once.
+
 **A rule's own `on fail` (§4) is what `Error` says, where that rule is the refusal.** The
 rule has to have been entered where the parse stopped and read nothing: a rule that read
 part of what it wanted and failed further in is not what went wrong here, and what it

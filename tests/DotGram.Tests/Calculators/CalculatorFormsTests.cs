@@ -100,7 +100,7 @@ public sealed class CalculatorFormsTests
 	public void And_says_where_a_decimal_expression_stops_being_one()
 	{
 		Assert.Equal("1/8 = 0.125", DecimalCalculator.Explain("1/8"));
-		Assert.StartsWith("Expected ['-' | '(' | '0'..'9'].", DecimalCalculator.Explain("1/"));
+		Assert.StartsWith("Expected '-', '(' or Number.", DecimalCalculator.Explain("1/"));
 	}
 
 	[Fact]
@@ -137,7 +137,7 @@ public sealed class CalculatorFormsTests
 
 		// A strength refuses nothing by itself: what fails here is that `+` needs a right
 		// operand, and the position named is where one stopped being available.
-		Assert.StartsWith("Expected ['-' | '(' | '0'..'9'].", StrengthCalculator.Explain("1+"));
+		Assert.StartsWith("Expected '-', '(' or Number.", StrengthCalculator.Explain("1+"));
 	}
 
 	[Theory]

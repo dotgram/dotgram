@@ -4249,6 +4249,43 @@ static partial class CSharpEmitter
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		/// <summary>
+		/// Records the name of a rule that reads one lexeme where a call of it refused having read nothing: what
+		/// the call recorded there is dropped for the name (docs/syntax.md §7.5).
+		/// </summary>
+		/// <remarks>
+		/// <paramref name="stood"/> says which of what is here is the call's, as for <c>Refuse_DotGram_Over</c>:
+		/// all of it where it is -1, and otherwise the sets that tied after the first that many. The name is then
+		/// recorded as any set is, so that where the same call refused here before, the name keeps the place it
+		/// was first said in, whether the call ran again or a memo answered for it. Where the call named nothing
+		/// here — a look of it refused in silence — nothing is said for it either; where the call's rule or
+		/// another said its own words here, nothing goes: those words are the whole answer.
+		/// </remarks>
+		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
+		{
+			if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
+				return;
+
+			var more = failure.ExpectedMore;
+
+			if (stood < 0)
+			{
+				if (failure.Expected == null && (more == null || more.Count == 0))
+					return;
+
+				failure.Expected = expected;
+				more?.Clear();
+
+				return;
+			}
+
+			if (more == null || more.Count <= stood)
+				return;
+
+			Untied_DotGram(more, stood);
+			Refuse_DotGram(ref failure, at, expected);
+		}
+
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{

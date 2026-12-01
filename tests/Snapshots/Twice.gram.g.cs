@@ -603,7 +603,9 @@ namespace DotGram.Snapshots
 				var q1 = Read_trivia(p);
 				if (q1 < 0) return -1;
 				p = q1;
+				var nq2 = failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q2 = Read_Digits(p);
+				if (q2 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq2);
 				if (q2 < 0) return -1;
 				p = q2;
 				r2 = ways.Last;
@@ -689,7 +691,7 @@ namespace DotGram.Snapshots
 
 				if (p < m0 + 1)
 				{
-					RefusedSet_DotGram(ref failure, p, 8);
+					RefusedSet_DotGram(ref failure, p, 9);
 					return -1;
 				}
 
@@ -787,7 +789,7 @@ namespace DotGram.Snapshots
 				p = q2;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 9);
+					RefusedSet_DotGram(ref failure, p, 10);
 					return -1;
 				}
 				return p;
@@ -2372,6 +2374,31 @@ namespace DotGram.Snapshots
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
+		{
+			if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
+				return;
+
+			var more = failure.ExpectedMore;
+
+			if (stood < 0)
+			{
+				if (failure.Expected == null && (more == null || more.Count == 0))
+					return;
+
+				failure.Expected = expected;
+				more?.Clear();
+
+				return;
+			}
+
+			if (more == null || more.Count <= stood)
+				return;
+
+			Untied_DotGram(more, stood);
+			Refuse_DotGram(ref failure, at, expected);
+		}
+
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{
 			if (tied == null)
@@ -2574,8 +2601,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSBABBBCBDBEBFBGBHBIBJ";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[10], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMORTVBABBBCBDBEBFBGCEHBHBIBJ";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[11], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"' '",
@@ -2585,7 +2612,7 @@ namespace DotGram.Snapshots
 					"'('",
 					"\u0002when @(high >= low)",
 					"'^'",
-					"['(' | '0'..'9']",
+					"Digits",
 					"['0'..'9']",
 					"end of input",
 				}, null) ?? ExpectedItems_DotGram!;
@@ -2595,7 +2622,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[10];
+				starts = new int[11];
 
 				for (var i = 0; i < starts.Length; i++)
 				{
