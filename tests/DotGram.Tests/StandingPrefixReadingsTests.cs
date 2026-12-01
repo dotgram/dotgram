@@ -198,6 +198,65 @@ public sealed class StandingPrefixReadingsTests
 			}
 	}
 
+	/// <summary>
+	/// An element a <c>yield</c> publication hands out is read once and kept: there the rule reads greedily, as the rule
+	/// without the recognizer does, where 0.3.0 handed out the base and went on from what it left.
+	/// </summary>
+	[Theory]
+	[InlineData("1+2", "(1+2)")]
+	[InlineData("1+2+3", "((1+2)+3)")]
+	[InlineData("1+2;3", "(1+2) ; 3")]
+	public void An_element_a_yield_hands_out_reads_as_its_twin(string input, string expected)
+	{
+		const string grammar = """
+			Feed : @string[] = Item*
+			Item : @string = s: Sum & ';'? => @(s)
+			Sum : @string = n: Num => @(n)
+			    | @Ws & l: Sum & '+' & r: Num => @("(" + l + "+" + r + ")")
+			Num : string = ['0'..'9']+
+			parse Feed yield : @string
+			""";
+
+		foreach (var direct in new[] { true, false })
+		{
+			Assert.Equal(expected, Items(grammar, direct, input));
+			Assert.Equal(expected, Items(grammar.Replace("@Ws & ", "", StringComparison.Ordinal), direct, input));
+		}
+	}
+
+	/// <summary>What a yield publication hands out, in order, or the exception that ended it.</summary>
+	static string Items(string grammar, bool direct, string input)
+	{
+		var result = GramCompiler.Compile(grammar.ReplaceLineEndings("\n"), new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			Direct         = direct,
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, className: "Probe", declarationMembers: Host, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+		var type     = assembly.GetType("Probe")!;
+
+		type.GetMethod("Reset")!.Invoke(null, null);
+
+		var items = new List<string>();
+
+		try
+		{
+			foreach (var item in (System.Collections.IEnumerable)type.GetMethod("ParseFeed", [typeof(string)])!.Invoke(null, [input])!)
+				items.Add((string)item);
+		}
+		catch (Exception thrown)
+		{
+			items.Add("threw " + (thrown is TargetInvocationException { InnerException: { } inner } ? inner : thrown).GetType().Name);
+		}
+
+		return string.Join(" ; ", items);
+	}
+
 	/// <summary>The rules a split makes have generated names, and no message says them: it says the rule the author wrote.</summary>
 	[Fact]
 	public void A_message_names_the_rule_the_author_wrote()

@@ -143,14 +143,16 @@ public sealed class ReentryHarnessTests
 		"T = A & 'c'\nA = '.' & 'a' | @Half & '.'* & A & 'b'",
 
 		// Where only the first reading of the rule is kept: inside a lookahead, which answers as 0.3.0 did, and inside
-		// braces, where the rule reads greedily, as its twin does (Braced). An element of a repetition marked recover is
-		// the same, and is held to the twin by StandingPrefixReadingsTests: not every reading here compiles a recover.
+		// braces or an element of a repetition marked recover, where the rule reads greedily, as its twin does (Braced);
+		// a recover is compared in the readings it compiles in, and the report names the others.
 		"T = ?=(A & 'b') & A & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = ?=A & A & 'c'\nA = 'a' | @Half & A & 'b'",
 		"T = { A } & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = { A & 'b' } & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = { A } & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = { U } & 'b' & 'c'\nU = A\nA = 'a' | @Still & A & 'b'",
+		"T = A+ recover ';' & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = U+ recover ';' & 'c'\nU = A & 'b'?\nA = 'a' | @Still & A & 'b'",
 		// Two recursive alternatives: the search is exponential in the input left, accepted or not.
 		"T = A & 'c'\nA = 'a' | @Still & A & 'b' | @Still & A & 'd'",
 
@@ -251,6 +253,10 @@ public sealed class ReentryHarnessTests
 	/// <param name="Source">What the generator wrote, every file of it.</param>
 	sealed record Built(Assembly Assembly, bool Marked, string Source);
 
+	/// <summary>Why the last <see cref="Build"/> on this thread compiled nothing: its first error.</summary>
+	[ThreadStatic]
+	static string? _refusal;
+
 	static Built? Build(string grammar, bool direct, bool tape, bool buffered, bool unchecked_, bool lexical = false)
 	{
 		GramCompilation result;
@@ -277,7 +283,13 @@ public sealed class ReentryHarnessTests
 		}
 
 		if (result.Diagnostics.Any(static one => one.Severity == GramSeverity.Error) || result.Sources.Count == 0)
+		{
+			_refusal = result.Diagnostics.FirstOrDefault(static one => one.Severity == GramSeverity.Error) is { } error
+				? $"{error.Id} {error.Message}"
+				: "no source";
+
 			return null;
+		}
 
 		var compilation = (CSharpCompilation)CreateMethod.Invoke(null,
 		[
@@ -425,6 +437,7 @@ public sealed class ReentryHarnessTests
 		public long Same;
 		public long Resplit;
 		public int Twinned;
+		public readonly ConcurrentQueue<string> Uncompiled = new();
 		public int Valued;
 		public readonly ConcurrentQueue<string> Problems = new();
 	}
@@ -440,6 +453,7 @@ public sealed class ReentryHarnessTests
 		var strings  = Inputs(alphabet, longest).ToArray();
 		var streamed = strings.Where(one => one.Length <= longestStreamed).ToArray();
 		var marked   = false;
+		var compiled = false;
 
 		foreach (var direct in new[] { true, false })
 			foreach (var tape in new[] { false, true })
@@ -449,8 +463,19 @@ public sealed class ReentryHarnessTests
 					// Inside braces the rule reads as its twin, greedily, and 0.3.0 read the base first: the twin is the oracle.
 					var oracle     = Build(Braced(grammar) ? Twin(grammar) : grammar, direct, tape, buffered, unchecked_: true);
 
+					// A grammar read where only the first reading is kept may not compile in every reading — a recover is
+					// not carried by every one: it is compared in those it compiles in, and the rest are told.
 					if (checkedOne is null || oracle is null)
-						return;
+					{
+						if (!Braced(grammar))
+							return;
+
+						tally.Uncompiled.Enqueue($"{(direct ? "direct" : "engine")}{(tape ? "/tape" : "/imm")}{(buffered ? "/view" : "/span")}: {_refusal}\n{grammar}");
+
+						continue;
+					}
+
+					compiled = true;
 
 					// The checked parser is let read far longer than the oracle: going round is the oracle's, and a
 					// search that is long but ends is told from one that does not.
@@ -508,6 +533,9 @@ public sealed class ReentryHarnessTests
 							}
 						}
 				}
+
+		if (!compiled && Braced(grammar))
+			return;
 
 		System.Threading.Interlocked.Increment(ref tally.Grammars);
 
@@ -590,7 +618,10 @@ public sealed class ReentryHarnessTests
 			$"grammars {tally.Grammars}, marked {tally.Marked}; readings generated as without the check {tally.Same}; " +
 			$"answers equal {tally.Equal}, same verdict and end with the steps split elsewhere {tally.Resplit} (of {tally.Valued} grammars with a top that shows it), oracle went round {tally.Loops} " +
 			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}; " +
-			$"{tally.Twinned} grammars read the rule where only its first reading is kept and are held to its twin, not to 0.3.0\n\n" + string.Join("\n\n", problems));
+			$"{tally.Twinned} grammars read the rule where only its first reading is kept and are held to its twin, not to 0.3.0; " +
+			$"readings such a grammar does not compile in: {tally.Uncompiled.Count}\n\n" +
+			string.Join("\n\n", tally.Uncompiled.Select(static one => "NOT COMPILED " + one)) + (tally.Uncompiled.IsEmpty ? "" : "\n\n") +
+			string.Join("\n\n", problems));
 
 		return tally;
 	}
