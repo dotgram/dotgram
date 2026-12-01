@@ -296,7 +296,8 @@ sealed partial class GrammarNormalizer
 		// Built by none, a left recursion is only that record, and its steps only extend what the bases matched (§4.3).
 		// A declared type then has nothing to build it from, and a capture in a step — the call back's own, or one after
 		// it — nowhere to go: the twin has no value. Read as written, as it always was, and told so by GRAM5021.
-		if (!builds && _types.ContainsKey(rule))
+		// A string has one without '=>', its seed and steps joined (§4.1 case 4), which the twin gives.
+		if (!builds && _types.TryGetValue(rule, out var declared) && !IsText(declared))
 		{
 			Kept(rule, "it declares a type that no '=>' builds, and the rule without the recognizer has no value to give it (§4.3)");
 
