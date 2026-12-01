@@ -139,11 +139,14 @@ public sealed class RecorderContractTests
 	/// <c>"xy" | "x"</c> inside braces as one run of literals, which records nothing while one of them reads and is
 	/// refused as one set where all fail; lowered without the plan's places, each literal says itself. On <c>""</c> the
 	/// run's one set is two; on <c>"x"</c>, where <c>"x"</c> reads, <c>"xy"</c>'s own refusal at 1 ties with <c>'y'</c>.
+	/// Without the braces <c>Name</c> is said by its two literals, one set, where neither begins (Resumption).
 	/// </summary>
 	static readonly Dictionary<(string Fixture, string Input), string> FlatMachineSaysOtherwise = new()
 	{
-		[("Commit", "")]  = "R 0 \"xy\" | 'x'",
-		[("Commit", "x")] = "R 1 'y'",
+		[("Commit", "")]      = "R 0 \"xy\" | 'x'",
+		[("Commit", "x")]     = "R 1 'y'",
+		[("Resumption", "")]  = "R 0 \"xy\" | 'x'",
+		[("Resumption", "y")] = "R 0 \"xy\" | 'x'",
 	};
 
 	/// <summary>

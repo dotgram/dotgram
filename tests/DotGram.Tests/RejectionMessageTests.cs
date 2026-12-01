@@ -503,7 +503,7 @@ public sealed class RejectionMessageTests
 			var told = Recovered(Compiled(Grammar + start + "parse Start as ParseStart\n", direct, carrier), "x;]");
 
 			Assert.True(told.Length == 1, rendering + ": " + string.Join(" / ", told));
-			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("Item at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
+			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("'a' at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
 		}
 	}
 
