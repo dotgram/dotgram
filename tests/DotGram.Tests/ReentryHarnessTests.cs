@@ -142,13 +142,15 @@ public sealed class ReentryHarnessTests
 		"T = A & 'c'\nA = '.' & 'a' | (@Dot | @Still) & A & 'b'",
 		"T = A & 'c'\nA = '.' & 'a' | @Half & '.'* & A & 'b'",
 
-		// Where only the first reading of the rule is kept: inside a lookahead, and inside braces, where the rule is read
-		// as written.
+		// Where only the first reading of the rule is kept: inside a lookahead, which answers as 0.3.0 did, and inside
+		// braces, where the rule reads greedily, as its twin does (Braced). An element of a repetition marked recover is
+		// the same, and is held to the twin by StandingPrefixReadingsTests: not every reading here compiles a recover.
 		"T = ?=(A & 'b') & A & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = ?=A & A & 'c'\nA = 'a' | @Half & A & 'b'",
 		"T = { A } & 'b' & 'c'\nA = 'a' | @Still & A & 'b'",
 		"T = { A & 'b' } & 'c'\nA = 'a' | @Still & A & 'b'",
-		"T = { A } & 'c'\nA = 'a' | @Half & A & 'b'",
+		"T = { A } & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = { U } & 'b' & 'c'\nU = A\nA = 'a' | @Still & A & 'b'",
 		// Two recursive alternatives: the search is exponential in the input left, accepted or not.
 		"T = A & 'c'\nA = 'a' | @Still & A & 'b' | @Still & A & 'd'",
 
@@ -351,6 +353,33 @@ public sealed class ReentryHarnessTests
 			: $"no@{Read("Position")} {Read("Outcome")} {Read("Error")}";
 	}
 
+	/// <summary>
+	/// Whether a grammar reads its rule where only the first reading of what is read is kept — inside braces, in an
+	/// element of a repetition marked recover: there the rule reads as its twin, greedily, where 0.3.0 read the base
+	/// first, and the twin is what it is held to.
+	/// </summary>
+	static bool Braced(string grammar)
+	{
+		return grammar.Contains("{ ", StringComparison.Ordinal) || grammar.Contains(" recover ", StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// The verdict and where it ended, without what a refusal expected: the twin names what it expected by rules the
+	/// rule past the recognizer reads through others.
+	/// </summary>
+	static string Ended(string answer)
+	{
+		return answer.StartsWith("no@", StringComparison.Ordinal) && answer.IndexOf(' ', StringComparison.Ordinal) is > 0 and var space
+			? answer[..space]
+			: answer;
+	}
+
+	/// <summary>The grammar without the recognizer that always stands: the twin of the rule past it.</summary>
+	static string Twin(string grammar)
+	{
+		return grammar.Replace("@Still & ", "", StringComparison.Ordinal);
+	}
+
 	static IEnumerable<string> Inputs(string alphabet, int longest)
 	{
 		var all  = new List<string> { "" };
@@ -395,6 +424,7 @@ public sealed class ReentryHarnessTests
 		public long Slow;
 		public long Same;
 		public long Resplit;
+		public int Twinned;
 		public int Valued;
 		public readonly ConcurrentQueue<string> Problems = new();
 	}
@@ -416,7 +446,8 @@ public sealed class ReentryHarnessTests
 				foreach (var buffered in new[] { false, true })
 				{
 					var checkedOne = Build(grammar, direct, tape, buffered, unchecked_: false);
-					var oracle     = Build(grammar, direct, tape, buffered, unchecked_: true);
+					// Inside braces the rule reads as its twin, greedily, and 0.3.0 read the base first: the twin is the oracle.
+					var oracle     = Build(Braced(grammar) ? Twin(grammar) : grammar, direct, tape, buffered, unchecked_: true);
 
 					if (checkedOne is null || oracle is null)
 						return;
@@ -466,7 +497,7 @@ public sealed class ReentryHarnessTests
 								else
 									System.Threading.Interlocked.Increment(ref tally.Ended);
 							}
-							else if (expected == got)
+							else if (expected == got || Braced(grammar) && Ended(expected) == Ended(got))
 								System.Threading.Interlocked.Increment(ref tally.Equal);
 							else if (grammar.StartsWith("T : @string", StringComparison.Ordinal) && Resplit(expected, got))
 								System.Threading.Interlocked.Increment(ref tally.Resplit);
@@ -479,6 +510,9 @@ public sealed class ReentryHarnessTests
 				}
 
 		System.Threading.Interlocked.Increment(ref tally.Grammars);
+
+		if (Braced(grammar))
+			System.Threading.Interlocked.Increment(ref tally.Twinned);
 
 		if (grammar.StartsWith("T : @string", StringComparison.Ordinal))
 			System.Threading.Interlocked.Increment(ref tally.Valued);
@@ -555,7 +589,8 @@ public sealed class ReentryHarnessTests
 			Path.Combine(Out, report),
 			$"grammars {tally.Grammars}, marked {tally.Marked}; readings generated as without the check {tally.Same}; " +
 			$"answers equal {tally.Equal}, same verdict and end with the steps split elsewhere {tally.Resplit} (of {tally.Valued} grammars with a top that shows it), oracle went round {tally.Loops} " +
-			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}\n\n" + string.Join("\n\n", problems));
+			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}; " +
+			$"{tally.Twinned} grammars read the rule where only its first reading is kept and are held to its twin, not to 0.3.0\n\n" + string.Join("\n\n", problems));
 
 		return tally;
 	}

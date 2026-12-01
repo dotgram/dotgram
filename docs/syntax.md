@@ -1463,11 +1463,13 @@ The rule is read so only where the rule without the prefix is a left recursion t
 with the value this section gives it, and where nothing may read more than the text and the
 position: no `when`, `switch` or condition in the rule or in any rule that calls into it, whatever
 it reads; no `context` declared in the grammar, wherever it is used; and no binding,
-back-reference, parameter or `recover` in the rule. Nor is it read so where it is reached inside
-braces (an atomic group, §3), which keep only the first reading of what they hold: the left recursion's first
-reading takes every step it can, the rule as written none, and what follows the braces would be
-left another text. Where some reading of the prefix stands, the value is the left recursion's
-whichever reading the prefix tries first. Where the rule without the prefix is refused —
+back-reference, parameter or `recover` in the rule. Where some reading of the prefix stands, the value is
+the left recursion's whichever reading the prefix tries first. Wherever only the first reading of what
+is read is kept — inside braces (an atomic group, §3), in an element of a repetition marked
+`recover` (§8.2), in an element a `yield` publication hands out — the rule reads as the rule
+without the prefix does, greedily: `{ Sum } & '+' & Num` and `Sum+ recover ';' & '+' & Num`
+refuse `1+2`, as they do over `Sum = Num | Sum & '+' & Num`, where 0.3.0, which read the base
+first, accepted it. Where the rule without the prefix is refused —
 it has no alternative to start from, an alternative is recursive on both sides, a step may read
 nothing, it states strengths (§4.3.1), or the call back goes through a rule that does more than
 forward it — or the rule cannot be split — it is read past more than three different prefixes,
@@ -3939,7 +3941,9 @@ ordinary C# rules.
   recognizer does not move at its entry, as the left recursion it is without the recognizer
   (§4.3): `Sum = Num | Sum & '+' & Num` is a base and a loop over the steps, and the loop takes as
   many steps as what follows accepts and gives them back one at a time from the end, so `Sum`
-  takes all of `1+2+3` where nothing after it refuses that, and fewer where something does. The
+  takes all of `1+2+3` where nothing after it refuses that, and fewer where something does —
+  except where only the first reading is kept (braces, a `recover` element, a `yield` element,
+  §4.3), where it keeps all of them, as the rule without the recognizer does. The
   recognizer is asked once, where the rule is entered, and the loop enters the rule no more. Where
   it moves, the rule is read as it is written — the call back is then a call from a later
   position — except that the recognizer, asked at the entry, is read again there; where what stands

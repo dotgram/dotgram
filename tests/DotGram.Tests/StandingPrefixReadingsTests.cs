@@ -79,8 +79,8 @@ public sealed class StandingPrefixReadingsTests
 			Num : string = ['0'..'9']+
 			""",
 
-		// Inside braces, which keep the rule's first reading only, the rule is read as written: the left recursion's first
-		// reading would take every step it can, where the rule as written takes none.
+		// Inside braces, which keep the rule's first reading only, the rule reads greedily, as its twin does; 0.3.0 read
+		// the base first.
 		["braced"] = """
 			T : @string = s: { Sum } & '+' & n: Num & eof => @(s + "|" + n)
 			Sum : @string = n: Num => @(n)
@@ -119,8 +119,8 @@ public sealed class StandingPrefixReadingsTests
 		("spaces",   "--1+",      null,                  "no@4"),
 		("record",   "1+2",       "ok@3 null",           "ok@3 1"),
 		("record",   " 1+2",      "ok@4 null",           "ok@4 null"),
-		("braced",   "1+2",       "ok@3 1|2",            "ok@3 1|2"),
-		("braced",   "1+2+3",     "no@3",                "no@3"),
+		("braced",   "1+2",       "ok@3 1|2",            "no@3"),
+		("braced",   "1+2+3",     "no@3",                "no@5"),
 	];
 
 	public static TheoryData<string> Names()
@@ -163,6 +163,41 @@ public sealed class StandingPrefixReadingsTests
 		Assert.True(wrong.Count == 0, string.Join("\n", wrong));
 	}
 
+	const string Plus = """
+		Sum : @string = n: Num => @(n)
+		    | @Ws & l: Sum & '+' & r: Num => @("(" + l + "+" + r + ")")
+		Num : string = ['0'..'9']+
+		""";
+
+	/// <summary>
+	/// Where only the first reading of what is read is kept — inside braces, an element of a repetition marked
+	/// <c>recover</c> in a caller — the rule reads greedily, as the rule without the recognizer does: every step it
+	/// can, given back only where the reading is not yet kept. 0.3.0 read the base first there, and answered otherwise.
+	/// </summary>
+	[Theory]
+	[InlineData("T : @string = s: { Sum } & eof => @(s)", "1+2", "ok@3 1+2")]
+	[InlineData("T : @string = s: { Sum } & '+' & n: Num & eof => @(s + \"|\" + n)", "1+2", "no@3")]
+	[InlineData("T : @string = s: { Wrap } & eof => @(s)\nWrap : @string = s: Sum => @(s)", "1+2+3", "ok@5 1+2+3")]
+	[InlineData("T : @string = s: { Wrap } & '+' & n: Num & eof => @(s + \"|\" + n)\nWrap : @string = s: Sum => @(s)", "1+2+3", "no@5")]
+	[InlineData("T : @string = { s: Sum & '+' & n: Num } & eof => @(s + \"|\" + n)", "1+2+3", "ok@5 (1+2)|3")]
+	[InlineData("T = Sum+ recover ';' & '+' & Num & eof", "1+1", "no@3")]
+	[InlineData("T = Sum+ recover ';' & '+' & Num & eof", "12+3", "no@4")]
+	[InlineData("T = Item+ recover ';' & '+' & Num & eof\nItem = Sum", "1+1", "no@3")]
+	public void Where_only_the_first_reading_is_kept_the_rule_reads_as_its_twin(string top, string input, string expected)
+	{
+		var marked = top + "\n" + Plus;
+		var twin   = marked.Replace("@Ws & ", "", StringComparison.Ordinal);
+
+		foreach (var direct in new[] { true, false })
+			foreach (var tape in new[] { false, true })
+			{
+				var answer = Answer(Build(marked, direct, tape), input);
+
+				Assert.Equal(Answer(Build(twin, direct, tape), input), answer);
+				Assert.StartsWith(expected, answer, StringComparison.Ordinal);
+			}
+	}
+
 	/// <summary>The rules a split makes have generated names, and no message says them: it says the rule the author wrote.</summary>
 	[Fact]
 	public void A_message_names_the_rule_the_author_wrote()
@@ -183,8 +218,6 @@ public sealed class StandingPrefixReadingsTests
 	[InlineData("T = A & eof\nA = 'a' | @Ws & A & 'x' & when @(true)", "it reads a 'when'")]
 	[InlineData("T = U & eof\nU = when @(true) & A\nA = 'a' | @Ws & A & 'x'", "'U', which calls into it, reads a 'when'")]
 	[InlineData("context : @object\nT = A & eof\nA = 'a' | @Ws & A & 'x'", "the grammar declares a 'context'")]
-	[InlineData("T = { A } & eof\nA = 'a' | @Ws & A & 'x'", "it is read inside braces in 'T'")]
-	[InlineData("T = X & '#' & {Sum & '!'} & ';' | 'a'+ & '#' & {Sum & '!'} & eof\nX = 'a'* & 'a'*\nSum = Num | @Ws & Sum & '+' & Num\nNum = ['0'..'9']+", "it is read inside braces in 'T'")]
 	public void A_cycle_read_as_written_is_told_the_reason(string grammar, string reason)
 	{
 		var told = Compile(grammar).Where(static one => one.Id == "GRAM5021").ToList();

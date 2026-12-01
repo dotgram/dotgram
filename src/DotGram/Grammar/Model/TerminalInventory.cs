@@ -781,7 +781,8 @@ sealed class TerminalInventory
 					return;
 
 				case Node.External(var name):
-					Refuse($"an external recognizer in syntactic position: @{name} in {owner.Name}");
+					// A rule a split of one that comes back to itself past a recognizer made is named as the rule written.
+					Refuse($"an external recognizer in syntactic position: @{name} in {graph.Written(owner).Name}");
 
 					return;
 
