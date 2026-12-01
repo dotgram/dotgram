@@ -4,6 +4,8 @@
 it says what `.Gram` is, in the present tense, whether or not the compiler does it yet.
 This file is the report.
 
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+
 Read a row as a pipeline. A construct is only usable when it survives all the way
 across — the failures worth knowing about are the ones that parse, bind, normalize and
 then quietly mean nothing.

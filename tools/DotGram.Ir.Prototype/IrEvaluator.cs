@@ -152,6 +152,9 @@ sealed record IrOutcome(bool Accepted, int Position, object? Value, IReadOnlyLis
 	/// </summary>
 	public IReadOnlyList<string> Said { get; init; } = [];
 
+	/// <summary><see cref="Said"/> by number: each set's index among the program's, the mark of a cut list as <see cref="IrEvaluator.Truncated"/>.</summary>
+	public IReadOnlyList<int> SaidSets { get; init; } = [];
+
 	/// <summary>The verdict, the position and the value in one line, the way every reading is compared.</summary>
 	public string Line => (Accepted ? "A " : "R ") + Position.ToString(CultureInfo.InvariantCulture) + (Accepted ? " " + Twin.Canon(Value) : "");
 }
@@ -905,7 +908,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			? new IrOutcome(true, _p, value, [])
 			: new IrOutcome(false, _refusedAt, null, [.. _refused.Select(index => program.Expected[index])])
 			{
-				Said = [.. _said.Where(static index => index >= 0).Select(index => program.Expected[index])],
+				Said     = [.. _said.Where(static index => index >= 0 || index == Truncated).Select(index => index == Truncated ? TruncatedItem : program.Expected[index])],
+				SaidSets = [.. _said.Where(static index => index >= 0 || index == Truncated)],
 			};
 	}
 
@@ -979,15 +983,74 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		}
 		else if (expected >= 0 && at == _refusedAt && _said[0] != expected && !(_said.Count > 1 && _said[^1] == expected))
 		{
-			// A guard's set is said once however often it is asked; any other may come again
-			// after something else has.
-			if (!(program.Guarding.Contains(expected) && _said.Contains(expected)))
-				_said.Add(expected);
+			Tie(expected);
 		}
 
 		if (at == _refusedAt && expected >= 0)
 			_refused.Add(expected);
 	}
+
+	/// <summary>
+	/// What a dispatched choice says where it refuses: its own set where the guard of its one guarded group
+	/// would let that group read, and what it wanted without the group where it would not. The guard is asked
+	/// only where the refusal is recorded.
+	/// </summary>
+	int Unless(IrUnless? unless, int expected, object?[] frame)
+	{
+		if (unless is null || _silent)
+			return expected;
+
+		return host.Guard(unless.Fragment, [.. unless.Arguments.Select(argument => Eval(argument, frame))]) ? expected : unless.Without;
+	}
+
+	/// <summary>
+	/// A set that tied for the furthest position, as the generated parser's Tie_DotGram keeps it: while fewer
+	/// than <see cref="TieCap"/> tied, then once the mark of the cut (<see cref="Truncated"/>), then not at all.
+	/// A guard's set is said once however often it is asked, and only below the cap, where it gives its place
+	/// up to a set that names something; any other may come again after something else has.
+	/// </summary>
+	void Tie(int expected)
+	{
+		var ties = _said.Count - 1;
+
+		if (program.Guarding.Contains(expected))
+		{
+			if (ties < TieCap && !_said.Contains(expected))
+				_said.Add(expected);
+
+			return;
+		}
+
+		if (ties < TieCap)
+		{
+			_said.Add(expected);
+
+			return;
+		}
+
+		if (ties > TieCap)
+			return;
+
+		for (var at = _said.Count - 1; at >= 1; at--)
+			if (program.Guarding.Contains(_said[at]))
+			{
+				_said.RemoveAt(at);
+				_said.Add(expected);
+
+				return;
+			}
+
+		_said.Add(Truncated);
+	}
+
+	/// <summary>How many sets are kept for the furthest position where they tie, the generated parser's <c>TieCap_DotGram</c>.</summary>
+	public const int TieCap = 16384;
+
+	/// <summary>The mark a list of ties cut at the cap ends with, said as the generated parser's <c>Truncated_DotGram</c>: one item no grammar can write.</summary>
+	public const int Truncated = -3;
+
+	/// <summary>The item of <see cref="Truncated"/>, as the generated parser writes it.</summary>
+	public const string TruncatedItem = "\u0001";
 
 	/// <summary>An expected set no refusal records (<see cref="IrStmt.MatchSet.Expected"/> and the rest).</summary>
 	public const int Unrecorded = -1;
@@ -1047,8 +1110,12 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	/// <summary>Whether a set holds a rule's own words, which the generated parser marks.</summary>
 	bool Spoke(int expected)
 	{
-		return expected >= 0 && program.Expected[expected].Split(" | ").Any(static item => item.StartsWith('\u0000'));
+		_spoken ??= [.. program.Expected.Select(static label => label.Split(" | ").Any(static item => item.StartsWith('\u0000')))];
+
+		return expected >= 0 && _spoken[expected];
 	}
+
+	bool[]? _spoken;
 
 	/// <summary>How many sets tied after the first where the reading stands: -1 where nothing is recorded there yet.</summary>
 	int Stood()
@@ -1123,7 +1190,17 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					return true;
 				}
 
-				Refuse(_p + agreed, literal.Expected);
+				if (literal.Run is { } run)
+				{
+					// The quiet reading writes down how far it got where the run begins, as the reader's walk is not taken there.
+					var deepest = run.Agreed(_text, _p);
+
+					Refuse(_silent ? _p : _p + deepest, run.Said(_text, _p, deepest));
+				}
+				else
+				{
+					Refuse(_p + agreed, literal.Expected);
+				}
 
 				return false;
 			}
@@ -1166,10 +1243,12 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					if (call.Says >= 0 && _refusedAt <= at)
 						Refuse(at, call.Says);
 
-					if (call.RefusesWith >= 0 && call.Over >= 0 && call.Over != call.RefusesWith)
-						RefuseOver(at, call.RefusesWith, call.Over, stood);
-					else if (call.RefusesWith >= 0)
-						Refuse(at, call.RefusesWith);
+					var with = call.RefusesWith >= 0 ? Unless(call.Unless, call.RefusesWith, frame) : -1;
+
+					if (with >= 0 && call.Over >= 0 && call.Over != with)
+						RefuseOver(at, with, call.Over, stood);
+					else if (with >= 0)
+						Refuse(at, with);
 
 					return false;
 				}
@@ -1212,7 +1291,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 					if (chosen < 0)
 					{
-						Refuse(_p, dispatch.Otherwise);
+						Refuse(_p, Unless(dispatch.Unless, dispatch.Otherwise, frame));
 
 						return false;
 					}
@@ -1346,7 +1425,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					if (repeat.Door is { } door && (turns >= min || !repeat.DoorPastLeast) && (_silent || !repeat.DoorQuietOnly) &&
 						!(_p < _text.Length && Within(door, _text[_p])))
 					{
-						if (turns < min && repeat.DoorShort >= 0)
+						if (turns < min && repeat.DoorShort >= 0 && (repeat.DoorShortFurthest || !_silent))
 							Refuse(_p, repeat.DoorShort);
 
 						break;
@@ -1445,6 +1524,9 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				}
 
 				var stood = turns >= min;
+
+				if (!stood && turns >= max && repeat.Short >= 0)
+					Refuse(_p, repeat.Short);
 
 				if (counted)
 					LoopEntries.Add((turns, _p - entry));

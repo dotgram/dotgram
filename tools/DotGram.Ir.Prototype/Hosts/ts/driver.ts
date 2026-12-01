@@ -36,6 +36,10 @@ const out: string[] = [];
 const P = new Runtime();
 const counting = process.env.IR_COUNTS !== undefined;
 
+const quietFirst = process.env.IR_QUIET_FIRST !== undefined;
+const quietOnly = process.env.IR_QUIET_ONLY !== undefined;
+const said = process.env.IR_SAID !== undefined;
+
 P.anyOwner = process.env.IR_ANY_OWNER !== undefined;
 P.noCutCheck = process.env.IR_NO_CUT_CHECK !== undefined;
 
@@ -67,11 +71,40 @@ for (let i = 0; i < count; i++)
 
 	try
 	{
-		const end = parser.parse(P, entry);
+		// As a published C# parse reads: quietly first, writing down only how far it got, and where that
+		// reading refuses, a second time for what the refusal says, with nothing built.
+		let end: number;
+
+		if (quietOnly)
+		{
+			// The quiet reading alone: what it wrote down of a refusal is only how far it got.
+			P.silent = true;
+			end = parser.parse(P, entry);
+			P.silent = false;
+		}
+		else if (quietFirst)
+		{
+			P.silent = true;
+			end = parser.parse(P, entry);
+			P.silent = false;
+
+			if (end < 0)
+			{
+				P.begin(text, host);
+				P.unbuilt = 1;
+				end = parser.parse(P, entry);
+			}
+		}
+		else
+			end = parser.parse(P, entry);
 
 		out.push(end >= 0
 			? "A " + end + " " + render(P.rv)
 			: "R " + P.refusedAt + " " + P.refused.slice().sort((a, b) => a - b).join(","));
+
+		// The sets as said, in order, where the reading refused: each by its number, the mark of a cut list as -3.
+		if (end < 0 && said)
+			out.push("S " + P.said.filter((one: number) => one !== -2).join(","));
 	}
 	catch (thrown)
 	{

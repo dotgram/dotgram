@@ -114,7 +114,14 @@ abstract record IrStmt
 	public sealed record MatchSet(IReadOnlyList<CharRange> Ranges, bool IsNegated, int Expected) : IrStmt;
 
 	/// <summary>A fixed run of input items. A refusal is recorded where the input first disagrees.</summary>
-	public sealed record MatchText(string Text, bool IgnoreCase, int Expected) : IrStmt;
+	public sealed record MatchText(string Text, bool IgnoreCase, int Expected) : IrStmt
+	{
+		/// <summary>
+		/// Where the text is the last of a run of literals a choice ends with, which records nothing of its own:
+		/// the run, refused as one where this fails (<see cref="IrRun"/>). Null for any other text.
+		/// </summary>
+		public IrRun? Run { get; init; }
+	}
 
 	/// <summary>The input between two positions, read again here.</summary>
 	public sealed record MatchSame(IrSlot From, IrSlot To, int Expected) : IrStmt;
@@ -145,6 +152,9 @@ abstract record IrStmt
 		/// has not passed that place: the rule refused there, having read nothing; -1 for none.
 		/// </summary>
 		public int Says { get; init; } = -1;
+
+		/// <summary>The guard asked before <see cref="RefusesWith"/> is recorded, where the choice has one group led by a guard (<see cref="IrUnless"/>).</summary>
+		public IrUnless? Unless { get; init; }
 	}
 
 	/// <summary>
@@ -211,6 +221,15 @@ abstract record IrStmt
 
 		/// <summary>What is recorded where the door shuts below the least turns; -1 for nothing.</summary>
 		public int DoorShort { get; init; } = -1;
+
+		/// <summary>Whether the reading that records nothing writes down how far it got where <see cref="DoorShort"/> is said.</summary>
+		public bool DoorShortFurthest { get; init; } = true;
+
+		/// <summary>
+		/// What is recorded where the turns stop at the most short of the fewest, a count whose bounds crossed
+		/// as they were read: one more turn was wanted; -1 for nothing.
+		/// </summary>
+		public int Short { get; init; } = -1;
 
 		/// <summary>
 		/// Whether a turn that fails is read again in place with each of its own decisions that can still
@@ -292,6 +311,61 @@ sealed record IrDispatch(IReadOnlyList<IReadOnlyList<CharRange>> Begins, int Oth
 	/// which tests the item itself; -1 where every alternative is tested.
 	/// </summary>
 	public int Called { get; init; } = -1;
+
+	/// <summary>The guard asked before <see cref="Otherwise"/> is recorded, where one group is a single alternative led by a guard.</summary>
+	public IrUnless? Unless { get; init; }
+}
+
+/// <summary>
+/// The guard of the one group of a dispatched choice that a guard leads, asked where the choice is refused:
+/// where it would not let its group read, what the choice wanted without that group is said instead.
+/// Asked only where the refusal is recorded, so the quiet reading never asks it.
+/// </summary>
+sealed record IrUnless(IrFragment Fragment, IReadOnlyList<IrExpr> Arguments, int Without);
+
+/// <summary>
+/// A run of literals a choice ends with, refused as one where its last fails: at the deepest character any of
+/// them agrees with, naming those still agreeing there, as the generated reader's walk of them does.
+/// </summary>
+/// <param name="Texts">The literals of the run, in the order of the choice.</param>
+/// <param name="All">The set said where none agrees with the first character: every literal of the run.</param>
+/// <param name="Narrowed">
+/// The set said where the input agrees with a prefix, longest first: for each prefix that some literal of
+/// the run begins with, the literals that begin with it. The prefix the input agrees with furthest is the
+/// one said; a refusal is recorded past it.
+/// </param>
+sealed record IrRun(IReadOnlyList<string> Texts, int All, IReadOnlyList<(string Prefix, int Expected)> Narrowed)
+{
+	/// <summary>How far the input agrees with the run at a place: the most any literal agrees with it.</summary>
+	public int Agreed(string text, int at)
+	{
+		var most = 0;
+
+		foreach (var one in Texts)
+		{
+			var agreed = 0;
+
+			while (agreed < one.Length && at + agreed < text.Length && text[at + agreed] == one[agreed])
+				agreed++;
+
+			most = Math.Max(most, agreed);
+		}
+
+		return most;
+	}
+
+	/// <summary>The set said where the input agrees with the run this far.</summary>
+	public int Said(string text, int at, int agreed)
+	{
+		if (agreed == 0)
+			return All;
+
+		foreach (var (prefix, expected) in Narrowed)
+			if (prefix.Length == agreed && string.CompareOrdinal(text, at, prefix, 0, agreed) == 0)
+				return expected;
+
+		throw new InvalidOperationException("A run agreed with a prefix none of its literals begins with.");
+	}
 }
 
 /// <summary>A choice's door: what the next item must begin, the set said where it does not, and whether that ends the choice as nothing read.</summary>
@@ -359,6 +433,12 @@ sealed class IrProgram
 	public SortedDictionary<string, int> UnreadKinds { get; } = new(StringComparer.Ordinal);
 
 	/// <summary>
+	/// The places the lowering read, by their kind, and a door that says something below its fewest turns
+	/// apart (<c>DoorSite short</c>): which kinds the fixtures reach.
+	/// </summary>
+	public SortedDictionary<string, int> ReadKinds { get; } = new(StringComparer.Ordinal);
+
+	/// <summary>
 	/// How many repetitions the plan left without a way that the lowering opened all the same: a turn
 	/// past the fewest that can fail after a decision of its own is read again with that decision moved
 	/// before it is given up, and the tree has no such reading but the repetition's own way.
@@ -386,6 +466,12 @@ sealed class IrProgram
 
 		return text.ToString();
 
+		// A set by its number; a place that records nothing, or names nothing, says so.
+		string Said(int expected)
+		{
+			return expected >= 0 ? Expected[expected] : expected == IrEvaluator.Nothing ? "(nothing)" : "(unrecorded)";
+		}
+
 		void Write(IrStmt stmt, int depth)
 		{
 			text.Append(' ', depth * 2).Append(stmt.GetType().Name);
@@ -393,8 +479,8 @@ sealed class IrProgram
 			switch (stmt)
 			{
 				case IrStmt.Scope scope:      text.Append(' ').Append(string.Join(" ", scope.Slots)); break;
-				case IrStmt.MatchSet set:     text.Append(' ').Append(Expected[set.Expected]); break;
-				case IrStmt.MatchText lit:    text.Append(' ').Append(Expected[lit.Expected]); break;
+				case IrStmt.MatchSet set:     text.Append(' ').Append(Said(set.Expected)); break;
+				case IrStmt.MatchText lit:    text.Append(' ').Append(Said(lit.Run is { } run ? run.All : lit.Expected)).Append(lit.Run is null ? "" : " (run)"); break;
 				case IrStmt.MatchSame same:   text.Append(' ').Append(same.From).Append("..").Append(same.To); break;
 				case IrStmt.Call call:        text.Append(' ').Append(call.Target.Name).Append(call.Into is null ? "" : (call.Appends ? " +> " : " -> ") + call.Into); break;
 				case IrStmt.Choice choice:    text.Append(choice.Resumable ? " resumable" : ""); break;

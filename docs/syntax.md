@@ -4185,7 +4185,20 @@ publication builds its answer, or where a `when` or `switch` asks for a value it
 under — from `Try` and `Parse` alike. An exception held in a reading the parse gives up goes
 with it, and a refused parse throws nothing it held: the refusal is the answer. A
 construction of a rule whose reading already holds an exception does not run, as with the deferred
-carrier, which would have thrown before it. Of several
+carrier, which would have thrown before it. Nor, once any exception is held, does a construction
+whose value nothing asks for while reading — anything outside the values a `when`, a `switch` or a
+`with state` names and what those values are made of: the deferred carrier would not have run it
+yet, and the held exception either is thrown when the answer is built or goes with the reading it
+was raised in, which takes with it everything read since. So a refused input whose elements each
+throw costs one exception and not one an element. What a value that is asked for throws after
+another is held is held under that value, and the guard that asks throws it — not the one held
+first — as the deferred carrier does, which builds the asked value at the guard and nothing else
+yet. A reading given up drops what it held, so where every element throws in an alternative the
+parse then gives up, each element is read with nothing held and its exception is caught: one an
+element; and a `recover` factory, which runs for every bad element, is not skipped, so one that throws
+is caught once a bad element. A construction skipped this way has no effect either: a guard reading
+what a construction wrote — a static field, the `context` — sees, once an exception is held, what it
+would see on the deferred carrier, not what the immediate carrier interleaved before. Of several
 held, the one thrown is the first raised under what is asked for — at acceptance the first of
 all; a later one, handed the default an earlier left, is not. One thing is wider than the
 deferred carrier: a guard naming a fold's value so far, or a sequence gathered across turns, throws the

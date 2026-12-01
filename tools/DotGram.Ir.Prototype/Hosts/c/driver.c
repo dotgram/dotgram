@@ -42,6 +42,10 @@ static void *run(void *unused)
 	P.anyOwner   = getenv("IR_ANY_OWNER") != NULL;
 	P.noCutCheck = getenv("IR_NO_CUT_CHECK") != NULL;
 
+	bool quietFirst = getenv("IR_QUIET_FIRST") != NULL;
+	bool quietOnly  = getenv("IR_QUIET_ONLY") != NULL;
+	bool said       = getenv("IR_SAID") != NULL;
+
 	int32_t  count = *(int32_t *)batch;
 	uint8_t *at    = batch + 4;
 
@@ -56,7 +60,32 @@ static void *run(void *unused)
 		host_begin(&P, answers, NULL);
 		at += (size_t)length * 2;
 
-		int32_t end = parse(&P, entry);
+		int32_t end;
+
+		/* As a published C# parse reads: quietly first, writing down only how far it got, and where that
+		   reading refuses, a second time for what the refusal says, with nothing built. */
+		if (quietOnly)
+		{
+			/* The quiet reading alone: what it wrote down of a refusal is only how far it got. */
+			P.silent = true;
+			end      = parse(&P, entry);
+			P.silent = false;
+		}
+		else if (quietFirst)
+		{
+			P.silent = true;
+			end      = parse(&P, entry);
+			P.silent = false;
+
+			if (end < 0)
+			{
+				rt_begin(&P, (const uint16_t *)(at - (size_t)length * 2), length);
+				P.unbuilt = 1;
+				end       = parse(&P, entry);
+			}
+		}
+		else
+			end = parse(&P, entry);
 
 		if (end >= 0)
 		{
@@ -73,6 +102,23 @@ static void *run(void *unused)
 				printf(j == 0 ? "%d" : ",%d", P.refused[j]);
 
 			printf("\n");
+
+			/* The sets as said, in order, each by its number, the mark of a cut list as -3. */
+			if (said)
+			{
+				bool first = true;
+
+				printf("S ");
+
+				for (int32_t j = 0; j < P.saidCount; j++)
+					if (P.said[j] != RT_NOTHING)
+					{
+						printf(first ? "%d" : ",%d", P.said[j]);
+						first = false;
+					}
+
+				printf("\n");
+			}
 		}
 
 		long long peak = (long long)rt_held(&P);

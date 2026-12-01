@@ -6839,6 +6839,7 @@ file.Line("return spare;");
 				Reason         = candidate.Reason,
 				Refusal        = refused.TryGetValue(candidate, out var why) ? why : null,
 				PositionalOnly = candidate.PositionalOnly,
+				Places         = machine.Places,
 				FlatValued     = candidate.FlatValued,
 				Carrier        =
 					!settled         ? null :
@@ -6850,6 +6851,7 @@ file.Line("return spare;");
 				Writes         = settled && candidate.Direct ? machine.Writes : null,
 				Sites          = settled && candidate.Direct ? machine.RefusalSites : null,
 				ReadInPlace    = settled && candidate.Direct ? machine.ReadInPlace(candidate.Publications) : null,
+				Ledger         = settled && candidate.Direct ? machine.Ledger : null,
 			};
 
 			machine.Plan = entry;

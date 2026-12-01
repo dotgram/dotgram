@@ -405,6 +405,28 @@ sealed partial class Machine
 	/// </summary>
 	internal RecordSites RefusalSites { get; } = new();
 
+	/// <summary>
+	/// What the readers print that is C# alone — set numbers, how a test is spelled, the order of
+	/// tables, names — as the first pass over the rules and the numbering of its sets found it; what the
+	/// printing pass reads once the machine is planned (<see cref="MachinePlan.Ledger"/>).
+	/// </summary>
+	internal CSharpLedger Ledger { get; } = new();
+
+	/// <summary>Where the readers stand with <see cref="Ledger"/>.</summary>
+	enum LedgerUse
+	{
+		/// <summary>Not asked: the machine is no reader, or its readers are not settled yet.</summary>
+		None,
+
+		/// <summary>Settled ahead of printing: what is decided is held.</summary>
+		Filling,
+
+		/// <summary>Printed: what is decided is read from what is held.</summary>
+		Printing,
+	}
+
+	LedgerUse _ledgerUse;
+
 	/// <summary>One call per distinct set, so the same list is not numbered twice.</summary>
 	readonly Dictionary<string,string>                     _expectedByItems = new(StringComparer.Ordinal);
 
@@ -480,7 +502,8 @@ sealed partial class Machine
 	internal IReadOnlyCollection<RuleSymbol> Reads => _rules;
 
 	/// <summary>What separates this machine's names from a sibling's — the constructor's <c>tag</c>.</summary>
-	internal MachineTag Tag => _settings.Tag;
+	/// <remarks>Read from the ledger once its readers print from it (<see cref="CSharpLedger.Tag"/>).</remarks>
+	internal MachineTag Tag => _ledgerUse == LedgerUse.Printing ? new MachineTag(Ledger.Tag.Variant, Ledger.Tag.Id) : _settings.Tag;
 
 	int  _fail = Fail;
 	bool _materializer;
@@ -1070,7 +1093,14 @@ sealed partial class Machine
 	/// </remarks>
 	int TableFor(string type)
 	{
-		return _valueTypes.IndexOf(type);
+		var table = _valueTypes.IndexOf(type);
+
+		// Read from the ledger once the readers print from it, and held there while they are settled: a type
+		// they print that was never asked for throws, and so does one whose table has moved since.
+		if (_ledgerUse == LedgerUse.Printing && Ledger.TableOf(type) != table)
+			throw new InvalidOperationException($"A value of {type} is printed in table {table}, where the plan held {Ledger.TableOf(type)}.");
+
+		return _ledgerUse == LedgerUse.Filling ? Ledger.RecordTable(type, table) : table;
 	}
 
 	/// <summary>A value table's number as the emitted text says it: by its type, until the file's order is known.</summary>
@@ -2115,8 +2145,9 @@ sealed partial class Machine
 	/// <remarks>
 	/// Asked of the grammar where the machine is made (<see cref="CSharpEmitter.Places"/>): only a
 	/// grammar that tells such places and is read a window at a time pays the field and the add.
+	/// Read from the plan once the machine is planned (<see cref="MachinePlan.Places"/>).
 	/// </remarks>
-	public bool Places => _settings.Places;
+	public bool Places => Plan?.Places ?? _settings.Places;
 
 	/// <summary>
 	/// Whether one of them tells a line or a column, for which the reading writes, beside where the
@@ -5029,10 +5060,26 @@ sealed partial class Machine
 	/// </para>
 	/// </remarks>
 	/// <remarks>
+	/// <para>
 	/// Not a rule that says its own refusal (§4's <c>on fail</c>), on the engine: there it is entered,
 	/// so that its call is an entry <c>Fail:</c> pops and says the sentence at (SaidOnFail). Asked here,
 	/// where the analyses ask it too (Silent and the rest), so that what they prove of a call and how
 	/// the call is written cannot disagree. A flat method inlines it and says it at a door.
+	/// </para>
+	/// <para>
+	/// Three answers in one, and only one of them is C#'s. That a rule saying its own refusal is
+	/// entered by its call is recognition: the refusal it says is its own words, which any target says
+	/// (<see cref="MachinePlan.ReadInPlace"/> leaves such a rule out, <see cref="MessageSite"/> records it).
+	/// The ceiling on what is written in place (<see cref="ExecutionPlan.WrittenInPlace"/>, against
+	/// <see cref="MeantInPlace"/>'s <see cref="ExecutionPlan.CompiledInPlace"/>) is the size of the text
+	/// C# is given, and where the readers ask it of a one-character test it chooses only how the test is
+	/// spelled, the body written out or its distinct tests (<see cref="CSharpLedger.TestOf"/>), which test
+	/// the same characters. Where the delimited scans ask it (<c>Machine.Delimiter.cs</c>) it chooses the
+	/// shape of a loop — a search for the stop characters, or a test a turn — which says nothing a
+	/// refusal says either, but is a choice of how to lower the loop that another target makes against
+	/// a ceiling of its own. No grammar of the repository's reaches the ceiling with a call a reader
+	/// tests as one character.
+	/// </para>
 	/// </remarks>
 	bool CanInline(RuleSymbol rule)
 	{
@@ -9748,8 +9795,11 @@ sealed partial class Machine
 		// The same set asked for twice is the same array. Two terminals that accept the
 		// same thing are commonplace — a rule called from two places, a character class
 		// written out in two alternatives — and each used to get a field of its own.
+		if (_ledgerUse == LedgerUse.Printing)
+			return Ledgered(items);
+
 		if (_expectedByItems.TryGetValue(items, out var already))
-			return already;
+			return Noted(items, already);
 
 		// Settled ahead of printing: noted, and numbered where the machine is printed.
 		if (_pendingSets is not null)
@@ -9781,6 +9831,29 @@ sealed partial class Machine
 		var call = ExpectedSets.Call(id);
 
 		_expectedByItems[items] = call;
+
+		return Noted(items, call);
+	}
+
+	/// <summary>
+	/// A set's call, held in the ledger with its number where the readers are settled ahead (<see cref="CSharpLedger.Sets"/>);
+	/// a set still held unnumbered is held once it is numbered (<see cref="NumberPendingSets"/>).
+	/// </summary>
+	string Noted(string items, string call)
+	{
+		if (_ledgerUse == LedgerUse.Filling && ExpectedSets.TryId(call, out var id) && id < PendingNumbers)
+			Ledger.RecordSet(items, id);
+
+		return call;
+	}
+
+	/// <summary>A set's call as the readers print it: by the number the ledger holds, which the list gave it.</summary>
+	string Ledgered(string items)
+	{
+		var call = ExpectedSets.Call(Ledger.SetOf(items));
+
+		if (!_expectedByItems.TryGetValue(items, out var listed) || listed != call)
+			throw new InvalidOperationException($"The ledger numbers a set as {call}, and the list the machine looks it up in as {listed ?? "nothing"}.");
 
 		return call;
 	}

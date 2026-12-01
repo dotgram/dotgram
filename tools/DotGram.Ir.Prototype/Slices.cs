@@ -30,6 +30,12 @@ sealed record SliceAnswer(string Head, List<string> Log)
 	public long? Restart { get; init; }
 
 	/// <summary>
+	/// Where the parser was asked for them (<see cref="Slices.TypeScript"/>'s <c>said</c>) and refused: the sets as
+	/// said, in order, by number, the first and then those that tied, a cut list's mark as -3.
+	/// </summary>
+	public string? Said { get; init; }
+
+	/// <summary>
 	/// Whether a printed parser's host calls are the evaluator's: the same, or where both restarted,
 	/// the evaluator's calls up to the restart, the printed parser's calls after the trip, then the
 	/// evaluator's resuming calls.
@@ -49,6 +55,22 @@ sealed record SliceAnswer(string Head, List<string> Log)
 			actual.Log.Take(k).SequenceEqual(expected.Log.Take(k)) &&
 			actual.Log.Skip(k + m).SequenceEqual(expected.Log.Skip(k));
 	}
+}
+
+/// <summary>How a printed parser reads an input where it is asked to say the sets of a refusal.</summary>
+public enum SliceReading
+{
+	/// <summary>As a published C# parse: quietly first, and where that refuses, a second time, recording and building nothing.</summary>
+	QuietFirst,
+
+	/// <summary>The quiet reading alone: only how far it got.</summary>
+	QuietOnly,
+
+	/// <summary>
+	/// Once, recording and building, and printed not to resume (nothing kept to go straight past): the reading the
+	/// evaluator gives without resuming, where a deferral reads an attempt again and what it keeps of a refusal is put back.
+	/// </summary>
+	Once,
 }
 
 /// <summary>
@@ -161,6 +183,17 @@ static class Slices
 		return (process.ExitCode, output, error.Result);
 	}
 
+	/// <summary>The driver's setting for a way of reading where the sets are said; one no driver knows reads once, recording.</summary>
+	static string Reading(SliceReading reading)
+	{
+		return reading switch
+		{
+			SliceReading.QuietFirst => "IR_QUIET_FIRST",
+			SliceReading.QuietOnly  => "IR_QUIET_ONLY",
+			_                       => "IR_RECORDING_ONLY",
+		};
+	}
+
 	/// <summary>The hand-written files of a language, which the build copies beside the tests.</summary>
 	public static string Hosts(string language)
 	{
@@ -218,17 +251,21 @@ static class Slices
 		List<string> log    = [];
 		long[]?      counts = null;
 		long?        after  = null;
+		string?      said   = null;
 
 		foreach (var line in output.Split('\n'))
 		{
 			if (line == ".")
 			{
-				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after });
+				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said });
 				head   = null;
 				log    = [];
 				counts = null;
 				after  = null;
+				said   = null;
 			}
+			else if (line.StartsWith("S ", StringComparison.Ordinal))
+				said = line[2..];
 			else if (line.StartsWith("C ", StringComparison.Ordinal))
 				after = long.Parse(line[2..], CultureInfo.InvariantCulture);
 			else if (line.StartsWith("L ", StringComparison.Ordinal))
@@ -251,15 +288,22 @@ static class Slices
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string host = "recording.ts", IEnumerable<string>? guardAnswers = null, string? throwOn = null,
 		int? stackKilobytes = null, int? systemStackKilobytes = null, SliceFrames frames = SliceFrames.Recursive, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false)
+		bool noCutCheck = false, bool said = false, SliceReading reading = SliceReading.QuietFirst)
 	{
 		var (node, environment) = Node;
 
 		var directory = Workspace(name, "ts");
 
-		if (counted || anyOwner || noCutCheck)
+		if (counted || anyOwner || noCutCheck || said)
 		{
 			var more = new Dictionary<string, string>(environment);
+
+			// Say the sets in order, read as asked.
+			if (said)
+			{
+				more["IR_SAID"]   = "1";
+				more[Reading(reading)] = "1";
+			}
 
 			if (counted)
 				more["IR_COUNTS"] = "1";
@@ -275,7 +319,7 @@ static class Slices
 
 		try
 		{
-			File.WriteAllText(Path.Combine(directory, "parser.ts"), SlicePrinter.Print(program, SliceLanguage.TypeScript, frames, counted));
+			File.WriteAllText(Path.Combine(directory, "parser.ts"), SlicePrinter.Print(program, SliceLanguage.TypeScript, frames, counted, resumes: reading != SliceReading.Once));
 			File.WriteAllLines(Path.Combine(directory, "answers.txt"), guardAnswers ?? []);
 			WriteBatch(Path.Combine(directory, "batch.bin"), inputs);
 
@@ -548,7 +592,8 @@ static class Slices
 	public static List<SliceAnswer> InC(
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string? host = null, IEnumerable<string>? guardAnswers = null, int? stackMegabytes = null, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false, SliceAblation? ablation = null, int? budget = null, bool noLookClause = false)
+		bool noCutCheck = false, SliceAblation? ablation = null, int? budget = null, bool noLookClause = false, bool said = false,
+		SliceReading reading = SliceReading.QuietFirst)
 	{
 		var gcc       = Gcc;
 		var directory = Workspace(name, "c");
@@ -557,7 +602,7 @@ static class Slices
 		{
 			var form = ablation ?? Ablation;
 
-			File.WriteAllText(Path.Combine(directory, "parser.c"), SlicePrinter.Print(program, SliceLanguage.C, counted: counted, ablation: form, budget: budget ?? Budget, noLookClause: noLookClause));
+			File.WriteAllText(Path.Combine(directory, "parser.c"), SlicePrinter.Print(program, SliceLanguage.C, counted: counted, resumes: reading != SliceReading.Once, ablation: form, budget: budget ?? Budget, noLookClause: noLookClause));
 			File.WriteAllText(Path.Combine(directory, "parser.h"), SlicePrinter.PrintHeaderInC(program));
 			File.WriteAllLines(Path.Combine(directory, "answers.txt"), guardAnswers ?? []);
 			WriteBatch(Path.Combine(directory, "batch.bin"), inputs);
@@ -595,6 +640,12 @@ static class Slices
 
 			if (noCutCheck)
 				environment["IR_NO_CUT_CHECK"] = "1";
+
+			if (said)
+			{
+				environment["IR_SAID"]   = "1";
+				environment[Reading(reading)] = "1";
+			}
 
 			var (exit, output, error) = Run(Path.Combine(directory, "slice"), [entry, "batch.bin", "answers.txt"], directory, environment);
 

@@ -101,6 +101,22 @@ sealed class MachinePlan
 	/// call, they ask of the rule's body. Null where it has no readers.
 	/// </summary>
 	public IReadOnlyCollection<RuleSymbol>? ReadInPlace { get; init; }
+
+	/// <summary>
+	/// Whether the places it tells the host's code — where a located value was read, where the marks over
+	/// one were placed, where a guard's rule began — are counted from where the whole input begins rather
+	/// than from the text it is handed: a reading a window at a time hands it what the window holds, and
+	/// a place counted from the window would say another place.
+	/// </summary>
+	public bool Places { get; init; }
+
+	/// <summary>
+	/// What its readers print that is C# and no other target's — set numbers, how a test is spelled, the
+	/// order of tables, names — held so that the C# printer prints what it printed before the plan held
+	/// the rest. A printer of another language reads none of it. Complete only once the machine is printed
+	/// (<see cref="CSharpLedger"/>). Null where it has no readers.
+	/// </summary>
+	public CSharpLedger? Ledger { get; init; }
 }
 
 /// <summary>How a machine's readers carry what they read.</summary>

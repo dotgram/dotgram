@@ -38,7 +38,9 @@ public sealed class HeldExceptionTests
 		"public static int Count(string text) { return int.Parse(text); }\n" +
 		"public static int Nonzero(string text) { return text == \"0\" ? Boom(text) : int.Parse(text); }\n" +
 		"public static int Ran;\n" +
-		"public static int Noted(int value) { Ran++; return value; }\n";
+		"public static int Noted(int value) { Ran++; return value; }\n" +
+		"public static int Calls;\n" +
+		"public static int Over(string text) { Calls++; return int.Parse(text); }\n";
 
 	const string Rules =
 		"Bad  : @int = d: Std.Digits => @(Boom(d))\n" +
@@ -262,6 +264,100 @@ public sealed class HeldExceptionTests
 		}
 	}
 
+	/// <summary>
+	/// Once an exception is held, a construction whose value nothing asks for while reading does not
+	/// run: a refused list of elements that each throw runs one construction and catches one
+	/// exception, not one an element, as the tape runs none; a list that stands throws the first.
+	/// </summary>
+	[Theory]
+	[InlineData("99999999999,99999999999,99999999999,y", "NoMatch at 36: Expected Digit or 'x'.", 0, 1)]
+	[InlineData("99999999999,1,99999999999,x",           "threw OverflowException: Value was either too large or too small for an Int32.", 1, 1)]
+	[InlineData("1,2,3,x",                               "accepted 3", 3, 3)]
+	public void Consecutive_throwers_run_once(string input, string expected, int onTheTape, int immediately)
+	{
+		Counted(
+			"Item  : @int = d: Std.Digits & ',' => @(Over(d))\n" +
+			"Start : @int = xs: Item* & 'x' => @(xs.Length)\n" +
+			"parse Start\n",
+			input, expected, onTheTape, immediately);
+	}
+
+	/// <summary>
+	/// Where each element's first alternative throws and is given up, the held exception goes with
+	/// it and the next element is read with nothing held, so its thrower runs too: one caught
+	/// exception an element, on an input both carriers accept. What the hold leaves linear.
+	/// </summary>
+	[Theory]
+	[InlineData("99999999999,99999999999,99999999999,x", "accepted 3", 0, 3)]
+	[InlineData("99999999999,7;x",                       "accepted 2", 1, 2)]
+	public void A_thrower_given_up_on_every_element(string input, string expected, int onTheTape, int immediately)
+	{
+		Counted(
+			"Num   : @int = d: Std.Digits => @(Over(d))\n" +
+			"Item  : @int = n: Num & ';' => @(n) | Std.Digits & ',' => @(0)\n" +
+			"Start : @int = xs: Item* & 'x' => @(xs.Length)\n" +
+			"parse Start\n",
+			input, expected, onTheTape, immediately);
+	}
+
+	/// <summary>
+	/// A guard asks for a value built three rules deep, after an exception is held: everything that
+	/// value is made of is built for it, so the guard sees 3 and not a default — the alternative
+	/// stands, and the exception held before it is thrown at acceptance, as the tape throws it.
+	/// </summary>
+	[Theory]
+	[InlineData("5,1x", "threw InvalidOperationException: boom 5")]
+	[InlineData("5,2x", "accepted 7")]
+	public void A_guard_asks_for_a_value_built_from_others(string input, string expected)
+	{
+		Alike(
+			"Bad   : @int = d: Std.Digits => @(Boom(d))\n" +
+			"C     : @int = d: Std.Digits => @(Count(d))\n" +
+			"B     : @int = c: C => @(c + 1)\n" +
+			"A     : @int = b: B => @(b + 1)\n" +
+			"Start : @int = x: Bad & ',' & a: A & when @(a == 3) & 'x' => @(x + a)\n" +
+			"             | d: Std.Digits & ',' & e: Std.Digits & 'x' => @(Count(d) + Count(e))\n" +
+			"parse Start\n",
+			input, expected);
+	}
+
+	/// <summary>
+	/// A construction a guard asks for, throwing after another exception is held: it is held under
+	/// its own value and the guard throws it — not the one held first — as the tape, which builds
+	/// the asked value at the guard and nothing else yet, throws it there.
+	/// </summary>
+	[Theory]
+	[InlineData("1:5!99999999999!x", "threw OverflowException: Value was either too large or too small for an Int32.", 2, 2)]
+	[InlineData("1:5!6!y",           "threw InvalidOperationException: boom 1", 2, 2)]
+	[InlineData("1:5!6!z",           "NoMatch at 6: Expected Digit or 'y'.", 4, 4)]
+	public void A_guard_asks_for_a_thrower_after_another_is_held(string input, string expected, int onTheTape, int immediately)
+	{
+		Counted(
+			Rules +
+			"Num   : @int = d: Std.Digits => @(Over(d))\n" +
+			"Item  : @int = n: Num & when @(n > 0) & '!' => @(n)\n" +
+			"Start : @int = b: Bad & ':' & xs: Item* & 'y' => @(b + xs.Length)\n" +
+			"parse Start\n",
+			input, expected, onTheTape, immediately);
+	}
+
+	/// <summary>
+	/// Only an exception still held stops a construction: one held in an alternative given up went
+	/// with it, and the next alternative's thrower runs and is the one thrown.
+	/// </summary>
+	[Theory]
+	[InlineData("12y", "threw InvalidOperationException: bang 12")]
+	[InlineData("12x", "threw InvalidOperationException: boom 12")]
+	public void A_thrower_after_one_given_up(string input, string expected)
+	{
+		Alike(
+			Rules +
+			"Worse : @int = d: Std.Digits => @(Bang(d))\n" +
+			"Start : @int = b: Bad & 'x' => @(b) | w: Worse & 'y' => @(w)\n" +
+			"parse Start\n",
+			input, expected);
+	}
+
 	/// <summary>A thrower inside a lookahead is read and given back, on both carriers.</summary>
 	[Fact]
 	public void A_lookahead()
@@ -387,6 +483,25 @@ public sealed class HeldExceptionTests
 			var answer = Answer(EmittedCode.Compile(source, declarationMembers: Members), input);
 
 			Assert.True(expected == answer, $"{carrier} on \"{input}\": expected {expected}, got {answer}.");
+		}
+	}
+
+	/// <summary>
+	/// <see cref="Alike"/>, and how many times <c>Over</c> ran on each carrier: what the reading paid
+	/// in constructions run, and so in exceptions caught, for the answer.
+	/// </summary>
+	static void Counted(string grammar, string input, string expected, int onTheTape, int immediately)
+	{
+		foreach (var carrier in new[] { CarrierKind.Deferred, CarrierKind.Immediate })
+		{
+			var assembly = Compiled(grammar, carrier);
+			var answer   = Answer(assembly, input);
+			var calls    = (int)assembly.GetType("Grammar")!.GetField("Calls")!.GetValue(null)!;
+
+			Assert.True(expected == answer, $"{carrier} on \"{input}\": expected {expected}, got {answer}.");
+			Assert.True(
+				calls == (carrier == CarrierKind.Deferred ? onTheTape : immediately),
+				$"{carrier} on \"{input}\": Over ran {calls} times.");
 		}
 	}
 

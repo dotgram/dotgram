@@ -44,6 +44,8 @@ the notation for people: the [language guide](https://dotgram.github.io/dotgram/
 `<AdditionalFiles Include="Name.gram" />`. Then [start here](https://dotgram.github.io/dotgram/#start-here): five
 runnable examples, from a pattern instead of a regular expression to a stream of records.
 
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+
 ## From a regex to the SQL standard
 
 **Small.** A grammar the size of a regular expression stays that size:

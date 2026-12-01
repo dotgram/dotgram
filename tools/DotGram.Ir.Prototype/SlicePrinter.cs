@@ -560,10 +560,20 @@ sealed class SlicePrinter
 			_text.Insert(body, tables.Append('\n').ToString());
 		}
 
+		// Which sets are a guard's and which hold a rule's own words: what the recorder asks of a set by its number.
+		var guarding = string.Join(", ", Enumerable.Range(0, _program.Expected.Count).Select(one => _program.Guarding.Contains(one) ? "1" : "0"));
+		var spoken   = string.Join(", ", Enumerable.Range(0, _program.Expected.Count).Select(one => Spoken(_program.Expected[one]) ? "1" : "0"));
+
 		if (C)
 		{
+			Line($"static const unsigned char SetGuarding[] = {{ {guarding}{(guarding.Length > 0 ? ", " : "")}0 }};");
+			Line($"static const unsigned char SetSpoken[] = {{ {spoken}{(spoken.Length > 0 ? ", " : "")}0 }};");
+			Line();
 			Line($"int32_t {_parseName}(Parser *P, const char *entry)");
 			Line("{");
+			Line("\tP->guarding = SetGuarding;");
+			Line("\tP->spoken = SetSpoken;");
+			Line($"\tP->sets = {_program.Expected.Count.ToString(CultureInfo.InvariantCulture)};");
 
 			// Restart by budget: the first reading, and one test after it whether it was given up (rt_first).
 			foreach (var (entry, function) in _program.Entries)
@@ -580,6 +590,8 @@ sealed class SlicePrinter
 		{
 			Line("export function parse(P: Runtime, entry: string): number");
 			Line("{");
+			Line("\tP.guarding = setGuarding;");
+			Line("\tP.spoken = setSpoken;");
 			Line("\tswitch (entry)");
 			Line("\t{");
 
@@ -591,7 +603,15 @@ sealed class SlicePrinter
 			Line("}");
 			Line();
 			Line("export const expected: string[] = " + "[" + string.Join(", ", _program.Expected.Select(Quote)) + "];");
+			Line("const setGuarding: boolean[] = [" + guarding.Replace("1", "true").Replace("0", "false") + "];");
+			Line("const setSpoken: boolean[] = [" + spoken.Replace("1", "true").Replace("0", "false") + "];");
 		}
+	}
+
+	/// <summary>Whether a set holds a rule's own words, which the generated parser marks.</summary>
+	static bool Spoken(string label)
+	{
+		return label.Split(" | ").Any(static item => item.StartsWith('\u0000'));
 	}
 
 	static string Name(IrFunction function)
@@ -1109,12 +1129,75 @@ sealed class SlicePrinter
 
 	string Refuse(string at, int expected)
 	{
+		// A place that records nothing (the plan's readers name it for another that records for it).
+		if (expected == IrEvaluator.Unrecorded)
+			return "";
+
+		return Refuse(at, expected.ToString(CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>A refusal of a set worked out where it is made: one that is never <see cref="IrEvaluator.Unrecorded"/>.</summary>
+	string Refuse(string at, string expected)
+	{
 		// Restart by budget: a refusal inside a look says nothing, but the position it inspected is
 		// the furthest the reading has reached, where it is further than any before.
 		if (_budget && !_noLookClause && (_unboundedLooks > 0 || _looks!.Reached.Contains(_function!)))
-			return $"RT_REFUSE_FAR(P, {at}, {expected.ToString(CultureInfo.InvariantCulture)});";
+			return $"RT_REFUSE_FAR(P, {at}, {expected});";
 
-		return $"if ({Member("quiet")} == 0 && {at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected.ToString(CultureInfo.InvariantCulture))};";
+		return $"if ({Member("quiet")} == 0 && {at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected)};";
+	}
+
+	/// <summary>
+	/// Where a run of literals ends a choice and its last fails (<see cref="IrRun"/>): how far the input agrees
+	/// with the run, into <paramref name="agreed"/>, and the set that says the literals still agreeing there.
+	/// </summary>
+	string RunSaid(IrRun run, string agreed)
+	{
+		var other = Temp("t");
+
+		Line(Int(agreed, "0"));
+		Line("{");
+		Line("	" + Int(other, "0"));
+
+		foreach (var text in run.Texts)
+		{
+			Line($"	{other} = {Runtime("agree", "p, " + Spelled(text))};");
+			Line($"	if ({other} > {agreed}) {agreed} = {other};");
+		}
+
+		Line("}");
+
+		var said = run.All.ToString(CultureInfo.InvariantCulture);
+
+		foreach (var (prefix, expected) in run.Narrowed.Reverse())
+			said = $"{agreed} == {prefix.Length.ToString(CultureInfo.InvariantCulture)} && {Runtime("starts", "p, " + Spelled(prefix))} ? {expected.ToString(CultureInfo.InvariantCulture)} : ({said})";
+
+		return said;
+	}
+
+	/// <summary>A text as the runtime's <c>starts</c> and <c>agree</c> take it.</summary>
+	string Spelled(string text)
+	{
+		return C ? Literal(text) + ", " + text.Length.ToString(CultureInfo.InvariantCulture) : Quote(text);
+	}
+
+	/// <summary>
+	/// The set a dispatched choice says where it refuses, where one group is led by a guard (<see cref="IrUnless"/>):
+	/// the guard asked, but not on the reading that records only how far it got.
+	/// </summary>
+	string Unless(IrUnless? unless, int expected)
+	{
+		var said = expected.ToString(CultureInfo.InvariantCulture);
+
+		if (unless is null)
+			return said;
+
+		var arguments = string.Join(", ", unless.Arguments.Select(Expression));
+		var asked     = C
+			? $"host_{unless.Fragment.Name}(P{(arguments.Length > 0 ? ", " : "")}{arguments})"
+			: $"P.host.{unless.Fragment.Name}({arguments})";
+
+		return $"({Member("silent")} || {asked} ? {said} : {unless.Without.ToString(CultureInfo.InvariantCulture)})";
 	}
 
 	/// <summary>The condition under which the item in <c>c</c> is one of the set's.</summary>
@@ -1235,6 +1318,69 @@ sealed class SlicePrinter
 		Line("}");
 	}
 
+	/// <summary>
+	/// What a call that failed records where it was made, as the plan's readers record it: the rule's own words
+	/// where it read nothing; the set of the choice whose widest group it begins, over what it said there.
+	/// </summary>
+	void CallRefused(IrStmt.Call call, string stood)
+	{
+		if (call.Says >= 0)
+			Line($"if ({Member("refusedAt")} <= p) {{ {Refuse("p", call.Says)} }}");
+
+		if (call.RefusesWith < 0)
+			return;
+
+		var with = Temp("e");
+
+		Line(Int(with, Unless(call.Unless, call.RefusesWith)));
+
+		if (call.Over >= 0)
+		{
+			var over = call.Over.ToString(CultureInfo.InvariantCulture);
+
+			Line($"if ({with} != {over}) {{ if ({Member("quiet")} == 0) {Runtime("refuseOver", $"p, {with}, {over}, {stood}")}; }}");
+			Line($"else {{ {Refuse("p", with)} }}");
+		}
+		else
+			Line(Refuse("p", with));
+	}
+
+	/// <summary>
+	/// A repetition's door at the top of a turn: where it is shut and the next item cannot begin a turn, no turn
+	/// is read; below the fewest, what a turn would have begun with is said there.
+	/// </summary>
+	void Door(IrStmt.Repeat repeat, string turns, string least, string stop)
+	{
+		if (repeat.Door is not { } door)
+			return;
+
+		var when = new List<string>();
+
+		if (repeat.DoorPastLeast)
+			when.Add($"{turns} >= {least}");
+
+		if (repeat.DoorQuietOnly)
+			when.Add(Member("silent"));
+
+		when.Add($"!({DoorTest(door)})");
+
+		Line($"if ({string.Join(" && ", when)})");
+		Line("{");
+
+		if (repeat.DoorShort >= 0)
+			Line($"\tif ({turns} < {least}{(repeat.DoorShortFurthest ? "" : $" && !{Member("silent")}")}) {{ {Refuse("p", repeat.DoorShort)} }}");
+
+		Line("\t" + stop);
+		Line("}");
+	}
+
+	/// <summary>A count whose bounds crossed: the turns stopped at the most short of the fewest, and the turn owed is said.</summary>
+	void Short(IrStmt.Repeat repeat, string turns, string least, string most)
+	{
+		if (repeat.Short >= 0)
+			Line($"if ({turns} < {least} && {turns} >= {most}) {{ {Refuse("p", repeat.Short)} }}");
+	}
+
 	/// <summary>A body that answers for its own failures: run once, with a flag that says whether it read.</summary>
 	void Attempt(IrStmt body, string flag)
 	{
@@ -1323,6 +1469,29 @@ sealed class SlicePrinter
 
 				var length = literal.Text.Length.ToString(CultureInfo.InvariantCulture);
 
+				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
+
+				if (literal.Run is { } run)
+				{
+					// The last of a run of literals, which refuses for the run: where the input agrees with it
+					// furthest, the literals that agree there; on the reading that records only how far, where it began.
+					var agreed = Temp("d");
+
+					Line($"if (!{Runtime("starts", "p, " + spelled)})");
+					Line("{");
+					_indent++;
+
+					var said = RunSaid(run, agreed);
+
+					Line(Refuse($"({Member("silent")} ? p : p + {agreed})", said));
+					Line(fail);
+					_indent--;
+					Line("}");
+					Line($"p += {length};");
+
+					break;
+				}
+
 				if (literal.Text.Length == 1)
 				{
 					Line($"if (p >= len || {Unit("p")} != {((int)literal.Text[0]).ToString(CultureInfo.InvariantCulture)}) {{ {Refuse("p", literal.Expected)} {fail} }}");
@@ -1331,8 +1500,7 @@ sealed class SlicePrinter
 					break;
 				}
 
-				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
-				var at      = Temp("a");
+				var at = Temp("a");
 
 				Line($"if (!{Runtime("starts", "p, " + spelled)})");
 				Line("{");
@@ -1369,17 +1537,34 @@ sealed class SlicePrinter
 
 			case IrStmt.Call call:
 			{
-				var end = Temp("q");
+				var end   = Temp("q");
+				var stood = Temp("s");
 
 				Line("{");
 				_indent++;
+
+				// How many sets tied where the reading stands, before the call: what the choice's set is said over.
+				if (call.Over >= 0)
+					Line(Int(stood, Runtime("stoodAt", "p")));
+
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
 
 				// A machine further down may have outgrown the array of numbers and left another in its place.
 				if (_machine is not null && (_machines.Contains(call.Target) || _reach[call.Target].Overlaps(_machines)))
 					Line("I = P.I;");
 
-				Line($"if ({end} < 0) {fail}");
+				if (call.Says >= 0 || call.RefusesWith >= 0)
+				{
+					Line($"if ({end} < 0)");
+					Line("{");
+					_indent++;
+					CallRefused(call, stood);
+					Line(fail);
+					_indent--;
+					Line("}");
+				}
+				else
+					Line($"if ({end} < 0) {fail}");
 				Line($"p = {end};");
 
 				if (call.Into is { } into)
@@ -1389,6 +1574,98 @@ sealed class SlicePrinter
 						: $"if ({Member("unbuilt")} == 0) {Slot(into)} = {Member("rv")};");
 				}
 
+				_indent--;
+				Line("}");
+
+				break;
+			}
+
+			case IrStmt.Choice { Gate: { } gate } choice:
+			{
+				// The door of a choice the next item decides: shut, its set is said, and the choice fails — or,
+				// an optional's, ends as nothing read.
+				Line($"if (!({DoorTest(gate.Begins)}))");
+				Line("{");
+				Line($"\t{Refuse("p", gate.Expected)}");
+
+				if (!gate.Empty)
+					Line("\t" + fail);
+
+				Line("}");
+
+				if (gate.Empty)
+				{
+					Line("else");
+					Line("{");
+					_indent++;
+				}
+
+				Statement(choice with { Gate = null }, fail);
+
+				if (gate.Empty)
+				{
+					_indent--;
+					Line("}");
+				}
+
+				break;
+			}
+
+			case IrStmt.Choice { Dispatch: { } dispatch } choice:
+			{
+				var start  = Temp("c");
+				var read   = Temp("ok");
+				var chosen = Temp("g");
+
+				Line("{");
+				_indent++;
+				Line(Int(start, "p"));
+				Line(Flag(read));
+				Line(Int(chosen, "-1"));
+
+				// The group the next item begins; what none of the others begins is the widest's, whose call tests the item itself.
+				var first = true;
+
+				for (var i = 0; i < choice.Alternatives.Count; i++)
+					if (i != dispatch.Called)
+					{
+						Line($"{(first ? "" : "else ")}if ({DoorTest(dispatch.Begins[i])}) {chosen} = {i.ToString(CultureInfo.InvariantCulture)};");
+						first = false;
+					}
+
+				if (dispatch.Called >= 0)
+					Line($"if ({chosen} < 0 && p < len) {chosen} = {dispatch.Called.ToString(CultureInfo.InvariantCulture)};");
+
+				var otherwise = Temp("e");
+
+				Line($"if ({chosen} < 0)");
+				Line("{");
+				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
+				Line($"\t{Refuse("p", otherwise)}");
+				Line("\t" + fail);
+				Line("}");
+
+				for (var i = 0; i < choice.Alternatives.Count; i++)
+				{
+					Line($"if ({chosen} == {i.ToString(CultureInfo.InvariantCulture)})");
+					Line("{");
+					_indent++;
+
+					var kept = Keep(choice.Resets[i]);
+
+					Attempt(choice.Alternatives[i], read);
+					Line($"if (!{read})");
+					Line("{");
+					_indent++;
+					Line($"p = {start};");
+					PutBack(choice.Resets[i], kept);
+					_indent--;
+					Line("}");
+					_indent--;
+					Line("}");
+				}
+
+				Line($"if (!{read}) {fail}");
 				_indent--;
 				Line("}");
 
@@ -1451,7 +1728,7 @@ sealed class SlicePrinter
 			}
 
 			// A run of one set that nothing is ever asked back from: a loop over the input.
-			case IrStmt.Repeat { Body: IrStmt.MatchSet set, Resumable: false, Resets.Count: 0, Min: IrExpr.Number min, Max: null or IrExpr.Number } run when !Kept(run):
+			case IrStmt.Repeat { Body: IrStmt.MatchSet set, Resumable: false, Resets.Count: 0, Min: IrExpr.Number min, Max: null or IrExpr.Number, Door: null, Short: -1 } run when !Kept(run):
 			{
 				var turns = Temp("n");
 				var most  = run.Max is IrExpr.Number max ? max.Value.ToString(CultureInfo.InvariantCulture) : "2147483647";
@@ -1519,6 +1796,7 @@ sealed class SlicePrinter
 				Step();
 				Line(Int(start, "p"));
 				Line(Flag(read));
+				Door(repeat, turns, least, "break;");
 
 				if (kept)
 					Record(owner, end: false, start, turns, "false", repeat.Resets);
@@ -1558,6 +1836,8 @@ sealed class SlicePrinter
 				Line($"if (p == {start}) break;");
 				_indent--;
 				Line("}");
+
+				Short(repeat, turns, least, most);
 
 				if (kept)
 					Record(owner, end: true, "p", turns, $"{turns} >= {least}", repeat.Resets);
@@ -1990,15 +2270,37 @@ sealed class SlicePrinter
 
 			case IrStmt.Call call:
 			{
-				var back = State();
+				var back     = State();
+				var recorded = call.Says >= 0 || call.RefusesWith >= 0;
+				var at       = recorded ? FrameNumber() : "";
+				var stood    = call.Over >= 0 ? FrameNumber() : "";
 
-				// The callee's answer comes back as p; the position the call was made at is not kept,
-				// because whatever takes a failure puts its own back.
+				// Where the call refused records something of its own, the position it was made at and how many
+				// sets tied there before it are kept; otherwise not, as whatever takes a failure puts its own back.
+				if (recorded)
+					Line($"{at} = p;");
+
+				if (stood.Length > 0)
+					Line($"{stood} = {Runtime("stoodAt", "p")};");
+
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
 				Line("return p;");
 				Place(back);
-				Line($"if (p < 0) {FailTo(fail)}");
+
+				if (recorded)
+				{
+					Line("if (p < 0)");
+					Line("{");
+					_indent++;
+					Line($"p = {at};");
+					CallRefused(call, stood.Length > 0 ? stood : "0");
+					Line(FailTo(fail));
+					_indent--;
+					Line("}");
+				}
+				else
+					Line($"if (p < 0) {FailTo(fail)}");
 
 				if (call.Into is { } into)
 				{
@@ -2006,6 +2308,78 @@ sealed class SlicePrinter
 						? $"if (P.unbuilt == 0) ({Slot(into)} ??= []).push(P.rv);"
 						: $"if (P.unbuilt == 0) {Slot(into)} = P.rv;");
 				}
+
+				break;
+			}
+
+			case IrStmt.Choice { Gate: { } gate } choice:
+			{
+				// The door of a choice the next item decides: shut, its set is said, and the choice fails — or,
+				// an optional's, ends as nothing read.
+				var past = State();
+
+				Line($"if (!({DoorTest(gate.Begins)}))");
+				Line("{");
+				Line($"\t{Refuse("p", gate.Expected)}");
+				Line("\t" + (gate.Empty ? Jump(past) : FailTo(fail)));
+				Line("}");
+				Flat(choice with { Gate = null }, fail);
+				Line(Jump(past));
+				Place(past);
+
+				break;
+			}
+
+			case IrStmt.Choice { Dispatch: { } dispatch } choice:
+			{
+				var start  = FrameNumber();
+				var chosen = FrameNumber();
+				var done   = State();
+
+				Line($"{start} = p;");
+				Line($"{chosen} = -1;");
+
+				var first = true;
+
+				for (var i = 0; i < choice.Alternatives.Count; i++)
+					if (i != dispatch.Called)
+					{
+						Line($"{(first ? "" : "else ")}if ({DoorTest(dispatch.Begins[i])}) {chosen} = {i.ToString(CultureInfo.InvariantCulture)};");
+						first = false;
+					}
+
+				if (dispatch.Called >= 0)
+					Line($"if ({chosen} < 0 && p < len) {chosen} = {dispatch.Called.ToString(CultureInfo.InvariantCulture)};");
+
+				var otherwise = Temp("e");
+
+				Line($"if ({chosen} < 0)");
+				Line("{");
+				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
+				Line($"\t{Refuse("p", otherwise)}");
+				Line("\t" + FailTo(fail));
+				Line("}");
+
+				for (var i = 0; i < choice.Alternatives.Count; i++)
+				{
+					var next   = State();
+					var failed = State();
+
+					Line($"if ({chosen} != {i.ToString(CultureInfo.InvariantCulture)}) {Jump(next)}");
+
+					var kept = Keep(choice.Resets[i], inFrame: true);
+
+					Flat(choice.Alternatives[i], failed);
+					Line(Jump(done));
+					Place(failed);
+					Line($"p = {start};");
+					PutBack(choice.Resets[i], kept);
+					Line(FailTo(fail));
+					Place(next);
+				}
+
+				Line(FailTo(fail));
+				Place(done);
 
 				break;
 			}
@@ -2137,6 +2511,7 @@ sealed class SlicePrinter
 				Step();
 				Line($"if ({turns} >= {most}) {Jump(done)}");
 				Line($"{start} = p;");
+				Door(repeat, turns, least, Jump(done));
 
 				if (keeps)
 					Record(owner, end: false, start, turns, "false", repeat.Resets);
@@ -2186,6 +2561,7 @@ sealed class SlicePrinter
 					Line($"if ({way} >= 0) {Runtime("next", way + ", 1")};");
 
 				Place(done);
+				Short(repeat, turns, least, most);
 
 				if (keeps)
 					Record(owner, end: true, "p", turns, $"{turns} >= {least}", repeat.Resets);

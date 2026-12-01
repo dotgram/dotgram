@@ -15,8 +15,25 @@ export class Runtime
 	quiet = 0;
 	unbuilt = 0;
 
+	// The furthest refusal, as the generated C# parser keeps it (Refuse_DotGram and the rest), sets told
+	// apart by their number as the C# parser tells its arrays apart by reference: the position; the sets
+	// recorded there, once each (what the head line prints); and the sets as said, the first and then
+	// each that tied with it in order, a refusal that names nothing first as NOTHING, and the mark of a
+	// cut list (TRUNCATED) last where more than TIE_CAP tied.
 	refusedAt = -1;
 	refused: number[] = [];
+	said: number[] = [];
+
+	// The reading that records only how far it got, as a published C# parse reads a refused input first.
+	silent = false;
+
+	// Per set, by number: whether it is a guard that said no, and whether it holds a rule's own words
+	// (both printed with the parser). How many times each set is among the ties, and how many of the
+	// ties hold a rule's own words: what the C# parser's counted list answers without a search.
+	guarding: boolean[] = [];
+	spoken: boolean[] = [];
+	tiedCount = new Int32Array(0);
+	worded = 0;
 
 	// The tape: a decision and the last value it can take, an entry. Under the cursor is what an
 	// earlier run wrote, read back; past the count a new entry is opened.
@@ -74,7 +91,7 @@ export class Runtime
 	anyOwner = false;
 
 	// What was refused before an attempt that stood was read once more to be built, a loop a level.
-	keptRefusals: { at: number; refused: number[] }[] = [];
+	keptRefusals: { at: number; refused: number[]; said: number[] }[] = [];
 
 	// The frames of the functions printed as machines: numbers in one array and values in the
 	// other, a frame of each a call, the topmost last. The last number of a frame says whose it
@@ -99,6 +116,7 @@ export class Runtime
 		this.unbuilt = 0;
 		this.refusedAt = -1;
 		this.refused.length = 0;
+		this.untieAll();
 		this.count = 0;
 		this.cursor = 0;
 		this.retries = 0;
@@ -147,16 +165,208 @@ export class Runtime
 		}
 	}
 
+	static readonly UNRECORDED = -1;
+	static readonly NOTHING = -2;
+	static readonly TRUNCATED = -3;
+	static readonly TIE_CAP = 16384;
+
+	// A refusal: furthest, it clears what was said short of it (one that names nothing too); where the
+	// reading stands, a set ties unless it is the first or the last tie; a guard's set is said once. A
+	// place that records nothing (UNRECORDED) is never printed as a refusal, so never comes here.
 	refuse(at: number, expected: number): void
 	{
+		if (this.silent)
+		{
+			if (at > this.refusedAt)
+				this.refusedAt = at;
+
+			return;
+		}
+
 		if (at > this.refusedAt)
 		{
 			this.refusedAt = at;
 			this.refused.length = 0;
+			this.untieAll();
+			this.said.push(expected);
+		}
+		else if (expected >= 0 && at === this.refusedAt && this.said[0] !== expected && !(this.said.length > 1 && this.said[this.said.length - 1] === expected))
+			this.tie(expected);
+
+		if (at === this.refusedAt && expected >= 0 && !this.refused.includes(expected))
+			this.refused.push(expected);
+	}
+
+	// A set that tied (Tie_DotGram): kept while fewer than the cap tied, then the mark of the cut once, then
+	// nothing; a guard's only below the cap and once, and at the cap a guard gives its place up.
+	tie(expected: number): void
+	{
+		const ties = this.said.length - 1;
+
+		if (this.guarding[expected])
+		{
+			if (ties < Runtime.TIE_CAP && this.said[0] !== expected && this.countOf(expected) === 0)
+				this.tied(expected);
+
+			return;
 		}
 
-		if (!this.refused.includes(expected))
-			this.refused.push(expected);
+		if (ties < Runtime.TIE_CAP)
+		{
+			this.tied(expected);
+
+			return;
+		}
+
+		if (ties > Runtime.TIE_CAP)
+			return;
+
+		for (let at = this.said.length - 1; at >= 1; at--)
+			if (this.said[at] >= 0 && this.guarding[this.said[at]])
+			{
+				this.untie(at);
+				this.tied(expected);
+
+				return;
+			}
+
+		this.tied(Runtime.TRUNCATED);
+	}
+
+	countOf(expected: number): number
+	{
+		return expected < this.tiedCount.length ? this.tiedCount[expected] : 0;
+	}
+
+	// The ties' list changed only through these, so that the counts stay its own.
+	tied(expected: number): void
+	{
+		if (expected >= 0)
+		{
+			if (expected >= this.tiedCount.length)
+			{
+				const grown = new Int32Array(Math.max(expected + 1, this.tiedCount.length * 2, 16));
+
+				grown.set(this.tiedCount);
+				this.tiedCount = grown;
+			}
+
+			this.tiedCount[expected]++;
+
+			if (this.spoken[expected])
+				this.worded++;
+		}
+
+		this.said.push(expected);
+	}
+
+	untie(at: number): void
+	{
+		const expected = this.said[at];
+
+		if (expected >= 0)
+		{
+			this.tiedCount[expected]--;
+
+			if (this.spoken[expected])
+				this.worded--;
+		}
+
+		this.said.splice(at, 1);
+	}
+
+	untieFrom(from: number): void
+	{
+		while (this.said.length > from)
+			this.untie(this.said.length - 1);
+	}
+
+	untieAll(): void
+	{
+		this.untieFrom(1);
+		this.said.length = 0;
+	}
+
+	// The said list put back from a copy, counted again.
+	resaid(said: number[]): void
+	{
+		this.untieAll();
+
+		if (said.length > 0)
+			this.said.push(said[0]);
+
+		for (let i = 1; i < said.length; i++)
+			this.tied(said[i]);
+	}
+
+	// What a choice wanted, said over what the call that begins its widest group said at the same place
+	// (Refuse_DotGram_Over): what the call said there goes for it — all of it where nothing was recorded
+	// there before the call (stood below 0), otherwise the ties after the first that many — unless what is
+	// there holds a rule's own words; and the set the call said is dropped for it.
+	refuseOver(at: number, expected: number, covered: number, stood: number): void
+	{
+		if (this.silent)
+		{
+			this.refuse(at, expected);
+
+			return;
+		}
+
+		if (at === this.refusedAt && !(this.said.length > 0 && this.said[0] >= 0 && this.spoken[this.said[0]]) && this.worded === 0)
+		{
+			if (stood < 0)
+			{
+				this.untieAll();
+				this.said.push(expected);
+				this.refused.length = 0;
+				this.refused.push(expected);
+
+				return;
+			}
+
+			this.untieFrom(1 + stood);
+		}
+
+		if (at === this.refusedAt)
+		{
+			if (this.said.length > 0 && this.said[0] === covered)
+				this.said[0] = expected;
+
+			const tied = this.countOf(covered) > 0 ? this.said.indexOf(covered, 1) : -1;
+
+			if (tied > 0)
+				this.untie(tied);
+
+			this.refused.length = 0;
+
+			for (const one of this.said)
+				if (one >= 0 && !this.refused.includes(one))
+					this.refused.push(one);
+		}
+
+		this.refuse(at, expected);
+	}
+
+	// How many sets tied after the first where the reading stands, before a call: -1 where nothing is recorded there yet.
+	stoodAt(p: number): number
+	{
+		return this.refusedAt < p ? -1 : this.said.length - 1;
+	}
+
+	// How far the input agrees with a run of literals at a place: the most any of them agrees with it.
+	runAgreed(at: number, texts: string[]): number
+	{
+		let most = 0;
+
+		for (const text of texts)
+		{
+			const agreed = this.agree(at, text);
+
+			if (agreed > most)
+				most = agreed;
+		}
+
+		return most;
 	}
 
 	enter(last: number): number
@@ -463,7 +673,7 @@ export class Runtime
 	{
 		if (u === 2)
 		{
-			this.keptRefusals.push({ at: this.refusedAt, refused: this.refused.slice() });
+			this.keptRefusals.push({ at: this.refusedAt, refused: this.refused.slice(), said: this.said.slice() });
 			this.unbuilt = 0;
 			this.cursor = segment;
 
@@ -490,6 +700,7 @@ export class Runtime
 
 		this.refusedAt = kept.at;
 		this.refused = kept.refused;
+		this.resaid(kept.said);
 	}
 
 	retry(segment: number): boolean

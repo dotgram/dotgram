@@ -658,15 +658,27 @@ sealed partial class IrLowering
 
 		var repeat = new IrStmt.Repeat(turn, min, max, Resets(inside), resumable);
 
+		// A count whose bounds crossed as they were read stops at its most and says the turn it was owed.
+		if (_sites.Count > 0 && at is Node.Counted && Asked(Fact<ShortSite>(body), misses: false) is { } owed)
+			repeat = repeat with { Short = Expect(Label(owed)) };
+
 		// Behind the door the reader shuts, no turn is read and nothing of it is said.
-		if (_sites.Count > 0 && at is not null && Asked(Fact<DoorSite>(at), misses: false) is { } door)
+		// A count's turns read one by one have their door where the turn is, as the reader keys it.
+		if (_sites.Count > 0 && at is not null && Asked(Fact<DoorSite>(at) ?? (at is Node.Counted ? Fact<DoorSite>(body) : null), misses: false) is { } door)
+		{
 			repeat = repeat with
 			{
-				Door          = door.Begins,
-				DoorPastLeast = door.PastFewest,
-				DoorQuietOnly = door.QuietOnly,
-				DoorShort     = door.Items.Count > 0 ? Expect(Label(door)) : -1,
+				Door              = door.Begins,
+				DoorPastLeast     = door.PastFewest,
+				DoorQuietOnly     = door.QuietOnly,
+				DoorShort         = door.Items.Count > 0 ? Expect(Label(door)) : -1,
+				DoorShortFurthest = door.Furthest,
 			};
+
+			// A count read as a run of one test a character says that test's set wherever it stops short of the fewest.
+			if (at is Node.Counted && door.Scanned && turn is IrStmt.MatchSet scanned && scanned.Expected >= 0)
+				repeat = repeat with { Short = scanned.Expected };
+		}
 
 		return repeat;
 	}
@@ -707,8 +719,12 @@ sealed partial class IrLowering
 		if (site is null && misses)
 			_program.SiteMisses++;
 
-		if (site is RecordSite read)
-			_read.Add(read);
+		if (site is RecordSite read && _read.Add(read))
+		{
+			var kind = read is DoorSite { Items.Count: > 0 } ? "DoorSite short" : read.GetType().Name;
+
+			_program.ReadKinds[kind] = _program.ReadKinds.GetValueOrDefault(kind) + 1;
+		}
 
 		return site;
 	}
@@ -826,20 +842,32 @@ sealed partial class IrLowering
 			var alternatives = new List<IrStmt>();
 			var resets       = new List<IReadOnlyList<IrSlot>>();
 
+			if (dispatch.Members.Any(static members => members.Any(static one => one < 0)))
+				return choice;
+
+			var unless = Unguarded(nodes, dispatch.Members, choice.Alternatives);
+
 			for (var g = 0; g < dispatch.Members.Count; g++)
 			{
 				var members = dispatch.Members[g];
+				var each    = members.Select(one => choice.Alternatives[one]).ToArray();
 
-				if (members.Any(static one => one < 0))
-					return choice;
+				// A group of one alternative led by a guard: the guard that says no says what the other groups begin
+				// with. In a group of more the reader tries the members in order, as a choice of its own, and each
+				// guard says its own set: the plan names the place, and nothing there says it.
+				if (Asked(Fact<GuardedGroupSite>(nodes[members[0]], members.Count), misses: false) is { } guarded && members.Count == 1)
+					each[0] = GuardRefusing(each[0], Expect(Label(guarded)));
+
+				if (members.Count > 1)
+					Ran([.. members.Select(one => nodes[one])], each);
 
 				IrStmt group = members.Count == 1
-					? choice.Alternatives[members[0]]
-					: new IrStmt.Choice([.. members.Select(one => choice.Alternatives[one])], [.. members.Select(one => choice.Resets[one])],
+					? each[0]
+					: new IrStmt.Choice(each, [.. members.Select(one => choice.Resets[one])],
 						_options.AllResumable || (PlannedWay(nodes[members[0]], members.Count) ?? choice.Resumable));
 
 				if (g == dispatch.Called)
-					group = RefusingWith(group, otherwise, over is null ? -1 : Expect(Label(over)));
+					group = RefusingWith(group, otherwise, over is null ? -1 : Expect(Label(over)), unless);
 
 				alternatives.Add(group);
 				resets.Add([.. members.SelectMany(one => choice.Resets[one]).Distinct()]);
@@ -852,9 +880,14 @@ sealed partial class IrLowering
 
 			return new IrStmt.Choice(alternatives, resets, false)
 			{
-				Dispatch = new IrDispatch(dispatch.Begins, otherwise) { Called = dispatch.Called },
+				Dispatch = new IrDispatch(dispatch.Begins, otherwise) { Called = dispatch.Called, Unless = unless },
 			};
 		}
+
+		var tried = choice.Alternatives.ToArray();
+
+		Ran(nodes, tried);
+		choice = choice with { Alternatives = tried };
 
 		if (Asked(Fact<PredictedSite>(nodes[0], count), misses: false) is { } predicted)
 			return choice with { Gate = new IrGate(predicted.Begins, Expect(Label(predicted)), Empty: false) };
@@ -866,28 +899,113 @@ sealed partial class IrLowering
 		return choice;
 	}
 
+	/// <summary>
+	/// The run of literals a choice ends with, where the plan's readers refuse it as one (<see cref="RunSite"/>):
+	/// the last of them is given the run, the sets it says narrowed by the prefix the input agrees with.
+	/// </summary>
+	void Ran(IReadOnlyList<Node> nodes, IrStmt[] alternatives)
+	{
+		if (nodes[^1] is not Node.Literal || alternatives[^1] is not IrStmt.MatchText last || Asked(Fact<RunSite>(nodes[^1]), misses: false) is not { } run)
+			return;
+
+		var count = run.Items.Count;
+		var texts = new List<string>(count);
+
+		foreach (var node in nodes.Skip(nodes.Count - count))
+			texts.Add(node is Node.Literal literal ? literal.Text : throw new InvalidOperationException("A run of literals holds something else: " + node));
+
+		var narrowed = new List<(string Prefix, int Expected)>();
+
+		foreach (var length in Enumerable.Range(1, texts.Max(static one => one.Length)).Reverse())
+			foreach (var prefix in texts.Where(one => one.Length >= length).Select(one => one[..length]).Distinct(StringComparer.Ordinal))
+			{
+				var items = Enumerable.Range(0, count).Where(i => texts[i].StartsWith(prefix, StringComparison.Ordinal)).Select(i => run.Items[i]);
+
+				narrowed.Add((prefix, Expect(string.Join(" | ", items))));
+			}
+
+		alternatives[^1] = last with { Run = new IrRun(texts, Expect(Label(run)), narrowed) };
+	}
+
 	/// <summary>A block whose first step that reads is given <see cref="RefusingWith"/>: a capture's start before it reads nothing.</summary>
-	static IrStmt Leading(IrStmt.Block block, int expected, int over)
+	static IrStmt Leading(IrStmt.Block block, int expected, int over, IrUnless? unless)
 	{
 		var items = block.Items.ToList();
 		var first = items.FindIndex(static one => one is not IrStmt.Assign);
 
 		if (first >= 0)
-			items[first] = RefusingWith(items[first], expected, over);
+			items[first] = RefusingWith(items[first], expected, over, unless);
 
 		return new IrStmt.Block(items);
 	}
 
 	/// <summary>The part, with the call it begins with recording the choice's set where it refuses, over what it said.</summary>
-	static IrStmt RefusingWith(IrStmt part, int expected, int over)
+	static IrStmt RefusingWith(IrStmt part, int expected, int over, IrUnless? unless = null)
 	{
 		return part switch
 		{
-			IrStmt.Call call                              => call with { RefusesWith = expected, Over = over },
-			IrStmt.Scope scope                            => scope with { Body = RefusingWith(scope.Body, expected, over) },
-			IrStmt.Block block                            => Leading(block, expected, over),
+			IrStmt.Call call                              => call with { RefusesWith = expected, Over = over, Unless = unless },
+			IrStmt.Scope scope                            => scope with { Body = RefusingWith(scope.Body, expected, over, unless) },
+			IrStmt.Block block                            => Leading(block, expected, over, unless),
 			_                                             => part,
 		};
+	}
+
+	/// <summary>
+	/// The guard of the one group of a dispatched choice that is a single alternative led by a guard, asked
+	/// where the choice is refused, with what the choice wanted without that group (<see cref="UnguardedSite"/>).
+	/// </summary>
+	IrUnless? Unguarded(IReadOnlyList<Node> nodes, IReadOnlyList<IReadOnlyList<int>> members, IReadOnlyList<IrStmt> alternatives)
+	{
+		foreach (var group in members)
+			if (group.Count == 1 && Asked(Fact<UnguardedSite>(nodes[group[0]]), misses: false) is { } site)
+			{
+				var guard = LeadingGuard(alternatives[group[0]])
+					?? throw new InvalidOperationException("A group the plan says a guard leads begins with no guard.");
+
+				return new IrUnless(guard.Fragment, guard.Arguments, Expect(Label(site)));
+			}
+
+		return null;
+	}
+
+	/// <summary>The guard a part begins with, through the scopes and the positions taken before it; null where it begins otherwise.</summary>
+	static IrStmt.Guard? LeadingGuard(IrStmt part)
+	{
+		return part switch
+		{
+			IrStmt.Guard guard => guard,
+			IrStmt.Scope scope => LeadingGuard(scope.Body),
+			IrStmt.Block block => block.Items.FirstOrDefault(static one => one is not IrStmt.Assign) is { } first ? LeadingGuard(first) : null,
+			_                  => null,
+		};
+	}
+
+	/// <summary>The part, with the guard it begins with refusing with another set; as it is where it begins with none.</summary>
+	static IrStmt GuardRefusing(IrStmt part, int expected)
+	{
+		switch (part)
+		{
+			case IrStmt.Guard guard:
+				return guard with { Expected = expected };
+
+			case IrStmt.Scope scope:
+				return scope with { Body = GuardRefusing(scope.Body, expected) };
+
+			case IrStmt.Block block:
+			{
+				var items = block.Items.ToList();
+				var first = items.FindIndex(static one => one is not IrStmt.Assign);
+
+				if (first >= 0)
+					items[first] = GuardRefusing(items[first], expected);
+
+				return new IrStmt.Block(items);
+			}
+
+			default:
+				return part;
+		}
 	}
 
 	IrStmt Captured(Node.Capture capture, FollowSets.Continuation following, HashSet<IrSlot> assigned)

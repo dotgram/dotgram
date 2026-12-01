@@ -331,13 +331,21 @@ public sealed class EmbeddedGrammarSessionTests
 		return (new EmbeddedHost(workspace, HostPath, source), libraryId, grammar);
 	}
 
-	/// <summary>Runs the session's pending analyses to the end: a timer at a time, each told of.</summary>
+	/// <summary>
+	/// Runs the session's pending analyses to the end, a timer at a time, and checks they were told of.
+	/// The end is when the work is at rest with no timer pending, not when no timer has appeared for a
+	/// while: an analysis still asking Roslyn for its model sets no timer, however long it takes.
+	/// </summary>
 	static EmbeddedGrammarView Analysed(EmbeddedHost host, EmbeddedGrammarSession<EmbeddedHost.Version> session, SemaphoreSlim changed)
 	{
-		while (host.Scheduler.WaitForTimer(TimeSpan.FromSeconds(5)))
-		{
+		while (host.Scheduler.Settle(TimeSpan.FromSeconds(60)))
 			host.Scheduler.Advance(EmbeddedGrammarSession.SemanticAnalysisDelayMilliseconds + EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-			Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+
+		// Raised before its work ended, so every notice of these analyses is in by now; none is left over for the next call.
+		Assert.True(changed.Wait(TimeSpan.Zero, TestContext.Current.CancellationToken));
+
+		while (changed.Wait(TimeSpan.Zero, TestContext.Current.CancellationToken))
+		{
 		}
 
 		return session.View(host.Current);
@@ -636,6 +644,7 @@ sealed class ThreadSafeVirtualScheduler : IGramScheduler
 	readonly List<(long Due, long Order, TaskCompletionSource<bool> Done)> _timers = [];
 	long _order;
 	long _now;
+	int _running;
 
 	public long Now
 	{
@@ -664,9 +673,53 @@ sealed class ThreadSafeVirtualScheduler : IGramScheduler
 		return done.Task;
 	}
 
+	/// <summary>Starts the work on the caller's thread, and counts it as running until its task ends.</summary>
 	public void Run(Func<Task> work)
 	{
-		_ = work();
+		lock (_gate)
+			_running++;
+
+		work().ContinueWith(
+			_ =>
+			{
+				lock (_gate)
+				{
+					_running--;
+					Monitor.PulseAll(_gate);
+				}
+			},
+			CancellationToken.None,
+			TaskContinuationOptions.ExecuteSynchronously,
+			TaskScheduler.Default);
+	}
+
+	/// <summary>
+	/// Waits until all the work started is at rest: every piece still running waits on a timer of its own
+	/// that only <see cref="Advance"/> fires, and none is computing on any thread. Each piece of a session's
+	/// work waits on one timer at a time, so the work is at rest when as many timers are pending as pieces
+	/// run. Then whether a timer is pending says whether there is more to do, which no wait for a timer to
+	/// appear can tell on a runner slow enough to take longer than that wait.
+	/// </summary>
+	/// <returns>Whether a timer is pending once the work is at rest.</returns>
+	public bool Settle(TimeSpan timeout)
+	{
+		lock (_gate)
+		{
+			var until = DateTime.UtcNow + timeout;
+
+			while (_running != _timers.Count(static timer => !timer.Done.Task.IsCompleted))
+			{
+				var left = until - DateTime.UtcNow;
+
+				// A timer completed by its cancellation is not pulsed for; the piece it ends is, as it finishes.
+				if (left <= TimeSpan.Zero)
+					throw new TimeoutException($"{_running} pieces of work still running after {timeout.TotalSeconds:N0} s.");
+
+				Monitor.Wait(_gate, left < TimeSpan.FromMilliseconds(100) ? left : TimeSpan.FromMilliseconds(100));
+			}
+
+			return _running > 0;
+		}
 	}
 
 	/// <summary>Waits for a timer to be pending, which a session sets from whatever thread its work is on.</summary>
