@@ -510,10 +510,8 @@ sealed partial class GrammarNormalizer
 				? accumulator.Length == 0 ? Shift(Operands(step, type)) : (2, 2)
 				: Operands(alternative, type);
 
-			var named = NamesIn(alternative);
-
 			// What yields no value in a rule whose value may be absent yields null (§4.1 case 3).
-			var none = tail is null && optional && most == 0 && named.Count == 0;
+			var none = tail is null && optional && most == 0 && NamesIn(alternative).Count == 0;
 
 			absent.Add(none);
 
@@ -528,6 +526,8 @@ sealed partial class GrammarNormalizer
 
 			if (none)
 				continue;
+
+			var named = NamesIn(alternative);
 
 			names.UnionWith(named);
 

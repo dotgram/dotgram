@@ -4899,13 +4899,15 @@ file.Line("return spare;");
 		// What a construction from names makes: the type itself, where the rule's value may be absent (`: @T?`).
 		string Made()
 		{
-			return graph.Language.OptionalElementOf(results.TypeOf(rule)) ?? results.TypeOf(rule);
+			var type = results.TypeOf(rule);
+
+			return graph.AbsentTypes.Contains(type) ? graph.Language.OptionalElementOf(type) ?? type : type;
 		}
 
 		// Whether a member's values may be absent where the array's elements may not be: one that is null is no element.
 		bool Skips(ResultMember member, string element)
 		{
-			return graph.Language.OptionalElementOf(results.ValueOf(member)) is not null && graph.Language.OptionalElementOf(element) is null;
+			return graph.AbsentTypes.Contains(results.ValueOf(member)) && !graph.AbsentTypes.Contains(element);
 		}
 
 		switch (((Node.Construct)factory.Of).How)

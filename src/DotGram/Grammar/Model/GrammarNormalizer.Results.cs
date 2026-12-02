@@ -1518,6 +1518,10 @@ sealed partial class GrammarNormalizer
 			// Where one of them may be absent and the array's elements may not, the member holds values that may be, and the
 			// array takes those that are not null.
 			var absent = found.Any(member => SkipsAbsent(member.Rule!, element));
+
+			if (absent)
+				_absent.Add(_language.OptionalOf(element));
+
 			var joined = found[0] with
 			{
 				Slots   = [.. found.SelectMany(static member => member.Slots).OrderBy(static slot => slot)],

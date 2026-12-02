@@ -462,6 +462,9 @@ sealed partial class GrammarNormalizer
 			// The declared types that can be nothing already, which are made optional as they are.
 			OptionalTypes = OptionalTypes(normalizer, model.Root, Imports(model.Root)),
 
+			// The declared types written to be absent, `@T?`.
+			AbsentTypes = normalizer._absent,
+
 			Settled    = normalizer._settledFrom
 				.Where(pair => normalizer._rules.Contains(pair.Key))
 				.ToDictionary(pair => pair.Key, pair => pair.Value),
