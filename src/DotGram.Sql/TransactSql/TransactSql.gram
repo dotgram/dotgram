@@ -1810,20 +1810,50 @@ ForName = '(' & Quoted & ')'
 // alone: TransactSqlParser's public entries, of the same names without `Syntax`, take the common tree out
 // of what these read (TransactSqlParser.Entries.cs). A value held for a builder is resolved here, so that
 // the internal entries hand back the common tree's nodes too, and one with no place its extension.
+//
+// A value and a data type are read alone as well. A value is one literal as SQL Server writes it, and no
+// expression: a number with a sign in front or none, money among them; a string, `'…'` or `N'…'`; a binary
+// string, `0x…`; and `NULL`. `1+1`, `-x`, `@v`, `(0)` and a call are expressions, and so are the standard's
+// literals T-SQL does not write — a bit string, `DATE '…'`, `TIME '…'`, `TIMESTAMP '…'`, `INTERVAL '…'` —
+// which the value tower reads only to refuse later; here they are not read. The sign is the literal's, as
+// the standard's signed numeric literal has it: `-1.5` is the number `-1.5`, not a minus applied to one.
+//
+// A data type is the type read wherever a type stands, which is not a column's `DECIMAL(MAX)`; it is built
+// as a cast's target is, and a type the common tree has no place for yet is refused here rather than handed
+// back as an extension or thrown.
+//
+// `Condition` is the standard's search condition and keeps a name of its own: a rule declared here may not
+// take a name that already resolves outside, and `SearchCondition` is the standard's rule it reads.
 namespace Dialect
 {
-	Select    : @Build.Statement   = q: TSqlDirectSelect    => @(q)
-	Condition : @Ast.Expression    = c: SearchCondition     => @(Build.Values.Entered(c))
-	Value     : @Ast.Expression    = v: TSqlValueExpression => @(Build.Values.Entered(v))
-	Statement : @Build.Statement   = s: TSqlStatement       => @(s)
-	Sql       : @Build.Statement[] = s: SqlText             => @(s)
+	Select     : @Build.Statement   = q: TSqlDirectSelect    => @(q)
+	Condition  : @Ast.Expression    = c: SearchCondition     => @(Build.Values.Entered(c))
+	Expression : @Ast.Expression    = v: TSqlValueExpression => @(Build.Values.Entered(v))
+	Statement  : @Build.Statement   = s: TSqlStatement       => @(s)
+	Sql        : @Build.Statement[] = s: SqlText             => @(s)
+
+	Value : @Ast.LiteralValue
+		= s: Sign? & t: (TSql.MoneyLiteral | TSql.NumericLiteral) => @((Ast.LiteralValue)Build.Values.Number(s + t))
+		| t: Lexical.NationalCharacterStringLiteral                => @((Ast.LiteralValue)Build.Values.National(t))
+		| t: Lexical.QuotedString                                  => @((Ast.LiteralValue)Build.Values.Text(t))
+		| t: TSql.BinaryLiteral                                    => @((Ast.LiteralValue)Build.Values.Hex(t))
+		| "NULL"i                                                  => @(new Ast.LiteralValue.Null())
+
+	Sign : @string = t: ['+' | '-'] => @(t)
+
+	// The type built once, at the guard, and handed to the value from there: `Build.Values.NoType` is a type
+	// the tree has no place for, refused where the type ends.
+	DataType : @Ast.DataType = d: Typed & when @(Build.Values.Placed(d)) on fail "Expected a data type the tree has a place for." => @(d)
+	Typed    : @Ast.DataType = t: TSqlDataType => @(Build.Values.TypeRead(t))
 }
 
-internal positional parse Dialect.Select    as ParseSyntaxSelect
-internal positional parse Dialect.Condition as ParseSyntaxCondition
-internal positional parse Dialect.Value     as ParseSyntaxExpression
-internal positional parse Dialect.Statement as ParseSyntaxStatement
-internal positional parse Dialect.Sql       as ParseSyntaxSql
+internal positional parse Dialect.Select     as ParseSyntaxSelect
+internal positional parse Dialect.Condition  as ParseSyntaxSearchCondition
+internal positional parse Dialect.Expression as ParseSyntaxExpression
+internal positional parse Dialect.Statement  as ParseSyntaxStatement
+internal positional parse Dialect.Sql        as ParseSyntaxSql
+internal positional parse Dialect.Value      as ParseSyntaxValue
+internal positional parse Dialect.DataType   as ParseSyntaxDataType
 
 // ── Which level of the language ─────────────────────────────────────────────
 //
@@ -1863,6 +1893,24 @@ internal positional parse Dialect.Sql with (Version = "140") as ParseSyntaxSql14
 internal positional parse Dialect.Sql with (Version = "150") as ParseSyntaxSql150
 internal positional parse Dialect.Sql with (Version = "160") as ParseSyntaxSql160
 internal positional parse Dialect.Sql with (Version = "170") as ParseSyntaxSql170
+
+internal positional parse Dialect.Expression with (Version = "100") as ParseSyntaxExpression100
+internal positional parse Dialect.Expression with (Version = "110") as ParseSyntaxExpression110
+internal positional parse Dialect.Expression with (Version = "120") as ParseSyntaxExpression120
+internal positional parse Dialect.Expression with (Version = "130") as ParseSyntaxExpression130
+internal positional parse Dialect.Expression with (Version = "140") as ParseSyntaxExpression140
+internal positional parse Dialect.Expression with (Version = "150") as ParseSyntaxExpression150
+internal positional parse Dialect.Expression with (Version = "160") as ParseSyntaxExpression160
+internal positional parse Dialect.Expression with (Version = "170") as ParseSyntaxExpression170
+
+internal positional parse Dialect.Condition with (Version = "100") as ParseSyntaxSearchCondition100
+internal positional parse Dialect.Condition with (Version = "110") as ParseSyntaxSearchCondition110
+internal positional parse Dialect.Condition with (Version = "120") as ParseSyntaxSearchCondition120
+internal positional parse Dialect.Condition with (Version = "130") as ParseSyntaxSearchCondition130
+internal positional parse Dialect.Condition with (Version = "140") as ParseSyntaxSearchCondition140
+internal positional parse Dialect.Condition with (Version = "150") as ParseSyntaxSearchCondition150
+internal positional parse Dialect.Condition with (Version = "160") as ParseSyntaxSearchCondition160
+internal positional parse Dialect.Condition with (Version = "170") as ParseSyntaxSearchCondition170
 
 // ── The graph pattern, which is a language of its own ───────────────────────
 //

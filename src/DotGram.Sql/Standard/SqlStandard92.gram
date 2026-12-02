@@ -606,7 +606,27 @@ Reserved = ("ABSOLUTE"i | "ACTION"i | "ADD"i | "ALL"i | "ALLOCATE"i | "ALTER"i |
          | "YEAR"i
          | "ZONE"i)
 
+// ── The other entries ──────────────────────────────────────────────────────
+//
+// Read by this assembly alone, beside the four above. A text of statements is direct selects, the one
+// statement this grammar reads, each ended by `;` or by the end of the text, with empty statements between
+// them: `;;` and a text of semicolons alone read as none. A value is one literal and no expression: a
+// number with its sign, which is the literal's (§5.3's <signed numeric literal>), any other literal, and
+// `NULL`, which the tree has a node for though the standard calls it a <null specification>. A data type is
+// what a cast's target can be.
+SqlText      : @Statement[] = ';'* & s: SqlStatement* => @(s ?? System.Array.Empty<Statement>())
+SqlStatement : @Statement   = s: DirectSelect & (';'+ | eof) => @(s)
+
+Value : @LiteralValue
+    = s: ['+' | '-']? & t: UnsignedNumericLiteral => @(Nodes.NumericLiteral(s + t))
+    | l: UnsignedLiteral                          => @(l)
+    | "NULL"i                                     => @(new LiteralValue.Null())
+
 positional parse DirectSelect    as ParseSelect
 positional parse QueryExpression as ParseQuery
 positional parse SearchCondition as ParseSearchCondition
 positional parse ValueExpression as ParseValueExpression
+
+internal positional parse SqlText  as ParseSql
+internal positional parse Value    as ParseValue
+internal positional parse DataType as ParseDataType

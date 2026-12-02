@@ -1653,3 +1653,8 @@ StmtTerminated : @Statement   = s: Stmt & (';'+ | eof) => @(s)
 positional parse AExpr          as ParseExpression
 positional parse StmtTerminated as ParseStatement
 positional parse StmtMulti      as ParseSql
+
+// Read by this assembly alone. gram.y has no condition apart from an expression, so a search condition is
+// the same reading as an expression; a data type is `Typename`, arrays and `SETOF` included.
+internal positional parse AExpr    as ParseSearchCondition
+internal positional parse Typename as ParseDataType

@@ -2114,6 +2114,34 @@ static partial class Build
 		}
 
 		/// <summary>
+		/// What <see cref="TypeRead"/> answers for a type the common tree has no place for yet: one instance, told apart by
+		/// reference, which the entry refuses and never hands back.
+		/// </summary>
+		public static readonly Ast.DataType NoType = new Ast.DataType.Extension("T-SQL", "DataType", []);
+
+		/// <summary>
+		/// A data type read alone, by the entry that reads one: the type <see cref="Type"/> builds of the text, or
+		/// <see cref="NoType"/> where the common tree has no place for it yet, which the entry refuses rather than throws.
+		/// </summary>
+		public static Ast.DataType TypeRead(string text)
+		{
+			try
+			{
+				return Type("DataType", text);
+			}
+			catch (BuildGap)
+			{
+				return NoType;
+			}
+		}
+
+		/// <summary>Whether the type <see cref="TypeRead"/> answered has a place on the common tree.</summary>
+		public static bool Placed(Ast.DataType type)
+		{
+			return !ReferenceEquals(type, NoType);
+		}
+
+		/// <summary>
 		/// The type a bare word spells, with numbers or <c>MAX</c> in brackets after it (<c>int</c>, <c>DECIMAL(18, 2)</c>,
 		/// <c>nvarchar(50)</c>, <c>varchar(MAX)</c>), which nearly every type is, answered without cutting the text into tokens;
 		/// null for any other text, which <see cref="Type"/> reads as it always did. The answers are the ones its steps give

@@ -63,7 +63,7 @@ static class SqlVariants
 
 		var level = publication.Substring("TryParse".Length);
 
-		return "TryParseSyntax" + (level == "SearchCondition" ? "Condition" : level);
+		return "TryParseSyntax" + level;
 	}
 
 	/// <summary>A parser of one grammar compiled one way, on the tape these variants have always been on.</summary>

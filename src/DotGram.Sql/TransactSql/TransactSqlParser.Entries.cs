@@ -95,7 +95,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input), locate: false);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input), locate: false);
 	}
 
 	/// <summary>Reads the whole input as a search condition, answering only whether it is read.</summary>
@@ -103,7 +103,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input, out var old), old, false, out value);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, out var old), old, false, out value);
 	}
 
 	/// <summary>Reads a search condition from a position, not looking past what it reads.</summary>
@@ -111,7 +111,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input, at), locate: false);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, at), locate: false);
 	}
 
 	/// <summary>Reads a search condition from a position, answering only whether it is read; <paramref name="at"/> moves past it.</summary>
@@ -119,7 +119,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input, ref at, out var old), old, false, out value);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, ref at, out var old), old, false, out value);
 	}
 
 	/// <summary>Reads a search condition in a window of the input.</summary>
@@ -127,7 +127,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input, at, length), locate: false);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, at, length), locate: false);
 	}
 
 	/// <summary>Reads a search condition in a window of the input, answering only whether it is read; <paramref name="at"/> moves past it.</summary>
@@ -135,7 +135,7 @@ public abstract partial class TransactSqlParser
 	{
 		using var reading = Build.Over(input, false);
 
-		return Entries.Carry(Located.TryParseSyntaxCondition(input, ref at, length, out var old), old, false, out value);
+		return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, ref at, length, out var old), old, false, out value);
 	}
 
 	/// <summary>Reads the whole input as an expression.</summary>
@@ -1252,7 +1252,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input), locate: true);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input), locate: true);
 		}
 
 		/// <summary>Reads the whole input as a search condition, answering only whether it is read.</summary>
@@ -1260,7 +1260,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input, out var old), old, true, out value);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, out var old), old, true, out value);
 		}
 
 		/// <summary>Reads a search condition from a position, not looking past what it reads.</summary>
@@ -1268,7 +1268,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input, at), locate: true);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, at), locate: true);
 		}
 
 		/// <summary>Reads a search condition from a position, answering only whether it is read; <paramref name="at"/> moves past it.</summary>
@@ -1276,7 +1276,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input, ref at, out var old), old, true, out value);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, ref at, out var old), old, true, out value);
 		}
 
 		/// <summary>Reads a search condition in a window of the input.</summary>
@@ -1284,7 +1284,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input, at, length), locate: true);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, at, length), locate: true);
 		}
 
 		/// <summary>Reads a search condition in a window of the input, answering only whether it is read; <paramref name="at"/> moves past it.</summary>
@@ -1292,7 +1292,7 @@ public abstract partial class TransactSqlParser
 		{
 			using var reading = Build.Over(input, true);
 
-			return Entries.Carry(Located.TryParseSyntaxCondition(input, ref at, length, out var old), old, true, out value);
+			return Entries.Carry(Located.TryParseSyntaxSearchCondition(input, ref at, length, out var old), old, true, out value);
 		}
 
 		/// <summary>Reads the whole input as an expression.</summary>
