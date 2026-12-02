@@ -1475,7 +1475,13 @@ static partial class CSharpEmitter
 			var seals = file.ToString().Contains("ways.Seal(")
 				|| separated.Exists(static part => part.Contains("ways.Seal("));
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals)
+			// What says a lexeme's name over what its call recorded, where some reader's plan holds a call that does.
+			var named = machines.Exists(static compiled => compiled.Direct && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
+
+			// And its form for a parser that reads tokens.
+			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
+
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
