@@ -460,6 +460,66 @@ static inline int32_t rt_stoodAt(Parser *P, int32_t p)
 	return P->refusedAt < p ? -1 : P->saidCount - 1;
 }
 
+/* Whether what is recorded where the reading stands furthest names nothing: no set, or one that names nothing, alone. */
+static inline int32_t rt_namesNothing(Parser *P)
+{
+	return P->saidCount == 0 || (P->saidCount == 1 && P->said[0] < 0);
+}
+
+/* The name of a rule that reads one lexeme, said where a call of it refused having read nothing, over what the call
+   said there (Refuse_DotGram_Named): all of it where nothing was named there before the call (stood below 0), otherwise
+   the ties after the first that many - unless what is there holds a rule's own words. Where the call named nothing
+   there, nothing is said for it either; quiet, nothing at all. */
+static __attribute__((noinline, unused)) void rt_refuseNamed(Parser *P, int32_t at, int32_t expected, int32_t stood)
+{
+	if (P->silent || at != P->refusedAt)
+		return;
+
+	/* Only what the call recorded: words recorded before it stay, and are the whole answer still. */
+	for (int32_t i = stood < 0 ? 0 : 1 + stood; i < P->saidCount; i++)
+		if (P->said[i] >= 0 && P->spoken[P->said[i]])
+			return;
+
+	if (stood < 0)
+	{
+		if (rt_namesNothing(P))
+			return;
+
+		rt_untie_all(P);
+		rt_said_push(P, expected);
+		P->refusedCount = 1;
+		P->refused[0]   = expected;
+
+		return;
+	}
+
+	if (P->saidCount - 1 <= stood)
+		return;
+
+	rt_untie_from(P, 1 + stood);
+	P->refusedCount = 0;
+
+	for (int32_t i = 0; i < P->saidCount; i++)
+	{
+		int32_t one = P->said[i], held = 0;
+
+		for (int32_t j = 0; j < P->refusedCount; j++)
+			held |= P->refused[j] == one;
+
+		if (one >= 0 && !held && P->refusedCount < 64)
+			P->refused[P->refusedCount++] = one;
+	}
+
+	rt_refuse(P, at, expected);
+}
+
+/* How many sets tied after the first where the reading stands, before a call of a lexeme: -1 where nothing is recorded
+   there yet, or what is recorded there names nothing. */
+static inline int32_t rt_namedAt(Parser *P, int32_t p)
+{
+	return P->refusedAt < p || rt_namesNothing(P) ? -1 : P->saidCount - 1;
+}
+
 RT_HOT int32_t rt_enter(Parser *P, int32_t last)
 {
 	if (P->cursor < P->count)

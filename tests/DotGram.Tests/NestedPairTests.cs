@@ -274,9 +274,10 @@ public sealed class NestedPairTests
 
 		// The unrolled rule reaches no rule that reaches itself, so it reads one lexeme and is named where it
 		// has not begun (docs/syntax.md §7.5); the counted one is said by what begins it. Where it has begun,
-		// the two say the same.
+		// the unrolled one says what it wanted further in, and the counted one, read by its counter as one
+		// scan, names itself: the answers and the places agree, the words do not.
 		foreach (var input in inputs)
-			Agree(unrolled, counted, input, messages: input.StartsWith('('));
+			Agree(unrolled, counted, input, messages: false);
 	}
 
 	/// <summary>

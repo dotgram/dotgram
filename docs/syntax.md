@@ -4204,21 +4204,44 @@ form and tried in another — a turn not tried says nothing about what would hav
 The outcome, the position and the value do not vary this way: those are the same in every
 form, and what a host branches on.
 
-**What `Error` names is said one way, however the parser reads.** Each thing it names is one of
-three, and the reader, the engine and a flat method name the same things for the same refusal:
+**What `Error` names is said by one rule, however the parser reads.** Each thing it names is one
+of three, and the reader, the engine and a flat method name the same things for the same refusal,
+but for the few cases listed after them:
 
 - **A rule that reads one lexeme, by its name**, where a call of it was wanted and it has read
   nothing: `Expected Name.`, `Expected Identifier or end of input.`, not the characters the rule
-  begins with. A rule reads one lexeme where no seam (§4.5) is woven into anything it reads —
+  begins with. Where it began is where its first item was tried, past any spaces the seam before
+  it read; inside a look (`?=`, `?!`) the refusal is said where the look began, and the lexeme the
+  look reads is named there. A rule reads one lexeme where no seam (§4.5) is woven into anything it reads —
   its own body or a rule it reaches — it reaches no rule that reaches itself, it cannot match
   nothing, it is not part of `trivia`, and it is either of two things: a rule that a rule with a
   seam woven into its body calls — what stands between two seams — or a rule spelled out of
   characters alone: literals, classes, the built-ins and rules that read one character, however
   repeated, grouped or chosen between (`Atext`, `Digit`, `Eol`), which is how a grammar with no
-  seam anywhere writes its tokens. Whether it builds a value does not matter, and a
+  seam anywhere writes its tokens. A guard (`when @(…)`) reads nothing and does not count
+  against it, unless it says its own words. Whether it builds a value does not matter, and a
   specialization is named as the rule it was made from. Once it has read something, what it
-  wanted further in is named by what it is made of: `"\x` against a JSON string wants what its
-  escape wanted after the backslash.
+  wanted further in is named by what it is made of, as far as it read: `"\x` against a JSON
+  string wants what its escape wanted after the backslash, `1.` against `Price = Digit{1,3} &
+  ('.' & Digit{2})?` wants `Digit`, and a literal that agrees in part is said where it stopped
+  agreeing. A lexeme that read and matched is not asked what it would have taken next where it
+  ended: `ab;` against `Name & '='` is `Expected '='.`, and `12-3` against JSON is `Expected end
+  of input.`, not the fraction or exponent a number could have gone on with. What it read past
+  its end and gave back stands, as the price above. Over tokens a token is read whole: a rule of tokens is
+  named where its first token was wanted.
+  - A rule whose every alternative is one literal, a string or a character, is said by its
+    literals where they are at most five — `Scheme = "https" | "http" | "ftp"` is
+    `Expected "https", "http" or "ftp".` — and by its name where there are more: a list of
+    forty reserved words is not read. An alternative that is a class or calls a rule makes it a
+    lexeme like any other, named.
+  - A field of a record under a label that is the rule's own name, but for case (`price: Price`),
+    is said by what the rule begins with: `Price: Expected Digit.`, not `Price: Expected Price.`,
+    which says nothing once the field is named. A record is the element of a repetition that
+    `recover`s and hands the host the message (`parserMessage`), or a rule read only inside one
+    (`Line = l: Inner`), which is where a host puts the field's name before it. Anywhere else —
+    a rule a publication also reads from the top, `digits: Digits` in an expression — no field is
+    named beside the message, and the rule is named as any other. A field of more than five
+    literals is named there too. Over tokens a label changes nothing.
 - **A literal, whole**: `Expected "https", "http" or "ftp".`, never `['h' | 'f']`, the
   characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
   `"select"i`.
@@ -4233,6 +4256,19 @@ is a part of the lexeme, not one of its own. The publication's own rule is not n
 its body wanted. The built-ins say what they are (`any`, `end of input`), and a rule's own
 `on fail` is said as below. Where several things are named at one place, they come in the order
 the grammar writes them, each once.
+
+The ways of reading still word a few refusals differently, at the same place and with the same
+outcome. A lexeme with a guard in it, an alternative of a choice: the reader names it beside the
+other alternatives, the engine names only the others. A lexeme that begins with a look, refused
+by it: the reader says the input does not match, the engine names the lexeme. A repetition kept from a character by a look (`(?!"--" &
+any)+`), refused by the look at its first character: the engine reads it by a scan and names the
+rule, where the reader names nothing for it. And a lexeme too large to be read in place, inside
+a method the parser lowers into one (which makes no calls): it is read by a scan, which tells
+how far it read and not what it wanted, and is named past where it began. A lexeme the parser does
+not scan — one that keeps a capture for its value, one too large for a scan, one that reaches a
+rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar read from a
+buffer — still says, where it matched, what it would have taken next, in every way of reading
+alike.
 
 **A rule's own `on fail` (§4) is what `Error` says, where that rule is the refusal.** The
 rule has to have been entered where the parse stopped and read nothing: a rule that read

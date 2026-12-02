@@ -1284,10 +1284,14 @@ static partial class CSharpEmitter
 				(tracing is not null ? FailureFields.Trace : 0)));
 			file.Line();
 
-			// The thread's list for a reading's ties, where some machine writes ties at all.
+			// The thread's list for a reading's ties, where some machine writes ties at all; and what it keeps aside
+			// for a reader's calls of the rules scanned first (Refuse_DotGram_Keep), read off what the readers wrote.
 			if (moreField)
 			{
-				file.Write(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", machines.Exists(static compiled => compiled.Direct)));
+				var keepsAside = file.ToString().Contains("_Keep(ref failure)", StringComparison.Ordinal)
+					|| separated.Exists(static part => part.Contains("_Keep(ref failure)", StringComparison.Ordinal));
+
+				file.Write(Region(Region(Region(Region(Region(TiesSupport, "tied", tracing is not null), "handed", tracing is null), "counted", options.CountRules), "direct", machines.Exists(static compiled => compiled.Direct)), "aside", keepsAside));
 				file.Line();
 			}
 
@@ -1475,7 +1479,18 @@ static partial class CSharpEmitter
 			var seals = file.ToString().Contains("ways.Seal(")
 				|| separated.Exists(static part => part.Contains("ways.Seal("));
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals)
+			// What says a lexeme's name over what its call recorded, where some reader's plan holds a call that does.
+			var named = machines.Exists(static compiled => compiled.Direct && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
+
+			// What keeps the furthest refusal aside around a call the engine scans first (Refuse_DotGram_Keep), read off
+			// what the readers wrote, as the seals are.
+			var aside = file.ToString().Contains("_Keep(ref failure)", StringComparison.Ordinal)
+				|| separated.Exists(static part => part.Contains("_Keep(ref failure)", StringComparison.Ordinal));
+
+			// And its form for a parser that reads tokens.
+			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
+
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "aside", aside)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")

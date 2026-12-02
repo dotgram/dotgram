@@ -66,6 +66,13 @@ sealed partial class Machine
 	readonly Dictionary<RuleSymbol, string?> _scanners = [];
 
 	/// <summary>
+	/// The rules a call to whose scanner was written, the only scanners written out (<see cref="RenderScanners"/>):
+	/// that a rule can be scanned is asked of more calls than are compiled as scans — the analysis of what a lowered
+	/// method may hold asks it of every call — and a scanner nothing calls is a member nothing uses.
+	/// </summary>
+	readonly HashSet<RuleSymbol> _scanned = [];
+
+	/// <summary>
 	/// The most nodes a scanner is written from, counting the body of every rule it calls at
 	/// every call, since a scanner writes each callee out in place; and how deep they may nest.
 	/// </summary>
@@ -374,6 +381,32 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// Whether the engine reads a call of the rule as one scan, which the reader's wording follows: the trivia and
+	/// what it calls, and outside them a rule whose scan's refusal says all there is to say (ScanSaysAll). A method
+	/// lowered into one may scan more; the engine's own states read any other rule in place or call it.
+	/// </summary>
+	internal bool EngineScans(RuleSymbol rule)
+	{
+		return ScannerOf(rule) is not null && (SeamReached.Contains(rule) || ScanSaysAll(rule));
+	}
+
+	/// <summary>
+	/// Whether a call of the rule is scanned first and read in place only where the scan refused or read past where
+	/// it matched: a rule with a scanner the engine does not read as one scan (<see cref="EngineScans"/>).
+	/// </summary>
+	/// <remarks>
+	/// What such a rule recorded where it ended, having matched, is what it would have taken next, and the reading
+	/// after it says what is wanted there (docs/syntax.md §7.5): the scan that matched records nothing, as it always
+	/// did. Where it refused, or matched short of where it read to (<see cref="ScannerReports"/>), the reading in
+	/// place says what it wanted further in. The reader reads in place and gives back what a call that matched
+	/// recorded no further than where it ended (Refuse_DotGram_Kept), which is the same.
+	/// </remarks>
+	internal bool ScansFirst(RuleSymbol rule)
+	{
+		return ScannerOf(rule) is not null && !SeamReached.Contains(rule) && !ScanSaysAll(rule);
+	}
+
+	/// <summary>
 	/// The scanner one rule becomes, asked for rather than found by compiling.
 	/// </summary>
 	/// <remarks>
@@ -383,7 +416,12 @@ sealed partial class Machine
 	/// </remarks>
 	public string? Scanner(RuleSymbol rule)
 	{
-		return ScannerOf(rule);
+		var name = ScannerOf(rule);
+
+		if (name is not null)
+			_scanned.Add(rule);
+
+		return name;
 	}
 
 	/// <summary>
@@ -568,7 +606,7 @@ sealed partial class Machine
 
 		foreach (var pair in _scanners)
 		{
-			if (pair.Value is not { } name)
+			if (pair.Value is not { } name || !_scanned.Contains(pair.Key))
 				continue;
 
 			var rule = pair.Key;
