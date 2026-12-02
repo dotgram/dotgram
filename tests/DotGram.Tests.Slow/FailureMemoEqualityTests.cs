@@ -224,13 +224,38 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 				return $"extension {extension.Dialect}: {extension.Kind}";
 
 			case ISqlNode node:
-				return SqlWriter.Write(node);
+				return WrittenNode(node);
 
 			case System.Collections.IEnumerable items when value is not string:
 				return "[" + string.Join("; ", items.Cast<object?>().Select(Written)) + "]";
 		}
 
 		return PositionalSplitWebTests.Dump(value);
+	}
+
+	/// <summary>
+	/// A node by the standard's writer, or by T-SQL's where it is one of T-SQL's own that the standard has no text for —
+	/// a type, a literal or an expression read alone through an entry rather than inside a statement — or member by
+	/// member where neither writes it. Both readings are written the same way, which is all the comparison needs.
+	/// </summary>
+	static string WrittenNode(ISqlNode node)
+	{
+		try
+		{
+			return SqlWriter.Write(node);
+		}
+		catch (ArgumentException)
+		{
+		}
+
+		try
+		{
+			return "T-SQL: " + TransactSqlWriter.Write(node);
+		}
+		catch (ArgumentException)
+		{
+			return PositionalSplitWebTests.Dump(node);
+		}
 	}
 
 	/// <summary>Every publication of a parser that answers with a match.</summary>

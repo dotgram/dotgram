@@ -1,8 +1,8 @@
 | Grammars | Fragments | Portable as written | Of them with no call, member or `new` | Not portable |
 | --- | ---: | ---: | ---: | ---: |
-| T-SQL | 1596 | 1394 (87.3 %) | 382 | 202 |
+| T-SQL | 1605 | 1399 (87.2 %) | 384 | 206 |
 | SQL standard | 1249 | 941 (75.3 %) | 250 | 308 |
-| SQL-92 | 150 | 128 (85.3 %) | 30 | 22 |
+| SQL-92 | 155 | 132 (85.2 %) | 32 | 23 |
 | PostgreSQL | 746 | 656 (87.9 %) | 104 | 90 |
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
 | FIX | 5 | 5 (100.0 %) | 0 | 0 |
@@ -11,7 +11,7 @@
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4619 | 3885 (84.1 %) | 1044 | 734 |
+| All | 4633 | 3894 (84.0 %) | 1048 | 739 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -22,8 +22,8 @@
 | BitwiseOrExpression | 54 | 25 | SQL standard 49, PostgreSQL 5 |
 | NamedArgument | 42 | 36 | T-SQL 21, SQL standard 7, Web 2, Expression language 12 |
 | BitwiseAndExpression | 33 | 25 | SQL standard 33 |
-| GenericName | 26 | 25 | T-SQL 8, SQL standard 9, PostgreSQL 1, Web 7, Query language 1 |
-| CastExpression | 24 | 15 | T-SQL 7, SQL standard 2, PostgreSQL 12, Expression language 2, Examples 1 |
+| CastExpression | 28 | 19 | T-SQL 11, SQL standard 2, PostgreSQL 12, Expression language 2, Examples 1 |
+| GenericName | 27 | 26 | T-SQL 8, SQL standard 9, SQL-92 1, PostgreSQL 1, Web 7, Query language 1 |
 | ConditionalAccessExpression | 23 | 12 | T-SQL 19, SQL standard 4 |
 | ArrayCreationExpression | 22 | 20 | T-SQL 22 |
 | TypeOfExpression | 22 | 22 | Expression language 22 |
@@ -46,4 +46,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: b59709b827abb32a
+Verdicts: f014d87882d5914a

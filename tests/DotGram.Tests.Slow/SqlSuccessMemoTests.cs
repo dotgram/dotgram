@@ -305,7 +305,8 @@ public abstract class SqlSuccessMemoTests(ITestOutputHelper output)
 
 				acceptedBoth++;
 
-				if (!Equals(one.Value, two.Value))
+				// A text of statements answers with an array, which is equal to another only element by element.
+				if (one.Value is object[] ones && two.Value is object[] twos ? !ones.SequenceEqual(twos) : !Equals(one.Value, two.Value))
 					unequal.Add($"{name} of {Show(text)}");
 
 				var spansOne = new List<string>();
