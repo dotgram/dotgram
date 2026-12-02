@@ -3563,16 +3563,17 @@ sealed partial class Machine
 			// by what its body wanted.
 			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
 				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
-					? Expected(call, 0, () => new LexemeSite { Items = Said([Machine.Named(called)]) })
+					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
 					: null;
 			var lexemeStood = lexeme is null ? null : $"n{result}";
 
 			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
-			// all that is named here after it is the call's.
+			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
+			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
 			if (lexemeStood is not null)
 				code.Line(
-					$"var {lexemeStood} = failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) " +
-					"? -1 : failure.ExpectedMore?.Count ?? 0;");
+					$"var {lexemeStood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
+					"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
@@ -3582,7 +3583,8 @@ sealed partial class Machine
 				machine._expectedUsed.Add(lexeme);
 				code.Line(
 					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
-					$"{Refusing}_Named(ref failure, p, {lexeme}, {lexemeStood});");
+					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme}, {lexemeStood}, " +
+					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
 			}
 
 			if (around is { } after)

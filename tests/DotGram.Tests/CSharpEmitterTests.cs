@@ -2317,14 +2317,15 @@ public sealed class CSharpEmitterTests
 	/// used to report the start of the run and name all of them, where the same choice
 	/// written one literal per rule named the one that got furthest — the same grammar,
 	/// two qualities of message, decided by which shape the author happened to write. Where
-	/// neither literal has begun, each form names what it wrote: the literals, or the rules
-	/// that read them as lexemes (docs/syntax.md §7.5).
+	/// neither literal has begun, each form says the literals: a rule that is one literal is
+	/// said by it (docs/syntax.md §7.5), and one that also reads a class is named; where a
+	/// literal has begun, it is said where it stopped agreeing, as a lexeme that read something.
 	/// </remarks>
 	[Theory]
 	[InlineData("abcdezz", 5L, "Expected \"abcdefx\".", null)]
 	[InlineData("abqzzz",  3L, "Expected \"abqy\".", null)]
 	[InlineData("abczzzz", 3L, "Expected \"abcdefx\".", null)]
-	[InlineData("zbcdefx", 0L, "Expected \"abcdefx\" or \"abqy\".", "Expected A or B.")]
+	[InlineData("zbcdefx", 0L, "Expected \"abcdefx\" or \"abqy\".", null)]
 	public void A_run_of_literals_fails_where_the_same_choice_of_rules_does(
 		string input, long position, string message, string? ofRules)
 	{
@@ -2332,6 +2333,7 @@ public sealed class CSharpEmitterTests
 		{
 			("Start = \"abcdefx\" | \"abqy\"", message),
 			("A = \"abcdefx\"\nB = \"abqy\"\nStart = A | B", ofRules ?? message),
+			("A = \"abcdefx\" | ['0'..'9']\nB = \"abqy\"\nStart = A | B", input == "zbcdefx" ? "Expected A or \"abqy\"." : message),
 		})
 		{
 			var (_, _, error, at) = EmittedCode.Match(
