@@ -6,23 +6,24 @@ wherever that carrier does not refuse a machine, what `Deferred` would have held
 build is told of it. Written by `--carriers` (`benchmarks/DotGram.Benchmarks/Carriers.cs`) from the
 reports that build left; run again rather than edited.
 
-Read from 10 projects, and written when each one was last compiled with the
+Read from 11 projects, and written when each one was last compiled with the
 report on. A project built below that level leaves no report and is absent here rather than
 empty, so a short table is a short build and not a grammar with nothing to say; a project whose
 time is older than the rest was not in the last build, and its rows are that build's answer.
 
 | Read from | Report written |
 | --- | --- |
-| DotGram.Benchmarks | 2026-11-20 01:38 |
-| DotGram.Examples | 2026-11-20 01:33 |
-| DotGram.ExpressionLanguage | 2026-11-20 01:33 |
-| DotGram.ExpressionLanguage.Tape | 2026-11-20 01:33 |
-| DotGram.Finance | 2026-11-20 01:33 |
-| DotGram.Finance.Fix44 | 2026-11-20 01:35 |
-| DotGram.Sql | 2026-11-20 01:34 |
-| DotGram.Sql.Productions | 2026-11-20 01:35 |
-| DotGram.Tests | 2026-11-20 01:38 |
-| DotGram.Web | 2026-11-20 01:33 |
+| DotGram.Benchmarks | 2026-12-02 13:31 |
+| DotGram.Examples | 2026-12-02 13:27 |
+| DotGram.ExpressionLanguage | 2026-12-02 13:27 |
+| DotGram.ExpressionLanguage.Tape | 2026-12-02 13:27 |
+| DotGram.Finance | 2026-12-02 13:28 |
+| DotGram.Finance.Fix44 | 2026-12-02 13:31 |
+| DotGram.QueryLanguage | 2026-12-02 13:27 |
+| DotGram.Sql | 2026-12-02 13:28 |
+| DotGram.Sql.Productions | 2026-12-02 13:30 |
+| DotGram.Tests | 2026-12-02 13:32 |
+| DotGram.Web | 2026-12-02 13:27 |
 
 **Carrier** is what a grammar left to the generator is read with — `immediate`, or `deferred` where the
 immediate carrier refused a machine — or the author's own choice. **Gate** is what `Deferred` would
@@ -69,7 +70,7 @@ change: a deferred grammar may have a machine that is not.
 | DotGram.Benchmarks.StdNumberCost.New | 5 | 0 | immediate | none | none | none |  |  |  |  |  |  | 16/16 |
 | DotGram.Benchmarks.StdNumberCost.Old | 5 | 0 | immediate | none | none | none |  |  |  |  |  |  | 16/16 |
 | DotGram.Benchmarks.StdNumberCost.Parts | 5 | 0 | immediate | none | none | none |  |  |  |  |  |  | 5/5 |
-| DotGram.Benchmarks.TapeSql |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 12/313 |
+| DotGram.Benchmarks.TapeSql |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 20/321 |
 | DotGram.Benchmarks.TapeSqlStandard |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 1258/2620 |
 | DotGram.Benchmarks.TinyScalar | 1 | 0 | immediate | none | none | none |  |  |  |  |  |  | 3/3 |
 | DotGram.Benchmarks.Urls | 1 | 0 | immediate | read again | read again | GRAM5012 | 2 | 0 | 0 | 3 | 0 | 0 | 1/1 |
@@ -104,12 +105,12 @@ change: a deferred grammar may have a machine that is not.
 | DotGram.Examples.Formats.MetricsLine | 1 | 0 | immediate | read again | read again | GRAM5012 | 5 | 0 | 0 | 3 | 0 | 0 | 11/11 |
 | DotGram.Examples.Formats.Netstrings | 1 | 0 | immediate | read again | read again | GRAM5012 | 2 | 0 | 0 | 1 | 0 | 0 | 3/3 |
 | DotGram.Examples.Formats.TypedCsv | 0 | 0 | nothing to choose | none | none | none |  |  |  |  |  |  | 12/12 |
-| DotGram.Examples.Formats.XmlParser | 1 | 0 | immediate | replay | replay | GRAM5012 | 7 | 6 | 3 | 0 | 0 | 0 | 21/21 |
+| DotGram.Examples.Formats.XmlParser | 1 | 0 | immediate | replay | replay | GRAM5012 | 8 | 7 | 4 | 0 | 0 | 0 | 22/22 |
 | DotGram.Examples.Formats.YamlLite | 1 | 0 | immediate | read again | read again | GRAM5012 | 6 | 0 | 0 | 2 | 0 | 0 | 11/11 |
 | DotGram.Examples.Languages.Filter |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 33/33 |
 | DotGram.Examples.Languages.FilterFile | 1 | 0 | immediate | none | none | none |  |  |  |  |  |  | 4/4 |
 | DotGram.Examples.Languages.Filters | 1 | 0 | immediate | replay | replay | GRAM5012 | 2 | 1 | 1 | 0 | 0 | 0 | 8/8 |
-| DotGram.Examples.Languages.GramGrammar | 1 | 0 | immediate | replay | replay | GRAM5012 | 35 | 28 | 2 | 0 | 0 | 0 | 111/111 |
+| DotGram.Examples.Languages.GramGrammar | 1 | 0 | immediate | replay | replay | GRAM5012 | 38 | 31 | 2 | 0 | 0 | 0 | 119/119 |
 | DotGram.Examples.Languages.Lexemes | 1 | 0 | immediate | none | none | none |  |  |  |  |  |  | 0/0 |
 | DotGram.Examples.Languages.Scoped |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 13/13 |
 | DotGram.Examples.Languages.Selectors | 1 | 0 | immediate | read again | read again | GRAM5012 | 6 | 0 | 0 | 1 | 0 | 0 | 15/15 |
@@ -122,13 +123,14 @@ change: a deferred grammar may have a machine that is not.
 | DotGram.Finance.Fix.Fix44.Fix44Grammar | 0 | 0 | nothing to choose | none | none | none |  |  |  |  |  |  | 1830/1830 |
 | DotGram.Finance.Fix.Fix44.FixFieldGrammar | 0 | 0 | nothing to choose | none | none | none |  |  |  |  |  |  | 0/0 |
 | DotGram.Finance.Fix.FixGrammar |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 14/14 |
+| DotGram.QueryLanguage.QlGrammar |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 145/145 |
 | DotGram.Sql.PostgreSql.PostgreSqlParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1479 |
 | DotGram.Sql.PostgreSql.PostgreSqlParser.Located |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1479 |
 | DotGram.Sql.Productions.SqlStandardLocated |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 1258/2620 |
 | DotGram.Sql.Productions.SqlStandardProductions |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 1309/2674 |
-| DotGram.Sql.Standard.Sql92Parser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 12/313 |
+| DotGram.Sql.Standard.Sql92Parser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 20/321 |
 | DotGram.Sql.Standard.SqlStandardParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 1258/2620 |
-| DotGram.Sql.TransactSql.TransactSqlParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 2353/3142 |
+| DotGram.Sql.TransactSql.TransactSqlParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 2363/3152 |
 | DotGram.Tests.Calculators.DecimalCalculator | 1 | 0 | immediate | none | none | none |  |  |  |  |  |  | 18/18 |
 | DotGram.Tests.Calculators.OneRuleParser | 1 | 0 | immediate | read again | read again | GRAM5012 | 1 | 0 | 0 | 1 | 0 | 0 | 15/15 |
 | DotGram.Tests.Calculators.StrengthCalculator | 1 | 0 | immediate | read again | read again | GRAM5012 | 1 | 0 | 0 | 1 | 0 | 0 | 15/15 |
@@ -208,11 +210,11 @@ machine's own, and so are the points: a site belongs to the machine that reads t
 | DotGram.Examples.Formats.MarkdownParser | ParseDoc | whole | immediate | none | 0 | 0 | 0 | 0 | 15/24 |
 | DotGram.Examples.Formats.MetricsLine | ParseLine | whole | immediate | read again | 5 | 0 | 3 | 0 | 11/11 |
 | DotGram.Examples.Formats.Netstrings | ParseStream | whole | immediate | read again | 2 | 0 | 1 | 0 | 3/3 |
-| DotGram.Examples.Formats.XmlParser | ParseXml | whole | immediate | replay | 7 | 6 | 0 | 0 | 21/21 |
+| DotGram.Examples.Formats.XmlParser | ParseXml | whole | immediate | replay | 8 | 7 | 0 | 0 | 22/22 |
 | DotGram.Examples.Formats.YamlLite | ParseDoc | whole | immediate | read again | 6 | 0 | 2 | 0 | 11/11 |
 | DotGram.Examples.Languages.FilterFile | ParseFilter | whole | immediate | none | 0 | 0 | 0 | 0 | 4/4 |
 | DotGram.Examples.Languages.Filters | ParseFilter | whole | immediate | replay | 2 | 1 | 0 | 0 | 8/8 |
-| DotGram.Examples.Languages.GramGrammar | ParseFile | whole | immediate | replay | 35 | 28 | 0 | 0 | 111/111 |
+| DotGram.Examples.Languages.GramGrammar | ParseFile | whole | immediate | replay | 38 | 31 | 0 | 0 | 119/119 |
 | DotGram.Examples.Languages.Lexemes | ParseQuoted | whole | immediate | none | 0 | 0 | 0 | 0 | 0/0 |
 | DotGram.Examples.Languages.Selectors | ParseSelector | whole | immediate | read again | 6 | 0 | 1 | 0 | 13/13 |
 | DotGram.Examples.Languages.SettingsFile | ParseSettings | whole | immediate | none | 0 | 0 | 0 | 0 | 3/3 |
@@ -256,7 +258,7 @@ or which nothing calls, so that no caller asks it again.
 | choice | every alternative led by what may read nothing | 3 | 6 | 14 | 0 | 1 | YamlLite.Lines: `(item0: Line \| Blank)` |
 | optional | what follows begins alike | 4 | 4 | 8 | 7 | 1 | Urls.Authority: `(user: UserInfo & '@')?` |
 | choice | alternatives begin apart | 1 | 2 | 8 | 0 | 0 | Rfc5322.Qtext: `(['!' \| '#'..'[' \| ']'..'~'] \| Never)` |
-| choice | an alternative that may read nothing | 5 | 5 | 6 | 0 | 0 | Config.Value: `(t: { Rest } & ~ & ?=Next => (t) \| ?!{ Rest } & ~ & ?=Next & ~ & t: St…` |
+| choice | an alternative that may read nothing | 5 | 5 | 6 | 0 | 0 | Config.Value: `(t: { Rest_Settled } & ~ & ?=Next => (t) \| ?!{ Rest_Settled } & ~ & ?=…` |
 | run | what follows begins alike | 4 | 5 | 5 | 0 | 0 | FileNames.Segment: `[IsAllowed]+` |
 | turns | the seam leads every alternative of the turn | 3 | 3 | 3 | 3 | 0 | Climbing.Expr: `(trivia & '+' & trivia & r: Expr => (l + r) \| trivia & '-' & trivia & …` |
 | run | follow unknown | 2 | 2 | 2 | 0 | 0 | Config.Rest: `[^ '\n' \| '\r']*` |
@@ -337,7 +339,7 @@ or which nothing calls, so that no caller asks it again.
 
 ## DotGram.Benchmarks.TapeSql
 
-- memo ParseSelect, ParseQuery, ParseSearchCondition, ParseValueExpression [whole]: remembered 4: QueryExpression, ValueExpression, SearchCondition, TableReference; not 0; kept 0
+- memo ParseSql, ParseSelect, ParseQuery, ParseSearchCondition, ParseValueExpression, ParseDataType [whole]: remembered 4: QueryExpression, ValueExpression, SearchCondition, TableReference; not 0; kept 0
 
 ## DotGram.Benchmarks.TapeSqlStandard
 
@@ -409,7 +411,7 @@ or which nothing calls, so that no caller asks it again.
 - again Rest: opens a way
 - open Rest: run; follow unknown; open; [^ '\n' | '\r']*
 - again Value: opens a way
-- open Value: choice; an alternative that may read nothing; open; (t: { Rest } & ~ & ?=Next => (t) | ?!{ Rest } & ~ & ?=Next & ~ & t: St…
+- open Value: choice; an alternative that may read nothing; open; (t: { Rest_Settled } & ~ & ?=Next => (t) | ?!{ Rest_Settled } & ~ & ?=…
 
 ## DotGram.Examples.Formats.Config.Located
 
@@ -420,7 +422,7 @@ or which nothing calls, so that no caller asks it again.
 - again Rest: opens a way
 - open Rest: run; follow unknown; open; [^ '\n' | '\r']*
 - again Value: opens a way
-- open Value: choice; an alternative that may read nothing; open; (t: { Rest } & ~ & ?=Next => (t) | ?!{ Rest } & ~ & ?=Next & ~ & t: St…
+- open Value: choice; an alternative that may read nothing; open; (t: { Rest_Settled } & ~ & ?=Next => (t) | ?!{ Rest_Settled } & ~ & ?=…
 
 ## DotGram.Examples.Formats.CssColor
 
@@ -487,10 +489,11 @@ or which nothing calls, so that no caller asks it again.
 
 ## DotGram.Examples.Formats.XmlParser
 
-- machine ParseXml [whole]: carrier: immediate; gate: replay; building: 7; replayed: 6; read again: 0; refused: 0; points: 21/21
+- machine ParseXml [whole]: carrier: immediate; gate: replay; building: 8; replayed: 7; read again: 0; refused: 0; points: 22/22
 - memo ParseXml [whole]: remembered 0; not 1: Element (characters); kept 0
 - replay Attribute: Follows in Element [choice], then '>'
 - replay Content: Follows in Element [choice], then "</"
+- replay Name: Follows in Element [choice], then '>'
 - replay Name: Follows in Element [choice], then '>'
 - replay Element: under Content
 - replay Text: under Content
@@ -519,12 +522,13 @@ or which nothing calls, so that no caller asks it again.
 
 ## DotGram.Examples.Languages.GramGrammar
 
-- machine ParseFile [whole]: carrier: immediate; gate: replay; building: 35; replayed: 28; read again: 0; refused: 0; points: 111/111
-- memo ParseFile [whole]: remembered 0; not 8: Type (characters), Namespace (characters), With (characters), QuantifiedCore (characters), Prefixed (characters), Primary (characters), RefOrCall (characters), AnyTest (characters); kept 0
+- machine ParseFile [whole]: carrier: immediate; gate: replay; building: 38; replayed: 31; read again: 0; refused: 0; points: 119/119
+- memo ParseFile [whole]: remembered 0; not 7: Type (characters), Namespace (characters), With (characters), Prefixed (characters), Primary (characters), RefOrCall (characters), AllTest (characters); kept 0
 - replay AnyTest: Follows in OneTest [choice], then ')'
 - replay Reference: Follows in PublicationTarget [choice], then ?=':'
 - replay AllTest: under AnyTest
 - replay Alternative: under Argument
+- replay AnyTest: under GuardBody
 - replay Argument: under RefOrCall
 - replay Body: under Primary
 - replay Captured: under Prefixed
@@ -541,9 +545,11 @@ or which nothing calls, so that no caller asks it again.
 - replay Primary: under Captured
 - replay Quantified: under Operand
 - replay QuantifiedCore: under Quantified
+- replay QuantifiedCore: under ?
 - replay Quantifier: under QuantifiedCore
 - replay Recovery: under QuantifiedCore
 - replay RefOrCall: under Primary
+- replay Reference: under RefOrCall
 - replay Sequence: under Alternative
 - replay TestLeft: under OneTest
 - replay TestRight: under OneTest
@@ -588,13 +594,17 @@ or which nothing calls, so that no caller asks it again.
 
 - memo ParseLambda, ParseHole, ParseBody [whole]: remembered 0; not 11: Type (context), Body (context), Block (context), Statement (context), IfValue (context), Assignment (context), Conditional (context), Coalesce (context), Binary (context), Unary (context), Bindings (context); kept 0
 
+## DotGram.QueryLanguage.QlGrammar
+
+- memo ParseQuery [whole]: remembered 2: Expr, Unary; not 0; kept 0
+
 ## DotGram.Sql.PostgreSql.PostgreSqlParser
 
-- memo ParseSql, ParseStatement, ParseExpression [whole]: remembered 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic; not 0; kept 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic
+- memo ParseSql, ParseStatement, ParseExpression, ParseSearchCondition, ParseDataType [whole]: remembered 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic; not 0; kept 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic
 
 ## DotGram.Sql.PostgreSql.PostgreSqlParser.Located
 
-- memo ParseSql, ParseStatement, ParseExpression [whole]: remembered 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic; not 0; kept 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic
+- memo ParseSql, ParseStatement, ParseExpression, ParseSearchCondition, ParseDataType [whole]: remembered 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic; not 0; kept 12: Stmt, SelectNoParens, SelectTerm, SimpleSelect, AExpr, NotExpr, Arithmetic, ArrayExpr, IsMore, TableRef, GroupItem, DefaultArithmetic
 
 ## DotGram.Sql.Productions.SqlStandardLocated
 
@@ -608,7 +618,7 @@ or which nothing calls, so that no caller asks it again.
 
 ## DotGram.Sql.Standard.Sql92Parser
 
-- memo ParseSelect, ParseQuery, ParseSearchCondition, ParseValueExpression [whole]: remembered 4: QueryExpression, ValueExpression, SearchCondition, TableReference; not 0; kept 2: QueryExpression, ValueExpression
+- memo ParseSql, ParseSelect, ParseQuery, ParseSearchCondition, ParseValueExpression, ParseDataType [whole]: remembered 4: QueryExpression, ValueExpression, SearchCondition, TableReference; not 0; kept 2: QueryExpression, ValueExpression
 
 ## DotGram.Sql.Standard.SqlStandardParser
 
@@ -617,7 +627,7 @@ or which nothing calls, so that no caller asks it again.
 
 ## DotGram.Sql.TransactSql.TransactSqlParser
 
-- memo ParseSyntaxSelect, ParseSyntaxCondition, ParseSyntaxExpression [whole]: remembered 10: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone; not 0; kept 10: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone
+- memo ParseSyntaxSelect, ParseSyntaxSearchCondition, ParseSyntaxSearchCondition100, ParseSyntaxSearchCondition110, ParseSyntaxSearchCondition120, ParseSyntaxSearchCondition130, ParseSyntaxSearchCondition140, ParseSyntaxSearchCondition150, ParseSyntaxSearchCondition160, ParseSyntaxSearchCondition170, ParseSyntaxExpression, ParseSyntaxExpression100, ParseSyntaxExpression110, ParseSyntaxExpression120, ParseSyntaxExpression130, ParseSyntaxExpression140, ParseSyntaxExpression150, ParseSyntaxExpression160, ParseSyntaxExpression170 [whole]: remembered 10: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone; not 0; kept 10: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone
 - memo ParseSyntaxStatement, ParseSyntaxStatement100, ParseSyntaxStatement110, ParseSyntaxStatement120, ParseSyntaxStatement130, ParseSyntaxStatement140, ParseSyntaxStatement150, ParseSyntaxStatement160, ParseSyntaxStatement170, ParseSyntaxSql, ParseSyntaxSql100, ParseSyntaxSql110, ParseSyntaxSql120, ParseSyntaxSql130, ParseSyntaxSql140, ParseSyntaxSql150, ParseSyntaxSql160, ParseSyntaxSql170 [whole]: remembered 20: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone, TSqlInsert, OutputClause, OptionSetting, TryCatchStatement, StatementList, ConditionalStatement, Branch, EventValue, EventPredicate, BackupName; not 0; kept 10: TSqlValueExpression, SearchCondition, TSqlBooleanFactor, TSqlSubquery, TSqlQueryExpression, TSqlTableReference, RowsetArgument, JoinedRight, DatePart, TimeZone
 
 ## DotGram.Tests.Calculators.DecimalCalculator
