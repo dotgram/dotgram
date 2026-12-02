@@ -46,6 +46,7 @@ construction.
 | [`tour.md`](tour.md) | What a grammar can do, by example: feeds written by people, one grammar published three times, versions of one language, typed parsing, streaming and recovery, guards, why an input was refused, grammar libraries, and the four parser packages. |
 | [`feeds.md`](feeds.md) | Feeds: trading files in pipes, CSV and fixed width with a header and a trailer, files kept by hand, and a feed of ten million records bulk-loaded into a database. |
 | [`guide/language/`](guide/language/README.md) | The `.Gram` language, a page a topic: every feature with a grammar that uses it, the cases worth knowing and the forms refused with their diagnostics. |
+| [`query-language.md`](query-language.md) | `DotGram.QueryLanguage`: the query language for untrusted text, the model a host declares, every bound and the JSON it returns. The package is not published yet. |
 | [`cli.md`](cli.md) | `dotnet dotgram`: the generator run outside the build, every command, option and exit code, and what the files it writes promise. |
 | [`visual-studio.md`](visual-studio.md) | The Visual Studio extension, and the `StringSyntax` annotations. |
 | [`vscode.md`](vscode.md) | The VS Code extension and the language server it runs: building, installing, settings, what it reads without a build. |

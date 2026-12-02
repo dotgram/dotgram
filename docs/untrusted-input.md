@@ -44,6 +44,8 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   context's `MaxMessageLength`, 16 MiB by default, and one field at most `MaxRetained`, also 16 MiB.
   `DotGram.ExpressionLanguage` is [not a sandbox](https://github.com/dotgram/dotgram/blob/main/src/DotGram.ExpressionLanguage/README.md#it-is-not-a-sandbox):
   a text it reads names types and members, and reading it can already run code.
+  `DotGram.QueryLanguage` is the closed alternative for queries: a text can name only the entities
+  and fields the host declared, each only where the host allowed it ([the query language](query-language.md)).
 
 ## What does not
 

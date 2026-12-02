@@ -477,14 +477,17 @@ RFC 9651 structured field values and the rest of the formats of the web —
 Microsoft's T-SQL, SQL-92 and ISO SQL:2023, three grammars that build one tree of
 records —
 [`DotGram.ExpressionLanguage`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.ExpressionLanguage)
-a third — a C#-style expression language that builds `System.Linq.Expressions` trees — and
+a third — a C#-style expression language that builds `System.Linq.Expressions` trees —
 [`DotGram.Finance`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.Finance) a
-fourth: FIX 4.2, 4.4 and 5.0 SP2 tag-value messages. Two of them
+fourth: FIX 4.2, 4.4 and 5.0 SP2 tag-value messages — and
+[`DotGram.QueryLanguage`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.QueryLanguage)
+a fifth, not yet published: a query language for untrusted text, translated into the `IQueryable`
+a host's LINQ provider runs. Two of them
 hold the largest grammars there are to read —
 [T-SQL](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) in over 1,000
 rules, and the
 [expression language](https://github.com/dotgram/dotgram/blob/main/src/DotGram.ExpressionLanguage/ExpressionParser.cs) in
-over 80. Each of the four ships its own `README.md` and `SKILL.md`, which say what its
+over 80. Each of the five ships its own `README.md` and `SKILL.md`, which say what its
 parsers publish and what is easy to get wrong.
 
 [MIT](https://github.com/dotgram/dotgram/blob/main/LICENSE). The code the generator writes into

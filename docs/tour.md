@@ -860,3 +860,17 @@ square(3);  // 8
 
 [`src/DotGram.ExpressionLanguage/README.md`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.ExpressionLanguage/README.md) has
 the rest.
+
+## DotGram.QueryLanguage
+
+[`DotGram.QueryLanguage`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.QueryLanguage) is a
+closed query language for untrusted text, and not yet published. The host declares the entities and fields a
+text may name, each only where it is allowed; a query becomes an `IQueryable` that the host's own LINQ
+provider runs:
+
+```text
+from orders where status in @statuses && total >= @min order by created desc take 20 select id, total
+```
+
+[`src/DotGram.QueryLanguage/README.md`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.QueryLanguage/README.md) and
+[the query language page](query-language.md) have the rest.

@@ -15,9 +15,10 @@ diagnostic is [`docs/diagnostics.md`][diagnostics], whole parsers to copy are un
 T-SQL, a grammar of over 1,000 rules; ISO SQL:2023 and SQL-92, two more, all three building
 one tree of records; an expression language; a FIX message format; and RFC 3986, RFC 5646, RFC 6570 and
 RFC 9651 among others — are [`DotGram.Sql`][sql], [`DotGram.ExpressionLanguage`][expressions],
-[`DotGram.Finance`][finance] and [`DotGram.Web`][web].
+[`DotGram.Finance`][finance] and [`DotGram.Web`][web] — and [`DotGram.QueryLanguage`][query], a query
+language for untrusted text translated into the host's `IQueryable` (not yet published).
 
-**Each of those four library packages ships its own `SKILL.md` beside its `README.md`** —
+**Each of those five library packages ships its own `SKILL.md` beside its `README.md`** —
 read the one beside the package you are using for what its parsers publish and where they
 are easy to get wrong; this file is only the notation they are written in.
 
@@ -28,6 +29,7 @@ are easy to get wrong; this file is only the notation they are written in.
 [expressions]: https://github.com/dotgram/dotgram/tree/main/src/DotGram.ExpressionLanguage
 [sql]:         https://github.com/dotgram/dotgram/tree/main/src/DotGram.Sql
 [finance]:     https://github.com/dotgram/dotgram/tree/main/src/DotGram.Finance
+[query]:       https://github.com/dotgram/dotgram/tree/main/src/DotGram.QueryLanguage
 
 ## The order to do it in
 

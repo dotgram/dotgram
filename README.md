@@ -29,7 +29,8 @@ Describe your format to the agent with two or three real samples and what you wa
 and build: the generator's diagnostics (`GRAMnnnn`, pointing into the grammar) tell the agent what to fix.
 
 Skills: [DotGram](src/DotGram/SKILL.md) · [DotGram.Cli](src/DotGram.Cli/SKILL.md) · [DotGram.Sql](src/DotGram.Sql/SKILL.md) ·
-[DotGram.Web](src/DotGram.Web/SKILL.md) · [DotGram.Finance](src/DotGram.Finance/SKILL.md) · [DotGram.ExpressionLanguage](src/DotGram.ExpressionLanguage/SKILL.md).
+[DotGram.Web](src/DotGram.Web/SKILL.md) · [DotGram.Finance](src/DotGram.Finance/SKILL.md) · [DotGram.ExpressionLanguage](src/DotGram.ExpressionLanguage/SKILL.md) ·
+[DotGram.QueryLanguage](src/DotGram.QueryLanguage/skills/dotgram-query-language/SKILL.md).
 How to hand one to an agent and what to check afterwards: [Writing grammars with a coding agent](https://dotgram.github.io/dotgram/agents.html);
 the notation for people: the [language guide](https://dotgram.github.io/dotgram/guide/language/README.html).
 
@@ -224,6 +225,7 @@ Every feature in one list: [the tour](docs/tour.md#what-a-grammar-can-do); what 
 | [`DotGram.Web`](src/DotGram.Web/README.md) | JSON, JSON Pointer and Patch, URIs and URI templates, media types, cookies, structured fields, e-mail addresses, timestamps, language tags — each after its RFC | [![NuGet](https://img.shields.io/nuget/v/DotGram.Web?label=)](https://www.nuget.org/packages/DotGram.Web) |
 | [`DotGram.Finance`](src/DotGram.Finance/README.md) | FIX 4.2, 4.4 and 5.0 SP2 tag-value messages, from logs, archives, files and buses | [![NuGet](https://img.shields.io/nuget/v/DotGram.Finance?label=)](https://www.nuget.org/packages/DotGram.Finance) |
 | [`DotGram.ExpressionLanguage`](src/DotGram.ExpressionLanguage/README.md) | a C#-style expression language, straight into `System.Linq.Expressions` | [![NuGet](https://img.shields.io/nuget/v/DotGram.ExpressionLanguage?label=)](https://www.nuget.org/packages/DotGram.ExpressionLanguage) |
+| [`DotGram.QueryLanguage`](src/DotGram.QueryLanguage/README.md) | a query language for untrusted text: the entities and fields your host exposes, translated into an `IQueryable` your LINQ provider runs | not on NuGet yet; ships with the next release |
 
 ## Compatibility
 
