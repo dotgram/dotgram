@@ -151,6 +151,10 @@ public sealed class AbsentValueTests
 		Assert.Equal("Item", Through.Substring(Assert.Single(through).Position, through[0].Length));
 		Assert.Equal(Through.IndexOf("Wrap = Item", StringComparison.Ordinal) + "Wrap = ".Length, through[0].Position);
 
+		const string Strings = "S : @string? = ['a'..'z']+ | none\nSs : @string[] = S & (',' & S)*\nparse Ss";
+
+		Assert.Equal(2, Compile(Strings).Diagnostics.Count(static one => one.Id == GrammarNormalizer.AbsentElement));
+
 		var keeping = Compile(Pieces + "Items : @string?[] = Item & (';' & Item)*\nparse Items");
 
 		Assert.DoesNotContain(keeping.Diagnostics, static one => one.Id == GrammarNormalizer.AbsentElement);
