@@ -474,7 +474,8 @@ public sealed class AbsentValueTests
 	public void A_value_that_may_be_absent_builds_in_a_nullable_project(int index, string carrier)
 	{
 		var (grammar, rule, reads) = HostCases[index];
-		var assembly               = HostBuild(grammar + "\nparse " + rule, carrier);
+
+		var assembly = HostBuild(grammar + "\nparse " + rule, carrier);
 
 		foreach (var (input, expected) in reads)
 			Assert.Equal(expected, Shown(Value(assembly, "Probe", rule, input)));
