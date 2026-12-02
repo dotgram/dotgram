@@ -3576,19 +3576,28 @@ sealed partial class Machine
 					"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			// A rule the engine scans first (ScansFirst) gives back what a call of it that matched recorded no
-			// further than where it ended: what it would have taken next is said by what reads after it. Kept
-			// aside whole, the ties where the furthest refusal stood included (Refuse_DotGram_Keep), so that the
-			// call moving the furthest refusal on and then giving it back loses nothing that stood there.
-			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner));
+			// further than where it ended: what it would have taken next is said by what reads after it. What is
+			// kept is three numbers (Refuse_DotGram_Gave): where the furthest refusal stood, where the input had run
+			// out, and how many sets tied there (-1 for none named) — not the sets, so that a call that moved the
+			// furthest refusal on and then gives it back leaves nothing named where it stood before.
+			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
+				? $"k{result}"
+				: null;
 
-			if (kept)
-				code.Line($"{Refusing}_Keep(ref failure);");
+			if (kept is not null)
+				code.Line(
+					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
+					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
 
-			if (kept)
-				code.Line($"{Refusing}_Kept(ref failure, {result});");
+			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
+			// nothing.
+			if (kept is not null)
+				code.Line(
+					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
+					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
 
 			if (lexeme is not null)
 			{

@@ -513,9 +513,9 @@ namespace DotGram.Snapshots
 				p = q0;
 				a1 = p;
 				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
-				Refuse_DotGram_Keep(ref failure);
+				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Comment(p);
-				Refuse_DotGram_Kept(ref failure, q1);
+				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
 				if (q1 < 0) return -1;
 				p = q1;
@@ -1527,12 +1527,6 @@ namespace DotGram.Snapshots
 			internal global::System.Collections.Generic.Dictionary<string[], int>? Held;
 
 			internal int Worded;
-
-			internal TieList_DotGram? Root;
-
-			internal Aside_DotGram[]? Asides;
-
-			internal int Asided;
 		}
 
 		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -1694,10 +1688,6 @@ namespace DotGram.Snapshots
 				return null;
 
 			var tied = ties.Count == 0 ? null : ties.ToArray();
-
-			// A reading left by a throw keeps nothing aside for the next one.
-			if (ties is TieList_DotGram held && held.Asided > 0)
-				held.Asided = 0;
 
 			ties.Clear();
 			_spareTies = ties;
@@ -2480,105 +2470,25 @@ namespace DotGram.Snapshots
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
-		struct Aside_DotGram
+		static void Refuse_DotGram_Gave(ref Failure failure, int at, int outOfInput, int tied)
 		{
-			public int Position;
+			var more = failure.ExpectedMore;
 
-			public int OutOfInput;
+			failure.OutOfInput = outOfInput;
 
-			public string[]? Expected;
-
-			public TieList_DotGram? More;
-
-			public TieList_DotGram? Spare;
-		}
-
-		static void Refuse_DotGram_Keep(ref Failure failure)
-		{
-			var held = failure.ExpectedMore as TieList_DotGram;
-
-			if (held == null)
-				failure.ExpectedMore = held = (TieList_DotGram)Ties_DotGram();
-
-			var root   = held.Root ?? held;
-			var asides = root.Asides ??= new Aside_DotGram[4];
-
-			if (root.Asided == asides.Length)
+			if (failure.Position != at || tied < 0)
 			{
-				global::System.Array.Resize(ref root.Asides, asides.Length * 2);
-				asides = root.Asides;
-			}
+				failure.Position = at;
+				failure.Expected = null;
 
-			ref var kept = ref asides[root.Asided++];
-
-			kept.Position   = failure.Position;
-			kept.OutOfInput = failure.OutOfInput;
-			kept.Expected   = failure.Expected;
-
-			if (held.Count == 0)
-				return;
-
-			var spare = kept.Spare ??= new TieList_DotGram();
-
-			spare.Root           = root;
-			kept.More            = held;
-			failure.ExpectedMore = spare;
-		}
-
-		static void Refuse_DotGram_Kept(ref Failure failure, int end)
-		{
-			var made     = (TieList_DotGram)failure.ExpectedMore!;
-			var root     = made.Root ?? made;
-			ref var kept = ref root.Asides![--root.Asided];
-			var more     = kept.More;
-			var expected = kept.Expected;
-
-			kept.More     = null;
-			kept.Expected = null;
-
-			if (end >= 0 && failure.Position <= end)
-			{
-				failure.Position   = kept.Position;
-				failure.OutOfInput = kept.OutOfInput;
-				failure.Expected   = expected;
-
-				if (more != null)
-					failure.ExpectedMore = more;
-
-				Emptied_DotGram(made);
+				if (more != null && more.Count > 0)
+					Untied_DotGram(more, 0);
 
 				return;
 			}
 
-			if (more == null)
-				return;
-
-			failure.ExpectedMore = more;
-
-			// Moved on: what stood before is behind the furthest refusal now, as a refusal further on clears it, and
-			// what the call recorded is the list.
-			if (failure.Position != kept.Position)
-			{
-				Emptied_DotGram(more);
-
-				foreach (var one in made)
-					Added_DotGram(more, one);
-			}
-			else
-			{
-				// The same place: what stood there first, then what the call tied there.
-				foreach (var one in made)
-					if (!ReferenceEquals(one, failure.Expected) && !ReferenceEquals(more[more.Count - 1], one))
-						Tie_DotGram(ref failure, one);
-			}
-
-			Emptied_DotGram(made);
-		}
-
-		static void Emptied_DotGram(TieList_DotGram list)
-		{
-			list.Clear();
-			list.Counted = false;
+			if (more != null && more.Count > tied)
+				Untied_DotGram(more, tied);
 		}
 
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

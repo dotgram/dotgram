@@ -1487,10 +1487,14 @@ static partial class CSharpEmitter
 			var aside = file.ToString().Contains("_Keep(ref failure)", StringComparison.Ordinal)
 				|| separated.Exists(static part => part.Contains("_Keep(ref failure)", StringComparison.Ordinal));
 
+			// What gives back what such a call recorded, kept as three numbers (Refuse_DotGram_Gave).
+			var gave = file.ToString().Contains("_Gave(ref failure", StringComparison.Ordinal)
+				|| separated.Exists(static part => part.Contains("_Gave(ref failure", StringComparison.Ordinal));
+
 			// And its form for a parser that reads tokens.
 			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "aside", aside)
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "aside", aside), "gave", gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")

@@ -4505,6 +4505,38 @@ static partial class CSharpEmitter
 			list.Counted = false;
 		}
 		// </aside>
+		// <gave>
+
+		/// <summary>
+		/// After a call of a rule the engine scans first that matched and recorded nothing past where it ended: what it
+		/// recorded is given back (docs/syntax.md §7.5: a lexeme that matched does not say what it would have taken next).
+		/// </summary>
+		/// <remarks>
+		/// Kept before the call were three numbers, not the sets: where the furthest refusal moved on inside the call, it
+		/// goes back to where it stood with nothing named there, and what was named there before is lost — said again
+		/// only where something reads there again. Where it stood still, the sets the call tied there are taken back.
+		/// </remarks>
+		static void Refuse_DotGram_Gave(ref Failure failure, int at, int outOfInput, int tied)
+		{
+			var more = failure.ExpectedMore;
+
+			failure.OutOfInput = outOfInput;
+
+			if (failure.Position != at || tied < 0)
+			{
+				failure.Position = at;
+				failure.Expected = null;
+
+				if (more != null && more.Count > 0)
+					Untied_DotGram(more, 0);
+
+				return;
+			}
+
+			if (more != null && more.Count > tied)
+				Untied_DotGram(more, tied);
+		}
+		// </gave>
 
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
