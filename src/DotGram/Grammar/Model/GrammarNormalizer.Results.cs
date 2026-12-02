@@ -1332,8 +1332,8 @@ sealed partial class GrammarNormalizer
 			return;
 
 		var message =
-			$"'{called.Name}' is '{_types[called]}' and joins '{rule.Name}', an array of '{element}': where it is null it " +
-			"contributes nothing, so the array is shorter by it (§4.1 case 2). Declare the array's element with '?' to keep it.";
+			$"'{called.Name}' is '{_types[called]}' and joins an array of '{element}' here: where it is null it contributes " +
+			"nothing, and the array is shorter by it (§4.1 case 2). Declare the array's element with '?' to keep it.";
 
 		var written = Subexpressions(declaration.Body)
 			.Where(one => one is Expr.Reference(false, var name, _) && (name == called.Name || name.EndsWith("." + called.Name, StringComparison.Ordinal)))

@@ -50,6 +50,9 @@ public sealed class AbsentValueTests
 		(Pieces + "Items : @string?[] = Item & (';' & Item)*\n", "Items", [("ab;-;12", "[Kab,null,N12]"), ("-", "[null]")]),
 		(Pieces + "Items : @string[] = (Item & ';')*\n", "Items", [("ab;-;12;", "[Kab,N12]"), ("-;", "[]")]),
 		(Pieces + "Items : @string[] = (Key & ',' | Item & ';')*\n", "Items", [("ab,-;cd,12;", "[Kab,Kcd,N12]")]),
+
+		// Through a rule that declares no type, read in place.
+		(Pieces + "Wrap = Item & ';'\nItems : @string[] = Wrap*\n", "Items", [("ab;-;12;", "[Kab,N12]")]),
 		(Numbers + "Nums : @int[] = Num & (',' & Num)*\n", "Nums", [("1,-,2", "[1,2]"), ("-", "[]")]),
 		(Numbers + "Nums : @int?[] = Num & (',' & Num)*\n", "Nums", [("1,-,2", "[1,null,2]")]),
 
@@ -125,6 +128,13 @@ public sealed class AbsentValueTests
 		Assert.Equal(2, marks.Count);
 		Assert.All(marks, static one => Assert.Equal(GramSeverity.Info, one.Severity));
 		Assert.Equal(["Item", "Item"], marks.Select(static one => Skipping.Substring(one.Position, one.Length)));
+
+		const string Through = Pieces + "Wrap = Item & ';'\nItems : @string[] = Wrap*\nparse Items";
+
+		var through = Compile(Through).Diagnostics.Where(static one => one.Id == GrammarNormalizer.AbsentElement).ToList();
+
+		Assert.Equal("Item", Through.Substring(Assert.Single(through).Position, through[0].Length));
+		Assert.Equal(Through.IndexOf("Wrap = Item", StringComparison.Ordinal) + "Wrap = ".Length, through[0].Position);
 
 		var keeping = Compile(Pieces + "Items : @string?[] = Item & (';' & Item)*\nparse Items");
 
