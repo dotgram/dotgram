@@ -5882,6 +5882,17 @@ file.Line("return spare;");
 		return graph.Language.CanBeNull(type, graph.ReferenceTypes);
 	}
 
+	/// <summary>
+	/// The type of the value table a value of this type is kept in (<see cref="Machine.StoredType"/>): a class, in that of
+	/// the same class that may be absent where a sequence gathers the two (<see cref="RecognitionGraph.AbsentKeptWithClass"/>).
+	/// </summary>
+	internal static string StoredType(RecognitionGraph graph, string type)
+	{
+		var absent = graph.Language.OptionalOf(type);
+
+		return absent != type && graph.AbsentKeptWithClass.Contains(absent) ? absent : type;
+	}
+
 	/// <summary>The same, for a factory whose graph is in hand.</summary>
 	/// <summary>
 	/// Whether a construction is handed the range it was read from — because its C# asked

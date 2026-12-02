@@ -468,6 +468,9 @@ sealed partial class GrammarNormalizer
 			// The declared types written to be absent, `@T?`.
 			AbsentTypes = normalizer._absent,
 
+			// Those a sequence gathers beside the class itself.
+			AbsentKeptWithClass = normalizer._absentKeptWithClass,
+
 			Settled    = normalizer._settledFrom
 				.Where(pair => normalizer._rules.Contains(pair.Key))
 				.ToDictionary(pair => pair.Key, pair => pair.Value),

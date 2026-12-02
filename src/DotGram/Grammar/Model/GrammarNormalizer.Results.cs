@@ -1360,6 +1360,18 @@ sealed partial class GrammarNormalizer
 		return _absent.Contains(type) ? _language.OptionalElementOf(type) : null;
 	}
 
+	/// <summary>
+	/// The type a value is kept as: a class that may be absent is the class, whose values a store keeps beside the ones that
+	/// cannot be null. A struct that may be absent is another type, <c>Nullable&lt;T&gt;</c>, and stays one.
+	/// </summary>
+	string Stored(string type)
+	{
+		return AbsentOf(type) is { } present && _language.IsReferenceType(present) ? present : type;
+	}
+
+	/// <summary>The classes that may be absent a sequence gathers beside the class itself (<see cref="RecognitionGraph.AbsentKeptWithClass"/>).</summary>
+	readonly HashSet<string> _absentKeptWithClass = new(StringComparer.Ordinal);
+
 	/// <summary>The types the declarations wrote to be absent, <c>@T?</c>, as spelled (<see cref="AbsentOf"/>).</summary>
 	readonly HashSet<string> _absent = new(StringComparer.Ordinal);
 
@@ -1561,7 +1573,11 @@ sealed partial class GrammarNormalizer
 			if (found.Count < 2)
 				continue;
 
-			var types = found.Select(member => _types[member.Rule!]).Distinct(StringComparer.Ordinal).Count();
+			var types = found.Select(member => Stored(_types[member.Rule!])).Distinct(StringComparer.Ordinal).Count();
+
+			// A class gathered beside the same class that may be absent: one type, whose values are kept in one table.
+			if (types == 1 && found.Select(member => _types[member.Rule!]).Distinct(StringComparer.Ordinal).Count() > 1)
+				_absentKeptWithClass.UnionWith(found.Select(member => _types[member.Rule!]).Where(type => AbsentOf(type) is not null));
 
 			// Where one of them may be absent and the array's elements may not, the member holds values that may be, and the
 			// array takes those that are not null.
@@ -1570,8 +1586,13 @@ sealed partial class GrammarNormalizer
 			if (absent)
 				_absent.Add(_language.OptionalOf(element));
 
+			// Of one type, the member holds what its first operand that may be absent holds, so that the array leaves its
+			// nulls out; a class and the same class that may be absent are one type to keep (Stored).
+			var holds = found.Find(member => AbsentOf(_types[member.Rule!]) is not null) ?? found[0];
+
 			var joined = found[0] with
 			{
+				Rule    = types == 1 ? holds.Rule : found[0].Rule,
 				Slots   = [.. found.SelectMany(static member => member.Slots).OrderBy(static slot => slot)],
 				Joins   = [.. found.Skip(1).Select(static member => member.Name)],
 				Element = types == 1 ? null : absent ? _language.OptionalOf(element) : element,

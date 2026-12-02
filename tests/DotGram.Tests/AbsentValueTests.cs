@@ -66,6 +66,12 @@ public sealed class AbsentValueTests
 		(Pieces + "Items : @string[] = (Item & ';')*\n", "Items", [("ab;-;12;", "[Kab,N12]"), ("-;", "[]")]),
 		(Pieces + "Items : @string[] = (Key & ',' | Item & ';')*\n", "Items", [("ab,-;cd,12;", "[Kab,Kcd,N12]")]),
 
+		// A string and a string that may be absent gathered into one array, and the string read alone beside it.
+		("W : @string = ['a'..'z']+\nS : @string? = W | none\nMix : @string[] = (W & '.' | S & ';')* & '$'\n", "Mix",
+			[("ab.;cd;$", "[ab,cd]"), ("$", "[]")]),
+		("W : @string = ['a'..'z']+\nS : @string? = W | none\nMix : @string[] = (W & '.' | S & ';')* & '$'\nparse Mix\n", "W",
+			[("ab", "ab")]),
+
 		// Through a rule that declares no type, read in place.
 		(Pieces + "Wrap = Item & ';'\nItems : @string[] = Wrap*\n", "Items", [("ab;-;12;", "[Kab,N12]")]),
 		(Numbers + "Nums : @int[] = Num & (',' & Num)*\n", "Nums", [("1,-,2", "[1,2]"), ("-", "[]")]),
@@ -415,6 +421,11 @@ public sealed class AbsentValueTests
 		("W : @string = ['a'..'z']+\nS : @string? = W | none\nKept : @string?[] = S & (';' & S)*\nOuter : @string[] = Kept & '.'",
 			"Outer", [("ab;;cd.", "[ab,cd]")]),
 
+		// A class and the same class that may be absent gathered into one array: the nulls left out, or kept.
+		(Rules + "Mix : @Model.Rule[] = (KeyR & '.' | Item & ';')* & '$'", "Mix", [("ab.-;cd;$", "[Kab,Kcd]"), ("$", "[]")]),
+		(Rules + "Mix : @Model.Rule?[] = (KeyR & '.' | Item & ';')* & '$'", "Mix", [("ab.-;cd;$", "[Kab,null,Kcd]")]),
+		(Rules + "Mix : @Model.Rule[] = (KeyR & '.' | Item & ';')* & '$'\nparse Mix", "KeyR", [("ab", "Kab")]),
+
 		// A parameterized rule handed one that may be absent: its array is of values that may be absent.
 		(Rules + "List(item, sep) : item[] = item & (sep & item)*\nItems : @Model.Rule[] = List(Item, ';') & '.'", "Items",
 			[("ab;-;cd.", "[Kab,Kcd]")]),
@@ -500,6 +511,20 @@ public sealed class AbsentValueTests
 		Assert.DoesNotContain(said, static one => one.Id is "GRAM0001" || one.Id.StartsWith("CS", StringComparison.Ordinal));
 		Assert.Contains(said, one => one.Id == id && one.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error);
 		Assert.DoesNotContain(said, static one => one.GetMessage().Contains("'Model.Rule?' on every route", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// A class and the same class that may be absent are one type to gather: the values are kept in one order, and the
+	/// reading is not carried deferred for them (GRAM5007). A struct that may be absent is another type.
+	/// </summary>
+	[Theory]
+	[InlineData("Mix : @Model.Rule[] = (KeyR & '.' | Item & ';')* & '$'")]
+	[InlineData("Mix : @Model.Rule?[] = (KeyR & '.' | Item & ';')* & '$'")]
+	public void A_class_that_may_be_absent_is_gathered_with_the_class(string rule)
+	{
+		var said = HostDiagnostics(Rules + rule + "\nparse Mix");
+
+		Assert.DoesNotContain(said, static one => one.Id is "GRAM5007" or "GRAM0001" || one.Id.StartsWith("CS", StringComparison.Ordinal));
 	}
 
 	/// <summary>The generator's diagnostics and the compiler's for a host with the grammar, nullable annotations on.</summary>

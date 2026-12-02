@@ -3118,14 +3118,14 @@ sealed partial class Machine
 
 						code.Line($"var {before} = faults;");
 						Emit(code, held, following, loaded);
-						code.Line($"r{slot} = {machine.Carrier.Last(RuleOfSlot(slot))};");
+						code.Line($"r{slot} = {machine.LastRead(RuleOfSlot(slot))};");
 						code.Line($"r{slot}f = faults > {before} ? {before} : -1;");
 
 						break;
 					}
 
 					Emit(code, held, following, loaded);
-					code.Line($"r{slot} = {machine.Carrier.Last(RuleOfSlot(slot))};");
+					code.Line($"r{slot} = {machine.LastRead(RuleOfSlot(slot))};");
 					break;
 
 				// What a repetition gathers is pushed as it goes and collected when the
@@ -5840,7 +5840,7 @@ sealed partial class Machine
 				code.Line($"p = {Broken(read, slot, out var handed)}(p, failure.RecoveryOrdinal{handed});");
 
 				// The step's element is what it recovered: the item, as a read one would have been.
-				code.Line($"r{slot} = {machine.Carrier.Last(RuleOfSlot(slot))};");
+				code.Line($"r{slot} = {machine.LastRead(RuleOfSlot(slot))};");
 			});
 		}
 
