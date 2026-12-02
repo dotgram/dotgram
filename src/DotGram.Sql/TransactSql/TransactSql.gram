@@ -1813,10 +1813,10 @@ ForName = '(' & Quoted & ')'
 //
 // A value and a data type are read alone as well. A value is one literal as SQL Server writes it, and no
 // expression: a number with a sign in front or none, money among them; a string, `'…'` or `N'…'`; a binary
-// string, `0x…`; and `NULL`. `1+1`, `-x`, `@v`, `(0)` and a call are expressions, and so are the standard's
-// literals T-SQL does not write — a bit string, `DATE '…'`, `TIME '…'`, `TIMESTAMP '…'`, `INTERVAL '…'` —
-// which the value tower reads only to refuse later; here they are not read. The sign is the literal's, as
-// the standard's signed numeric literal has it: `-1.5` is the number `-1.5`, not a minus applied to one.
+// string, `0x…`; and `NULL`. `1+1`, `-x`, `@v`, `(0)` and a call are expressions, and are refused; so are
+// the standard's literals SQL Server does not write — a bit string, `DATE '…'`, `TIME '…'`, `TIMESTAMP '…'`,
+// `INTERVAL '…'`. The sign is the literal's, as the standard's signed numeric literal has it: `-1.5` is the
+// number `-1.5`, not a minus applied to one.
 //
 // A data type is the type read wherever a type stands, which is not a column's `DECIMAL(MAX)`; it is built
 // as a cast's target is, and a type the common tree has no place for yet is refused here rather than handed
