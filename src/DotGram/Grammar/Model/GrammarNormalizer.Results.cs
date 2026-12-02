@@ -50,6 +50,9 @@ sealed partial class GrammarNormalizer
 			{
 				_types[rule] = TypeName(type);
 
+				if (type.IsOptional)
+					_absent.Add(_language.OptionalOf(type.Name));
+
 				continue;
 			}
 
@@ -186,8 +189,8 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	bool Holds(string to, string from)
 	{
-		var toValue   = _language.OptionalElementOf(to);
-		var fromValue = _language.OptionalElementOf(from);
+		var toValue   = AbsentOf(to);
+		var fromValue = AbsentOf(from);
 
 		if (fromValue is not null && toValue is null)
 			return false;
@@ -1284,8 +1287,8 @@ sealed partial class GrammarNormalizer
 		if (!_types.TryGetValue(called, out var type) && !_extents.TryGetValue(called, out type))
 			return false;
 
-		type    = _language.OptionalElementOf(type)    ?? type;
-		element = _language.OptionalElementOf(element) ?? element;
+		type    = AbsentOf(type)    ?? type;
+		element = AbsentOf(element) ?? element;
 
 		return _language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal);
 	}
@@ -1296,9 +1299,21 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	bool SkipsAbsent(RuleSymbol called, string element)
 	{
-		return _types.TryGetValue(called, out var type) && _language.OptionalElementOf(type) is not null &&
-			_language.OptionalElementOf(element) is null;
+		return _types.TryGetValue(called, out var type) && AbsentOf(type) is not null && AbsentOf(element) is null;
 	}
+
+	/// <summary>
+	/// The type a declaration wrote to be absent holds where it is not, <c>T</c> of <c>@T?</c>; null for any other type,
+	/// one the grammar did not write so among them (an external recognizer's value, as the host spelled it), which is asked
+	/// about as it stands.
+	/// </summary>
+	string? AbsentOf(string type)
+	{
+		return _absent.Contains(type) ? _language.OptionalElementOf(type) : null;
+	}
+
+	/// <summary>The types the declarations wrote to be absent, <c>@T?</c>, as spelled (<see cref="AbsentOf"/>).</summary>
+	readonly HashSet<string> _absent = new(StringComparer.Ordinal);
 
 	/// <summary>
 	/// Whether each place a call whose value may be absent joins an array whose elements may not be is marked (GRAM4067,

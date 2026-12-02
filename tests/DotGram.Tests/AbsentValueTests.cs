@@ -53,6 +53,10 @@ public sealed class AbsentValueTests
 		(Numbers + "Nums : @int[] = Num & (',' & Num)*\n", "Nums", [("1,-,2", "[1,2]"), ("-", "[]")]),
 		(Numbers + "Nums : @int?[] = Num & (',' & Num)*\n", "Nums", [("1,-,2", "[1,null,2]")]),
 
+		// `?` inside a generic argument is C#'s as well.
+		("L : @System.Collections.Generic.List<int?> = 'x' => @(new System.Collections.Generic.List<int?> { null, 1 })\n", "L",
+			[("x", "[null,1]")]),
+
 		// A capture of a rule that may be absent, itself optional: declared as the type it is, not `int??`.
 		(Numbers + "Item : @string = n: Num? & ';' => @(n?.ToString() ?? \"none\")\n", "Item", [("4;", "4"), ("-;", "none"), (";", "none")]),
 	];
@@ -250,9 +254,12 @@ public sealed class AbsentValueTests
 			Items : @Model.Rule[] = Item & (';' & Item)*
 			Pair  : @Model.Pair?  = left: Word & '=' & right: Word | '-'
 			Spot  : @Model.Mark?  = at: ['0'..'9']+ | '-'
+			Num   : @int?         = d: ['0'..'9']+ & ',' => @(int.Parse(d)) | '-' & ','
+			Nums  : @int?[]       = Num*
 			parse Items
 			parse Pair
 			parse Spot
+			parse Nums as Streamed yield : @int?
 			""";
 
 		var assembly = GeneratorDriverTests.Build(
@@ -264,6 +271,10 @@ public sealed class AbsentValueTests
 		Assert.Equal("null",      Shown(Value(assembly, "Probe", "Pair",  "-")));
 		Assert.Equal("@42",       Shown(Value(assembly, "Probe", "Spot",  "42")));
 		Assert.Equal("null",      Shown(Value(assembly, "Probe", "Spot",  "-")));
+
+		var streamed = (IEnumerable)assembly.GetType("Probe")!.GetMethod("Streamed", [typeof(string)])!.Invoke(null, ["1,-,2,"])!;
+
+		Assert.Equal("[1,null,2]", Shown(streamed));
 	}
 
 	static GramCompilerOptions Options()

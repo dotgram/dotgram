@@ -736,7 +736,21 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 		if (_fits.TryGetValue(from, out var fits) && _fits.ContainsKey(to))
 			return fits.Contains(to);
 
+		// A type a grammar writes to be absent, `@T?`, is asked about as the type itself (TypeRef.IsOptional): where the pair
+		// was not foreseen as written, it is answered as that pair, and a value that may be absent fits only where absence may
+		// stand too.
+		var fromValue = Present(from);
+		var toValue   = Present(to);
+
+		if ((fromValue ?? toValue) is not null)
+			return (fromValue is null || toValue is not null) && IsAssignable(fromValue ?? from, toValue ?? to);
+
 		return Look(Question.Fits(from, to)).Yes;
+
+		static string? Present(string type)
+		{
+			return type.EndsWith("?", StringComparison.Ordinal) ? type.Substring(0, type.Length - 1) : null;
+		}
 	}
 
 	public bool Rewinds(string qualifiedName)

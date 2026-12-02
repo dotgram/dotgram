@@ -491,7 +491,7 @@ sealed partial class GrammarNormalizer
 		// first, its one call of the type, unless the author named it or the step reads another. In a rule whose value may be
 		// absent, a seed that names nothing and may read no call of the type is that call where it reads one, and null where
 		// it does not.
-		var optional = _language.OptionalElementOf(type) is not null;
+		var optional = AbsentOf(type) is not null;
 		var seeds    = alternatives.Where(alternative => Tail(alternative, rule) is null).ToList();
 		var handed   = seeds.All(seed => Operands(seed, type) == (1, 1) || optional && MayBeAbsent(seed));
 		var absent   = new List<bool>();
@@ -551,7 +551,7 @@ sealed partial class GrammarNormalizer
 		if (ways.Select((way, at) => way || absent[at]).All(static one => one))
 			return new RuleValue(ValueSource.Operand, type, Ways: ways, Absent: absence);
 
-		var fill = names.Count > 0 ? Fill(_language.OptionalElementOf(type) ?? type, [.. names]) : null;
+		var fill = names.Count > 0 ? Fill(AbsentOf(type) ?? type, [.. names]) : null;
 
 		if (fill is not null && unsaid.Count == 0)
 			return new RuleValue(ValueSource.Constructed, type, Fill: fill, Ways: ways, Absent: absence);
@@ -794,7 +794,7 @@ sealed partial class GrammarNormalizer
 
 				// Beside the author's '=>', an alternative that yields no value in a rule whose value may be absent yields null,
 				// as it does where no alternative writes one (§4.1 case 3).
-				case ValueSource.Explicit when _language.OptionalElementOf(value.Type) is not null:
+				case ValueSource.Explicit when AbsentOf(value.Type) is not null:
 					_bodies[rule] = Rebuilt(body, [.. ValueAlternatives(body).Select(alternative =>
 						alternative is not Node.Construct && Tail(alternative, rule) is null && NamesIn(alternative).Count == 0 &&
 						Operands(alternative, value.Type).Most == 0
@@ -844,7 +844,7 @@ sealed partial class GrammarNormalizer
 			if (!value.Ways![i])
 			{
 				var own    = new HashSet<string>(names.Where(name => Captures(alternative, name)), StringComparer.Ordinal);
-				var fill   = Fill(_language.OptionalElementOf(value.Type) ?? value.Type, value.Fill!, own, out var tied);
+				var fill   = Fill(AbsentOf(value.Type) ?? value.Type, value.Fill!, own, out var tied);
 				var filled = new HashSet<string>(guarded, StringComparer.Ordinal);
 
 				// Two constructors of one size that this alternative's names cover are as ambiguous here as they are for the
