@@ -23,7 +23,8 @@ enum GeneratorItem
 	/// A run of one class split between a name that ends in it and a second name after it, where what follows the second cannot begin with
 	/// a character of the class: every character the second name gives back is refused at once, and each length of the first is tried with
 	/// each length of the second. The name at such a call settles (it gives nothing back there), and a run read again from inside a run of
-	/// the same class takes the end it already found.
+	/// the same class takes the end it already found. So does a name before a word literal whose first character is of the class: the
+	/// literal refuses after a word character, and a character given back always leaves one before it.
 	/// </summary>
 	LexemeSplit,
 
@@ -157,6 +158,7 @@ static class SlowShapes
 			new("rules, then a character that is none", n => Repeated("A = 'a'\n", n) + "!", false, 2.0),
 			new("a long choice, then a character that is none", n => "A = " + Repeated("'a' | ", n) + "!", false, 2.0),
 			new("a long sequence, then a character that is none", n => "A = " + Repeated("'a' & ", n) + "!", false, 2.0, First: 1024),
+			new("a long reference, then a character that is none", n => "A = " + Run('a', n) + " !", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
 		]),
 	];
 }
