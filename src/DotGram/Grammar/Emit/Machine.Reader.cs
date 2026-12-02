@@ -3563,26 +3563,49 @@ sealed partial class Machine
 			// by what its body wanted.
 			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
 				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
-					? Expected(call, 0, () => new LexemeSite { Items = Said([Machine.Named(called)]) })
+					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
 					: null;
 			var lexemeStood = lexeme is null ? null : $"n{result}";
 
 			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
-			// all that is named here after it is the call's.
+			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
+			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
 			if (lexemeStood is not null)
 				code.Line(
-					$"var {lexemeStood} = failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) " +
-					"? -1 : failure.ExpectedMore?.Count ?? 0;");
+					$"var {lexemeStood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
+					"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;");
+
+			// A rule the engine scans first (ScansFirst) gives back what a call of it that matched recorded no
+			// further than where it ended: what it would have taken next is said by what reads after it. What is
+			// kept is three numbers (Refuse_DotGram_Gave): where the furthest refusal stood, where the input had run
+			// out, and how many sets tied there (-1 for none named) — not the sets, so that a call that moved the
+			// furthest refusal on and then gives it back leaves nothing named where it stood before.
+			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
+				? $"k{result}"
+				: null;
+
+			if (kept is not null)
+				code.Line(
+					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
+					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+
+			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
+			// nothing.
+			if (kept is not null)
+				code.Line(
+					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
+					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
 
 			if (lexeme is not null)
 			{
 				machine._expectedUsed.Add(lexeme);
 				code.Line(
 					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
-					$"{Refusing}_Named(ref failure, p, {lexeme}, {lexemeStood});");
+					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme}, {lexemeStood}, " +
+					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
 			}
 
 			if (around is { } after)
@@ -5390,7 +5413,7 @@ sealed partial class Machine
 
 		bool BehindTheDoor(Node body, Node.Repeat? repeat)
 		{
-			return machine.Quiets && machine.ScannerOf(owner) is null && !machine.SeamReached.Contains(owner) &&
+			return machine.Quiets && !machine.EngineScans(owner) && !machine.SeamReached.Contains(owner) &&
 				machine.RunTest(body) is null && (repeat is null || !machine.IsFoldLoop(repeat));
 		}
 
@@ -6288,7 +6311,7 @@ sealed partial class Machine
 				// Nor a turn that would run code of the host before its first item
 				// (RunsCodeBeforeItsFirstItem): what the reading that records does must not
 				// change what the quiet one answered.
-				var tries = machine.ScannerOf(owner) is null && !machine.SeamReached.Contains(owner) &&
+				var tries = !machine.EngineScans(owner) && !machine.SeamReached.Contains(owner) &&
 					!machine.RunsCodeBeforeItsFirstItem(body);
 
 				// The turn is not tried where the token in hand cannot begin it — the same
@@ -7317,7 +7340,7 @@ sealed partial class Machine
 			// look on the arena says nothing: what is said is left to what else is read that far.
 			var named = _graph.Bodies.TryGetValue(owner, out var body) &&
 				body is Node.Lookahead(_, var looked) && ReferenceEquals(looked, inside) &&
-				machine.ScannerOf(owner) is not null;
+				machine.EngineScans(owner);
 
 			// The end of the input written in place is said as the rule would be. Over kinds
 			// every `eof` is: the built-in is rewritten through to its body there, and a parse
@@ -7329,7 +7352,7 @@ sealed partial class Machine
 			var input   = Machine.IsAny(inside, machine._graph.Segmented);
 			var segment = machine.IsSegmentAny(inside);
 			var ends    = !positive && (input || segment) &&
-				machine.ScannerOf(owner) is null && !machine.SeamReached.Contains(owner);
+				!machine.EngineScans(owner) && !machine.SeamReached.Contains(owner);
 
 			if (ends)
 			{

@@ -127,8 +127,8 @@ foreach (var line in PriceList.Read(prices))
 ```text
 Espresso: 2.40
 Cappuccino: 3.10
-line 3: Expected Amount at 3:17. (Flat white     3,20)
-line 4: Expected Amount at 4:19. (Croissant      2.1O)
+line 3: Expected '.' at 3:17. (Flat white     3,20)
+line 4: Expected ['0'..'9'] at 4:19. (Croissant      2.1O)
 Muffin: 2.80
 ```
 
@@ -274,10 +274,10 @@ EOD-TRADES 2026-10-02 from NORTHBRIDGE SECURITIES
 T-0101 Buy 1200 US0378331005 at 227.52 USD
 T-0102 Sell 350 DE0007164600 at 212.40 EUR
 line 4, Quantity: Expected '|' at 4:50.
-line 5, Price: Expected Price at 5:54.
-line 6, TradeDate: Expected Date at 6:16.
+line 5, Price: Expected Digit at 5:54.
+line 6, TradeDate: Expected Digit at 6:16.
 T-0106 Buy 600 US88160R1014 at 243.85 USD
-line 8, Side: Expected BuySell at 8:45.
+line 8, Side: Expected "BUY" or "SELL" at 8:45.
 T-0108 Sell 250 US0231351067 at 186.20 USD
 read 4, rejected 4; trailer: expected 8 — OK
 ```

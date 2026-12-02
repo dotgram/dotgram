@@ -471,6 +471,12 @@ sealed partial class Machine
 	bool _usesDead;
 	readonly List<(int Depth, int State)> _turns = [];
 
+	/// <summary>
+	/// The turns of <see cref="_turns"/> that a lexeme's door keeps (<see cref="CompileNaming"/>), and no loop, each with the
+	/// door that reads it.
+	/// </summary>
+	readonly Dictionary<(int Depth, int State), int> _namingTurns = [];
+
 	/// <summary>The negative looks kept in locals that put the mark of input that ran out back: the local's depth and the entry that writes it.</summary>
 	readonly List<(int Depth, int State)> _ranOuts = [];
 
@@ -836,10 +842,12 @@ sealed partial class Machine
 			_traceRule = Spoken(rule).Name;
 			_frame     = FrameOf(rule);
 
-			// A rule that reads one lexeme says its name where a call of it read nothing (CompileNaming);
-			// not one a publication reads from the top, which nothing called.
-			var body = !_graph.Publications.Any(one => one.Rule.Equals(rule)) && NamesAtItsDoor(new Node.Call(rule, []), rule)
-				? CompileNaming(rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
+			// A rule that reads one lexeme says its name where a call of it read nothing: on the engine its
+			// call's entry says what it is said by, and Fail: says it (LexemeCalled); a lowered method
+			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
+			// the top, which nothing called.
+			var body = _lowering && !_graph.Publications.Any(one => one.Rule.Equals(rule)) && NamesAtItsDoor(new Node.Call(rule, []), rule)
+				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
 				: Compile(graph.Bodies[rule], Return, Follows(rule));
 
 			_frame = "call";
@@ -994,6 +1002,10 @@ sealed partial class Machine
 		// direct reader alone renders none.
 		if (Sentinel is not null && _arenaRendered)
 			kept.Add($"static readonly string[] {Sentinel} = new string[0];");
+
+		// The sets the engine's calls of lexemes are said by, where Fail: asks for them.
+		if (_arenaRendered && LexemeHelper() is { Length: > 0 } lexemes)
+			kept.Add(lexemes);
 
 		// The one thing a machine over kinds needs that a machine over characters does
 		// not: a way from two token positions to the text between them. Emitted here
@@ -1430,14 +1442,19 @@ sealed partial class Machine
 	/// at the place it began is said by its name, and what they wanted further on by themselves; a
 	/// refusal that names nothing, a look's in silence, stays silent. A
 	/// lexeme inside another, begun at the same place, is said by the outer one: its door is passed
-	/// last.
+	/// last. The engine's own states of such a rule have no door: a call of it says the same at
+	/// Fail: (<see cref="LexemeCalled"/>).
 	/// </remarks>
-	int CompileNaming(RuleSymbol rule, Func<int> compile)
+	int CompileNaming(Node call, RuleSymbol rule, Func<int> compile)
 	{
+		// Inside a look the refusal is said where the look began, whatever the body read: the lexeme is named there.
+		if (_doorLooking > 0 || _lookNaming > 0)
+			return CompileNamedInLook(call, rule, compile);
+
 		var mine    = _depth++;
 		var start   = "turn" + mine;
 		var outward = _fail;
-		var named   = DeclareExpected([Named(rule)]);
+		var named   = DeclareExpected(LexemeSaid(call, rule));
 		var door    = Reserve(out var atDoor);
 
 		_expectedUsed.Add(named);
@@ -1452,16 +1469,99 @@ sealed partial class Machine
 
 		_fail = outward;
 
-		var entered = Reserve(out var atEnter);
+		var enter = Reserve(out var atEnter);
 
 		atEnter.Line($"{start} = p;");
 		atEnter.Line($"goto {Label(atEnter, read)};");
 
-		_turns.Add((mine, entered));
+		_turns.Add((mine, enter));
+		_namingTurns[(mine, enter)] = door;
 
 		_depth = mine;
 
-		return entered;
+		return enter;
+	}
+
+	/// <summary>How many looks the states being compiled are inside, entered on the arena (<see cref="CompileNaming"/>).</summary>
+	int _lookNaming;
+
+	/// <summary>The call being compiled as the reading in place a scan falls back to (<see cref="ScansFirst"/>), or null.</summary>
+	Node? _readInPlace;
+
+	/// <summary>
+	/// A lexeme read inside a look: its door says its name for whatever refusal leaves it, as the look's refusal is
+	/// said where the look began and not where the body stopped, so that what it read further in says nothing there.
+	/// </summary>
+	int CompileNamedInLook(Node call, RuleSymbol rule, Func<int> compile)
+	{
+		var outward = _fail;
+		var named   = DeclareExpected(LexemeSaid(call, rule));
+		var door    = Reserve(out var atDoor);
+
+		_expectedUsed.Add(named);
+
+		atDoor.Line($"if (expected != null) expected = {named};");
+		atDoor.Line($"goto {Label(atDoor, outward)};");
+
+		_saying[door] = outward;
+		_fail         = door;
+
+		var read = compile();
+
+		_fail = outward;
+
+		return read;
+	}
+
+	/// <summary>The sets the engine's calls of lexemes are said by, numbered from 1 as their entries hold them (<see cref="LexemeCalled"/>).</summary>
+	readonly List<string> _lexemeCalls = [];
+
+	/// <summary>
+	/// What an engine's call of a rule writes into its entry for the refusal of a lexeme (docs/syntax.md §7.5): the
+	/// number of the set it is said by, from 1, where the rule reads one lexeme (<see cref="NamesAtItsDoor"/>) and is
+	/// not lowered; 0 for any other call. Fail: says the set where the call refused at the place it began.
+	/// </summary>
+	/// <remarks>
+	/// A door on the rule's own states would say it for every call alike, and a call under the rule's own name says
+	/// what the rule begins with; and the door is two states a rule, which in a grammar of many lexemes was enough to
+	/// push the engine's dispatch past what the JIT optimizes.
+	/// </remarks>
+	int LexemeCalled(Node call, RuleSymbol rule)
+	{
+		if (_lowering || !NamesAtItsDoor(call, rule) || _graph.Publications.Any(one => one.Rule.Equals(rule)))
+			return 0;
+
+		var said = DeclareExpected(LexemeSaid(call, rule));
+		var at   = _lexemeCalls.IndexOf(said);
+
+		if (at < 0)
+		{
+			at = _lexemeCalls.Count;
+			_lexemeCalls.Add(said);
+			_expectedUsed.Add(said);
+		}
+
+		return at + 1;
+	}
+
+	/// <summary>The helper Fail: asks for the set a lexeme's call is said by (<see cref="LexemeCalled"/>); empty where no call is.</summary>
+	string LexemeHelper()
+	{
+		if (_lexemeCalls.Count == 0)
+			return "";
+
+		var helper = new Writer(1);
+
+		using (helper.Block($"static string[] {Tag.Named("Lexeme")}(int which)"))
+		using (helper.Block("switch (which)"))
+		{
+			for (var at = 0; at < _lexemeCalls.Count; at++)
+				helper.Line($"case {at + 1}: return {_lexemeCalls[at]};");
+
+			helper.Line($"default: return {_lexemeCalls[0]};");
+		}
+
+		return helper.ToString();
 	}
 
 	/// <summary>Whether a call is read through <see cref="CompileNaming"/>: of a rule that reads one lexeme, outside the trivia, saying no words of its own.</summary>
@@ -2969,6 +3069,12 @@ sealed partial class Machine
 				if (Sentinel is not null)
 					file.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) goto Unwind;");
 
+				// Refused inside a lexeme's own states where its call began, it is said as its call says it
+				// (LexemeCalled), as a door says it where the body is read in place (CompileNaming); and
+				// anywhere in a call made inside a look, whose refusal is said where the look began.
+				if (_lexemeCalls.Count > 0)
+					file.Line($"if (expected != null && call >= 0 && entries[call].Value > 0 && (p == entries[call].Position || call > lookahead && lookahead >= 0)) expected = {Tag.Named("Lexeme")}(entries[call].Value);");
+
 				// A lookahead records nothing, and neither does a quiet reading — which still writes
 				// down how far it got where that is kept (KeepsDoors).
 				var recording = Quiets ? "lookahead < 0 && !failure.Quiet" : "lookahead < 0";
@@ -4014,8 +4120,8 @@ sealed partial class Machine
 						_flatRuleOf[site] = called;
 						_flatInstance     = site;
 
-						var siteBody = NamesAtItsDoor(new Node.Call(called, []), called)
-							? CompileNaming(called, () => Compile(Expanded(called), next, Handed(called, following)))
+						var siteBody = NamesAtItsDoor(body, called)
+							? CompileNaming(body, called, () => Compile(Expanded(called), next, Handed(called, following)))
 							: Compile(Expanded(called), next, Handed(called, following));
 
 						_flatInstance = parent;
@@ -4173,13 +4279,48 @@ sealed partial class Machine
 				return state;
 			}
 
+			case Node.Call(var rule, _) when !ReferenceEquals(_readInPlace, node) && !_seamRule && _doorLooking == 0 &&
+				ScansFirst(rule) && ScannerOf(rule) is { } first &&
+				(!_lowering || CanInline(rule) && Silent(Expanded(rule), Handed(rule, following))):
+			{
+				// Scanned first, read in place only where the scan refused or read past where it matched
+				// (ScansFirst): what a lexeme that matched would have taken next is not said, and what one
+				// that refused or read further wanted is.
+				var outer = _readInPlace;
+
+				_readInPlace = node;
+
+				var inPlace = Compile(node, next, following);
+
+				_readInPlace = outer;
+				_scanned.Add(rule);
+
+				var reports = ScannerReports(rule);
+				var state   = Reserve(out var atFirst);
+
+				atFirst.Line($"var scannedFirst = {Scanning(rule, $"{first}(text, p{ScannerArgumentsOf(rule)}{(reports ? ", out var scanReached" : "")})")};");
+				atFirst.Line($"if (scannedFirst >= 0{(reports ? " && scanReached <= scannedFirst" : "")}) {{ p = scannedFirst; goto {Label(atFirst, next)}; }}");
+				atFirst.Line($"goto {Label(atFirst, inPlace)};");
+
+				return state;
+			}
+
 			case Node.Call(var rule, _):
 			{
 				// A rule that recognizes and remembers nothing costs a call, the way it
 				// would in a hand-written parser. Nullable scanners cannot say no, and
 				// trivia — the scanner every spaced grammar calls at every seam — is one.
-				if (ScannerOf(rule) is { } scanner)
+				// Outside the trivia, only where a refusal of the scan says all there is to say
+				// (ScanSaysAll): a scan tells how far it read, not what it wanted there. The engine reads
+				// any other rule in place or calls it; a lowered method, which makes no calls, still
+				// scans one it could not read in place without the arena (Silent), as the plan that
+				// chose the method counted on.
+				if (ScannerOf(rule) is { } scanner &&
+					(_seamRule || SeamReached.Contains(rule) || ScanSaysAll(rule) ||
+					 _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following)))))
 				{
+					_scanned.Add(rule);
+
 					var scanned = Reserve(out var atScan);
 					var reports = ScannerReports(rule);
 					var reached = reports ? ", out var scanReached" : "";
@@ -4288,7 +4429,7 @@ sealed partial class Machine
 					_seam = FollowSets.SeamOf(rule, _graph);
 
 					var inlined = NamesAtItsDoor(node, rule)
-						? CompileNaming(rule, () => Compile(Expanded(rule), next, handed))
+						? CompileNaming(node, rule, () => Compile(Expanded(rule), next, handed))
 						: Compile(Expanded(rule), next, handed);
 
 					_seam = outerSeam;
@@ -4337,7 +4478,7 @@ sealed partial class Machine
 				writer.Line("var callIndex = entries.Count;");
 				writer.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Call, {Resuming(writer, next)}, p, call, atomic, repeat, " +
-					$"lookahead, {(saying < 0 ? "0" : (-1 - saying).ToString(System.Globalization.CultureInfo.InvariantCulture))}, {(seams ? "-2" : EngineRuleIndex(rule))}" +
+					$"lookahead, {(saying >= 0 ? (-1 - saying) : LexemeCalled(node, rule)).ToString(System.Globalization.CultureInfo.InvariantCulture)}, {(seams ? "-2" : EngineRuleIndex(rule))}" +
 					(_graph.Climbing.Count > 0 ? ", power" : "") + "));");
 
 				if (Tracing is not null)
@@ -5066,7 +5207,13 @@ sealed partial class Machine
 				}
 
 				var success = Reserve(out var atSuccess);
+
+				_lookNaming++;
+
 				var inner   = Compile(body, success, FollowSets.Continuation.All);
+
+				_lookNaming--;
+
 				var state   = Reserve(out var writer);
 
 				// Entered with 2 for its value where its refusal records nothing (Unrecorded): Fail:
@@ -9349,8 +9496,13 @@ sealed partial class Machine
 
 				if (arguments.Count > 0)
 					Add(node.ToString());
-				else if (rule.IsBuiltIn && rule.Name != "eol" || ReadsOneLexeme(rule) || SaysOf(rule) is not null || !_graph.Bodies.TryGetValue(rule, out var called))
+				else if (rule.IsBuiltIn && rule.Name != "eol" || SaysOf(rule) is not null || !_graph.Bodies.TryGetValue(rule, out var called))
 					Add(rule.Declaration?.Name is { } declared ? declared : node.ToString());
+				else if (ReadsOneLexeme(rule))
+				{
+					foreach (var one in LexemeSaid(node, rule))
+						Add(one);
+				}
 				else if (_leading.Add(rule))
 				{
 					Lead(called, items);
