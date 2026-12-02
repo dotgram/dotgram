@@ -207,7 +207,8 @@ static class Determinism
 	/// </remarks>
 	static bool BehindRefuses(Node.Repeat repeat, FirstSets.First first, FollowSets.Continuation following, RecognitionGraph graph)
 	{
-		if (following.Behind is not { } behind || following.BeginsBehind is not { } begins || first.Overlaps(begins))
+		if (!graph.NarrowsBehind || graph.OverKinds || graph.Recoveries.ContainsKey(repeat) ||
+			following.Behind is not { } behind || following.BeginsBehind is not { } begins || first.Overlaps(begins))
 			return false;
 
 		if (Last(repeat.Body, graph, []) is not { } ends || !behind.Covers(ends))
@@ -301,6 +302,11 @@ static class Determinism
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
 			return DeepStack.Run(() => Last(node, graph, seen));
+
+		// A turn that recovers ends wherever its recovery stopped: on its synchronization, or at the
+		// end of the input, neither of which its body's last characters say.
+		if (graph.Recoveries.ContainsKey(node))
+			return null;
 
 		switch (node)
 		{

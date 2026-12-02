@@ -216,9 +216,11 @@ sealed partial class GrammarNormalizer
 	/// grammar read over characters where its options settle (the editor's do not, since the copies
 	/// change only the parser printed); not by a question about the graph itself.
 	/// </param>
+	/// <param name="behind">What <see cref="RecognitionGraph.NarrowsBehind"/> says.</param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
-		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false)
+		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
+		bool behind = true)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -231,6 +233,7 @@ sealed partial class GrammarNormalizer
 			_segmented        = NamesEndOfSegment(model),
 			_positionalFollow = positionalFollow,
 			_positionalSplit  = positionalSplit,
+			_behind           = behind,
 		};
 
 		normalizer.Collect(model.Root);
@@ -468,6 +471,7 @@ sealed partial class GrammarNormalizer
 			// Not read here: carried for FollowSets, which every later stage asks.
 			PositionalFollow = positionalFollow,
 			PositionalSplit  = positionalFollow && positionalSplit,
+			NarrowsBehind    = behind,
 		};
 	}
 

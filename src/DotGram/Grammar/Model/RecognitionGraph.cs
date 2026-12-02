@@ -1073,6 +1073,13 @@ sealed class RecognitionGraph(
 	public bool PositionalSplit { get; init; }
 
 	/// <summary>
+	/// Whether a run before a word literal may be proved never to give back by the look behind the
+	/// literal begins with (<c>Determinism.BehindRefuses</c>); off unless the normalizer was asked for
+	/// it, which the compiler is by default (<see cref="GramCompilerOptions.NarrowBehindWords"/>).
+	/// </summary>
+	public bool NarrowsBehind { get; init; }
+
+	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two
 	/// (<see cref="LexicalSplit"/>), where a choice is decided by the token in front of it and
 	/// nothing gives a turn back (docs/syntax.md §4).
