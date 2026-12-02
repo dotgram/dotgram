@@ -76,9 +76,9 @@ public sealed class RejectionMessageTests
 		Assert.True(told.Length == 5, rendering + ": " + string.Join(" / ", told));
 		Assert.Equal("2.40", told[0]);
 		Assert.Equal("3.10", told[1]);
-		// The engine names the rule the reading was in; a reader, the character it wanted there.
-		Assert.Equal(direct ? "3:1 3:17@56 '.' | Expected '.' at 3:17." : "3:1 3:17@56 Amount | Expected Amount at 3:17.", told[2]);
-		Assert.Equal(direct ? "4:1 4:19@78 ['0'..'9'] | Expected ['0'..'9'] at 4:19." : "4:1 4:19@78 Amount | Expected Amount at 4:19.", told[3]);
+		// Every rendering says the character it wanted there: Amount had read something (docs/syntax.md §7.5).
+		Assert.Equal("3:1 3:17@56 '.' | Expected '.' at 3:17.", told[2]);
+		Assert.Equal("4:1 4:19@78 ['0'..'9'] | Expected ['0'..'9'] at 4:19.", told[3]);
 		Assert.Equal("2.80", told[4]);
 	}
 
@@ -503,7 +503,7 @@ public sealed class RejectionMessageTests
 			var told = Recovered(Compiled(Grammar + start + "parse Start as ParseStart\n", direct, carrier), "x;]");
 
 			Assert.True(told.Length == 1, rendering + ": " + string.Join(" / ", told));
-			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("Item at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
+			Assert.True(told[0].StartsWith("Expected ", StringComparison.Ordinal) && told[0].EndsWith("'a' at 1:1.", StringComparison.Ordinal), rendering + ": " + told[0]);
 		}
 	}
 

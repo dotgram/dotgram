@@ -4249,6 +4249,7 @@ static partial class CSharpEmitter
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		// <named>
 		/// <summary>
 		/// Records the name of a rule that reads one lexeme where a call of it refused having read nothing: what
 		/// the call recorded there is dropped for the name (docs/syntax.md §7.5).
@@ -4258,21 +4259,37 @@ static partial class CSharpEmitter
 		/// all of it where it is -1, and otherwise the sets that tied after the first that many. The name is then
 		/// recorded as any set is, so that where the same call refused here before, the name keeps the place it
 		/// was first said in, whether the call ran again or a memo answered for it. Where the call named nothing
-		/// here — a look of it refused in silence — nothing is said for it either; where the call's rule or
-		/// another said its own words here, nothing goes: those words are the whole answer.
+		/// here — a look of it refused in silence — nothing is said for it either; where the call's rule or one
+		/// it reached said its own words here, nothing goes: those words are the whole answer. Words said here
+		/// before the call stay whatever the call adds, and win the message as they would have, so only the
+		/// call's own sets are looked through, and only where <paramref name="words"/> says the call can record
+		/// any (the generator knows): the sets of an identifier over tokens name every word it may be.
 		/// </remarks>
-		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood)
+		static void Refuse_DotGram_Named(ref Failure failure, int at, string[] expected, int stood, bool words)
 		{
-			if (failure.Looking > 0 || at != failure.Position || Spoke_DotGram(failure.Expected) || Spoke_DotGram(failure.ExpectedMore))
+			if (failure.Looking > 0 || at != failure.Position)
 				return;
 
 			var more = failure.ExpectedMore;
 
+			if (words)
+			{
+				if (stood < 0 && Spoke_DotGram(failure.Expected))
+					return;
+
+				if (more != null)
+					for (var own = stood < 0 ? 0 : stood; own < more.Count; own++)
+						if (Spoke_DotGram(more[own]))
+							return;
+			}
+
+			// The name is told to a trace as any set recorded is, so that what the failure holds is one a rule refused with.
 			if (stood < 0)
 			{
 				if (failure.Expected == null && (more == null || more.Count == 0))
 					return;
 
+				/*REFUSED*/
 				failure.Expected = expected;
 				more?.Clear();
 
@@ -4285,6 +4302,178 @@ static partial class CSharpEmitter
 			Untied_DotGram(more, stood);
 			Refuse_DotGram(ref failure, at, expected);
 		}
+		// </named>
+		// <namedkinds>
+
+		/// <summary>
+		/// <c>Refuse_DotGram_Named</c> where the parser reads tokens: where what the call recorded here, after
+		/// what stood here before it, is said already — every kind of it named by a set that stood here
+		/// first — the call adds nothing, and its name is not said for it.
+		/// </summary>
+		/// <remarks>
+		/// A choice over kinds says what its alternatives begin with by their kinds, and a call it says its
+		/// set over is dropped for that set (<c>Refuse_DotGram_Over</c>), the call's name with it. Read again
+		/// at the same place the call records its kinds again, which the choice's set holds; naming it there
+		/// would say the name where it refused a second time and not where it refused once, and a memo of
+		/// failures, answering for the second, would say otherwise than the reading without one.
+		/// </remarks>
+		static void Refuse_DotGram_NamedKinds(ref Failure failure, int at, string[] expected, int stood, bool words)
+		{
+			if (stood >= 0 && at == failure.Position && failure.ExpectedMore is { } more && more.Count > stood && HeldTies_DotGram(failure.Expected, more, stood))
+				return;
+
+			Refuse_DotGram_Named(ref failure, at, expected, stood, words);
+		}
+
+		/// <summary>Whether every item of the sets tied after the first <paramref name="stood"/> is named by the first set or one of those.</summary>
+		/// <remarks>
+		/// A set that stood here already, the same array, is held whole without its items being looked through: a call
+		/// read again at the same place records the very sets it recorded there before, and a refusal at the furthest
+		/// place of an expression is that, once for each way into it.
+		/// </remarks>
+		static bool HeldTies_DotGram(string[]? first, global::System.Collections.Generic.List<string[]> more, int stood)
+		{
+			for (var at = stood; at < more.Count; at++)
+			{
+				var set = more[at];
+
+				if (ReferenceEquals(set, first))
+					continue;
+
+				var same = false;
+
+				for (var before = 0; !same && before < stood; before++)
+					same = ReferenceEquals(more[before], set);
+
+				if (same)
+					continue;
+
+				foreach (var item in set)
+				{
+					var held = first != null && global::System.Array.IndexOf(first, item) >= 0;
+
+					for (var before = 0; !held && before < stood; before++)
+						held = global::System.Array.IndexOf(more[before], item) >= 0;
+
+					if (!held)
+						return false;
+				}
+			}
+
+			return true;
+		}
+		// </namedkinds>
+		// <aside>
+
+		/// <summary>The furthest refusal as it stood before a call, kept aside for <c>Refuse_DotGram_Kept</c>.</summary>
+		struct Aside_DotGram
+		{
+			/// <summary>The furthest position, then.</summary>
+			public int Position;
+
+			/// <summary>The first set recorded there, then.</summary>
+			public string[]? Expected;
+
+			/// <summary>The ties recorded there, taken out of the failure's hands where there were any, or null.</summary>
+			public global::System.Collections.Generic.List<string[]>? More;
+
+			/// <summary>Where the input had run out, then.</summary>
+			public int OutOfInput;
+		}
+
+		/// <summary>A spare list for the ties a call records while the ones before it are kept aside.</summary>
+		[global::System.ThreadStatic]
+		private static global::System.Collections.Generic.List<string[]>? _asideTies;
+
+		/// <summary>
+		/// Keeps the furthest refusal aside before a call of a rule the engine scans first: where it is, what it says,
+		/// and — where any tied there — the list of ties itself, the call given an empty one, so that a call that
+		/// moves the furthest refusal on clears its own list and not the ties that stood before it.
+		/// </summary>
+		static Aside_DotGram Refuse_DotGram_Keep(ref Failure failure)
+		{
+			var kept = new Aside_DotGram { Position = failure.Position, Expected = failure.Expected, OutOfInput = failure.OutOfInput };
+			var more = failure.ExpectedMore;
+
+			if (more != null && more.Count > 0)
+			{
+				kept.More = more;
+
+				var spare = _asideTies;
+
+				_asideTies = null;
+				failure.ExpectedMore = spare ?? new TieList_DotGram();
+			}
+
+			return kept;
+		}
+
+		/// <summary>
+		/// After a call of a rule the engine scans first: where it matched and recorded nothing past where it ended,
+		/// what it recorded is given back and the furthest refusal is what it was before the call (docs/syntax.md
+		/// §7.5: a lexeme that matched does not say what it would have taken next); otherwise what it recorded stands,
+		/// after what stood at the same place before it.
+		/// </summary>
+		static void Refuse_DotGram_Kept(ref Failure failure, int end, Aside_DotGram kept)
+		{
+			var made = failure.ExpectedMore;
+
+			if (end >= 0 && failure.Position <= end)
+			{
+				failure.Position   = kept.Position;
+				failure.Expected   = kept.Expected;
+				failure.OutOfInput = kept.OutOfInput;
+
+				if (kept.More != null)
+				{
+					failure.ExpectedMore = kept.More;
+					Spared_DotGram(made);
+				}
+				else
+					made?.Clear();
+
+				return;
+			}
+
+			if (kept.More == null)
+				return;
+
+			// Moved on: what stood before is behind the furthest refusal now, as a refusal further on clears it.
+			if (failure.Position != kept.Position)
+			{
+				kept.More.Clear();
+				Spared_DotGram(kept.More);
+
+				return;
+			}
+
+			// The same place: what stood there first, then what the call tied there.
+			failure.ExpectedMore = kept.More;
+
+			if (made == null)
+				return;
+
+			foreach (var one in made)
+				if (!ReferenceEquals(one, failure.Expected) && !ReferenceEquals(kept.More[kept.More.Count - 1], one))
+					Tie_DotGram(ref failure, one);
+
+			Spared_DotGram(made);
+		}
+
+		/// <summary>Gives a list a call recorded into back as the spare, emptied.</summary>
+		static void Spared_DotGram(global::System.Collections.Generic.List<string[]>? list)
+		{
+			if (list == null)
+				return;
+
+			list.Clear();
+
+			if (list is TieList_DotGram tied)
+				tied.Counted = false;
+
+			_asideTies = list;
+		}
+		// </aside>
 
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

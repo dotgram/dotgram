@@ -69,7 +69,7 @@ partial class Grammar
 
 ```text examples
 ParseRows("a\n12\nb\n") → ["a", "b"]
-@Log → ["Row #1 at 2:1: Expected end of input or ['a'..'z'] at 2:1."]
+@Log → ["Row #1 at 2:1: Expected end of input or Row at 2:1."]
 ```
 
 The message names the end of input beside the row, because the rest of the rule — here nothing — was

@@ -483,9 +483,11 @@ falling back to "Expected more input." It is not the characters the choice is to
 a choice of `"https"`, `"http"` and `"ftp"` names the three words, not `['h' | 'f']`. Where the
 alternatives begin with the seam — the operators of a spaced grammar, each read after `trivia`
 — what each wants is what begins it past the seam, `Expected '+', '-' or ')'.`. Every item of a
-set is a literal, a class or the name of a rule that reads one lexeme, whatever way the parser
-reads it ([syntax.md §7.5](syntax.md#75-recognition-outcomes)) — a choice whose alternatives
-are whole sequences names what begins each, never the alternative's source.
+set is a literal, a class, the name of a rule that reads one lexeme, `any`, `anything but` what a
+look keeps out, `end of input`, or a rule's own `on fail` words
+([syntax.md §7.5](syntax.md#75-recognition-outcomes), which also lists the few refusals the ways
+of reading still word differently) — a choice whose alternatives are whole sequences names what
+begins each, never the alternative's source.
 
 One narrowing remains, documented at its own site: a prefix-conflicted run of
 literals — `"p" | "q" | "pr"` — can under-report what it covers, since two entry-less
