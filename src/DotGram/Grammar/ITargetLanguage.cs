@@ -180,6 +180,12 @@ interface ITargetLanguage
 	string? OptionalElementOf(string spelling);
 
 	/// <summary>
+	/// The spelling of a value of <paramref name="type"/> that may be absent, by the language's own notation:
+	/// <c>int?</c> of <c>int</c>. A spelling that is optional already is its own.
+	/// </summary>
+	string OptionalOf(string type);
+
+	/// <summary>
 	/// Whether a value of a type can be null as it stands, needing neither a wrapper to be made
 	/// optional nor a cast to be held as one: text, object, a sequence, or one of
 	/// <paramref name="references"/>, the spellings the host said are references

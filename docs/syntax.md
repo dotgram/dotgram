@@ -1040,7 +1040,8 @@ Date : @DateOnly = y: Digit{4} & '-' & m: Digit{2} & '-' & d: Digit{2}
 
 `T[]` in type position means "a sequence of T" — the same array notation as C#. In
 expression position `[` opens an element set; the positions do not overlap, just as
-an array type and an indexer do not overlap in C#.
+an array type and an indexer do not overlap in C#. `@T?` is a value that may be absent, as
+C# writes it (§4.1), and `@T?[]` a sequence of such values.
 
 **`on fail` says what a refusal of the rule says** (§7.5), between the type and the body:
 
@@ -1130,13 +1131,25 @@ is about. Over characters a rule earns its own commit only by being written insi
    route that was read; `X*`, `X+` and `X{n,m}` contribute all of theirs, a call of the array's own type gives its
    elements in place, and a rule that declares no type and captures nothing is read through, as if written in place.
    Every other call contributes nothing — which is how whitespace, separators and other plumbing are written. An
-   element type that could hold the array itself (`@object[]`) is `GRAM4008`: say which you mean with `=>`.
+   element type that could hold the array itself (`@object[]`) is `GRAM4008`: say which you mean with `=>`. A call of a
+   rule whose value may be absent, `: @T?`, contributes its value where it is not null and nothing where it is: `Items :
+   @Model.Rule[] = Item & (';' & Item)*` with `Item : @Model.Rule?` is as long as the items that have a value. An array
+   of `T?` keeps the nulls. Each place a `T?` joins an array of `T` is marked (`GRAM4067`, Information), since writing
+   `?` on a rule's type shortens the arrays that collect it. A stream (`yield`, §6) hands on each element as it is
+   read and does not leave one out: it yields `T?`.
 3. A rule that declares no type and captures gets one generated, named after it, with a member for each capture
    (§7.3). A rule of any other type that is not a string, a span or an array takes the value of the one call of its
    type on each route: `Name : Quoted = Quoted | Bare` is whichever matched. Where a route has none or more than one,
    the rule's names fill a constructor or the settable properties of the type, by name (§7.3), and a name written
    directly on a call, `x: Quoted`, makes the call one of them. Each alternative is built with the names it makes, as
    §7.3 says, and an alternative that names none and has no call of the type is `GRAM4008`.
+   **A value that may be absent**, `: @T?` — a C# type written with `?`, a class's (a nullable annotation) or a
+   struct's (`Nullable<T>`), `@Model.Rule?` and `@int?` alike — is that call where a route reads one and `null` where it
+   does not: in `Item : @Model.Rule? = Key | Range | none` the third alternative yields `null`, with no `=>` and no
+   warning. A route that may skip the call, `Key?`, is the call or `null`. The same holds beside the author's `=>` on
+   other alternatives, `@int? = d: Digits => @(int.Parse(d)) | '-'`. An alternative that names something is built as
+   §7.3 says, of `T`. Only a C# type may be absent: `: Key?`, a type taken from a rule, is `GRAM4011`. `null` stays a
+   reserved word with no meaning in a grammar (§2): the `?` is the declaration.
 4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; a rule typed by a rule that
    declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
    of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
@@ -4081,6 +4094,7 @@ A capture's own type follows from what it captures:
 | Captured | Type |
 | --- | --- |
 | a rule reference | that rule's result type |
+| a rule reference to a rule `: @T?` | `T?`, null where the rule yielded no value (§4.1) |
 | a literal, an element set, or a group of those | `string` — the matched text |
 | a quantifier over something that yields text | `string`, the text joined — not `char[]` |
 | a quantifier over a rule that yields a value | `T[]` |

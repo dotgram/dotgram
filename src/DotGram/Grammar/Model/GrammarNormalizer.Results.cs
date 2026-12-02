@@ -53,6 +53,19 @@ sealed partial class GrammarNormalizer
 				continue;
 			}
 
+			// A value that may be absent is a C# value: what a rule hands on as another's is that rule's (§4.1 case 3),
+			// and a rule's value is never absent but where its type says so.
+			if (type.IsOptional)
+			{
+				Report(
+					UnbuiltRuleType,
+					$"'{rule.Name}' declares its type as '{type.Name}?', and only a {HostLanguage} type may be absent: " +
+					$"write it '@T?' (§4.1).",
+					type.At);
+
+				continue;
+			}
+
 			// §4.1 case 3: `A : B` says A's value is B's. Nothing here knows how to make
 			// that true, and what happened before this was worse than not knowing — the
 			// declaration was dropped and A got a type generated from its own captures, so
@@ -164,6 +177,22 @@ sealed partial class GrammarNormalizer
 			: _language.Spelling(KnownType.Text);
 
 		return member.IsSequence ? _language.SequenceOf(type) : type;
+	}
+
+	/// <summary>
+	/// Whether a rule of type <paramref name="to"/> hands on a value of <paramref name="from"/> as its own (§4.1 case 3): one
+	/// whose type fits, where a value that may be absent (<c>: @T?</c>) is asked as the value it is where it is not, and is
+	/// held only by a type that may be absent too.
+	/// </summary>
+	bool Holds(string to, string from)
+	{
+		var toValue   = _language.OptionalElementOf(to);
+		var fromValue = _language.OptionalElementOf(from);
+
+		if (fromValue is not null && toValue is null)
+			return false;
+
+		return _language.Fits(fromValue ?? from, toValue ?? to);
 	}
 
 	/// <summary>
@@ -1005,6 +1034,9 @@ sealed partial class GrammarNormalizer
 						case Node.Capture(var name, Node.Call call) when Collects(call, element, value.Type, []):
 							Take(name, group);
 
+							if (SkipsAbsent(call.Rule, element))
+								MarkAbsentElement(rule, call.Rule, element);
+
 							if (Spreads(call.Rule, value.Type))
 								spreads++;
 
@@ -1015,6 +1047,9 @@ sealed partial class GrammarNormalizer
 							var name = Unreserved("item" + taken++, reserved);
 
 							Take(name, group);
+
+							if (SkipsAbsent(call.Rule, element))
+								MarkAbsentElement(rule, call.Rule, element);
 
 							if (Spreads(call.Rule, value.Type))
 								spreads++;
@@ -1228,9 +1263,15 @@ sealed partial class GrammarNormalizer
 	/// Whether this call's value is an element of a sequence of <paramref name="element"/>.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// A call of a rule whose type fits the element, a string that is its own text among them. A type the grammar generates
 	/// is known to no host: a value of one fits a sequence of that type and of no other, and nothing but one fits a sequence
 	/// of it.
+	/// </para>
+	/// <para>
+	/// A value that may be absent (<c>: @T?</c>) is asked as the value it is where it is not: in an array of <c>T?</c> it is
+	/// an element, null or not, and in an array of <c>T</c> it is one where it is not null (<see cref="SkipsAbsent"/>).
+	/// </para>
 	/// </remarks>
 	bool Fits(Node part, string element)
 	{
@@ -1240,8 +1281,56 @@ sealed partial class GrammarNormalizer
 		if (_namedTypes.ContainsKey(element))
 			return ValueTypeOf(called) == element;
 
-		return (_types.TryGetValue(called, out var type) || _extents.TryGetValue(called, out type)) &&
-			(_language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal));
+		if (!_types.TryGetValue(called, out var type) && !_extents.TryGetValue(called, out type))
+			return false;
+
+		type    = _language.OptionalElementOf(type)    ?? type;
+		element = _language.OptionalElementOf(element) ?? element;
+
+		return _language.Fits(type, element) || string.Equals(Bound(type), Bound(element), StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// Whether a call whose value may be absent (<c>: @T?</c>) joins an array whose elements may not be: it contributes its
+	/// value where that is not null, and nothing where it is (§4.1 case 2).
+	/// </summary>
+	bool SkipsAbsent(RuleSymbol called, string element)
+	{
+		return _types.TryGetValue(called, out var type) && _language.OptionalElementOf(type) is not null &&
+			_language.OptionalElementOf(element) is null;
+	}
+
+	/// <summary>
+	/// Whether each place a call whose value may be absent joins an array whose elements may not be is marked (GRAM4067,
+	/// Information): adding <c>?</c> to a rule's type shortens the arrays that collect it, and the mark says where. The one
+	/// switch for it.
+	/// </summary>
+	static readonly bool MarksAbsentElements = true;
+
+	/// <summary>
+	/// Marks where <paramref name="rule"/>'s declaration calls <paramref name="called"/>, whose null values its array skips
+	/// (<see cref="MarksAbsentElements"/>); at the rule where the call was not written in it.
+	/// </summary>
+	void MarkAbsentElement(RuleSymbol rule, RuleSymbol called, string element)
+	{
+		if (!MarksAbsentElements || rule.Declaration is not { } declaration)
+			return;
+
+		var message =
+			$"'{called.Name}' is '{_types[called]}' and joins '{rule.Name}', an array of '{element}': where it is null it " +
+			"contributes nothing, so the array is shorter by it (§4.1 case 2). Declare the array's element with '?' to keep it.";
+
+		var written = Subexpressions(declaration.Body)
+			.Where(one => one is Expr.Reference(false, var name, _) && (name == called.Name || name.EndsWith("." + called.Name, StringComparison.Ordinal)))
+			.ToList();
+
+		foreach (var place in written.Count > 0 ? written.Select(static one => one.At) : [declaration.At])
+		{
+			var diagnostic = new GramDiagnostic(AbsentElement, message, place.Position, place.Length, GramSeverity.Info);
+
+			if (!_diagnostics.Contains(diagnostic))
+				_diagnostics.Add(diagnostic);
+		}
 	}
 
 	/// <summary>The C# types the declarations write, by spelling (<see cref="Bound"/>).</summary>
@@ -1410,11 +1499,15 @@ sealed partial class GrammarNormalizer
 				continue;
 
 			var types  = found.Select(member => _types[member.Rule!]).Distinct(StringComparer.Ordinal).Count();
+
+			// Where one of them may be absent and the array's elements may not, the member holds values that may be, and the
+			// array takes those that are not null.
+			var absent = found.Any(member => SkipsAbsent(member.Rule!, element));
 			var joined = found[0] with
 			{
 				Slots   = [.. found.SelectMany(static member => member.Slots).OrderBy(static slot => slot)],
 				Joins   = [.. found.Skip(1).Select(static member => member.Name)],
-				Element = types == 1 ? null : element,
+				Element = types == 1 ? null : absent ? _language.OptionalOf(element) : element,
 			};
 
 			members[members.IndexOf(found[0])] = joined;

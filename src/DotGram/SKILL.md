@@ -347,6 +347,15 @@ piece with no text, `Num : @int`, is `GRAM4008` with the `=>` to write:
 Sized : @string = '<' & n: Num & '>' => @("<" + n + ">")
 ```
 
+**A value that may be absent is declared `: @T?`.** An alternative that reads no call of `T` and names
+nothing is then `null` — no `=> @(null!)` — and an array of `T` leaves those nulls out, where `@T?[]`
+keeps them (each such place is an Information, `GRAM4067`):
+
+```dotgram
+Item  : @Model.Rule?  = Key | Range | none     // none yields null
+Items : @Model.Rule[] = Item & (';' & Item)*   // no OfType<Model.Rule>() needed
+```
+
 ## Namespaces
 
 The top of a file is an implicit global namespace. A block declares another, an inner one

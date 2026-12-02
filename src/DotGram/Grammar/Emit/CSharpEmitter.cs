@@ -1130,7 +1130,7 @@ static partial class CSharpEmitter
 				var compiled = machines.Find(one => one.Publications.Contains(publication));
 				var context  = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "";
 				var value    = publication.ResultType is { } contract
-					? contract.Name + (contract.IsSequence ? "[]" : "")
+					? contract.Element + (contract.IsSequence ? "[]" : "")
 					: results.QualifiedOf(publication.Rule) ?? "string";
 				// What the streamed reading hands back, where there is one (EmitStreamingFind, EmitStreamingParse).
 				var streamed = !StreamsOverSegments(publication) ? null
@@ -2325,7 +2325,7 @@ static partial class CSharpEmitter
 		// looks — not in the summary, and not in what a refusal says.
 		var name   = publication.Rule.Declaration?.Name ?? publication.Rule.Name;
 		var built  = results.QualifiedOf(publication.Rule);
-		var value  = publication.ResultType is { } contract ? contract.Name + (contract.IsSequence ? "[]" : "") : built ?? "string";
+		var value  = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : built ?? "string";
 		var match  = $"{MatchType}<{value}>";
 
 		// What a reading's failure starts as. In a trace build the reading is handed the sink as it
@@ -4896,6 +4896,18 @@ file.Line("return spare;");
 		var head    = $"static {results.TypeOf(rule)} {factory.Method}({string.Join(", ", parameters)})";
 		var summary = $"/// <summary>What <c>{rule.Name}</c> builds its value with";
 
+		// What a construction from names makes: the type itself, where the rule's value may be absent (`: @T?`).
+		string Made()
+		{
+			return graph.Language.OptionalElementOf(results.TypeOf(rule)) ?? results.TypeOf(rule);
+		}
+
+		// Whether a member's values may be absent where the array's elements may not be: one that is null is no element.
+		bool Skips(ResultMember member, string element)
+		{
+			return graph.Language.OptionalElementOf(results.ValueOf(member)) is not null && graph.Language.OptionalElementOf(element) is null;
+		}
+
 		switch (((Node.Construct)factory.Of).How)
 		{
 			// The author's own C#, written under a `#line` pointing back at it (§7.6).
@@ -5027,7 +5039,7 @@ file.Line("return spare;");
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {results.TypeOf(rule)}({string.Join(", ", written)});");
+				file.Line($"	new {Made()}({string.Join(", ", written)});");
 
 				break;
 			}
@@ -5045,7 +5057,7 @@ file.Line("return spare;");
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {results.TypeOf(rule)} {{ {string.Join(", ", written)} }};");
+				file.Line($"	new {Made()} {{ {string.Join(", ", written)} }};");
 
 				break;
 			}
@@ -5509,9 +5521,14 @@ file.Line("return spare;");
 							file.Line($"if ({value} != null)");
 							file.Then($"foreach (var {one} in {value}) {count} += {one}?.Length ?? 0;");
 						}
+						else if (member.IsSequence && Skips(member, element))
+						{
+							file.Line($"if ({value} != null)");
+							file.Then($"foreach (var {one} in {value}) {count} += {one} != null ? 1 : 0;");
+						}
 						else if (member.IsSequence || Spread(member))
 							file.Line($"if ({value} != null) {count} += {value}.Length;");
-						else if (member.IsOptional)
+						else if (member.IsOptional || Skips(member, element))
 							file.Line($"if ({value} != null) {count}++;");
 						else
 							file.Line($"{count}++;");
@@ -5540,6 +5557,17 @@ file.Line("return spare;");
 							}
 						}
 
+						// The values of a repetition of a call that may be absent, each where it is not null.
+						else if (member.IsSequence && Skips(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} != null)");
+								file.Then($"{items}[{at}++] = ({element}){one};");
+							}
+						}
+
 						// A sequence capture already has its exact array, and so has a call of this rule's type. Copy it
 						// into this rule's exact result rather than introducing a typed accumulator.
 						else if (member.IsSequence || Spread(member))
@@ -5550,7 +5578,7 @@ file.Line("return spare;");
 								file.Line($"{at} += {value}.Length;");
 							}
 						}
-						else if (member.IsOptional)
+						else if (member.IsOptional || Skips(member, element))
 						{
 							file.Line($"if ({value} != null)");
 							file.Then($"{items}[{at}++] = ({element}){value};");

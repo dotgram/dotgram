@@ -48,7 +48,13 @@ enum ValueSource
 /// For <see cref="ValueSource.Operand"/> and <see cref="ValueSource.Constructed"/>, per alternative as the rule offers them
 /// (a left-recursive rule's seeds, then its steps): whether it hands on the one call of its type, and for a step, the value so far.
 /// </param>
-sealed record RuleValue(ValueSource Source, string Type, string? Refusal = null, Construction? Fill = null, IReadOnlyList<bool>? Ways = null);
+/// <param name="Absent">
+/// For the same two, per alternative, whether it yields no value: in a rule whose type may be absent (<c>: @T?</c>), an
+/// alternative that reads no call of the type and names nothing is null. Null where no alternative is.
+/// </param>
+sealed record RuleValue(
+	ValueSource Source, string Type, string? Refusal = null, Construction? Fill = null, IReadOnlyList<bool>? Ways = null,
+	IReadOnlyList<bool>? Absent = null);
 
 /// <summary>
 /// One value function for every rule (§4.1): a string is its pieces joined, a span the bounds of what it matched, an array the
@@ -482,9 +488,13 @@ sealed partial class GrammarNormalizer
 
 		// Rule O is the rule's: the call of the type that every route of it reads, or else the construction its names fill,
 		// on every alternative. A left-recursive rule is its seeds, decided so, and its steps: a step reads the value so far
-		// first, its one call of the type, unless the author named it or the step reads another.
-		var seeds  = alternatives.Where(alternative => Tail(alternative, rule) is null).ToList();
-		var handed = seeds.All(seed => Operands(seed, type) == (1, 1));
+		// first, its one call of the type, unless the author named it or the step reads another. In a rule whose value may be
+		// absent, a seed that names nothing and may read no call of the type is that call where it reads one, and null where
+		// it does not.
+		var optional = _language.OptionalElementOf(type) is not null;
+		var seeds    = alternatives.Where(alternative => Tail(alternative, rule) is null).ToList();
+		var handed   = seeds.All(seed => Operands(seed, type) == (1, 1) || optional && MayBeAbsent(seed));
+		var absent   = new List<bool>();
 		var ways     = new List<bool>();
 		var unsaid   = new List<string>();
 		var names    = new HashSet<string>(StringComparer.Ordinal);
@@ -500,7 +510,14 @@ sealed partial class GrammarNormalizer
 				? accumulator.Length == 0 ? Shift(Operands(step, type)) : (2, 2)
 				: Operands(alternative, type);
 
-			if (tail is null ? handed : (least, most) == (1, 1))
+			var named = NamesIn(alternative);
+
+			// What yields no value in a rule whose value may be absent yields null (§4.1 case 3).
+			var none = tail is null && optional && most == 0 && named.Count == 0;
+
+			absent.Add(none);
+
+			if (tail is null ? handed && !none : (least, most) == (1, 1))
 			{
 				ways.Add(true);
 
@@ -509,7 +526,8 @@ sealed partial class GrammarNormalizer
 
 			ways.Add(false);
 
-			var named = NamesIn(alternative);
+			if (none)
+				continue;
 
 			names.UnionWith(named);
 
@@ -528,13 +546,15 @@ sealed partial class GrammarNormalizer
 				: $"{which} may read more than one");
 		}
 
-		if (ways.All(static one => one))
-			return new RuleValue(ValueSource.Operand, type, Ways: ways);
+		var absence = absent.Contains(true) ? absent : null;
 
-		var fill = names.Count > 0 ? Fill(type, [.. names]) : null;
+		if (ways.Select((way, at) => way || absent[at]).All(static one => one))
+			return new RuleValue(ValueSource.Operand, type, Ways: ways, Absent: absence);
+
+		var fill = names.Count > 0 ? Fill(_language.OptionalElementOf(type) ?? type, [.. names]) : null;
 
 		if (fill is not null && unsaid.Count == 0)
-			return new RuleValue(ValueSource.Constructed, type, Fill: fill, Ways: ways);
+			return new RuleValue(ValueSource.Constructed, type, Fill: fill, Ways: ways, Absent: absence);
 
 		return new RuleValue(ValueSource.Refused, type, ValueMessage(rule, type, recursive, unsaid, names.Count > 0, names));
 
@@ -542,6 +562,12 @@ sealed partial class GrammarNormalizer
 		static (int Least, int Most) Shift((int Least, int Most) step)
 		{
 			return (Math.Min(step.Least + 1, 2), Math.Min(step.Most + 1, 2));
+		}
+
+		// A seed that names nothing and reads at most one call of the type: that call, or null.
+		bool MayBeAbsent(Node seed)
+		{
+			return Operands(seed, type).Most <= 1 && NamesIn(seed).Count == 0;
 		}
 	}
 
@@ -570,7 +596,7 @@ sealed partial class GrammarNormalizer
 	bool IsOperand(Node node, string type)
 	{
 		return node is Node.Call(var called, _) && ValueTypeOf(called) is { } held && _language.ElementOf(held) is null &&
-			(_namedTypes.ContainsKey(type) ? held == type : _language.Fits(held, type));
+			(_namedTypes.ContainsKey(type) ? held == type : Holds(type, held));
 	}
 
 	/// <summary>A name written directly on a call: <c>x: R</c>, <c>x: R?</c>, <c>x: R+</c>.</summary>
@@ -766,6 +792,16 @@ sealed partial class GrammarNormalizer
 					_bodies[rule] = Operated(rule, value);
 					break;
 
+				// Beside the author's '=>', an alternative that yields no value in a rule whose value may be absent yields null,
+				// as it does where no alternative writes one (§4.1 case 3).
+				case ValueSource.Explicit when _language.OptionalElementOf(value.Type) is not null:
+					_bodies[rule] = Rebuilt(body, [.. ValueAlternatives(body).Select(alternative =>
+						alternative is not Node.Construct && Tail(alternative, rule) is null && NamesIn(alternative).Count == 0 &&
+						Operands(alternative, value.Type).Most == 0
+							? new Node.Construct(alternative, new Construction.Expression("null"))
+							: alternative)]);
+					break;
+
 				// A name inside a lookahead has been told already, where the rule is (CheckLookaheadCaptures): one error is said at
 				// one place, and that one comes first.
 				case ValueSource.Refused:
@@ -795,12 +831,20 @@ sealed partial class GrammarNormalizer
 		{
 			var alternative = alternatives[i];
 
+			// An alternative that yields no value in a rule whose value may be absent: null.
+			if (value.Absent is { } absent && absent[i])
+			{
+				rewritten.Add(new Node.Construct(Unread(alternative, guarded), new Construction.Expression("null")));
+
+				continue;
+			}
+
 			// Each alternative the names build is built by what its own names fill (§7.3): the rule's construction, the
 			// largest constructor of its own, or the rule's handed nothing for what it does not make.
 			if (!value.Ways![i])
 			{
 				var own    = new HashSet<string>(names.Where(name => Captures(alternative, name)), StringComparer.Ordinal);
-				var fill   = Fill(value.Type, value.Fill!, own, out var tied);
+				var fill   = Fill(_language.OptionalElementOf(value.Type) ?? value.Type, value.Fill!, own, out var tied);
 				var filled = new HashSet<string>(guarded, StringComparer.Ordinal);
 
 				// Two constructors of one size that this alternative's names cover are as ambiguous here as they are for the

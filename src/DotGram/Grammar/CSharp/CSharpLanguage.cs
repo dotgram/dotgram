@@ -538,6 +538,14 @@ sealed class CSharpLanguage : ITargetLanguage
 		return spelling.EndsWith("?", StringComparison.Ordinal) ? spelling.Substring(0, spelling.Length - 1) : null;
 	}
 
+	public string OptionalOf(string type)
+	{
+		if (type is null)
+			throw new ArgumentNullException(nameof(type));
+
+		return OptionalElementOf(type) is null ? type + "?" : type;
+	}
+
 	public bool CanBeNull(string spelling, IReadOnlyCollection<string> references)
 	{
 		var type = OptionalElementOf(spelling) ?? spelling;

@@ -45,6 +45,12 @@ sealed partial class GrammarNormalizer
 	public const string SharedPrefix        = "GRAM4016";
 
 	/// <summary>
+	/// A call whose value may be absent (<c>: @T?</c>) joins an array whose elements may not be, which skips it where it
+	/// is null (Information).
+	/// </summary>
+	public const string AbsentElement       = "GRAM4067";
+
+	/// <summary>
 	/// Two rules whose <c>with</c> sites reach each other, which has no order to be
 	/// specialized in.
 	/// </summary>
