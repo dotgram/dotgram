@@ -53,6 +53,12 @@ public sealed class AbsentValueTests
 		("Opt : @string? = ['a'..'z']+ | none\nLine : @string = '<' & Opt & '>'\n", "Line", [("<ab>", "<ab>"), ("<>", "<>")]),
 		("Opt : @string? = ['a'..'z']+ | none\nLine : @string = '<' & Opt & ',' & Opt & ',' & Opt & '>'\n", "Line",
 			[("<a,,b>", "<a,,b>"), ("<,,>", "<,,>")]),
+		// A span that may be absent likewise: the bounds of what it matched, null only where nothing is read.
+		("Sp : @SourceSpan? = ['a'..'z']+ | none\nStart : @string = s: Sp & ';' => @(s?.ToString() ?? \"null\")\n", "Start",
+			[("ab;", "[0..2)"), (";", "null")]),
+		("Sp : @SourceSpan? = ['a'..'z']*\nStart : @string = s: Sp & ';' => @(s?.ToString() ?? \"null\")\n", "Start",
+			[("ab;", "[0..2)"), (";", "[0..0)")]),
+		("Sp : @SourceSpan? = ['a'..'z']+ | none\n", "Sp", [("ab", "[0..2)"), ("", "null")]),
 		("S : @string? = ['a'..'z']+ | none\nSs : @string[] = S & (',' & S)*\n", "Ss", [("a,,b", "[a,b]")]),
 		("S : @string? = ['a'..'z']+ | none\nSs : @string?[] = S & (',' & S)*\n", "Ss", [("a,,b", "[a,null,b]")]),
 
@@ -443,6 +449,8 @@ public sealed class AbsentValueTests
 		// A string that may be absent: the string, null only where nothing is read.
 		("W : @string = ['a'..'z']+\nKw : @string? = \"abc\" | '#' & W | none\nStart : @string = k: Kw & ';' => @(k ?? \"null\")", "Start",
 			[("abc;", "abc"), ("#xy;", "#xy"), (";", "null")]),
+		("Sp : @SourceSpan? = ['a'..'z']+ | none\nStart : @string = s: Sp & ';' => @(s?.ToString() ?? \"null\")", "Start",
+			[("ab;", "[0..2)"), (";", "null")]),
 		("Key : @string = k: ['a'..'z']+ => @(k.ToUpperInvariant())\nItem : @string? = Key | '-' => @(null)\n" +
 			"Items : @string[] = Item & (';' & Item)*", "Items", [("a;-;b", "[A,B]")]),
 	];

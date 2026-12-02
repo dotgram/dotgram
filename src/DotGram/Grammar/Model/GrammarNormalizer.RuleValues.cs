@@ -1009,9 +1009,23 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	void SpellSpans()
 	{
+		var span   = _language.Spelling(KnownType.SourceSpan);
+		var absent = _language.OptionalOf(span);
+
 		foreach (var rule in _rules)
-			if (_types.TryGetValue(rule, out var type) && IsSpan(type))
-				_types[rule] = _language.Spelling(KnownType.SourceSpan);
+		{
+			if (!_types.TryGetValue(rule, out var type) || !IsSpan(type))
+				continue;
+
+			// A span that may be absent stays one: `@SourceSpan?` is the span or null.
+			if (AbsentOf(type) is not null)
+			{
+				_types[rule] = absent;
+				_absent.Add(absent);
+			}
+			else
+				_types[rule] = span;
+		}
 	}
 
 	/// <summary>The node with every name taken off but the ones given.</summary>
