@@ -26,9 +26,10 @@ sealed partial class Machine
 {
 	/// <summary>
 	/// The locals a flat method's turns keep where they began, one per depth a written turn is at. A depth only
-	/// lexemes' doors use (<see cref="CompileNaming"/>) is declared unassigned: the door is reached only from inside
-	/// the body its entry began, which sets it first, and a value written at the declaration would be one nothing
-	/// reads.
+	/// lexemes' doors use (<see cref="CompileNaming"/>) is declared unassigned where no door of it can be reached
+	/// without passing an entry that sets it (<see cref="DoorBeforeEntry"/>): a value written at the declaration
+	/// would be one nothing reads. Elsewhere it starts at 0, which the door never reads either, but which the C#
+	/// compiler cannot tell: a choice's next alternative is resumed from <c>Fail:</c>, past the entry.
 	/// </summary>
 	void DeclareFlatTurns(Writer file)
 	{
@@ -40,13 +41,65 @@ sealed partial class Machine
 			{
 				depths.Add(turn.Depth);
 
-				if (!_namingTurns.Contains(turn))
+				if (!_namingTurns.ContainsKey(turn))
 					loops.Add(turn.Depth);
 			}
 
 		for (var i = 0; i <= _depth + _turns.Count; i++)
 			if (depths.Contains(i))
-				file.Line(loops.Contains(i) ? $"var turn{i} = 0;" : $"int turn{i};");
+				file.Line(loops.Contains(i) || DoorBeforeEntry(i) ? $"var turn{i} = 0;" : $"int turn{i};");
+	}
+
+	/// <summary>
+	/// Whether a door of the lexemes at a depth can be reached, by the graph the states recorded (Machine.Graph.cs),
+	/// without passing an entry of them, which sets the depth's turn: from where the method begins or from a state
+	/// something resumes at, which <c>Fail:</c> jumps to wherever the failure was.
+	/// </summary>
+	bool DoorBeforeEntry(int depth)
+	{
+		var entries = new HashSet<int>();
+		var doors   = new HashSet<int>();
+
+		foreach (var naming in _namingTurns)
+			if (naming.Key.Depth == depth)
+			{
+				entries.Add(Resolved(naming.Key.State));
+				doors.Add(Resolved(naming.Value));
+			}
+
+		var seen    = new HashSet<int>();
+		var pending = new Stack<int>();
+
+		// Nothing said where the parse begins: say the door may come first.
+		if (_roots.Count == 0)
+			return true;
+
+		foreach (var root in _roots)
+			pending.Push(Resolved(root));
+
+		foreach (var resumed in _resumed)
+			pending.Push(resumed);
+
+		while (pending.Count > 0)
+		{
+			var state = pending.Pop();
+
+			if (!seen.Add(state) || entries.Contains(state))
+				continue;
+
+			if (doors.Contains(state))
+				return true;
+
+			var edges = Recorded(state - First);
+
+			foreach (var target in edges.Jumps)
+				pending.Push(Resolved(target));
+
+			foreach (var target in edges.Resumes)
+				pending.Push(Resolved(target));
+		}
+
+		return false;
 	}
 
 	/// <summary>The recognizer itself: a plain method, no arena, no dispatch.</summary>

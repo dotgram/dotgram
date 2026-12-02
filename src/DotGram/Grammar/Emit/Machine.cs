@@ -440,8 +440,11 @@ sealed partial class Machine
 	bool _usesDead;
 	readonly List<(int Depth, int State)> _turns = [];
 
-	/// <summary>The turns of <see cref="_turns"/> that a lexeme's door keeps (<see cref="CompileNaming"/>), and no loop.</summary>
-	readonly HashSet<(int Depth, int State)> _namingTurns = [];
+	/// <summary>
+	/// The turns of <see cref="_turns"/> that a lexeme's door keeps (<see cref="CompileNaming"/>), and no loop, each with the
+	/// door that reads it.
+	/// </summary>
+	readonly Dictionary<(int Depth, int State), int> _namingTurns = [];
 
 	/// <summary>The negative looks kept in locals that put the mark of input that ran out back: the local's depth and the entry that writes it.</summary>
 	readonly List<(int Depth, int State)> _ranOuts = [];
@@ -1437,7 +1440,7 @@ sealed partial class Machine
 		atEnter.Line($"goto {Label(atEnter, read)};");
 
 		_turns.Add((mine, enter));
-		_namingTurns.Add((mine, enter));
+		_namingTurns[(mine, enter)] = door;
 
 		_depth = mine;
 
