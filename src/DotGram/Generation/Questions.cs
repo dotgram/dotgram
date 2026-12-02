@@ -269,6 +269,8 @@ static class Questions
 		var bindings   = new HashSet<string>(StringComparer.Ordinal);
 		var fragments  = new HashSet<string>(StringComparer.Ordinal);
 
+		var aliases = HostAliases.Of(file);
+
 		Collect(file.Usings, file.Decls);
 
 		// A parameterized rule declaring `: item[]` becomes `T[]` where it is called, and
@@ -393,11 +395,14 @@ static class Questions
 		// says a method is missing about the grammar rather than about a generated file.
 		// And whether the C# around a generated call answers to the name of each binding: a name read
 		// in C# that is a binding and nothing else would not compile (GRAM4033).
+		// Beside the aliases as well as the imports: an alias is a name that answers in the generated file.
+		var usingTexts = imports.Concat(aliases.Select(static alias => alias.Directive)).ToArray();
+
 		foreach (var bound in bindings)
-			questions.Add(Question.Named(bound, imports));
+			questions.Add(Question.Named(bound, usingTexts));
 
 		foreach (var text in fragments)
-			questions.Add(Question.UnboundIn(text, imports));
+			questions.Add(Question.UnboundIn(text, usingTexts));
 
 		foreach (var method in externals)
 		{
@@ -419,9 +424,14 @@ static class Questions
 		// produce the same array or the incremental stage rebuilds for nothing, and the
 		// enumeration order of a hash set is not a promise anybody made. Stable within one
 		// process today; a contract now.
+		//
+		// And asked of what each alias stands for: the host is never given an alias, since the answers
+		// are read back through a language that expands them the same way (AliasedSymbolResolver).
 		return
 		[
 			.. questions
+				.Select(question => Expanded(question, aliases))
+				.Distinct()
 				.OrderBy(static question => question.Name, StringComparer.Ordinal)
 				.ThenBy (static question => question.Kind)
 				.ThenBy (static question => question.Against ?? "", StringComparer.Ordinal),
@@ -430,7 +440,7 @@ static class Questions
 		void Collect(IReadOnlyList<Using> usings, IReadOnlyList<Decl> declarations)
 		{
 			foreach (var import in usings)
-				if (import.IsHost && !imports.Contains(import.Name))
+				if (import.IsHost && import.Alias is null && !imports.Contains(import.Name))
 					imports.Add(import.Name);
 
 			foreach (var declaration in declarations)
@@ -531,6 +541,12 @@ static class Questions
 		{
 			if (known.Add(type))
 				declared.Add(type);
+
+			// A type written by an alias is also the type it names, which is what the host is asked of.
+			var named = HostAliases.Expand(type, aliases);
+
+			if (known.Add(named))
+				declared.Add(named);
 		}
 
 		// Whether a type exists, asked the way the binder asks it: a generic one as its
@@ -603,6 +619,33 @@ static class Questions
 			foreach (var child in Dump.Children(expression))
 				Walk(child);
 		}
+	}
+
+	/// <summary>
+	/// A question with the aliases in its types replaced by what they stand for: the answer to the question
+	/// asked of a language that expands them (<see cref="ITargetLanguage.WithAliases"/>) is looked up by that.
+	/// </summary>
+	static Question Expanded(Question question, IReadOnlyList<HostAlias> aliases)
+	{
+		if (aliases.Count == 0)
+			return question;
+
+		return question.Kind switch
+		{
+			Question.CSharpName or Question.CSharpUnbound => question,
+			Question.Exists                               => question with { Name = HostAliases.ExistenceOf(question.Name, aliases) },
+			Question.Assignability                        => question with
+			{
+				Name    = HostAliases.Expand(question.Name, aliases),
+				Against = HostAliases.Expand(question.Against!, aliases),
+			},
+			Question.ExternalValue                        => question with
+			{
+				Against = question.Against is null ? null : HostAliases.Expand(question.Against, aliases),
+			},
+			Question.ExternalMethod                       => question,
+			_                                             => question with { Name = HostAliases.Expand(question.Name, aliases) },
+		};
 	}
 
 	/// <summary>Asks the host, once per question.</summary>

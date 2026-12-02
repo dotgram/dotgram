@@ -217,6 +217,11 @@ namespace A { W = 'a' }
 namespace B { W = 'b' }
 P = W
 parse P
+=== GRAM3024
+@using R = Ns.A;
+@using R = Ns.B;
+A = 'a'
+parse A
 === GRAM4001
 A = ('a'?)*
 parse A

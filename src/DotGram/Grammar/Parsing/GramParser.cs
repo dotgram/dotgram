@@ -373,6 +373,21 @@ sealed class GramParser
 
 		Take();                                     // `using`
 
+		// `@using R = Ns.Type;` gives a C# type a name of its own, as C#'s own alias does. Only a C#
+		// import can be one: a grammar namespace is named by the rules it holds.
+		if (isHost && Current.Kind == TokenKind.Identifier && Next.Kind == TokenKind.Equals)
+		{
+			var alias = ExpectName();
+
+			Take();                                 // `=`
+
+			var target = ParseType(withinHost: true);
+
+			Expect(TokenKind.Semicolon);
+
+			return new Using(isHost, target.Name + (target.IsSequence ? "[]" : ""), From(start)) { Alias = alias };
+		}
+
 		var name = ExpectQualifiedName();
 
 		Expect(TokenKind.Semicolon);
@@ -395,7 +410,7 @@ sealed class GramParser
 
 			Report(
 				UsingAfterDeclaration,
-				$"'{(import.IsHost ? "@using" : "using")} {import.Name};' stands before the first declaration of its file " +
+				$"'{(import.IsHost ? "@using" : "using")} {(import.Alias is null ? "" : import.Alias + " = ")}{import.Name};' stands before the first declaration of its file " +
 				"or namespace block, with the other imports: move it up.",
 				From(at));
 

@@ -28,6 +28,7 @@ sealed partial class GrammarBinder
 	public const string ParameterizedRebinding       = "GRAM3009";
 	public const string NamespaceBoundNameRedeclared = "GRAM3010";
 	public const string CircularRebinding            = "GRAM3011";
+	public const string ConflictingHostAlias         = "GRAM3024";
 	public const string ShadowsEnclosingRule         = "GRAM3012";
 	/// <summary>
 	/// Retired. <c>GRAM3013</c> refused a <c>context</c> inside a namespace, on the
@@ -197,7 +198,8 @@ sealed partial class GrammarBinder
 		if (language is null)
 			throw new ArgumentNullException(nameof(language));
 
-		var binder   = new GrammarBinder(language, own ?? int.MaxValue);
+		// What every stage below asks the host about a type is asked of the type an alias names.
+		var binder   = new GrammarBinder(language.WithAliases(HostAliases.Of(file)), own ?? int.MaxValue);
 		var standard = binder.CreateBuiltIn();
 		var global   = new GrammarNamespace("", standard);
 
@@ -359,6 +361,12 @@ sealed partial class GrammarBinder
 	{
 		foreach (var import in usings)
 		{
+			if (import is { IsHost: true, Alias: { } alias })
+			{
+				ImportAlias(alias, import, ns);
+				continue;
+			}
+
 			if (import.IsHost)
 			{
 				ns.ImportHost(import.Name);
@@ -379,6 +387,33 @@ sealed partial class GrammarBinder
 			}
 		}
 	}
+
+	/// <summary>
+	/// A C# alias is the generated file's, which writes every one of the grammar's at its head, so a name is
+	/// one alias wherever it is declared: the same name for the same type again is the same alias, and for
+	/// another is two types under one name.
+	/// </summary>
+	void ImportAlias(string alias, Using import, GrammarNamespace ns)
+	{
+		if (_aliases.TryGetValue(alias, out var known))
+		{
+			if (known != import.Name)
+				Report(
+					ConflictingHostAlias,
+					$"'{alias}' is already an alias of '{known}' in this grammar, and is not also '{import.Name}': " +
+					"the generated file writes every alias of the grammar at its head, where a name stands for one type.",
+					import.At);
+
+			return;
+		}
+
+		_aliases.Add(alias, import.Name);
+
+		ns.ImportHostAlias(new HostAlias(alias, import.Name));
+	}
+
+	/// <summary>The C# aliases met so far, by name, with the type each stands for.</summary>
+	readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
 
 	static GrammarNamespace? FindNamespace(GrammarNamespace from, string name)
 	{

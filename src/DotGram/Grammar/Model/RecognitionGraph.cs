@@ -637,6 +637,9 @@ sealed class RecognitionGraph(
 	/// <summary>The grammar's <c>@using</c> directives, which the generated file needs.</summary>
 	public IReadOnlyList<string> HostImports { get; } = cSharpImports;
 
+	/// <summary>The grammar's <c>@using</c> aliases, which the generated file writes beside its imports.</summary>
+	public IReadOnlyList<HostAlias> HostAliases { get; init; } = [];
+
 	/// <summary>
 	/// The <c>trivia</c> each rule sees, where it matches anything at all (§4.5).
 	/// </summary>

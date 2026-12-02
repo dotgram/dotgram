@@ -202,6 +202,7 @@ reference, and a test fails where the two differ.
 | [`GRAM3021`](../../diagnostics.md#gram3021) | Error | `$q` or `#q` where the rule binds nothing called `q`. |
 | [`GRAM3022`](../../diagnostics.md#gram3022) | Error | Two imports at one scope each declare a `trivia`, and the scope declares none. |
 | [`GRAM3023`](../../diagnostics.md#gram3023) | Error | A name two imports at one scope supply, read where the scope does not declare it. |
+| [`GRAM3024`](../../diagnostics.md#gram3024) | Error | A C# alias whose name an earlier alias of the grammar has for another type. |
 | [`GRAM4001`](../../diagnostics.md#gram4001) | Error | The body of a repetition can match without consuming input. |
 | [`GRAM4002`](../../diagnostics.md#gram4002) | Error | Left recursion the rewrite cannot take. |
 | [`GRAM4003`](../../diagnostics.md#gram4003) | Error | `trivia` must accept empty input. |

@@ -34,6 +34,14 @@ interface ITargetLanguage
 	/// </summary>
 	ITargetLanguage ForLibrary { get; }
 
+	/// <summary>
+	/// This language, asked about a type under what the grammar's aliases stand for: a grammar that
+	/// names a type by an alias of its own (<c>@using R = Ns.Type;</c>) means the type, and every
+	/// stage that asks the host about one asks about that.
+	/// </summary>
+	/// <remarks>This language itself where the grammar declares none, or where there is no host to ask.</remarks>
+	ITargetLanguage WithAliases(IReadOnlyList<HostAlias> aliases);
+
 	/// <summary>How this language is named in what a grammar's author is told.</summary>
 	TargetWording Wording { get; }
 
