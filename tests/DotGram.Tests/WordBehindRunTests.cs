@@ -37,7 +37,11 @@ namespace DotGram.Tests;
 public sealed class WordBehindRunTests
 {
 	/// <param name="Linear">Whether the name before the keyword gives nothing back, and a long reference is refused in linear steps.</param>
-	sealed record Row(string Name, string Grammar, string[] Pieces, bool Linear);
+	/// <param name="Recovers">
+	/// Whether a repetition in it is marked <c>recover</c>, which the reference interpreter reads as a plain repetition: such a
+	/// row is held only to the parser without the proof.
+	/// </param>
+	sealed record Row(string Name, string Grammar, string[] Pieces, bool Linear, bool Recovers = false);
 
 	const string Head = """
 		wordboundary = ['a'..'z' | 'A'..'Z']
@@ -106,15 +110,38 @@ public sealed class WordBehindRunTests
 			Rule  = L.Name & "on" & '=' & L.Name
 			Start = Rule*
 			""", ["a", "1", "on", "o", "n", "=", " ", "!"], false),
+
+		// A turn that recovers ends on its synchronization, which the keyword does not refuse after: the
+		// repetition of such turns before the keyword keeps its ways back.
+		new("a recovering turn before a keyword", """
+			wordboundary = ['a'..'z']
+			trivia = none
+
+			Item  = ['x'] & ['a'..'z']+ recover ';'
+			Start = Item+ & "xy" & '!'
+			""", ["x", "a", "b", ";", "xy", "!", "1"], false, Recovers: true),
+
+		new("a recovering turn that may be none before a keyword", """
+			wordboundary = ['a'..'z']
+			trivia = none
+
+			Item  = ['x'] & ['a'..'z']+ recover ';'
+			Start = ['q'] & Item* & "xy" & '!'
+			""", ["q", "x", "a", "b", ";", "xy", "!", "1"], false, Recovers: true),
 	];
 
 	public static TheoryData<string> Names => new(Rows.Select(static row => row.Name));
 
 	public static TheoryData<string> Settled => new(Rows.Where(static row => row.Linear).Select(static row => row.Name));
 
+	/// <summary>
+	/// Every input answered by the parser with the proof as by the parser without it — whether, how far,
+	/// the value and the message — by methods and by the engine; and, where nothing recovers, accepted
+	/// or refused as the reference interpreter says.
+	/// </summary>
 	[Theory]
 	[MemberData(nameof(Names))]
-	public void Every_input_is_answered_as_the_reference_answers_it(string name)
+	public void Every_input_is_answered_as_without_the_proof_and_as_the_reference_answers_it(string name)
 	{
 		var row     = Rows.Single(one => one.Name == name);
 		var grammar = row.Grammar + "\nparse Start\n";
@@ -125,18 +152,36 @@ public sealed class WordBehindRunTests
 		foreach (var direct in new[] { true, false })
 		{
 			var parser = EmittedCode.Compile(Source(grammar, direct, counts: false));
+			var plain  = EmittedCode.Compile(Source(grammar, direct, counts: false, behind: false));
+			var door   = direct ? "reader" : "engine";
 
 			foreach (var input in Inputs(row))
 			{
-				var expected = ReferenceInterpreter.Parses(graph, start, input);
-				var got      = EmittedCode.Match(parser, "Grammar", "TryParseStart", input).IsSuccess;
+				var got      = Answer(parser, input);
+				var expected = Answer(plain, input);
 
-				if (expected != got && differ.Count < 10)
-					differ.Add($"{name}, {(direct ? "reader" : "engine")}, \"{input}\": the reference says {expected}, the parser {got}");
+				if (got != expected && differ.Count < 10)
+					differ.Add($"{name}, {door}, \"{input}\": without the proof {expected} | with it {got}");
+
+				if (row.Recovers)
+					continue;
+
+				var reference = ReferenceInterpreter.Parses(graph, start, input);
+
+				if (!got.StartsWith(reference ? "True" : "False", StringComparison.Ordinal) && differ.Count < 10)
+					differ.Add($"{name}, {door}, \"{input}\": the reference says {reference}, the parser {got}");
 			}
 		}
 
 		Assert.True(differ.Count == 0, string.Join("\n", differ));
+	}
+
+	/// <summary>Everything a publication answers, as one line: whether, how far, the value and the message.</summary>
+	static string Answer(Assembly assembly, string input)
+	{
+		var match = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+		return $"{match.IsSuccess} {match.Position} {match.Value} {match.Error}";
 	}
 
 	/// <summary>
@@ -196,7 +241,7 @@ public sealed class WordBehindRunTests
 	static IEnumerable<string> Inputs(Row row)
 	{
 		var random = new Random(20261202 + row.Name.Length);
-		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "a=b", "a on b=c", "aon b=c", "a onb=c", "aon=b", "1on=b", "a1on=b", "on=a", "1on=1", "1on = 1a", "1aon=1", "a1on=1" };
+		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "a=b", "a on b=c", "aon b=c", "a onb=c", "aon=b", "1on=b", "a1on=b", "on=a", "1on=1", "1on = 1a", "1aon=1", "a1on=1", "xa;xy!", "xa1;xy!", "xa;xb;xy!", "qxa;xy!", "qxa1;xy!" };
 
 		foreach (var piece in row.Pieces)
 		{
@@ -218,14 +263,15 @@ public sealed class WordBehindRunTests
 		return made;
 	}
 
-	static string Source(string grammar, bool direct, bool counts)
+	static string Source(string grammar, bool direct, bool counts, bool behind = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
-			ClassName     = "Grammar",
-			CSharpScanner = RoslynCSharpScanner.Instance,
-			Direct        = direct,
-			CountRules    = counts,
+			ClassName         = "Grammar",
+			CSharpScanner     = RoslynCSharpScanner.Instance,
+			Direct            = direct,
+			CountRules        = counts,
+			NarrowBehindWords = behind,
 		});
 
 		EmittedCode.Quiet(result.Diagnostics);

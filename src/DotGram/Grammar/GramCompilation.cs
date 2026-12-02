@@ -236,6 +236,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.RememberRunEnds"/>
 	public bool RememberRunEnds { get => Grammar.RememberRunEnds; set => Grammar.RememberRunEnds = value; }
 
+	/// <inheritdoc cref="GrammarOptions.NarrowBehindWords"/>
+	public bool NarrowBehindWords { get => Grammar.NarrowBehindWords; set => Grammar.NarrowBehindWords = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -348,6 +351,14 @@ sealed class GrammarOptions
 	/// compilation defines <c>DOTGRAM_NO_SETTLE</c>, and nowhere else.
 	/// </remarks>
 	public bool SettleRunTails { get; set; } = true;
+
+	/// <summary>
+	/// Whether a run before a word literal is proved never to give back where the literal's look behind
+	/// refuses every character a give-back would leave before it (<c>Determinism.BehindRefuses</c>). On by
+	/// default and not offered in the attribute; off is for a test that holds the parser with the proof to
+	/// the parser without it, which answers every input alike.
+	/// </summary>
+	public bool NarrowBehindWords { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,
