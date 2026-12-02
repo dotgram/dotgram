@@ -159,12 +159,20 @@ static class SharedRecursion
 	}
 
 	/// <summary>
-	/// The return from a rule outside every cycle. Which rule that was tells nothing about what is
-	/// read after it — a rule outside every cycle is never called while it is on the stack, so no cut
-	/// counts it but as a return — and one return for them all makes the rests that differ only in
-	/// which of them they return from one rest: a diamond of such rules, every path down which leaves
-	/// its own returns, is a rest a level rather than a rest a path.
+	/// The return from a rule that cannot reach itself. Which rule that was tells nothing about what
+	/// is read after it — such a rule is never called while it is on the stack, so no cut counts it
+	/// but as a return — and one return for them all makes the rests that differ only in which of
+	/// them they return from one rest: a diamond of such rules, every path down which leaves its own
+	/// returns, is a rest a level rather than a rest a path.
 	/// </summary>
+	/// <remarks>
+	/// Whether a rule can reach itself is asked of every rule with a body, the built-ins among them:
+	/// a cycle through one (<c>word</c> calls the author's <c>wordboundary</c>) is a cycle on the stack
+	/// even where the analysis does not ask about its choices. The pairs of configurations told apart
+	/// only by such returns are one pair now, so a simulation that reached <see cref="States"/> before
+	/// can read further before it does, and may tell a pair at another level or with another witness:
+	/// what it reads is what the budget was standing in for.
+	/// </remarks>
 	sealed class Leave
 	{
 		public static readonly Leave Instance = new();
@@ -528,6 +536,9 @@ static class SharedRecursion
 		readonly Dictionary<RuleSymbol, int>            _component = [];
 		readonly HashSet<RuleSymbol>                    _seams     = [];
 
+		/// <summary>The rules that can reach themselves, built-ins included: their returns are their own, not <see cref="Leave"/>.</summary>
+		readonly HashSet<RuleSymbol>                    _reentrant = [];
+
 		// Kept for the next pair: one search simulates thousands of them.
 		readonly List<State>                            _frontier  = [];
 		readonly List<State>                            _next      = [];
@@ -565,6 +576,11 @@ static class SharedRecursion
 
 			var rules = graph.Rules.Where(rule => !rule.IsBuiltIn && graph.Bodies.ContainsKey(rule)).ToList();
 			var calls = new CallGraph(rules, rule => NodeWalk.Descendants(graph.Bodies[rule]).OfType<Node.Call>().Select(static call => call.Rule));
+			var whole = new CallGraph(graph.Bodies.Keys, rule => NodeWalk.Descendants(graph.Bodies[rule]).OfType<Node.Call>().Select(static call => call.Rule));
+
+			foreach (var component in whole.Components)
+				if (component.Count > 1 || whole.Recurses(component[0]))
+					_reentrant.UnionWith(component);
 
 			var cycles    = 0;
 			var recursive = 0;
@@ -1411,10 +1427,9 @@ static class SharedRecursion
 						break;
 					}
 
-					var cycled = _component.ContainsKey(called);
-					var now    = cycled ? Enter(called, entered) : entered;
+					var now = _component.ContainsKey(called) ? Enter(called, entered) : entered;
 
-					Expand(callee, Push(cycled ? called : Leave.Instance, tail), now, guarded, excluded, forbidden, into, nested + 1, looping);
+					Expand(callee, Push(_reentrant.Contains(called) ? called : Leave.Instance, tail), now, guarded, excluded, forbidden, into, nested + 1, looping);
 
 					break;
 				}

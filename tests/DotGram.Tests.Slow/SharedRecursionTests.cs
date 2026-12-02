@@ -313,6 +313,16 @@ public sealed class SharedRecursionTests(ITestOutputHelper output)
 			true
 		},
 
+		// A cycle through the built-in `word`, whose body calls the author's `wordboundary`: its returns
+		// count toward the cut on recursion as any cycle's do, so the pair behind the long prefix is told.
+		{
+			"cycle through word", "A",
+			"A = W & 'x' | W & 'y' | '{' & A & '}' | 'a'\nW = word\n" +
+				"WB = ['a'..'z'] | '[' & W & ']' | '(' & W & ')' | 'p' & 'p' & 'p' & 'p' & 'p' & 'p' & 'p' & 'p' & '<' & A & '>'\n" +
+				"wordboundary = WB\nStart = A & eof\nparse Start\n",
+			true
+		},
+
 		// The cover: the bracket read once and its tail chosen by a switch.
 		{
 			"row against a bracket, switch cover", "Row",
