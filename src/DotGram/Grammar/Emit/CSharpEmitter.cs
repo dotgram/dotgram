@@ -4910,6 +4910,16 @@ file.Line("return spare;");
 			return graph.AbsentTypes.Contains(results.ValueOf(member)) && !graph.AbsentTypes.Contains(element);
 		}
 
+		// Whether a member holds an array of values that may be absent, which an array of the values gives in place, each
+		// that is not null.
+		bool SkipsIn(ResultMember member, string element)
+		{
+			var absent = graph.Language.OptionalOf(element);
+
+			return member.Rule is { } called && graph.Types.ContainsKey(called) && !graph.AbsentTypes.Contains(element) &&
+				graph.AbsentTypes.Contains(absent) && results.TypeOf(called) == graph.Language.SequenceOf(absent);
+		}
+
 		switch (((Node.Construct)factory.Of).How)
 		{
 			// The author's own C#, written under a `#line` pointing back at it (§7.6).
@@ -5511,6 +5521,7 @@ file.Line("return spare;");
 					var items = Unreserved("items", taken);
 					var at    = Unreserved("at", taken);
 					var one   = Unreserved("one", taken);
+					var each  = Unreserved("each", taken);
 
 					file.Line($"var {count} = 0;");
 
@@ -5523,7 +5534,16 @@ file.Line("return spare;");
 							file.Line($"if ({value} != null)");
 							file.Then($"foreach (var {one} in {value}) {count} += {one}?.Length ?? 0;");
 						}
-						else if (member.IsSequence && Skips(member, element))
+						else if (member.IsSequence && SkipsIn(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} != null)");
+								file.Then($"foreach (var {each} in {one}) {count} += {each} != null ? 1 : 0;");
+							}
+						}
+						else if (member.IsSequence && Skips(member, element) || SkipsIn(member, element))
 						{
 							file.Line($"if ({value} != null)");
 							file.Then($"foreach (var {one} in {value}) {count} += {one} != null ? 1 : 0;");
@@ -5559,8 +5579,28 @@ file.Line("return spare;");
 							}
 						}
 
-						// The values of a repetition of a call that may be absent, each where it is not null.
-						else if (member.IsSequence && Skips(member, element))
+						// The arrays of the turns of a repetition of a call of an array of values that may be absent, each value
+						// that is not null in place.
+						else if (member.IsSequence && SkipsIn(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} == null)");
+								file.Then("continue;");
+								file.Line();
+
+								using (file.Block($"foreach (var {each} in {one})"))
+								{
+									file.Line($"if ({each} != null)");
+									file.Then($"{items}[{at}++] = ({element}){each};");
+								}
+							}
+						}
+
+						// The values of a repetition of a call that may be absent, or of a call of an array of such values, each
+						// where it is not null.
+						else if (member.IsSequence && Skips(member, element) || SkipsIn(member, element))
 						{
 							using (file.Block($"if ({value} != null)"))
 							using (file.Block($"foreach (var {one} in {value})"))

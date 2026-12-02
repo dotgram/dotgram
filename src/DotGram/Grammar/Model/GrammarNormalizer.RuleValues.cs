@@ -289,9 +289,10 @@ sealed partial class GrammarNormalizer
 	/// Whether a type is certainly the string: by its keyword, or rooted in <c>global::</c>. <c>String</c> alone may be a type
 	/// of the host's, which is built as any other type is.
 	/// </summary>
+	/// <remarks>A string that may be absent, <c>@string?</c>, is a string as well: the <c>?</c> adds only that it may be null.</remarks>
 	bool IsText(string type)
 	{
-		return IsText(_language, type);
+		return IsText(_language, AbsentOf(type) ?? type);
 	}
 
 	/// <summary>The same, of a type as a language spells it, wherever a type is asked whether it is the string.</summary>
@@ -302,7 +303,7 @@ sealed partial class GrammarNormalizer
 
 	bool IsSpan(string type)
 	{
-		return _language.Classify(type, out _) == KnownType.SourceSpan;
+		return _language.Classify(AbsentOf(type) ?? type, out _) == KnownType.SourceSpan;
 	}
 
 	/// <summary>What a call is to a string rule that reads it: nothing, its text, a value to join, or a piece that has none.</summary>
@@ -540,6 +541,9 @@ sealed partial class GrammarNormalizer
 
 			unsaid.Add(
 				tail is not null ? $"step {i + 1} of it adds a call of '{type}' to the value so far, or names it, and names nothing to build from"
+				: most == 0 && AbsentCall(alternative, type) is { } taken
+					? $"{which} reads '{taken.Rule.Name}', which is '{_types[taken.Rule]}' and may be null where '{type}' may not; " +
+						$"declare '{rule.Name}' '@{type}?' to hand it on, null and all"
 				: most == 0 ? $"{which} reads no call of '{type}'"
 				: least == 0 && most == 1 ? $"{which} may read none"
 				: (least, most) == (1, 1) ? $"{which} reads one, and another alternative does not"
@@ -569,6 +573,14 @@ sealed partial class GrammarNormalizer
 		{
 			return Operands(seed, type).Most <= 1 && NamesIn(seed).Count == 0;
 		}
+	}
+
+	/// <summary>A call in an alternative of a rule whose value may be absent where the type may not be, of that type otherwise.</summary>
+	Node.Call? AbsentCall(Node alternative, string type)
+	{
+		return AbsentOf(type) is not null ? null : CallsIn(alternative).FirstOrDefault(call =>
+			_types.TryGetValue(call.Rule, out var held) && AbsentOf(held) is { } present && _language.ElementOf(present) is null &&
+			_language.Fits(present, type));
 	}
 
 	/// <summary>The fewest and the most unnamed calls of a type one route through a node reads (§4.1 rule O).</summary>
@@ -644,9 +656,20 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>Whether a rule is an array of the type, whose elements a call of it gives in place (§4.1 rule A).</summary>
+	/// <remarks>
+	/// An array of values that may be absent, <c>@T?[]</c>, gives in place to an array of <c>T</c> each of its values that is
+	/// not null (<see cref="SpreadsAbsent"/>).
+	/// </remarks>
 	bool Spreads(RuleSymbol called, string array)
 	{
-		return _types.TryGetValue(called, out var type) && type == array;
+		return _types.TryGetValue(called, out var type) && type == array || SpreadsAbsent(called, array);
+	}
+
+	/// <summary>Whether a rule is an array of values that may be absent whose values an array of the values takes, each not null.</summary>
+	bool SpreadsAbsent(RuleSymbol called, string array)
+	{
+		return _types.TryGetValue(called, out var type) && _language.ElementOf(array) is { } element && AbsentOf(element) is null &&
+			_language.OptionalOf(element) is var absent && _absent.Contains(absent) && type == _language.SequenceOf(absent);
 	}
 
 	/// <summary>
@@ -734,6 +757,93 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
+	/// Beside the author's <c>=&gt;</c>, each alternative of a rule whose value may be absent (<c>: @T?</c>) given what it yields
+	/// without one (§4.1): null where it reads nothing, or, of a type other than a string or a span, where it reads no call of
+	/// the type and names nothing; the one call of the type that it reads and names nothing else; the text it matched, of a
+	/// string, where it calls no rule.
+	/// </summary>
+	/// <remarks>
+	/// Before the guarded left recursion is split, which asks whether every alternative builds a value: an alternative that is
+	/// null builds one. An alternative left without one is refused as before (CheckConstruction).
+	/// </remarks>
+	void RealiseAbsentAlternatives()
+	{
+		foreach (var rule in _rules)
+		{
+			if (rule.Declaration is null || !_types.TryGetValue(rule, out var type) || AbsentOf(type) is null ||
+				_language.ElementOf(type) is not null || !_bodies.TryGetValue(rule, out var body) || !Constructs(body).Any())
+				continue;
+
+			var text = IsText(type) || IsSpan(type);
+
+			_bodies[rule] = Rebuilt(body, [.. ValueAlternatives(body).Select(alternative => Yielded(rule, alternative, type, text))]);
+		}
+	}
+
+	/// <summary>What one alternative without a <c>=&gt;</c> yields in a rule whose value may be absent (<see cref="RealiseAbsentAlternatives"/>).</summary>
+	Node Yielded(RuleSymbol rule, Node alternative, string type, bool text)
+	{
+		if (alternative is Node.Construct || Tail(alternative, rule) is not null || NamesIn(alternative).Count > 0)
+			return alternative;
+
+		if (YieldsNothing(alternative) || !text && Operands(alternative, type).Most == 0)
+			return new Node.Construct(alternative, new Construction.Expression("null"));
+
+		if (Operands(alternative, type) == (1, 1))
+		{
+			var name = Unreserved("item0", ReservedNames(rule));
+
+			Walk(alternative, part => OperandStep(part, type, name), out var taken);
+
+			return new Node.Construct(taken, new Construction.Operand(name));
+		}
+
+		if (IsText(type) && !NodeWalk.Descendants(alternative).Any(static one => one is Node.Call or Node.External))
+			return new Node.Construct(alternative, new Construction.Expression("parserText.ToString()"));
+
+		return alternative;
+	}
+
+	/// <summary>Whether any alternative of a body reads nothing whatever the input is (<see cref="YieldsNothing"/>).</summary>
+	bool AnyYieldsNothing(Node body)
+	{
+		return ValueAlternatives(body).Any(YieldsNothing);
+	}
+
+	/// <summary>
+	/// Whether a node reads nothing whatever the input is: <c>none</c>, a lookahead, a guard or a condition, what never runs
+	/// (<c>X{0}</c>), and what is made of those only. A repetition that may take turns is not: no turns is an empty run.
+	/// </summary>
+	bool YieldsNothing(Node node)
+	{
+		return YieldsNothing(node, []);
+	}
+
+	bool YieldsNothing(Node node, HashSet<RuleSymbol> seen)
+	{
+		if (DeepStack.Low)
+			return DeepStack.Run(() => YieldsNothing(node, seen));
+
+		return node switch
+		{
+			Node.Empty or Node.Lookahead or Node.Guard or Node.Condition or Node.Behind => true,
+			Node.Literal(var literal)                => literal.Length == 0,
+			Node.Sequence(var parts)                 => parts.All(part => YieldsNothing(part, seen)),
+			Node.Choice(var alternatives)            => alternatives.All(alternative => YieldsNothing(alternative, seen)),
+			Node.Repeat(var body, _, var max)        => max == 0 || YieldsNothing(body, seen),
+			Node.Counted(var body, _, _)             => YieldsNothing(body, seen),
+			Node.Atomic(var body)                    => YieldsNothing(body, seen),
+			Node.Marked(var body, _)                 => YieldsNothing(body, seen),
+			Node.Capture(_, var body)                => YieldsNothing(body, seen),
+			Node.Bind(_, var body, _)                => YieldsNothing(body, seen),
+			Node.Construct(var body, _)              => YieldsNothing(body, seen),
+			Node.Call(var called, _)                 => called is { IsBuiltIn: true, Name: "none" } ||
+				!called.IsBuiltIn && seen.Add(called) && _bodies.TryGetValue(called, out var read) && YieldsNothing(read, seen),
+			_                                        => false,
+		};
+	}
+
+	/// <summary>
 	/// What is decided before the left-recursive rules are rewritten: a string that is its own text and a span are left the
 	/// extent they matched, and a rule of another type is given its operand or its construction on each alternative, a step its
 	/// value so far, so that the rewrite folds constructions as it does for any rule that writes them.
@@ -752,6 +862,12 @@ sealed partial class GrammarNormalizer
 			{
 				// Names change nothing in a string or a span: where nothing reads them they are dropped, and where a guard or a
 				// switch does they stay, and the extent is built from the text the rule matched.
+				// A string that may be absent and has an alternative that reads nothing is that alternative's null and the
+				// others' text: a value of its own, which a capture of it holds as it is.
+				case ValueSource.Extent when IsText(value.Type) && AbsentOf(value.Type) is not null && AnyYieldsNothing(body):
+					_bodies[rule] = Extended(ReadsValues(body) ? UnnamedUnread(body) : Unnamed(body), "parserText.ToString()", true);
+					break;
+
 				case ValueSource.Extent when IsText(value.Type):
 					_types.Remove(rule);
 					_extents[rule] = value.Type;
@@ -778,7 +894,7 @@ sealed partial class GrammarNormalizer
 
 				// A span is the bounds of what it matched: a name nothing reads is dropped, and a name a guard reads stays.
 				case ValueSource.Extent:
-					_bodies[rule] = Extended(ReadsValues(body) ? UnnamedUnread(body) : Unnamed(body), "parserSpan");
+					_bodies[rule] = Extended(ReadsValues(body) ? UnnamedUnread(body) : Unnamed(body), "parserSpan", AbsentOf(value.Type) is not null);
 					break;
 
 				// Names change nothing in a string or an array either: the ones nothing reads are dropped.
@@ -790,16 +906,6 @@ sealed partial class GrammarNormalizer
 				case ValueSource.Operand:
 				case ValueSource.Constructed:
 					_bodies[rule] = Operated(rule, value);
-					break;
-
-				// Beside the author's '=>', an alternative that yields no value in a rule whose value may be absent yields null,
-				// as it does where no alternative writes one (§4.1 case 3).
-				case ValueSource.Explicit when AbsentOf(value.Type) is not null:
-					_bodies[rule] = Rebuilt(body, [.. ValueAlternatives(body).Select(alternative =>
-						alternative is not Node.Construct && Tail(alternative, rule) is null && NamesIn(alternative).Count == 0 &&
-						Operands(alternative, value.Type).Most == 0
-							? new Node.Construct(alternative, new Construction.Expression("null"))
-							: alternative)]);
 					break;
 
 				// A name inside a lookahead has been told already, where the rule is (CheckLookaheadCaptures): one error is said at
@@ -1020,7 +1126,12 @@ sealed partial class GrammarNormalizer
 			// in two alternatives would be one member holding two kinds of thing.
 			var reserved = ReservedNames(rule);
 
-			_bodies[rule] = Rebuilt(_bodies[rule], [.. ValueAlternatives(_bodies[rule]).Select(one => Joined(rule, one, reserved))]);
+			// In a string that may be absent, an alternative that reads nothing is null (§4.1).
+			var absent = AbsentOf(value.Type) is not null;
+
+			_bodies[rule] = Rebuilt(_bodies[rule], [.. ValueAlternatives(_bodies[rule]).Select(one => absent && YieldsNothing(one)
+				? new Node.Construct(one, new Construction.Expression("null"))
+				: Joined(rule, one, reserved))]);
 		}
 	}
 
@@ -2053,32 +2164,34 @@ sealed partial class GrammarNormalizer
 	/// <summary>A rule of another type whose value nothing says, with the alternatives that leave it unsaid.</summary>
 	string ValueMessage(RuleSymbol rule, string type, bool recursive, List<string> unsaid, bool named, HashSet<string> names)
 	{
-		var list = string.Join(", ", names);
+		var list  = string.Join(", ", names);
+		var built = AbsentOf(type) ?? type;
 
 		// The names build the value on some alternatives and the rest name none of them.
-		if (named && unsaid.Count > 0 && Fill(type, [.. names]) is { } fill)
+		if (named && unsaid.Count > 0 && Fill(built, [.. names]) is { } fill)
 			return $"'{rule.Name}' is built by '{Shown(fill)}' from its names, and {string.Join("; ", unsaid)}. Write '=> …' on " +
 				"every alternative, or name the parts there too.";
 
 		var why = unsaid.Count > 0 ? string.Join("; ", unsaid) + "." : "";
 
 		if (named)
-			why += (why.Length > 0 ? " " : "") + $"No constructor of '{type}' has every parameter covered by its names ({list}), " +
+			why += (why.Length > 0 ? " " : "") + $"No constructor of '{built}' has every parameter covered by its names ({list}), " +
 				"or two are covered equally, and they set none of its settable properties.";
 
 		return recursive
 			? $"'{rule.Name}' is left-recursive and declares '{type}', and which value a step hands on is not said: {why} " +
 				"Write '=> …' on each alternative."
 			: $"'{rule.Name}' declares '{type}' and does not say how to build it: {why} Only a string or a span is what the rule " +
-				$"matched (§4.1). Write '=> …' on each alternative, or leave one unnamed call of '{type}' on every route.";
+				$"matched (§4.1). Write '=> …' on each alternative, or leave one unnamed call of '{built}' on every route" +
+				(built == type ? "." : ", or none on a route that is null.");
 
 		string Shown(Construction construction)
 		{
 			return construction switch
 			{
-				Construction.Constructor(var order, _) => $"{type}({string.Join(", ", order)})",
-				Construction.Initializer(var bindings) => $"{type} {{ {string.Join(", ", bindings.Select(static one => one.Property))} }}",
-				_ => type,
+				Construction.Constructor(var order, _) => $"{built}({string.Join(", ", order)})",
+				Construction.Initializer(var bindings) => $"{built} {{ {string.Join(", ", bindings.Select(static one => one.Property))} }}",
+				_ => built,
 			};
 		}
 	}

@@ -80,7 +80,8 @@ sealed partial class GrammarNormalizer
 					reason = $"The yield element type must be a {HostLanguage} type written as '@T'.";
 				else if (SkipsAbsent(element, collectedType))
 					reason = $"'{element.Name}' is '{_types[element]}', and '{_types[root]}' leaves it out where it is null, which a " +
-						$"stream that hands on each element as it is read does not: yield '{_language.OptionalOf(collectedType)}' (§4.1 case 2).";
+						$"stream that hands on each element as it is read does not: declare '{root.Name}' " +
+						$"'@{_language.SequenceOf(_language.OptionalOf(collectedType))}' and yield '{_language.OptionalOf(collectedType)}' (§4.1 case 2).";
 				else if (!_types.TryGetValue(element, out var actual) || !_language.Fits(actual, collectedType))
 					reason = $"The result of '{element.Name}' is not an element of the published collection '{_types[root]}'.";
 				else if (!PublicationFits(_language, actual, type.Element, publication.DeclaredIn))

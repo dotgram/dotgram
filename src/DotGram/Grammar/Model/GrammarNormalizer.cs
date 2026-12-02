@@ -286,6 +286,9 @@ sealed partial class GrammarNormalizer
 
 		// A rule that comes back to itself past a prefix that may stand is split as written, before its value is decided: the
 		// rules it is split into are decided as any rule is (GrammarNormalizer.Guarded.cs).
+		// Before the guarded left recursion is split, which asks whether every alternative builds a value: in a rule whose
+		// value may be absent, an alternative beside a `=>` that yields nothing yields null.
+		normalizer.RealiseAbsentAlternatives();
 		normalizer.RewriteGuardedLeftRecursion();
 
 		// Once every type is known, and the groups that build a value have become rules: one decision per rule, before

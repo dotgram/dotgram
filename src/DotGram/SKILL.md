@@ -349,7 +349,8 @@ Sized : @string = '<' & n: Num & '>' => @("<" + n + ">")
 
 **A value that may be absent is declared `: @T?`.** An alternative that reads no call of `T` and names
 nothing is then `null` — no `=> @(null!)` — and an array of `T` leaves those nulls out, where `@T?[]`
-keeps them (each such place is an Information, `GRAM4067`):
+keeps them (each such place is an Information, `GRAM4067`). `@string?` stays a string: only an
+alternative that reads nothing (`none`) is `null`:
 
 ```dotgram
 Item  : @Model.Rule?  = Key | Range | none     // none yields null

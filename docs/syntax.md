@@ -1148,9 +1148,14 @@ is about. Over characters a rule earns its own commit only by being written insi
    does not: in `Item : @Model.Rule? = Key | Range | none` the third alternative yields `null`, with no `=>` and no
    warning. A route that may skip the call, `Key?`, is the call or `null`. The same holds beside the author's `=>` on
    other alternatives, `@int? = d: Digits => @(int.Parse(d)) | '-'`. An alternative that names something is built as
-   §7.3 says, of `T`. Only a C# type may be absent: `: Key?`, a type taken from a rule, is `GRAM4011`. `null` stays a
-   reserved word with no meaning in a grammar (§2): the `?` is the declaration.
-4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; a rule typed by a rule that
+   §7.3 says, of `T`, and a value that may be absent handed to a parameter that cannot be null is refused there
+   (`GRAM4008`), as a capture made on some paths only is. Only a C# type may be absent: `: Key?`, a type taken from a
+   rule, is `GRAM4011`, and so is `?` on a type that may be absent already (`@Nullable<int>?`). `null` stays a reserved
+   word with no meaning in a grammar (§2): the `?` is the declaration. A string or a span that may be absent is case 4.
+4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; and `@string?` or
+   `@SourceSpan?`, which is the same string or span with one thing more: an alternative that reads nothing whatever the
+   input (`none`, a lookahead, what never runs) is `null`, where a run of no turns is still `""`, and a string that is
+   `null` joins nothing to the string around it. A rule typed by a rule that
    declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
    of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
    or a `@char` rule gives its value, a rule that declares no type is read through, and a literal or any other piece of

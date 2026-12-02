@@ -72,4 +72,9 @@ readonly record struct ObjectMember(string Name, string Type, bool IsRequired);
 /// is never null. What a capture an alternative does not make is handed (§7.3).
 /// </param>
 /// <param name="IsParams">A <c>params</c> array, which a call may hand one element, several or none.</param>
-readonly record struct MethodParameter(string Name, string Type, bool IsOptional, bool AdmitsNull = false, bool IsParams = false);
+/// <param name="ElementsAdmitNull">
+/// It is an array whose elements may be nothing, in the same sense: what an array of values that may be absent (§4.1) is
+/// handed to.
+/// </param>
+readonly record struct MethodParameter(
+	string Name, string Type, bool IsOptional, bool AdmitsNull = false, bool IsParams = false, bool ElementsAdmitNull = false);

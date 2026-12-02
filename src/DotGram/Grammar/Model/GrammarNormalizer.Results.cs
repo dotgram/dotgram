@@ -46,6 +46,21 @@ sealed partial class GrammarNormalizer
 			if (rule.Declaration?.Type is not { } type)
 				continue;
 
+			// A type that may be absent already, the framework's Nullable<T>, is not made so again: C# has no `int??` (CS0453).
+			if (type.IsOptional && (type.IsHost || IsTypeKeyword(type.Name)) &&
+				_language.IsOptionalAsWritten(type.Name, type.TypeArguments.Count > 0 ? type.Definition : null, Imports(_model.Root)))
+			{
+				Report(
+					UnbuiltRuleType,
+					$"'{rule.Name}' declares its type as '{type.Name}?', and '{type.Name}' may be absent already: write it without '?'.",
+					type.At);
+
+				// Read as written without the '?', so that what follows is said of the rule as it would be.
+				_types[rule] = TypeName(type with { IsOptional = false });
+
+				continue;
+			}
+
 			if (type.IsHost || IsTypeKeyword(type.Name))
 			{
 				_types[rule] = TypeName(type);
@@ -112,9 +127,14 @@ sealed partial class GrammarNormalizer
 	/// The alternatives of a body, each built as the text or the bounds the rule matched: what the extent is, written as
 	/// a construction, for a rule whose captures are read and so are kept.
 	/// </summary>
-	Node Extended(Node body, string expression)
+	/// <remarks>
+	/// In a rule whose value may be absent (<c>@string?</c>, <c>@SourceSpan?</c>), an alternative that reads nothing whatever
+	/// the input is null instead (§4.1).
+	/// </remarks>
+	Node Extended(Node body, string expression, bool absent = false)
 	{
-		return Rebuilt(body, [.. ValueAlternatives(body).Select(alternative => new Node.Construct(alternative, new Construction.Expression(expression)))]);
+		return Rebuilt(body, [.. ValueAlternatives(body).Select(alternative => new Node.Construct(
+			alternative, new Construction.Expression(absent && YieldsNothing(alternative) ? "null" : expression)))]);
 	}
 
 	/// <summary>
@@ -508,6 +528,26 @@ sealed partial class GrammarNormalizer
 							$"'{name}' is captured on some paths of this alternative of '{declaration.Name}' only, and the " +
 							$"constructor of '{type}' takes it as '{parameter.Name}', which cannot be null. Capture it on " +
 							"every path, give the parameter a type that can be null, or build the value with '=>' (§7.3).",
+							CaptureAt(declaration, name));
+
+						continue;
+					}
+
+					// A value that may be absent (`: @T?`) is held to the same as a capture made on some paths only, and an array
+					// of such values to an array whose elements may be nothing.
+					if (members.FirstOrDefault(member => member.Name == name) is { } captured && TypeOf(captured) is var holds &&
+						(AbsentOf(holds) is not null && !parameter.AdmitsNull ||
+							_language.ElementOf(holds) is { } elements && AbsentOf(elements) is not null &&
+							_language.ElementOf(parameter.Type) is not null && !parameter.ElementsAdmitNull))
+					{
+						var whole = AbsentOf(holds) is not null;
+
+						Report(
+							UnbuiltConstruction,
+							$"'{name}' holds '{holds}', {(whole ? "which" : "whose elements")} may be null (§4.1), and the constructor " +
+							$"of '{type}' that '{declaration.Name}' is built by takes it as '{parameter.Name}', " +
+							$"{(whole ? "which cannot be null" : "whose elements cannot be")}. Give the parameter a type that can be " +
+							"null, or build the value with '=>' (§7.3).",
 							CaptureAt(declaration, name));
 
 						continue;
@@ -1010,12 +1050,14 @@ sealed partial class GrammarNormalizer
 
 			foreach (var alternative in ValueAlternatives(_bodies[rule]))
 			{
-				var gathered = new List<string>();
-				var spreads  = 0;
-				var body     = Gather(alternative, null);
+				var gathered      = new List<string>();
+				var spreads       = 0;
+				var absentSpreads = false;
+				var body          = Gather(alternative, null);
 
-				// One call of the array's own type, read once, is the whole value: handed back as it is.
-				rewritten.Add(new Node.Construct(body, gathered.Count == 1 && spreads == 1 && Walk(body, part =>
+				// One call of the array's own type, read once, is the whole value: handed back as it is. Not an array of values
+				// that may be absent, whose nulls are left out.
+				rewritten.Add(new Node.Construct(body, gathered.Count == 1 && spreads == 1 && !absentSpreads && Walk(body, part =>
 					part is Node.Capture(var name, Node.Call) && name == gathered[0] ? new WalkStep(part, true) : null, out _) == (1, 1)
 					? new Construction.Operand(gathered[0])
 					: new Construction.Sequence(gathered)));
@@ -1037,11 +1079,13 @@ sealed partial class GrammarNormalizer
 						case Node.Capture(var name, Node.Call call) when Collects(call, element, value.Type, []):
 							Take(name, group);
 
-							if (SkipsAbsent(call.Rule, element))
+							if (SkipsAbsent(call.Rule, element) || SpreadsAbsent(call.Rule, value.Type))
 								MarkAbsentElement(rule, call.Rule, element);
 
 							if (Spreads(call.Rule, value.Type))
 								spreads++;
+
+							absentSpreads |= SpreadsAbsent(call.Rule, value.Type);
 
 							return new WalkStep(part, false);
 
@@ -1051,11 +1095,13 @@ sealed partial class GrammarNormalizer
 
 							Take(name, group);
 
-							if (SkipsAbsent(call.Rule, element))
+							if (SkipsAbsent(call.Rule, element) || SpreadsAbsent(call.Rule, value.Type))
 								MarkAbsentElement(rule, call.Rule, element);
 
 							if (Spreads(call.Rule, value.Type))
 								spreads++;
+
+							absentSpreads |= SpreadsAbsent(call.Rule, value.Type);
 
 							return new WalkStep(new Node.Capture(name,
 								Spreads(call.Rule, value.Type) ? call
@@ -1178,7 +1224,9 @@ sealed partial class GrammarNormalizer
 			constructors = _results.TryGetValue(named, out var made)
 				? [[.. made.Select(member => member.IsOptional && !member.IsSequence
 					? new MethodParameter(member.Name, _language.OptionalElementOf(TypeOf(member)) is null ? TypeOf(member) + "?" : TypeOf(member), false, true)
-					: new MethodParameter(member.Name, TypeOf(member), false))]]
+					: new MethodParameter(
+						member.Name, TypeOf(member), false, AbsentOf(TypeOf(member)) is not null,
+						ElementsAdmitNull: _language.ElementOf(TypeOf(member)) is { } element && AbsentOf(element) is not null))]]
 				: [[.. CaptureLayout.Of(body, BuildsValue, null).Slots.GroupBy(static slot => slot.Name, StringComparer.Ordinal)
 					.Select(slots => new MethodParameter(slots.Key, "", false, !slots.Any(static slot => slot.IsSequence) && !Writes(body, slots.Key)))]];
 
@@ -1513,7 +1561,7 @@ sealed partial class GrammarNormalizer
 			if (found.Count < 2)
 				continue;
 
-			var types  = found.Select(member => _types[member.Rule!]).Distinct(StringComparer.Ordinal).Count();
+			var types = found.Select(member => _types[member.Rule!]).Distinct(StringComparer.Ordinal).Count();
 
 			// Where one of them may be absent and the array's elements may not, the member holds values that may be, and the
 			// array takes those that are not null.
