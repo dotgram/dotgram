@@ -1144,6 +1144,30 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	}
 
 	/// <summary>
+	/// What a call of a rule the engine scans first recorded, given back where it matched, as the generated reader's
+	/// Refuse_DotGram_Gave gives it back from three numbers: where the furthest refusal moved on, it goes back to where it
+	/// stood with nothing named there; where it stood still, the sets that tied there after the call began are taken back.
+	/// </summary>
+	void Gave(int at, int tied)
+	{
+		if (_refusedAt != at || tied < 0)
+		{
+			_refusedAt = at;
+			_said.Clear();
+			_refused.Clear();
+
+			return;
+		}
+
+		if (_said.Count - 1 <= tied)
+			return;
+
+		_said.RemoveRange(1 + tied, _said.Count - 1 - tied);
+		_refused.Clear();
+		_refused.UnionWith(_said.Where(static index => index >= 0));
+	}
+
+	/// <summary>
 	/// How many sets tied after the first where the reading stands, for <see cref="RefuseNamed"/>: -1 where nothing
 	/// is recorded there yet, or what is recorded there names nothing.
 	/// </summary>
@@ -1286,6 +1310,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				var at    = _p;
 				var stood = call.Over >= 0 ? Stood() : 0;
 				var named = call.Names >= 0 ? Named() : 0;
+				var gaveAt = _refusedAt;
+				var gaveTied = _said.Count == 0 || _said[0] < 0 ? -1 : _said.Count - 1;
 
 				if (!Run(call.Target, out var value))
 				{
@@ -1308,6 +1334,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 					return false;
 				}
+
+				// A rule the engine scans first, matched: what it recorded no further than where it ended is given back.
+				if (call.GivesBack && _refusedAt <= _p && _refusedAt >= at)
+					Gave(gaveAt, gaveTied);
 
 				// Inside a look nothing is built, so there is nothing to take.
 				if (call.Into is { } into && _unbuilt == 0)

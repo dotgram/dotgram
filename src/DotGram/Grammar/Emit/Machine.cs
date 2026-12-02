@@ -4311,12 +4311,13 @@ sealed partial class Machine
 				// would in a hand-written parser. Nullable scanners cannot say no, and
 				// trivia — the scanner every spaced grammar calls at every seam — is one.
 				// Outside the trivia, only where a refusal of the scan says all there is to say
-				// (ScanSaysAll): a scan tells how far it read, not what it wanted there. The engine reads
+				// (ScanSaysAll), or inside a look, whose refusal is said where the look began whatever
+				// its body read: a scan tells how far it read, not what it wanted there. The engine reads
 				// any other rule in place or calls it; a lowered method, which makes no calls, still
 				// scans one it could not read in place without the arena (Silent), as the plan that
 				// chose the method counted on.
 				if (ScannerOf(rule) is { } scanner &&
-					(_seamRule || SeamReached.Contains(rule) || ScanSaysAll(rule) ||
+					(_seamRule || SeamReached.Contains(rule) || ScanSaysAll(rule) || _doorLooking > 0 || _lookNaming > 0 ||
 					 _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following)))))
 				{
 					_scanned.Add(rule);

@@ -1556,11 +1556,25 @@ sealed class SlicePrinter
 				if (call.Names >= 0)
 					Line(Int(named, Runtime("namedAt", "p")));
 
+				// And what a rule the engine scans first gives back where it matched: where the furthest refusal
+				// stood, and how many sets tied there.
+				var gaveAt   = Temp("ga");
+				var gaveTied = Temp("gc");
+
+				if (call.GivesBack)
+				{
+					Line(Int(gaveAt, Member("refusedAt")));
+					Line(Int(gaveTied, Runtime("gaveTied", "")));
+				}
+
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
 
 				// A machine further down may have outgrown the array of numbers and left another in its place.
 				if (_machine is not null && (_machines.Contains(call.Target) || _reach[call.Target].Overlaps(_machines)))
 					Line("I = P.I;");
+
+				if (call.GivesBack)
+					Line($"if ({end} >= 0 && {Member("refusedAt")} <= {end} && {Member("refusedAt")} >= p) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
 
 				if (call.Says >= 0 || call.Names >= 0 || call.RefusesWith >= 0)
 				{
@@ -2284,6 +2298,9 @@ sealed class SlicePrinter
 				var at       = recorded ? FrameNumber() : "";
 				var stood    = call.Over >= 0 ? FrameNumber() : "";
 				var named    = call.Names >= 0 ? FrameNumber() : "";
+				var gaveFrom = call.GivesBack ? recorded ? at : FrameNumber() : "";
+				var gaveAt   = call.GivesBack ? FrameNumber() : "";
+				var gaveTied = call.GivesBack ? FrameNumber() : "";
 
 				// Where the call refused records something of its own, the position it was made at and how many
 				// sets tied there before it are kept; otherwise not, as whatever takes a failure puts its own back.
@@ -2295,6 +2312,17 @@ sealed class SlicePrinter
 
 				if (named.Length > 0)
 					Line($"{named} = {Runtime("namedAt", "p")};");
+
+				// What a rule the engine scans first gives back where it matched: where it was called, where the
+				// furthest refusal stood, and how many sets tied there.
+				if (call.GivesBack)
+				{
+					if (!recorded)
+						Line($"{gaveFrom} = p;");
+
+					Line($"{gaveAt} = {Member("refusedAt")};");
+					Line($"{gaveTied} = {Runtime("gaveTied", "")};");
+				}
 
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
@@ -2314,6 +2342,9 @@ sealed class SlicePrinter
 				}
 				else
 					Line($"if (p < 0) {FailTo(fail)}");
+
+				if (call.GivesBack)
+					Line($"if ({Member("refusedAt")} <= p && {Member("refusedAt")} >= {gaveFrom}) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
 
 				if (call.Into is { } into)
 				{

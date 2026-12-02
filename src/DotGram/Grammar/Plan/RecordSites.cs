@@ -176,6 +176,13 @@ sealed class MessageSite : RecordSite;
 sealed class LexemeSite : RecordSite;
 
 /// <summary>
+/// A call of a rule the engine scans first, which records nothing of its own: where the call matched and the furthest
+/// refusal stands no further than where it ended, what the call recorded is given back, as the scan that matched
+/// recorded nothing (Machine.ScansFirst).
+/// </summary>
+sealed class GaveSite : RecordSite;
+
+/// <summary>
 /// The end of the input or of a segment, wanted: a look that refuses there, or an entry that reads the
 /// whole input and is left with some.
 /// </summary>

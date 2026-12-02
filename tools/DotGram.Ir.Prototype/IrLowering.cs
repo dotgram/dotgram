@@ -593,7 +593,7 @@ sealed partial class IrLowering
 
 			case Node.Call call:
 				return _functions.TryGetValue(call.Rule, out var target)
-					? new IrStmt.Call(target, null, false) { Says = Saying(call), Names = Naming(call) }
+					? new IrStmt.Call(target, null, false) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call) }
 					: Unsupported(node, "a call of a rule with no body");
 
 			default:
@@ -793,6 +793,12 @@ sealed partial class IrLowering
 	int Naming(Node.Call call)
 	{
 		return Asked(Fact<LexemeSite>(call), misses: false) is { } named ? Expect(Label(named)) : -1;
+	}
+
+	/// <summary>Whether the plan's reader gives back what a call recorded where it matched (<see cref="GaveSite"/>).</summary>
+	bool GivingBack(Node.Call call)
+	{
+		return Asked(Fact<GaveSite>(call), misses: false) is not null;
 	}
 
 	/// <summary>A set as the readers say it: its items, one label.</summary>
@@ -1026,7 +1032,7 @@ sealed partial class IrLowering
 		{
 			_program.GraphNodes++;
 
-			return new IrStmt.Call(target, slot, slot.Kind == IrSlotKind.List) { Says = Saying(call), Names = Naming(call) };
+			return new IrStmt.Call(target, slot, slot.Kind == IrSlotKind.List) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call) };
 		}
 
 		var from = NewSlot(capture.Name + "From", IrSlotKind.Position, null);

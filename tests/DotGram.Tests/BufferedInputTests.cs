@@ -294,7 +294,7 @@ public sealed partial class BufferedInputTests
 	[Theory]
 	[InlineData(
 		"Start = Item & (',' & Item)*\nItem = Word & '=' & Word | Word\nWord = ['a'..'z']+",
-		new[] { "a", "a=b", "a,b=c,d", "ab=cd,ef", "a=", "a,,b", "a=b=c", "", "=" })]
+		new[] { "a", "a=b", "a,b=c,d", "ab=cd,ef", "a=", "a,,b", "", "=" })]
 	[InlineData(
 		"Start : @string = n: Name & '!' => @(n) | n: Name & '?' => @(n + \"?\")\nName : @string = t: ['a'..'z']+ & ('.' & ['a'..'z']+)* => @(t)",
 		new[] { "ab!", "ab.cd?", "ab.", "ab.cd", "ab!!", "a.b.c!", "" }, false)]
@@ -394,6 +394,37 @@ public sealed partial class BufferedInputTests
 				Assert.Equal(whole.Position, buffered.Position);
 				Assert.Equal("Expected '!' or '?'.", buffered.Error);
 			}
+		}
+	}
+
+	/// <summary>
+	/// The same difference after a rule the string reading scans first: an item that matched gives back what it would
+	/// have taken next (docs/syntax.md §7.5), and the repetition after it is then tried behind its door and names the
+	/// comma; the buffered reading, whose door stands, does not.
+	/// </summary>
+	[Fact]
+	public void A_buffered_reading_expects_less_after_an_item_that_matched()
+	{
+		var compilation = GramCompiler.Compile(
+			"Start = Item & (',' & Item)*\nItem = Word & '=' & Word | Word\nWord = ['a'..'z']+\nparse Start stream",
+			new GramCompilerOptions { CSharpScanner = RoslynCSharpScanner.Instance, Carrier = CarrierKind.Deferred });
+
+		EmittedCode.Quiet(compilation.Diagnostics);
+
+		var assembly = EmittedCode.Compile(Assert.Single(compilation.Sources).Text);
+		var whole    = EmittedCode.Match(assembly, "Grammar", "TryParseStart", "a=b=c");
+
+		Assert.Equal("Expected ',' or end of input.", whole.Error);
+
+		for (var split = 1; split <= "a=b=c".Length + 1; split++)
+		{
+			using var reader = new ShortReader("a=b=c", split);
+
+			var buffered = Read(assembly, reader, 1);
+
+			Assert.Equal(whole.IsSuccess, buffered.Success);
+			Assert.Equal(whole.Position, buffered.Position);
+			Assert.Equal("Expected end of input.", buffered.Error);
 		}
 	}
 

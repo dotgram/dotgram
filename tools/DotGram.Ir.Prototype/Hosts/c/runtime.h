@@ -513,6 +513,44 @@ static __attribute__((noinline, unused)) void rt_refuseNamed(Parser *P, int32_t 
 	rt_refuse(P, at, expected);
 }
 
+/* How many sets tied where the furthest refusal stands, before a call of a rule the engine scans first: -1 where what
+   stands there names nothing (Refuse_DotGram_Gave). */
+static inline int32_t rt_gaveTied(Parser *P)
+{
+	return P->saidCount == 0 || P->said[0] < 0 ? -1 : P->saidCount - 1;
+}
+
+/* What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on, it
+   goes back to where it stood with nothing named there; where it stood still, the later ties are taken back. */
+static __attribute__((noinline, unused)) void rt_gave(Parser *P, int32_t at, int32_t tied)
+{
+	if (P->refusedAt != at || tied < 0)
+	{
+		P->refusedAt    = at;
+		P->refusedCount = 0;
+		rt_untie_all(P);
+
+		return;
+	}
+
+	if (P->saidCount - 1 <= tied)
+		return;
+
+	rt_untie_from(P, 1 + tied);
+	P->refusedCount = 0;
+
+	for (int32_t i = 0; i < P->saidCount; i++)
+	{
+		int32_t one = P->said[i], held = 0;
+
+		for (int32_t j = 0; j < P->refusedCount; j++)
+			held |= P->refused[j] == one;
+
+		if (one >= 0 && !held && P->refusedCount < 64)
+			P->refused[P->refusedCount++] = one;
+	}
+}
+
 /* How many sets tied after the first where the reading stands, before a call of a lexeme: -1 where nothing is recorded
    there yet, or what is recorded there names nothing. */
 static inline int32_t rt_namedAt(Parser *P, int32_t p)

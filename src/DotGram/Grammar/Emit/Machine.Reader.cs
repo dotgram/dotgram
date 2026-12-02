@@ -3585,6 +3585,9 @@ sealed partial class Machine
 				: null;
 
 			if (kept is not null)
+				Site(call, 0, static () => new GaveSite());
+
+			if (kept is not null)
 				code.Line(
 					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
 					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");

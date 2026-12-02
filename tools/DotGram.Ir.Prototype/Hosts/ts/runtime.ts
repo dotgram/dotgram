@@ -393,6 +393,37 @@ export class Runtime
 		this.refuse(at, expected);
 	}
 
+	// How many sets tied where the furthest refusal stands, before a call of a rule the engine scans first: -1 where
+	// what stands there names nothing (Refuse_DotGram_Gave).
+	gaveTied(): number
+	{
+		return this.said.length === 0 || this.said[0] < 0 ? -1 : this.said.length - 1;
+	}
+
+	// What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on,
+	// it goes back to where it stood with nothing named there; where it stood still, the later ties are taken back.
+	gave(at: number, tied: number): void
+	{
+		if (this.refusedAt !== at || tied < 0)
+		{
+			this.refusedAt = at;
+			this.refused.length = 0;
+			this.untieAll();
+
+			return;
+		}
+
+		if (this.said.length - 1 <= tied)
+			return;
+
+		this.untieFrom(1 + tied);
+		this.refused.length = 0;
+
+		for (const one of this.said)
+			if (one >= 0 && !this.refused.includes(one))
+				this.refused.push(one);
+	}
+
 	// How many sets tied after the first where the reading stands, before a call of a lexeme: -1 where nothing is
 	// recorded there yet, or what is recorded there names nothing.
 	namedAt(p: number): number
