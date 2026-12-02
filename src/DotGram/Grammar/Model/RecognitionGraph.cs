@@ -1144,6 +1144,13 @@ sealed class RecognitionGraph(
 	/// </remarks>
 	internal Dictionary<Node, FirstSets.First>? FirstByNode { get; set; }
 
+	/// <summary>
+	/// What each repetition the bodies hold can have standing right before it, or null where that is
+	/// not known. A memo, not model state, and by identity for the reason <see cref="FirstByNode"/> is
+	/// (<c>Determinism.Before</c>).
+	/// </summary>
+	internal Dictionary<Node, FirstSets.First?>? BeforeRepeat { get; set; }
+
 	ContinuationCache? _continuations;
 	int _uncachedContinuations = 256;
 

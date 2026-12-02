@@ -9,13 +9,20 @@ namespace DotGram.Grammar.Model;
 sealed class ContinuationCache
 {
 	/// <remarks>
+	/// <para>
 	/// The lead belongs in the key as much as the two character halves do: two continuations
 	/// that begin with the same characters and different nodes are different questions, and
 	/// answering the second from the first is how a repetition would be told it never gives
 	/// back on the strength of somebody else's continuation.
+	/// </para>
+	/// <para>
+	/// So does what the continuation begins with behind a word (<see cref="FollowSets.Continuation.BeginsBehind"/>):
+	/// two continuations alike in every other half and not in that one are two answers to whether a
+	/// run gives back, and to what stands before a node. Minus one where nothing is narrowed.
+	/// </para>
 	/// </remarks>
 	internal readonly record struct Key(
-		Node Node, RuleSymbol? Seam, int Plain, int AfterSeam, FollowSets.Lead Lead);
+		Node Node, RuleSymbol? Seam, int Plain, int AfterSeam, FollowSets.Lead Lead, int BeginsBehind, int Behind);
 
 	sealed class Keys : IEqualityComparer<Key>
 	{
@@ -23,7 +30,7 @@ sealed class ContinuationCache
 		{
 			return ReferenceEquals(x.Node, y.Node) &&
 			ReferenceEquals(x.Seam, y.Seam) && x.Plain == y.Plain && x.AfterSeam == y.AfterSeam &&
-			x.Lead.Equals(y.Lead);
+			x.Lead.Equals(y.Lead) && x.BeginsBehind == y.BeginsBehind && x.Behind == y.Behind;
 		}
 
 		public int GetHashCode(Key key)
@@ -33,6 +40,7 @@ sealed class ContinuationCache
 				var hash = RuntimeHelpers.GetHashCode(key.Node);
 				hash = hash * 31 + (key.Seam is null ? 0 : RuntimeHelpers.GetHashCode(key.Seam));
 				hash = (hash * 31 + key.Plain) * 31 + key.AfterSeam;
+				hash = (hash * 31 + key.BeginsBehind) * 31 + key.Behind;
 				return hash * 31 + key.Lead.GetHashCode();
 			}
 		}
@@ -97,6 +105,9 @@ sealed class ContinuationCache
 
 	internal Key Of(Node node, FollowSets.Continuation following, RuleSymbol? seam)
 	{
-		return new(node, seam, Identify(following.Plain), Identify(following.AfterSeam), following.Lead);
+		return new(
+			node, seam, Identify(following.Plain), Identify(following.AfterSeam), following.Lead,
+			following.BeginsBehind is { } begins ? Identify(begins) : -1,
+			following.Behind is { } behind ? Identify(behind) : -1);
 	}
 }
