@@ -118,5 +118,4 @@ Web	DotGram.Web.Rfc8259.g.cs	RS1035 // Read only to hand the caller's cultures t
 Web	DotGram.Web.Rfc8259.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Web	DotGram.Web.Rfc8259.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
 Web	DotGram.Web.Rfc8259.g.cs	RS1035 // This thread's own cultures, put back before it waits for the next reading.
-Web	DotGram.Web.Rfc8288.g.cs	0649
 Web	DotGram.Web.Rfc9110.g.cs	0649
