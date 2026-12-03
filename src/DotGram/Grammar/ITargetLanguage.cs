@@ -34,6 +34,14 @@ interface ITargetLanguage
 	/// </summary>
 	ITargetLanguage ForLibrary { get; }
 
+	/// <summary>
+	/// This language, asked about a type under what the grammar's aliases stand for: a grammar that
+	/// names a type by an alias of its own (<c>@using R = Ns.Type;</c>) means the type, and every
+	/// stage that asks the host about one asks about that.
+	/// </summary>
+	/// <remarks>This language itself where the grammar declares none, or where there is no host to ask.</remarks>
+	ITargetLanguage WithAliases(IReadOnlyList<HostAlias> aliases);
+
 	/// <summary>How this language is named in what a grammar's author is told.</summary>
 	TargetWording Wording { get; }
 
@@ -180,6 +188,12 @@ interface ITargetLanguage
 	string? OptionalElementOf(string spelling);
 
 	/// <summary>
+	/// The spelling of a value of <paramref name="type"/> that may be absent, by the language's own notation:
+	/// <c>int?</c> of <c>int</c>. A spelling that is optional already is its own.
+	/// </summary>
+	string OptionalOf(string type);
+
+	/// <summary>
 	/// Whether a value of a type can be null as it stands, needing neither a wrapper to be made
 	/// optional nor a cast to be held as one: text, object, a sequence, or one of
 	/// <paramref name="references"/>, the spellings the host said are references
@@ -270,6 +284,12 @@ interface ITargetLanguage
 	/// beside the grammar's imports. False where <see cref="KnowsHostNames"/> is.
 	/// </summary>
 	bool HostAnswersTo(string name, IReadOnlyList<string> imports);
+
+	/// <summary>
+	/// Whether the generated file cannot write <paramref name="directive"/>, an alias as the file writes it
+	/// (<c>R = Ns.Type</c>), where the host stands. No where this cannot say (<see cref="KnowsHostNames"/>).
+	/// </summary>
+	bool HostRefusesAlias(string directive);
 
 	/// <summary>
 	/// The simple names in a fragment that bind to nothing where the generated code stands, beside

@@ -43,7 +43,7 @@ public class TargetLanguageTests
 		var (isSuccess, _, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseOther", "x");
 
 		Assert.False(isSuccess);
-		Assert.Equal("Expected ['0'..'9'].", error);
+		Assert.Equal("Expected Leaf.", error);
 		Assert.Equal(7, EmittedCode.Match(assembly, "Grammar", "TryParseRoot", "7").Value);
 	}
 
@@ -51,28 +51,29 @@ public class TargetLanguageTests
 	/// Where the host cannot be seen, which declared types a rule that captures but builds nothing is
 	/// refused for (GRAM4008): one the normalizer reads loosely as C#'s own — <c>System.int</c> and
 	/// <c>System.nint</c> among them, which C# itself would not read — is never built from captures on
-	/// the host's behalf. Any other is left for the build that sees the host. The nullable and the
-	/// <c>global::</c> spellings are held to what they were answered before the question moved, too.
+	/// the host's behalf. Any other is left for the build that sees the host. A type written to be absent,
+	/// <c>@int?</c>, is built as the type itself would be, and is refused where that is; the <c>global::</c>
+	/// spellings are held to what they were answered before the question moved.
 	/// </summary>
 	[Theory]
 	[InlineData("int",                  true)]
-	[InlineData("int?",                 false)]
+	[InlineData("int?",                 true)]
 	[InlineData("System.int",           true)]
 	[InlineData("global::System.int",   false)]
 	[InlineData("global::int",          false)]
 	[InlineData("Int32",                true)]
-	[InlineData("Int32?",               false)]
+	[InlineData("Int32?",               true)]
 	[InlineData("System.Int32",         true)]
-	[InlineData("System.Int32?",        false)]
+	[InlineData("System.Int32?",        true)]
 	[InlineData("global::Int32",        false)]
 	[InlineData("global::System.Int32", false)]
 	[InlineData("String",               true)]
 	[InlineData("global::String",       false)]
 	[InlineData("System.nint",          true)]
-	[InlineData("nuint?",               false)]
+	[InlineData("nuint?",               true)]
 	[InlineData("IntPtr",               true)]
 	[InlineData("System.UIntPtr",       true)]
-	[InlineData("System.Decimal?",      false)]
+	[InlineData("System.Decimal?",      true)]
 	[InlineData("Row",                  false)]
 	[InlineData("Row?",                 false)]
 	[InlineData("System.Row",           false)]

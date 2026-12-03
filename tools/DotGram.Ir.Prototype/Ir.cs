@@ -153,6 +153,18 @@ abstract record IrStmt
 		/// </summary>
 		public int Says { get; init; } = -1;
 
+		/// <summary>
+		/// The name of a rule that reads one lexeme, said where the call refused having read nothing over what
+		/// the call recorded there, as the generated reader's Refuse_DotGram_Named says it; -1 for none.
+		/// </summary>
+		public int Names { get; init; } = -1;
+
+		/// <summary>
+		/// Whether what the call recorded is given back where it matched and the furthest refusal stands no further
+		/// than where it ended, as the generated reader's Refuse_DotGram_Gave gives it back: a rule the engine scans first.
+		/// </summary>
+		public bool GivesBack { get; init; }
+
 		/// <summary>The guard asked before <see cref="RefusesWith"/> is recorded, where the choice has one group led by a guard (<see cref="IrUnless"/>).</summary>
 		public IrUnless? Unless { get; init; }
 	}

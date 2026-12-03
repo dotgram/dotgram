@@ -1107,6 +1107,81 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		Refuse(at, expected);
 	}
 
+	/// <summary>
+	/// The name of a rule that reads one lexeme, recorded where a call of it refused having read nothing, as the
+	/// generated parser's Refuse_DotGram_Named records it: what the call recorded there is dropped for the name
+	/// — all of it where nothing was named there before the call (<paramref name="stood"/> below 0), and
+	/// otherwise the sets that tied after the first that many — unless what the call recorded there holds a rule's own
+	/// words; words recorded before the call stay whatever is said for it, and are the whole answer still.
+	/// Where the call named nothing there, nothing is said for it either; quiet, or in a look, nothing at all.
+	/// </summary>
+	void RefuseNamed(int at, int expected, int stood)
+	{
+		if (_quiet > 0 || _silent || at != _refusedAt || _said.Skip(stood < 0 ? 0 : 1 + stood).Any(Spoke))
+			return;
+
+		if (stood < 0)
+		{
+			if (NamesNothing())
+				return;
+
+			_said.Clear();
+			_said.Add(expected);
+			_refused.Clear();
+			_refused.Add(expected);
+
+			return;
+		}
+
+		if (_said.Count - 1 <= stood)
+			return;
+
+		_said.RemoveRange(1 + stood, _said.Count - 1 - stood);
+		_refused.Clear();
+		_refused.UnionWith(_said.Where(static index => index >= 0));
+
+		Refuse(at, expected);
+	}
+
+	/// <summary>
+	/// What a call of a rule the engine scans first recorded, given back where it matched, as the generated reader's
+	/// Refuse_DotGram_Gave gives it back from three numbers: where the furthest refusal moved on, it goes back to where it
+	/// stood with nothing named there; where it stood still, the sets that tied there after the call began are taken back.
+	/// </summary>
+	void Gave(int at, int tied)
+	{
+		if (_refusedAt != at || tied < 0)
+		{
+			_refusedAt = at;
+			_said.Clear();
+			_refused.Clear();
+
+			return;
+		}
+
+		if (_said.Count - 1 <= tied)
+			return;
+
+		_said.RemoveRange(1 + tied, _said.Count - 1 - tied);
+		_refused.Clear();
+		_refused.UnionWith(_said.Where(static index => index >= 0));
+	}
+
+	/// <summary>
+	/// How many sets tied after the first where the reading stands, for <see cref="RefuseNamed"/>: -1 where nothing
+	/// is recorded there yet, or what is recorded there names nothing.
+	/// </summary>
+	int Named()
+	{
+		return _refusedAt < _p || NamesNothing() ? -1 : _said.Count - 1;
+	}
+
+	/// <summary>Whether what is recorded where the reading stands furthest names nothing, as the generated parser's null set with no ties.</summary>
+	bool NamesNothing()
+	{
+		return _said.Count == 0 || _said.Count == 1 && _said[0] < 0;
+	}
+
 	/// <summary>Whether a set holds a rule's own words, which the generated parser marks.</summary>
 	bool Spoke(int expected)
 	{
@@ -1234,6 +1309,9 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			{
 				var at    = _p;
 				var stood = call.Over >= 0 ? Stood() : 0;
+				var named = call.Names >= 0 ? Named() : 0;
+				var gaveAt = _refusedAt;
+				var gaveTied = _said.Count == 0 || _said[0] < 0 ? -1 : _said.Count - 1;
 
 				if (!Run(call.Target, out var value))
 				{
@@ -1242,6 +1320,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					// The rule's own words, where it read nothing: the furthest refusal has not passed the call.
 					if (call.Says >= 0 && _refusedAt <= at)
 						Refuse(at, call.Says);
+
+					// A rule that reads one lexeme, where it read nothing: its name over what it recorded there.
+					if (call.Names >= 0 && _refusedAt == at)
+						RefuseNamed(at, call.Names, named);
 
 					var with = call.RefusesWith >= 0 ? Unless(call.Unless, call.RefusesWith, frame) : -1;
 
@@ -1252,6 +1334,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 					return false;
 				}
+
+				// A rule the engine scans first, matched: what it recorded no further than where it ended is given back.
+				if (call.GivesBack && _refusedAt <= _p && _refusedAt >= at)
+					Gave(gaveAt, gaveTied);
 
 				// Inside a look nothing is built, so there is nothing to take.
 				if (call.Into is { } into && _unbuilt == 0)

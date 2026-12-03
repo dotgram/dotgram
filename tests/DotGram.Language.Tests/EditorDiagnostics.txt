@@ -217,6 +217,16 @@ namespace A { W = 'a' }
 namespace B { W = 'b' }
 P = W
 parse P
+=== GRAM2026
+@using R = Ns.Item[];
+A = 'a'
+parse A
+=== GRAM3024
+@using R = Ns.A;
+@using R = Ns.B;
+A = 'a'
+parse A
+--- GRAM3025 needs the host's source, which the editor does not have: the compiler is asked whether the host has a type, a namespace or a global using alias of the name
 === GRAM4001
 A = ('a'?)*
 parse A
@@ -534,6 +544,11 @@ parse E
 A : @int = ['0'..'9']+ => @int.Parse(parserText)
 R : @int = l: A & r: A => (l & r)
 parse R
+=== GRAM4067
+Key   : @string   = k: ['a'..'z']+ => @(k)
+Item  : @string?  = Key | '-'
+Items : @string[] = Item & (';' & Item)*
+parse Items
 === GRAM5001
 A = 'a' & any* & 'b'
 find A

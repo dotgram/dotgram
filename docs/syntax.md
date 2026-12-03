@@ -109,6 +109,35 @@ Header = "H" & '|' & date: Date & '|' & source: Text & eol
 is C#'s own directive, semicolon and all; there is no module system of our own for
 C# — project references already are one.
 
+A C# type may be given a name of its own, as C#'s alias does, and then written `@R`
+wherever the type is:
+
+```dotgram
+@using R = MyApp.Model.Row;
+@using Rows = System.Collections.Generic.List<MyApp.Model.Row>;
+
+Row  : @R    = a: Name & ',' & b: Name       // MyApp.Model.Row, built by its constructor
+File : @Rows = Row & (eol & Row)*
+```
+
+The target is a type written in full, as C# requires of an alias: a nested type
+(`Outer.Inner`) or a closed generic one is fine, a namespace is not (that is `@using X.Y;`).
+An alias is only a name: the grammar is read as though the type had been written, so `@R`
+and `@MyApp.Model.Row` are one type — a rule typed by one is an element of a sequence of the
+other, and the constructor a rule's names fill (§7.3) is looked for on the type. The
+generated file writes each alias at its head with the other imports, so `R` is also a name
+in the C# the grammar hands over (`=> @(new R(a, b))`). Aliases are not scoped by a
+`namespace` block: the generated file has one head. A name that stands for two different
+types is `GRAM3024`; the same alias written twice for one type is one alias. An alias is the
+generated file's alone: it is not visible in the host's own `partial` class files, which write
+their own `using` if they want the name. A name the host already has where the generated file
+stands (a type, a namespace, or a `global using` alias of that name) is `GRAM3025`, and an alias
+of an array (`@using R = Ns.Item[];`) is `GRAM2026`: alias the element and write `@R[]`. The
+target is a plain type: a nullable (`Ns.Item?`), a `global::` name or a tuple is not looked
+through by the grammar's analysis, so name the type itself. An alias of a
+grammar namespace (`using R = X;`) is not a thing, and the alias directive stands among
+the imports (`GRAM2019` after the first declaration).
+
 ---
 
 ## 2. Two vocabularies: `@` and its absence
@@ -1040,7 +1069,8 @@ Date : @DateOnly = y: Digit{4} & '-' & m: Digit{2} & '-' & d: Digit{2}
 
 `T[]` in type position means "a sequence of T" — the same array notation as C#. In
 expression position `[` opens an element set; the positions do not overlap, just as
-an array type and an indexer do not overlap in C#.
+an array type and an indexer do not overlap in C#. `@T?` is a value that may be absent, as
+C# writes it (§4.1), and `@T?[]` a sequence of such values.
 
 **`on fail` says what a refusal of the rule says** (§7.5), between the type and the body:
 
@@ -1130,14 +1160,31 @@ is about. Over characters a rule earns its own commit only by being written insi
    route that was read; `X*`, `X+` and `X{n,m}` contribute all of theirs, a call of the array's own type gives its
    elements in place, and a rule that declares no type and captures nothing is read through, as if written in place.
    Every other call contributes nothing — which is how whitespace, separators and other plumbing are written. An
-   element type that could hold the array itself (`@object[]`) is `GRAM4008`: say which you mean with `=>`.
+   element type that could hold the array itself (`@object[]`) is `GRAM4008`: say which you mean with `=>`. A call of a
+   rule whose value may be absent, `: @T?`, contributes its value where it is not null and nothing where it is: `Items :
+   @Model.Rule[] = Item & (';' & Item)*` with `Item : @Model.Rule?` is as long as the items that have a value. An array
+   of `T?` keeps the nulls. Each place a `T?` joins an array of `T` is marked (`GRAM4067`, Information), since writing
+   `?` on a rule's type shortens the arrays that collect it. A stream (`yield`, §6) hands on each element as it is
+   read and does not leave one out: it yields `T?`.
 3. A rule that declares no type and captures gets one generated, named after it, with a member for each capture
    (§7.3). A rule of any other type that is not a string, a span or an array takes the value of the one call of its
    type on each route: `Name : Quoted = Quoted | Bare` is whichever matched. Where a route has none or more than one,
    the rule's names fill a constructor or the settable properties of the type, by name (§7.3), and a name written
    directly on a call, `x: Quoted`, makes the call one of them. Each alternative is built with the names it makes, as
    §7.3 says, and an alternative that names none and has no call of the type is `GRAM4008`.
-4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; a rule typed by a rule that
+   **A value that may be absent**, `: @T?` — a C# type written with `?`, a class's (a nullable annotation) or a
+   struct's (`Nullable<T>`), `@Model.Rule?` and `@int?` alike — is that call where a route reads one and `null` where it
+   does not: in `Item : @Model.Rule? = Key | Range | none` the third alternative yields `null`, with no `=>` and no
+   warning. A route that may skip the call, `Key?`, is the call or `null`. The same holds beside the author's `=>` on
+   other alternatives, `@int? = d: Digits => @(int.Parse(d)) | '-'`. An alternative that names something is built as
+   §7.3 says, of `T`, and a value that may be absent handed to a parameter that cannot be null is refused there
+   (`GRAM4008`), as a capture made on some paths only is. Only a C# type may be absent: `: Key?`, a type taken from a
+   rule, is `GRAM4011`, and so is `?` on a type that may be absent already (`@Nullable<int>?`). `null` stays a reserved
+   word with no meaning in a grammar (§2): the `?` is the declaration. A string or a span that may be absent is case 4.
+4. A string or a span — `@string`, `@SourceSpan`, or a rule typed by a rule that is one; and `@string?` or
+   `@SourceSpan?`, which is the same string or span with one thing more: an alternative that reads nothing whatever the
+   input (`none`, a lookahead, what never runs) is `null`, where a run of no turns is still `""`, and a string that is
+   `null` joins nothing to the string around it. A rule typed by a rule that
    declares no type and captures nothing is a `string`, and so is such a rule where it is published (§6), unless a piece
    of it has a value that is no text or it binds a text: that one is the text it matched. A **string** is its pieces joined, in order: a call of a string
    or a `@char` rule gives its value, a rule that declares no type is read through, and a literal or any other piece of
@@ -4081,6 +4128,7 @@ A capture's own type follows from what it captures:
 | Captured | Type |
 | --- | --- |
 | a rule reference | that rule's result type |
+| a rule reference to a rule `: @T?` | `T?`, null where the rule yielded no value (§4.1) |
 | a literal, an element set, or a group of those | `string` — the matched text |
 | a quantifier over something that yields text | `string`, the text joined — not `char[]` |
 | a quantifier over a rule that yields a value | `T[]` |
@@ -4203,6 +4251,72 @@ while it reads, and a repetition whose next turn cannot begin here is left untri
 form and tried in another — a turn not tried says nothing about what would have ended it.
 The outcome, the position and the value do not vary this way: those are the same in every
 form, and what a host branches on.
+
+**What `Error` names is said by one rule, however the parser reads.** Each thing it names is one
+of three, and the reader, the engine and a flat method name the same things for the same refusal,
+but for the few cases listed after them:
+
+- **A rule that reads one lexeme, by its name**, where a call of it was wanted and it has read
+  nothing: `Expected Name.`, `Expected Identifier or end of input.`, not the characters the rule
+  begins with. Where it began is where its first item was tried, past any spaces the seam before
+  it read; inside a look (`?=`, `?!`) the refusal is said where the look began, and the lexeme the
+  look reads is named there. A rule reads one lexeme where no seam (§4.5) is woven into anything it reads —
+  its own body or a rule it reaches — it reaches no rule that reaches itself, it cannot match
+  nothing, it is not part of `trivia`, and it is either of two things: a rule that a rule with a
+  seam woven into its body calls — what stands between two seams — or a rule spelled out of
+  characters alone: literals, classes, the built-ins and rules that read one character, however
+  repeated, grouped or chosen between (`Atext`, `Digit`, `Eol`), which is how a grammar with no
+  seam anywhere writes its tokens. A guard (`when @(…)`) reads nothing and does not count
+  against it, unless it says its own words. Whether it builds a value does not matter, and a
+  specialization is named as the rule it was made from. Once it has read something, what it
+  wanted further in is named by what it is made of, as far as it read: `"\x` against a JSON
+  string wants what its escape wanted after the backslash, `1.` against `Price = Digit{1,3} &
+  ('.' & Digit{2})?` wants `Digit`, and a literal that agrees in part is said where it stopped
+  agreeing. A lexeme that read and matched is not asked what it would have taken next where it
+  ended: `ab;` against `Name & '='` is `Expected '='.`, and `12-3` against JSON is `Expected end
+  of input.`, not the fraction or exponent a number could have gone on with. What it read past
+  its end and gave back stands, as the price above. Over tokens a token is read whole: a rule of tokens is
+  named where its first token was wanted.
+  - A rule whose every alternative is one literal, a string or a character, is said by its
+    literals where they are at most five — `Scheme = "https" | "http" | "ftp"` is
+    `Expected "https", "http" or "ftp".` — and by its name where there are more: a list of
+    forty reserved words is not read. An alternative that is a class or calls a rule makes it a
+    lexeme like any other, named.
+  - A field of a record under a label that is the rule's own name, but for case (`price: Price`),
+    is said by what the rule begins with: `Price: Expected Digit.`, not `Price: Expected Price.`,
+    which says nothing once the field is named. A record is the element of a repetition that
+    `recover`s and hands the host the message (`parserMessage`), or a rule read only inside one
+    (`Line = l: Inner`), which is where a host puts the field's name before it. Anywhere else —
+    a rule a publication also reads from the top, `digits: Digits` in an expression — no field is
+    named beside the message, and the rule is named as any other. A field of more than five
+    literals is named there too. Over tokens a label changes nothing.
+- **A literal, whole**: `Expected "https", "http" or "ftp".`, never `['h' | 'f']`, the
+  characters a choice of them is told apart by. A case-insensitive one keeps its `i`:
+  `"select"i`.
+- **A class, as written**, where the grammar wrote one: `['+' | '-']`, `['_' | \p{L}]`. Two
+  alternatives that are classes are two items, not one class.
+
+Any other rule a refusal could name is said by what can begin it, by the same three: a call of
+`Statement` is the words a statement begins with, `eol` the three line endings, and a line of a
+grammar with no seam anywhere — a `Header` made of fields, a `Section` — what the line begins
+with. So is a rule made of other rules inside a lexeme, where no rule with a seam calls it: it
+is a part of the lexeme, not one of its own. The publication's own rule is not named — nothing called it — and is said by what
+its body wanted. The built-ins say what they are (`any`, `end of input`), and a rule's own
+`on fail` is said as below. Where several things are named at one place, they come in the order
+the grammar writes them, each once.
+
+The ways of reading still word a few refusals differently, at the same place and with the same
+outcome. A lexeme with a guard in it, an alternative of a choice: the reader names it beside the
+other alternatives, the engine names only the others. A lexeme that begins with a look, refused
+by it: the reader says the input does not match, the engine names the lexeme. A repetition kept from a character by a look (`(?!"--" &
+any)+`), refused by the look at its first character: the engine reads it by a scan and names the
+rule, where the reader names nothing for it. And a lexeme too large to be read in place, inside
+a method the parser lowers into one (which makes no calls): it is read by a scan, which tells
+how far it read and not what it wanted, and is named past where it began. A lexeme the parser does
+not scan — one that keeps a capture for its value, one too large for a scan, one that reaches a
+rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar read from a
+buffer — still says, where it matched, what it would have taken next, in every way of reading
+alike.
 
 **A rule's own `on fail` (§4) is what `Error` says, where that rule is the refusal.** The
 rule has to have been entered where the parse stopped and read nothing: a rule that read

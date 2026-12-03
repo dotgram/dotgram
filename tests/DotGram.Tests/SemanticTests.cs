@@ -4953,7 +4953,7 @@ public sealed class SemanticTests
 	{
 		// What would have fit where the input stopped being one, and where that was.
 		Assert.Equal(
-			["aa", "Expected ['\\r' | '\\n'] at 2:2.", "cc"],
+			["aa", "Expected \"\\r\\n\", '\\n' or '\\r' at 2:2.", "cc"],
 			((Array)Read(
 				Built("""
 					Row   = name: ['a'..'z']+ & eol

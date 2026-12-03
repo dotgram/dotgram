@@ -62,6 +62,8 @@ then quietly mean nothing.
 | the same with several operands in one repetition, in the order read §4.1 case 2 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a name in an array, a string or a span, which changes nothing §4.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a left-recursive string, array, span or other type, its seed and its steps §4.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a value that may be absent, `: @T?`: null where an alternative yields none, left out of a `T[]` (`GRAM4067`), kept in a `T?[]` §4.1 cases 2 and 3 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| the same left out of a streamed `T[]`, refused (`GRAM4027`) §4.1 case 2 | — | — | ✓ | — | — |
 | guards `when` §8.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | inline C# `@(...)` in `when` and `=>` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a condition about the grammar, `when A is B` §3.6 | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -478,16 +480,16 @@ rather than leave a stale value behind, the same care `lookahead < 0` already ta
 `Position`.
 
 `CompilePredictedChoice` — a choice one character decides — contributes a display too:
-the union of every alternative's first-set ranges, rendered as one element set, since
-`Predictive` already proved each of those first sets known and finite before it agreed
-to predict at all. `Calculator.Explain("2*")` names `"Expected ['-' | '(' | '0'..'9']."`
-rather than falling back to "Expected more input." Where the alternatives begin with the seam —
-the operators of a spaced grammar, each read after `trivia` — their first sets hold the spaces
-too, and a set listing the whitespace classes before the operators is not what was wanted: such
-a choice says one item per alternative instead, what begins it past the seam, `Expected '+', '-'
-or ')'.`. Every item of a set is a literal, a class or a rule's name, whatever it is asked of — a
-choice whose alternatives are whole sequences names what begins each, never the alternative's
-source.
+what each alternative begins with, in the order they are written, each item once, rather than
+falling back to "Expected more input." It is not the characters the choice is told apart by:
+a choice of `"https"`, `"http"` and `"ftp"` names the three words, not `['h' | 'f']`. Where the
+alternatives begin with the seam — the operators of a spaced grammar, each read after `trivia`
+— what each wants is what begins it past the seam, `Expected '+', '-' or ')'.`. Every item of a
+set is a literal, a class, the name of a rule that reads one lexeme, `any`, `anything but` what a
+look keeps out, `end of input`, or a rule's own `on fail` words
+([syntax.md §7.5](syntax.md#75-recognition-outcomes), which also lists the few refusals the ways
+of reading still word differently) — a choice whose alternatives are whole sequences names what
+begins each, never the alternative's source.
 
 One narrowing remains, documented at its own site: a prefix-conflicted run of
 literals — `"p" | "q" | "pr"` — can under-report what it covers, since two entry-less

@@ -2316,27 +2316,31 @@ public sealed class CSharpEmitterTests
 	/// furthest failure and reports that one's expectation. A run of literal alternatives
 	/// used to report the start of the run and name all of them, where the same choice
 	/// written one literal per rule named the one that got furthest — the same grammar,
-	/// two qualities of message, decided by which shape the author happened to write.
+	/// two qualities of message, decided by which shape the author happened to write. Where
+	/// neither literal has begun, each form says the literals: a rule that is one literal is
+	/// said by it (docs/syntax.md §7.5), and one that also reads a class is named; where a
+	/// literal has begun, it is said where it stopped agreeing, as a lexeme that read something.
 	/// </remarks>
 	[Theory]
-	[InlineData("abcdezz", 5L, "Expected \"abcdefx\".")]
-	[InlineData("abqzzz",  3L, "Expected \"abqy\".")]
-	[InlineData("abczzzz", 3L, "Expected \"abcdefx\".")]
-	[InlineData("zbcdefx", 0L, "Expected \"abcdefx\" or \"abqy\".")]
+	[InlineData("abcdezz", 5L, "Expected \"abcdefx\".", null)]
+	[InlineData("abqzzz",  3L, "Expected \"abqy\".", null)]
+	[InlineData("abczzzz", 3L, "Expected \"abcdefx\".", null)]
+	[InlineData("zbcdefx", 0L, "Expected \"abcdefx\" or \"abqy\".", null)]
 	public void A_run_of_literals_fails_where_the_same_choice_of_rules_does(
-		string input, long position, string message)
+		string input, long position, string message, string? ofRules)
 	{
-		foreach (var grammar in new[]
+		foreach (var (grammar, said) in new[]
 		{
-			"Start = \"abcdefx\" | \"abqy\"",
-			"A = \"abcdefx\"\nB = \"abqy\"\nStart = A | B",
+			("Start = \"abcdefx\" | \"abqy\"", message),
+			("A = \"abcdefx\"\nB = \"abqy\"\nStart = A | B", ofRules ?? message),
+			("A = \"abcdefx\" | ['0'..'9']\nB = \"abqy\"\nStart = A | B", input == "zbcdefx" ? "Expected A or \"abqy\"." : message),
 		})
 		{
 			var (_, _, error, at) = EmittedCode.Match(
 				EmittedCode.Compile(Emit(grammar + "\nparse Start")), "Grammar", "TryParseStart", input);
 
 			Assert.Equal(position, at);
-			Assert.Equal(message, error);
+			Assert.Equal(said, error);
 		}
 	}
 

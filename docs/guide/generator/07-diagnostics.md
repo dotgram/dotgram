@@ -183,6 +183,7 @@ reference, and a test fails where the two differ.
 | [`GRAM2023`](../../diagnostics.md#gram2023) | Error | A `switch` has no case, or a label has no body after its `:`. |
 | [`GRAM2024`](../../diagnostics.md#gram2024) | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. |
 | [`GRAM2025`](../../diagnostics.md#gram2025) | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. |
+| [`GRAM2026`](../../diagnostics.md#gram2026) | Error | A C# alias of a sequence type: `@using R = Ns.Item[];`. |
 | [`GRAM3001`](../../diagnostics.md#gram3001) | Error | A rule of this name is already defined in this namespace. |
 | [`GRAM3002`](../../diagnostics.md#gram3002) | Error | No rule of that name. |
 | [`GRAM3003`](../../diagnostics.md#gram3003) | Error | No namespace of that name is in view. |
@@ -202,6 +203,8 @@ reference, and a test fails where the two differ.
 | [`GRAM3021`](../../diagnostics.md#gram3021) | Error | `$q` or `#q` where the rule binds nothing called `q`. |
 | [`GRAM3022`](../../diagnostics.md#gram3022) | Error | Two imports at one scope each declare a `trivia`, and the scope declares none. |
 | [`GRAM3023`](../../diagnostics.md#gram3023) | Error | A name two imports at one scope supply, read where the scope does not declare it. |
+| [`GRAM3024`](../../diagnostics.md#gram3024) | Error | A C# alias whose name an earlier alias of the grammar has for another type. |
+| [`GRAM3025`](../../diagnostics.md#gram3025) | Error | A C# alias whose name the host already has: a type, a namespace or a global using alias. |
 | [`GRAM4001`](../../diagnostics.md#gram4001) | Error | The body of a repetition can match without consuming input. |
 | [`GRAM4002`](../../diagnostics.md#gram4002) | Error | Left recursion the rewrite cannot take. |
 | [`GRAM4003`](../../diagnostics.md#gram4003) | Error | `trivia` must accept empty input. |
@@ -266,6 +269,7 @@ reference, and a test fails where the two differ.
 | [`GRAM4063`](../../diagnostics.md#gram4063) | Error | A binding and its reference on two sides of a constructing group. |
 | [`GRAM4064`](../../diagnostics.md#gram4064) | Error | A binding in a step of a left-recursive rule, or around its leading call to itself. |
 | [`GRAM4065`](../../diagnostics.md#gram4065) | Error | A piece of grammar, a group or an operator, written where a value goes. |
+| [`GRAM4067`](../../diagnostics.md#gram4067) | Info | A value that may be absent joins an array that skips it where it is null. |
 | [`GRAM5001`](../../diagnostics.md#gram5001) | Info | A publication gets no overload taking a reader, or, in a grammar that names `eos`, reads its segments whole. |
 | [`GRAM5002`](../../diagnostics.md#gram5002) | Info | A repetition can begin with the same input as what follows it. |
 | [`GRAM5003`](../../diagnostics.md#gram5003) | Warning | A generated method is left past the size at which the JIT stops optimizing it. |

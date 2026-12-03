@@ -1,5 +1,5 @@
 "<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapter\"" | accepted <http://example.com/TheBook/chapter2>; rel="previous"; title="previous chapter" | same
-"<" | Starved at 1: Expected ['\u0000'..'￿']. | same
+"<" | Starved at 1: Expected [^ '>'] or '>'. | same
 "<htt" | Starved at 4: Expected '>'. | same
 "<http:/" | Starved at 7: Expected '>'. | same
 "<http://ex" | Starved at 10: Expected '>'. | same
@@ -13,18 +13,18 @@
 "<http://example.com/TheBook/chapte" | Starved at 34: Expected '>'. | same
 "<http://example.com/TheBook/chapter2>" | accepted <http://example.com/TheBook/chapter2> | same
 "<http://example.com/TheBook/chapter2>; r" | accepted <http://example.com/TheBook/chapter2>; r="" | same
-"<http://example.com/TheBook/chapter2>; rel=" | Starved at 43: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"<http://example.com/TheBook/chapter2>; rel=\"pr" | Starved at 46: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previ" | Starved at 49: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous" | Starved at 52: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; " | Starved at 55: Expected Tchar. | same
+"<http://example.com/TheBook/chapter2>; rel=" | Starved at 43: Expected Token or QuotedString. | same
+"<http://example.com/TheBook/chapter2>; rel=\"pr" | Starved at 46: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previ" | Starved at 49: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous" | Starved at 52: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; " | Starved at 55: Expected Token. | same
 "<http://example.com/TheBook/chapter2>; rel=\"previous\"; tit" | accepted <http://example.com/TheBook/chapter2>; rel="previous"; tit="" | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=" | Starved at 61: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"pr" | Starved at 64: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previ" | Starved at 67: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous" | Starved at 70: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous ch" | Starved at 73: Expected '"'. | same
-"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapt" | Starved at 76: Expected '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=" | Starved at 61: Expected Token or QuotedString. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"pr" | Starved at 64: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previ" | Starved at 67: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous" | Starved at 70: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous ch" | Starved at 73: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapt" | Starved at 76: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapter\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<http//example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapter\"" | accepted <http//example.com/TheBook/chapter2>; rel="previous"; title="previous chapter" | same
 "<http://exmple.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chapter\"" | accepted <http://exmple.com/TheBook/chapter2>; rel="previous"; title="previous chapter" | same
@@ -42,16 +42,16 @@
 "<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previouschapter\"" | accepted <http://example.com/TheBook/chapter2>; rel="previous"; title="previouschapter" | same
 "<http://example.com/TheBook/chapter2>; rel=\"previous\"; title=\"previous chaper\"" | accepted <http://example.com/TheBook/chapter2>; rel="previous"; title="previous chaper" | same
 "</>; rel=\"http://example.net/foo\"" | accepted </>; rel="http://example.net/foo" | same
-"</>;" | Starved at 4: Expected Tchar. | same
+"</>;" | Starved at 4: Expected Token. | same
 "</>; re" | accepted </>; re="" | same
-"</>; rel=\"" | Starved at 10: Expected '"'. | same
-"</>; rel=\"htt" | Starved at 13: Expected '"'. | same
-"</>; rel=\"http:/" | Starved at 16: Expected '"'. | same
-"</>; rel=\"http://ex" | Starved at 19: Expected '"'. | same
-"</>; rel=\"http://examp" | Starved at 22: Expected '"'. | same
-"</>; rel=\"http://example." | Starved at 25: Expected '"'. | same
-"</>; rel=\"http://example.net" | Starved at 28: Expected '"'. | same
-"</>; rel=\"http://example.net/fo" | Starved at 31: Expected '"'. | same
+"</>; rel=\"" | Starved at 10: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"htt" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http:/" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http://ex" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http://examp" | Starved at 22: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http://example." | Starved at 25: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http://example.net" | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</>; rel=\"http://example.net/fo" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "/>; rel=\"http://example.net/foo\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "</>; el=\"http://example.net/foo\"" | accepted </>; el="http://example.net/foo" | same
 "</>; rel=\"ttp://example.net/foo\"" | accepted </>; rel="ttp://example.net/foo" | same
@@ -62,16 +62,16 @@
 "</terms>; rel=\"copyright\"; anchor=\"#foo\"" | accepted </terms>; rel="copyright"; anchor="#foo" | same
 "</te" | Starved at 4: Expected '>'. | same
 "</terms" | Starved at 7: Expected '>'. | same
-"</terms>; " | Starved at 10: Expected Tchar. | same
+"</terms>; " | Starved at 10: Expected Token. | same
 "</terms>; rel" | Starved at 13: Expected '=' or ';'. | same
-"</terms>; rel=\"c" | Starved at 16: Expected '"'. | same
-"</terms>; rel=\"copy" | Starved at 19: Expected '"'. | same
-"</terms>; rel=\"copyrig" | Starved at 22: Expected '"'. | same
+"</terms>; rel=\"c" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</terms>; rel=\"copy" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</terms>; rel=\"copyrig" | Starved at 22: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "</terms>; rel=\"copyright\"" | accepted </terms>; rel="copyright" | same
 "</terms>; rel=\"copyright\"; a" | accepted </terms>; rel="copyright"; a="" | same
 "</terms>; rel=\"copyright\"; anch" | accepted </terms>; rel="copyright"; anch="" | same
-"</terms>; rel=\"copyright\"; anchor=" | Starved at 34: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"</terms>; rel=\"copyright\"; anchor=\"#f" | Starved at 37: Expected '"'. | same
+"</terms>; rel=\"copyright\"; anchor=" | Starved at 34: Expected Token or QuotedString. | same
+"</terms>; rel=\"copyright\"; anchor=\"#f" | Starved at 37: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "/terms>; rel=\"copyright\"; anchor=\"#foo\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "</ters>; rel=\"copyright\"; anchor=\"#foo\"" | accepted </ters>; rel="copyright"; anchor="#foo" | same
 "</terms>; el=\"copyright\"; anchor=\"#foo\"" | accepted </terms>; el="copyright"; anchor="#foo" | same
@@ -88,11 +88,11 @@
 "</TheBook/chapte" | Starved at 16: Expected '>'. | same
 "</TheBook/chapter2>" | accepted </TheBook/chapter2> | same
 "</TheBook/chapter2>; r" | accepted </TheBook/chapter2>; r="" | same
-"</TheBook/chapter2>; rel=" | Starved at 25: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"</TheBook/chapter2>; rel=\"pr" | Starved at 28: Expected '"'. | same
-"</TheBook/chapter2>; rel=\"previ" | Starved at 31: Expected '"'. | same
-"</TheBook/chapter2>; rel=\"previous" | Starved at 34: Expected '"'. | same
-"</TheBook/chapter2>; rel=\"previous\"; " | Starved at 37: Expected Tchar. | same
+"</TheBook/chapter2>; rel=" | Starved at 25: Expected Token or QuotedString. | same
+"</TheBook/chapter2>; rel=\"pr" | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</TheBook/chapter2>; rel=\"previ" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</TheBook/chapter2>; rel=\"previous" | Starved at 34: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"</TheBook/chapter2>; rel=\"previous\"; " | Starved at 37: Expected Token. | same
 "</TheBook/chapter2>; rel=\"previous\"; tit" | accepted </TheBook/chapter2>; rel="previous"; tit="" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*" | accepted </TheBook/chapter2>; rel="previous"; title*="" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UT" | accepted </TheBook/chapter2>; rel="previous"; title*="UT" | same
@@ -104,7 +104,7 @@
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20K" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20K" {UTF-8'de'"letztes K"} | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapi" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapi" {UTF-8'de'"letztes Kapi"} | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"} | same
-"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, <" | Starved at 73: Expected ['\u0000'..'￿']. | same
+"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, <" | Starved at 73: Expected [^ '>'] or '>'. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </Th" | Starved at 76: Expected '>'. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBo" | Starved at 79: Expected '>'. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/" | Starved at 82: Expected '>'. | same
@@ -112,12 +112,12 @@
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapte" | Starved at 88: Expected '>'. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4> | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; r" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; r="" | same
-"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=" | Starved at 97: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"ne" | Starved at 100: Expected '"'. | same
+"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=" | Starved at 97: Expected Token or QuotedString. | same
+"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"ne" | Starved at 100: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; t" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; t="" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; titl" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; titl="" | same
-"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=" | Starved at 112: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=" | Starved at 112: Expected Token or QuotedString. | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=UTF" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; title*="UTF" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=UTF-8'" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; title*="UTF-8'" | same
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=UTF-8'de'" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; title*="UTF-8'de'" {UTF-8'de'""} | same
@@ -159,22 +159,22 @@
 "</TheBook/chapter2>; rel=\"previous\"; title*=UTF-8'de'letztes%20Kapitel, </TheBook/chapter4>; rel=\"next\"; title*=UTF-8'de'n%c3%a4chstes%20Kaptel" | accepted </TheBook/chapter2>; rel="previous"; title*="UTF-8'de'letztes%20Kapitel" {UTF-8'de'"letztes Kapitel"}, </TheBook/chapter4>; rel="next"; title*="UTF-8'de'n%c3%a4chstes%20Kaptel" {UTF-8'de'"n\u00E4chstes Kaptel"} | same
 "<http://example.org/>; rel=\"start http://example.net/relation/other\"" | accepted <http://example.org/>; rel="start http://example.net/relation/other" | same
 "<http://example.org" | Starved at 19: Expected '>'. | same
-"<http://example.org/>;" | Starved at 22: Expected Tchar. | same
+"<http://example.org/>;" | Starved at 22: Expected Token. | same
 "<http://example.org/>; re" | accepted <http://example.org/>; re="" | same
-"<http://example.org/>; rel=\"" | Starved at 28: Expected '"'. | same
-"<http://example.org/>; rel=\"sta" | Starved at 31: Expected '"'. | same
-"<http://example.org/>; rel=\"start " | Starved at 34: Expected '"'. | same
-"<http://example.org/>; rel=\"start htt" | Starved at 37: Expected '"'. | same
-"<http://example.org/>; rel=\"start http:/" | Starved at 40: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://ex" | Starved at 43: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://examp" | Starved at 46: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example." | Starved at 49: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net" | Starved at 52: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net/re" | Starved at 55: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net/relat" | Starved at 58: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net/relation" | Starved at 61: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net/relation/ot" | Starved at 64: Expected '"'. | same
-"<http://example.org/>; rel=\"start http://example.net/relation/other" | Starved at 67: Expected '"'. | same
+"<http://example.org/>; rel=\"" | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"sta" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start " | Starved at 34: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start htt" | Starved at 37: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http:/" | Starved at 40: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://ex" | Starved at 43: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://examp" | Starved at 46: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example." | Starved at 49: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net" | Starved at 52: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net/re" | Starved at 55: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net/relat" | Starved at 58: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net/relation" | Starved at 61: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net/relation/ot" | Starved at 64: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<http://example.org/>; rel=\"start http://example.net/relation/other" | Starved at 67: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "http://example.org/>; rel=\"start http://example.net/relation/other\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<http//example.org/>; rel=\"start http://example.net/relation/other\"" | accepted <http//example.org/>; rel="start http://example.net/relation/other" | same
 "<http://exmple.org/>; rel=\"start http://example.net/relation/other\"" | accepted <http://exmple.org/>; rel="start http://example.net/relation/other" | same
@@ -197,9 +197,9 @@
 "<https://example.or" | Starved at 19: Expected '>'. | same
 "<https://example.org/>" | accepted <https://example.org/> | same
 "<https://example.org/>; r" | accepted <https://example.org/>; r="" | same
-"<https://example.org/>; rel=" | Starved at 28: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"<https://example.org/>; rel=\"st" | Starved at 31: Expected '"'. | same
-"<https://example.org/>; rel=\"start" | Starved at 34: Expected '"'. | same
+"<https://example.org/>; rel=" | Starved at 28: Expected Token or QuotedString. | same
+"<https://example.org/>; rel=\"st" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<https://example.org/>; rel=\"start" | Starved at 34: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<https://example.org/>; rel=\"start\", " | accepted <https://example.org/>; rel="start" | same
 "<https://example.org/>; rel=\"start\", <ht" | Starved at 40: Expected '>'. | same
 "<https://example.org/>; rel=\"start\", <https" | Starved at 43: Expected '>'. | same
@@ -211,9 +211,9 @@
 "<https://example.org/>; rel=\"start\", <https://example.org/ind" | Starved at 61: Expected '>'. | same
 "<https://example.org/>; rel=\"start\", <https://example.org/index>" | accepted <https://example.org/>; rel="start", <https://example.org/index> | same
 "<https://example.org/>; rel=\"start\", <https://example.org/index>; r" | accepted <https://example.org/>; rel="start", <https://example.org/index>; r="" | same
-"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=" | Starved at 70: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"in" | Starved at 73: Expected '"'. | same
-"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"index" | Starved at 76: Expected '"'. | same
+"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=" | Starved at 70: Expected Token or QuotedString. | same
+"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"in" | Starved at 73: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<https://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"index" | Starved at 76: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "https://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"index\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<http://example.org/>; rel=\"start\", <https://example.org/index>; rel=\"index\"" | accepted <http://example.org/>; rel="start", <https://example.org/index>; rel="index" | same
 "<https://eample.org/>; rel=\"start\", <https://example.org/index>; rel=\"index\"" | accepted <https://eample.org/>; rel="start", <https://example.org/index>; rel="index" | same
@@ -233,7 +233,7 @@
 "<https://example.com/1>; rel=Next" | accepted <https://example.com/1>; rel="Next" | Starved at 33: Expected ';'.
 "<https://example.co" | Starved at 19: Expected '>'. | same
 "<https://example.com/1" | Starved at 22: Expected '>'. | same
-"<https://example.com/1>; " | Starved at 25: Expected Tchar. | same
+"<https://example.com/1>; " | Starved at 25: Expected Token. | same
 "<https://example.com/1>; rel" | Starved at 28: Expected '=' or ';'. | same
 "<https://example.com/1>; rel=Ne" | accepted <https://example.com/1>; rel="Ne" | Starved at 31: Expected ';'.
 "https://example.com/1>; rel=Next" | NoMatch at 0: Expected ',', '<' or end of input. | same
@@ -244,12 +244,12 @@
 "<https://example.com/1>; el=Next" | accepted <https://example.com/1>; el="Next" | same
 "<https://example.com/1>; rel=Nxt" | accepted <https://example.com/1>; rel="Nxt" | Starved at 32: Expected ';'.
 "<https://example.com/1>; rel=\"Next Prev\"; rev=UP" | accepted <https://example.com/1>; rel="Next Prev"; rev="UP" | Starved at 48: Expected ';'.
-"<https://example.com/1>; rel=\"N" | Starved at 31: Expected '"'. | same
-"<https://example.com/1>; rel=\"Next" | Starved at 34: Expected '"'. | same
-"<https://example.com/1>; rel=\"Next Pr" | Starved at 37: Expected '"'. | same
+"<https://example.com/1>; rel=\"N" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<https://example.com/1>; rel=\"Next" | Starved at 34: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<https://example.com/1>; rel=\"Next Pr" | Starved at 37: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<https://example.com/1>; rel=\"Next Prev\"" | accepted <https://example.com/1>; rel="Next Prev" | Starved at 40: Expected ';'.
 "<https://example.com/1>; rel=\"Next Prev\"; r" | accepted <https://example.com/1>; rel="Next Prev"; r="" | Starved at 43: Expected '=' or ';'.
-"<https://example.com/1>; rel=\"Next Prev\"; rev=" | Starved at 46: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<https://example.com/1>; rel=\"Next Prev\"; rev=" | Starved at 46: Expected Token or QuotedString. | same
 "https://example.com/1>; rel=\"Next Prev\"; rev=UP" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<http://example.com/1>; rel=\"Next Prev\"; rev=UP" | accepted <http://example.com/1>; rel="Next Prev"; rev="UP" | Starved at 47: Expected ';'.
 "<https://eample.com/1>; rel=\"Next Prev\"; rev=UP" | accepted <https://eample.com/1>; rel="Next Prev"; rev="UP" | Starved at 47: Expected ';'.
@@ -262,13 +262,13 @@
 "<https://example.com/1>; rel=\"Next Prev\"; revUP" | accepted <https://example.com/1>; rel="Next Prev"; revup="" | Starved at 47: Expected '=' or ';'.
 ", ,<a>;rel=next ,  , <b> ; rel = prev ;x, " | accepted <a>; rel="next", <b>; rel="prev"; x="" | same
 "," | accepted  | same
-", ,<" | Starved at 4: Expected ['\u0000'..'￿']. | same
-", ,<a>;" | Starved at 7: Expected Tchar. | same
+", ,<" | Starved at 4: Expected [^ '>'] or '>'. | same
+", ,<a>;" | Starved at 7: Expected Token. | same
 ", ,<a>;rel" | Starved at 10: Expected '=' or ';'. | same
 ", ,<a>;rel=ne" | accepted <a>; rel="ne" | same
 ", ,<a>;rel=next " | accepted <a>; rel="next" | same
 ", ,<a>;rel=next ,  " | accepted <a>; rel="next" | same
-", ,<a>;rel=next ,  , <" | Starved at 22: Expected ['\u0000'..'￿']. | same
+", ,<a>;rel=next ,  , <" | Starved at 22: Expected [^ '>'] or '>'. | same
 ", ,<a>;rel=next ,  , <b> " | accepted <a>; rel="next", <b> | same
 ", ,<a>;rel=next ,  , <b> ; r" | accepted <a>; rel="next", <b>; r="" | same
 ", ,<a>;rel=next ,  , <b> ; rel " | Starved at 31: Expected '=' or ';'. | same
@@ -285,23 +285,23 @@
 ", ,<a>;rel=next ,  , <b> ; rel = prv ;x, " | accepted <a>; rel="next", <b>; rel="prv"; x="" | same
 ", ,<a>;rel=next ,  , <b> ; rel = prev ;x " | accepted <a>; rel="next", <b>; rel="prev"; x="" | same
 "<a>; type=\"text/html\"; media=screen; hreflang=en-US; hreflang=de" | accepted <a>; type="text/html"; media="screen"; hreflang="en-US"; hreflang="de" | same
-"<a>;" | Starved at 4: Expected Tchar. | same
+"<a>;" | Starved at 4: Expected Token. | same
 "<a>; ty" | accepted <a>; ty="" | same
-"<a>; type=" | Starved at 10: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
-"<a>; type=\"te" | Starved at 13: Expected '"'. | same
-"<a>; type=\"text/" | Starved at 16: Expected '"'. | same
-"<a>; type=\"text/htm" | Starved at 19: Expected '"'. | same
-"<a>; type=\"text/html\";" | Starved at 22: Expected Tchar. | same
+"<a>; type=" | Starved at 10: Expected Token or QuotedString. | same
+"<a>; type=\"te" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; type=\"text/" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; type=\"text/htm" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; type=\"text/html\";" | Starved at 22: Expected Token. | same
 "<a>; type=\"text/html\"; me" | accepted <a>; type="text/html"; me="" | same
 "<a>; type=\"text/html\"; media" | accepted <a>; type="text/html"; media="" | same
 "<a>; type=\"text/html\"; media=sc" | accepted <a>; type="text/html"; media="sc" | same
 "<a>; type=\"text/html\"; media=scree" | accepted <a>; type="text/html"; media="scree" | same
-"<a>; type=\"text/html\"; media=screen; " | Starved at 37: Expected Tchar. | same
+"<a>; type=\"text/html\"; media=screen; " | Starved at 37: Expected Token. | same
 "<a>; type=\"text/html\"; media=screen; hre" | accepted <a>; type="text/html"; media="screen"; hre="" | same
 "<a>; type=\"text/html\"; media=screen; hrefla" | accepted <a>; type="text/html"; media="screen"; hrefla="" | same
-"<a>; type=\"text/html\"; media=screen; hreflang=" | Starved at 46: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; type=\"text/html\"; media=screen; hreflang=" | Starved at 46: Expected Token or QuotedString. | same
 "<a>; type=\"text/html\"; media=screen; hreflang=en-" | Starved at 49: Expected ';'. | same
-"<a>; type=\"text/html\"; media=screen; hreflang=en-US;" | Starved at 52: Expected Tchar. | same
+"<a>; type=\"text/html\"; media=screen; hreflang=en-US;" | Starved at 52: Expected Token. | same
 "<a>; type=\"text/html\"; media=screen; hreflang=en-US; hr" | accepted <a>; type="text/html"; media="screen"; hreflang="en-US"; hr="" | same
 "<a>; type=\"text/html\"; media=screen; hreflang=en-US; hrefl" | accepted <a>; type="text/html"; media="screen"; hreflang="en-US"; hrefl="" | same
 "<a>; type=\"text/html\"; media=screen; hreflang=en-US; hreflang" | Starved at 61: Expected '=' or ';'. | same
@@ -309,7 +309,7 @@
 "<a>; ype=\"text/html\"; media=screen; hreflang=en-US; hreflang=de" | accepted <a>; ype="text/html"; media="screen"; hreflang="en-US"; hreflang="de" | same
 "<a>; type=text/html\"; media=screen; hreflang=en-US; hreflang=de" | NoMatch at 14: Expected ';'. | same
 "<a>; type=\"texthtml\"; media=screen; hreflang=en-US; hreflang=de" | Starved at 63: Expected ';'. | same
-"<a>; type=\"text/html; media=screen; hreflang=en-US; hreflang=de" | Starved at 63: Expected '"'. | same
+"<a>; type=\"text/html; media=screen; hreflang=en-US; hreflang=de" | Starved at 63: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>; type=\"text/html\"; meia=screen; hreflang=en-US; hreflang=de" | accepted <a>; type="text/html"; meia="screen"; hreflang="en-US"; hreflang="de" | same
 "<a>; type=\"text/html\"; media=sreen; hreflang=en-US; hreflang=de" | accepted <a>; type="text/html"; media="sreen"; hreflang="en-US"; hreflang="de" | same
 "<a>; type=\"text/html\"; media=screen hreflang=en-US; hreflang=de" | NoMatch at 36: Expected ';', ',' or end of input. | same
@@ -321,13 +321,13 @@
 "<a>; title=\"a \\\"quoted\\\" \\\\ value\"; flag" | accepted <a>; title="a \"quoted\" \\ value"; flag="" | same
 "<a>; ti" | accepted <a>; ti="" | same
 "<a>; title" | accepted <a>; title="" | same
-"<a>; title=\"a" | Starved at 13: Expected '"'. | same
-"<a>; title=\"a \\\"" | Starved at 16: Expected '"'. | same
-"<a>; title=\"a \\\"quo" | Starved at 19: Expected '"'. | same
-"<a>; title=\"a \\\"quoted" | Starved at 22: Expected '"'. | same
-"<a>; title=\"a \\\"quoted\\\" " | Starved at 25: Expected '"'. | same
-"<a>; title=\"a \\\"quoted\\\" \\\\ " | Starved at 28: Expected '"'. | same
-"<a>; title=\"a \\\"quoted\\\" \\\\ val" | Starved at 31: Expected '"'. | same
+"<a>; title=\"a" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"quo" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"quoted" | Starved at 22: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"quoted\\\" " | Starved at 25: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"quoted\\\" \\\\ " | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; title=\"a \\\"quoted\\\" \\\\ val" | Starved at 31: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>; title=\"a \\\"quoted\\\" \\\\ value\"" | accepted <a>; title="a \"quoted\" \\ value" | same
 "<a>; title=\"a \\\"quoted\\\" \\\\ value\"; f" | accepted <a>; title="a \"quoted\" \\ value"; f="" | same
 "a>; title=\"a \\\"quoted\\\" \\\\ value\"; flag" | NoMatch at 0: Expected ',', '<' or end of input. | same
@@ -343,7 +343,7 @@
 "<a>; rel=n" | accepted <a>; rel="n" | same
 "<a>; rel=next" | accepted <a>; rel="next" | same
 "<a>; rel=next; r" | accepted <a>; rel="next"; r="" | same
-"<a>; rel=next; rel=" | Starved at 19: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; rel=next; rel=" | Starved at 19: Expected Token or QuotedString. | same
 "<a>; rel=next; rel=pre" | accepted <a>; rel="next"; rel="pre" | same
 "a>; rel=next; rel=prev" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=next; rel=prev" | accepted <a>; el="next"; rel="prev" | same
@@ -353,15 +353,15 @@
 "<a>; anchor=\"#x\"; anchor=y" | accepted <a>; anchor="#x"; anchor="y" | same
 "<a>; an" | accepted <a>; an="" | same
 "<a>; ancho" | accepted <a>; ancho="" | same
-"<a>; anchor=\"" | Starved at 13: Expected '"'. | same
+"<a>; anchor=\"" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>; anchor=\"#x\"" | accepted <a>; anchor="#x" | same
 "<a>; anchor=\"#x\"; a" | accepted <a>; anchor="#x"; a="" | same
 "<a>; anchor=\"#x\"; anch" | accepted <a>; anchor="#x"; anch="" | same
-"<a>; anchor=\"#x\"; anchor=" | Starved at 25: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; anchor=\"#x\"; anchor=" | Starved at 25: Expected Token or QuotedString. | same
 "a>; anchor=\"#x\"; anchor=y" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; nchor=\"#x\"; anchor=y" | accepted <a>; nchor="#x"; anchor="y" | same
 "<a>; ancho=\"#x\"; anchor=y" | accepted <a>; ancho="#x"; anchor="y" | same
-"<a>; anchor=\"#x; anchor=y" | Starved at 25: Expected '"'. | same
+"<a>; anchor=\"#x; anchor=y" | Starved at 25: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>; anchor=\"#x\"; anhor=y" | accepted <a>; anchor="#x"; anhor="y" | same
 "<a>; title*=bad" | accepted <a>; title*="bad" | same
 "<a>; title*=b" | accepted <a>; title*="b" | same
@@ -377,7 +377,7 @@
 "<a>; title*=UTF-8''%e2%82%ac" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"} | same
 "<a>; title*=UTF-8''%e2%82%ac; t" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; t="" | same
 "<a>; title*=UTF-8''%e2%82%ac; titl" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; titl="" | same
-"<a>; title*=UTF-8''%e2%82%ac; title*=" | Starved at 37: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; title*=UTF-8''%e2%82%ac; title*=" | Starved at 37: Expected Token or QuotedString. | same
 "<a>; title*=UTF-8''%e2%82%ac; title*=iso" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; title*="iso" | same
 "<a>; title*=UTF-8''%e2%82%ac; title*=iso-88" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; title*="iso-88" | same
 "<a>; title*=UTF-8''%e2%82%ac; title*=iso-8859-" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; title*="iso-8859-" | same
@@ -400,9 +400,9 @@
 "<a>; title*=UTF-8''%e2%82%ac; title*=iso-8859-1'en'%A3%0rates" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; title*="iso-8859-1'en'%A3%0rates" | same
 "<a>; title*=UTF-8''%e2%82%ac; title*=iso-8859-1'en'%A3%20rats" | accepted <a>; title*="UTF-8''%e2%82%ac" {UTF-8''"\u20AC"}; title*="iso-8859-1'en'%A3%20rats" {iso-8859-1'en'"\u00A3 rats"} | same
 "<a>; type=\"bad type\"" | Starved at 20: Expected ';'. | same
-"<a>; type=\"ba" | Starved at 13: Expected '"'. | same
-"<a>; type=\"bad t" | Starved at 16: Expected '"'. | same
-"<a>; type=\"bad type" | Starved at 19: Expected '"'. | same
+"<a>; type=\"ba" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; type=\"bad t" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; type=\"bad type" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; type=\"bad type\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; ype=\"bad type\"" | accepted <a>; ype="bad type" | same
 "<a>; type=bad type\"" | NoMatch at 14: Expected ';'. | same
@@ -418,7 +418,7 @@
 "<a>; hr" | accepted <a>; hr="" | same
 "<a>; hrefl" | accepted <a>; hrefl="" | same
 "<a>; hreflang" | Starved at 13: Expected '=' or ';'. | same
-"<a>; hreflang=\"!" | Starved at 16: Expected '"'. | same
+"<a>; hreflang=\"!" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; hreflang=\"!!\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; reflang=\"!!\"" | accepted <a>; reflang="!!" | same
 "<a>; hreflng=\"!!\"" | accepted <a>; hreflng="!!" | same
@@ -426,12 +426,12 @@
 "<a>; media=\"(min-width: 10px)\"" | accepted <a>; media="(min-width: 10px)" | same
 "<a>; me" | accepted <a>; me="" | same
 "<a>; media" | accepted <a>; media="" | same
-"<a>; media=\"(" | Starved at 13: Expected '"'. | same
-"<a>; media=\"(min" | Starved at 16: Expected '"'. | same
-"<a>; media=\"(min-wi" | Starved at 19: Expected '"'. | same
-"<a>; media=\"(min-width" | Starved at 22: Expected '"'. | same
-"<a>; media=\"(min-width: 1" | Starved at 25: Expected '"'. | same
-"<a>; media=\"(min-width: 10px" | Starved at 28: Expected '"'. | same
+"<a>; media=\"(" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; media=\"(min" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; media=\"(min-wi" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; media=\"(min-width" | Starved at 22: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; media=\"(min-width: 1" | Starved at 25: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; media=\"(min-width: 10px" | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; media=\"(min-width: 10px)\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; edia=\"(min-width: 10px)\"" | accepted <a>; edia="(min-width: 10px)" | same
 "<a>; media\"(min-width: 10px)\"" | NoMatch at 10: Expected '=', ';', ',' or end of input. | same
@@ -478,7 +478,7 @@
 "<a>; rel=nxt x" | NoMatch at 13: Expected ';', ',' or end of input. | same
 "<a>; a\u0001" | NoMatch at 6: Expected '=', ';', ',' or end of input. | same
 "a>; a\u0001" | NoMatch at 0: Expected ',', '<' or end of input. | same
-"<a>; \u0001" | NoMatch at 5: Expected Tchar. | same
+"<a>; \u0001" | NoMatch at 5: Expected Token. | same
 "<unclosed" | Starved at 9: Expected '>'. | same
 "<unc" | Starved at 4: Expected '>'. | same
 "<unclos" | Starved at 7: Expected '>'. | same
@@ -490,26 +490,26 @@
 "<a>," | accepted <a> | same
 "a>,<b>" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>,<>" | accepted <a>, <> | same
-"<a>;;rel=next" | NoMatch at 4: Expected Tchar. | same
-"<a>;;re" | NoMatch at 4: Expected Tchar. | same
-"<a>;;rel=n" | NoMatch at 4: Expected Tchar. | same
+"<a>;;rel=next" | NoMatch at 4: Expected Token. | same
+"<a>;;re" | NoMatch at 4: Expected Token. | same
+"<a>;;rel=n" | NoMatch at 4: Expected Token. | same
 "a>;;rel=next" | NoMatch at 0: Expected ',', '<' or end of input. | same
-"<a>;;el=next" | NoMatch at 4: Expected Tchar. | same
-"<a>;;rel=nxt" | NoMatch at 4: Expected Tchar. | same
-"<a>; =x" | NoMatch at 5: Expected Tchar. | same
+"<a>;;el=next" | NoMatch at 4: Expected Token. | same
+"<a>;;rel=nxt" | NoMatch at 4: Expected Token. | same
+"<a>; =x" | NoMatch at 5: Expected Token. | same
 "a>; =x" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; x" | accepted <a>; x="" | same
-"<a>; rel=\"unclosed" | Starved at 18: Expected '"'. | same
-"<a>; rel=\"" | Starved at 10: Expected '"'. | same
-"<a>; rel=\"unc" | Starved at 13: Expected '"'. | same
-"<a>; rel=\"unclos" | Starved at 16: Expected '"'. | same
+"<a>; rel=\"unclosed" | Starved at 18: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"" | Starved at 10: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"unc" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"unclos" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; rel=\"unclosed" | NoMatch at 0: Expected ',', '<' or end of input. | same
-"<a>; el=\"unclosed" | Starved at 17: Expected '"'. | same
-"<a>; rel=\"nclosed" | Starved at 17: Expected '"'. | same
-"<a>; rel=\"uncloed" | Starved at 17: Expected '"'. | same
-"<a>; rel=" | Starved at 9: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; el=\"unclosed" | Starved at 17: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"nclosed" | Starved at 17: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"uncloed" | Starved at 17: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=" | Starved at 9: Expected Token or QuotedString. | same
 "a>; rel=" | NoMatch at 0: Expected ',', '<' or end of input. | same
-"<a>; el=" | Starved at 8: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; el=" | Starved at 8: Expected Token or QuotedString. | same
 "<a> rel=next" | NoMatch at 4: Expected ';', ',' or end of input. | same
 "<a> " | accepted <a> | same
 "<a> rel" | NoMatch at 4: Expected ';', ',' or end of input. | same
@@ -521,7 +521,7 @@
 "<a>; rel=next,, " | accepted <a>; rel="next" | same
 "<a>; rel=next,, <b>" | accepted <a>; rel="next", <b> | same
 "<a>; rel=next,, <b>; r" | accepted <a>; rel="next", <b>; r="" | same
-"<a>; rel=next,, <b>; rel=" | Starved at 25: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>; rel=next,, <b>; rel=" | Starved at 25: Expected Token or QuotedString. | same
 "<a>; rel=next,, <b>; rel=PRE" | accepted <a>; rel="next", <b>; rel="PRE" | Starved at 28: Expected ';'.
 "a>; rel=next,, <b>; rel=PREV" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=next,, <b>; rel=PREV" | accepted <a>; el="next", <b>; rel="PREV" | Starved at 28: Expected ';'.
@@ -536,12 +536,12 @@
 "<a>; EL=Next" | accepted <a>; el="Next" | same
 "<a>; REL=Nxt" | accepted <a>; rel="Nxt" | Starved at 12: Expected ';'.
 "<a>; rel=\"next PREV\"; rev=\"Up\"" | accepted <a>; rel="next PREV"; rev="Up" | Starved at 30: Expected ';'.
-"<a>; rel=\"nex" | Starved at 13: Expected '"'. | same
-"<a>; rel=\"next P" | Starved at 16: Expected '"'. | same
-"<a>; rel=\"next PREV" | Starved at 19: Expected '"'. | same
-"<a>; rel=\"next PREV\"; " | Starved at 22: Expected Tchar. | same
+"<a>; rel=\"nex" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"next P" | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"next PREV" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"next PREV\"; " | Starved at 22: Expected Token. | same
 "<a>; rel=\"next PREV\"; rev" | Starved at 25: Expected '=' or ';'. | same
-"<a>; rel=\"next PREV\"; rev=\"U" | Starved at 28: Expected '"'. | same
+"<a>; rel=\"next PREV\"; rev=\"U" | Starved at 28: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; rel=\"next PREV\"; rev=\"Up\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=\"next PREV\"; rev=\"Up\"" | accepted <a>; el="next PREV"; rev="Up" | Starved at 29: Expected ';'.
 "<a>; rel=\"ext PREV\"; rev=\"Up\"" | accepted <a>; rel="ext PREV"; rev="Up" | Starved at 29: Expected ';'.
@@ -560,23 +560,23 @@
 "a>; rel=\"\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=\"\"" | accepted <a>; el="" | same
 "<a>; rel=\"next  prev\"" | accepted <a>; rel="next  prev" | same
-"<a>; rel=\"next  " | Starved at 16: Expected '"'. | same
-"<a>; rel=\"next  pre" | Starved at 19: Expected '"'. | same
+"<a>; rel=\"next  " | Starved at 16: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
+"<a>; rel=\"next  pre" | Starved at 19: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; rel=\"next  prev\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=\"next  prev\"" | accepted <a>; el="next  prev" | same
 "<a>; rel=\"ext  prev\"" | accepted <a>; rel="ext  prev" | same
 "<a>; rel=\"next prev\"" | accepted <a>; rel="next prev" | same
-"<a>; rel=\"next  prev" | Starved at 20: Expected '"'. | same
+"<a>; rel=\"next  prev" | Starved at 20: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>; rel=\" next\"" | Starved at 16: Expected ';'. | same
-"<a>; rel=\" ne" | Starved at 13: Expected '"'. | same
+"<a>; rel=\" ne" | Starved at 13: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "a>; rel=\" next\"" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>; el=\" next\"" | accepted <a>; el=" next" | same
 "<a>; rel=\"next\"" | accepted <a>; rel="next" | same
-"<a>; rel=\" next" | Starved at 15: Expected '"'. | same
+"<a>; rel=\" next" | Starved at 15: Expected ['\t' | ' '..'!' | '#'..'[' | ']'..'~' | ''..'ÿ'], '\\' or '"'. | same
 "<a>\u0009;\u0009rel=next" | accepted <a>; rel="next" | same
 "<a>\u0009" | accepted <a> | same
 "<a>\u0009;\u0009r" | accepted <a>; r="" | same
-"<a>\u0009;\u0009rel=" | Starved at 10: Expected ['!' | '#'..'\'' | '*'..'+' | '-'..'.' | '0'..'9' | 'A'..'Z' | '^'..'z' | '|' | '~' | '"']. | same
+"<a>\u0009;\u0009rel=" | Starved at 10: Expected Token or QuotedString. | same
 "<a>\u0009;\u0009rel=nex" | accepted <a>; rel="nex" | same
 "a>\u0009;\u0009rel=next" | NoMatch at 0: Expected ',', '<' or end of input. | same
 "<a>\u0009;rel=next" | accepted <a>; rel="next" | same

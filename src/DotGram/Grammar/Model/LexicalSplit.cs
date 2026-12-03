@@ -284,6 +284,7 @@ sealed class LexicalSplit
 				// grammar declared is about values and control, not about the alphabet, and
 				// travels unchanged.
 				Language   = graph.Language,
+				HostAliases = graph.HostAliases,
 				Externals  = graph.Externals,
 				FreeNames  = graph.FreeNames,
 				Context    = graph.Context,
@@ -304,6 +305,7 @@ sealed class LexicalSplit
 				ReferenceTypes = graph.ReferenceTypes,
 				OwnText        = graph.OwnText,
 				OptionalTypes  = graph.OptionalTypes,
+				AbsentTypes    = graph.AbsentTypes,
 
 				// Keyed by node — said again in the terms of the graph that now holds those
 				// nodes, see `_became`. A fold is keyed by rule and holds nodes inside it,

@@ -201,9 +201,9 @@ T-0101 Buy 1200 US0378331005 at 227.52 USD
 T-0102 Sell 350 DE0007164600 at 212.40 EUR
 line 4, Quantity: Expected '|' at 4:50.
 line 5, Price: Expected Digit at 5:54.
-line 6, TradeDate: Expected Date at 6:16.
+line 6, TradeDate: Expected Digit at 6:16.
 T-0106 Buy 600 US88160R1014 at 243.85 USD
-line 8, Side: Expected ['B' | 'S'] at 8:45.
+line 8, Side: Expected "BUY" or "SELL" at 8:45.
 T-0108 Sell 250 US0231351067 at 186.20 USD
 read 4, rejected 4; trailer: expected 8 — OK
 ```
@@ -575,7 +575,7 @@ SETTLCONF 20261002 from NORTH HARBOUR CUSTODY SERVICES
 T-0101 Settled Receive 1200 US0378331005: 273024.00 USD
 T-0102 Pending Deliver 350 DE0007164600: 74340.00 EUR
 line 4, Quantity: Expected Digit at 4:35.
-line 5, Status: Expected ['S' | 'P' | 'F'] at 5:65.
+line 5, Status: Expected 'S', 'P' or 'F' at 5:65.
 line 6, SettlementDate: Expected Digit at 6:33.
 T-0106 Settled Receive 600 US88160R1014: 146310.00 USD
 line 8, Record: Expected 'D' at 8:1.
@@ -660,7 +660,7 @@ Delivery { When = Monday, before 8 }
 Ordered { Quantity = 12, Product = milk 1l }
 Ordered { Quantity = 3, Product = oat milk, the barista one }
 Remark { Text = the croissants were stale last week, ask }
-Unclear { Line = 6, Text = x2 sugar, Message = Expected ['0'..'9' | '#'] at 6:1. }
+Unclear { Line = 6, Text = x2 sugar, Message = Expected Digit or '#' at 6:1. }
 Ordered { Quantity = 4, Product = butter }
 ```
 
@@ -727,7 +727,7 @@ foreach (var entry in Logbook.Read(log))
 ```text
 07:55:00 press-4: oil topped up
 09:10:00 press-2: belt replaced
-line 3: Expected Stamp at 3:10. (2026-10-1 11:30 press-4 noise from the bearing)
+line 3: Expected Digit at 3:10. (2026-10-1 11:30 press-4 noise from the bearing)
 14:05:00 lathe-1: calibrated
 ```
 
@@ -852,7 +852,7 @@ SELECT Line, Column, Field, Category, Message, Text FROM Rejects
 Line  Column  Field           Category        Message                   Text
    3       1  Record          unknown record  Expected "D|" at 3:1.     X|T-0000002|2026-10-02|2026-10-05|US0378331005|BUY|48031|237.47|USD
   14      65  Price           missing field   Expected '|' at 14:65.    D|T-0000013|2026-10-02|2026-10-05|US88160R1014|SELL|56180|249.81
-  18      21  TradeDate       bad date        Expected Date at 18:21.   D|T-0000017|2026-10-O2|2026-10-04|US0231351067|SELL|79615|200.50|USD
+  18      21  TradeDate       bad date        Expected Digit at 18:21.  D|T-0000017|2026-10-O2|2026-10-04|US0231351067|SELL|79615|200.50|USD
 
 Database: /tmp/dotgram-feedload-<guid>.db, 20.0 KB; peak working set 87.2 MB
 

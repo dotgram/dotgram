@@ -353,6 +353,90 @@ export class Runtime
 		return this.refusedAt < p ? -1 : this.said.length - 1;
 	}
 
+	// The name of a rule that reads one lexeme, said where a call of it refused having read nothing, over what the call
+	// said there (Refuse_DotGram_Named): all of it where nothing was named there before the call (stood below 0), otherwise
+	// the ties after the first that many — unless what is there holds a rule's own words. Where the call named nothing
+	// there, nothing is said for it either; quiet, nothing at all.
+	refuseNamed(at: number, expected: number, stood: number): void
+	{
+		if (this.silent || at !== this.refusedAt)
+			return;
+
+		// Only what the call recorded: words recorded before it stay, and are the whole answer still.
+		for (let i = stood < 0 ? 0 : 1 + stood; i < this.said.length; i++)
+			if (this.said[i] >= 0 && this.spoken[this.said[i]])
+				return;
+
+		if (stood < 0)
+		{
+			if (this.namesNothing())
+				return;
+
+			this.untieAll();
+			this.said.push(expected);
+			this.refused.length = 0;
+			this.refused.push(expected);
+
+			return;
+		}
+
+		if (this.said.length - 1 <= stood)
+			return;
+
+		this.untieFrom(1 + stood);
+		this.refused.length = 0;
+
+		for (const one of this.said)
+			if (one >= 0 && !this.refused.includes(one))
+				this.refused.push(one);
+
+		this.refuse(at, expected);
+	}
+
+	// How many sets tied where the furthest refusal stands, before a call of a rule the engine scans first: -1 where
+	// what stands there names nothing (Refuse_DotGram_Gave).
+	gaveTied(): number
+	{
+		return this.said.length === 0 || this.said[0] < 0 ? -1 : this.said.length - 1;
+	}
+
+	// What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on,
+	// it goes back to where it stood with nothing named there; where it stood still, the later ties are taken back.
+	gave(at: number, tied: number): void
+	{
+		if (this.refusedAt !== at || tied < 0)
+		{
+			this.refusedAt = at;
+			this.refused.length = 0;
+			this.untieAll();
+
+			return;
+		}
+
+		if (this.said.length - 1 <= tied)
+			return;
+
+		this.untieFrom(1 + tied);
+		this.refused.length = 0;
+
+		for (const one of this.said)
+			if (one >= 0 && !this.refused.includes(one))
+				this.refused.push(one);
+	}
+
+	// How many sets tied after the first where the reading stands, before a call of a lexeme: -1 where nothing is
+	// recorded there yet, or what is recorded there names nothing.
+	namedAt(p: number): number
+	{
+		return this.refusedAt < p || this.namesNothing() ? -1 : this.said.length - 1;
+	}
+
+	// Whether what is recorded where the reading stands furthest names nothing: no set, or one that names nothing, alone.
+	namesNothing(): boolean
+	{
+		return this.said.length === 0 || this.said.length === 1 && this.said[0] < 0;
+	}
+
 	// How far the input agrees with a run of literals at a place: the most any of them agrees with it.
 	runAgreed(at: number, texts: string[]): number
 	{

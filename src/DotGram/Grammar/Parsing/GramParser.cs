@@ -97,6 +97,12 @@ sealed class GramParser
 	public const string ReservedWord         = "GRAM2025";
 
 	/// <summary>
+	/// A C# alias of a sequence type, <c>@using R = Ns.Item[];</c>: a sequence is written where it is wanted, as
+	/// <c>@R[]</c>, and is not a name of its own.
+	/// </summary>
+	public const string SequenceAlias        = "GRAM2026";
+
+	/// <summary>
 	/// The deepest the parser goes into what nests: an operand inside another (a group, braces, a
 	/// lookahead, a capture, a binding, a call's arguments, a rebinding, a switch), a condition's
 	/// parentheses, a C# type's arguments, a namespace inside another — one level each, so a group
@@ -373,6 +379,30 @@ sealed class GramParser
 
 		Take();                                     // `using`
 
+		// `@using R = Ns.Type;` gives a C# type a name of its own, as C#'s own alias does. Only a C#
+		// import can be one: a grammar namespace is named by the rules it holds.
+		if (isHost && Current.Kind == TokenKind.Identifier && Next.Kind == TokenKind.Equals)
+		{
+			var alias = ExpectName();
+
+			Take();                                 // `=`
+
+			var target = ParseType(withinHost: true);
+
+			Expect(TokenKind.Semicolon);
+
+			// A sequence is a spelling the grammar's stages read element by element, which a name standing for
+			// one would hide from them: `@R[]` says it where it is wanted.
+			if (target.IsSequence)
+				Report(
+					SequenceAlias,
+					$"'@using {alias} = {target.Name}[];' names a sequence, which an alias does not: alias '{target.Name}' " +
+					$"and write '@{alias}[]' where the sequence is meant.",
+					From(start));
+
+			return new Using(isHost, target.Name + (target.IsSequence ? "[]" : ""), From(start)) { Alias = alias };
+		}
+
 		var name = ExpectQualifiedName();
 
 		Expect(TokenKind.Semicolon);
@@ -395,7 +425,7 @@ sealed class GramParser
 
 			Report(
 				UsingAfterDeclaration,
-				$"'{(import.IsHost ? "@using" : "using")} {import.Name};' stands before the first declaration of its file " +
+				$"'{(import.IsHost ? "@using" : "using")} {(import.Alias is null ? "" : import.Alias + " = ")}{import.Name};' stands before the first declaration of its file " +
 				"or namespace block, with the other imports: move it up.",
 				From(at));
 
@@ -537,7 +567,7 @@ sealed class GramParser
 						depth--;
 						break;
 					case TokenKind.Identifier or TokenKind.Dot or TokenKind.Comma or TokenKind.At or
-						TokenKind.OpenBracket or TokenKind.CloseBracket:
+						TokenKind.OpenBracket or TokenKind.CloseBracket or TokenKind.Question:
 						break;
 					default:
 						return false;
@@ -547,6 +577,10 @@ sealed class GramParser
 			}
 			while (depth > 0);
 		}
+
+		// A value that may be absent (§4.1): `@Model.Rule?`, and an array of such, `@Model.Rule?[]`.
+		if (KindAt(at) == TokenKind.Question)
+			at++;
 
 		if (KindAt(at) == TokenKind.OpenBracket && KindAt(at + 1) == TokenKind.CloseBracket)
 			at += 2;
@@ -1109,7 +1143,7 @@ sealed class GramParser
 				if (arguments.Count > 0)
 					spelled.Append(", ");
 
-				spelled.Append(argument.Name).Append(argument.IsSequence ? "[]" : "");
+				spelled.Append(argument.Name).Append(argument.IsOptional ? "?" : "").Append(argument.IsSequence ? "[]" : "");
 				arguments.Add(argument);
 			}
 			while (TakeIf(TokenKind.Comma));
@@ -1119,6 +1153,9 @@ sealed class GramParser
 			name = spelled.Append('>').ToString();
 		}
 
+		// A value that may be absent, written as C# writes it, before the brackets of an array of such values (§4.1).
+		var optional = TakeIf(TokenKind.Question);
+
 		if (At(TokenKind.OpenBracket) && Next.Kind == TokenKind.CloseBracket)
 		{
 			Take();
@@ -1127,7 +1164,7 @@ sealed class GramParser
 			sequence = true;
 		}
 
-		return new TypeRef(isHost, name, sequence, From(start)) { TypeArguments = arguments };
+		return new TypeRef(isHost, name, sequence, From(start)) { TypeArguments = arguments, IsOptional = optional };
 	}
 
 	// ── Expressions ──────────────────────────────────────────────────────────────

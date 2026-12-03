@@ -124,6 +124,13 @@ sealed class RoslynSymbolResolver(
 		return TypeNamed(name);
 	}
 
+	/// <summary>Whether a value of this type, so annotated, may be nothing: a <c>Nullable&lt;T&gt;</c>, or a class not declared never null.</summary>
+	static bool AdmitsNull(ITypeSymbol type, NullableAnnotation annotation)
+	{
+		return type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+			(type.IsReferenceType && annotation != NullableAnnotation.NotAnnotated);
+	}
+
 	/// <summary>Whether a type or a type it derives from declares a <c>required</c> field or property.</summary>
 	static bool HasRequiredMembers(INamedTypeSymbol type)
 	{
@@ -184,9 +191,9 @@ sealed class RoslynSymbolResolver(
 
 					// Nothing a struct but Nullable<T> can be; a class unless the declaration says it is
 					// never null, which a parameter declared outside a nullable context does not.
-					parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
-						(parameter.Type.IsReferenceType && parameter.NullableAnnotation != NullableAnnotation.NotAnnotated),
-					parameter.IsParams));
+					AdmitsNull(parameter.Type, parameter.NullableAnnotation),
+					parameter.IsParams,
+					parameter.Type is IArrayTypeSymbol array && AdmitsNull(array.ElementType, array.ElementNullableAnnotation)));
 
 			found.Add(parameters);
 		}
@@ -454,6 +461,35 @@ sealed class RoslynSymbolResolver(
 			return true;
 
 		return model.LookupSymbols(position, name: name).Length > 0;
+	}
+
+	/// <remarks>
+	/// Asked of the compiler, in a file written as the generated one is with the directive at its head: the
+	/// alias's name is ambiguous there (CS0576) where the host has a type or a namespace of that name where the
+	/// directive stands, and the directive is a duplicate (CS1537) where a <c>global using</c> of the compilation
+	/// has an alias of it. No where there is no host in source to write it in.
+	/// </remarks>
+	bool ICSharpNames.AliasRefused(string directive)
+	{
+		var at = directive.IndexOf(" = ", StringComparison.Ordinal);
+
+		if (at < 0 || Frame([directive]) is not var (_, model, position, _, _))
+			return false;
+
+		// A duplicate alias is said where the directive stands.
+		if (model.GetDiagnostics().Any(static one => one.Id == "CS1537"))
+			return true;
+
+		// A type or a namespace of the alias's name where the directive stands is said only where the name is
+		// used, as ambiguous, and then it binds to nothing: the alias's name fails to bind where its target does.
+		return !Binds(directive.Substring(0, at)) && Binds(directive.Substring(at + 3));
+
+		bool Binds(string name)
+		{
+			var info = model.GetSpeculativeSymbolInfo(position, SyntaxFactory.ParseTypeName(name), SpeculativeBindingOption.BindAsTypeOrNamespace);
+
+			return info.Symbol is not null and not IErrorTypeSymbol;
+		}
 	}
 
 	/// <summary>The sites <see cref="ICSharpNames.Answers"/> looks names up at, by the usings they were made with.</summary>

@@ -123,6 +123,7 @@ sealed class GrammarNamespace(string name, GrammarNamespace? parent, bool isRoot
 	readonly List<GrammarNamespace>         _nested  = [];
 	readonly List<GrammarNamespace>         _imports = [];
 	readonly List<string>                   _csharpImports = [];
+	readonly List<HostAlias>                _hostAliases = [];
 	readonly List<ResolvedRebinding>        _ownRebindings = [];
 
 	/// <summary>Empty for the global namespace.</summary>
@@ -154,6 +155,7 @@ sealed class GrammarNamespace(string name, GrammarNamespace? parent, bool isRoot
 	public IReadOnlyList<GrammarNamespace>         Nested        => _nested;
 	public IReadOnlyList<GrammarNamespace>         Imports       => _imports;
 	public IReadOnlyList<string>                   HostImports => _csharpImports;
+	public IReadOnlyList<HostAlias>                HostAliases => _hostAliases;
 
 	/// <summary>This namespace's own `with (...)` header, resolved, in source order (§5, §7).</summary>
 	public IReadOnlyList<ResolvedRebinding> OwnRebindings => _ownRebindings;
@@ -227,6 +229,11 @@ sealed class GrammarNamespace(string name, GrammarNamespace? parent, bool isRoot
 	internal void ImportHost(string name)
 	{
 		_csharpImports.Add(name);
+	}
+
+	internal void ImportHostAlias(HostAlias alias)
+	{
+		_hostAliases.Add(alias);
 	}
 
 	/// <summary>
@@ -554,6 +561,9 @@ sealed class GrammarModel(
 
 			foreach (var import in ns.HostImports)
 				text.Append('\t', depth + 1).Append("using @").AppendEndingWith(import);
+
+			foreach (var alias in ns.HostAliases)
+				text.Append('\t', depth + 1).Append("using @").AppendEndingWith(alias.Directive);
 
 			foreach (var import in ns.Imports)
 				text.Append('\t', depth + 1).Append("using ").AppendEndingWith(import.Name);

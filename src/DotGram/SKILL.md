@@ -347,6 +347,16 @@ piece with no text, `Num : @int`, is `GRAM4008` with the `=>` to write:
 Sized : @string = '<' & n: Num & '>' => @("<" + n + ">")
 ```
 
+**A value that may be absent is declared `: @T?`.** An alternative that reads no call of `T` and names
+nothing is then `null` — no `=> @(null!)` — and an array of `T` leaves those nulls out, where `@T?[]`
+keeps them (each such place is an Information, `GRAM4067`). `@string?` stays a string: only an
+alternative that reads nothing (`none`) is `null`:
+
+```dotgram
+Item  : @Model.Rule?  = Key | Range | none     // none yields null
+Items : @Model.Rule[] = Item & (';' & Item)*   // no OfType<Model.Rule>() needed
+```
+
 ## Namespaces
 
 The top of a file is an implicit global namespace. A block declares another, an inner one
@@ -820,9 +830,9 @@ T-0101 Buy 1200 US0378331005 at 227.52 USD
 T-0102 Sell 350 DE0007164600 at 212.40 EUR
 line 4, Quantity: Expected '|' at 4:50.
 line 5, Price: Expected Digit at 5:54.
-line 6, TradeDate: Expected Date at 6:16.
+line 6, TradeDate: Expected Digit at 6:16.
 T-0106 Buy 600 US88160R1014 at 243.85 USD
-line 8, Side: Expected ['B' | 'S'] at 8:45.
+line 8, Side: Expected "BUY" or "SELL" at 8:45.
 T-0108 Sell 250 US0231351067 at 186.20 USD
 read 4, rejected 4; trailer: expected 8 — OK
 ```

@@ -1430,7 +1430,9 @@ sealed partial class GrammarNormalizer
 	/// <summary>A type as it is written in the target language, which is as the grammar wrote it.</summary>
 	internal static string TypeName(TypeRef type, ITargetLanguage language)
 	{
-		return type.IsSequence ? language.SequenceOf(type.Name) : type.Name;
+		var element = type.IsOptional ? language.OptionalOf(type.Name) : type.Name;
+
+		return type.IsSequence ? language.SequenceOf(element) : element;
 	}
 
 	/// <summary>The same, in the language this grammar is normalized for.</summary>
