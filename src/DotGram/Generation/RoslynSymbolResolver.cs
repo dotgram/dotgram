@@ -463,6 +463,35 @@ sealed class RoslynSymbolResolver(
 		return model.LookupSymbols(position, name: name).Length > 0;
 	}
 
+	/// <remarks>
+	/// Asked of the compiler, in a file written as the generated one is with the directive at its head: the
+	/// alias's name is ambiguous there (CS0576) where the host has a type or a namespace of that name where the
+	/// directive stands, and the directive is a duplicate (CS1537) where a <c>global using</c> of the compilation
+	/// has an alias of it. No where there is no host in source to write it in.
+	/// </remarks>
+	bool ICSharpNames.AliasRefused(string directive)
+	{
+		var at = directive.IndexOf(" = ", StringComparison.Ordinal);
+
+		if (at < 0 || Frame([directive]) is not var (_, model, position, _, _))
+			return false;
+
+		// A duplicate alias is said where the directive stands.
+		if (model.GetDiagnostics().Any(static one => one.Id == "CS1537"))
+			return true;
+
+		// A type or a namespace of the alias's name where the directive stands is said only where the name is
+		// used, as ambiguous, and then it binds to nothing: the alias's name fails to bind where its target does.
+		return !Binds(directive.Substring(0, at)) && Binds(directive.Substring(at + 3));
+
+		bool Binds(string name)
+		{
+			var info = model.GetSpeculativeSymbolInfo(position, SyntaxFactory.ParseTypeName(name), SpeculativeBindingOption.BindAsTypeOrNamespace);
+
+			return info.Symbol is not null and not IErrorTypeSymbol;
+		}
+	}
+
 	/// <summary>The sites <see cref="ICSharpNames.Answers"/> looks names up at, by the usings they were made with.</summary>
 	readonly Dictionary<string, (SemanticModel Model, int Position)?> _namesSites = new(StringComparer.Ordinal);
 

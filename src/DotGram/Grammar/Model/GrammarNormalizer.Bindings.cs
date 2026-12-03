@@ -425,7 +425,7 @@ sealed partial class GrammarNormalizer
 					// is that, and compiles as it did; only where nothing does is it refused. Asked only of a
 					// language that knows the host's names; without one, nothing is refused.
 					if (!free.Contains(name) || captured.Contains(name) || rule.Declaration.Params.Any(one => one.Name == name) ||
-						!_language.KnowsHostNames || _language.HostAnswersTo(name, Imports(_model.Root)))
+						!_language.KnowsHostNames || _language.HostAnswersTo(name, Usings(_model.Root)))
 						continue;
 
 					Report(

@@ -99,6 +99,19 @@ sealed class CSharpLanguage : ITargetLanguage
 	/// <summary>What reads the library's own C#, whatever the author's is read by.</summary>
 	public ITargetLanguage ForLibrary => Library.Reader;
 
+	public ITargetLanguage WithAliases(IReadOnlyList<HostAlias> aliases)
+	{
+		// A host that is not there, or not seen, answers for every name: nothing to expand.
+		if (aliases.Count == 0 || !HasHost || HostUnseen)
+			return this;
+
+		ISymbolResolver aliased = _given is ICSharpNames
+			? new AliasedNamesResolver(_given!, aliases)
+			: new AliasedSymbolResolver(_given!, aliases);
+
+		return new CSharpLanguage(aliased, _scanner, Host) { Can = Can };
+	}
+
 	/// <summary>Made when first asked for, and once.</summary>
 	static class Library
 	{
@@ -355,6 +368,11 @@ sealed class CSharpLanguage : ITargetLanguage
 	public bool HostAnswersTo(string name, IReadOnlyList<string> imports)
 	{
 		return _names is not null && _names.Answers(name, imports);
+	}
+
+	public bool HostRefusesAlias(string directive)
+	{
+		return _names is not null && _names.AliasRefused(directive);
 	}
 
 	public IReadOnlyCollection<string>? NamesUnboundIn(string fragment, IReadOnlyList<string> imports)

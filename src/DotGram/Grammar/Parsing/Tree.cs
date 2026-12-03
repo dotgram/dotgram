@@ -38,7 +38,15 @@ sealed record GrammarFile(IReadOnlyList<Using> Usings, IReadOnlyList<Decl> Decls
 	}
 }
 
-sealed record Using     (bool IsHost, string Name, Location At)                    : ILocated;
+/// <summary>
+/// An import: a namespace, or with <see cref="Alias"/> a C# type under a name of its own
+/// (<c>@using R = Ns.Type;</c>), <see cref="Name"/> then being the type as written.
+/// </summary>
+sealed record Using     (bool IsHost, string Name, Location At)                    : ILocated
+{
+	/// <summary>The name a C# <c>using</c> alias gives <see cref="Name"/>; null for a namespace.</summary>
+	public string? Alias { get; init; }
+}
 sealed record Param     (string Name, TypeRef? Type, Location At)                  : ILocated;
 sealed record TypeRef   (bool IsHost, string Name, bool IsSequence, Location At)   : ILocated
 {
@@ -455,7 +463,7 @@ static class Dump
 
 	public static string Label(Using import)
 	{
-		return $"Using{(import.IsHost ? " (C#)" : "")} {Quote(import.Name)}";
+		return $"Using{(import.IsHost ? " (C#)" : "")} {(import.Alias is null ? "" : Quote(import.Alias) + " = ")}{Quote(import.Name)}";
 	}
 
 	public static string Label(Param parameter)

@@ -284,6 +284,7 @@ sealed class LexicalSplit
 				// grammar declared is about values and control, not about the alphabet, and
 				// travels unchanged.
 				Language   = graph.Language,
+				HostAliases = graph.HostAliases,
 				Externals  = graph.Externals,
 				FreeNames  = graph.FreeNames,
 				Context    = graph.Context,

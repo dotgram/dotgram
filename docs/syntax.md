@@ -109,6 +109,35 @@ Header = "H" & '|' & date: Date & '|' & source: Text & eol
 is C#'s own directive, semicolon and all; there is no module system of our own for
 C# — project references already are one.
 
+A C# type may be given a name of its own, as C#'s alias does, and then written `@R`
+wherever the type is:
+
+```dotgram
+@using R = MyApp.Model.Row;
+@using Rows = System.Collections.Generic.List<MyApp.Model.Row>;
+
+Row  : @R    = a: Name & ',' & b: Name       // MyApp.Model.Row, built by its constructor
+File : @Rows = Row & (eol & Row)*
+```
+
+The target is a type written in full, as C# requires of an alias: a nested type
+(`Outer.Inner`) or a closed generic one is fine, a namespace is not (that is `@using X.Y;`).
+An alias is only a name: the grammar is read as though the type had been written, so `@R`
+and `@MyApp.Model.Row` are one type — a rule typed by one is an element of a sequence of the
+other, and the constructor a rule's names fill (§7.3) is looked for on the type. The
+generated file writes each alias at its head with the other imports, so `R` is also a name
+in the C# the grammar hands over (`=> @(new R(a, b))`). Aliases are not scoped by a
+`namespace` block: the generated file has one head. A name that stands for two different
+types is `GRAM3024`; the same alias written twice for one type is one alias. An alias is the
+generated file's alone: it is not visible in the host's own `partial` class files, which write
+their own `using` if they want the name. A name the host already has where the generated file
+stands (a type, a namespace, or a `global using` alias of that name) is `GRAM3025`, and an alias
+of an array (`@using R = Ns.Item[];`) is `GRAM2026`: alias the element and write `@R[]`. The
+target is a plain type: a nullable (`Ns.Item?`), a `global::` name or a tuple is not looked
+through by the grammar's analysis, so name the type itself. An alias of a
+grammar namespace (`using R = X;`) is not a thing, and the alias directive stands among
+the imports (`GRAM2019` after the first declaration).
+
 ---
 
 ## 2. Two vocabularies: `@` and its absence

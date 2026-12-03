@@ -232,7 +232,8 @@ sealed partial class GrammarNormalizer
 		if (language is null)
 			throw new ArgumentNullException(nameof(language));
 
-		var normalizer = new GrammarNormalizer(model, language)
+		// The type an alias names is what the host is asked about, as in the binder.
+		var normalizer = new GrammarNormalizer(model, language.WithAliases(Aliases(model.Root)))
 		{
 			_segmented        = NamesEndOfSegment(model),
 			_positionalFollow = positionalFollow,
@@ -432,6 +433,7 @@ sealed partial class GrammarNormalizer
 			normalizer._diagnostics)
 		{
 			Language   = normalizer._language,
+			HostAliases = Aliases(model.Root),
 			Folds      = normalizer._folds,
 			NamedTypes = [.. normalizer._namedTypes.Values.Where(normalizer.HasGeneratedType).Distinct()],
 			OwnText    = normalizer._ownText,
@@ -1437,6 +1439,28 @@ sealed partial class GrammarNormalizer
 	static bool ReadsNothing(Node node)
 	{
 		return node is Node.Guard or Node.Condition or Node.Lookahead or Node.Behind or Node.Empty or Node.Glue or Node.Reading;
+	}
+
+	/// <summary>Every <c>@using</c> alias in the grammar, outermost namespace first.</summary>
+	static IReadOnlyList<HostAlias> Aliases(GrammarNamespace ns)
+	{
+		var aliases = new List<HostAlias>(ns.HostAliases);
+
+		foreach (var nested in ns.Nested)
+			foreach (var alias in Aliases(nested))
+				if (!aliases.Exists(one => one.Name == alias.Name))
+					aliases.Add(alias);
+
+		return aliases;
+	}
+
+	/// <summary>
+	/// Every <c>@using</c> in the grammar as the generated file writes it, aliases too: what a name read in
+	/// C# is asked beside, where an alias is a name that answers.
+	/// </summary>
+	static IReadOnlyList<string> Usings(GrammarNamespace ns)
+	{
+		return [.. Imports(ns), .. Aliases(ns).Select(static alias => alias.Directive)];
 	}
 
 	/// <summary>Every <c>@using</c> in the grammar, outermost namespace first.</summary>

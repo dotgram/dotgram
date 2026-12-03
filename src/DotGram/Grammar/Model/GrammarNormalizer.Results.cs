@@ -636,7 +636,7 @@ sealed partial class GrammarNormalizer
 			var captured = new HashSet<string>(
 				Subexpressions(declaration.Body).OfType<Expr.Capture>().Select(static capture => capture.Name), StringComparer.Ordinal);
 
-			var imports = Imports(_model.Root);
+			var imports = Usings(_model.Root);
 
 			foreach (var (named, at) in Named(declaration.Body, imports))
 				foreach (var parameter in recognizers)
@@ -660,7 +660,7 @@ sealed partial class GrammarNormalizer
 		// compiles; one that does not is told by the C# compiler on the grammar's line.
 		bool Unbound(string name)
 		{
-			return _language.KnowsHostNames && !_language.HostAnswersTo(name, Imports(_model.Root));
+			return _language.KnowsHostNames && !_language.HostAnswersTo(name, Usings(_model.Root));
 		}
 
 		// For each value the declaration writes, whether it certainly names a name, and where it stands.
