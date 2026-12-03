@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 424" width="800" height="424" role="img" aria-labelledby="t d">
+  <title id="t">A query travels from any client to the host's LINQ provider</title>
+  <desc id="d">Clients in any language send a query as plain text over HTTP or any transport. The server turns the text into an expression tree checked against the declared model, then into an IQueryable that the host's LINQ provider (linq2db, EF Core or LINQ to Objects) runs against the database.</desc>
+  <style>
+    :root {
+      --frame: #d1d9e0; --fill: #f6f8fa; --box: #ffffff; --text: #1f2328; --muted: #59636e;
+      --accent: #0969da; --accent-fill: #ddf4ff; --kw: #0550ae;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --frame: #3d444d; --fill: #151b23; --box: #212830; --text: #f0f6fc; --muted: #9198a1;
+        --accent: #4493f8; --accent-fill: #12263f; --kw: #79c0ff;
+      }
+    }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: var(--text); font-size: 15px; }
+    .mono, .mono tspan { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .head { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; fill: var(--muted); }
+    .sub  { font-size: 12.5px; fill: var(--muted); }
+    .note { font-size: 13px; fill: var(--muted); }
+    .frame { fill: var(--fill); stroke: var(--frame); stroke-width: 1.5; }
+    .box   { fill: var(--box); stroke: var(--frame); stroke-width: 1.5; }
+    .hl    { fill: var(--accent-fill); stroke: var(--accent); stroke-width: 1.5; }
+    .kw    { fill: var(--kw); font-weight: 600; }
+    .q     { font-size: 12px; }
+    .arrow { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+    .down  { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+    .tip   { fill: var(--accent); }
+    .tipm  { fill: var(--muted); }
+    .alabel { font-size: 12px; text-anchor: middle; fill: var(--accent); font-weight: 600; }
+    .c { text-anchor: middle; }
+  </style>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="tip" d="M0 0 10 5 0 10z"/></marker>
+    <marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="tipm" d="M0 0 10 5 0 10z"/></marker>
+  </defs>
+
+  <!-- column titles -->
+  <text class="head c" x="70" y="24">CLIENTS</text>
+  <text class="head c" x="345" y="24">QL</text>
+  <text class="head c" x="675" y="24">SERVER</text>
+
+  <!-- clients -->
+  <rect class="frame" x="10" y="36" width="120" height="224" rx="10"/>
+  <g class="c">
+    <rect class="box" x="20" y="48" width="100" height="32" rx="6"/><text class="c" x="70" y="69">TypeScript</text>
+    <rect class="box" x="20" y="90" width="100" height="32" rx="6"/><text class="c" x="70" y="111">JavaScript</text>
+    <rect class="box" x="20" y="132" width="100" height="32" rx="6"/><text class="c" x="70" y="153">C#</text>
+    <rect class="box" x="20" y="174" width="100" height="32" rx="6"/><text class="c" x="70" y="195">Python</text>
+    <rect class="box" x="20" y="216" width="100" height="32" rx="6"/><text class="c" x="70" y="237">and so on</text>
+  </g>
+
+  <!-- QL text -->
+  <rect class="hl" x="230" y="36" width="230" height="224" rx="10"/>
+  <text class="mono q" x="244" y="80"><tspan class="kw">from</tspan> books</text>
+  <text class="mono q" x="244" y="110"><tspan class="kw">where</tspan> author <tspan class="kw">like</tspan> 'Strug%'</text>
+  <text class="mono q" x="244" y="140"><tspan class="kw">order by</tspan> year <tspan class="kw">desc</tspan></text>
+  <text class="mono q" x="244" y="170"><tspan class="kw">take</tspan> 20</text>
+  <text class="mono q" x="244" y="200"><tspan class="kw">select</tspan> title, year</text>
+  <text class="sub" x="244" y="240">a plain string</text>
+
+  <!-- arrows -->
+  <path class="arrow" d="M132 148H228" marker-end="url(#ah)"/>
+  <text class="alabel" x="180" y="124">HTTP /</text>
+  <text class="alabel" x="180" y="140" dy="-0">any transport</text>
+  <path class="arrow" d="M462 148H558" marker-end="url(#ah)"/>
+  <text class="alabel" x="510" y="108">translated,</text>
+  <text class="alabel" x="510" y="124">checked against</text>
+  <text class="alabel" x="510" y="140">the model</text>
+
+  <!-- server -->
+  <rect class="frame" x="560" y="36" width="230" height="376" rx="10"/>
+  <rect class="box" x="574" y="52" width="202" height="46" rx="6"/>
+  <text class="c" x="675" y="72">Model</text><text class="sub c" x="675" y="89">what may be queried, and where</text>
+  <path class="down" d="M675 98V114" marker-end="url(#am)"/>
+  <rect class="box" x="574" y="116" width="202" height="46" rx="6"/>
+  <text class="c" x="675" y="136">Expression tree</text><text class="sub c" x="675" y="153">built and checked, never run here</text>
+  <path class="down" d="M675 162V178" marker-end="url(#am)"/>
+  <rect class="box" x="574" y="180" width="202" height="34" rx="6"/>
+  <text class="mono c" x="675" y="202">IQueryable</text>
+  <path class="down" d="M675 214V230" marker-end="url(#am)"/>
+  <rect class="hl" x="574" y="232" width="202" height="108" rx="6"/>
+  <text class="c" x="675" y="253">The host's LINQ provider</text>
+  <rect class="box" x="586" y="264" width="84" height="28" rx="5"/><text class="c" x="628" y="283">linq2db</text>
+  <rect class="box" x="680" y="264" width="84" height="28" rx="5"/><text class="c" x="722" y="283">EF Core</text>
+  <rect class="box" x="586" y="300" width="178" height="28" rx="5"/><text class="c" x="675" y="319">LINQ to Objects</text>
+  <path class="down" d="M675 340V356" marker-end="url(#am)"/>
+  <rect class="box" x="574" y="358" width="202" height="42" rx="6"/>
+  <text class="c" x="675" y="384">Database</text>
+
+  <!-- captions -->
+  <text class="note c" x="70" y="284">Any language that</text>
+  <text class="note c" x="70" y="302">can send a string</text>
+  <text class="note c" x="345" y="284">No .NET, no LINQ and no</text>
+  <text class="note c" x="345" y="302">SDK on the client</text>
+  <text class="note c" x="345" y="338">The server declares what</text>
+  <text class="note c" x="345" y="356">may be queried; its own</text>
+  <text class="note c" x="345" y="374">provider runs the query</text>
+</svg>

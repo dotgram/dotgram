@@ -6,6 +6,8 @@ what the host declared, and only where the host allowed it; the host's LINQ prov
 runs the result. The package's [README](https://github.com/dotgram/dotgram/blob/main/src/DotGram.QueryLanguage/README.md)
 is the overview; this page is the reference.
 
+![A query as plain text goes from a client in any language, over HTTP or any transport, to the server, which checks it against the model and hands an IQueryable to the host's LINQ provider](images/ql-flow.svg)
+
 The package is built and tested with every change and is not yet published. It is tested with
 linq2db over SQLite and SQL Server, with EF Core over SQLite, and over LINQ to Objects; other
 providers are not tested.
