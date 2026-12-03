@@ -1844,12 +1844,16 @@ sealed partial class GrammarNormalizer
 		{
 			var clones = i < _publicationClones.Count ? _publicationClones[i] : null;
 
+			// A set and not the map's values: those are searched one by one, and Follows asks after
+			// every rule of the grammar once per rule it follows.
+			var readers = _publicationWithClones.TryGetValue(i, out var made) ? new HashSet<RuleSymbol>(made.Values) : [];
+
 			foreach (var binding in _model.Publications[i].OwnRebindings)
 				CheckReplacement(
 					binding,
 					Moved(binding.Left, clones),
 					Moved(binding.Right, clones),
-					_publicationWithClones.TryGetValue(i, out var made) ? made.Values : []);
+					readers);
 		}
 	}
 
