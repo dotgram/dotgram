@@ -78,6 +78,32 @@ public sealed class ShippedExampleTests
 		Assert.Equal(["statuses", "min"], info.Parameters.Select(p => p.Name));
 	}
 
+	/// <summary>The query drawn in docs/images/ql-flow.svg, over a model that declares `like`.</summary>
+	[Fact]
+	public void TheQueryOfThePictureReads()
+	{
+		var builder = new QlModelBuilder<IQueryable<Book>>();
+
+		builder.Entity("books", books => books)
+			.Column("title",  b => b.Title)
+			.Column("author", b => b.Author)
+			.Column("year",   b => b.Year);
+		builder.Like((s, p) => s == p);
+
+		var info = builder.Build().Describe(
+			"""
+			from books
+			where author like 'Strug%'
+			order by year desc
+			take 20
+			select title, year
+			""");
+
+		Assert.Equal(["title", "year"], info.Columns.Select(c => c.Name));
+	}
+
+	public sealed record Book(string Title, string Author, int Year);
+
 	[Fact]
 	public void AFilterOnlyFieldIsTestedNeverReturned()
 	{
