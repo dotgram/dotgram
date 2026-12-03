@@ -17,7 +17,7 @@ static partial class CSharpEmitter
 		var (publication, takes, gives, tracing, name, machine, built) =
 			(text.Publication, text.Takes, text.Gives, text.Tracing, text.Name, text.Machine, text.Built);
 
-		var type = $"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Name}>";
+		var type = $"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>";
 
 		// Over segments the text is the segments joined, and a place in it is said as a segment and
 		// an offset in it, as the other forms say it (SegmentEmitter).

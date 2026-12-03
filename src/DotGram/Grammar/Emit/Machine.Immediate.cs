@@ -302,7 +302,7 @@ sealed partial class Machine
 				// the union, SQL:2023's one-token readers carried three hundred registers,
 				// three kilobytes written to nothing on each call.
 				foreach (var type in machine.MaterializationTypes)
-					yield return (type, "last" + TableName(type));
+					yield return (type, "last" + machine.Table(type));
 
 				// A span is not one of the tables — nothing stores one, the tape reading an
 				// extent off the record it stands on — so its register is named rather than
@@ -1152,7 +1152,7 @@ sealed partial class Machine
 
 		string Register(string valueType)
 		{
-			return valueType == "SourceSpan" ? "lastSpan" : $"last{TableName(valueType)}";
+			return valueType == "SourceSpan" ? "lastSpan" : $"last{machine.Table(valueType)}";
 		}
 
 		public override string PushText(int slot, string from, string to)
@@ -1336,7 +1336,7 @@ sealed partial class Machine
 			if (Holds)
 				yield return "if (reader.faults != 0) reader.Thrown_DotGram(0);";
 
-			yield return $"value = reader.{Register(type)};";
+			yield return $"value = reader.{Register(type)}{(machine.StoredType(type) == type ? "" : "!")};";
 		}
 
 		public override string RenderBuilder(IReadOnlyList<RuleSymbol> rules)
@@ -1478,7 +1478,7 @@ sealed partial class Machine
 		string StackOf(string valueType)
 		{
 			return machine.TableFor(valueType) >= 0
-				? Gathering(TableName(valueType))
+				? Gathering(machine.Table(valueType))
 				: throw new InvalidOperationException($"No value table for '{valueType}'.");
 		}
 	}

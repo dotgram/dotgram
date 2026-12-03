@@ -1094,6 +1094,8 @@ sealed partial class Machine
 
 		void Add(string type)
 		{
+			type = StoredType(type);
+
 			if (type != "SourceSpan" && !_valueTypes.Contains(type))
 				_valueTypes.Add(type);
 		}
@@ -1109,6 +1111,8 @@ sealed partial class Machine
 	/// </remarks>
 	int TableFor(string type)
 	{
+		type = StoredType(type);
+
 		var table = _valueTypes.IndexOf(type);
 
 		// Read from the ledger once the readers print from it, and held there while they are settled: a type
@@ -1138,6 +1142,33 @@ sealed partial class Machine
 	internal static string TableName(string type)
 	{
 		return TableOpens + type + TableCloses;
+	}
+
+	/// <summary>
+	/// The register a rule's value is read from, said as a value of the rule's type: a class kept in the table of the same
+	/// class that may be absent (<see cref="StoredType"/>) is read as the class its rule built.
+	/// </summary>
+	string LastRead(RuleSymbol rule)
+	{
+		var type = _results.ValueOf(rule);
+
+		return StoredType(type) == type ? Carrier.Last(rule) : Carrier.Last(rule) + "!";
+	}
+
+	/// <summary>The name of the table a value of this type is kept in (<see cref="StoredType"/>).</summary>
+	internal string Table(string type)
+	{
+		return TableName(StoredType(type));
+	}
+
+	/// <summary>
+	/// The type of the table a value of this type is kept in: a class, in the table of the same class that may be absent
+	/// where a sequence gathers the two, so that the values of rules of either are gathered in the order they were read. A
+	/// struct that may be absent is another type, <c>Nullable&lt;T&gt;</c>, with a table of its own.
+	/// </summary>
+	internal string StoredType(string type)
+	{
+		return CSharpEmitter.StoredType(_graph, type);
 	}
 
 	/// <summary>What a table's type stands between in the emitted text, for <c>CSharpEmitter.Numbered</c> to find.</summary>

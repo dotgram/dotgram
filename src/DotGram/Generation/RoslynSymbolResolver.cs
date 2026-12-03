@@ -124,6 +124,13 @@ sealed class RoslynSymbolResolver(
 		return TypeNamed(name);
 	}
 
+	/// <summary>Whether a value of this type, so annotated, may be nothing: a <c>Nullable&lt;T&gt;</c>, or a class not declared never null.</summary>
+	static bool AdmitsNull(ITypeSymbol type, NullableAnnotation annotation)
+	{
+		return type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
+			(type.IsReferenceType && annotation != NullableAnnotation.NotAnnotated);
+	}
+
 	/// <summary>Whether a type or a type it derives from declares a <c>required</c> field or property.</summary>
 	static bool HasRequiredMembers(INamedTypeSymbol type)
 	{
@@ -184,9 +191,9 @@ sealed class RoslynSymbolResolver(
 
 					// Nothing a struct but Nullable<T> can be; a class unless the declaration says it is
 					// never null, which a parameter declared outside a nullable context does not.
-					parameter.Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ||
-						(parameter.Type.IsReferenceType && parameter.NullableAnnotation != NullableAnnotation.NotAnnotated),
-					parameter.IsParams));
+					AdmitsNull(parameter.Type, parameter.NullableAnnotation),
+					parameter.IsParams,
+					parameter.Type is IArrayTypeSymbol array && AdmitsNull(array.ElementType, array.ElementNullableAnnotation)));
 
 			found.Add(parameters);
 		}

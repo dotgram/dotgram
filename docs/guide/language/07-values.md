@@ -352,6 +352,35 @@ ParseSigned("-5") → -5
 The construction owes the rule a value of its declared type, so it has to say what absence means:
 `s is null`, `s ?? ""`, `s?.Length`.
 
+## A rule whose value may be absent
+
+A rule declared `: @T?` may have no value: an alternative that reads no call of `T` and names nothing
+is `null`, with no `=>` to say so. This is the empty alternative a PEG grammar writes, ported without
+`=> @(null!)`. A string that may be absent, `@string?`, is a string all the same — each alternative is
+its text or its pieces joined, as under `@string` — and is `null` only where an alternative reads
+nothing (`none`); a run of no turns is `""`. An array of `T` leaves a `null` out, so the list needs no
+`OfType<T>()`; an array of `T?` keeps it. Each place a `T?` joins a `T[]` is marked with an Information
+(`GRAM4067`), since adding `?` to a rule's type shortens the arrays that collect it.
+
+```dotgram
+Key   : @string   = k: ['a'..'z']+ => @(k.ToUpperInvariant())
+Item  : @string?  = Key | '-' => @(null)
+Items : @string[] = Item & (';' & Item)*
+Kept  : @string?[] = Item & (';' & Item)*
+
+parse Items
+parse Kept
+```
+
+```text examples
+ParseItems("a;-;b") → ["A", "B"]
+ParseKept("a;-;b") → ["A", null, "B"]
+```
+
+Only a C# type may be absent (`@T?`, `@int?`); a type taken from a rule, `: Key?`, is refused (`GRAM4011`).
+Outside a `T?`, an alternative with no value is refused as before (`GRAM4008`), and so is a `T?` handed to
+a constructor parameter that cannot be null.
+
 ## When a construction runs
 
 By default a construction runs **as its alternative is read** (the immediate carrier): its value is
