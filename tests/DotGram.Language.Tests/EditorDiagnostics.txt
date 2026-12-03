@@ -217,6 +217,10 @@ namespace A { W = 'a' }
 namespace B { W = 'b' }
 P = W
 parse P
+=== GRAM2026
+@using R = Ns.Item[];
+A = 'a'
+parse A
 === GRAM3024
 @using R = Ns.A;
 @using R = Ns.B;

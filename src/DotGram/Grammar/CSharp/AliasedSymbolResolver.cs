@@ -71,6 +71,11 @@ sealed class AliasedNamesResolver(ISymbolResolver inner, IReadOnlyList<HostAlias
 		return ((ICSharpNames)Inner).Answers(name, usings);
 	}
 
+	public bool AliasRefused(string directive)
+	{
+		return ((ICSharpNames)Inner).AliasRefused(directive);
+	}
+
 	public IReadOnlyCollection<string>? UnboundIn(string expression, IReadOnlyList<string> usings)
 	{
 		return ((ICSharpNames)Inner).UnboundIn(expression, usings);

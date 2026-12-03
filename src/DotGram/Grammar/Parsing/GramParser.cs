@@ -97,6 +97,12 @@ sealed class GramParser
 	public const string ReservedWord         = "GRAM2025";
 
 	/// <summary>
+	/// A C# alias of a sequence type, <c>@using R = Ns.Item[];</c>: a sequence is written where it is wanted, as
+	/// <c>@R[]</c>, and is not a name of its own.
+	/// </summary>
+	public const string SequenceAlias        = "GRAM2026";
+
+	/// <summary>
 	/// The deepest the parser goes into what nests: an operand inside another (a group, braces, a
 	/// lookahead, a capture, a binding, a call's arguments, a rebinding, a switch), a condition's
 	/// parentheses, a C# type's arguments, a namespace inside another — one level each, so a group
@@ -384,6 +390,15 @@ sealed class GramParser
 			var target = ParseType(withinHost: true);
 
 			Expect(TokenKind.Semicolon);
+
+			// A sequence is a spelling the grammar's stages read element by element, which a name standing for
+			// one would hide from them: `@R[]` says it where it is wanted.
+			if (target.IsSequence)
+				Report(
+					SequenceAlias,
+					$"'@using {alias} = {target.Name}[];' names a sequence, which an alias does not: alias '{target.Name}' " +
+					$"and write '@{alias}[]' where the sequence is meant.",
+					From(start));
 
 			return new Using(isHost, target.Name + (target.IsSequence ? "[]" : ""), From(start)) { Alias = alias };
 		}

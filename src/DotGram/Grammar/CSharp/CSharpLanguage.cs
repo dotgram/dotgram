@@ -370,6 +370,11 @@ sealed class CSharpLanguage : ITargetLanguage
 		return _names is not null && _names.Answers(name, imports);
 	}
 
+	public bool HostRefusesAlias(string directive)
+	{
+		return _names is not null && _names.AliasRefused(directive);
+	}
+
 	public IReadOnlyCollection<string>? NamesUnboundIn(string fragment, IReadOnlyList<string> imports)
 	{
 		return _names?.UnboundIn(fragment, imports);

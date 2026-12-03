@@ -86,6 +86,18 @@ readonly record struct Question(string Name, int Kind, string? Against = null)
 	public const int CSharpUnbound = -12;
 
 	/// <summary>
+	/// And whether the generated file cannot write a C# alias directive, which the question carries in <see cref="Name"/>
+	/// as the file writes it (<see cref="ICSharpNames.AliasRefused"/>).
+	/// </summary>
+	public const int CSharpAlias = -13;
+
+	/// <summary>Whether the generated file cannot write <paramref name="directive"/>, an alias directive without its <c>using</c> and semicolon.</summary>
+	public static Question AliasRefused(string directive)
+	{
+		return new(directive, CSharpAlias, null);
+	}
+
+	/// <summary>
 	/// Whether <paramref name="name"/> answers in C# beside <paramref name="usings"/>, the grammar's
 	/// <c>@using</c> directives, which the question carries in <see cref="Against"/>: in order and
 	/// without repeats, so that the generator and the compiler ask the same question of one grammar.
@@ -404,6 +416,10 @@ static class Questions
 		foreach (var text in fragments)
 			questions.Add(Question.UnboundIn(text, usingTexts));
 
+		// And whether the generated file can take each alias at all, which it writes at its head.
+		foreach (var alias in aliases)
+			questions.Add(Question.AliasRefused(alias.Directive));
+
 		foreach (var method in externals)
 		{
 			questions.Add(Question.ValueOf(method));
@@ -632,7 +648,7 @@ static class Questions
 
 		return question.Kind switch
 		{
-			Question.CSharpName or Question.CSharpUnbound => question,
+			Question.CSharpName or Question.CSharpUnbound or Question.CSharpAlias => question,
 			Question.Exists                               => question with { Name = HostAliases.ExistenceOf(question.Name, aliases) },
 			Question.Assignability                        => question with
 			{
@@ -689,6 +705,7 @@ static class Questions
 				Question.NullableType   => new Answer(question, resolver.IsNullable(question.Name)),
 				Question.Fitting        => new Answer(question, true, Fits: Fitted(question.Name, among, resolver)),
 				Question.CSharpName     => new Answer(question, resolver is not ICSharpNames names || names.Answers(question.Name, Question.Usings(question))),
+				Question.CSharpAlias    => new Answer(question, resolver is ICSharpNames aliases && aliases.AliasRefused(question.Name)),
 				Question.CSharpUnbound  => (resolver as ICSharpNames)?.UnboundIn(question.Name, Question.Usings(question)) is { } unbound
 					? new Answer(question, true, Unbound: new EquatableArray<string>([.. unbound.OrderBy(static one => one, StringComparer.Ordinal)]))
 					: new Answer(question, false),
@@ -791,6 +808,12 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 	bool ICSharpNames.Answers(string name, IReadOnlyList<string> usings)
 	{
 		return !_answers.TryGetValue(Question.Named(name, usings), out var answer) || answer.Yes;
+	}
+
+	/// <remarks>No for an alias nobody foresaw: nothing is refused for a guess.</remarks>
+	bool ICSharpNames.AliasRefused(string directive)
+	{
+		return _answers.TryGetValue(Question.AliasRefused(directive), out var answer) && answer.Yes;
 	}
 
 	/// <remarks>Null for a piece nobody foresaw, or one the host could not bind: nothing is refused for it.</remarks>

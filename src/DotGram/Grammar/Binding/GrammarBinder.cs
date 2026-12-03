@@ -29,6 +29,7 @@ sealed partial class GrammarBinder
 	public const string NamespaceBoundNameRedeclared = "GRAM3010";
 	public const string CircularRebinding            = "GRAM3011";
 	public const string ConflictingHostAlias         = "GRAM3024";
+	public const string HostAliasRefused             = "GRAM3025";
 	public const string ShadowsEnclosingRule         = "GRAM3012";
 	/// <summary>
 	/// Retired. <c>GRAM3013</c> refused a <c>context</c> inside a namespace, on the
@@ -408,6 +409,15 @@ sealed partial class GrammarBinder
 		}
 
 		_aliases.Add(alias, import.Name);
+
+		// What the host has of the name is the host's to say, where the generated file's head is written (the
+		// compiler's CS0576 and CS1537 are about a file the author did not write).
+		if (_language.HostRefusesAlias(new HostAlias(alias, import.Name).Directive))
+			Report(
+				HostAliasRefused,
+				$"The alias '{alias}' cannot stand: the host already has a type, a namespace or a 'global using' alias of that name, " +
+				"which the generated file's head, where every alias of the grammar is written, would clash with. Rename the alias.",
+				import.At);
 
 		ns.ImportHostAlias(new HostAlias(alias, import.Name));
 	}

@@ -325,6 +325,13 @@ interface ICSharpNames
 	bool Answers(string name, IReadOnlyList<string> usings);
 
 	/// <summary>
+	/// Whether the generated file cannot write an alias directive, <c>R = Ns.Type</c> without its <c>using</c> and its
+	/// semicolon, at its head: the host declares something of the name where the directive stands (CS0576), or
+	/// has an alias of the name of its own, written <c>global using</c> (CS1537).
+	/// </summary>
+	bool AliasRefused(string directive);
+
+	/// <summary>
 	/// The simple names in a C# expression that bind to nothing where the generated code stands, beside
 	/// <paramref name="usings"/>: as the C# compiler binds them, each where it is written, inside the
 	/// lambdas, the locals and the patterns the expression declares. Null where this cannot say.

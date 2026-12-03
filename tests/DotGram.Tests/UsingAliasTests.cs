@@ -186,4 +186,39 @@ public sealed class UsingAliasTests
 
 		Assert.DoesNotContain(run.Diagnostics, static one => one.Id == "GRAM3024");
 	}
+
+	[Fact]
+	public void An_alias_of_a_sequence_is_refused_where_it_is_written()
+	{
+		var parsed = GramParser.Parse(GramLexer.Tokenize("@using R = Ns.Item[];\nA = 'a'", RoslynCSharpScanner.Instance));
+		var said   = Assert.Single(parsed.Diagnostics);
+
+		Assert.Equal("GRAM2026", said.Id);
+		Assert.Contains("@R[]", said.Message, StringComparison.Ordinal);
+	}
+
+	[Theory]
+	[InlineData("namespace Ns { public sealed class Item { } }\npublic sealed class R { }\n")]
+	[InlineData("namespace Ns { public sealed class Item { } }\nnamespace R { public sealed class Inner { } }\n")]
+	[InlineData("global using R = Ns.Item;\nnamespace Ns { public sealed class Item { } }\n")]
+	public void An_alias_the_host_already_has_the_name_of_is_said_as_the_grammars_error(string host)
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			host + Hosted("@using R = Ns.Item;\nIt : @R = 'a' => @(new R())\nparse It", ""));
+
+		var said = Assert.Single(run.Diagnostics, static one => one.Id == "GRAM3025");
+
+		Assert.Equal(DiagnosticSeverity.Error, said.Severity);
+		Assert.Contains("'R'", said.GetMessage(), StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void An_alias_the_host_has_no_name_of_is_written_and_compiles()
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			"namespace Ns { public sealed class Item { } }\n" +
+			Hosted("@using R = Ns.Item;\nIt : @R = 'a' => @(new R())\nparse It", ""));
+
+		Assert.DoesNotContain(run.Diagnostics, static one => one.Id == "GRAM3025");
+	}
 }

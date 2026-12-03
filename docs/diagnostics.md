@@ -93,6 +93,7 @@ character the grammar's own position maps to. A grammar inherited from a base cl
 | <a id="gram2023"></a>`GRAM2023` | Error | A `switch` has no case, or a label has no body after its `:`. | A label is followed by the grammar its value selects; `none` is a body that matches nothing. |
 | <a id="gram2024"></a>`GRAM2024` | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. | A side of `is` is a name, a literal, a set or a bracketed choice. Name the repetition as a rule and ask about that: `Digits = ['0'..'9']+`, then `when Version is Digits`. |
 | <a id="gram2025"></a>`GRAM2025` | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. | The three words are reserved: they mean nothing in a grammar yet, so that they can be given a meaning later without breaking a grammar. Rename the name (`trueValue`, `nullToken`). To match the text write a literal, `'true'`, and to hand the C# value over write `@(true)`. |
+| <a id="gram2026"></a>`GRAM2026` | Error | A C# alias of a sequence type: `@using R = Ns.Item[];`. | A sequence is written where it is wanted, `@R[]`, and is not a name of its own: alias the element type (`@using R = Ns.Item;`) and write `@R[]`. |
 
 ## GRAM3xxx — resolving the names
 
@@ -118,6 +119,7 @@ character the grammar's own position maps to. A grammar inherited from a base cl
 | <a id="gram3022"></a>`GRAM3022` | Error | Two imports at one scope each declare a `trivia`, and the scope declares none. | Which one it reads with would depend on the order of the `using`s, which never decides between two imports (§5). Declare the one meant in the scope itself, `trivia = Spaces.trivia`. An import at a nearer scope is not ambiguous with one further out: the nearer one is read (§4.5). |
 | <a id="gram3023"></a>`GRAM3023` | Error | A name two imports at one scope supply, read where the scope does not declare it. | Which one it means would depend on the order of the `using`s, which never decides between two imports (§5): write the one meant in full, `A.W`. A rule the scope declares itself, or one nearer, is read as before, and so is one name imported twice from one namespace. Before 0.3.0 the first `using` was read without a word. |
 | <a id="gram3024"></a>`GRAM3024` | Error | A C# alias whose name an earlier alias of the grammar has for another type. | The generated file writes every alias of the grammar at its head, where a name stands for one type: rename one, or write the same type for both. The same name for the same type again is one alias, without a word. |
+| <a id="gram3025"></a>`GRAM3025` | Error | A C# alias whose name the host already has: a type or a namespace where the generated file stands, or an alias of that name written `global using` in the host. | The generated file writes every alias of the grammar at its head, where such a name would clash (the compiler's CS0576 and CS1537). Rename the alias. |
 
 ## GRAM4xxx — what the grammar means
 

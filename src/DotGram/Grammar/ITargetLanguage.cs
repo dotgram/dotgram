@@ -280,6 +280,12 @@ interface ITargetLanguage
 	bool HostAnswersTo(string name, IReadOnlyList<string> imports);
 
 	/// <summary>
+	/// Whether the generated file cannot write <paramref name="directive"/>, an alias as the file writes it
+	/// (<c>R = Ns.Type</c>), where the host stands. No where this cannot say (<see cref="KnowsHostNames"/>).
+	/// </summary>
+	bool HostRefusesAlias(string directive);
+
+	/// <summary>
 	/// The simple names in a fragment that bind to nothing where the generated code stands, beside
 	/// the grammar's imports; null where this cannot say.
 	/// </summary>

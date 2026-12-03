@@ -128,7 +128,13 @@ other, and the constructor a rule's names fill (§7.3) is looked for on the type
 generated file writes each alias at its head with the other imports, so `R` is also a name
 in the C# the grammar hands over (`=> @(new R(a, b))`). Aliases are not scoped by a
 `namespace` block: the generated file has one head. A name that stands for two different
-types is `GRAM3024`; the same alias written twice for one type is one alias. An alias of a
+types is `GRAM3024`; the same alias written twice for one type is one alias. An alias is the
+generated file's alone: it is not visible in the host's own `partial` class files, which write
+their own `using` if they want the name. A name the host already has where the generated file
+stands (a type, a namespace, or a `global using` alias of that name) is `GRAM3025`, and an alias
+of an array (`@using R = Ns.Item[];`) is `GRAM2026`: alias the element and write `@R[]`. The
+target is a plain type: a nullable (`Ns.Item?`), a `global::` name or a tuple is not looked
+through by the grammar's analysis, so name the type itself. An alias of a
 grammar namespace (`using R = X;`) is not a thing, and the alias directive stands among
 the imports (`GRAM2019` after the first declaration).
 

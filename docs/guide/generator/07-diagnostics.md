@@ -183,6 +183,7 @@ reference, and a test fails where the two differ.
 | [`GRAM2023`](../../diagnostics.md#gram2023) | Error | A `switch` has no case, or a label has no body after its `:`. |
 | [`GRAM2024`](../../diagnostics.md#gram2024) | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. |
 | [`GRAM2025`](../../diagnostics.md#gram2025) | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. |
+| [`GRAM2026`](../../diagnostics.md#gram2026) | Error | A C# alias of a sequence type: `@using R = Ns.Item[];`. |
 | [`GRAM3001`](../../diagnostics.md#gram3001) | Error | A rule of this name is already defined in this namespace. |
 | [`GRAM3002`](../../diagnostics.md#gram3002) | Error | No rule of that name. |
 | [`GRAM3003`](../../diagnostics.md#gram3003) | Error | No namespace of that name is in view. |
@@ -203,6 +204,7 @@ reference, and a test fails where the two differ.
 | [`GRAM3022`](../../diagnostics.md#gram3022) | Error | Two imports at one scope each declare a `trivia`, and the scope declares none. |
 | [`GRAM3023`](../../diagnostics.md#gram3023) | Error | A name two imports at one scope supply, read where the scope does not declare it. |
 | [`GRAM3024`](../../diagnostics.md#gram3024) | Error | A C# alias whose name an earlier alias of the grammar has for another type. |
+| [`GRAM3025`](../../diagnostics.md#gram3025) | Error | A C# alias whose name the host already has: a type, a namespace or a global using alias. |
 | [`GRAM4001`](../../diagnostics.md#gram4001) | Error | The body of a repetition can match without consuming input. |
 | [`GRAM4002`](../../diagnostics.md#gram4002) | Error | Left recursion the rewrite cannot take. |
 | [`GRAM4003`](../../diagnostics.md#gram4003) | Error | `trivia` must accept empty input. |
