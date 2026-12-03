@@ -435,7 +435,7 @@ static partial class CSharpEmitter
 		var parameters = buffered ? ", int? bufferSize = null, int? maxRetained = null" : "";
 		var construct  = buffered ? "(input, bufferSize ?? DefaultBufferSize, maxRetained ?? Limits.MaxBufferedInputLength)" : "(input)";
 		var forward    = buffered ? ", bufferSize, maxRetained" : "";
-		var value      = publication.ResultType is { } contract ? contract.Name + (contract.IsSequence ? "[]" : "") : type ?? (bytes ? "byte[]" : "string");
+		var value      = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : type ?? (bytes ? "byte[]" : "string");
 		var match      = $"{MatchType}<{value}>";
 		var method     = publication.MethodName;
 		// What the author called the rule, which is what its documentation names — not the name a
@@ -463,7 +463,7 @@ static partial class CSharpEmitter
 			}
 
 			if (publication.Kind == PublishKind.Yield)
-				Forward($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Name}>", method);
+				Forward($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>", method);
 			else if (publication.Kind == PublishKind.Find)
 				Forward($"global::System.Collections.Generic.IEnumerable<{match}>", method);
 			else
@@ -543,7 +543,7 @@ static partial class CSharpEmitter
 		{
 			file.Line("/// <summary>Lazily parses consecutive buffered elements; leaves input open.</summary>");
 
-			using (file.Block(Lazily($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Name}>")))
+			using (file.Block(Lazily($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>")))
 			{
 				file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{lazyConstruct};");
 				file.Line("var start = 0;");

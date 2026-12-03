@@ -731,9 +731,9 @@ sealed partial class Machine
 	string DirectInto(string type, string index)
 	{
 		return DenseDirectValues
-			? $"values.V{TableName(type)}[valueSlot].Value"
+			? $"values.V{Table(type)}[valueSlot].Value"
 			: Carrier is TapeCarrier { AdaptiveStore: true }
-				? $"((uint){index} < (uint)values{TableName(type)}.Length ? ref values{TableName(type)}[{index}] : ref values.V{TableName(type)}[{index}]).Value"
+				? $"((uint){index} < (uint)values{Table(type)}.Length ? ref values{Table(type)}[{index}] : ref values.V{Table(type)}[{index}]).Value"
 				: ValueInto(type, index) + (TableFor(type) >= 0 ? ".Value" : "");
 	}
 
@@ -758,14 +758,14 @@ sealed partial class Machine
 		string mark;
 
 		if (!DenseDirectValues && _denseStore)
-			mark = $"values.N{TableName(type)}";
+			mark = $"values.N{Table(type)}";
 		else if (_adaptiveStore)
-			mark = $"values.V{TableName(type)}.High";
+			mark = $"values.V{Table(type)}.High";
 		else
 			return "";
 
 		return _valueTypes.Count >= CSharpEmitter.ListedTables
-			? $"values.Wrote({TableName(type)}, ref {mark}, {index});"
+			? $"values.Wrote({Table(type)}, ref {mark}, {index});"
 			: $"if ({index} >= {mark}) {mark} = {index} + 1;";
 	}
 
@@ -792,7 +792,7 @@ sealed partial class Machine
 	string DirectGrow(string type, string index)
 	{
 		return !DenseDirectValues && _denseStore && TableFor(type) >= 0 && Carrier is not TapeCarrier { AdaptiveStore: true }
-			? $"if ((uint){index} >= (uint)values{TableName(type)}.Length) values{TableName(type)} = values.Grow{TableName(type)}({index});"
+			? $"if ((uint){index} >= (uint)values{Table(type)}.Length) values{Table(type)} = values.Grow{Table(type)}({index});"
 			: "";
 	}
 
@@ -1211,7 +1211,7 @@ sealed partial class Machine
 			// keeps them only for what it builds itself: a recovered element's arm.
 			if (!DenseDirectValues && (!alone || _recoveryReads.Count > 0))
 				foreach (var type in MaterializationTypes)
-					file.Line($"var values{TableName(type)} = values.V{TableName(type)}{(Carrier is TapeCarrier { AdaptiveStore: true } ? ".First" : "")};");
+					file.Line($"var values{Table(type)} = values.V{Table(type)}{(Carrier is TapeCarrier { AdaptiveStore: true } ? ".First" : "")};");
 
 			file.Line();
 
@@ -1905,7 +1905,7 @@ sealed partial class Machine
 		}
 
 		if (DenseDirectValues)
-			file.Line($"var valueSlot = values.Add{TableName(type)}(slot);");
+			file.Line($"var valueSlot = values.Add{Table(type)}(slot);");
 
 		if (DirectGrow(type, "slot") is { Length: > 0 } grown)
 			file.Line(grown);
@@ -1978,7 +1978,7 @@ sealed partial class Machine
 					"AtomicIndex: log[read + 2], RuleIndex: log[read + 3]);");
 
 			if (DenseDirectValues)
-				file.Line($"var valueSlot = values.Add{TableName(type)}(slot);");
+				file.Line($"var valueSlot = values.Add{Table(type)}(slot);");
 
 			if (DirectGrow(type, "slot") is { Length: > 0 } grown)
 				file.Line(grown);
@@ -2261,10 +2261,10 @@ sealed partial class Machine
 			? Span($"log[{record} + 2]", $"log[{record} + 3] - log[{record} + 2]")
 			: TableFor(type) >= 0
 				? DenseDirectValues
-					? $"values.V{TableName(type)}[values.Starts[{record}]].Value"
+					? $"values.V{Table(type)}[values.Starts[{record}]].Value"
 					: Carrier is TapeCarrier { AdaptiveStore: true }
-						? $"((uint){record} < (uint)values{TableName(type)}.Length ? values{TableName(type)}[{record}].Value : values.V{TableName(type)}[{record}].Value)"
-						: $"values{TableName(type)}[{record}].Value"
+						? $"((uint){record} < (uint)values{Table(type)}.Length ? values{Table(type)}[{record}].Value : values.V{Table(type)}[{record}].Value)"
+						: $"values{Table(type)}[{record}].Value"
 				: throw new InvalidOperationException($"No value table for '{type}'.");
 	}
 

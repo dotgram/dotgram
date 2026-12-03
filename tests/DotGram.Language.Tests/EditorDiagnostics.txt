@@ -544,6 +544,11 @@ parse E
 A : @int = ['0'..'9']+ => @int.Parse(parserText)
 R : @int = l: A & r: A => (l & r)
 parse R
+=== GRAM4067
+Key   : @string   = k: ['a'..'z']+ => @(k)
+Item  : @string?  = Key | '-'
+Items : @string[] = Item & (';' & Item)*
+parse Items
 === GRAM5001
 A = 'a' & any* & 'b'
 find A

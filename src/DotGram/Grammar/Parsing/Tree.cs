@@ -58,6 +58,16 @@ sealed record TypeRef   (bool IsHost, string Name, bool IsSequence, Location At)
 	/// </remarks>
 	public IReadOnlyList<TypeRef> TypeArguments { get; init; } = [];
 
+	/// <summary>
+	/// Whether the type was written with <c>?</c> after it, <c>@Model.Rule?</c>: a value that may be absent
+	/// (§4.1). <see cref="Name"/> does not carry it, so that what the host is asked about is the type itself;
+	/// of an array, <c>@Model.Rule?[]</c>, it is the elements that may be absent.
+	/// </summary>
+	public bool IsOptional { get; init; }
+
+	/// <summary>The element as the generated file spells it: <see cref="Name"/>, and <c>?</c> after it where it may be absent.</summary>
+	public string Element => IsOptional ? Name + "?" : Name;
+
 	/// <summary>The type as metadata names its generic definition: <c>KeyValuePair`2</c>.</summary>
 	/// <remarks>The name itself where the type takes no arguments.</remarks>
 	public string Definition =>
@@ -468,7 +478,7 @@ static class Dump
 
 	public static string Label(TypeRef type)
 	{
-		return $"Type{(type.IsHost ? " (C#)" : "")} {Quote(type.Name)}{(type.IsSequence ? "[]" : "")}";
+		return $"Type{(type.IsHost ? " (C#)" : "")} {Quote(type.Name)}{(type.IsOptional ? "?" : "")}{(type.IsSequence ? "[]" : "")}";
 	}
 
 	public static string Label(Expr expression)

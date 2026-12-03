@@ -62,6 +62,8 @@ then quietly mean nothing.
 | the same with several operands in one repetition, in the order read §4.1 case 2 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a name in an array, a string or a span, which changes nothing §4.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a left-recursive string, array, span or other type, its seed and its steps §4.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| a value that may be absent, `: @T?`: null where an alternative yields none, left out of a `T[]` (`GRAM4067`), kept in a `T?[]` §4.1 cases 2 and 3 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| the same left out of a streamed `T[]`, refused (`GRAM4027`) §4.1 case 2 | — | — | ✓ | — | — |
 | guards `when` §8.1 | ✓ | ✓ | ✓ | ✓ | ✓ |
 | inline C# `@(...)` in `when` and `=>` | ✓ | ✓ | ✓ | ✓ | ✓ |
 | a condition about the grammar, `when A is B` §3.6 | ✓ | ✓ | ✓ | ✓ | ✓ |

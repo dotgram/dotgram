@@ -1133,7 +1133,7 @@ static partial class CSharpEmitter
 				var compiled = machines.Find(one => one.Publications.Contains(publication));
 				var context  = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "";
 				var value    = publication.ResultType is { } contract
-					? contract.Name + (contract.IsSequence ? "[]" : "")
+					? contract.Element + (contract.IsSequence ? "[]" : "")
 					: results.QualifiedOf(publication.Rule) ?? "string";
 				// What the streamed reading hands back, where there is one (EmitStreamingFind, EmitStreamingParse).
 				var streamed = !StreamsOverSegments(publication) ? null
@@ -2328,7 +2328,7 @@ static partial class CSharpEmitter
 		// looks — not in the summary, and not in what a refusal says.
 		var name   = publication.Rule.Declaration?.Name ?? publication.Rule.Name;
 		var built  = results.QualifiedOf(publication.Rule);
-		var value  = publication.ResultType is { } contract ? contract.Name + (contract.IsSequence ? "[]" : "") : built ?? "string";
+		var value  = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : built ?? "string";
 		var match  = $"{MatchType}<{value}>";
 
 		// What a reading's failure starts as. In a trace build the reading is handed the sink as it
@@ -4899,6 +4899,30 @@ file.Line("return spare;");
 		var head    = $"static {results.TypeOf(rule)} {factory.Method}({string.Join(", ", parameters)})";
 		var summary = $"/// <summary>What <c>{rule.Name}</c> builds its value with";
 
+		// What a construction from names makes: the type itself, where the rule's value may be absent (`: @T?`).
+		string Made()
+		{
+			var type = results.TypeOf(rule);
+
+			return graph.AbsentTypes.Contains(type) ? graph.Language.OptionalElementOf(type) ?? type : type;
+		}
+
+		// Whether a member's values may be absent where the array's elements may not be: one that is null is no element.
+		bool Skips(ResultMember member, string element)
+		{
+			return graph.AbsentTypes.Contains(results.ValueOf(member)) && !graph.AbsentTypes.Contains(element);
+		}
+
+		// Whether a member holds an array of values that may be absent, which an array of the values gives in place, each
+		// that is not null.
+		bool SkipsIn(ResultMember member, string element)
+		{
+			var absent = graph.Language.OptionalOf(element);
+
+			return member.Rule is { } called && graph.Types.ContainsKey(called) && !graph.AbsentTypes.Contains(element) &&
+				graph.AbsentTypes.Contains(absent) && results.TypeOf(called) == graph.Language.SequenceOf(absent);
+		}
+
 		switch (((Node.Construct)factory.Of).How)
 		{
 			// The author's own C#, written under a `#line` pointing back at it (§7.6).
@@ -5030,7 +5054,7 @@ file.Line("return spare;");
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {results.TypeOf(rule)}({string.Join(", ", written)});");
+				file.Line($"	new {Made()}({string.Join(", ", written)});");
 
 				break;
 			}
@@ -5048,7 +5072,7 @@ file.Line("return spare;");
 
 				file.Line(summary + " (§7.3).</summary>");
 				file.Line(head + " =>");
-				file.Line($"	new {results.TypeOf(rule)} {{ {string.Join(", ", written)} }};");
+				file.Line($"	new {Made()} {{ {string.Join(", ", written)} }};");
 
 				break;
 			}
@@ -5500,6 +5524,7 @@ file.Line("return spare;");
 					var items = Unreserved("items", taken);
 					var at    = Unreserved("at", taken);
 					var one   = Unreserved("one", taken);
+					var each  = Unreserved("each", taken);
 
 					file.Line($"var {count} = 0;");
 
@@ -5512,9 +5537,23 @@ file.Line("return spare;");
 							file.Line($"if ({value} != null)");
 							file.Then($"foreach (var {one} in {value}) {count} += {one}?.Length ?? 0;");
 						}
+						else if (member.IsSequence && SkipsIn(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} != null)");
+								file.Then($"foreach (var {each} in {one}) {count} += {each} != null ? 1 : 0;");
+							}
+						}
+						else if (member.IsSequence && Skips(member, element) || SkipsIn(member, element))
+						{
+							file.Line($"if ({value} != null)");
+							file.Then($"foreach (var {one} in {value}) {count} += {one} != null ? 1 : 0;");
+						}
 						else if (member.IsSequence || Spread(member))
 							file.Line($"if ({value} != null) {count} += {value}.Length;");
-						else if (member.IsOptional)
+						else if (member.IsOptional || Skips(member, element))
 							file.Line($"if ({value} != null) {count}++;");
 						else
 							file.Line($"{count}++;");
@@ -5543,6 +5582,37 @@ file.Line("return spare;");
 							}
 						}
 
+						// The arrays of the turns of a repetition of a call of an array of values that may be absent, each value
+						// that is not null in place.
+						else if (member.IsSequence && SkipsIn(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} == null)");
+								file.Then("continue;");
+								file.Line();
+
+								using (file.Block($"foreach (var {each} in {one})"))
+								{
+									file.Line($"if ({each} != null)");
+									file.Then($"{items}[{at}++] = ({element}){each};");
+								}
+							}
+						}
+
+						// The values of a repetition of a call that may be absent, or of a call of an array of such values, each
+						// where it is not null.
+						else if (member.IsSequence && Skips(member, element) || SkipsIn(member, element))
+						{
+							using (file.Block($"if ({value} != null)"))
+							using (file.Block($"foreach (var {one} in {value})"))
+							{
+								file.Line($"if ({one} != null)");
+								file.Then($"{items}[{at}++] = ({element}){one};");
+							}
+						}
+
 						// A sequence capture already has its exact array, and so has a call of this rule's type. Copy it
 						// into this rule's exact result rather than introducing a typed accumulator.
 						else if (member.IsSequence || Spread(member))
@@ -5553,7 +5623,7 @@ file.Line("return spare;");
 								file.Line($"{at} += {value}.Length;");
 							}
 						}
-						else if (member.IsOptional)
+						else if (member.IsOptional || Skips(member, element))
 						{
 							file.Line($"if ({value} != null)");
 							file.Then($"{items}[{at}++] = ({element}){value};");
@@ -5813,6 +5883,17 @@ file.Line("return spare;");
 	internal static bool IsReferenceType(RecognitionGraph graph, string type)
 	{
 		return graph.Language.CanBeNull(type, graph.ReferenceTypes);
+	}
+
+	/// <summary>
+	/// The type of the value table a value of this type is kept in (<see cref="Machine.StoredType"/>): a class, in that of
+	/// the same class that may be absent where a sequence gathers the two (<see cref="RecognitionGraph.AbsentKeptWithClass"/>).
+	/// </summary>
+	internal static string StoredType(RecognitionGraph graph, string type)
+	{
+		var absent = graph.Language.OptionalOf(type);
+
+		return absent != type && graph.AbsentKeptWithClass.Contains(absent) ? absent : type;
 	}
 
 	/// <summary>The same, for a factory whose graph is in hand.</summary>

@@ -610,6 +610,19 @@ sealed class RecognitionGraph(
 	public IReadOnlyCollection<string> OptionalTypes { get; init; } = [];
 
 	/// <summary>
+	/// The spellings in <see cref="Types"/> a declaration wrote to be absent, <c>@T?</c>: an array of <c>T</c> takes a
+	/// value of one only where it is not null (§4.1 case 2), and a construction from names makes the <c>T</c>.
+	/// </summary>
+	public IReadOnlyCollection<string> AbsentTypes { get; init; } = [];
+
+	/// <summary>
+	/// The spellings in <see cref="AbsentTypes"/> of a class that one sequence gathers beside the class itself: the values
+	/// of both are kept in one table, the one of the class that may be absent, so that they are gathered in the order they
+	/// were read.
+	/// </summary>
+	public IReadOnlyCollection<string> AbsentKeptWithClass { get; init; } = [];
+
+	/// <summary>
 	/// The rules whose generated type the grammar names by the rule's identifier — a rule typed by
 	/// one, <c>Swapped : Pair</c>, and a construction of one, <c>=&gt; Pair(a, b)</c> — which that type
 	/// therefore has to be called (GeneratedNames.NameClashes).

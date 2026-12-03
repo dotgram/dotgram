@@ -594,7 +594,7 @@ static partial class CSharpEmitter
 			{
 				case PublishKind.Yield:
 				{
-					var type = $"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Name}>";
+					var type = $"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>";
 
 					// Not streamed: every form reads the input whole first (docs/syntax.md §6.3), and the
 					// doc says so rather than promise what the reader overload does not do.

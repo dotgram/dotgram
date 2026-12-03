@@ -780,6 +780,9 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 
 	public bool TypeExists(string qualifiedName)
 	{
+		if (Unforeseen(new Question(qualifiedName, Question.Exists)) && Present(qualifiedName) is { } present)
+			return TypeExists(present);
+
 		return Look(new Question(qualifiedName, Question.Exists)).Yes;
 	}
 
@@ -796,7 +799,44 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 		if (_fits.TryGetValue(from, out var fits) && _fits.ContainsKey(to))
 			return fits.Contains(to);
 
+		// A type a grammar writes to be absent, `@T?` or `@T?[]`, is asked about as the type itself (TypeRef.IsOptional):
+		// where the pair was not foreseen as written, it is answered as that pair, and a value that may be absent fits only
+		// where absence may stand too, an array's elements against an array's.
+		var fromValue = Present(from);
+		var toValue   = Present(to);
+
+		if ((fromValue ?? toValue) is not null)
+		{
+			if (fromValue is not null && toValue is null && IsArray(from) == IsArray(to))
+				return false;
+
+			return IsAssignable(fromValue ?? from, toValue ?? to);
+		}
+
 		return Look(Question.Fits(from, to)).Yes;
+
+		static bool IsArray(string type)
+		{
+			return type.EndsWith("[]", StringComparison.Ordinal);
+		}
+	}
+
+	/// <summary>
+	/// The type itself of a spelling a grammar writes to be absent: <c>T</c> of <c>T?</c>, <c>T[]</c> of <c>T?[]</c>; null for
+	/// any other. The collector asks about the type a declaration names, not about its absence.
+	/// </summary>
+	static string? Present(string type)
+	{
+		if (type.EndsWith("?[]", StringComparison.Ordinal))
+			return type.Substring(0, type.Length - "?[]".Length) + "[]";
+
+		return type.EndsWith("?", StringComparison.Ordinal) ? type.Substring(0, type.Length - 1) : null;
+	}
+
+	/// <summary>Whether a question was not foreseen, which a spelling written to be absent is then asked as the type itself.</summary>
+	bool Unforeseen(Question question)
+	{
+		return !_answers.ContainsKey(question);
 	}
 
 	public bool Rewinds(string qualifiedName)
@@ -842,6 +882,9 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 
 	public bool TryResolveSettableProperties(string qualifiedName, out IReadOnlyList<ObjectMember> properties)
 	{
+		if (Unforeseen(Question.Sets(qualifiedName)) && Present(qualifiedName) is { } present)
+			return TryResolveSettableProperties(present, out properties);
+
 		var answer = Look(Question.Sets(qualifiedName));
 
 		properties = answer.Properties.Items;
@@ -852,6 +895,9 @@ sealed class AnsweredSymbolResolver(ImmutableArray<Answer> answers) : ISymbolRes
 	public bool TryResolveConstructors(
 		string qualifiedName, out IReadOnlyList<IReadOnlyList<MethodParameter>> constructors)
 	{
+		if (Unforeseen(Question.Builds(qualifiedName)) && Present(qualifiedName) is { } present)
+			return TryResolveConstructors(present, out constructors);
+
 		var answer = Look(Question.Builds(qualifiedName));
 		var found  = new List<IReadOnlyList<MethodParameter>>();
 

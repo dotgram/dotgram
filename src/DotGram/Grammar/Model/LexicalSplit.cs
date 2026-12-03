@@ -305,6 +305,7 @@ sealed class LexicalSplit
 				ReferenceTypes = graph.ReferenceTypes,
 				OwnText        = graph.OwnText,
 				OptionalTypes  = graph.OptionalTypes,
+				AbsentTypes    = graph.AbsentTypes,
 
 				// Keyed by node — said again in the terms of the graph that now holds those
 				// nodes, see `_became`. A fold is keyed by rule and holds nodes inside it,

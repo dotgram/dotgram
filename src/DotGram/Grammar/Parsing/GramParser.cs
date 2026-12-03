@@ -567,7 +567,7 @@ sealed class GramParser
 						depth--;
 						break;
 					case TokenKind.Identifier or TokenKind.Dot or TokenKind.Comma or TokenKind.At or
-						TokenKind.OpenBracket or TokenKind.CloseBracket:
+						TokenKind.OpenBracket or TokenKind.CloseBracket or TokenKind.Question:
 						break;
 					default:
 						return false;
@@ -577,6 +577,10 @@ sealed class GramParser
 			}
 			while (depth > 0);
 		}
+
+		// A value that may be absent (§4.1): `@Model.Rule?`, and an array of such, `@Model.Rule?[]`.
+		if (KindAt(at) == TokenKind.Question)
+			at++;
 
 		if (KindAt(at) == TokenKind.OpenBracket && KindAt(at + 1) == TokenKind.CloseBracket)
 			at += 2;
@@ -1139,7 +1143,7 @@ sealed class GramParser
 				if (arguments.Count > 0)
 					spelled.Append(", ");
 
-				spelled.Append(argument.Name).Append(argument.IsSequence ? "[]" : "");
+				spelled.Append(argument.Name).Append(argument.IsOptional ? "?" : "").Append(argument.IsSequence ? "[]" : "");
 				arguments.Add(argument);
 			}
 			while (TakeIf(TokenKind.Comma));
@@ -1149,6 +1153,9 @@ sealed class GramParser
 			name = spelled.Append('>').ToString();
 		}
 
+		// A value that may be absent, written as C# writes it, before the brackets of an array of such values (§4.1).
+		var optional = TakeIf(TokenKind.Question);
+
 		if (At(TokenKind.OpenBracket) && Next.Kind == TokenKind.CloseBracket)
 		{
 			Take();
@@ -1157,7 +1164,7 @@ sealed class GramParser
 			sequence = true;
 		}
 
-		return new TypeRef(isHost, name, sequence, From(start)) { TypeArguments = arguments };
+		return new TypeRef(isHost, name, sequence, From(start)) { TypeArguments = arguments, IsOptional = optional };
 	}
 
 	// ── Expressions ──────────────────────────────────────────────────────────────

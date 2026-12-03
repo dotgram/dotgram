@@ -423,7 +423,7 @@ sealed partial class Machine
 		return type == "SourceSpan"
 			? Span($"entries[{index}].Position", $"entries[{index}].Value - entries[{index}].Position")
 			: TableFor(type) >= 0
-				? $"values{TableName(type)}[{index}]"
+				? $"values{Table(type)}[{index}]"
 				: $"({type})values[{index}]!";
 	}
 
@@ -441,7 +441,7 @@ sealed partial class Machine
 	/// </remarks>
 	string ValueInto(string type, string index)
 	{
-		return TableFor(type) >= 0 ? $"values{TableName(type)}[{index}]" : $"values[{index}]";
+		return TableFor(type) >= 0 ? $"values{Table(type)}[{index}]" : $"values[{index}]";
 	}
 
 	/// <summary>
@@ -505,7 +505,7 @@ sealed partial class Machine
 	void DeclareTables(Writer writer)
 	{
 		foreach (var type in MaterializationTypes)
-			writer.Line($"var values{TableName(type)} = parser.Materialization{TableName(type)}();");
+			writer.Line($"var values{Table(type)} = parser.Materialization{Table(type)}();");
 	}
 
 	// A guard over scalar leaves has no dependency tree to walk. Build just the

@@ -45,6 +45,12 @@ sealed partial class GrammarNormalizer
 	public const string SharedPrefix        = "GRAM4016";
 
 	/// <summary>
+	/// A call whose value may be absent (<c>: @T?</c>) joins an array whose elements may not be, which skips it where it
+	/// is null (Information).
+	/// </summary>
+	public const string AbsentElement       = "GRAM4067";
+
+	/// <summary>
 	/// Two rules whose <c>with</c> sites reach each other, which has no order to be
 	/// specialized in.
 	/// </summary>
@@ -281,6 +287,9 @@ sealed partial class GrammarNormalizer
 
 		// A rule that comes back to itself past a prefix that may stand is split as written, before its value is decided: the
 		// rules it is split into are decided as any rule is (GrammarNormalizer.Guarded.cs).
+		// Before the guarded left recursion is split, which asks whether every alternative builds a value: in a rule whose
+		// value may be absent, an alternative beside a `=>` that yields nothing yields null.
+		normalizer.RealiseAbsentAlternatives();
 		normalizer.RewriteGuardedLeftRecursion();
 
 		// Once every type is known, and the groups that build a value have become rules: one decision per rule, before
@@ -457,6 +466,12 @@ sealed partial class GrammarNormalizer
 
 			// The declared types that can be nothing already, which are made optional as they are.
 			OptionalTypes = OptionalTypes(normalizer, model.Root, Imports(model.Root)),
+
+			// The declared types written to be absent, `@T?`.
+			AbsentTypes = normalizer._absent,
+
+			// Those a sequence gathers beside the class itself.
+			AbsentKeptWithClass = normalizer._absentKeptWithClass,
 
 			Settled    = normalizer._settledFrom
 				.Where(pair => normalizer._rules.Contains(pair.Key))
