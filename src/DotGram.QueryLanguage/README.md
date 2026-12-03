@@ -9,6 +9,8 @@ A small query language for text you do not trust. A query names only the entitie
 the host exposes, each only where the host allows it, and becomes an `IQueryable` that the
 host's own LINQ provider runs. The library never opens a connection.
 
+![A query as plain text goes from a client in any language, over HTTP or any transport, to the server, which checks it against the model and hands an IQueryable to the host's LINQ provider](https://raw.githubusercontent.com/dotgram/dotgram/main/docs/images/ql-flow.svg)
+
 ```text
 from orders
 where status in @statuses && total >= @min
