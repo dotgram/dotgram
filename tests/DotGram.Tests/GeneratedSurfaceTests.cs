@@ -79,8 +79,78 @@ public sealed class GeneratedSurfaceTests
 			public static partial class Probe { }
 			""");
 
-		Assert.NotNull(buffered.GetType("Probe+ParserInput`1"));
+		Assert.NotNull(buffered.GetType("Probe+IParserInputSource_DotGram`1"));
+		Assert.Null(buffered.GetType("Probe+ParserInput`1"));
 		Assert.Null(buffered.GetType("Probe+Buffered+ParserInput`1"));
+	}
+
+	/// <summary>
+	/// The view of the input is written only where a recognizer of the host takes it: a buffered
+	/// reading without one, and a reading over a string whose recognizer takes a span, have no
+	/// <c>ParserInput&lt;T&gt;</c>.
+	/// </summary>
+	[Theory]
+	[InlineData("W = 'w'\nparse W", "", ", BufferedText = true", true)]
+	[InlineData("W = @Digits\nparse W", "static bool Digits(System.ReadOnlySpan<char> input, ref int position) { return position < input.Length && input[position++] == '1'; }", "", false)]
+	public void A_reading_no_recognizer_reads_through_has_no_view(string grammar, string members, string options, bool buffered)
+	{
+		var assembly = Host(grammar, members, options);
+
+		Assert.Equal(buffered, assembly.GetType("Probe+IParserInputSource_DotGram`1") is not null);
+		Assert.Null(assembly.GetType("Probe+ParserInput`1"));
+	}
+
+	/// <summary>
+	/// Where a recognizer takes the view it is written, <c>internal</c>, as the recognizer is the host's
+	/// own; a host whose public recognizer takes it raises it by declaring its part, and the generated
+	/// part then says nothing of who may see it.
+	/// </summary>
+	[Theory]
+	[InlineData("", "", false, false)]
+	[InlineData("", ", BufferedText = true", false, false)]
+	[InlineData("public ref partial struct ParserInput<T> { }", "", true, true)]
+	[InlineData("public ref partial struct ParserInput<T> { }", ", BufferedText = true", true, true)]
+	public void A_view_a_recognizer_takes_is_internal_unless_the_host_raises_it(string declared, string options, bool recognizerPublic, bool @public)
+	{
+		var assembly = Host(
+			"W = @Digit+\nparse W",
+			declared + "\n" + (recognizerPublic ? "public " : "") + "static bool Digit(ParserInput<char> input, ref int position) " +
+				"{ return input.Peek(position, out var c) && c >= '0' && c <= '9' && input.TryAdvance(ref position, 1); }",
+			options);
+		var view     = assembly.GetType("Probe+ParserInput`1")!;
+
+		Assert.Equal(@public, view.IsNestedPublic);
+		Assert.Equal(!@public, view.IsNestedAssembly);
+		Assert.True(view.IsByRefLike);
+		Assert.True(view.IsDefined(typeof(IsReadOnlyAttribute), false));
+	}
+
+	/// <summary>
+	/// A host with several readings has the view in the host, where a part the author declared raises
+	/// it; and a host whose one reading goes into a class of its own has it where the author declared
+	/// it, as for the span.
+	/// </summary>
+	[Theory]
+	[InlineData("[DotGram.GramParserVariant(\"Slow\", Carrier = DotGram.GramCarrier.Deferred)]", "", false)]
+	[InlineData("[DotGram.GramParserVariant(\"Slow\", Carrier = DotGram.GramCarrier.Deferred)]", "public ref partial struct ParserInput<T> { }", true)]
+	[InlineData("", "public ref partial struct ParserInput<T> { }", true)]
+	public void A_view_of_a_host_with_readings_of_its_own_is_the_host_s(string variant, string declared, bool @public)
+	{
+		var assembly = GeneratorDriverTests.Build(
+			"[DotGram.Gram(\"W = @Digit+\\nparse W\"" + (variant.Length == 0 ? ", Name = \"Fast\"" : "") + ")]\n" + variant + "\n" +
+			"public static partial class Probe\n{\n" + declared + "\n" + (@public ? "public " : "") +
+			"static bool Digit(ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
+		var view     = assembly.GetType("Probe+ParserInput`1")!;
+
+		Assert.Equal(@public, view.IsNestedPublic);
+		Assert.Null(assembly.GetType("Probe+Slow+ParserInput`1"));
+		Assert.Null(assembly.GetType("Probe+Fast+ParserInput`1"));
+	}
+
+	static System.Reflection.Assembly Host(string grammar, string members, string options = "")
+	{
+		return GeneratorDriverTests.Build(
+			"[DotGram.Gram(\"\"\"\n" + grammar + "\n\"\"\"" + options + ")]\npublic static partial class Probe\n{\n" + members + "\n}\n");
 	}
 
 	/// <summary>

@@ -831,6 +831,18 @@ static partial class CSharpEmitter
 			file.Line();
 		}
 
+		// The view of the input a recognizer of the host takes, written only where one takes it, goes the same
+		// way: into the host where the author declared a part of it there, with what it reads a buffer through.
+		var inputViewed = NodeWalk.CallsTheHost(graph, static external => external.UsesInputView);
+		var inputInHost = options.Suffix is { Length: > 0 } && options.InputDeclared;
+
+		if (!options.SharedTypes && inputViewed && inputInHost)
+		{
+			file.Write(ParserInputSource);
+			file.Write(ParserInputOf(declared: true));
+			file.Line();
+		}
+
 		// Unless the author declared that class, in which case what the author wrote says who
 		// may see it and this part says nothing: `internal static partial class Immediate { }`
 		// beside `[GramParserVariant("Immediate")]` is a reading nobody outside can reach.
@@ -1305,11 +1317,18 @@ static partial class CSharpEmitter
 			}
 		}
 
-		var inputNeeded = machines.Exists(static compiled => compiled.Machine.BufferedInput) ||
-			NodeWalk.CallsTheHost(graph, static external => external.UsesInputView);
+		// What a buffered reader reads its input through, and the view of it a recognizer of the host takes,
+		// where one takes it (ParserInputOf).
+		var inputNeeded = inputViewed || machines.Exists(static compiled => compiled.Machine.BufferedInput);
 
-		if (!options.SharedTypes && inputNeeded)
-			file.Write(ParserInputTypes);
+		if (!options.SharedTypes && !(inputViewed && inputInHost))
+		{
+			if (inputNeeded)
+				file.Write(ParserInputSource);
+
+			if (inputViewed)
+				file.Write(ParserInputOf(options.InputDeclared));
+		}
 
 		// The limits a caller may change at run time: what the readers and the buffered overloads read as a
 		// parse begins, defaulting to the [Gram] values written below. One set for every reading of a host that
@@ -1326,6 +1345,7 @@ static partial class CSharpEmitter
 				(graph.Publications.Count > 0 ? SharedNeeds.Match : 0) |
 				(graph.Publications.Count > 0 && graph.LocationsPerCall ? SharedNeeds.ReadingEnd : 0) |
 				(inputNeeded ? SharedNeeds.Input : 0) |
+				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
 				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0);
 
@@ -5782,9 +5802,11 @@ file.Line("return spare;");
 	/// a second reading adds a type to the host only where it needs one the first did not.
 	/// </remarks>
 	/// <param name="spanDeclared">Whether the host declares a part of the span itself (GramCompilerOptions.SpanDeclared).</param>
+	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
-	internal static string SharedTypes(string? @namespace, string className, SharedNeeds needs, bool spanDeclared, int maxRetained, int stacks)
+	internal static string SharedTypes(
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -5825,7 +5847,10 @@ file.Line("return spare;");
 		}
 
 		if ((needs & SharedNeeds.Input) != 0)
-			file.Write(ParserInputTypes);
+			file.Write(ParserInputSource);
+
+		if ((needs & SharedNeeds.InputView) != 0)
+			file.Write(ParserInputOf(inputDeclared));
 
 		while (scope.Count > 0)
 			scope.Pop().Dispose();

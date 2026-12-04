@@ -1249,9 +1249,11 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// </summary>
 	/// <param name="HintName">The file they are written into, one a host.</param>
 	/// <param name="SpanDeclared">Whether the host declares a part of the span itself.</param>
+	/// <param name="InputDeclared">And of the view of the input a recognizer takes.</param>
 	/// <param name="MaxRetained">The default of the limits this reading reads from the host, where it shares them.</param>
 	/// <param name="Stacks">The same, of the extra stacks.</param>
-	readonly record struct SharedTypesOf(string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, int MaxRetained, int Stacks);
+	readonly record struct SharedTypesOf(
+		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks);
 
 	/// <summary>
 	/// The files of the hosts with several readings: each host's types, each written where one of
@@ -1274,7 +1276,7 @@ sealed class GramGenerator : IIncrementalGenerator
 
 			if (needs != SharedNeeds.None)
 				files.Add(new GeneratedSource(
-					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, limits.MaxRetained, limits.Stacks)));
+					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks)));
 		}
 
 		return new EquatableArray<GeneratedSource>(files.ToImmutable());
@@ -1653,6 +1655,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			Readings       = host.Readings.Items,
 			SpanDeclared   = host.SpanDeclared,
 			SpanDeclaredInReading = host.SpanDeclaredInReading,
+			InputDeclared  = host.InputDeclared,
 			MembersDeclared = host.SharesLimits ? host.HostMembersDeclared.Items : host.MembersDeclared.Items,
 			MembersDeclaredInReading = host.SharesLimits && host.Options.Name is { Length: > 0 } ? host.MembersDeclared.Items : [],
 			SharesLimits   = host.SharesLimits,
@@ -1729,6 +1732,7 @@ sealed class GramGenerator : IIncrementalGenerator
 					host.ClassName,
 					result.SharedNeeds,
 					host.SpanDeclared,
+					host.InputDeclared,
 					host.Options.MaxBufferedInputLength,
 					host.Options.MaxExtraStacks)
 				: null);
@@ -2069,6 +2073,7 @@ sealed class GramGenerator : IIncrementalGenerator
 		bool    SuffixDeclared = false,
 		bool    SpanDeclared   = false,
 		bool    SpanDeclaredInReading = false,
+		bool    InputDeclared  = false,
 		EquatableArray<string> MembersDeclared = default,
 		EquatableArray<string> HostMembersDeclared = default,
 		bool    Repeated       = false,
@@ -2299,6 +2304,9 @@ sealed class GramGenerator : IIncrementalGenerator
 			// The same for the span the host's C# names (GramCompilerOptions.SpanDeclared).
 			var spanDeclared = type.GetTypeMembers("SourceSpan").Length > 0;
 
+			// And for the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).
+			var inputDeclared = type.GetTypeMembers("ParserInput", 1).Length > 0;
+
 			// And in the reading's own class, where the author declares that (GramCompilerOptions.SpanDeclaredInReading).
 			var spanDeclaredInReading = suffixDeclared &&
 				type.GetTypeMembers(suffix!).Any(static reading => reading.GetTypeMembers("SourceSpan").Length > 0);
@@ -2418,6 +2426,7 @@ sealed class GramGenerator : IIncrementalGenerator
 				SuffixDeclared: suffixDeclared,
 				SpanDeclared:   spanDeclared,
 				SpanDeclaredInReading: spanDeclaredInReading,
+				InputDeclared:  inputDeclared,
 				MembersDeclared: new EquatableArray<string>([.. membersDeclared]),
 				HostMembersDeclared: new EquatableArray<string>([.. hostMembersDeclared]),
 				// The reading's own until the per-call facade's is given to the first (All).

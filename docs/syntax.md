@@ -3831,7 +3831,9 @@ The first call selects `bool Foo(char)`, the second
 
 The span-based recognizer's signature uses BCL types only; nothing emitted appears
 in it (§6.2). An input-view recognizer uses the host's generated `ParserInput<T>`
-instead. Both forms keep the same bare `@M` notation.
+instead, which is generated only where a recognizer takes it, and is `internal`; a host whose
+public recognizer takes it declares `public ref partial struct ParserInput<T> { }`, as for
+`SourceSpan`. Both forms keep the same bare `@M` notation.
 Its value is the text it covered — the same as any rule that captures nothing.
 
 The generated code calls a recognizer or a predicate through a method of its own, so that nothing
