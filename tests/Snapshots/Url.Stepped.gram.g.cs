@@ -38,6 +38,8 @@ namespace DotGram.Snapshots
 
 			internal static Match<global::DotGram.Snapshots.Url.Stepped.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
+				_ = limits;
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -74,6 +76,8 @@ namespace DotGram.Snapshots
 
 			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Stepped.UrlValue value)
 			{
+				_ = limits;
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -98,6 +102,8 @@ namespace DotGram.Snapshots
 
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, string input)
 			{
+				_ = limits;
+
 				for (var start = 0; start <= input.Length; )
 				{
 					var failure = new Failure { Quiet = true };
@@ -129,6 +135,8 @@ namespace DotGram.Snapshots
 
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input)
 			{
+				_ = limits;
+
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
 

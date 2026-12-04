@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<global::DotGram.Snapshots.Feed.FeedValue> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out global::DotGram.Snapshots.Feed.FeedValue value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -96,6 +100,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			for (var start = 0; start <= input.Length; )
 			{
 				var failure = new Failure { Quiet = true };
@@ -127,6 +133,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, global::System.IO.TextReader input)
 		{
+			_ = limits;
+
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 
@@ -196,6 +204,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			for (var start = 0; start <= input.Length; )
 			{
 				var failure = new Failure { Quiet = true };
@@ -227,6 +237,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, global::System.IO.TextReader input)
 		{
+			_ = limits;
+
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 

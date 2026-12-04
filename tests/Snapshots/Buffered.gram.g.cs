@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -96,6 +100,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindRecord(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			for (var start = 0; start <= input.Length; )
 			{
 				var failure = new Failure { Quiet = true };
@@ -224,6 +230,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
+			_ = limits;
+
 			using var text = new BufferedBytes_DotGram(input);
 			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
@@ -351,6 +359,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
+			_ = limits;
+
 			using var text = new BufferedBytes_DotGram(input);
 			var start = 0;
 			while (true)

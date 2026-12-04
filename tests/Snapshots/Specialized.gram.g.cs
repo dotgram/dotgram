@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_ParseList(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseList(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -119,6 +123,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_ParseSemicolons(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -155,6 +161,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseSemicolons(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -202,6 +210,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_ParseLoose(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -238,6 +248,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseLoose(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 

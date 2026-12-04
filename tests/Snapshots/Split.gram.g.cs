@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, out string[] value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -101,6 +105,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at)
 		{
+			_ = limits;
+
 			if (at < 0 || at > input.Length)
 			{
 				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
@@ -149,6 +155,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, out string[] value)
 		{
+			_ = limits;
+
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -184,6 +192,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at, int length)
 		{
+			_ = limits;
+
 			if (at < 0 || length < 0 || at > input.Length - length)
 			{
 				return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
@@ -232,6 +242,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, int length, out string[] value)
 		{
+			_ = limits;
+
 			if (at < 0 || length < 0 || at > input.Length - length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -403,6 +415,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.IO.TextReader input)
 		{
+			_ = limits;
+
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 			var furthest = 0L;

@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_Hashed(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_Hashed(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -119,6 +123,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_Marked(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -155,6 +161,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_Marked(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -202,6 +210,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_Loose(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -238,6 +248,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_Loose(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -285,6 +297,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_Tight(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -321,6 +335,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_Tight(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -368,6 +384,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_SmallOld(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -404,6 +422,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_SmallOld(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -451,6 +471,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_ParseSmall(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -487,6 +509,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseSmall(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -534,6 +558,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_Ab(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -570,6 +596,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_Ab(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -617,6 +645,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<int> LimitedTry_DotGram_ParsePrimary(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -653,6 +683,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParsePrimary(ParserLimits? limits, string input, out int value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -677,6 +709,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_Words(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			for (var start = 0; start <= input.Length; )
 			{
 				var failure = new Failure { Quiet = true };
@@ -708,6 +742,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_Words(ParserLimits? limits, global::System.IO.TextReader input)
 		{
+			_ = limits;
+
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 

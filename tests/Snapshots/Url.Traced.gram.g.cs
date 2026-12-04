@@ -38,6 +38,8 @@ namespace DotGram.Snapshots
 
 			internal static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
+				_ = limits;
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -97,6 +99,8 @@ namespace DotGram.Snapshots
 
 			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
+				_ = limits;
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 

@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<Entry[]> LimitedTry_DotGram_ParseConfig(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -72,6 +74,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseConfig(ParserLimits? limits, string input, out Entry[] value)
 		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -779,6 +783,8 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<Entry> Limited_DotGram_ParseConfig(ParserLimits? limits, global::System.IO.TextReader input)
 		{
+			_ = limits;
+
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 			var furthest = 0L;

@@ -36,6 +36,8 @@ namespace DotGram.Snapshots
 
 		internal static Match<string> LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input)
 		{
+			_ = limits;
+
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
 
@@ -113,6 +115,8 @@ namespace DotGram.Snapshots
 
 		internal static bool LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input, out string value)
 		{
+			_ = limits;
+
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
 
