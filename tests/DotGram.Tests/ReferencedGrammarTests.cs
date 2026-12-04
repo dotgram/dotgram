@@ -157,36 +157,57 @@ public sealed class ReferencedGrammarTests
 
 	/// <summary>
 	/// An assembly built by DotGram 0.2 carries its attributes under the names they had then —
-	/// <c>IncludedAs</c> on <c>[Gram]</c>, <c>As</c> on <c>[GramInclude]</c>, <c>[GramOptions(Suffix = …)]</c>
-	/// — and a grammar is still included from it under the name it says.
+	/// <c>IncludedAs</c> on <c>[Gram]</c> among them — and is no longer read under them: the name its
+	/// <c>[Gram]</c> gave itself is not what it is included under.
 	/// </summary>
 	/// <remarks>
 	/// The library is the one 0.2.0 built, checked in as it came out (tests/DotGram020Library), so
-	/// what is read is what 0.2 wrote and not a guess at it.
+	/// what is not read is what 0.2 wrote and not a guess at it.
 	/// </remarks>
 	[Fact]
-	public void A_grammar_is_included_from_an_assembly_built_by_DotGram_0_2()
+	public void An_assembly_built_by_DotGram_0_2_is_not_read_under_the_names_it_carries()
 	{
 		const string consumer = """
-			using OldLib;
-
-			[DotGram.GramInclude(typeof(Lexemes))]
+			[DotGram.GramInclude(typeof(OldLib.Lexemes))]
 			[DotGram.Gram("using Lex;\nSum : @int = a: Lex.Number & '+' & b: Lex.Number => @(a + b)\nparse Sum")]
 			public partial class ByDefaultAlias { }
+			""";
 
-			[DotGram.GramInclude(typeof(Pairs))]
-			[DotGram.Gram("using Pairs;\nStart : @int = p: Pair & '!' => @(p)\nparse Start")]
-			public partial class ByAlias { }
+		var image        = File.ReadAllBytes(Path.Combine(SourceRoot.Directory, "tests", "DotGram020Library", "OldLib.dll"));
+		var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+		var compilation  = CSharpCompilation.Create(
+			"OldConsumer",
+			[CSharpSyntaxTree.ParseText(consumer, parseOptions, "OldConsumer.cs", cancellationToken: TestContext.Current.CancellationToken)],
+			((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+				.Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))
+				.Append(MetadataReference.CreateFromImage(image)),
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+		CSharpGeneratorDriver
+			.Create([new GramGenerator().AsSourceGenerator()], parseOptions: parseOptions)
+			.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
+
+		Assert.Contains(diagnostics, static one => one.Severity == DiagnosticSeverity.Error && one.Id.StartsWith("GRAM", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// What such an assembly carries under today's names is read as before: its grammar, included under
+	/// the class's own name.
+	/// </summary>
+	[Fact]
+	public void The_grammar_an_assembly_built_by_DotGram_0_2_carries_is_still_its_grammar()
+	{
+		const string consumer = """
+			[DotGram.GramInclude(typeof(OldLib.Lexemes))]
+			[DotGram.Gram("using Lexemes;\nSum : @int = a: Lexemes.Number & '+' & b: Lexemes.Number => @(a + b)\nparse Sum")]
+			public partial class ByClassName { }
 			""";
 
 		var image   = File.ReadAllBytes(Path.Combine(SourceRoot.Directory, "tests", "DotGram020Library", "OldLib.dll"));
 		var context = new Context("OldLib", image);
-		// GRAM4018 is said, wrongly, of 'Number', reached only through the include Pairs makes under
-		// an alias of its own. 0.2.0 says it too; it is not about the names 0.2 wrote.
-		var built   = context.LoadFromStream(new MemoryStream(Reporting("OldConsumer", consumer, null, image, null, out _, permitted: "GRAM4018")));
+		var built   = context.LoadFromStream(new MemoryStream(Reporting("OldConsumer", consumer, null, image, null, out _)));
 
-		Assert.Equal(42, Call(built, "ByDefaultAlias", "ParseSum", "19+23"));
-		Assert.Equal(42, Call(built, "ByAlias", "ParseStart", "6,7!"));
+		Assert.Equal(42, Call(built, "ByClassName", "ParseSum", "19+23"));
 	}
 
 	/// <summary>

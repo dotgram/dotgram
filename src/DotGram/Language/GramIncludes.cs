@@ -42,11 +42,6 @@ readonly record struct GramInclude(
 /// grammar built on a standard built on a library gets all three.
 /// </para>
 /// <para>
-/// The named arguments are read under the names DotGram 0.2 wrote too — <c>IncludedAs</c>,
-/// <c>As</c>, <c>Suffix</c> — so that a grammar is still included from an assembly built by it.
-/// Kept for one release.
-/// </para>
-/// <para>
 /// Named rather than inherited, cycles become possible, and they are ended rather
 /// than reported: a grammar already gathered is not gathered twice, so
 /// <c>A</c> naming <c>B</c> naming <c>A</c> splices each of them once, which is what
@@ -155,7 +150,7 @@ static class GramIncludes
 
 			// What the includer calls it wins over what the includee calls itself: the
 			// name a grammar is reached under inside yours is your business.
-			var under = called ?? Named(attribute, DefaultAliasArgument, "IncludedAs");
+			var under = called ?? Named(attribute, DefaultAliasArgument);
 
 			included.Add(new GramInclude(
 				above,
@@ -196,17 +191,13 @@ static class GramIncludes
 	public static AttributeData? Primary(ISymbol type)
 	{
 		return Grams(type).FirstOrDefault(static candidate =>
-			candidate.NamedArguments.All(static named => named.Key is not NameArgument and not "Suffix"));
+			candidate.NamedArguments.All(static named => named.Key is not NameArgument));
 	}
 
-	/// <summary>
-	/// A string named argument under its name, or else under the name DotGram 0.2 wrote it under;
-	/// null where neither was written.
-	/// </summary>
-	public static string? Named(AttributeData attribute, string name, string legacy)
+	/// <summary>A string named argument; null where it was not written.</summary>
+	public static string? Named(AttributeData attribute, string name)
 	{
-		return attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string ??
-		attribute.NamedArguments.FirstOrDefault(argument => argument.Key == legacy).Value.Value as string;
+		return attribute.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as string;
 	}
 
 	/// <summary>The attribute's argument — a path or the grammar itself — or null where it has none.</summary>
@@ -289,7 +280,7 @@ static class GramIncludes
 			{
 				yield return (
 					grammar,
-					Named(attribute, AliasArgument, "As"));
+					Named(attribute, AliasArgument));
 			}
 	}
 }
