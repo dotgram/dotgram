@@ -49,6 +49,9 @@ public sealed class JoinedStringGrowthTests
 	/// <summary>How many parses a size is measured over; the least allocation of them is kept.</summary>
 	const int Runs = 3;
 
+	/// <summary>The most a time may grow with its input, as an exponent: linear, with room for a shared machine.</summary>
+	const double Exponent = 1.2;
+
 	const string Joined = """
 		trivia = { ' '* }
 
@@ -116,20 +119,39 @@ public sealed class JoinedStringGrowthTests
 	}
 
 	/// <summary>
-	/// An XML element whose name is one long run: the name gives characters back to find an attribute, and the
-	/// string a guard later compares is built again at every length it is given back to. Today that is the square of
-	/// the length, refused or accepted; built where the guard or the element asks for it, it would be the length.
+	/// An XML element whose name is one long run: the name gives characters back to find an attribute, and a guard later
+	/// compares it. The rule that reads the name hands back the text it captured, so the name is held as the text its call
+	/// stood on and cut where the guard or the element reads it: a refused element builds no name, an accepted one builds it
+	/// once. Linear in bytes and in time, refused or accepted; it was the square of the length, 8 GB at 64,000 characters.
 	/// </summary>
 	[Theory]
 	[InlineData("!")]
 	[InlineData(" !")]
 	[InlineData("/>")]
-	public void A_long_XML_name_allocates_no_more_than_the_known_growth(string after)
+	public void A_long_XML_name_costs_what_its_length_does(string after)
 	{
-		const double known = 2;
+		const double known = 1;
+		const double most  = 100.0 * 1024 * 1024;
+		const int    large = 64000;
 
-		Holds($"XML name then \"{after}\"", [1000, 2000, 4000, 8000], n => "<" + new string('a', n) + after,
+		static string Element(int length, string after)
+		{
+			return "<" + new string('a', length) + after;
+		}
+
+		var unit = Holds($"XML name then \"{after}\"", [8000, 16000, 32000, large], n => Element(n, after),
 			static text => XmlParser.TryParseXml(text).IsSuccess, known);
+
+		Assert.True(unit * large < most, $"XML name then \"{after}\": {unit * large:N0} bytes at {large:N0} characters against {most:N0}.");
+
+		var small   = Element(large / 4, after);
+		var longer  = Element(large, after);
+		var bound   = Math.Pow(4, Exponent);
+		var reading = ScalingClock.Settle(() => XmlParser.TryParseXml(small), () => XmlParser.TryParseXml(longer), bound);
+
+		TestContext.Current.TestOutputHelper?.WriteLine($"XML name then \"{after}\": {large / 4} -> {large} characters, time x{reading.Ratio:F2} ({reading.Readings})");
+
+		Assert.True(reading.Within, $"XML name then \"{after}\": four times the name took {reading.Ratio:F2} times as long ({reading.Readings}) against {bound:F2}.");
 	}
 
 	/// <summary>

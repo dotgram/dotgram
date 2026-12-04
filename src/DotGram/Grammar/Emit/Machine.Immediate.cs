@@ -602,6 +602,10 @@ sealed partial class Machine
 			if (kind == Demand.Kind.Never)
 				return ("unbuilt++;", "unbuilt--;");
 
+			// Held as the text the call stood on, which is cut where it is read: nothing reads what the call builds.
+			if (machine.HeldAsText(owner, call))
+				return ("unbuilt++;", "unbuilt--;");
+
 			if (!demands.ReadUnbuilt(owner))
 				return null;
 

@@ -6984,7 +6984,8 @@ sealed partial class Machine
 					" " + ResultTypes.ParameterOf(member));
 				arguments.Add(handed);
 
-				if (member.Rule is null)
+				// A rule that hands back the text it captured is held as the text its call stood on, and is cut as one.
+				if (member.Rule is null || slots.Count > 0 && machine.MemberOfSlot(rule, slots[0])?.Shape == MemberShape.Text)
 				{
 					var missing = machine.BorrowedCaptures ? machine.EmptyCapture : member.IsOptional ? "null" : "string.Empty";
 					var cut     = machine.Cut(member, $"{handed}From", $"{handed}To - {handed}From");
