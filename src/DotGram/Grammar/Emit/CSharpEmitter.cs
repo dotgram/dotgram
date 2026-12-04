@@ -2296,20 +2296,25 @@ static partial class CSharpEmitter
 	/// again as the limited form (<see cref="LimitedOf"/>, <see cref="Limiting"/>) when the form is closed. The limited
 	/// form's parameters are the public form's after the limits, their defaults left out.
 	/// </summary>
-	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited)
+	/// <param name="reads">
+	/// Whether the body the caller writes reads the limits: a reader that probes the stack, a buffer they bound, or
+	/// another limited form handed them. Said by the caller, which writes the reading, and not looked for in the
+	/// text, where a rule called <c>limits</c> names methods and messages after itself.
+	/// </param>
+	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads)
 	{
-		return Form(file, AccessOf(publication), returns, name, parameters, limited);
+		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads);
 	}
 
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
-	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited)
+	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads)
 	{
 		var block = file.Block($"{access} static {returns} {name}({parameters})");
 
 		if (limited is null)
 			return block;
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
 	}
 
 	/// <summary>
@@ -2323,12 +2328,11 @@ static partial class CSharpEmitter
 	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
 	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
 	/// </remarks>
-	sealed class Limiting(Writer file, int start, IDisposable block, string header) : IDisposable
+	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads) : IDisposable
 	{
 		public void Dispose()
 		{
-			var body  = Outdented(file.Since(start), file.Depth);
-			var reads = body.Contains("limits", StringComparison.Ordinal);
+			var body = Outdented(file.Since(start), file.Depth);
 
 			if (reads)
 				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
@@ -2686,7 +2690,7 @@ static partial class CSharpEmitter
 			file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 			file.Line("/// </exception>");
 
-			using (Form(file, publication, value, method, $"string input{takes}", limited))
+			using (Form(file, publication, value, method, $"string input{takes}", limited, reads: true))
 			{
 				file.Line(limitedTries is null ? $"var match = Try{method}(input{gives});" : $"var match = {limitedTries}(limits, input{gives});");
 				file.Line();
@@ -2808,7 +2812,7 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
-			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries))
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
@@ -3000,7 +3004,7 @@ static partial class CSharpEmitter
 			// whole form is emitted exactly as it always was.
 			var halt = positional ? "halted" : "at";
 
-			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries))
+			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes))
 			{
 				// A window is refused before anything is read where it does not lie in the text.
 				if (windowed)
@@ -4425,7 +4429,7 @@ file.Line("return spare;");
 
 		if (tracing is not null)
 		{
-			using (Form(file, publication, returns, method, $"string input{takes}", limited))
+			using (Form(file, publication, returns, method, $"string input{takes}", limited, reads: true))
 			{
 				file.Line($"return {TracedOf(method)}({limits}input{gives}, Tracing_DotGram.Value);");
 			}
@@ -4435,7 +4439,7 @@ file.Line("return spare;");
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"string input{takes}", limited)
+			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))

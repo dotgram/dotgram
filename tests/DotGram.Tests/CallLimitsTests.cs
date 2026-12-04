@@ -264,6 +264,27 @@ public sealed class CallLimitsTests
 		EmittedCode.Compile(source);
 	}
 
+	/// <summary>
+	/// A rule called <c>limits</c> names methods and messages after itself; whether a form reads the limits is said by
+	/// the emitter and not read off that text, so its forms declare no local nobody reads, which a build that treats
+	/// warnings as errors refuses. Over a string and buffered.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void A_rule_called_limits_compiles_cleanly(bool buffered)
+	{
+		var bytes  = buffered ? " stream bytes" : "";
+		var result = GramCompiler.Compile(
+			$"limits = 'a'+\nparse limits{bytes}\nfind limits{bytes}",
+			new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, BufferedInput = buffered });
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		// Compiled with every warning a failure: a local declared and never read is one (CS0219).
+		EmittedCode.Compile(Assert.Single(result.Sources).Text);
+	}
+
 	const string BufferedMembers = """
 
 		#nullable enable

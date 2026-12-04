@@ -473,7 +473,7 @@ static partial class CSharpEmitter
 					return;
 				}
 
-				using (Form(file, publication, returns, name, $"byte[] input{context}", limitedName))
+				using (Form(file, publication, returns, name, $"byte[] input{context}", limitedName, reads: true))
 					file.Line($"return {results.MemberOf(limitedName)}(limits, {passed});");
 			}
 
@@ -509,13 +509,13 @@ static partial class CSharpEmitter
 			var iterator = Named("Iterate", method);
 
 			if (!buffered && tracing is null)
-				return Form(file, publication, returns, method, $"{inputType} input{context}", limited);
+				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes);
 
 			if (!buffered)
 			{
 				file.Line($"/// <summary>Reads <c>{name}</c> from bytes the caller already holds, one at a time as they are asked for.</summary>");
 
-				using (Form(file, publication, returns, method, $"{inputType} input{context}", limited))
+				using (Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes))
 					file.Line($"return {iterator}({iterating}input{(machine.UsesContext ? ", context" : "")}{tracedArgument});");
 
 				return file.Block($"private static {returns} {iterator}({iterated}{inputType} input{context}{traced})");
@@ -531,7 +531,7 @@ static partial class CSharpEmitter
 			file.Line("/// Stopping early leaves whatever was read ahead in that buffer.");
 			file.Line("/// </remarks>");
 
-			using (Form(file, publication, returns, method, $"{inputType} input{context}{parameters}", limited))
+			using (Form(file, publication, returns, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 			{
 				file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
 				file.Line("var capacity = bufferSize ?? DefaultBufferSize;");
@@ -632,7 +632,7 @@ static partial class CSharpEmitter
 		file.Line("/// <summary>Parses buffered input synchronously without retrying at refill boundaries.</summary>");
 		file.Line("/// <remarks>The caller owns input. Pending backtracking and captures may retain the whole input.</remarks>");
 
-		using (Form(file, publication, match, $"Try{method}", $"{inputType} input{context}{parameters}", tries))
+		using (Form(file, publication, match, $"Try{method}", $"{inputType} input{context}{parameters}", tries, buffered || probes))
 		{
 			file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{construct};");
 			file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
@@ -668,7 +668,7 @@ static partial class CSharpEmitter
 		file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 		file.Line("/// </exception>");
 
-		using (Form(file, publication, value, method, $"{inputType} input{context}{parameters}", limited))
+		using (Form(file, publication, value, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 		{
 			file.Line($"var match = {(tries is null ? $"Try{method}(" : $"{tries}({limits}")}input{(machine.UsesContext ? ", context" : "")}{forward});");
 			file.Line("if (match.IsSuccess)");
