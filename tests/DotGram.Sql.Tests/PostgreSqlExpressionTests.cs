@@ -1241,6 +1241,42 @@ public sealed class PostgreSqlExpressionTests
 		Assert.Equal(expected, text.Substring(node.Span.At, node.Span.Length));
 	}
 
+	/// <summary>The array type under <c>SETOF</c> is located as every other type is, and spans exactly its own text.</summary>
+	[Theory]
+	[InlineData("SELECT a::SETOF int[]",                                       "int[]")]
+	[InlineData("SELECT a::SETOF int[][]",                                     "int[][]")]
+	[InlineData("SELECT a::SETOF schema.t ARRAY[3]",                           "schema.t ARRAY[3]")]
+	[InlineData("SELECT CAST(a AS SETOF int[])",                               "int[]")]
+	[InlineData("DROP FUNCTION f(SETOF int[])",   "int[]")]
+	[InlineData("CREATE TABLE t (c SETOF int[])",                              "int[]")]
+	[InlineData("SELECT a::int[]",                                             "int[]")]
+	public void The_array_under_SETOF_has_a_span(string text, string expected)
+	{
+		var plain   = PostgreSqlParser.ParseStatement(text);
+		var located = PostgreSqlParser.Located.ParseStatement(text);
+		DataType.Array? array = null;
+		DataType.SetOf? setOf = null;
+
+		SqlWalker.Walk(located, one =>
+		{
+			array ??= one as DataType.Array;
+			setOf ??= one as DataType.SetOf;
+
+			return true;
+		});
+
+		Assert.Equal(plain, located);
+		Assert.NotNull(array);
+		Assert.True(array.Span.Known, $"{text}: {array}");
+		Assert.Equal(expected, text.Substring(array.Span.At, array.Span.Length));
+
+		if (setOf is not null)
+		{
+			Assert.True(setOf.Span.Known, $"{text}: {setOf}");
+			Assert.Equal("SETOF " + expected, text.Substring(setOf.Span.At, setOf.Span.Length));
+		}
+	}
+
 	[Theory]
 	[InlineData("SELECT a + b FROM t WHERE c")]
 	[InlineData("SELECT f(x) FILTER (WHERE y) FROM t")]
