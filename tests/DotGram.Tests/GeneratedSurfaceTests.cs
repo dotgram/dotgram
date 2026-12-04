@@ -13,25 +13,25 @@ public sealed class GeneratedSurfaceTests
 {
 	/// <summary>
 	/// A span the grammar's own C# is handed, and a rule's value nothing public returns, leave
-	/// <c>SourceSpan</c> internal.
+	/// <c>SourceSpan</c> internal — a property of a rule's type that holds one too, where that type is
+	/// internal.
 	/// </summary>
-	[Fact]
-	public void A_span_no_public_signature_names_is_internal()
+	[Theory]
+	[InlineData("Word : @SourceSpan = ['a'..'z']+\nItem = Word & ';' & when @(parserSpan.Length > 1)\ninternal parse Item")]
+	[InlineData("Word : @SourceSpan = ['a'..'z']+\nItem = w: Word & ';'\ninternal parse Item")]
+	public void A_span_no_public_signature_names_is_internal(string grammar)
 	{
-		var span = Span("""
-			Word : @SourceSpan = ['a'..'z']+
-			Item = Word & ';' & when @(parserSpan.Length > 1)
-			internal parse Item
-			""", "");
+		var span = Span(grammar, "");
 
 		Assert.True(span.IsNestedAssembly);
 		Assert.True(span.IsDefined(typeof(IsReadOnlyAttribute), false));
 	}
 
-	/// <summary>A public publication whose value is a span, or a property of a rule's type that holds one, makes it public.</summary>
+	/// <summary>A public publication whose value is a span, or a property of a public rule's type that holds one, makes it public.</summary>
 	[Theory]
 	[InlineData("Word : @SourceSpan = ['a'..'z']+\nparse Word")]
-	[InlineData("Word : @SourceSpan = ['a'..'z']+\nItem = w: Word & ';'\ninternal parse Item")]
+	[InlineData("Word : @SourceSpan = ['a'..'z']+\nItem = w: Word & ';'\nparse Item")]
+	[InlineData("Word : @SourceSpan = ['a'..'z']+\nItem = w: Word & ';'\nList = items: Item+\nparse List")]
 	public void A_span_a_public_signature_names_is_public(string grammar)
 	{
 		Assert.True(Span(grammar, "").IsNestedPublic);
@@ -145,6 +145,73 @@ public sealed class GeneratedSurfaceTests
 		Assert.Equal(@public, view.IsNestedPublic);
 		Assert.Null(assembly.GetType("Probe+Slow+ParserInput`1"));
 		Assert.Null(assembly.GetType("Probe+Fast+ParserInput`1"));
+	}
+
+	/// <summary>
+	/// A rule's type is public where a public publication's value reaches it — the value itself, and from
+	/// there the types of its properties, arrays and options among them — and internal where none does.
+	/// </summary>
+	[Fact]
+	public void A_rule_s_type_is_public_only_where_a_public_signature_reaches_it()
+	{
+		var assembly = Host("""
+			Doc     = head: Head & items: Item* & tail: Tail?
+			Head    = word: Word & ':'
+			Word    = n: ['a'..'z']+
+			Item    = ',' & leaf: Leaf
+			Leaf    = d: ['0'..'9']
+			Tail    = '!' & mark: Mark
+			Mark    = m: '!'
+			Hidden  = h: 'h' & leaf: Leaf
+			Private = p: 'p' & inner: Inner
+			Inner   = i: 'i'
+			parse Doc
+			internal parse Private
+			find Hidden
+			""", "");
+
+		foreach (var reached in new[] { "Doc", "Head", "Word", "Item", "Leaf", "Tail", "Mark", "Hidden" })
+			Assert.True(assembly.GetType("Probe+" + reached)!.IsNestedPublic, reached);
+
+		foreach (var unreached in new[] { "Private", "Inner" })
+			Assert.True(assembly.GetType("Probe+" + unreached)!.IsNestedAssembly, unreached);
+	}
+
+	/// <summary>A rule's type nothing publishes publicly is internal, and its captures do not raise what they hold.</summary>
+	[Fact]
+	public void A_rule_s_type_no_public_publication_reaches_is_internal()
+	{
+		var assembly = Host("""
+			Pair = a: Item & ',' & b: Item
+			Item = d: ['0'..'9']
+			Sum : @int = p: Pair => @(p.A.D.Length + p.B.D.Length)
+			parse Sum
+			""", "");
+
+		Assert.True(assembly.GetType("Probe+Pair")!.IsNestedAssembly);
+		Assert.True(assembly.GetType("Probe+Item")!.IsNestedAssembly);
+	}
+
+	/// <summary>
+	/// A host that hands a rule's type out through a member of its own declares a part of it, and says
+	/// who may see it; what that type's properties hold is raised with it.
+	/// </summary>
+	[Fact]
+	public void A_host_that_declares_a_rule_s_type_decides_who_sees_it()
+	{
+		var assembly = Host("""
+			Pair = a: Item & ',' & b: Item
+			Item = d: ['0'..'9']
+			Sum : @int = p: Pair => @(Count(p))
+			parse Sum
+			""", """
+			public partial class Pair { }
+			public static int Count(Pair pair) { return pair.A.D.Length + pair.B.D.Length; }
+			""");
+
+		Assert.True(assembly.GetType("Probe+Pair")!.IsNestedPublic);
+		Assert.True(assembly.GetType("Probe+Pair")!.IsSealed);
+		Assert.True(assembly.GetType("Probe+Item")!.IsNestedPublic);
 	}
 
 	static System.Reflection.Assembly Host(string grammar, string members, string options = "")

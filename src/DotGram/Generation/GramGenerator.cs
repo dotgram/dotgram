@@ -1656,6 +1656,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			SpanDeclared   = host.SpanDeclared,
 			SpanDeclaredInReading = host.SpanDeclaredInReading,
 			InputDeclared  = host.InputDeclared,
+			TypesDeclared  = host.TypesDeclared.Items,
 			MembersDeclared = host.SharesLimits ? host.HostMembersDeclared.Items : host.MembersDeclared.Items,
 			MembersDeclaredInReading = host.SharesLimits && host.Options.Name is { Length: > 0 } ? host.MembersDeclared.Items : [],
 			SharesLimits   = host.SharesLimits,
@@ -2074,6 +2075,7 @@ sealed class GramGenerator : IIncrementalGenerator
 		bool    SpanDeclared   = false,
 		bool    SpanDeclaredInReading = false,
 		bool    InputDeclared  = false,
+		EquatableArray<string> TypesDeclared   = default,
 		EquatableArray<string> MembersDeclared = default,
 		EquatableArray<string> HostMembersDeclared = default,
 		bool    Repeated       = false,
@@ -2328,6 +2330,17 @@ sealed class GramGenerator : IIncrementalGenerator
 				.Where(name => type.GetMembers(name).Length > 0)
 				.ToArray();
 
+			// The classes the author declares in the class the reading goes into, which a rule's type of
+			// the same name is a part of (GramCompilerOptions.TypesDeclared).
+			var typesDeclared = into is null
+				? []
+				: into.GetTypeMembers()
+					.Where(static nested => nested is { TypeKind: TypeKind.Class, Arity: 0 })
+					.Select(static nested => nested.Name)
+					.Distinct(StringComparer.Ordinal)
+					.OrderBy(static name => name, StringComparer.Ordinal)
+					.ToArray();
+
 			// A request, like `Lexical`: a grammar the reader cannot write is written the
 			// way it was before the reader existed and told so (GRAM5006).
 			// The literal as written, kept beside the value it decodes to. A diagnostic
@@ -2427,6 +2440,7 @@ sealed class GramGenerator : IIncrementalGenerator
 				SpanDeclared:   spanDeclared,
 				SpanDeclaredInReading: spanDeclaredInReading,
 				InputDeclared:  inputDeclared,
+				TypesDeclared:  new EquatableArray<string>([.. typesDeclared]),
 				MembersDeclared: new EquatableArray<string>([.. membersDeclared]),
 				HostMembersDeclared: new EquatableArray<string>([.. hostMembersDeclared]),
 				// The reading's own until the per-call facade's is given to the first (All).
