@@ -78,4 +78,4 @@ For more information about writing grammars, see:
 - [DotGram syntax documentation](https://github.com/dotgram/dotgram/blob/main/docs/syntax.md)
 - [DotGram diagnostic reference](https://github.com/dotgram/dotgram/blob/main/docs/diagnostics.md)
 - [Example grammars](https://github.com/dotgram/dotgram/tree/main/examples/DotGram.Examples)
-- [SKILL.md](https://github.com/dotgram/dotgram/blob/main/src/DotGram/SKILL.md) in the DotGram package
+- [SKILL.md](https://github.com/dotgram/dotgram/blob/main/src/Skills/dotgram/SKILL.md) in the DotGram package

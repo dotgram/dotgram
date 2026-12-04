@@ -23,7 +23,7 @@ class SkillPackageTests(unittest.TestCase):
 			with zipfile.ZipFile(package, "w") as archive:
 				for path, text in files.items():
 					archive.writestr(path, text)
-			checker.check_package(package, "example", {} if owners is None else owners)
+			checker.check_package(package, {"example"}, {} if owners is None else owners)
 
 	def files(self, body="", header="name: example\ndescription: Read examples when building a parser."):
 		return {"skills/example/SKILL.md": "---\n" + header + "\n---\n" + body}
@@ -82,6 +82,72 @@ class SkillPackageTests(unittest.TestCase):
 			"[web](https://example.org/guide.md) [anchor](#examples)\n"
 			"`[example](missing.md)`\n```markdown\n[example](missing.md)\n```\n"
 			"~~~markdown\n[example](missing.md)\n~~~\n"))
+
+
+class PackageCoverageTests(unittest.TestCase):
+	def setUp(self):
+		directory = tempfile.TemporaryDirectory()
+		self.addCleanup(directory.cleanup)
+		self.root = Path(directory.name)
+		self.artifacts = self.root / "artifacts"
+		self.artifacts.mkdir()
+
+	def project(self, name, items="", properties=""):
+		path = self.root / "src" / name / (name + ".csproj")
+		path.parent.mkdir(parents=True)
+		path.write_text("<Project><PropertyGroup>" + properties
+			+ "</PropertyGroup><ItemGroup>" + items + "</ItemGroup></Project>", encoding="utf-8")
+
+	def package(self, name, files=None, version="1.0.0"):
+		with zipfile.ZipFile(self.artifacts / (name + "." + version + ".nupkg"), "w") as archive:
+			archive.writestr(name + ".nuspec",
+				'<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">'
+				+ "<metadata><id>" + name + "</id></metadata></package>")
+			for path, text in (files or {}).items():
+				archive.writestr(path, text)
+
+	def test_pack_items_determine_packages_and_skills(self):
+		self.project("New", '<None Include="skills/**/*.md" Pack="true" '
+			+ 'PackagePath="skills/example/%(RecursiveDir)%(Filename)%(Extension)" />',
+			"<PackageId>Custom.Id</PackageId>")
+		self.project("Plain", '<None Pack="false" PackagePath="skills/ignored/" />')
+		self.project("Guard", properties="<IsPackable>false</IsPackable>")
+		packages = checker.package_skills(self.root)
+		self.assertEqual({"Custom.Id": {"example"}, "Plain": set()}, packages)
+		self.package("Custom.Id", SkillPackageTests().files())
+		self.package("Plain")
+		checker.check_packages(self.artifacts, packages)
+
+		# A new project must undergo the same content checks as the existing ones.
+		self.package("Custom.Id", SkillPackageTests().files(header="name: wrong"))
+		with self.assertRaisesRegex(ValueError, "frontmatter name"):
+			checker.check_packages(self.artifacts, packages)
+
+	def test_undeclared_skills_in_any_archive_are_rejected(self):
+		self.project("Plain")
+		packages = checker.package_skills(self.root)
+		for package_id in ("Plain", "Unlisted"):
+			with self.subTest(package_id=package_id):
+				self.package("Plain")
+				self.package(package_id, SkillPackageTests().files())
+				with self.assertRaisesRegex(ValueError, "unexpected skill path"):
+					checker.check_packages(self.artifacts, packages)
+
+	def test_declared_skill_and_package_must_be_present(self):
+		self.project("New", '<Content><Pack>true</Pack><PackagePath>skills/example/</PackagePath></Content>')
+		packages = checker.package_skills(self.root)
+		with self.assertRaisesRegex(ValueError, "missing packed packages: New"):
+			checker.check_packages(self.artifacts, packages)
+		self.package("New")
+		with self.assertRaisesRegex(ValueError, "expected exactly one skills/example/SKILL.md"):
+			checker.check_packages(self.artifacts, packages)
+
+	def test_multiple_versions_are_rejected(self):
+		self.project("Plain")
+		self.package("Plain")
+		self.package("Plain", version="2.0.0")
+		with self.assertRaisesRegex(ValueError, "expected exactly one packed version"):
+			checker.check_packages(self.artifacts, checker.package_skills(self.root))
 
 
 if __name__ == "__main__":

@@ -5,18 +5,35 @@ import posixpath
 import re
 import sys
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 
-SKILLS = {
-	"DotGram": "dotgram",
-	"DotGram.Sql": "dotgram-sql",
-	"DotGram.Web": "dotgram-web",
-	"DotGram.Finance": "dotgram-finance",
-	"DotGram.ExpressionLanguage": "dotgram-expression-language",
-	"DotGram.Cli": "dotgram-cli",
-}
+def package_skills(root):
+	# Skill ownership comes from the source projects' explicit Pack items, rather
+	# than a second list that can forget a newly added package or skill.
+	packages = {}
+	for project in sorted((root / "src").rglob("*.csproj")):
+		xml = ET.parse(project).getroot()
+		if xml.findtext(".//IsPackable", "true").lower() == "false":
+			continue
+		package_id = xml.findtext(".//PackageId", project.stem)
+		if package_id in packages:
+			raise ValueError("duplicate package project " + package_id)
+		names = set()
+		for item in xml.findall(".//ItemGroup/*"):
+			if item.get("Pack", item.findtext("Pack", "false")).lower() != "true":
+				continue
+			path = item.get("PackagePath", item.findtext("PackagePath", "")).replace("\\", "/")
+			for destination in path.split(";"):
+				if destination.startswith("skills/"):
+					name = destination.split("/")[1]
+					if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+						raise ValueError(str(project) + ": invalid skill destination " + destination)
+					names.add(name)
+		packages[package_id] = names
+	return packages
 
 
 def frontmatter(text, name):
@@ -61,22 +78,27 @@ def links(text):
 		yield match[1]
 
 
-def check_package(package, name, owners):
+def check_package(package, names, owners):
 	with zipfile.ZipFile(package) as archive:
 		entries = archive.namelist()
 		files = {entry for entry in entries if not entry.endswith("/")}
-		root = "skills/" + name + "/"
-		entrypoint = root + "SKILL.md"
-		if entries.count(entrypoint) != 1 or "SKILL.md" in files:
-			raise ValueError("expected exactly one " + entrypoint + " and no package-root SKILL.md")
-		if name in owners:
-			raise ValueError("skill name is already owned by " + owners[name])
-		owners[name] = str(package)
+		if "SKILL.md" in files:
+			raise ValueError("unexpected package-root SKILL.md")
+		for name in names:
+			entrypoint = "skills/" + name + "/SKILL.md"
+			if entries.count(entrypoint) != 1:
+				raise ValueError("expected exactly one " + entrypoint)
+			if name in owners:
+				raise ValueError("skill name is already owned by " + owners[name])
+			owners[name] = str(package)
 
-		for entry in files:
+		for entry in entries:
 			if not entry.startswith("skills/"):
 				continue
-			if not entry.startswith(root) or posixpath.normpath(entry) != entry or "\\" in entry:
+			name = entry.split("/")[1]
+			root = "skills/" + name + "/"
+			entrypoint = root + "SKILL.md"
+			if name not in names or posixpath.normpath(entry.rstrip("/")) != entry.rstrip("/") or "\\" in entry:
 				raise ValueError("unexpected skill path " + entry)
 			if not entry.endswith(".md"):
 				continue
@@ -98,19 +120,37 @@ def check_package(package, name, owners):
 					raise ValueError(entry + ": relative link leaves the skill or does not exist: " + link)
 
 
+def check_packages(artifacts, packages):
+	owners = {}
+	checked = set()
+	for package in sorted(artifacts.glob("*.nupkg")):
+		with zipfile.ZipFile(package) as archive:
+			nuspecs = [entry for entry in archive.namelist() if entry.endswith(".nuspec") and "/" not in entry]
+			if len(nuspecs) != 1:
+				raise ValueError(str(package) + ": expected exactly one package manifest")
+			manifest = ET.fromstring(archive.read(nuspecs[0]))
+			package_id = manifest.findtext("{*}metadata/{*}id")
+			if not package_id:
+				raise ValueError(str(package) + ": package manifest has no id")
+		if package_id in checked:
+			raise ValueError(package_id + ": expected exactly one packed version")
+		check_package(package, packages.get(package_id, set()), owners)
+		checked.add(package_id)
+		for name in sorted(packages.get(package_id, set())):
+			print(package_id + ": skills/" + name + "/SKILL.md is valid")
+
+	missing = packages.keys() - checked
+	if missing:
+		raise ValueError("missing packed packages: " + ", ".join(sorted(missing)))
+
+
 def main():
 	artifacts = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts")
-	owners = {}
-	for package_id, name in SKILLS.items():
-		packages = list(artifacts.glob(package_id + ".[0-9]*.nupkg"))
-		if len(packages) != 1:
-			raise ValueError(package_id + ": expected exactly one packed version")
-		check_package(packages[0], name, owners)
-		print(package_id + ": skills/" + name + "/SKILL.md is valid")
+	check_packages(artifacts, package_skills(Path(__file__).resolve().parents[2]))
 
 
 if __name__ == "__main__":
 	try:
 		main()
-	except (ValueError, UnicodeError, zipfile.BadZipFile) as error:
+	except (ValueError, UnicodeError, zipfile.BadZipFile, ET.ParseError) as error:
 		sys.exit(str(error))

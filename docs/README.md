@@ -116,7 +116,7 @@ generator's own comments cite it by that path.
 
 ## For an agent
 
-[`../src/DotGram/SKILL.md`](../src/DotGram/SKILL.md) is how to write a grammar, written
+[`../src/Skills/dotgram/SKILL.md`](../src/Skills/dotgram/SKILL.md) is how to write a grammar, written
 for an agent and shipped inside the NuGet package. It carries what an agent gets wrong
 rather than what a reader wants to know, and it is checked the only way that means
 anything: by asking one to write a grammar knowing nothing else.

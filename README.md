@@ -1,8 +1,8 @@
 <!--
-  Agents: the skill for writing .Gram grammars is src/DotGram/SKILL.md — the notation, its
+  Agents: the skill for writing .Gram grammars is src/Skills/dotgram/SKILL.md — the notation, its
   seam with C#, and what the generator's diagnostics mean. Read it before writing a
   grammar. It ships inside the NuGet package too, so in a project that has restored
-  DotGram it is ~/.nuget/packages/dotgram/<version>/SKILL.md.
+  DotGram it is ~/.nuget/packages/dotgram/<version>/skills/dotgram/SKILL.md.
 -->
 
 # .Gram

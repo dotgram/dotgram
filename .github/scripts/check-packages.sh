@@ -24,10 +24,10 @@ check_pages() {
   local dir="$1" id="$2" version page source
   version=$(grep -oP '(?<=<version>)[^<]+' "$dir/$id.nuspec")
   while IFS= read -r page; do
-		case "${page#"$dir"/}" in
-			skills/*) source="../src/Skills/${page#"$dir"/skills/}" ;;
-			*)        source="../src/$id/${page#"$dir"/}" ;;
-		esac
+    case "${page#"$dir"/}" in
+      skills/*) source="../src/Skills/${page#"$dir"/skills/}" ;;
+      *)        source="../src/$id/${page#"$dir"/}" ;;
+    esac
     test -f "$source" || { echo "$id: $page has no source at $source"; exit 1; }
     if ! sed -E "s#/(blob|tree)/main/#/\1/v$version/#g" "$source" | cmp -s - "$page"; then
       echo "$id: $page is not its source with the links pinned:"
