@@ -308,6 +308,7 @@ jobs:
             TestResults
             .build/bin/**/TestResults
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Show the refusal exponents
         if: always()
