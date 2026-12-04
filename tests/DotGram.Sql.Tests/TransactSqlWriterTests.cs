@@ -1337,7 +1337,8 @@ public sealed class TransactSqlWriterTests
 			var keyword = (ISqlNode)Swap(plain, listed, listed with { RowKeyword = true });
 
 			Assert.Equal(plain, Read(TransactSqlWriter.Write(plain)));
-			Assert.NotEqual(plain, keyword);
+			// ROW is a spelling, so the two are equal trees, and the swap shows only in the spelling.
+			Assert.False(Spellings.Same(plain, keyword));
 			Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(keyword));
 
 			return;
