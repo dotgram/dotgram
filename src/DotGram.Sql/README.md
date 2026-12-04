@@ -160,7 +160,9 @@ What equality compares is the meaning, not the spelling. Where the reference giv
 one meaning — `!=` and `<>`, `PROC` and `PROCEDURE`, `READ_ONLY` and `READONLY`, `TEMP` and
 `TEMPORARY` — the node keeps which was written in a property of its own, and the writer prints it,
 but equality and the hash leave it out: the two trees are equal, and a set of nodes holds them
-once. Compare those properties yourself where the written form matters.
+once. Compare those properties yourself where the written form matters. Identifier quoting, a
+default written against left out (`ORDER BY a ASC`) and synonyms inside one kind (`INT` and
+`INTEGER`) are not such properties yet, and still make different trees.
 
 The tree they build is laid out in [`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) and the files
 beside it, each record with the production of the standard or the page of Microsoft's reference it comes from.

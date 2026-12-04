@@ -70,6 +70,9 @@ and a set of nodes holds the two once, while each tree keeps its flag and is wri
 read. A flag that changes what the construct is stays in equality: `varchar(MAX)` against
 `varchar`, `X'10'` against `B'10'`, and whether a `FETCH` was written at all, since `FETCH FIRST
 ROW ONLY` returns one row. Whoever needs the written form compares the spelling properties too.
+Not every written form is such a flag yet: identifier quoting (`[a]`, `"a"`, `a`), a default
+written against left out (`ORDER BY a` and `ORDER BY a ASC`), and synonyms inside one kind
+(`INT` and `INTEGER`) still make different trees.
 
 **What the tree has no place for yet is said, not dropped.** A construct a dialect reads and the
 tree cannot hold yet comes back as an `Extension` — of a statement, an expression, a table source,
