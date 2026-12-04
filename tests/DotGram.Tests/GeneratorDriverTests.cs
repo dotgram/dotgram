@@ -4484,7 +4484,7 @@ public sealed class GeneratorDriverTests
 		return RunGenerator(source, out _, additionalFiles);
 	}
 
-	static GeneratorDriverRunResult RunGenerator(
+	internal static GeneratorDriverRunResult RunGenerator(
 		string source,
 		out Compilation output,
 		params (string Path, string Text)[] additionalFiles)

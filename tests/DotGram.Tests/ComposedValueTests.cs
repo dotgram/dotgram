@@ -100,16 +100,19 @@ public sealed class ComposedValueTests
 		Assert.Contains("'=>", found.Message, StringComparison.Ordinal);
 	}
 
-	/// <summary>A step's call of the rule itself is its one call of the type, whatever else the step names.</summary>
-	[Theory]
-	[InlineData("1=2", "1=2")]
-	[InlineData("1=2+34+56", "1=2")]
-	public void A_left_recursive_step_hands_the_value_so_far_on(string input, string expected)
+	/// <summary>
+	/// A step that names what it reads, in a rule with no '=>': nothing is folded, so the names have nowhere to go, and the
+	/// rule is refused (§4.3) rather than built from its seed with the step's names dropped.
+	/// </summary>
+	[Fact]
+	public void A_left_recursive_step_that_names_its_operands_is_refused()
 	{
-		Assert.Equal(expected, Parsed(
+		var result = Compile(
 			"Start : @string = e: E & eof => @(e.A + \"=\" + e.B)\nE : P = E & '+' & a: Num & b: Num | a: Num & '=' & b: Num\n" +
-			"P = a: Num & '=' & b: Num\nQ = p: P\nNum : string = ['0'..'9']",
-			input));
+			"P = a: Num & '=' & b: Num\nQ = p: P\nNum : string = ['0'..'9']\nparse Start");
+		var said   = Assert.Single(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		Assert.Equal(GrammarNormalizer.UnbuiltFoldCapture, said.Id);
 	}
 
 	[Theory]

@@ -297,6 +297,7 @@ sealed partial class GrammarNormalizer
 		// before the left-recursive rules are rewritten, which makes a fold of the construction on each alternative.
 		normalizer.CheckLookaheadCaptures();
 		normalizer.DecideValues();
+		normalizer.KeepWrittenBodies();
 		normalizer.RealiseBeforeRecursion();
 		normalizer.RewriteLeftRecursion();
 		normalizer.ComputeNullability();
@@ -896,11 +897,21 @@ sealed partial class GrammarNormalizer
 			}
 
 			// And a step that captures, where no alternative builds: there is no fold to hand
-			// the capture to (§4.3).
-			if (!NodeWalk.Descendants(alternatives).Any(static one => one is Node.Construct))
+			// the capture to (§4.3). A rule whose value its type builds has a construction on each
+			// alternative already, written by this compiler and not the author's '=>': its steps are
+			// held to what the author wrote, as for a rule that builds nothing.
+			if (_writtenBodies.TryGetValue(rule, out var written))
+			{
+				foreach (var alternative in Unfolded(rule, Alternatives(written)))
+					if (BoundHead(alternative, rule) is null && Tail(alternative, rule) is var (step, accumulator))
+						RefuseUnbuiltFoldCapture(rule, step, accumulator);
+			}
+			else if (!NodeWalk.Descendants(alternatives).Any(static one => one is Node.Construct))
+			{
 				foreach (var alternative in alternatives)
 					if (BoundHead(alternative, rule) is null && Tail(alternative, rule) is var (step, accumulator))
 						RefuseUnbuiltFoldCapture(rule, step, accumulator);
+			}
 
 			// A rule that states its own strengths is climbed rather than folded: the same
 			// loop over the same tails, entered on a comparison instead of unconditionally.
@@ -990,6 +1001,23 @@ sealed partial class GrammarNormalizer
 			bases.Count == 1 ? bases[0] : new Node.Choice(bases),
 			new Node.Repeat(tails.Count == 1 ? tails[0] : new Node.Choice(tails), 0, null),
 		]);
+	}
+
+	/// <summary>
+	/// The bodies of the rules whose value their type builds — the one call of the type, or the construction their names fill
+	/// — as the author wrote them, before that value is written on each alternative.
+	/// </summary>
+	/// <remarks>
+	/// What <see cref="RewriteLeftRecursion"/> holds a step to where no '=>' is written (§4.3): the value written in its
+	/// place is no fold, and a capture of its own, the leading call's included, is not the author's.
+	/// </remarks>
+	readonly Dictionary<RuleSymbol, Node> _writtenBodies = [];
+
+	void KeepWrittenBodies()
+	{
+		foreach (var decided in _ruleValues)
+			if (decided.Value.Source is ValueSource.Operand or ValueSource.Constructed && _bodies.TryGetValue(decided.Key, out var body))
+				_writtenBodies[decided.Key] = body;
 	}
 
 	/// <summary>The forwarders as the bodies stand, while <see cref="RewriteLeftRecursion"/> leaves them standing.</summary>
