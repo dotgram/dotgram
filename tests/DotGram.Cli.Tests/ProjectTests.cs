@@ -76,6 +76,28 @@ public sealed class ProjectTests
 	}
 
 	/// <summary>
+	/// A generation report level the property does not take is told by the tool as by the build, and
+	/// the files are the build's all the same.
+	/// </summary>
+	[Fact]
+	public void A_report_level_the_property_does_not_take_is_told_as_by_the_build()
+	{
+		using var scratch = new Scratch();
+
+		var project = Project(
+			scratch, "net10.0", Url, "<DotGramReportGeneration>true</DotGramReportGeneration>",
+			"<CompilerVisibleProperty Include=\"DotGramReportGeneration\" />");
+
+		var (exit, text, built) = Build.TryGenerated(project);
+
+		var run = Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out"), "--line-paths", "absolute");
+
+		Assert.True(exit == 0 && text.Contains("GRAM0013", StringComparison.Ordinal), text);
+		Assert.True(run.Exit == 0 && run.ToString().Contains("GRAM0013", StringComparison.Ordinal), run.ToString());
+		Equality.Same(built, scratch.Path("out"));
+	}
+
+	/// <summary>
 	/// The language version and the symbols are a project's own: its build decides them, and an
 	/// option that would decide them is for a lone grammar.
 	/// </summary>

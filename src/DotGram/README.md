@@ -70,7 +70,7 @@ in an earlier build and the parser was taken from there (`DotGramNoCache=true` t
 [the notation](https://github.com/dotgram/dotgram/blob/main/docs/syntax.md#dotgramnocache)).
 `full` prints, beside each of those, the actual lexical/character mode, the requested
 strategy options and the carrier of every machine in the grammar — at an importance `-v:normal` and above show, so a quiet build stays
-quiet whichever is set. `true` and `false` are the older spellings of `full` and `none`.
+quiet whichever is set. Any other value is read as `none` and reported once, as warning GRAM0013.
 
 Rule counts include normalized specializations and library rules. Individual
 publications may fall back from the requested options; their existing diagnostics remain

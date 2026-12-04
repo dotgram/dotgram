@@ -103,7 +103,8 @@ Two differences are by design:
 
 - `#line` paths are relative to the output folder, so that committed files do not carry the path of the machine
   that wrote them. `--line-paths absolute` gives the build's text.
-- The generation report files (`DotGramReportGeneration`) are not written.
+- The generation report files (`DotGramReportGeneration`) are not written. A value the property does not take is
+  reported as the build reports it (`GRAM0013`).
 
 The `EmbeddedAttribute` definition is the compiler's text and may differ in line endings from your SDK's. The
 diagnostics of DotGram itself are shown at the severities the build gives them (`.editorconfig`, `/nowarn`,
