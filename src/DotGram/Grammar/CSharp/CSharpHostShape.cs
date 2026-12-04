@@ -173,6 +173,17 @@ sealed class CSharpHostShape
 	public bool InputDeclared { get; set; }
 
 	/// <summary>
+	/// The classes the author declares in the class this reading is compiled into, by name: a rule's type of
+	/// one of these names is a part of the author's class, whose accessibility is then the author's.
+	/// </summary>
+	/// <remarks>
+	/// A rule's type is <c>public</c> where a public signature the generator writes reaches it and
+	/// <c>internal</c> otherwise. A host that hands one out through a member of its own raises it with
+	/// <c>public partial class Name { }</c>, and the part generated beside it says nothing of its own.
+	/// </remarks>
+	public IReadOnlyList<string> TypesDeclared { get; set; } = [];
+
+	/// <summary>
 	/// The members the author already declares, in the class the limits of this reading are declared
 	/// in — the class it is compiled into, or the host where it shares the host's (<see cref="SharesLimits"/>)
 	/// — under a name the generated part declares for its callers (<c>Limits</c>, <c>ParserLimits</c>):

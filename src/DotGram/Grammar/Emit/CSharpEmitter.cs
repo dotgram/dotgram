@@ -821,8 +821,9 @@ static partial class CSharpEmitter
 		// writes it, unless the author declared a part of it in the host, which the reading's class
 		// then reads it from. Written there rather than beside the reading, so that there is one
 		// span and it is the author's (GramCompilerOptions.SpanDeclaredInReading).
-		var spanNeeded = UsesSourceSpan(graph) || lexical is not null && UsesSourceSpan(lexical.Source);
-		var spanShown  = spanNeeded && ShowsSourceSpan(graph, results);
+		var publicTypes = PublicResultTypes(graph, results, options.TypesDeclared);
+		var spanNeeded  = UsesSourceSpan(graph) || lexical is not null && UsesSourceSpan(lexical.Source);
+		var spanShown   = spanNeeded && ShowsSourceSpan(graph, results, publicTypes);
 		var spanInHost = options.Suffix is { Length: > 0 } && options.SpanDeclared;
 
 		if (!options.SharedTypes && spanNeeded && spanInHost)
@@ -924,7 +925,9 @@ static partial class CSharpEmitter
 
 		foreach (var rule in results.Built)
 		{
-			EmitResultType(file, graph, results, rule);
+			EmitResultType(
+				file, graph, results, rule,
+				options.TypesDeclared.Contains(results.NameOf(rule)!) ? "" : publicTypes.Contains(rule) ? "public " : "internal ");
 			file.Line();
 		}
 
@@ -4374,15 +4377,18 @@ file.Line("return spare;");
 	/// per capture, and nothing else.
 	/// </summary>
 	/// <remarks>
-	/// <c>public</c>, unlike the support types of §6.1 — those are shared between
+	/// Nested in the host, unlike the support types of §6.1 — those are shared between
 	/// assemblies and so have a version to skew, while this one is generated from the
 	/// grammar it belongs to, in the assembly that uses it. That is what lets a published
-	/// method hand it back. Its constructor is <c>internal</c>: its parameters are the captures in the
-	/// order the grammar writes them, so two captures of one type swapped in the grammar would swap
-	/// what a caller outside passes without a word from the compiler. The parser builds it, and code
-	/// beside the grammar may; a caller reads it.
+	/// method hand it back: <c>public</c> where a public signature reaches it, <c>internal</c>
+	/// where none does (<see cref="PublicResultTypes"/>), and <c>partial</c> always, so that a host
+	/// that hands it out itself declares a part of it and says who may see it. Its constructor is
+	/// <c>internal</c>: its parameters are the captures in the order the grammar writes them, so two
+	/// captures of one type swapped in the grammar would swap what a caller outside passes without a
+	/// word from the compiler. The parser builds it, and code beside the grammar may; a caller reads it.
 	/// </remarks>
-	static void EmitResultType(Writer file, RecognitionGraph graph, ResultTypes results, RuleSymbol rule)
+	/// <param name="access">What the generated part says of who may see it, with its space; empty where the host declares a part.</param>
+	static void EmitResultType(Writer file, RecognitionGraph graph, ResultTypes results, RuleSymbol rule, string access)
 	{
 		var name    = results.NameOf(rule)!;
 		var members = graph.Results[rule];
@@ -4396,7 +4402,7 @@ file.Line("return spare;");
 
 		file.Line($"/// <summary>What the rule <c>{rule.Name}</c> recognized.</summary>");
 
-		using (file.Block($"public sealed class {name}"))
+		using (file.Block($"{access}sealed partial class {name}"))
 		{
 			var parameters = members.Select(member => $"{Type(member)} {ResultTypes.ParameterOf(member)}");
 
@@ -5860,16 +5866,17 @@ file.Line("return spare;");
 
 	/// <summary>
 	/// Whether a public signature the generator writes names the span: the value of a
-	/// publication declared public, and a property of a rule's generated type.
+	/// publication declared public, and a property of a rule's generated type that is public
+	/// (<paramref name="publicTypes"/>).
 	/// </summary>
-	static bool ShowsSourceSpan(RecognitionGraph graph, ResultTypes results)
+	static bool ShowsSourceSpan(RecognitionGraph graph, ResultTypes results, HashSet<RuleSymbol> publicTypes)
 	{
 		foreach (var publication in graph.Publications)
-			if (AccessOf(publication) == "public" &&
+			if (PublishedAccess(publication) == "public" &&
 				(NamesSpan(results.ValueOf(publication.Rule)) || publication.ResultType is { } contract && NamesSpan(contract.Name)))
 				return true;
 
-		foreach (var rule in results.Built)
+		foreach (var rule in publicTypes)
 			foreach (var member in graph.Results[rule])
 				if (NamesSpan(results.ValueOf(member)))
 					return true;
