@@ -138,7 +138,12 @@ sealed partial class GrammarNormalizer
 
 			Node made1 = new Node.Sequence(replaced);
 
-			if (built is not null)
+			// A rule whose value is its one operand (§4.1) names the forwarder's call as that operand; where the call becomes
+			// the rule's own, the operand is the value so far, handed on as a step of a direct recursion hands it
+			// (RealiseBeforeRecursion), and not an operand the step holds.
+			if (built is { How: Construction.Operand(var held) } && source == rule && name is not null && held.Contains(name))
+				made1 = built with { Body = made1, How = new Construction.Expression(name) };
+			else if (built is not null)
 				made1 = built with { Body = made1 };
 
 			Carry(alternative, made1);

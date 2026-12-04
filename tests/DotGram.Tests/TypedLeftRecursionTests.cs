@@ -100,4 +100,40 @@ public sealed class TypedLeftRecursionTests
 
 		Assert.Contains(run.Diagnostics, one => one.Severity == DiagnosticSeverity.Error && one.Id == id);
 	}
+
+	const string Layers = Digits + "B : @Box = d: D\nPrimary : @Box = p: Call => @(p) | b: B => @(b)\nG : @Box = Primary\n";
+
+	/// <summary>
+	/// A left recursion through a rule that only forwards (§4.3), in a rule whose value is its one call of the type: made
+	/// direct, the call of the forwarder becomes the rule's own, and is the value so far a step hands on — as it is where
+	/// the recursion is written direct, and as it is with <c>=&gt; @(g)</c> written. It was taken for an operand the step
+	/// held, and the generator failed (GRAM0001).
+	/// </summary>
+	[Theory]
+	[InlineData(Layers + "Call : @Box = Primary & '!'", "1!!", "Box(null,1)")]
+	[InlineData(Layers + "Call : @Box = Primary & '!' | B & '?'", "1?!", "Box(null,1)")]
+	[InlineData(Layers + "Call : @Box = Primary & '!' & D", "1!2", "Box(null,1)")]
+	[InlineData(Layers + "Call : @Box = g: Primary & '!' => @(g)", "1!!", "Box(null,1)")]
+	[InlineData(Digits + "B : @Box = d: D\nG : @Box = G & '!' | B", "1!!", "Box(null,1)")]
+	public void A_left_recursion_through_a_forwarder_hands_its_value_on(string grammar, string input, string expected)
+	{
+		var assembly = GeneratorDriverTests.Build(Hosted(Box, grammar));
+
+		Assert.Equal(expected, Read(assembly, input));
+	}
+
+	/// <summary>The same shape where the step captures, reads two of the type, or the forwarder builds nothing: refused.</summary>
+	[Theory]
+	[InlineData(Layers + "Call : @Box = g: Primary & '!'", "GRAM4039")]
+	[InlineData(Layers + "Call : @Box = Primary & '!' & d: D", "GRAM4039")]
+	[InlineData(Layers + "Call : @Box = Primary & '!' & B", "GRAM4008")]
+	[InlineData(Digits + "B : @Box = d: D\nPrimary : @Box = Call | B\nCall : @Box = Primary & '!'\nG : @Box = Primary", "GRAM4002")]
+	public void A_left_recursion_through_a_forwarder_that_cannot_be_built_is_refused(string grammar, string id)
+	{
+		var run = GeneratorDriverTests.RunGenerator(Hosted(Box, grammar), out var output);
+
+		Assert.Contains(run.Diagnostics, one => one.Severity == DiagnosticSeverity.Error && one.Id == id);
+		Assert.DoesNotContain(run.Diagnostics, static one => one.Id == "GRAM0001");
+		Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error));
+	}
 }
