@@ -21,7 +21,10 @@ namespace DotGram.Grammar.Emit;
 /// <para>
 /// Only a rule with nothing left to read after the call back is marked (<see cref="Reentry.Marked"/>): an entry at
 /// the position of a live one is read exactly as that one is, and never comes back, so it fails at once, as an
-/// alternative does. A rule with something pending after the call back is not marked, and is written as it always was.
+/// alternative does. A rule with something read after the call back on every way round is bounded
+/// (<see cref="Reentry.Bounded"/>): its register holds, beside where its latest live entry stands, how many live entries
+/// stand there, and an entry that would be deeper than the input left from there, plus one, fails. Any other rule is
+/// written as it always was.
 /// </para>
 /// <para>
 /// The check is the first thing the rule does, before anything it remembers is asked: an entry that came back
@@ -44,7 +47,7 @@ sealed partial class Machine
 
 			// In the graph's order, so that the numbers do not depend on how the machine holds its rules.
 			if (Reentry.Any(_graph))
-				foreach (var rule in Reentry.MarkedRules(_graph))
+				foreach (var rule in Reentry.CheckedRules(_graph))
 					if (_rules.Contains(rule))
 						_reentrant[rule] = _reentrant.Count;
 
@@ -52,15 +55,27 @@ sealed partial class Machine
 		}
 	}
 
+	/// <summary>Whether a rule this machine checks is bounded rather than cut at once (<see cref="Reentry.Bounded"/>).</summary>
+	bool Counts(RuleSymbol rule)
+	{
+		return Reentrant.ContainsKey(rule) && Reentry.Bounded(_graph, rule);
+	}
+
 	/// <summary>
-	/// The fields the reader keeps for the check: where each marked rule's latest live entry stands, one past the
-	/// position so that nought is none. Carried with the other registers onto a stack of its own and back
+	/// The fields the reader keeps for the check: where each checked rule's latest live entry stands, one past the
+	/// position so that nought is none, and for a bounded rule how many live entries stand there. Carried with the other registers onto a stack of its own and back
 	/// (<see cref="RenderDeepening"/>).
 	/// </summary>
 	IEnumerable<(string Type, string Name)> ReentryRegisters()
 	{
 		foreach (var pair in Reentrant.OrderBy(static pair => pair.Value))
+		{
 			yield return ("int", $"standing{pair.Value}");
+
+			// A bounded rule's count of its live entries there as well.
+			if (Counts(pair.Key))
+				yield return ("int", $"standings{pair.Value}");
+		}
 	}
 
 	/// <summary>
@@ -115,6 +130,13 @@ sealed partial class Machine
 	{
 		var standing = $"standing{Reentrant[rule]}";
 
+		if (Counts(rule))
+		{
+			EnteringCounted(file, standing, $"standings{Reentrant[rule]}");
+
+			return;
+		}
+
 		// Nothing is left to read after the call back: an entry where a live one stands reads what that one reads.
 		file.Line($"var reentry = {standing};");
 		file.Line();
@@ -125,13 +147,45 @@ sealed partial class Machine
 		file.Line();
 	}
 
+	/// <summary>
+	/// The check at a bounded rule's entry (<see cref="Reentry.Bounded"/>): the live entries of the rule at the position
+	/// counted, and an entry that would be deeper than the input left from there, plus one, failed as an alternative is.
+	/// </summary>
+	/// <remarks>
+	/// The reader reads a whole input, or a window it is told is the whole: what is left is known at every entry, and the
+	/// count is one compare.
+	/// </remarks>
+	static void EnteringCounted(Writer file, string standing, string standings)
+	{
+		file.Line($"var reentry = {standing};");
+		file.Line($"var reentries = {standings};");
+		file.Line();
+
+		using (file.Block("if (reentry == pos + 1)"))
+		{
+			// Each way round reads at least one character after the call back: no reading that ends needs more entries.
+			file.Line("if (reentries > text.Length - pos)");
+			file.Then("return -1;");
+			file.Line();
+			file.Line($"{standings} = reentries + 1;");
+		}
+
+		using (file.Block("else"))
+		{
+			file.Line($"{standing} = pos + 1;");
+			file.Line($"{standings} = 1;");
+		}
+
+		file.Line();
+	}
+
 	/// <summary>What puts a marked rule's record back as it was before its entry, where the rule answers; nothing for any other rule.</summary>
 	IReadOnlyList<string> Leaving(RuleSymbol rule)
 	{
 		if (!Reentrant.TryGetValue(rule, out var which))
 			return [];
 
-		return [$"standing{which} = reentry;"];
+		return Counts(rule) ? [$"standing{which} = reentry;", $"standings{which} = reentries;"] : [$"standing{which} = reentry;"];
 	}
 
 	/// <summary>Whether the engine this machine writes reads a marked rule.</summary>
@@ -166,7 +220,23 @@ sealed partial class Machine
 			return;
 
 		var root  = $"reentryRoot == {Mark(Lands, _entries[rule])}";
-		var alike = $"{Tag.Named("RecognizeReenters")}(entries, call, p, {root}, {EngineRuleIndex(rule).ToString(CultureInfo.InvariantCulture)})";
+		var index = EngineRuleIndex(rule).ToString(CultureInfo.InvariantCulture);
+
+		if (Counts(rule))
+		{
+			// The entries of the rule live here, counted from the latest one's count: an entry that would be deeper than
+			// the input left plus one fails, and the input is read on for as many as it needs (Reentry.Bounded).
+			var room = BufferedInput ? "!text.Ensure(p, reentries)" : "(uint)(p + reentries) > (uint)text.Length";
+
+			writer.Line($"var reentries = {Tag.Named("RecognizeReentries")}(entries, call, p, {root}, {index}, reentryCounts);");
+			writer.Line($"if ({Ran(room)}) {{ {Cleared()} goto {Label(writer, _fail)}; }}");
+			writer.Line("if (reentryCounts is null || entries.Count >= reentryCounts.Length) global::System.Array.Resize(ref reentryCounts, entries.Count * 2 + 16);");
+			writer.Line("reentryCounts![entries.Count] = reentries;");
+
+			return;
+		}
+
+		var alike = $"{Tag.Named("RecognizeReenters")}(entries, call, p, {root}, {index})";
 
 		writer.Line($"if ({alike}) {{ {Cleared()} goto {Label(writer, _fail)}; }}");
 	}
@@ -178,6 +248,11 @@ sealed partial class Machine
 			return;
 
 		file.Line("var reentryRoot = state;");
+
+		// What each live entry of a bounded rule counts, by its place in the arena: written where the entry is made, and
+		// made the first time one is, so that a search that tries every start allocates nothing where none is entered.
+		if (Reentrant.Keys.Any(Counts))
+			file.Line("int[]? reentryCounts = null;");
 	}
 
 	/// <summary>The walk <see cref="EngineReentering"/> asks.</summary>
@@ -186,6 +261,16 @@ sealed partial class Machine
 		if (!EngineComesBack)
 			return;
 
+		if (Reentrant.Keys.Any(rule => !Counts(rule)))
+			RenderEngineReenters(file);
+
+		if (Reentrant.Keys.Any(Counts))
+			RenderEngineReentries(file);
+	}
+
+	/// <summary>The walk <see cref="EngineReentering"/> asks for a marked rule.</summary>
+	void RenderEngineReenters(Writer file)
+	{
 		file.Line();
 		file.Line("/// <summary>Whether a live entry of a marked rule stands at a position, up the calls being read (docs/syntax.md §7.2).</summary>");
 
@@ -205,6 +290,33 @@ sealed partial class Machine
 
 			file.Line();
 			file.Line("return false;");
+		}
+	}
+
+	/// <summary>The walk <see cref="EngineReentering"/> asks for a bounded rule.</summary>
+	void RenderEngineReentries(Writer file)
+	{
+		file.Line();
+		file.Line("/// <summary>How many live entries of a bounded rule stand at a position, up the calls being read, with the one being made (docs/syntax.md §7.2).</summary>");
+
+		using (file.Block(
+			$"static int {Tag.Named("RecognizeReentries")}(ParserArena_DotGram entries, int call, int p, bool root, int rule, int[]? counts)"))
+		{
+			// The latest live entry of the rule at the position holds the count of those outside it: the walk stops there,
+			// past at most the other rules of one way round.
+			using (file.Block("for (var up = call; up >= 0; up = entries[up].CallIndex)"))
+			{
+				file.Line("var entry = entries[up];");
+				file.Line();
+				file.Line("if (entry.Position != p)");
+				file.Then("break;");
+				file.Line();
+				file.Line("if (up == 0 ? root : entry.RuleIndex == rule)");
+				file.Then("return up == 0 ? 1 : counts![up] + 1;");
+			}
+
+			file.Line();
+			file.Line("return 0;");
 		}
 	}
 }
