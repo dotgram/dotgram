@@ -4160,7 +4160,7 @@ Url = scheme: ("https" | "http" | "ftp") & "://" & host: Host
 
 ```csharp
 // generated when no C# type exists
-public sealed class Url
+public sealed partial class Url
 {
     internal Url(string scheme, Host host) { Scheme = scheme; Host = host; }
 
@@ -4180,7 +4180,13 @@ constructor is `internal`: its parameters are the captures in the order the gram
 them, so a grammar that swapped two captures of one type would swap what a caller in another
 assembly passes, and nothing would say so. The parser builds the value and code in the same
 assembly may; outside it, the value is read. A value to be built elsewhere — by hand, by a
-test, by another assembly — is a type of the host's own, named with `: @T` (§7.1). Not
+test, by another assembly — is a type of the host's own, named with `: @T` (§7.1).
+
+The class is `public` where a public signature the generator writes reaches it — the value of a
+public publication, and from there the types of its properties, arrays and `?` included — and
+`internal` where none does: a rule no public method hands back is the grammar's own business. It
+is `partial`, so a host that hands one out through a member of its own declares its part,
+`public partial class Url { }`, and the generated part then says nothing of who may see it. Not
 a bespoke node framework, and not a `record`: a positional record needs `IsExternalInit`,
 which lives in `System.Runtime.CompilerServices`, and §6.2 is why nothing is ever emitted
 into a namespace that is not ours. A consumer targeting an older framework has their own
