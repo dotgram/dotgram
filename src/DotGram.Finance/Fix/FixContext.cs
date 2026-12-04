@@ -75,10 +75,10 @@ public abstract record FixContext
 
 	/// <summary>The initial size of the buffer a reader or a stream is read through, in characters or bytes: 4096 unless given.</summary>
 	/// <exception cref="ArgumentOutOfRangeException">Not positive.</exception>
-	public int BufferSize
+	public int InitialBufferSize
 	{
 		get;
-		init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(BufferSize));
+		init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(InitialBufferSize));
 	} = 4096;
 
 	/// <summary>
@@ -91,10 +91,10 @@ public abstract record FixContext
 	/// bounded by it.
 	/// </remarks>
 	/// <exception cref="ArgumentOutOfRangeException">Not positive.</exception>
-	public int MaxRetained
+	public int MaxFieldLength
 	{
 		get;
-		init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(MaxRetained));
+		init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(MaxFieldLength));
 	} = FixGrammar.DefaultMaxRetained;
 
 	internal const int DefaultMaxMessageLength = 16 * 1024 * 1024;

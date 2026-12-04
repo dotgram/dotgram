@@ -25,7 +25,7 @@ public static partial class FixParser
 	#region ParseFields
 
 	/// <summary>
-	/// The <see cref="FixContext.MaxRetained"/> a context has unless it is given one: 16 Mi characters
+	/// The <see cref="FixContext.MaxFieldLength"/> a context has unless it is given one: 16 Mi characters
 	/// from a reader, 16 MiB from a stream.
 	/// </summary>
 	/// <remarks>
@@ -34,7 +34,7 @@ public static partial class FixParser
 	/// characters take two bytes each, so a field at the limit holds up to 32 MiB of buffer. A reading
 	/// that needs more gives its context a larger one.
 	/// </remarks>
-	internal static int DefaultMaxRetained => FixGrammar.DefaultMaxRetained;
+	internal static int DefaultMaxFieldLength => FixGrammar.DefaultMaxRetained;
 
 	/// <summary>
 	/// Reads wire fields separated by SOH.
@@ -57,10 +57,10 @@ public static partial class FixParser
 	/// </summary>
 	/// <param name="input">The reader to consume; it is left open.</param>
 	/// <param name="context">
-	/// Null uses the standard length/data dictionary; its <see cref="FixContext.BufferSize"/> and
-	/// <see cref="FixContext.MaxRetained"/> say how the reader is read.
+	/// Null uses the standard length/data dictionary; its <see cref="FixContext.InitialBufferSize"/> and
+	/// <see cref="FixContext.MaxFieldLength"/> say how the reader is read.
 	/// </param>
-	/// <exception cref="IOException">A field needs more than <see cref="FixContext.MaxRetained"/> characters.</exception>
+	/// <exception cref="IOException">A field needs more than <see cref="FixContext.MaxFieldLength"/> characters.</exception>
 	/// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
 	public static IEnumerable<FixField> ReadFields(TextReader input, Fix44Context? context = null)
 	{
@@ -70,8 +70,8 @@ public static partial class FixParser
 		var reading  = new FixGrammar.FixReading(settings);
 
 		foreach (var field in settings.Framing == FixFraming.Log
-			? FixGrammar.ReadLogFields(input, reading, settings.BufferSize, settings.MaxRetained)
-			: FixGrammar.ReadFields   (input, reading, settings.BufferSize, settings.MaxRetained))
+			? FixGrammar.ReadLogFields(input, reading, settings.InitialBufferSize, settings.MaxFieldLength)
+			: FixGrammar.ReadFields   (input, reading, settings.InitialBufferSize, settings.MaxFieldLength))
 			yield return field;
 	}
 
@@ -80,10 +80,10 @@ public static partial class FixParser
 	/// </summary>
 	/// <param name="input">The stream to consume; it is left open.</param>
 	/// <param name="context">
-	/// Null uses the standard length/data dictionary; its <see cref="FixContext.BufferSize"/> and
-	/// <see cref="FixContext.MaxRetained"/> say how the stream is read.
+	/// Null uses the standard length/data dictionary; its <see cref="FixContext.InitialBufferSize"/> and
+	/// <see cref="FixContext.MaxFieldLength"/> say how the stream is read.
 	/// </param>
-	/// <exception cref="IOException">A field needs more than <see cref="FixContext.MaxRetained"/> bytes.</exception>
+	/// <exception cref="IOException">A field needs more than <see cref="FixContext.MaxFieldLength"/> bytes.</exception>
 	/// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
 	public static IEnumerable<FixField> ReadFields(Stream input, Fix44Context? context = null)
 	{
@@ -93,8 +93,8 @@ public static partial class FixParser
 		var reading  = new FixGrammar.FixReading(settings);
 
 		foreach (var field in settings.Framing == FixFraming.Log
-			? FixGrammar.ReadLogFields(input, reading, settings.BufferSize, settings.MaxRetained)
-			: FixGrammar.ReadFields   (input, reading, settings.BufferSize, settings.MaxRetained))
+			? FixGrammar.ReadLogFields(input, reading, settings.InitialBufferSize, settings.MaxFieldLength)
+			: FixGrammar.ReadFields   (input, reading, settings.InitialBufferSize, settings.MaxFieldLength))
 			yield return field;
 	}
 
@@ -103,7 +103,7 @@ public static partial class FixParser
 	/// </summary>
 	/// <remarks>
 	/// The array is read where it lies, with no copy; being whole, it is not bounded by
-	/// <see cref="FixContext.MaxRetained"/>.
+	/// <see cref="FixContext.MaxFieldLength"/>.
 	/// </remarks>
 	public static FixField[] ParseFields(byte[] input, Fix44Context? context = null)
 	{
@@ -118,7 +118,7 @@ public static partial class FixParser
 	/// </summary>
 	/// <remarks>
 	/// The octets are read where they lie, with no copy; being whole, they are not bounded by
-	/// <see cref="FixContext.MaxRetained"/>. No field refers to them once the call returns: a binary
+	/// <see cref="FixContext.MaxFieldLength"/>. No field refers to them once the call returns: a binary
 	/// field's value is a copy of its own octets.
 	/// </remarks>
 	public static FixField[] ParseFields(ReadOnlyMemory<byte> input, Fix44Context? context = null)

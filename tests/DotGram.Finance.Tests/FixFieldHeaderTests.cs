@@ -107,24 +107,24 @@ public sealed class FixFieldHeaderTests
 			yield return FixParser.ParseFields(input, Fix44Context.Log);
 			yield return FixParser.ParseFields(new ReadOnlyMemory<byte>(bytes), Fix44Context.Log);
 			yield return FixParser.ParseFields(bytes, Fix44Context.Log);
-			yield return FixParser.ReadFields(new StringReader(input), Fix44Context.Log with { BufferSize = 7 }).ToArray();
-			yield return FixParser.ReadFields(new MemoryStream(bytes), Fix44Context.Log with { BufferSize = 7 }).ToArray();
+			yield return FixParser.ReadFields(new StringReader(input), Fix44Context.Log with { InitialBufferSize = 7 }).ToArray();
+			yield return FixParser.ReadFields(new MemoryStream(bytes), Fix44Context.Log with { InitialBufferSize = 7 }).ToArray();
 			yield return HandFixParser.ParseLog(input);
 			yield return HandFixParser.ParseLog(bytes);
-			yield return HandFixParser.ParseLog(new StringReader(input), Fix44Context.Default with { BufferSize = 7 }).ToArray();
-			yield return HandFixParser.ParseLog(new MemoryStream(bytes), Fix44Context.Default with { BufferSize = 7 }).ToArray();
+			yield return HandFixParser.ParseLog(new StringReader(input), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
+			yield return HandFixParser.ParseLog(new MemoryStream(bytes), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
 		}
 		else
 		{
 			yield return FixParser.ParseFields(input);
 			yield return FixParser.ParseFields(new ReadOnlyMemory<byte>(bytes));
 			yield return FixParser.ParseFields(bytes);
-			yield return FixParser.ReadFields(new StringReader(input), Fix44Context.Default with { BufferSize = 7 }).ToArray();
-			yield return FixParser.ReadFields(new MemoryStream(bytes), Fix44Context.Default with { BufferSize = 7 }).ToArray();
+			yield return FixParser.ReadFields(new StringReader(input), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
+			yield return FixParser.ReadFields(new MemoryStream(bytes), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
 			yield return HandFixParser.Parse(input);
 			yield return HandFixParser.Parse(bytes);
-			yield return HandFixParser.Parse(new StringReader(input), Fix44Context.Default with { BufferSize = 7 }).ToArray();
-			yield return HandFixParser.Parse(new MemoryStream(bytes), Fix44Context.Default with { BufferSize = 7 }).ToArray();
+			yield return HandFixParser.Parse(new StringReader(input), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
+			yield return HandFixParser.Parse(new MemoryStream(bytes), Fix44Context.Default with { InitialBufferSize = 7 }).ToArray();
 		}
 	}
 }

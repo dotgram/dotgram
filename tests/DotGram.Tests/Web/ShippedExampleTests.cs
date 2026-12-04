@@ -151,9 +151,9 @@ public sealed class WebShippedExampleTests
 			"for=192.0.2.43, for=\"[2001:db8:cafe::17]:4711\";by=_hidden;proto=https;host=example.com");
 
 		Assert.Equal("192.0.2.43", elements[0].For!.Name);
-		Assert.Equal(ForwardedNode.Kinds.IPv6, elements[1].For!.Kind);
+		Assert.Equal(ForwardedNodeKind.IPv6, elements[1].For!.Kind);
 		Assert.Equal(4711, elements[1].For!.PortNumber);
-		Assert.Equal(ForwardedNode.Kinds.Obfuscated, elements[1].By!.Kind);
+		Assert.Equal(ForwardedNodeKind.Obfuscated, elements[1].By!.Kind);
 		Assert.Equal("https", elements[1].Proto);
 	}
 

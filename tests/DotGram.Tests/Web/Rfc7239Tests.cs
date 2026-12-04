@@ -24,7 +24,7 @@ public sealed class Rfc7239Tests
 	{
 		var element = Assert.Single(ForwardedElement.ParseField("for=\"_gazonk\""));
 
-		Assert.Equal(new ForwardedNode(ForwardedNode.Kinds.Obfuscated, "_gazonk", null), element.For);
+		Assert.Equal(new ForwardedNode(ForwardedNodeKind.Obfuscated, "_gazonk", null), element.For);
 	}
 
 	[Fact]
@@ -32,7 +32,7 @@ public sealed class Rfc7239Tests
 	{
 		var element = Assert.Single(ForwardedElement.ParseField("For=\"[2001:db8:cafe::17]:4711\""));
 
-		Assert.Equal(new ForwardedNode(ForwardedNode.Kinds.IPv6, "2001:db8:cafe::17", "4711"), element.For);
+		Assert.Equal(new ForwardedNode(ForwardedNodeKind.IPv6, "2001:db8:cafe::17", "4711"), element.For);
 		Assert.Equal(4711, element.For!.PortNumber);
 		Assert.Equal("[2001:db8:cafe::17]:4711", element.For.ToString());
 	}
@@ -42,9 +42,9 @@ public sealed class Rfc7239Tests
 	{
 		var element = Assert.Single(ForwardedElement.ParseField("for=192.0.2.60;proto=http;by=203.0.113.43"));
 
-		Assert.Equal(new ForwardedNode(ForwardedNode.Kinds.IPv4, "192.0.2.60", null), element.For);
+		Assert.Equal(new ForwardedNode(ForwardedNodeKind.IPv4, "192.0.2.60", null), element.For);
 		Assert.Equal("http", element.Proto);
-		Assert.Equal(new ForwardedNode(ForwardedNode.Kinds.IPv4, "203.0.113.43", null), element.By);
+		Assert.Equal(new ForwardedNode(ForwardedNodeKind.IPv4, "203.0.113.43", null), element.By);
 		Assert.Null(element.Host);
 	}
 
@@ -59,16 +59,16 @@ public sealed class Rfc7239Tests
 	// ── §6 ───────────────────────────────────────────────────────────────────────
 
 	[Theory]
-	[InlineData("192.0.2.43:47011", ForwardedNode.Kinds.IPv4, "192.0.2.43", "47011")]
-	[InlineData("[2001:db8:cafe::17]:47011", ForwardedNode.Kinds.IPv6, "2001:db8:cafe::17", "47011")]
-	[InlineData("unknown", ForwardedNode.Kinds.Unknown, "unknown", null)]
-	[InlineData("UNKNOWN:_port", ForwardedNode.Kinds.Unknown, "unknown", "_port")]
-	[InlineData("_hidden", ForwardedNode.Kinds.Obfuscated, "_hidden", null)]
-	[InlineData("_SEVKISEK:_a.b-c", ForwardedNode.Kinds.Obfuscated, "_SEVKISEK", "_a.b-c")]
-	[InlineData("[::ffff:192.0.2.1]", ForwardedNode.Kinds.IPv6, "::ffff:192.0.2.1", null)]
-	[InlineData("255.255.255.255:0", ForwardedNode.Kinds.IPv4, "255.255.255.255", "0")]
-	[InlineData("10.0.0.1:99999", ForwardedNode.Kinds.IPv4, "10.0.0.1", "99999")]
-	public void A_node(string text, ForwardedNode.Kinds kind, string name, string? port)
+	[InlineData("192.0.2.43:47011", ForwardedNodeKind.IPv4, "192.0.2.43", "47011")]
+	[InlineData("[2001:db8:cafe::17]:47011", ForwardedNodeKind.IPv6, "2001:db8:cafe::17", "47011")]
+	[InlineData("unknown", ForwardedNodeKind.Unknown, "unknown", null)]
+	[InlineData("UNKNOWN:_port", ForwardedNodeKind.Unknown, "unknown", "_port")]
+	[InlineData("_hidden", ForwardedNodeKind.Obfuscated, "_hidden", null)]
+	[InlineData("_SEVKISEK:_a.b-c", ForwardedNodeKind.Obfuscated, "_SEVKISEK", "_a.b-c")]
+	[InlineData("[::ffff:192.0.2.1]", ForwardedNodeKind.IPv6, "::ffff:192.0.2.1", null)]
+	[InlineData("255.255.255.255:0", ForwardedNodeKind.IPv4, "255.255.255.255", "0")]
+	[InlineData("10.0.0.1:99999", ForwardedNodeKind.IPv4, "10.0.0.1", "99999")]
+	public void A_node(string text, ForwardedNodeKind kind, string name, string? port)
 	{
 		Assert.Equal(new ForwardedNode(kind, name, port), ForwardedNode.Parse(text));
 	}
@@ -95,7 +95,7 @@ public sealed class Rfc7239Tests
 	{
 		var elements = ForwardedElement.ParseField("for=_hidden, for=_SEVKISEK");
 
-		Assert.All(elements, element => Assert.Equal(ForwardedNode.Kinds.Obfuscated, element.For!.Kind));
+		Assert.All(elements, element => Assert.Equal(ForwardedNodeKind.Obfuscated, element.For!.Kind));
 		Assert.All(elements, element => Assert.Null(element.For!.PortNumber));
 	}
 
@@ -119,7 +119,7 @@ public sealed class Rfc7239Tests
 	{
 		var elements = ForwardedElement.ParseField("for=192.0.2.43, for=\"[2001:db8:cafe::17]\"");
 
-		Assert.Equal([ForwardedNode.Kinds.IPv4, ForwardedNode.Kinds.IPv6], elements.Select(element => element.For!.Kind).ToArray());
+		Assert.Equal([ForwardedNodeKind.IPv4, ForwardedNodeKind.IPv6], elements.Select(element => element.For!.Kind).ToArray());
 	}
 
 	/// <summary>§7.5: what the second proxy sends on.</summary>

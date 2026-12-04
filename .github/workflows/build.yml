@@ -261,6 +261,10 @@ jobs:
   windows:
     runs-on: windows-latest
 
+    # A green run takes up to about five hours and a quarter; past six hours a hung test assembly would end the
+    # job silently, so the test steps dump a hung assembly first (below) and the job is cut off after that.
+    timeout-minutes: 360
+
     steps:
       - uses: actions/checkout@v4
 
@@ -281,10 +285,10 @@ jobs:
       # of the first run (its tests are filtered out by namespace; the empty assembly then reports
       # no tests, exit code 8, which is ignored) and run alone, after the rest, in the second.
       - name: Test
-        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-not-namespace DotGram.Trace.Tests --ignore-exit-code 8
+        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-not-namespace DotGram.Trace.Tests --ignore-exit-code 8 --hangdump --hangdump-timeout 90m
 
       - name: Test the trace cost alone
-        run: dotnet test --project tests/DotGram.Trace.Tests --no-build --configuration Release
+        run: dotnet test --project tests/DotGram.Trace.Tests --no-build --configuration Release --hangdump --hangdump-timeout 30m
 
       # The tool is the one package whose install and run differ by platform, so it is packed and
       # smoked here too; it depends on no other package of this repository.
@@ -293,6 +297,18 @@ jobs:
 
       - name: The tool package, in somebody else's build
         run: dotnet run --project tests/DotGram.Cli.PackageSmoke/DotGram.Cli.PackageSmoke.csproj --configuration Release
+
+      # What a hung test assembly left: the dump taken when --hangdump-timeout ran out, in the platform's
+      # results directory (TestResults at the repository root).
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: hangdumps-windows
+          path: |
+            TestResults
+            .build/bin/**/TestResults
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Show the refusal exponents
         if: always()

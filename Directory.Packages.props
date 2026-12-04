@@ -74,6 +74,8 @@
 		<PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
 
 		<PackageVersion Include="xunit.v3" Version="4.0.0" />
+		<!-- Every test project (Directory.Build.props): the platform's hang-dump option, which CI uses to get a dump of a test run that hangs. Its version is the platform's, which xunit.v3 brings. -->
+		<PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.3.3" />
 	</ItemGroup>
 
 	<ItemGroup Label="Examples">

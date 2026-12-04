@@ -197,10 +197,10 @@ var message = FixParser.ParseMessage(wire, context);   // the same value reads b
 The dictionary **adds to** the version's own pairs (sixteen in FIX 4.4): list only what the
 standard does not define. A pair's tags that nothing gives a type are read as a `FixField.Integer` and a
 `FixField.Data`. The same object goes to the message calls, which refuse a length not followed by
-its data. When reading a stream, the context's `MaxRetained` bounds one field, from its tag
+its data. When reading a stream, the context's `MaxFieldLength` bounds one field, from its tag
 through the separator that ends it: 16 Mi characters from a `TextReader` or bytes from a
 `Stream` by default. A field that needs more throws `IOException`, so give the context a larger
-`MaxRetained` for large binary data: `context with { MaxRetained = 64 << 20 }`. `BufferSize`
+`MaxFieldLength` for large binary data: `context with { MaxFieldLength = 64 << 20 }`. `InitialBufferSize`
 is the size of the buffer the input is read through.
 
 ## Dictionaries

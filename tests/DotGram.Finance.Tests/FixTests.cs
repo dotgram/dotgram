@@ -38,7 +38,7 @@ public sealed class FixTests
 		var payload = new string(Enumerable.Range(0, size).Select(i => "|=\0ÿ"[i % 4]).ToArray());
 		var input = "55=ABC|5000=" + size + "|5001=" + payload + "|55=END|";
 		using var stream = new ShortStream(Encoding.Latin1.GetBytes(input));
-		var fields = FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, BufferSize = 3 }).ToArray();
+		var fields = FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, InitialBufferSize = 3 }).ToArray();
 		Assert.Equal(new[] { 55, 5000, 5001, 55 }, fields.Select(field => field.Tag));
 		var binary = Assert.IsType<FixField.Data>(fields[2]);
 		Assert.Equal(Encoding.Latin1.GetBytes(payload), binary.Value.ToArray());
@@ -106,8 +106,8 @@ public sealed class FixTests
 		Assert.Equal(wire.IndexOf("a|b", StringComparison.Ordinal), binary.ValuePosition);
 		using var stream = new ShortStream(Encoding.Latin1.GetBytes(wire));
 		using var reader = new StringReader(wire);
-		Equal(expected, FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, BufferSize = 1 }));
-		Equal(expected, FixParser.ReadFields(reader, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, BufferSize = 1 }));
+		Equal(expected, FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, InitialBufferSize = 1 }));
+		Equal(expected, FixParser.ReadFields(reader, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, InitialBufferSize = 1 }));
 	}
 
 	sealed class ShortStream(byte[] input) : MemoryStream(input)

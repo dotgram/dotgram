@@ -1,1 +1,9 @@
 #nullable enable
+*REMOVED*DotGram.Finance.Fix.FixContext.BufferSize.get -> int
+*REMOVED*DotGram.Finance.Fix.FixContext.BufferSize.init -> void
+DotGram.Finance.Fix.FixContext.InitialBufferSize.get -> int
+DotGram.Finance.Fix.FixContext.InitialBufferSize.init -> void
+DotGram.Finance.Fix.FixContext.MaxFieldLength.get -> int
+DotGram.Finance.Fix.FixContext.MaxFieldLength.init -> void
+*REMOVED*DotGram.Finance.Fix.FixContext.MaxRetained.get -> int
+*REMOVED*DotGram.Finance.Fix.FixContext.MaxRetained.init -> void

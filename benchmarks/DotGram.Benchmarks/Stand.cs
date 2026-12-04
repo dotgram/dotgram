@@ -1752,7 +1752,7 @@ static partial class Stand
 			var call   = Fix.GetMethod(method, parameters)
 				?? (method == "Parse" ? Fix.GetMethod(reader ? "ReadFields" : "ParseFields", parameters) : null);
 
-			// Since 2026-09-23 a reader's buffer and its bound are the context's, BufferSize and MaxRetained,
+			// Since 2026-09-23 a reader's buffer and its bound are the context's, InitialBufferSize and MaxFieldLength,
 			// and ReadFields takes the reader and the context alone.
 			if (call is null && reader && parameters.Length == 4 && Fix.GetMethod(method == "Parse" ? "ReadFields" : method, [parameters[0], FixOptions]) is { } two)
 			{
@@ -1762,10 +1762,10 @@ static partial class Stand
 						? FixOptions.GetMethod("<Clone>$")!.Invoke(given, null)!
 						: Activator.CreateInstance(FixOptions)!;
 
-					FixOptions.GetProperty("BufferSize")!.SetValue(context, arguments[2]);
+					FixOptions.GetProperty("InitialBufferSize")!.SetValue(context, arguments[2]);
 
 					if (arguments[3] is int limit)
-						FixOptions.GetProperty("MaxRetained")!.SetValue(context, limit);
+						FixOptions.GetProperty("MaxFieldLength")!.SetValue(context, limit);
 
 					return two.Invoke(null, [arguments[0], context])!;
 				};

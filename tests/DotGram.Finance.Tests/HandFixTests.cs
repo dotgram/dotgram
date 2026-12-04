@@ -96,7 +96,7 @@ public sealed class HandFixTests
 		var fromBytes  = HandFixParser.Parse(bytes, Fix44Context.Log);
 		foreach (var bufferSize in new[] { 1, 3, 4095, 4096, 4097 })
 		{
-			var context = Fix44Context.Log with { BufferSize = bufferSize };
+			var context = Fix44Context.Log with { InitialBufferSize = bufferSize };
 			Equal(fields,    HandFixParser.Parse(new StringReader(input), context));
 			Equal(fields,    FixParser.ReadFields(new StringReader(input), context));
 			Equal(fromBytes, HandFixParser.Parse(new MemoryStream(bytes, false), context));
@@ -105,12 +105,12 @@ public sealed class HandFixTests
 
 		// A retention bound too small for the rejected element and the separator it resumes after
 		// is refused by both, and the smallest one that holds them is enough for both.
-		var tight = Fix44Context.Log with { BufferSize = 3, MaxRetained = input.Length - "55=END".Length };
+		var tight = Fix44Context.Log with { InitialBufferSize = 3, MaxFieldLength = input.Length - "55=END".Length };
 		Assert.Throws<IOException>(() => HandFixParser.Parse(new StringReader(input), tight).ToArray());
 		Assert.Throws<IOException>(() => FixParser.ReadFields(new StringReader(input), tight).ToArray());
 		Assert.Throws<IOException>(() => HandFixParser.Parse(new MemoryStream(bytes, false), tight).ToArray());
 		Assert.Throws<IOException>(() => FixParser.ReadFields(new MemoryStream(bytes, false), tight).ToArray());
-		var enough = tight with { MaxRetained = tight.MaxRetained + 1 };
+		var enough = tight with { MaxFieldLength = tight.MaxFieldLength + 1 };
 		Equal(fields,    HandFixParser.Parse(new StringReader(input), enough));
 		Equal(fields,    FixParser.ReadFields(new StringReader(input), enough));
 		Equal(fromBytes, HandFixParser.Parse(new MemoryStream(bytes, false), enough));
@@ -177,21 +177,21 @@ public sealed class HandFixTests
 		Equal(expected, HandFixParser.Parse(input, context));
 		Equal(expected, HandFixParser.Parse(input.AsSpan(), context));
 		using var reader = new StringReader(input);
-		Equal(expected, HandFixParser.Parse(reader, context with { BufferSize = 1 }));
+		Equal(expected, HandFixParser.Parse(reader, context with { InitialBufferSize = 1 }));
 		Assert.Equal(-1, reader.Peek());
 
 		var bytes = Encoding.Latin1.GetBytes(input);
 		var expectedBytes = FixParser.ParseFields(bytes, context);
 		Equal(expectedBytes, HandFixParser.Parse(bytes, context));
 		using var stream = new ShortStream(bytes);
-		Equal(expectedBytes, HandFixParser.Parse(stream, context with { BufferSize = 3 }));
+		Equal(expectedBytes, HandFixParser.Parse(stream, context with { InitialBufferSize = 3 }));
 		Assert.True(stream.CanRead);
 
 		// The buffered forms of the generated parser agree with its whole-input form.
 		using var generatedReader = new StringReader(input);
-		Equal(expected, FixParser.ReadFields(generatedReader, context with { BufferSize = 1 }));
+		Equal(expected, FixParser.ReadFields(generatedReader, context with { InitialBufferSize = 1 }));
 		using var generatedStream = new ShortStream(bytes);
-		Equal(expectedBytes, FixParser.ReadFields(generatedStream, context with { BufferSize = 3 }));
+		Equal(expectedBytes, FixParser.ReadFields(generatedStream, context with { InitialBufferSize = 3 }));
 	}
 
 	static void Equal(IEnumerable<FixField> expected, IEnumerable<FixField> actual)
