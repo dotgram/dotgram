@@ -213,6 +213,28 @@ public sealed class ReentryTailTests
 	}
 
 	/// <summary>
+	/// A counted rule over a reader and a stream refuses a run of a million characters none of which it can begin with, in
+	/// seconds and without a stack: the engine's entries are in its arena, and the buffer reads on for as many characters as
+	/// the depth needs.
+	/// </summary>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void A_counted_rule_refuses_a_long_buffered_run(bool direct)
+	{
+		var parser = Build("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", direct, unchecked_: false, buffered: true).Parser;
+		var input  = new string('b', 1_000_000);
+
+		foreach (var over in new[] { typeof(TextReader), typeof(Stream) })
+		{
+			var watch = Stopwatch.StartNew();
+
+			Assert.StartsWith("no@0 NoMatch", Answer(parser, input, over), StringComparison.Ordinal);
+			Assert.True(watch.Elapsed.TotalSeconds < 30, $"{over.Name}: {watch.Elapsed}");
+		}
+	}
+
+	/// <summary>
 	/// A cycle that may come back with nothing read after the call back, whose call back something besides the rest of
 	/// its alternative sees (here a repetition marked recover), or whose reading depends on a value it builds or on the
 	/// context, is generated as the parser without the check is, character for character, in every reading form: no

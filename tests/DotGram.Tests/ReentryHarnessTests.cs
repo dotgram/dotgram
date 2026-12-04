@@ -9,7 +9,9 @@ using System.Text;
 
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Binding;
 using DotGram.Grammar.Model;
+using DotGram.Grammar.Parsing;
 using DotGram.Language;
 
 using Microsoft.CodeAnalysis;
@@ -670,6 +672,176 @@ public sealed class ReentryHarnessTests
 					Agrees(From(oracle, input, at, length), From(checkedOne, input, at, length));
 			}
 		}
+	}
+
+	/// <summary>
+	/// The shapes held to the reference: a rule read as it is written (a guard on the way keeps it so), with a call back
+	/// that something reads after — once or in a way that may read nothing — or that a lookahead sees, a base that may
+	/// read nothing, a binding, the rule reached through another, and a top that calls it twice at one position.
+	/// </summary>
+	static readonly string[] Written =
+	[
+		"A = {B} | {R} & A & {S} & when @(true)",
+		"A = {R} & A & {S} & when @(true) | {B}",
+		"A = {B} | {R} & A & {S} & when @(true) | {R} & A & 'c'",
+		"A = {B} | {R} & C & when @(true)\nC = A & {S}",
+		"A = {B} | {R} & A & $q: ({S}) & when @(true)",
+		"A = {B} | ?=({R} & A) & 'b' & {S} & when @(true)",
+	];
+
+	/// <summary>The grammars of <see cref="Written"/>: a short grid on every run, the whole one where the harness is asked for.</summary>
+	static IEnumerable<string> WrittenGrammars(bool whole)
+	{
+		string[] recognizers = whole ? ["@Still", "@Half", "@OnB"] : ["@Still"];
+		string[] bases       = whole ? ["'a'", "'a'+", "'a'?"] : ["'a'"];
+		string[] segments    = whole ? ["'b'", "'b'?", "'b' & 'b'?", "('b')*"] : ["'b'", "'b'?"];
+		string[] tops        = whole ? ["T = A & 'c'", "T = A & 'b' & 'c' | A & 'c'", "T = A"] : ["T = A & 'c'", "T = A & 'b' & 'c' | A & 'c'"];
+
+		foreach (var shape in Written)
+			foreach (var recognizer in recognizers)
+				foreach (var basis in bases)
+					foreach (var segment in segments)
+						foreach (var top in tops)
+							yield return top + "\n" + shape.Replace("{R}", recognizer).Replace("{B}", basis).Replace("{S}", segment);
+	}
+
+	/// <summary>
+	/// Two layers, input by input up to four items over each grammar's alphabet, by methods and in the engine: the
+	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
+	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
+	/// what the reference without any check answers wherever the latter ends. Where the checked reference does not end
+	/// (a rule the count leaves as written), the generated parser is the one without the check, character for character.
+	/// </summary>
+	[Fact]
+	public void The_count_agrees_with_the_reference_with_it_and_without()
+	{
+		var (grammars, bounded, ended, rounds, failures) = (0, 0, 0, 0, new ConcurrentQueue<string>());
+		var pending = new ConcurrentQueue<string>(WrittenGrammars(Requested));
+
+		// Threads of their own, with stacks deep enough for the reference's search, a few at a time.
+		var workers = Enumerable.Range(0, Math.Max(1, Environment.ProcessorCount / 3)).Select(_ => new System.Threading.Thread(() =>
+		{
+			while (pending.TryDequeue(out var grammar))
+			{
+				try
+				{
+					var (one, ends, round) = Referenced(grammar, failures);
+
+					System.Threading.Interlocked.Increment(ref grammars);
+					System.Threading.Interlocked.Add(ref bounded, one ? 1 : 0);
+					System.Threading.Interlocked.Add(ref ended, ends);
+					System.Threading.Interlocked.Add(ref rounds, round);
+				}
+				catch (Exception thrown)
+				{
+					failures.Enqueue($"threw {thrown.GetType().Name}: {thrown.Message}\n{grammar}");
+				}
+			}
+		}, 256 << 20)).ToList();
+
+		foreach (var worker in workers)
+			worker.Start();
+
+		foreach (var worker in workers)
+			worker.Join();
+
+		Assert.True(failures.IsEmpty, string.Join("\n\n", failures.Take(10)));
+		Assert.True(bounded > 0 && ended > 0, $"{grammars} grammars, {bounded} with a bounded rule, {ended} inputs the count ends");
+
+		TestContext.Current.SendDiagnosticMessage($"{grammars} grammars, {bounded} with a bounded rule; {ended} inputs the reference without the check goes round on and the count ends; {rounds} that go round either way");
+	}
+
+	/// <summary>
+	/// One grammar of <see cref="The_count_agrees_with_the_reference_with_it_and_without"/>: whether it has a bounded
+	/// rule, on how many inputs the count ends what goes round without it, and on how many both go round.
+	/// </summary>
+	static (bool Bounded, int Ended, int Rounds) Referenced(string grammar, ConcurrentQueue<string> failures)
+	{
+		var graph = GrammarNormalizer.Normalize(GrammarBinder.Bind(GramParser.Parse(GramLexer.Tokenize(grammar + "\nparse T", RoslynCSharpScanner.Instance)).File));
+		var start = graph.Rules.First(static rule => rule.Name == "T");
+		var (ended, rounds) = (0, 0);
+
+		// The reference answers once an input, with the check and without; each parser is held to both.
+		var inputs     = Inputs(Alphabet(grammar), 4).ToArray();
+		var references = inputs.Select(input => (Checks: Reference(graph, start, input, checks: true), Without: Reference(graph, start, input, checks: false))).ToArray();
+
+		for (var at = 0; at < inputs.Length; at++)
+		{
+			var (checks, without) = references[at];
+
+			if (without == "LOOP")
+			{
+				if (checks != "LOOP")
+					ended++;
+				else
+					rounds++;
+			}
+			else if (checks != without)
+				failures.Enqueue($"\"{inputs[at]}\": reference with the check {checks} | without {without}\n{grammar}");
+		}
+
+		foreach (var direct in new[] { true, false })
+		{
+			var built = Build(grammar, direct, tape: false, buffered: false, unchecked_: false);
+
+			if (built is null)
+			{
+				failures.Enqueue($"not compiled: {_refusal}\n{grammar}");
+
+				break;
+			}
+
+			// Where the reference with the check goes round, the rule is one the count leaves as it was: the parser is the
+			// one without the check, character for character, whatever it answers there.
+			if (references.Any(static one => one.Checks == "LOOP") && Build(grammar, direct, tape: false, buffered: false, unchecked_: true) is { } without && without.Source != built.Source)
+				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser is not the one without the check\n{grammar}");
+
+			for (var at = 0; at < inputs.Length; at++)
+			{
+				var checks = references[at].Checks;
+
+				if (checks == "LOOP")
+					continue;
+
+				var got       = Answer(built.Assembly, inputs[at], typeof(string));
+				var generated = got.StartsWith("ok@", StringComparison.Ordinal) ? "ok" : got.StartsWith("no@", StringComparison.Ordinal) ? "no" : got;
+
+				if (generated != checks)
+					failures.Enqueue($"{(direct ? "direct" : "engine")} \"{inputs[at]}\": generated {got} | reference with the check {checks}\n{grammar}");
+			}
+		}
+
+		return (graph.Rules.Any(rule => Reentry.Bounded(graph, rule)), ended, rounds);
+	}
+
+	/// <summary>What the reference answers, <c>LOOP</c> where it read past its budget of steps.</summary>
+	static string Reference(RecognitionGraph graph, RuleSymbol start, string input, bool checks)
+	{
+		var setting = new ReferenceInterpreter.Setting(Host, checks, 3000);
+
+		try
+		{
+			return ReferenceInterpreter.Parses(graph, start, input, setting) ? "ok" : "no";
+		}
+		catch (ReferenceInterpreter.WentRound)
+		{
+			return "LOOP";
+		}
+	}
+
+	/// <summary>The recognizers of <see cref="SpanHost"/>, for the reference: where each ends, or -1 where it refuses.</summary>
+	static int Host(string name, string text, int at)
+	{
+		var dot = at < text.Length && text[at] == '.';
+
+		return name switch
+		{
+			"Still" => at,
+			"Half"  => dot ? at + 1 : at,
+			"Dot"   => dot ? at + 1 : -1,
+			"OnB"   => at < text.Length && text[at] == 'b' ? at : -1,
+			_       => throw new ArgumentException(name, nameof(name)),
+		};
 	}
 
 	/// <summary>
