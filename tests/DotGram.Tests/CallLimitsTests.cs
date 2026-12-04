@@ -87,6 +87,34 @@ public sealed class CallLimitsTests
 		Assert.Contains("more than 3 retained", Assert.IsType<IOException>(Thrown(() => Call(host, "Found", 3))).Message, StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// A reading that shares the host's limits takes the host's for a call too: one value bounds a call of any reading
+	/// of the class, and the setting of the class stays as it was.
+	/// </summary>
+	[Fact]
+	public void A_reading_sharing_the_host_s_limits_takes_the_host_s_for_a_call()
+	{
+		const string Grammar = "Row : @int = t: ['a'..'z']+ & ';' => @(t.Length)\\nRows : @int[] = Row*\\nparse Rows as All stream";
+
+		var assembly = GeneratorDriverTests.Build(
+			$"[DotGram.Gram(\"{Grammar}\", MaxBufferedInputLength = 4)]\n" +
+			"[DotGram.GramParserVariant(\"Deferred\", Carrier = DotGram.GramCarrier.Deferred)]\n" +
+			"public static partial class Host\n" +
+			"{\n" +
+			"\tpublic static int Rows(int retained)\n" +
+			"\t{\n" +
+			"\t\tvar limits = ParserLimits.Default.WithMaxBufferedInputLength(retained);\n" +
+			"\n" +
+			"\t\treturn Deferred.LimitedTry_DotGram_All(limits, new System.IO.StringReader(\"abcdefghij;\"), null, null).Value[0];\n" +
+			"\t}\n" +
+			"}\n");
+		var host = assembly.GetType("Host")!;
+
+		Assert.Null(host.GetNestedType("Deferred")!.GetNestedType("ParserLimits"));
+		Assert.Equal(10, Call(host, "Rows", 64));
+		Assert.Contains("more than 3 retained", Assert.IsType<IOException>(Thrown(() => Call(host, "Rows", 3))).Message, StringComparison.Ordinal);
+	}
+
 	/// <summary>How deep the nest is: deeper than one extra stack holds.</summary>
 	const int Depth = 400_000;
 

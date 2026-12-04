@@ -2318,16 +2318,35 @@ static partial class CSharpEmitter
 	}
 
 	/// <summary>The parameters of a declaration as a call hands them on: each one's name, <c>ref</c> and <c>out</c> kept.</summary>
+	/// <remarks>
+	/// Split at the commas between parameters and not at those inside a type: a rule's value may be
+	/// <c>KeyValuePair&lt;string, int&gt;</c> or a tuple, and its <c>out</c> parameter is written with it.
+	/// </remarks>
 	static string Arguments(string parameters)
 	{
 		var arguments = new List<string>();
+		var text      = WithoutDefaults(parameters);
+		var depth     = 0;
+		var start     = 0;
 
-		foreach (var parameter in WithoutDefaults(parameters).Split(','))
+		for (var at = 0; at <= text.Length; at++)
 		{
-			var words = parameter.Trim().Split(' ');
+			if (at < text.Length)
+			{
+				if (text[at] is '<' or '(' or '[')
+					depth++;
+				else if (text[at] is '>' or ')' or ']')
+					depth--;
+
+				if (text[at] != ',' || depth > 0)
+					continue;
+			}
+
+			var words = text.Substring(start, at - start).Trim().Split(' ');
 			var name  = words[words.Length - 1];
 
 			arguments.Add(words[0] is "ref" or "out" ? words[0] + " " + name : name);
+			start = at + 1;
 		}
 
 		return string.Join(", ", arguments);
