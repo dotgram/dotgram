@@ -134,6 +134,21 @@ static class Diagnostics
 		description:        "The attributes' options were renamed in 0.3.0, with no aliases kept: IncludedAs is DefaultAlias, Suffix is Name, [GramOptions(Suffix = \"X\")] is [GramParserVariant(\"X\")], GramCarrier.Tape is GramCarrier.Deferred, and the rest as the release notes list them. Where an old name dropped an alias, the names it reached are not also reported as missing (GRAM3002, GRAM3003).");
 
 	/// <summary>
+	/// A value of <c>DotGramReportGeneration</c> the property does not take: said rather than read as
+	/// <c>none</c> in silence, so that a misspelt level, or the <c>true</c> and <c>false</c> it once
+	/// took, does not leave a build without the report it asked for and no word why.
+	/// </summary>
+	public static readonly DiagnosticDescriptor ReportLevelUnknown = new(
+		id:                 "GRAM0013",
+		title:              "DotGramReportGeneration has a value it does not take",
+		messageFormat:      "DotGramReportGeneration is '{0}', which is not none, summary or full; no generation report is written",
+		category:           Category,
+		defaultSeverity:    DiagnosticSeverity.Warning,
+		isEnabledByDefault: true,
+		helpLinkUri:        HelpLink("GRAM0013"),
+		description:        "The property takes none (the default), summary or full, in any case. Any other value is read as none. true and false, which 0.3 took for full and none, are among the values it no longer takes.");
+
+	/// <summary>
 	/// A grammar a referenced assembly carries is the grammar it was compiled from; a local file of
 	/// the same name is not read in its place, and is told of where it says something else.
 	/// </summary>

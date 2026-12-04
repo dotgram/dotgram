@@ -135,11 +135,18 @@ static class Generator
 
 		var gram = new GramGenerator().AsSourceGenerator();
 
+		// A value the property does not take is handed on as the project set it, so that the generator
+		// says so as it does in the build (GRAM0013); the tool then has no summary to show.
+		var options = inputs.Options.GlobalOptions.TryGetValue("build_property." + ReportProperty, out var asked) &&
+			!GramGenerator.IsReportLevel(asked)
+				? inputs.Options
+				: inputs.Options.WithGlobal("build_property." + ReportProperty, "summary");
+
 		GeneratorDriver driver = CSharpGeneratorDriver.Create(
 			[gram, .. others],
 			inputs.AdditionalFiles,
 			inputs.ParseOptions,
-			inputs.Options.WithGlobal("build_property." + ReportProperty, "summary"),
+			options,
 			new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None));
 
 		driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out _);

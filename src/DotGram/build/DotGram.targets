@@ -1,15 +1,14 @@
 ﻿<Project>
-	<!-- What the generator says about itself: `none`, `summary` or `full`. `true` is the older
-	     spelling of `full` and `false` of `none`, so a script that set either keeps working.
-	     Nothing is said unless asked: a consumer who sets nothing gets a silent build.
+	<!-- What the generator says about itself: `none`, `summary` or `full`. Nothing is said unless
+	     asked: a consumer who sets nothing gets a silent build.
 
-	     MSBuild compares strings without regard to case, so these three conditions accept
-	     `Full` and `FULL` as well. Anything else is `none` — a build property is not the place
-	     to report a typo, and a silent generator is what the unset property already means. -->
+	     MSBuild compares strings without regard to case, so these conditions accept `Full` and
+	     `FULL` as well. Anything else is `none` here, and the generator, which is handed the
+	     property as it was set, says so once (GRAM0013). -->
 	<PropertyGroup>
 		<_DotGramReport>none</_DotGramReport>
 		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'summary'">summary</_DotGramReport>
-		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'full' or '$(DotGramReportGeneration)' == 'true'">full</_DotGramReport>
+		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'full'">full</_DotGramReport>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(_DotGramReport)' != 'none'">

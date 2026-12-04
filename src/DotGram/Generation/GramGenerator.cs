@@ -212,11 +212,20 @@ sealed class GramGenerator : IIncrementalGenerator
 			.Select(static (input, _) => AnswerSafely(input.Left, input.Right))
 			.WithTrackingName(AnsweredStage);
 
+		var reportingAsked = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
+			options.GlobalOptions.TryGetValue(ReportProperty, out var asked) ? asked : "");
+
+		// A value the property does not take is said once for the compilation, and read as `none`.
+		context.RegisterSourceOutput(reportingAsked, static (production, asked) =>
+		{
+			if (!IsReportLevel(asked))
+				production.ReportDiagnostic(Diagnostic.Create(Diagnostics.ReportLevelUnknown, Location.None, asked.Trim()));
+		});
+
 		var reporting = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-			options.GlobalOptions.TryGetValue("build_property.DesignTimeBuild", out var designTime) &&
-			string.Equals(designTime, "true", StringComparison.OrdinalIgnoreCase)
+			IsTrue(options, "build_property.DesignTimeBuild")
 				? Reporting.None
-				: options.GlobalOptions.TryGetValue("build_property.DotGramReportGeneration", out var asked)
+				: options.GlobalOptions.TryGetValue(ReportProperty, out var asked)
 					? Asked(asked)
 					: Reporting.None);
 
@@ -546,23 +555,33 @@ sealed class GramGenerator : IIncrementalGenerator
 		}
 	}
 
+	/// <summary>The build property that asks for the generation report, as the generator is handed it.</summary>
+	const string ReportProperty = "build_property.DotGramReportGeneration";
+
 	/// <summary>
-	/// What `DotGramReportGeneration` asked for, with the two older spellings it had.
+	/// What `DotGramReportGeneration` asked for: <c>none</c>, <c>summary</c> or <c>full</c>, in any case.
 	/// </summary>
 	/// <remarks>
-	/// Anything else is <see cref="Reporting.None"/>, which is also what an unset property means.
-	/// A generator has no good way to complain about a build property — it would have to raise a
-	/// diagnostic in every compilation that set it, which is the noise this level exists to
-	/// remove — so an unrecognized word is silence rather than a message.
+	/// Anything else is <see cref="Reporting.None"/>, which is also what an unset property means, and is
+	/// told once for the compilation (<see cref="IsReportLevel"/>).
 	/// </remarks>
 	static Reporting Asked(string asked)
 	{
 		return asked.Trim().ToLowerInvariant() switch
 		{
-			"full" or "true" => Reporting.Full,
+			"full"    => Reporting.Full,
 			"summary" => Reporting.Summary,
-			_ => Reporting.None,
+			_         => Reporting.None,
 		};
+	}
+
+	/// <summary>
+	/// Whether the property's value is one it takes: <c>none</c>, <c>summary</c> or <c>full</c> in any case,
+	/// or nothing, which is what a project that does not set it hands on.
+	/// </summary>
+	internal static bool IsReportLevel(string asked)
+	{
+		return asked.Trim().ToLowerInvariant() is "" or "none" or "summary" or "full";
 	}
 
 	/// <summary>The symbol under which emitted code carries the counters of the repository's tests.</summary>

@@ -3555,7 +3555,8 @@ thousand rules. A parser is found by everything its compile reads, so an edit th
 it compiles afresh. What is kept is bounded — up to about 80 MB for each version of the generator
 the server has loaded, and at most 64 parsers — and a parser the compile failed inside of
 (`GRAM0001`) is not kept. Builds inside an editor keep nothing. A generation report says `cached` where its time would
-be.
+be. That report is asked for with the property `DotGramReportGeneration`, which takes `none` (the default), `summary`
+or `full`; any other value is read as `none` and said once (`GRAM0013`).
 
 ```xml
 <PropertyGroup>
