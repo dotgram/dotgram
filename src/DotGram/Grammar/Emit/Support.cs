@@ -942,56 +942,6 @@ static partial class CSharpEmitter
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
 			}
 
-			/// <summary>
-			/// This refusal as an object of its own, or null where the match succeeded: what code
-			/// beside the grammar keeps where it cannot keep the match — a match of another reading's
-			/// type, or of no one type at all — and forwards without saying anything yet. What it says
-			/// is built where it is asked for, as <c>Error</c> is (<c>Refusal_DotGram</c>).
-			/// </summary>
-			internal Refusal_DotGram? Held_DotGram()
-			{
-				if (IsSuccess)
-					return null;
-
-				return new Refusal_DotGram(_otherwise!, _expected, _tied);
-			}
-		}
-
-		/// <summary>
-		/// A refusal held apart from the match that answered it (<c>Match&lt;T&gt;.Held_DotGram</c>): what
-		/// was recorded where the match failed, and nothing built from it. <c>Error</c> and
-		/// <c>ToString</c> say what the match's <c>Error</c> says, built on each ask, so that code
-		/// holding refusals of several grammars may ask any of them alike.
-		/// </summary>
-		internal sealed class Refusal_DotGram
-		{
-			private readonly string _otherwise;
-
-			private readonly string[]? _expected;
-
-			private readonly string[][]? _tied;
-
-			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
-			{
-				_otherwise = said;
-				_expected  = expected;
-				_tied      = tied;
-			}
-
-			/// <summary>Why nothing was recognized: the match's <c>Error</c>, built here and again on each ask.</summary>
-			public string Error
-			{
-				get
-				{
-					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
-				}
-			}
-
-			/// <summary>The same as <c>Error</c>.</summary>
-			public override string ToString()
-			{
-				return Error;
-			}
 		}
 
 		/// <summary>
