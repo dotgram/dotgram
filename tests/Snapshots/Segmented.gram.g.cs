@@ -65,7 +65,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Args</c> recognized.</summary>
-		public sealed class Args
+		public sealed partial class Args
 		{
 			internal Args(global::DotGram.Snapshots.Segmented.Arg[] items)
 			{
@@ -77,7 +77,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Arg</c> recognized.</summary>
-		public sealed class Arg
+		public sealed partial class Arg
 		{
 			internal Arg(string? output, string? comment, string? quoted, string? plain)
 			{

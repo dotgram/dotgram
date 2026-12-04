@@ -146,6 +146,7 @@ reference, and a test fails where the two differ.
 | [`GRAM0010`](../../diagnostics.md#gram0010) | Error | The generated parser needs C# 8 or later. |
 | [`GRAM0011`](../../diagnostics.md#gram0011) | Error | The location type declares no `Locate`. |
 | [`GRAM0012`](../../diagnostics.md#gram0012) | Error | A name was renamed in 0.3.0. |
+| [`GRAM0013`](../../diagnostics.md#gram0013) | Warning | `DotGramReportGeneration` has a value it does not take. |
 | [`GRAM0017`](../../diagnostics.md#gram0017) | Info | A local grammar file is not the grammar a referenced assembly carries. |
 | [`GRAM1001`](../../diagnostics.md#gram1001) | Error | Unterminated character literal. |
 | [`GRAM1002`](../../diagnostics.md#gram1002) | Error | Unterminated string literal. |
