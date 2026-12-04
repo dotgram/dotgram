@@ -20,9 +20,10 @@ namespace DotGram.Tests;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <b>These record where the generated code stands, not where it should.</b> Each ladder holds the growth measured
-/// today as its bound, so that nothing gets worse unnoticed, and names the bound a linear build would meet. When
-/// the build is made linear the known growth drops to it and the ladder holds that instead.
+/// Each ladder holds the growth a linear build meets, and the strings it builds are the ones they always were. A
+/// string read as a part of another is held as it stands and written once, where it leaves the joins; a rule that
+/// hands back the text it captured is held as the text its call stood on and cut where it is read. Where a ladder is
+/// linear and was before, it holds the bytes an item it allocates, so that they do not grow unnoticed.
 /// </para>
 /// <para>
 /// What is counted is the bytes a parse allocates, read off the thread's allocation counter, and not a time: the
@@ -31,10 +32,12 @@ namespace DotGram.Tests;
 /// grown to what the whole ladder needs, and the least of a few parses of a size is kept.
 /// </para>
 /// <para>
-/// Measured on a 5950X, release build, when these were written: a string nested in itself allocates 7,344 bytes a
-/// level at 1,024 levels and 28,848 at 4,096, every level copying every level inside it; a list of 65,536 joined
-/// items 190 bytes an item, of which the string it builds holds 14; XML's element name of 64,000 characters
-/// 128,056 bytes a character refused and 64,028 accepted, the name built again at every length it gives back to.
+/// Measured on a 5950X, release build. Before the strings were held as they stand, a string nested in itself
+/// allocated 7,344 bytes a level at 1,024 levels and 28,848 at 4,096, every level copying every level inside it, and
+/// XML's element name of 64,000 characters 128,056 bytes a character refused and 64,028 accepted, the name built again
+/// at every length it gave back to. Now the nested string allocates 366 bytes a level at any depth, and the name
+/// nothing refused and itself once accepted. A list of 65,536 joined items allocates 190 bytes an item, of which the
+/// string it builds holds 14, as it did.
 /// The grammar's own <c>A = aaa… !</c> allocates 36 bytes a character, linear, and takes about the square of its
 /// length to refuse (125 ms at 1,000 characters, 2.6 s at 4,000): that is the reading, not a string, and is held
 /// here only so that it is seen.
@@ -75,16 +78,54 @@ public sealed class JoinedStringGrowthTests
 	static readonly Lazy<Type> Parser = new(Compiled);
 
 	/// <summary>
-	/// A string whose rule calls itself is the inner string joined with the level's own pieces. Today every level
-	/// builds its string and the level around it copies it into its own, so the bytes are the square of the depth;
-	/// a join that wrote every piece once would allocate the depth.
+	/// A string whose rule calls itself is the inner string joined with the level's own pieces. Each level holds the
+	/// one inside it as it stands, and the text is written once, where the rule hands it out: the depth in bytes and
+	/// in time, where every level copying every level inside it was the square of the depth.
 	/// </summary>
 	[Fact]
-	public void A_string_nested_in_its_own_rule_allocates_no_more_than_the_known_growth()
+	public void A_string_nested_in_its_own_rule_costs_what_its_depth_does()
 	{
-		const double known = 2;
+		const double known = 1;
+		const double today = 366;
+		const int    large = 2048;
 
-		Holds("nested string", [256, 512, 1024, 2048], Nested, Reader("TryParseNest"), known);
+		var bytes = Holds("nested string", [256, 512, 1024, large], Nested, Reader("TryParseNest"), known);
+
+		Assert.True(bytes <= today * Slack, $"nested string: {bytes:F1} bytes a level against {today} known.");
+
+		var small   = Nested(large / 4);
+		var deep    = Nested(large);
+		var read    = Reader("TryParseNest");
+		var bound   = Math.Pow(4, Exponent);
+		var reading = ScalingClock.Settle(() => read(small), () => read(deep), bound);
+
+		TestContext.Current.TestOutputHelper?.WriteLine($"nested string: {large / 4} -> {large} levels, time x{reading.Ratio:F2} ({reading.Readings})");
+
+		Assert.True(reading.Within, $"nested string: four times the depth took {reading.Ratio:F2} times as long ({reading.Readings}) against {bound:F2}.");
+	}
+
+	/// <summary>
+	/// The string a nest builds is every level's word, the space after it and the bracket, the innermost word, and the
+	/// brackets closing: the text written once is the text the levels hold.
+	/// </summary>
+	[Theory]
+	[InlineData(0)]
+	[InlineData(1)]
+	[InlineData(3)]
+	[InlineData(300)]
+	public void A_string_nested_in_its_own_rule_is_its_pieces_joined(int depth)
+	{
+		var expected = new StringBuilder();
+
+		for (var level = 0; level < depth; level++)
+			expected.Append("W:ab <");
+
+		expected.Append("W:ab");
+		expected.Append('>', depth);
+
+		Assert.Equal(expected.ToString(), Value("TryParseNest")(Nested(depth)));
+		Assert.Equal("W:ab , W:ab , W:ab", Value("TryParseSeams")(Seamed(3)));
+		Assert.Equal("W:ab; W:ab W:ab; W:ab", Value("TryParseMarked")(Marked(4)));
 	}
 
 	/// <summary>
@@ -240,6 +281,20 @@ public sealed class JoinedStringGrowthTests
 			args[1] = null;
 
 			return (bool)read.Invoke(null, args)!;
+		};
+	}
+
+	static Func<string, string?> Value(string method)
+	{
+		var read = Parser.Value.GetMethod(method, [typeof(string), typeof(string).MakeByRefType()])!;
+
+		return text =>
+		{
+			var args = new object?[] { text, null };
+
+			Assert.True((bool)read.Invoke(null, args)!, $"{method} refused \"{text}\".");
+
+			return (string?)args[1];
 		};
 	}
 

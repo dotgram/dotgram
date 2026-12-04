@@ -936,6 +936,13 @@ static partial class CSharpEmitter
 			}
 		}
 
+		// What a joined string read as a part of another is carried as, where one is.
+		if (graph.Types.Values.Contains(JoinedPairType))
+		{
+			file.Write(JoinedPairSupport);
+			file.Line();
+		}
+
 		// And the ones the second read calls. A terminal that builds keeps its `=>` where the
 		// captures it names still exist, which is over characters — the syntactic graph holds
 		// that rule with no members at all, so nothing above would write these.
@@ -5171,10 +5178,27 @@ file.Line("return spare;");
 						var index   = Unreserved("turn", taken);
 						var piece   = Unreserved("Piece", taken);
 						var between = Unreserved("Between", taken);
+						var whole   = Unreserved("Part", taken);
+						var held    = Unreserved("pieces", taken);
 
-						// Copied into a buffer borrowed from the pool, as the join of pieces alone is, and made one string.
-						file.Line($"var {buffer} = global::System.Buffers.ArrayPool<char>.Shared.Rent(64);");
-						file.Line($"var {at} = 0;");
+						// A joined string read as a part is handed in as it stands. Where this one is a part too, it holds the parts
+						// it read as they are and its own pieces beside them, and its text is written where it is read: a string
+						// nested in its own rule then copies its text once, not once a level (JoinedPairSupport). Anything else is
+						// copied into a buffer borrowed from the pool, as the join of pieces alone is, and made one string.
+						var parts = joinedParts.Any(one => one.Capture is { } named && PairedMember(Member(named)) ||
+							one.Turn is { } turn && turn.Any(each => each.Capture is { } inTurn && PairedMember(Member(inTurn))));
+						var rope  = paired && parts;
+
+						if (rope)
+						{
+							file.Line($"var {held} = new JoinedPieces_DotGram();");
+						}
+						else
+						{
+							file.Line($"var {buffer} = global::System.Buffers.ArrayPool<char>.Shared.Rent(64);");
+							file.Line($"var {at} = 0;");
+						}
+
 						file.Line($"var {gap} = (string?)null;");
 						file.Line($"var {any} = false;");
 						file.Line();
@@ -5204,12 +5228,12 @@ file.Line("return spare;");
 											continue;
 										}
 
-										var held    = Member(each.Capture!);
-										var element = $"{ResultTypes.ParameterOf(held)}[{index}]";
+										var captured = Member(each.Capture!);
+										var element  = $"{ResultTypes.ParameterOf(captured)}[{index}]";
 
 										file.Line(each.Seam ? $"{between}({element});"
-											: PairedMember(held) ? $"{piece}({element}.Item1, {element}.Item2);"
-											: Character(held) ? $"{piece}({element}.ToString());"
+											: PairedMember(captured) ? $"{whole}({element});"
+											: Character(captured) ? $"{piece}({element}.ToString());"
 											: $"{piece}({element});");
 									}
 
@@ -5228,13 +5252,13 @@ file.Line("return spare;");
 							if (member.IsSequence && Character(member))
 								file.Line($"if ({value} != null) {call}(new string({value}));");
 							else if (member.IsSequence && PairedMember(member))
-								file.Line($"if ({value} != null) foreach (var {one} in {value}) {piece}({one}.Item1, {one}.Item2);");
+								file.Line($"if ({value} != null) foreach (var {one} in {value}) {whole}({one});");
 							else if (member.IsSequence && part.Leads)
 								file.Line($"if ({value} != null) for (var {index} = 0; {index} < {value}.Length; {index}++) if ({index} == 0) {between}({value}[{index}]); else {call}({value}[{index}]);");
 							else if (member.IsSequence)
 								file.Line($"if ({value} != null) foreach (var {one} in {value}) {call}({one});");
 							else if (PairedMember(member))
-								file.Line(member.IsOptional ? $"if ({value} != null) {piece}({value}.Value.Item1, {value}.Value.Item2);" : $"{piece}({value}.Item1, {value}.Item2);");
+								file.Line(member.IsOptional ? $"if ({value} != null) {whole}({value}.Value);" : $"{whole}({value});");
 							else if (Character(member))
 								file.Line(member.IsOptional ? $"if ({value} != null) {call}({value}.Value.ToString());" : $"{call}({value}.ToString());");
 							else
@@ -5242,11 +5266,20 @@ file.Line("return spare;");
 						}
 
 						file.Line();
-						file.Line($"var {made} = new string({buffer}, 0, {at});");
-						file.Line();
-						file.Line($"global::System.Buffers.ArrayPool<char>.Shared.Return({buffer});");
-						file.Line();
-						file.Line(paired ? $"return ({made}, {gap} ?? \"\");" : $"return {made};");
+
+						if (rope)
+						{
+							file.Line($"return new {JoinedPairType}({held}.Closed(), {gap} ?? \"\");");
+						}
+						else
+						{
+							file.Line($"var {made} = new string({buffer}, 0, {at});");
+							file.Line();
+							file.Line($"global::System.Buffers.ArrayPool<char>.Shared.Return({buffer});");
+							file.Line();
+							file.Line(paired ? $"return ({made}, {gap} ?? \"\");" : $"return {made};");
+						}
+
 						file.Line();
 
 						// A piece with no text gives nothing, and what it read after its last piece is trivia all the same.
@@ -5269,6 +5302,36 @@ file.Line("return spare;");
 
 						file.Line();
 
+						// A part with no text gives nothing either, and is held as it stands where this string is a part too.
+						if (parts)
+						{
+							using (file.Block($"void {whole}({JoinedPairType} {one})"))
+							{
+								if (!rope)
+								{
+									file.Line($"{piece}({one}.Item1, {one}.Item2);");
+								}
+								else
+								{
+									using (file.Block($"if ({one}.Length == 0)"))
+									{
+										file.Line($"{between}({one}.Item2);");
+										file.Line("return;");
+									}
+
+									file.Line();
+									file.Line($"if ({any})");
+									file.Then($"{append}({gap});");
+									file.Line();
+									file.Line($"{held}.Add({one}.Held);");
+									file.Line($"{gap} = {one}.Item2;");
+									file.Line($"{any} = true;");
+								}
+							}
+
+							file.Line();
+						}
+
 						// Over kinds every seam between two pieces stands where the next token begins and is the whole of the input
 						// the lexer skipped there: one of them is the text between the pieces.
 						using (file.Block($"void {between}(string? {one})"))
@@ -5278,6 +5341,14 @@ file.Line("return spare;");
 						}
 
 						file.Line();
+
+						if (rope)
+						{
+							using (file.Block($"void {append}(string? {one})"))
+								file.Line($"{held}.Add({one});");
+
+							break;
+						}
 
 						using (file.Block($"void {append}(string? {one})"))
 						{
