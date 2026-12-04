@@ -2314,7 +2314,25 @@ static partial class CSharpEmitter
 		file.Line();
 		file.Line($"/// <summary><c>{name}</c> held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
 
-		return file.Block($"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
+		var block = file.Block($"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
+
+		return new Limiting(file, file.Length, block);
+	}
+
+	/// <summary>
+	/// The body of a limited form, closed: where nothing in it reads the limits — a reading whose reader does not
+	/// probe the stack, over input it does not buffer — it says so where it begins (<c>_ = limits;</c>), since the
+	/// parameter is there for the signature, which is one for every grammar whatever its readers read.
+	/// </summary>
+	sealed class Limiting(Writer file, int start, IDisposable block) : IDisposable
+	{
+		public void Dispose()
+		{
+			if (!file.Contains("limits", start))
+				file.InsertLine(file.InsertLine(start, "_ = limits;"), "");
+
+			block.Dispose();
+		}
 	}
 
 	/// <summary>The parameters of a declaration as a call hands them on: each one's name, <c>ref</c> and <c>out</c> kept.</summary>

@@ -35,13 +35,14 @@ public sealed class CallLimitsTests
 
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 
-		// The class allows any number; the call too few.
+		// The class allows any number; the call too few: half of what the nest takes, so that a frame a little smaller
+		// than the one counted does not let it through.
 		Call(host, "SetStacks", 0);
-		Assert.Equal("deep", Run(host, form, taken - 1));
+		Assert.Equal("deep", Run(host, form, taken / 2));
 		Assert.Equal(Depth, Run(host, form, null));
 
 		// The class too few; the call any number, and then as many as it takes.
-		Call(host, "SetStacks", taken - 1);
+		Call(host, "SetStacks", taken / 2);
 		Assert.Equal(Depth, Run(host, form, 0));
 		Assert.Equal(Depth, Run(host, form, taken));
 		Assert.Equal("deep", Run(host, form, null));
@@ -230,6 +231,37 @@ public sealed class CallLimitsTests
 		Assert.Null(thrown);
 
 		return answer;
+	}
+
+	/// <summary>
+	/// No lazy form reads a recursion by methods, so none takes another stack and a stack limit has nothing to bound
+	/// there: a find, and a yield over a string, are read by the engine whatever their rules, and a recursion read
+	/// through a buffer or a window is read by the engine too, which a reading that deep cannot leave. Their limited
+	/// forms take the limits for one signature with the other forms, and read of them only what bounds a buffer.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void No_lazy_form_reads_a_recursion_by_methods(bool buffered)
+	{
+		var bytes  = buffered ? " stream bytes" : "";
+		var result = GramCompiler.Compile(
+			"Value : @int = '(' & v: Value & ')' => @(v + 1) | 'a' => @(0)\n" +
+			"Values : @int[] = Value+\n" +
+			$"find Value as Each{bytes}\n" +
+			$"parse Values as All{bytes} yield",
+			new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, BufferedInput = buffered });
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var source = Assert.Single(result.Sources).Text;
+
+		Assert.DoesNotContain("stacksLeft", source, StringComparison.Ordinal);
+		Assert.Contains("Limited_DotGram_Each(ParserLimits? limits, ", source, StringComparison.Ordinal);
+		Assert.Contains("Limited_DotGram_All(ParserLimits? limits, ", source, StringComparison.Ordinal);
+
+		// And the forms compile, the limits they do not read said to be unread.
+		EmittedCode.Compile(source);
 	}
 
 	const string BufferedMembers = """
