@@ -172,6 +172,20 @@ public sealed class ReentryHarnessTests
 		"T = S & 'c'\nS = @Still & S | 'a' | 'a' & 'b'",
 		"T = ?!'b' & @Still & T | 'a' & T | 'b'",
 		"T = S & eof\nS = @Still & S | 'a' & ('+' & S)?",
+
+		// Something read after the call back on every way round, the rule read as it is written: its entries at one
+		// position counted, one deeper than the input left plus one failed. Either order, a value the cycle builds read by
+		// a guard, parameters, a context, a binding and a count, a recognizer that stands at some positions only, the rule
+		// called twice at one position, and through another rule.
+		"T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)",
+		"T = A & 'c'\nA = @Still & A & 'b' & when @(true) | 'a'",
+		"T = d: A & when @(d >= 2) & 'c'\nA : @int = 'a' => @(1) | @Still & i: A & 'b' => @(i + 1)",
+		"T = P('a', 'b') & 'c'\nP(x, y) = @Still & P(y, x) & x | y",
+		"context : @Ctx\nT = A & 'c'\nA = 'a' | @Still & A & 'b'",
+		"T = A & 'c'\nA = 'a' | @Still & A & $q: 'b' & ('.'){#q}",
+		"T = A & 'c'\nA = 'a' | @Half & A & 'b' & when @(true)",
+		"T = A & 'b' & 'c' | A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)",
+		"T = A & 'c'\nA = 'a' | @Still & B & when @(true)\nB = A & 'b'",
 	];
 
 	/// <summary>
@@ -627,14 +641,18 @@ public sealed class ReentryHarnessTests
 	}
 
 	/// <summary>
-	/// A cycle cut at once, read from a position, in a window and searched for, answers as without the check wherever
-	/// that one ends, and ends where it goes round.
+	/// A cycle cut at once, or one whose entries at a position are counted, read from a position, in a window and searched
+	/// for, answers as without the check wherever that one ends, and ends where it goes round.
 	/// </summary>
 	[Theory]
 	[InlineData(true, "T = A & 'c'\nA = 'a' & A | @Still & A | 'b'")]
 	[InlineData(false, "T = A & 'c'\nA = 'a' & A | @Still & A | 'b'")]
 	[InlineData(true, "T = A & 'c'\nA = @Half & A | 'a' & A | 'b'")]
 	[InlineData(false, "T = A & 'c'\nA = @Half & A | 'a' & A | 'b'")]
+	[InlineData(true, "T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)")]
+	[InlineData(false, "T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)")]
+	[InlineData(true, "T = A & 'c'\nA = @Still & A & 'b' & when @(true) | 'a'")]
+	[InlineData(false, "T = A & 'c'\nA = @Still & A & 'b' & when @(true) | 'a'")]
 	public void A_cut_reads_from_a_position_and_in_a_search_as_without_the_check(bool direct, string grammar)
 	{
 		var oracle     = BuildPublished(grammar + "\npositional parse T\nfind T", direct, unchecked_: true);
