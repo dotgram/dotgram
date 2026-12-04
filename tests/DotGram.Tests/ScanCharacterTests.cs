@@ -36,6 +36,11 @@ namespace DotGram.Tests;
 /// the flat method, both carriers, the string form and the buffered one, on the rows below and on
 /// a family of small grammars of the same shapes, with and without a word boundary and trivia.
 /// </para>
+/// <para>
+/// The two rows of <c>=a o=</c> and two of the family's seeds, 1 and 3, already agree where the
+/// refused scan is read again in place; they stay for the shape the defect was first seen in. Every
+/// other row, and seeds 2 and 4, failed before the scan read the character again.
+/// </para>
 /// </remarks>
 public sealed class ScanCharacterTests
 {
@@ -103,6 +108,42 @@ public sealed class ScanCharacterTests
 			Start = ?!Other & ['=' | 'a'..'z']+
 			""",
 			["=a=", "=no=", "=x="]
+		},
+		{
+			"""
+			Other = ('a' & ['x'..'y'] | 'b')+ & '='
+			Start = Other
+			""",
+			["ab=", "ax=", "b=", "axb=", "aby="]
+		},
+		{
+			"""
+			Other = ('c' & ('a' | 'b') | 'd') & ['a'..'z']*
+			Start = Other
+			""",
+			["cd", "ca", "d", "cbx", "dd"]
+		},
+		{
+			"""
+			Inner = 'a' | 'b'
+			Other = ('c' & Inner | 'd') & ['a'..'z']*
+			Start = Other
+			""",
+			["cd", "ca", "d", "cbx", "dd"]
+		},
+		{
+			"""
+			Other = (?=('a' & ['x'..'y'] | 'b') & ['a'..'b'])+ & '='
+			Start = Other
+			""",
+			["ab=", "b=", "bb=", "a="]
+		},
+		{
+			"""
+			Other = (?=('a' & ['b'..'c']) & ['a'..'c'] | 'd') & ['a'..'z']*
+			Start = Other
+			""",
+			["ad", "ab", "d", "dx", "ac"]
 		},
 	};
 
