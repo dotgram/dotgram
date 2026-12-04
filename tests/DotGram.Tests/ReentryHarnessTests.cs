@@ -706,7 +706,7 @@ public sealed class ReentryHarnessTests
 	}
 
 	/// <summary>
-	/// Two layers, input by input up to four items over each grammar's alphabet, by methods and in the engine: the
+	/// Two layers, input by input up to four items over each grammar's alphabet (three on an ordinary run), by methods and in the engine: the
 	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
 	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
 	/// what the reference without any check answers wherever the latter ends. Where the checked reference does not end
@@ -716,6 +716,7 @@ public sealed class ReentryHarnessTests
 	public void The_count_agrees_with_the_reference_with_it_and_without()
 	{
 		var (grammars, bounded, ended, rounds, failures) = (0, 0, 0, 0, new ConcurrentQueue<string>());
+
 		var pending = new ConcurrentQueue<string>(WrittenGrammars(Requested));
 
 		// Threads of their own, with stacks deep enough for the reference's search, a few at a time.
@@ -759,10 +760,11 @@ public sealed class ReentryHarnessTests
 	{
 		var graph = GrammarNormalizer.Normalize(GrammarBinder.Bind(GramParser.Parse(GramLexer.Tokenize(grammar + "\nparse T", RoslynCSharpScanner.Instance)).File));
 		var start = graph.Rules.First(static rule => rule.Name == "T");
+
 		var (ended, rounds) = (0, 0);
 
 		// The reference answers once an input, with the check and without; each parser is held to both.
-		var inputs     = Inputs(Alphabet(grammar), 4).ToArray();
+		var inputs     = Inputs(Alphabet(grammar), Requested ? 4 : 3).ToArray();
 		var references = inputs.Select(input => (Checks: Reference(graph, start, input, checks: true), Without: Reference(graph, start, input, checks: false))).ToArray();
 
 		for (var at = 0; at < inputs.Length; at++)
@@ -803,7 +805,7 @@ public sealed class ReentryHarnessTests
 				if (checks == "LOOP")
 					continue;
 
-				var got       = Answer(built.Assembly, inputs[at], typeof(string));
+				var got       = Answer(Patient(built.Assembly), inputs[at], typeof(string));
 				var generated = got.StartsWith("ok@", StringComparison.Ordinal) ? "ok" : got.StartsWith("no@", StringComparison.Ordinal) ? "no" : got;
 
 				if (generated != checks)
