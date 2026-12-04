@@ -190,6 +190,19 @@ static partial class CSharpEmitter
 			}
 		}
 
+		/// <summary>What reads a reading (<see cref="GramRead.Machine"/>).</summary>
+		public enum GramMachine
+		{
+			/// <summary>A method a rule.</summary>
+			Methods,
+
+			/// <summary>One automaton over an arena, which can go back into a rule that has returned.</summary>
+			Engine,
+
+			/// <summary>One method for the whole reading, which reports the rule read and what it scans.</summary>
+			Flat,
+		}
+
 		/// <summary>One reading of an input, as a sink is told it began.</summary>
 		/// <remarks>
 		/// The reading's own bookkeeping as well: every event goes through it to the sink, and it
@@ -220,7 +233,7 @@ static partial class CSharpEmitter
 			internal readonly GramTrace Sink;
 
 			internal GramRead(
-				GramTrace sink, string publication, bool quiet, bool finding, int start, string machine, string? text,
+				GramTrace sink, string publication, bool quiet, bool finding, int start, GramMachine machine, string? text,
 				int[]? starts, int count, int end, long offset)
 			{
 				Sink        = sink;
@@ -255,12 +268,8 @@ static partial class CSharpEmitter
 			/// </summary>
 			public long Start { get; }
 
-			/// <summary>
-			/// What reads it: <c>methods</c>, a method a rule; <c>engine</c>, one automaton over an
-			/// arena, which can go back into a rule that has returned; or <c>flat</c>, one method
-			/// for the whole reading, which reports the rule read and what it scans.
-			/// </summary>
-			public string Machine { get; }
+			/// <summary>What reads it (<see cref="GramMachine"/>).</summary>
+			public GramMachine Machine { get; }
 
 			/// <summary>Whether a position is a token rather than a character.</summary>
 			public bool OverTokens
@@ -676,7 +685,7 @@ static partial class CSharpEmitter
 		/// leaves a reading.
 		/// </remarks>
 		static GramRead? Began_DotGram(
-			ref Failure failure, GramTrace? sink, string publication, bool finding, int start, string machine, string? text,
+			ref Failure failure, GramTrace? sink, string publication, bool finding, int start, GramMachine machine, string? text,
 			int[]? starts, int count, int end, long offset)
 		{
 			if (sink == null)

@@ -45,6 +45,7 @@ public sealed class GeneratedNameTests
 	[InlineData("Tracing")]
 	[InlineData("GramTrace")]
 	[InlineData("GramRead")]
+	[InlineData("GramMachine")]
 	[InlineData("GramWhy")]
 	[InlineData("GramTraceLog")]
 	[InlineData("GramProfile")]
