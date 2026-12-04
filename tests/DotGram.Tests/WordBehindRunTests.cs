@@ -128,6 +128,35 @@ public sealed class WordBehindRunTests
 			Item  = ['x'] & ['a'..'z']+ recover ';'
 			Start = ['q'] & Item* & "xy" & '!'
 			""", ["q", "x", "a", "b", ";", "xy", "!", "1"], false, Recovers: true),
+
+		// What stands before a repetition that may take none is the end of the part before it, and a part
+		// that recovers ends on its synchronization there too, whether it is a rule or written in place.
+		new("a recovering rule before a repetition that may be none", """
+			wordboundary = ['a'..'z']
+			trivia = none
+
+			P     = ['q'] & ['a'..'z']+ recover ';'
+			Item  = ['x'] & ['a'..'z']
+			Start = P & Item* & "xy" & '!'
+			""", ["q", "x", "a", "y", ";", "xy", "!", "1"], false, Recovers: true),
+
+		new("a recovering part in place before a repetition that may be none", """
+			wordboundary = ['a'..'z']
+			trivia = none
+
+			Item  = ['x'] & ['a'..'z']
+			Start = ['q'] & p:(['a'..'z']+ recover ';') & Item* & "xy" & '!'
+			""", ["q", "x", "a", "y", ";", "xy", "!", "1"], false, Recovers: true),
+
+		// A turn of which only one alternative recovers can still end on that one's synchronization.
+		new("a turn of which one alternative recovers before a keyword", """
+			wordboundary = ['a'..'z']
+			trivia = none
+
+			Inner = ['x'] & ['a'..'z']+ recover ';'
+			Item  = Inner | ['x'] & ['a'..'z']
+			Start = Item+ & "xy" & '!'
+			""", ["x", "a", "b", ";", "xy", "!", "1"], false, Recovers: true),
 	];
 
 	public static TheoryData<string> Names => new(Rows.Select(static row => row.Name));
@@ -241,7 +270,7 @@ public sealed class WordBehindRunTests
 	static IEnumerable<string> Inputs(Row row)
 	{
 		var random = new Random(20261202 + row.Name.Length);
-		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "a=b", "a on b=c", "aon b=c", "a onb=c", "aon=b", "1on=b", "a1on=b", "on=a", "1on=1", "1on = 1a", "1aon=1", "a1on=1", "xa;xy!", "xa1;xy!", "xa;xb;xy!", "qxa;xy!", "qxa1;xy!" };
+		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "a=b", "a on b=c", "aon b=c", "a onb=c", "aon=b", "1on=b", "a1on=b", "on=a", "1on=1", "1on = 1a", "1aon=1", "a1on=1", "xa;xy!", "xa1;xy!", "xa;xb;xy!", "qxa;xy!", "qxa1;xy!", "qa;xy!", "qa1;xy!", "qa1;xa", "xa1;ay!" };
 
 		foreach (var piece in row.Pieces)
 		{
