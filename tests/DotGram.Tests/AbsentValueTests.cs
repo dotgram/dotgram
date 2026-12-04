@@ -128,17 +128,14 @@ public sealed class AbsentValueTests
 
 		Assert.DoesNotContain("int??", source);
 
-		var assembly = EmittedCode.Compile(source, collectible: true);
-
-		try
-		{
-			foreach (var (input, expected) in reads)
-				Assert.Equal(expected, Shown(reader ? FromReader(assembly, rule, input) : FromString(assembly, rule, input)));
-		}
-		finally
-		{
-			EmittedCode.Unload(assembly);
-		}
+		CollectibleContext.Run(
+			nameof(AbsentValueTests),
+			EmittedCode.Image(source),
+			assembly =>
+			{
+				foreach (var (input, expected) in reads)
+					Assert.Equal(expected, Shown(reader ? FromReader(assembly, rule, input) : FromString(assembly, rule, input)));
+			});
 	}
 
 	/// <summary>
@@ -204,18 +201,15 @@ public sealed class AbsentValueTests
 
 		EmittedCode.Quiet(kept.Diagnostics);
 
-		var assembly = EmittedCode.Compile(Assert.Single(kept.Sources).Text, collectible: true);
+		CollectibleContext.Run(
+			nameof(AbsentValueTests),
+			EmittedCode.Image(Assert.Single(kept.Sources).Text),
+			assembly =>
+			{
+				var found = (IEnumerable)assembly.GetType("Grammar")!.GetMethod("ParseFeed", [typeof(string)])!.Invoke(null, ["1;-;2;"])!;
 
-		try
-		{
-			var found = (IEnumerable)assembly.GetType("Grammar")!.GetMethod("ParseFeed", [typeof(string)])!.Invoke(null, ["1;-;2;"])!;
-
-			Assert.Equal("[1,null,2]", Shown(found));
-		}
-		finally
-		{
-			EmittedCode.Unload(assembly);
-		}
+				Assert.Equal("[1,null,2]", Shown(found));
+			});
 
 		var left = GramCompiler.Compile(Elements + "Feed : @int[] = Num*\nparse Feed yield", Options());
 

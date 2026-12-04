@@ -304,34 +304,23 @@ static class RuleRunner
 			current = current.RemoveSyntaxTrees(owner.Where(p => csharp.ContainsKey(p.Value)).Select(static p => p.Key));
 		}
 
-		var context = new AssemblyLoadContext("RuleValues", isCollectible: true);
-
-		// The parsers run on a thread of their own that ends before the context is unloaded: what they write keeps
-		// thread-static pools, and those of an unloaded assembly left on a pool thread brought the process down in the
-		// garbage collector (SIGSEGV, .NET 10.0.15) within a minute of a parallel run.
-		var thread = new System.Threading.Thread(() =>
-		{
-			image.Position = 0;
-
-			var assembly = context.LoadFromStream(image);
-
-			foreach (var job in batch.Where(j => !removed.Contains(j)))
+		// The parsers run in a collectible context, on a thread of their own with a deep stack.
+		CollectibleContext.Run(
+			"RuleValues",
+			image.ToArray(),
+			assembly =>
 			{
-				var type  = assembly.GetType(job.ClassName)!;
-				var shown = string.Join(",", warnings[job]);
+				foreach (var job in batch.Where(j => !removed.Contains(j)))
+				{
+					var type  = assembly.GetType(job.ClassName)!;
+					var shown = string.Join(",", warnings[job]);
 
-				Trace?.Invoke("run " + side.Name + " " + job.ClassName + " " + job.Mode + " " + job.Shape.Id);
+					Trace?.Invoke("run " + side.Name + " " + job.ClassName + " " + job.Mode + " " + job.Shape.Id);
 
-				var outcomes = job.Printed.Routes.Select(route => Invoke(type, job.Mode, route.Input, shown)).ToArray();
-
-				lock (result)
-					result[job] = outcomes;
-			}
-		}, 64 * 1024 * 1024);
-
-		thread.Start();
-		thread.Join();
-		context.Unload();
+					result[job] = [.. job.Printed.Routes.Select(route => Invoke(type, job.Mode, route.Input, shown))];
+				}
+			},
+			64 * 1024 * 1024);
 
 		return result;
 	}

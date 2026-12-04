@@ -38,6 +38,7 @@
 	<ItemGroup>
 		<Compile Include="..\DotGram.Tests\ShippedPages.cs" Link="ShippedPages.cs" />
 		<Compile Include="..\DotGram.Tests\SourceRoot.cs" Link="SourceRoot.cs" />
+		<Compile Include="..\DotGram.Tests\CollectibleContext.cs" Link="CollectibleContext.cs" />
 	</ItemGroup>
 
 </Project>

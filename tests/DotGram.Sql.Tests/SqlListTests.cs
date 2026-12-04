@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Runtime.Loader;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -87,20 +86,17 @@ public sealed class SqlListTests
 
 		Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error)));
 
-		stream.Position = 0;
+		var failed = Array.Empty<string>();
 
-		var context = new AssemblyLoadContext("SqlListChecks", isCollectible: true);
+		CollectibleContext.Run(
+			"SqlListChecks",
+			stream.ToArray(),
+			assembly =>
+			{
+				failed = (string[])assembly.GetType("DotGram.Sql.Checks")!.GetMethod("Run")!.Invoke(null, null)!;
+			});
 
-		try
-		{
-			var checks = context.LoadFromStream(stream).GetType("DotGram.Sql.Checks")!;
-
-			return (string[])checks.GetMethod("Run")!.Invoke(null, null)!;
-		}
-		finally
-		{
-			context.Unload();
-		}
+		return failed;
 	}
 
 	static string Source([CallerFilePath] string here = "")

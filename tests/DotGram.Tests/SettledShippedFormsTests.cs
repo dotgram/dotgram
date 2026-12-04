@@ -66,32 +66,40 @@ public sealed class SettledShippedFormsTests
 
 		var differ = new List<string>();
 
-		foreach (var reading in Readings.Where(one => one.File == file))
-		{
-			var random = new Random(20261126);
-			var inputs = reading.Inputs
-				.Concat(Enumerable.Range(0, 2000).Select(_ => new string([.. Enumerable.Range(0, random.Next(reading.Longest + 1)).Select(_ => reading.Alphabet[random.Next(reading.Alphabet.Length)])])))
-				.Distinct()
-				.ToList();
-			var count  = 0;
-
-			foreach (var input in inputs)
+		CollectibleContext.Run(
+			nameof(SettledShippedFormsTests),
+			context =>
 			{
-				var expected = Answer(plain, reading.Type, reading.Method, input);
-				var got      = Answer(settled, reading.Type, reading.Method, input);
+				var settledAssembly = Load(context, settled);
+				var plainAssembly   = Load(context, plain);
 
-				if (expected != got && count++ < 5)
-					differ.Add($"{reading.Type}.{reading.Method} \"{input}\": without the copies {expected} | with them {got}");
-			}
+				foreach (var reading in Readings.Where(one => one.File == file))
+				{
+					var random = new Random(20261126);
+					var inputs = reading.Inputs
+						.Concat(Enumerable.Range(0, 2000).Select(_ => new string([.. Enumerable.Range(0, random.Next(reading.Longest + 1)).Select(_ => reading.Alphabet[random.Next(reading.Alphabet.Length)])])))
+						.Distinct()
+						.ToList();
+					var count  = 0;
 
-			TestContext.Current.SendDiagnosticMessage($"{reading.Type}.{reading.Method}: {inputs.Count} inputs, {count} answered otherwise");
-		}
+					foreach (var input in inputs)
+					{
+						var expected = Answer(plainAssembly, reading.Type, reading.Method, input);
+						var got      = Answer(settledAssembly, reading.Type, reading.Method, input);
+
+						if (expected != got && count++ < 5)
+							differ.Add($"{reading.Type}.{reading.Method} \"{input}\": without the copies {expected} | with them {got}");
+					}
+
+					TestContext.Current.SendDiagnosticMessage($"{reading.Type}.{reading.Method}: {inputs.Count} inputs, {count} answered otherwise");
+				}
+			});
 
 		Assert.True(differ.Count == 0, string.Join("\n", differ));
 	}
 
-	/// <summary>The file generated and compiled, with the copies or under <c>DOTGRAM_NO_SETTLE</c>, in a context of its own.</summary>
-	static Assembly Built(string file, bool settle, out bool copied)
+	/// <summary>The file generated and compiled, with the copies or under <c>DOTGRAM_NO_SETTLE</c>: the assembly's image.</summary>
+	static byte[] Built(string file, bool settle, out bool copied)
 	{
 		var parse = CSharpParseOptions.Default
 			.WithLanguageVersion(LanguageVersion.Latest)
@@ -126,9 +134,14 @@ public sealed class SettledShippedFormsTests
 
 		Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error).Take(10)));
 
-		stream.Position = 0;
+		return stream.ToArray();
+	}
 
-		return new AssemblyLoadContext(compilation.AssemblyName, isCollectible: true).LoadFromStream(stream);
+	static Assembly Load(AssemblyLoadContext context, byte[] image)
+	{
+		using var stream = new MemoryStream(image, writable: false);
+
+		return context.LoadFromStream(stream);
 	}
 
 	/// <summary>What a project of the repository has without writing it (ImplicitUsings).</summary>

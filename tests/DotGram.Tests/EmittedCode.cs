@@ -100,8 +100,23 @@ static class EmittedCode
 		string? declarationMembers = null,
 		IEnumerable<string>? sourceParts = null,
 		IEnumerable<string>? symbols = null,
-		bool utf8Literals = false,
-		bool collectible = false)
+		bool utf8Literals = false)
+	{
+		return Assembly.Load(Image(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals));
+	}
+
+	/// <summary>
+	/// What <see cref="Compile"/> loads, not loaded: for a test that compiles many grammars and runs each in a context it
+	/// can let go of (<c>CollectibleContext</c>), so that what it holds stays bounded.
+	/// </summary>
+	public static byte[] Image(
+		string source,
+		string className = "Grammar",
+		string? @namespace = null,
+		string? declarationMembers = null,
+		IEnumerable<string>? sourceParts = null,
+		IEnumerable<string>? symbols = null,
+		bool utf8Literals = false)
 	{
 		var compilation = Create(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals);
 
@@ -122,25 +137,7 @@ static class EmittedCode
 			string.Join("\n", complaints.Select(static diagnostic => diagnostic.ToString())) +
 			"\n\n" + source);
 
-#if NET
-		// A test that compiles many grammars loads each where it can be let go of (Unload), so that what it holds stays bounded.
-		if (collectible)
-		{
-			stream.Position = 0;
-
-			return new System.Runtime.Loader.AssemblyLoadContext(null, isCollectible: true).LoadFromStream(stream);
-		}
-#endif
-
-		return Assembly.Load(stream.ToArray());
-	}
-
-	/// <summary>Lets go of an assembly <see cref="Compile"/> loaded where it can be.</summary>
-	public static void Unload(Assembly assembly)
-	{
-#if NET
-		System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(assembly)?.Unload();
-#endif
+		return stream.ToArray();
 	}
 
 	/// <summary>

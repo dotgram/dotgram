@@ -70,6 +70,7 @@
 		<Compile Include="..\DotGram.Tests\BackReferenceEmission.cs" Link="Shared\BackReferenceEmission.cs" />
 		<Compile Include="..\DotGram.Tests\WindowEdge.cs" Link="Shared\WindowEdge.cs" />
 		<Compile Include="..\DotGram.Tests\SourceRoot.cs" Link="Shared\SourceRoot.cs" />
+		<Compile Include="..\DotGram.Tests\CollectibleContext.cs" Link="Shared\CollectibleContext.cs" />
 		<Compile Include="..\DotGram.Tests\DeepCallGraphs.cs" Link="Shared\DeepCallGraphs.cs" />
 	</ItemGroup>
 
