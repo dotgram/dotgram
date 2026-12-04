@@ -291,7 +291,7 @@ public sealed class ConcurrentParsingTests
 				{
 					using var reader = new StringReader(FixMessage("0", "112=TEST|"));
 
-					return FieldsSignature(FixParser.ReadFields(reader, new Fix44Context { BufferSize = 3 }).ToArray());
+					return FieldsSignature(FixParser.ReadFields(reader, new Fix44Context { InitialBufferSize = 3 }).ToArray());
 				},
 			},
 			new Row

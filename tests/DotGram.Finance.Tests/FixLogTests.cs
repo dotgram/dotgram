@@ -158,8 +158,8 @@ public sealed class FixLogTests
 		using var reader = new StringReader(input);
 		using var stream = new ShortStream(Encoding.Latin1.GetBytes(input));
 
-		yield return FixParser.ReadFields(reader, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, BufferSize = 1 }).ToArray();
-		yield return FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, BufferSize = 1 }).ToArray();
+		yield return FixParser.ReadFields(reader, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, InitialBufferSize = 1 }).ToArray();
+		yield return FixParser.ReadFields(stream, (options ?? new Fix44Context()) with { Framing = FixFraming.Log, InitialBufferSize = 1 }).ToArray();
 		Assert.True(stream.CanRead);
 	}
 

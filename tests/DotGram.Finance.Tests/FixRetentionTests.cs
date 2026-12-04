@@ -82,7 +82,7 @@ public sealed class FixRetentionTests
 	[Fact]
 	public void The_default_is_sixteen_mebi()
 	{
-		Assert.Equal(16 * 1024 * 1024, FixParser.DefaultMaxRetained);
+		Assert.Equal(16 * 1024 * 1024, FixParser.DefaultMaxFieldLength);
 	}
 
 	/// <summary>A call that gives no limit gets the default: a field that never ends is refused at it.</summary>
@@ -92,7 +92,7 @@ public sealed class FixRetentionTests
 	{
 		var error = Assert.Throws<IOException>(() => Endless(parser, bytes));
 
-		Assert.Contains(FixParser.DefaultMaxRetained.ToString(), error.Message);
+		Assert.Contains(FixParser.DefaultMaxFieldLength.ToString(), error.Message);
 	}
 
 	/// <summary>An argument replaces the default: a field the default reads is refused under a smaller one.</summary>

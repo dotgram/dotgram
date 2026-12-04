@@ -41,14 +41,14 @@ public static class HandFixParser
 	{
 		ArgumentNullException.ThrowIfNull(input);
 		var settings = options ?? Fix44Context.Default;
-		return ReadText(input, IsLog(options), options, settings.BufferSize, settings.MaxRetained);
+		return ReadText(input, IsLog(options), options, settings.InitialBufferSize, settings.MaxFieldLength);
 	}
 
 	public static IEnumerable<FixField> Parse(Stream input, Fix44Context? options = null)
 	{
 		ArgumentNullException.ThrowIfNull(input);
 		var settings = options ?? Fix44Context.Default;
-		return ReadBytes(input, IsLog(options), options, settings.BufferSize, settings.MaxRetained);
+		return ReadBytes(input, IsLog(options), options, settings.InitialBufferSize, settings.MaxFieldLength);
 	}
 
 	public static FixField[] ParseLog(string input, Fix44Context? options = null)

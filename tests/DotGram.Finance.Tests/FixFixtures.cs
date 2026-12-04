@@ -45,8 +45,8 @@ public static class FixFixtures
 	{
 		return (log ? Fix44Context.Log : Fix44Context.Default) with
 		{
-			BufferSize  = bufferSize,
-			MaxRetained = maxRetained ?? FixParser.DefaultMaxRetained,
+			InitialBufferSize = bufferSize,
+			MaxFieldLength    = maxRetained ?? FixParser.DefaultMaxFieldLength,
 		};
 	}
 

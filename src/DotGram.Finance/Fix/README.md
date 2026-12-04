@@ -198,7 +198,7 @@ var context = new Fix44Context
 var custom  = FixParser.ParseFields("5000=3 | 5001=a|b | ", context with { Framing = FixFraming.Log });
 ```
 
-The context's `MaxRetained` bounds one field read from a reader or a stream, 16 Mi by default; a
+The context's `MaxFieldLength` bounds one field read from a reader or a stream, 16 Mi by default; a
 field that needs more throws `IOException`. A field owns its value and a message its fields: no
 input is retained.
 
