@@ -125,9 +125,60 @@ static class FollowSets
 		/// <summary>The three halves alone, without a view.</summary>
 		internal Continuation Surface => View is null ? this : this with { View = null };
 
+		/// <summary>
+		/// What the continuation can begin with where the character before it is one of
+		/// <see cref="Behind"/>; null where nothing more is said than <see cref="Plain"/> does.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A word literal under <c>wordboundary</c> refuses where the character before it continues a
+		/// word (§4.6). So a continuation that reads one, <c>("on" &amp; "fail" &amp; String)? &amp; '='</c>,
+		/// begins with the literal's <c>o</c> only where no word character stands before it, and a run
+		/// of word characters handing one back always leaves one there: given back to, it can begin
+		/// only with <c>=</c>. The plain half has to admit the <c>o</c>, since it does not know what
+		/// stands before; this half says what is left of it when that is known.
+		/// </para>
+		/// <para>
+		/// Worked out for the plain half alone, over characters (<see cref="Behind"/>), and only where
+		/// the literal stands in the continuation itself: a rule called there answers with its first
+		/// set, whatever it begins with. Null wherever it is not worked out, which claims nothing.
+		/// </para>
+		/// </remarks>
+		internal FirstSets.First? BeginsBehind { get; init; }
+
+		/// <summary>
+		/// The characters that, standing right before the continuation, leave it only what
+		/// <see cref="BeginsBehind"/> says it can begin with: every look behind a way into it begins
+		/// with refuses each of them. Null where there is none, which is every character with
+		/// nothing narrowed.
+		/// </summary>
+		internal FirstSets.First? Behind { get; init; }
+
+		/// <summary>What the continuation can begin with after a character of <see cref="RefusedBehind"/>.</summary>
+		internal FirstSets.First BeginsAfterRefused => BeginsBehind ?? Plain;
+
+		/// <summary>The characters <see cref="BeginsAfterRefused"/> is told for: all of them where nothing is narrowed.</summary>
+		internal FirstSets.First RefusedBehind => Behind ?? FirstSets.First.All;
+
+		/// <summary>
+		/// This continuation, beginning with <paramref name="begins"/> where one of
+		/// <paramref name="behind"/> stands before it; nothing narrowed where that says nothing
+		/// a proof could use.
+		/// </summary>
+		internal Continuation NarrowedBehind(FirstSets.First begins, FirstSets.First behind)
+		{
+			return !behind.IsKnown || begins.Anything || begins.Stops
+				? this with { BeginsBehind = null, Behind = null }
+				: this with { BeginsBehind = begins, Behind = behind };
+		}
+
 		public Continuation Or(Continuation other)
 		{
 			var joined = new Continuation(Plain.Or(other.Plain), AfterSeam.Or(other.AfterSeam), Lead.Or(other.Lead));
+
+			if (Behind is not null || other.Behind is not null)
+				joined = joined.NarrowedBehind(
+					BeginsAfterRefused.Or(other.BeginsAfterRefused), RefusedBehind.And(other.RefusedBehind));
 
 			return View is null && other.View is null
 				? joined
@@ -137,6 +188,8 @@ static class FollowSets
 		public bool Covers(Continuation other)
 		{
 			return Plain.Covers(other.Plain) && AfterSeam.Covers(other.AfterSeam) && Lead.Covers(other.Lead) &&
+				(Behind is null && other.Behind is null ||
+					BeginsAfterRefused.Covers(other.BeginsAfterRefused) && other.RefusedBehind.Covers(RefusedBehind)) &&
 				(View is null && other.View is null || Taught.Covers(other.Taught));
 		}
 
@@ -151,12 +204,24 @@ static class FollowSets
 			return View is null ? surface : surface with { View = new Split(shape(View.Value)) };
 		}
 
-		/// <summary>This continuation, told to a rule that peels a different seam: past it, anything.</summary>
+		/// <summary>
+		/// This continuation, told to a rule that peels a different seam: past it, anything. What it
+		/// begins with behind a word is the plain half's, and travels with it.
+		/// </summary>
 		internal Continuation Unseamed()
 		{
-			var plain = new Continuation(Plain, FirstSets.First.All);
+			var plain = new Continuation(Plain, FirstSets.First.All) { BeginsBehind = BeginsBehind, Behind = Behind };
 
-			return View is null ? plain : plain with { View = new Split(new Continuation(View.Value.Plain, FirstSets.First.All)) };
+			return View is null
+				? plain
+				: plain with
+				{
+					View = new Split(new Continuation(View.Value.Plain, FirstSets.First.All)
+					{
+						BeginsBehind = View.Value.BeginsBehind,
+						Behind       = View.Value.Behind,
+					}),
+				};
 		}
 
 		/// <summary>
@@ -875,7 +940,63 @@ static class FollowSets
 	static Continuation ComputePrecedes(
 		Node node, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
-		return Characters(node, after, graph, seam) with { Lead = LeadOf(node, after, graph) };
+		var made = Characters(node, after, graph, seam);
+
+		return Behind(node, made, after, graph, seam) with { Lead = LeadOf(node, after, graph) };
+	}
+
+	/// <summary>
+	/// What <paramref name="made"/>, the continuation before <paramref name="node"/>, begins with
+	/// where a word character stands before it (<see cref="Continuation.BeginsBehind"/>).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A look behind a word literal begins with refuses every way through it where one of its
+	/// characters stands before: what such a way begins with is left out, for those characters. A
+	/// node that may read nothing leaves the question to what follows it as well as to itself, as the
+	/// plain half does; one that must read something begins with its own first set whatever stands
+	/// before it. A sequence, a choice and what only wraps a node are composed by the walk that made
+	/// them, and a repetition is its turn or, where it may take none, what follows it.
+	/// </para>
+	/// <para>
+	/// A look ahead reads what it looks at without consuming it, and the plain half counts that, so
+	/// that a run is not settled before a look that wants a character the run took; nothing is
+	/// narrowed past one, nor past a count, whose turns are known only while reading. Over kinds a
+	/// keyword's look behind is the lexer's question and not a character's (§4.6), so nothing is
+	/// narrowed there at all.
+	/// </para>
+	/// </remarks>
+	static Continuation Behind(Node node, Continuation made, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
+	{
+		if (graph.OverKinds || AtEnd(node, graph))
+			return made with { BeginsBehind = null, Behind = null };
+
+		switch (node)
+		{
+			case Node.Sequence or Node.Choice or Node.Capture or Node.Construct or Node.Atomic or Node.Marked or Node.Bind:
+				return made;
+
+			case Node.Behind(var test) when test.References.Count == 0:
+				return made.NarrowedBehind(FirstSets.First.None, FirstSets.OfElement(test));
+
+			case Node.Repeat(var body, var min, _):
+			{
+				var turn = Precedes(body, new Continuation(made.Plain, FirstSets.First.All), graph, seam);
+
+				return min == 0
+					? made.NarrowedBehind(
+						turn.BeginsAfterRefused.Or(after.BeginsAfterRefused), turn.RefusedBehind.And(after.RefusedBehind))
+					: made.NarrowedBehind(turn.BeginsAfterRefused, turn.RefusedBehind);
+			}
+
+			case Node.Lookahead or Node.Counted:
+				return made with { BeginsBehind = null, Behind = null };
+
+			default:
+				return FirstSets.Nullable(node, graph)
+					? made.NarrowedBehind(FirstSets.Precedes(node, after.BeginsAfterRefused, graph), after.RefusedBehind)
+					: made with { BeginsBehind = null, Behind = null };
+		}
 	}
 
 	/// <summary>The two character halves, which is what this answered before there was a third.</summary>

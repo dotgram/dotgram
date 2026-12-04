@@ -31,6 +31,9 @@ sealed partial class GrammarNormalizer
 	/// <summary>What <see cref="RecognitionGraph.PositionalSplit"/> will say with it.</summary>
 	bool _positionalSplit;
 
+	/// <summary>What <see cref="RecognitionGraph.NarrowsBehind"/> will say.</summary>
+	bool _behind;
+
 	/// <summary>
 	/// Gives a rule that ends in a run which gives characters back a copy that does not, for the
 	/// places it is called from where nothing could take a character it gave back.
@@ -289,6 +292,7 @@ sealed partial class GrammarNormalizer
 			Segmented        = _segmented,
 			PositionalFollow = _positionalFollow,
 			PositionalSplit  = _positionalFollow && _positionalSplit,
+			NarrowsBehind    = _behind,
 		};
 	}
 

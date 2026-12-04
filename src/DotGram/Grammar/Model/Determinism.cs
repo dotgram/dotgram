@@ -94,6 +94,10 @@ static class Determinism
 	/// what the seam consumed, which <see cref="Contained"/> bounds, and the rest of the
 	/// turn must consume — a turn that is all trivia decides nothing.
 	/// </para>
+	/// <para>
+	/// Where the plain sets overlap only on a word literal's characters, what stands before the
+	/// place decides (<see cref="BehindRefuses"/>).
+	/// </para>
 	/// </remarks>
 	public static bool NeverGivesBack(
 		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
@@ -174,7 +178,200 @@ static class Determinism
 				!following.AfterSeam.Overlaps(contained);
 		}
 
-		return !FirstSets.Of(body, graph).Overlaps(following.Plain);
+		var first = FirstSets.Of(body, graph);
+
+		return !first.Overlaps(following.Plain) || BehindRefuses(repeat, first, following, graph);
+	}
+
+	/// <summary>
+	/// Whether every place a repetition could stop short of its longest reading has a character
+	/// before it that refuses the ways into what follows on which the turn's first characters could
+	/// begin it: <c>Word &amp; WordOrDigit*</c> before <c>("on" &amp; "fail" &amp; String)? &amp; '='</c>
+	/// under <c>wordboundary = WordOrDigit</c>.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A completed turn's start is a place where the turn's own first characters stand, and the
+	/// character before it ended the turn before or, at the repetition's first turn, whatever ended
+	/// before the repetition. The continuation can begin there only with what it begins with behind
+	/// such a character (<see cref="FollowSets.Continuation.BeginsBehind"/>): where every character
+	/// that can end a turn, and every one that can stand before a repetition that may take none, is
+	/// one a look behind refuses, and what is left of the continuation then cannot begin with what a
+	/// turn begins with, no give-back can be what it needed.
+	/// </para>
+	/// <para>
+	/// Without it the run before a keyword gave back one character at a time to a continuation that
+	/// refused every one of them, and the rule around it was read again for each: the grammar of
+	/// grammars took the square of a rule name's length to refuse <c>A = aaa… !</c>.
+	/// </para>
+	/// </remarks>
+	static bool BehindRefuses(Node.Repeat repeat, FirstSets.First first, FollowSets.Continuation following, RecognitionGraph graph)
+	{
+		if (!graph.NarrowsBehind || graph.OverKinds || graph.Recoveries.ContainsKey(repeat) ||
+			following.Behind is not { } behind || following.BeginsBehind is not { } begins || first.Overlaps(begins))
+			return false;
+
+		if (Last(repeat.Body, graph, []) is not { } ends || !behind.Covers(ends))
+			return false;
+
+		return repeat.Min > 0 || Before(repeat, graph) is { } before && behind.Covers(before);
+	}
+
+	/// <summary>
+	/// What can stand right before a repetition wherever the bodies hold it: what the part before it in
+	/// its sequence can end with; null where it is not known — the first part, a part that may read
+	/// nothing before it, or a repetition held anywhere but in a sequence.
+	/// </summary>
+	static FirstSets.First? Before(Node.Repeat repeat, RecognitionGraph graph)
+	{
+		var known = graph.BeforeRepeat ??= Preceded(graph);
+
+		return known.TryGetValue(repeat, out var before) ? before : null;
+	}
+
+	static Dictionary<Node, FirstSets.First?> Preceded(RecognitionGraph graph)
+	{
+		var before = new Dictionary<Node, FirstSets.First?>(NodeIdentity.Instance);
+		var held   = new Dictionary<Node, int>(NodeIdentity.Instance);
+		var parted = new Dictionary<Node, int>(NodeIdentity.Instance);
+
+		foreach (var body in graph.Bodies.Values)
+		{
+			foreach (var node in NodeWalk.Descendants(body))
+			{
+				if (node is Node.Repeat)
+					held[node] = held.TryGetValue(node, out var count) ? count + 1 : 1;
+
+				if (node is not Node.Sequence(var parts))
+					continue;
+
+				for (var i = 0; i < parts.Count; i++)
+				{
+					if (Wrapped(parts[i]) is not Node.Repeat part)
+						continue;
+
+					parted[part] = parted.TryGetValue(part, out var count) ? count + 1 : 1;
+
+					var ends = i > 0 && !FirstSets.Nullable(parts[i - 1], graph) ? Last(parts[i - 1], graph, []) : null;
+
+					if (ends is null)
+						before[part] = null;
+					else if (!before.TryGetValue(part, out var earlier))
+						before[part] = ends;
+					else if (earlier is not null)
+						before[part] = earlier.Or(ends);
+				}
+			}
+		}
+
+		// A repetition held somewhere else as well has something there before it that nothing above saw.
+		foreach (var pair in held)
+			if (!parted.TryGetValue(pair.Key, out var inParts) || inParts != pair.Value)
+				before[pair.Key] = null;
+
+		return before;
+	}
+
+	/// <summary>A part of a sequence, past what only names or builds it.</summary>
+	static Node Wrapped(Node node)
+	{
+		while (true)
+		{
+			switch (node)
+			{
+				case Node.Capture(_, var captured):
+					node = captured;
+					continue;
+
+				case Node.Construct(var built, _):
+					node = built;
+					continue;
+
+				default:
+					return node;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Every character a reading of a node can end with, where the node must read one; null where
+	/// that is not known or the node may read nothing.
+	/// </summary>
+	static FirstSets.First? Last(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
+	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => Last(node, graph, seen));
+
+		// A turn that recovers ends wherever its recovery stopped: on its synchronization, or at the
+		// end of the input, neither of which its body's last characters say.
+		if (graph.Recoveries.ContainsKey(node))
+			return null;
+
+		switch (node)
+		{
+			case Node.Element element:
+			{
+				var set = FirstSets.OfElement(element);
+
+				return set.IsKnown ? set : null;
+			}
+
+			case Node.Literal { Text.Length: > 0 } literal:
+				return FirstSets.Of(new Node.Literal(literal.Text.Substring(literal.Text.Length - 1)) { IgnoreCase = literal.IgnoreCase }, graph);
+
+			case Node.Call(var rule, { Count: 0 }):
+			{
+				if (!seen.Add(rule) || !graph.Bodies.TryGetValue(rule, out var body))
+					return null;
+
+				var ends = Last(body, graph, seen);
+
+				seen.Remove(rule);
+
+				return ends;
+			}
+
+			case Node.Sequence(var parts):
+			{
+				// The last part that reads, past those that only look; one that may read nothing
+				// leaves the end to the parts before it, which is not followed here.
+				for (var i = parts.Count - 1; i >= 0; i--)
+				{
+					if (parts[i] is Node.Empty or Node.Guard or Node.Lookahead or Node.Behind or Node.Glue or Node.Reading)
+						continue;
+
+					return FirstSets.Nullable(parts[i], graph) ? null : Last(parts[i], graph, seen);
+				}
+
+				return null;
+			}
+
+			case Node.Choice { Selection: null } choice:
+			{
+				var ends = FirstSets.First.None;
+
+				foreach (var alternative in choice.Nodes)
+				{
+					if (Last(alternative, graph, seen) is not { } one)
+						return null;
+
+					ends = ends.Or(one);
+				}
+
+				return ends.IsKnown ? ends : null;
+			}
+
+			case Node.Repeat(var body, > 0, _):    return Last(body, graph, seen);
+			case Node.Capture(_, var captured):    return Last(captured, graph, seen);
+			case Node.Construct(var built, _):     return Last(built, graph, seen);
+			case Node.Atomic(var kept):            return Last(kept, graph, seen);
+			case Node.Marked(var kept, _):         return Last(kept, graph, seen);
+			case Node.Bind(_, var bound, _):       return Last(bound, graph, seen);
+
+			default:
+				return null;
+		}
 	}
 
 	/// <summary>

@@ -1089,6 +1089,13 @@ sealed class RecognitionGraph(
 	public bool PositionalSplit { get; init; }
 
 	/// <summary>
+	/// Whether a run before a word literal may be proved never to give back by the look behind the
+	/// literal begins with (<c>Determinism.BehindRefuses</c>); off unless the normalizer was asked for
+	/// it, which the compiler is by default (<see cref="GramCompilerOptions.NarrowBehindWords"/>).
+	/// </summary>
+	public bool NarrowsBehind { get; init; }
+
+	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two
 	/// (<see cref="LexicalSplit"/>), where a choice is decided by the token in front of it and
 	/// nothing gives a turn back (docs/syntax.md §4).
@@ -1159,6 +1166,13 @@ sealed class RecognitionGraph(
 	/// record and two equal nodes are still two places in the grammar.
 	/// </remarks>
 	internal Dictionary<Node, FirstSets.First>? FirstByNode { get; set; }
+
+	/// <summary>
+	/// What each repetition the bodies hold can have standing right before it, or null where that is
+	/// not known. A memo, not model state, and by identity for the reason <see cref="FirstByNode"/> is
+	/// (<c>Determinism.Before</c>).
+	/// </summary>
+	internal Dictionary<Node, FirstSets.First?>? BeforeRepeat { get; set; }
 
 	ContinuationCache? _continuations;
 	int _uncachedContinuations = 256;
