@@ -38,15 +38,18 @@ public sealed class InitializerConstructionTests
 
 	/// <summary>
 	/// Types an initializer cannot make: a constructor that takes what the names do not cover, one
-	/// the generated code cannot call, a record's primary constructor, an abstract class, an interface.
+	/// the generated code cannot call, a record's primary constructor, two constructors that would
+	/// leave <c>new Value()</c> ambiguous (CS0121), an abstract class, an interface, a static class.
 	/// </summary>
 	[Theory]
 	[InlineData("public sealed class Value { public Value(string x, string y = \"d\") { X = x; } public string X { get; set; } public string Y { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { Value() { } public static Value Make() { return new Value(); } public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { protected Value() { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed record Value(string Name) { public string X { get; init; } = \"\"; }")]
+	[InlineData("public sealed class Value { public Value(int a = 0) { } public Value(string b = \"\") { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public abstract class Value { public string X { get; set; } = \"\"; }")]
 	[InlineData("public interface Value { string X { get; set; } }")]
+	[InlineData("public static class Value { public static string X { get; set; } = \"\"; }")]
 	public void A_type_that_cannot_be_made_without_arguments_is_refused_on_the_grammar(string type)
 	{
 		var run  = GeneratorDriverTests.RunGenerator(Hosted(type), out var output);
@@ -70,16 +73,19 @@ public sealed class InitializerConstructionTests
 
 	/// <summary>
 	/// Types an initializer makes, which build as they did: no constructor written, one of no
-	/// parameters, one whose parameters are all optional or <c>params</c>, an <c>internal</c> one, a
-	/// struct with a constructor of its own.
+	/// parameters, one whose parameters are all optional or <c>params</c>, one of no parameters beside
+	/// one of optional ones, an <c>internal</c> one, a struct with a constructor of its own, a struct
+	/// with a constructor of no parameters of its own.
 	/// </summary>
 	[Theory]
 	[InlineData("public sealed class Value { public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { public Value() { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { public Value(string y = \"d\") { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { public Value(params string[] rest) { } public string X { get; set; } = \"\"; }")]
+	[InlineData("public sealed class Value { public Value() { } public Value(int a = 0) { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public sealed class Value { internal Value() { } public string X { get; set; } = \"\"; }")]
 	[InlineData("public struct Value { public Value(int y) { X = \"\"; } public string X { get; set; } }")]
+	[InlineData("public struct Value { public Value() { X = \"made\"; } public string X { get; set; } }")]
 	public void A_type_made_without_arguments_is_built_by_its_properties(string type)
 	{
 		var assembly = GeneratorDriverTests.Build(Hosted(type));
@@ -98,6 +104,39 @@ public sealed class InitializerConstructionTests
 			"#nullable enable\n" +
 			"[DotGram.Gram(\"Num = ['0'..'9']+\\nG : @Probe = x: Num\\nparse G\")]\n" +
 			"public partial class Probe\n{\n\tProbe() { }\n\tpublic string X { get; set; } = \"\";\n}\n";
+
+		var assembly = GeneratorDriverTests.Build(source);
+
+		Assert.Equal("42", Shown(EmittedCode.Match(assembly, "Probe", "TryParseG", "42").Value));
+	}
+
+	/// <summary>
+	/// A type nested in the host whose constructor is its own: <c>private</c> to the type, which the
+	/// host cannot call.
+	/// </summary>
+	[Fact]
+	public void A_nested_type_behind_its_own_private_constructor_is_refused_on_the_grammar()
+	{
+		var source =
+			"#nullable enable\n" +
+			"[DotGram.Gram(\"" + Grammar.Replace("\n", "\\n") + "\")]\n" +
+			"public partial class Probe\n{\n\tsealed class Value { Value() { } public string X { get; set; } = \"\"; }\n}\n";
+		var run  = GeneratorDriverTests.RunGenerator(source, out var output);
+		var said = Assert.Single(run.Diagnostics, static one => one.Severity == DiagnosticSeverity.Error);
+
+		Assert.Equal(GrammarNormalizer.UnbuiltConstruction, said.Id);
+		Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error));
+	}
+
+	/// <summary>An <c>internal</c> type behind an <c>internal</c> constructor, built by an <c>internal</c> host.</summary>
+	[Fact]
+	public void An_internal_type_is_made_by_its_internal_constructor_from_the_host()
+	{
+		var source =
+			"#nullable enable\n" +
+			"sealed class Value { internal Value() { } public string X { get; set; } = \"\"; }\n" +
+			"[DotGram.Gram(\"" + Grammar.Replace("\n", "\\n") + "\")]\n" +
+			"partial class Probe\n{\n}\n";
 
 		var assembly = GeneratorDriverTests.Build(source);
 

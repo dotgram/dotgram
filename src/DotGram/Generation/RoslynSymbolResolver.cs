@@ -249,30 +249,50 @@ sealed class RoslynSymbolResolver(
 	}
 
 	/// <summary>
-	/// Whether <c>new T { … }</c> compiles where the generated code sits: a struct, or a class with
-	/// a constructor callable there with no arguments — none, or every one optional or <c>params</c>.
+	/// Whether <c>new T { … }</c> compiles where the generated code sits: <c>new T()</c> has one
+	/// constructor to call there — one of no parameters, or else the only one whose parameters are
+	/// all optional or <c>params</c>.
 	/// </summary>
 	/// <remarks>
-	/// Not an abstract class or an interface, which nothing makes with <c>new</c>. The constructors
-	/// are asked from inside the host where there is one, as the generated code is written there,
-	/// and from this assembly otherwise; through the type itself, so that a <c>protected</c> one
-	/// counts only where C# would let <c>new</c> call it. Whether a <c>required</c> member is left
-	/// unset is not this question: the initializer is held to those separately.
+	/// <para>
+	/// Not an abstract class, an interface or a static class, which nothing makes with <c>new</c>.
+	/// A struct has a constructor of no parameters whether it writes one or not; one it writes is
+	/// held to where it can be called like any other.
+	/// </para>
+	/// <para>
+	/// Two constructors of optional or <c>params</c> parameters and none of no parameters may leave
+	/// <c>new T()</c> ambiguous (CS0121); C#'s tie-breaking between them is not repeated here, and
+	/// such a type is taken as one that cannot be made so.
+	/// </para>
+	/// <para>
+	/// The constructors are asked from inside the host where there is one, as the generated code is
+	/// written there, and from this assembly otherwise; through the type itself, so that a
+	/// <c>protected</c> one counts only where C# would let <c>new</c> call it. Whether a
+	/// <c>required</c> member is left unset is not this question: the initializer is held to those
+	/// separately.
+	/// </para>
 	/// </remarks>
 	bool MadeWithoutArguments(INamedTypeSymbol type)
 	{
-		if (type.IsAbstract)
+		if (type.IsAbstract || type.IsStatic)
 			return false;
 
-		if (type.IsValueType)
+		var within   = (ISymbol?)(_host is not null ? _compilation.GetTypeByMetadataName(_host) : null) ?? _compilation.Assembly;
+		var callable = type.InstanceConstructors
+			.Where(constructor =>
+				!constructor.IsStatic &&
+				constructor.Parameters.All(static parameter => parameter.IsOptional || parameter.IsParams) &&
+				_compilation.IsSymbolAccessibleWithin(constructor, within, throughType: type))
+			.ToList();
+
+		if (callable.Any(static constructor => constructor.Parameters.Length == 0))
 			return true;
 
-		var within = (ISymbol?)(_host is not null ? _compilation.GetTypeByMetadataName(_host) : null) ?? _compilation.Assembly;
+		// A struct none of whose constructors takes nothing still has C#'s own.
+		if (type.IsValueType && !type.InstanceConstructors.Any(static constructor => constructor.Parameters.Length == 0))
+			return true;
 
-		return type.InstanceConstructors.Any(constructor =>
-			!constructor.IsStatic &&
-			constructor.Parameters.All(static parameter => parameter.IsOptional || parameter.IsParams) &&
-			_compilation.IsSymbolAccessibleWithin(constructor, within, throughType: type));
+		return callable.Count == 1;
 	}
 
 	/// <remarks>Arrays, constructed generics and <c>global::</c> spellings included, read as <see cref="IsAssignable"/> reads them.</remarks>
