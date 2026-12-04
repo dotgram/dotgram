@@ -65,6 +65,12 @@ static partial class CSharpEmitter
 
 		/// <summary>Whether a rule's recognizer asks whether the reading locates.</summary>
 		public bool Locates { get; init; }
+
+		/// <summary>
+		/// Whether a reader of the grammar probes the stack, so that the failures the parts are read with carry
+		/// the limits of the call (<c>Failure.Limits</c>).
+		/// </summary>
+		public bool Probes { get; init; }
 	}
 
 	/// <summary>
@@ -102,6 +108,11 @@ static partial class CSharpEmitter
 		var recognized = builds ? "recognized" : "window.Text(start, end - start)";
 		var returns    = $"global::System.Collections.Generic.IEnumerable<{match}>";
 
+		// The form that takes the limits of one call (LimitedOf), which the public one calls.
+		var limited    = LimitedOf(publication, tries: false);
+		var limiting   = limited is null ? "" : "ParserLimits? limits, ";
+		var limits     = limited is null ? "" : "limits, ";
+
 		file.Line($"/// <summary>Every occurrence of <c>{name}</c> in a reader, read as it is asked for.</summary>");
 		file.Line("/// <remarks>");
 		file.Line("/// The input is read through a buffer that is reused, so what is held is what the");
@@ -112,15 +123,15 @@ static partial class CSharpEmitter
 		// whose body runs at the first MoveNext.
 		if (tracing is not null)
 		{
-			using (file.Block($"{AccessOf(publication)} static {returns} {method}(global::System.IO.TextReader input{takes})"))
-				file.Line($"return {TracedOf(method)}(input{(takes.Length > 0 ? ", context" : "")}, Tracing_DotGram.Value);");
+			using (Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited))
+				file.Line($"return {TracedOf(method)}({limits}input{(takes.Length > 0 ? ", context" : "")}, Tracing_DotGram.Value);");
 
 			file.Line();
 		}
 
-		using (file.Block(tracing is null
-			? $"{AccessOf(publication)} static {returns} {method}(global::System.IO.TextReader input{takes})"
-			: $"static {returns} {TracedOf(method)}(global::System.IO.TextReader input{takes}, GramTrace? trace)"))
+		using (tracing is null
+			? Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited)
+			: file.Block($"static {returns} {TracedOf(method)}({limiting}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
 			file.Line("var start  = 0;");
@@ -128,7 +139,7 @@ static partial class CSharpEmitter
 
 			using (file.Block("while (true)"))
 			{
-				file.Line($"var failure = {WindowFailure(places, lines)};");
+				file.Line($"var failure = {WindowFailure(places, lines, text.Probes && limited is not null)};");
 				file.Line();
 
 				if (tracing is null)
@@ -178,7 +189,8 @@ static partial class CSharpEmitter
 
 		EmitOverLines(
 			file, PublishedAccess(publication), $"global::System.Collections.Generic.IEnumerable<{match}>",
-			publication.Joined ? publication.MethodName : method, results.MemberOf(method), name, takes, publication.Joined);
+			publication.Joined ? publication.MethodName : method, results.MemberOf(method), name, takes, publication.Joined,
+			limited is null ? null : (limited, results.MemberOf(limited)));
 	}
 
 	/// <summary>
@@ -193,9 +205,14 @@ static partial class CSharpEmitter
 	/// Whether the grammar names <c>eos</c>, so that the lines are its segments, each read with the
 	/// end of a segment after it, and the method is the only form the publication streams in.
 	/// </param>
+	/// <param name="limited">
+	/// What this method's form that takes the limits of one call is named (<see cref="LimitedOf"/>), and what it
+	/// calls: the reader's form of that name, through the class as <paramref name="called"/> is. Null where the
+	/// forms take none.
+	/// </param>
 	static void EmitOverLines(
 		Writer file, string access, string returns, string method, string called, string name, string takes = "",
-		bool segments = false)
+		bool segments = false, (string Name, string Called)? limited = null)
 	{
 		if (segments)
 		{
@@ -215,13 +232,16 @@ static partial class CSharpEmitter
 			file.Line("/// </remarks>");
 		}
 
-		using (file.Block(
-			$"{access} static {returns} {method}(" +
-			$"global::System.Collections.Generic.IEnumerable<string> input{takes})"))
+		var limits = limited is null ? "" : "limits, ";
+
+		if (limited is { } form)
+			called = form.Called;
+
+		using (Form(file, access, returns, method, $"global::System.Collections.Generic.IEnumerable<string> input{takes}", limited?.Name))
 		{
 			// Through the class: this overload's own parameters are called `input` and `context`, and a
 			// publication may be named either.
-			var call = $"{called}(lines_DotGram{(takes.Length > 0 ? ", context" : "")})";
+			var call = $"{called}({limits}lines_DotGram{(takes.Length > 0 ? ", context" : "")})";
 
 			if (returns.StartsWith("global::System.Collections.Generic.IEnumerable<", StringComparison.Ordinal))
 			{
@@ -230,14 +250,14 @@ static partial class CSharpEmitter
 				file.Line("if (input is null)");
 				file.Then("throw new global::System.ArgumentNullException(nameof(input));");
 				file.Line();
-				file.Line($"return OverLines_DotGram(input{(takes.Length > 0 ? ", context" : "")});");
+				file.Line($"return OverLines_DotGram({limits}input{(takes.Length > 0 ? ", context" : "")});");
 				file.Line();
 
 				var element = returns.Substring(returns.IndexOf('<') + 1, returns.Length - returns.IndexOf('<') - 2);
 
 				using (file.Block(
 					$"static global::System.Collections.Generic.IEnumerable<{element}> OverLines_DotGram(" +
-					$"global::System.Collections.Generic.IEnumerable<string> input{takes})"))
+					$"{(limited is null ? "" : "ParserLimits? limits, ")}global::System.Collections.Generic.IEnumerable<string> input{takes})"))
 				{
 					file.Line($"using var lines_DotGram = new {LinesType}(input);");
 					file.Line();
@@ -312,6 +332,11 @@ static partial class CSharpEmitter
 
 		var returns = $"global::System.Collections.Generic.IEnumerable<{element}>";
 
+		// The form that takes the limits of one call (LimitedOf), which the public one calls; the failures the
+		// parts are read with carry them where a reader of the grammar probes the stack.
+		var limited  = LimitedOf(publication, tries: false);
+		var limiting = parse.Probes && limited is not null;
+
 		file.Line($"/// <summary>Reads <c>{publication.Rule.Name}</c> from a reader, a part at a time.</summary>");
 		file.Line("/// <remarks>");
 		file.Line("/// The input is read through a buffer that is reused, so what is held is the part");
@@ -323,15 +348,15 @@ static partial class CSharpEmitter
 		// whose body runs at the first MoveNext.
 		if (tracing is not null)
 		{
-			using (file.Block($"{AccessOf(publication)} static {returns} {EmittedNameOf(publication)}(global::System.IO.TextReader input{takes})"))
-				file.Line($"return {TracedOf(EmittedNameOf(publication))}(input{context}, Tracing_DotGram.Value);");
+			using (Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited))
+				file.Line($"return {TracedOf(EmittedNameOf(publication))}({(limited is null ? "" : "limits, ")}input{context}, Tracing_DotGram.Value);");
 
 			file.Line();
 		}
 
-		using (file.Block(tracing is null
-			? $"{AccessOf(publication)} static {returns} {EmittedNameOf(publication)}(global::System.IO.TextReader input{takes})"
-			: $"static {returns} {TracedOf(EmittedNameOf(publication))}(global::System.IO.TextReader input{takes}, GramTrace? trace)"))
+		using (tracing is null
+			? Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited)
+			: file.Block($"static {returns} {TracedOf(EmittedNameOf(publication))}({(limited is null ? "" : "ParserLimits? limits, ")}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
 			file.Line("var start  = 0;");
@@ -395,7 +420,7 @@ static partial class CSharpEmitter
 
 					using (file.Block("while (true)"))
 					{
-						file.Line($"seamFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false))};");
+						file.Line($"seamFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
 						file.Line(
 							$"seamEnd{i}     = {recognize(seamRule)}" +
 							$"(window.Span(), start, ref seamFailure{i}{context}{locating});");
@@ -432,7 +457,7 @@ static partial class CSharpEmitter
 
 						using (file.Block("while (true)"))
 						{
-							file.Line($"continuationFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false))};");
+							file.Line($"continuationFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
 							file.Line($"continuationEnd{i} = {probe}(window.Span(), start, ref continuationFailure{i}{context});");
 							file.Line();
 
@@ -518,7 +543,7 @@ static partial class CSharpEmitter
 
 				using (file.Block("while (true)"))
 				{
-					file.Line($"triviaFailure{tag} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false))};");
+					file.Line($"triviaFailure{tag} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
 					file.Line($"triviaEnd{tag} = {recognizer}(window.Span(), start, {hands});");
 					file.Line();
 
@@ -561,7 +586,7 @@ static partial class CSharpEmitter
 
 				using (file.Block("while (true)"))
 				{
-					file.Line($"failure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false))};");
+					file.Line($"failure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
 
 					if (tracing is null)
 						file.Line($"end{i}     = {method}(window.Span(), start, {hands});");
@@ -652,7 +677,7 @@ static partial class CSharpEmitter
 									file.Line();
 								}
 
-								file.Line($"var syncFailure = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false))};");
+								file.Line($"var syncFailure = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
 								file.Line($"at = {sync}(window.Span(), to, ref syncFailure{context});");
 								file.Line();
 
@@ -743,7 +768,8 @@ static partial class CSharpEmitter
 			results.MemberOf(EmittedNameOf(publication)),
 			publication.Rule.Name,
 			takes,
-			publication.Joined);
+			publication.Joined,
+			limited is null ? null : (limited, results.MemberOf(limited)));
 	}
 
 	/// <summary>
@@ -1157,14 +1183,17 @@ static partial class CSharpEmitter
 	/// <c>\n</c> it begins with closes a <c>\r</c> it let go of, which a count over what it holds would
 	/// take for a line of its own.
 	/// </param>
-	static string WindowFailure(bool places, bool lines = false)
+	static string WindowFailure(bool places, bool lines = false, bool limits = false)
 	{
+		// And the limits of the call, where the reader reads them (Failure.Limits).
+		var limited = limits ? ", Limits = limits" : "";
+
 		return !places
-			? $"new {FailureType}()"
+			? limits ? $"new {FailureType} {{ Limits = limits }}" : $"new {FailureType}()"
 			: !lines
-			? $"new {FailureType} {{ Origin = window.Offset }}"
+			? $"new {FailureType} {{ Origin = window.Offset{limited} }}"
 			: $"new {FailureType} {{ Origin = window.Offset, OriginLine = window.LineAt(0) - 1, OriginColumn = window.ColumnAt(0) - 1, " +
-			  "OriginSkip = window.Length > 0 && window.Span()[0] == '\\n' && window.LineAt(1) == window.LineAt(0) ? 1 : 0 }";
+			  $"OriginSkip = window.Length > 0 && window.Span()[0] == '\\n' && window.LineAt(1) == window.LineAt(0) ? 1 : 0{limited} }}";
 	}
 
 	/// <summary>Whether a publication can be read a window at a time (<see cref="Retention.Streams"/>).</summary>

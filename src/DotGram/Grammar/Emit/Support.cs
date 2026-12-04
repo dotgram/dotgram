@@ -102,8 +102,9 @@ static partial class CSharpEmitter
 	const string LimitsField = """
 
 			/// <summary>
-			/// The limits this parse began with: taken from the class's <c>Limits</c> by the first
-			/// reading that needs them, and handed on with the failure to every reading after it.
+			/// The limits this parse began with: the call's own where it was handed some, and otherwise
+			/// taken from the class's <c>Limits</c> by the first reading that needs them; handed on with
+			/// the failure to every reading after it.
 			/// </summary>
 			public ParserLimits? Limits;
 		""";
@@ -698,6 +699,8 @@ static partial class CSharpEmitter
 
 		var text = MatchStruct.Replace("\r\n", "\n");
 
+		// The match's constructor is found by its assignment of `otherwise`, which the held refusal's
+		// constructor does not repeat: its parameter is `said`.
 		text = text.Replace(
 			"\t\t_otherwise = otherwise;\n",
 			"\t\t_otherwise = otherwise;\n\t\t_readingEnd = position + length;\n");
@@ -937,6 +940,57 @@ static partial class CSharpEmitter
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			/// <summary>
+			/// This refusal as an object of its own, or null where the match succeeded: what code
+			/// beside the grammar keeps where it cannot keep the match — a match of another reading's
+			/// type, or of no one type at all — and forwards without saying anything yet. What it says
+			/// is built where it is asked for, as <c>Error</c> is (<c>Refusal_DotGram</c>).
+			/// </summary>
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		/// <summary>
+		/// A refusal held apart from the match that answered it (<c>Match&lt;T&gt;.Held_DotGram</c>): what
+		/// was recorded where the match failed, and nothing built from it. <c>Error</c> and
+		/// <c>ToString</c> say what the match's <c>Error</c> says, built on each ask, so that code
+		/// holding refusals of several grammars may ask any of them alike.
+		/// </summary>
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			/// <summary>Why nothing was recognized: the match's <c>Error</c>, built here and again on each ask.</summary>
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			/// <summary>The same as <c>Error</c>.</summary>
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

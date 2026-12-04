@@ -1,0 +1,268 @@
+﻿using System;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+
+using DotGram.Grammar;
+using DotGram.Language;
+
+using Xunit;
+
+namespace DotGram.Tests;
+
+/// <summary>
+/// The limits of one call (<c>Limited_DotGram_&lt;Name&gt;</c>, <c>LimitedTry_DotGram_&lt;Name&gt;</c>): what code beside a
+/// grammar hands the generated forms where it keeps limits of its own rather than the class's. Each is held against a
+/// class setting it differs from, so that the one the reading obeys is the one it was handed; null is the class's.
+/// </summary>
+public sealed class CallLimitsTests
+{
+	/// <summary>
+	/// A nest deeper than a stack: fewer stacks than it needs, handed to the call, stop it where the class allows any
+	/// number, and any number handed to the call lets it through where the class allows too few. Over every form of a
+	/// whole reading and from a position.
+	/// </summary>
+	[Theory]
+	[InlineData("Parse")]
+	[InlineData("Try")]
+	[InlineData("TryValue")]
+	[InlineData("At")]
+	[InlineData("Window")]
+	public void The_call_s_limits_bound_the_stacks_a_parse_takes(string form)
+	{
+		var host  = Deep();
+		var taken = Taken(host);
+
+		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
+
+		// The class allows any number; the call too few.
+		Call(host, "SetStacks", 0);
+		Assert.Equal("deep", Run(host, form, taken - 1));
+		Assert.Equal(Depth, Run(host, form, null));
+
+		// The class too few; the call any number, and then as many as it takes.
+		Call(host, "SetStacks", taken - 1);
+		Assert.Equal(Depth, Run(host, form, 0));
+		Assert.Equal(Depth, Run(host, form, taken));
+		Assert.Equal("deep", Run(host, form, null));
+	}
+
+	/// <summary>
+	/// A buffered parse holds no more than the call's limits say where the call passes no <c>maxRetained</c>, whatever
+	/// the class's say; <c>maxRetained</c> still wins over both, and null is the class's.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void The_call_s_limits_bound_what_a_buffered_parse_holds(bool bytes)
+	{
+		var host = Buffered();
+
+		// The class holds four, which a record of ten exceeds; the call raises it.
+		Assert.Contains("more than 4 retained", Refused(host, bytes, null, null), StringComparison.Ordinal);
+		Assert.Equal(10, Call(host, "Rows", bytes, 64, null));
+
+		// The class raised; the call lowers it.
+		Call(host, "SetRetained", 64);
+		Assert.Contains("more than 3 retained", Refused(host, bytes, 3, null), StringComparison.Ordinal);
+		Assert.Equal(10, Call(host, "Rows", bytes, null, null));
+
+		// What the call passes as maxRetained wins over the limits it is handed.
+		Assert.Equal(10, Call(host, "Rows", bytes, 3, 64));
+		Assert.Contains("more than 5 retained", Refused(host, bytes, 64, 5), StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// The same through the lazy forms over a reader, which hand the limits on to the iterator they return.
+	/// </summary>
+	[Fact]
+	public void The_call_s_limits_bound_what_a_buffered_find_holds()
+	{
+		var host = Buffered();
+
+		Assert.Contains("more than 4 retained", Assert.IsType<IOException>(Thrown(() => Call(host, "Found", (object?)null))).Message, StringComparison.Ordinal);
+		Assert.Equal(1, Call(host, "Found", 64));
+
+		Call(host, "SetRetained", 64);
+		Assert.Contains("more than 3 retained", Assert.IsType<IOException>(Thrown(() => Call(host, "Found", 3))).Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>How deep the nest is: deeper than one extra stack holds.</summary>
+	const int Depth = 400_000;
+
+	static readonly string Nest = new string('(', Depth) + "a" + new string(')', Depth);
+
+	/// <summary>
+	/// The members the tests call the generated class through, written beside it as code that wraps it would be.
+	/// </summary>
+	const string DeepMembers = """
+
+		#nullable enable
+		public static int Handed;
+
+		public static void SetStacks(int most)
+		{
+			Limits = Limits.WithMaxExtraStacks(most);
+		}
+
+		static partial void OnHandingOff(ref object? state)
+		{
+			global::System.Threading.Interlocked.Increment(ref Handed);
+		}
+
+		public static object Run(string form, string text, int? stacks)
+		{
+			var limits = stacks is int most ? ParserLimits.Default.WithMaxExtraStacks(most) : null;
+
+			try
+			{
+				switch (form)
+				{
+					case "Parse":
+						return Limited_DotGram_ParseStart(limits, text);
+					case "Try":
+						return LimitedTry_DotGram_ParseStart(limits, text).Value;
+					case "TryValue":
+						return LimitedTry_DotGram_ParseStart(limits, text, out var value) ? (object)value : "refused";
+					case "At":
+						return LimitedTry_DotGram_ParseStart(limits, text, 0).Value;
+					default:
+						return LimitedTry_DotGram_ParseStart(limits, text, 0, text.Length).Value;
+				}
+			}
+			catch (global::System.InsufficientExecutionStackException)
+			{
+				return "deep";
+			}
+		}
+		""";
+
+	/// <summary>A grammar that recurses, read by methods that take another stack where theirs runs low.</summary>
+	static Type Deep()
+	{
+		var grammar =
+			"trivia = { ' '* }\nnamespace Lexical\n{\n\ttrivia = none\n\tName = ['a'..'z']+\n}\n" +
+			"Start : @int = only: Value => @(only)\n" +
+			"Value : @int = '(' & v: Value & ')' => @(v + 1) | Lexical.Name => @(0)\n" +
+			"positional parse Start";
+		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			ClassName     = "Grammar",
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Lexical       = true,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: DeepMembers).GetType("Grammar")!;
+	}
+
+	/// <summary>How many extra stacks a parse of the nest takes, with nothing limiting them.</summary>
+	static int Taken(Type host)
+	{
+		var field = host.GetField("Handed")!;
+
+		Call(host, "SetStacks", 0);
+		field.SetValue(null, 0);
+		Assert.Equal(Depth, Run(host, "Parse", null));
+
+		return (int)field.GetValue(null)!;
+	}
+
+	/// <summary>Reads the nest on a thread whose stack runs low early, so that the reading moves.</summary>
+	static object? Run(Type host, string form, int? stacks)
+	{
+		object? answer = null;
+		Exception? thrown = null;
+
+		var thread = new Thread(() =>
+		{
+			try
+			{
+				answer = Call(host, "Run", form, Nest, stacks);
+			}
+			catch (Exception caught)
+			{
+				thrown = caught;
+			}
+		}, 256 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		Assert.Null(thrown);
+
+		return answer;
+	}
+
+	const string BufferedMembers = """
+
+		#nullable enable
+		public static void SetRetained(int most)
+		{
+			Limits = Limits.WithMaxBufferedInputLength(most);
+		}
+
+		public static int Rows(bool bytes, int? retained, int? maxRetained)
+		{
+			var limits = retained is int most ? ParserLimits.Default.WithMaxBufferedInputLength(most) : null;
+			var match  = bytes
+				? LimitedTry_DotGram_All(limits, new global::System.IO.MemoryStream(global::System.Text.Encoding.ASCII.GetBytes("abcdefghij;")), null, maxRetained)
+				: LimitedTry_DotGram_All(limits, new global::System.IO.StringReader("abcdefghij;"), null, maxRetained);
+
+			return match.Value[0];
+		}
+
+		public static int Found(int? retained)
+		{
+			var limits = retained is int most ? ParserLimits.Default.WithMaxBufferedInputLength(most) : null;
+			var count  = 0;
+
+			foreach (var found in Limited_DotGram_Each(limits, new global::System.IO.StringReader("abcdefghij;"), null, null))
+				count++;
+
+			return count;
+		}
+		""";
+
+	/// <summary>A grammar of rows over a reader, held to the limits of what it buffers.</summary>
+	static Type Buffered()
+	{
+		var result = GramCompiler.Compile("""
+			Row : @int = t: ['a'..'z']+ & ';' => @(t.Length)
+			Rows : @int[] = Row*
+			parse Rows as All stream bytes
+			find Row as Each stream
+			""", new GramCompilerOptions { CSharpScanner = RoslynCSharpScanner.Instance, BufferedInput = true, MaxRetained = 4 });
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: BufferedMembers).GetType("Grammar")!;
+	}
+
+	static string Refused(Type host, bool bytes, int? retained, int? maxRetained)
+	{
+		return Assert.IsType<IOException>(Thrown(() => Call(host, "Rows", bytes, retained, maxRetained))).Message;
+	}
+
+	static object? Call(Type host, string method, params object?[] arguments)
+	{
+		try
+		{
+			return host.GetMethod(method)!.Invoke(null, arguments);
+		}
+		catch (TargetInvocationException thrown) when (thrown.InnerException is not null)
+		{
+			throw thrown.InnerException;
+		}
+	}
+
+	static Exception Thrown(Func<object?> action)
+	{
+		var thrown = Record.Exception(action);
+
+		Assert.NotNull(thrown);
+
+		return thrown is TargetInvocationException { InnerException: { } inner } ? inner : thrown;
+	}
+}

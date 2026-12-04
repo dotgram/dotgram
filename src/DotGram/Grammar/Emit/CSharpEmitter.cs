@@ -1105,6 +1105,7 @@ static partial class CSharpEmitter
 					Recognize    = Recognizer,
 					Takes        = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "",
 					Locates      = compiled is { Machine.UsesLocating: true },
+					Probes       = machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes),
 				});
 				file.Line();
 			}
@@ -2271,6 +2272,82 @@ static partial class CSharpEmitter
 		return true;
 	}
 
+	/// <summary>
+	/// What the form of a publication that takes the limits of one call is named: <c>Limited_DotGram_&lt;Name&gt;</c>,
+	/// and <c>LimitedTry_DotGram_&lt;Name&gt;</c> for its <c>Try</c>. Null over segments, whose forms over text are the
+	/// parser's own and read the class's limits (SegmentEmitter).
+	/// </summary>
+	/// <remarks>
+	/// Every public form of a publication is a call of its limited form handing it null, which is the class's own
+	/// <c>Limits</c>, read as the parse begins as it always was. Code beside the grammar that holds limits of its
+	/// own — one parser object of many, each with its own — calls the limited form instead, and nothing about the
+	/// class's setting changes for anybody else. Internal, as everything the generator names for itself is.
+	/// </remarks>
+	internal static string? LimitedOf(Publication publication, bool tries)
+	{
+		if (publication.Joined)
+			return null;
+
+		return Named(tries ? "LimitedTry" : "Limited", publication.MethodName);
+	}
+
+	/// <summary>
+	/// Opens a form of a publication: its public declaration where it takes no limits, and otherwise the public
+	/// declaration written whole as a call of the limited form (<see cref="LimitedOf"/>), handing it null, and then
+	/// the limited form's own declaration, whose body the caller writes. Its parameters are the public form's
+	/// after the limits, their defaults left out.
+	/// </summary>
+	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited)
+	{
+		return Form(file, AccessOf(publication), returns, name, parameters, limited);
+	}
+
+	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
+	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited)
+	{
+		if (limited is null)
+			return file.Block($"{access} static {returns} {name}({parameters})");
+
+		using (file.Block($"{access} static {returns} {name}({parameters})"))
+			file.Line($"return {limited}(null, {Arguments(parameters)});");
+
+		file.Line();
+		file.Line($"/// <summary><c>{name}</c> held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
+
+		return file.Block($"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
+	}
+
+	/// <summary>The parameters of a declaration as a call hands them on: each one's name, <c>ref</c> and <c>out</c> kept.</summary>
+	static string Arguments(string parameters)
+	{
+		var arguments = new List<string>();
+
+		foreach (var parameter in WithoutDefaults(parameters).Split(','))
+		{
+			var words = parameter.Trim().Split(' ');
+			var name  = words[words.Length - 1];
+
+			arguments.Add(words[0] is "ref" or "out" ? words[0] + " " + name : name);
+		}
+
+		return string.Join(", ", arguments);
+	}
+
+	/// <summary>The parameters of a declaration without their defaults (<c>int? bufferSize = null</c>).</summary>
+	static string WithoutDefaults(string parameters)
+	{
+		return parameters.Replace(" = null", "");
+	}
+
+	/// <summary>
+	/// What the limits a parse is held to are read as where a form names them: the call's own, or the class's
+	/// where it was handed none. The class's alone where the form takes no limits.
+	/// </summary>
+	static string LimitsRead(string? limited)
+	{
+		return limited is null ? "Limits" : "(limits ?? Limits)";
+	}
+
 	/// <summary>Writes the methods one publication is called by, over what reads it.</summary>
 	/// <param name="compiled">The machine that reads the publication, as the file keeps it.</param>
 	/// <param name="locating">
@@ -2341,11 +2418,19 @@ static partial class CSharpEmitter
 		var value  = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : built ?? "string";
 		var match  = $"{MatchType}<{value}>";
 
+		// The forms that take the limits of one call, and what the public forms call (LimitedOf).
+		var limited      = LimitedOf(publication, tries: false);
+		var limitedTries = LimitedOf(publication, tries: true);
+
 		// What a reading's failure starts as. In a trace build the reading is handed the sink as it
 		// begins (Begun), which puts itself on the failure. The second reading of a refused input
-		// says that nothing reads what it would build (Machine.ReplaysUnasked).
+		// says that nothing reads what it would build (Machine.ReplaysUnasked). Where the reader
+		// probes the stack, the call's limits, which its first reading takes over the class's.
 		string Fresh(bool quiet, bool unasked = false)
 		{
+			if (probes && limited is not null)
+				return quiet ? $"new {FailureType} {{ Quiet = true, Limits = limits }}" : unasked ? $"new {FailureType} {{ Unasked = true, Limits = limits }}" : $"new {FailureType} {{ Limits = limits }}";
+
 			return quiet ? $"new {FailureType} {{ Quiet = true }}" : unasked ? $"new {FailureType} {{ Unasked = true }}" : $"new {FailureType}()";
 		}
 
@@ -2535,6 +2620,7 @@ static partial class CSharpEmitter
 			Tracing     = tracing,
 			Places      = places,
 			PlacesLines = lines,
+			Probes      = probes,
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -2565,9 +2651,9 @@ static partial class CSharpEmitter
 			file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 			file.Line("/// </exception>");
 
-			using (file.Block($"{AccessOf(publication)} static {value} {method}(string input{takes})"))
+			using (Form(file, publication, value, method, $"string input{takes}", limited))
 			{
-				file.Line($"var match = Try{method}(input{gives});");
+				file.Line(limitedTries is null ? $"var match = Try{method}(input{gives});" : $"var match = {limitedTries}(limits, input{gives});");
 				file.Line();
 				file.Line("if (match.IsSuccess)");
 				file.Then("return match.Value;");
@@ -2687,7 +2773,7 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
-			using (file.Block($"{AccessOf(publication)} static bool Try{method}({parameters}{takes}, out {value} value)"))
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
@@ -2879,7 +2965,7 @@ static partial class CSharpEmitter
 			// whole form is emitted exactly as it always was.
 			var halt = positional ? "halted" : "at";
 
-			using (file.Block($"{AccessOf(publication)} static {match} Try{method}({parameters}{takes})"))
+			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries))
 			{
 				// A window is refused before anything is read where it does not lie in the text.
 				if (windowed)
@@ -4297,25 +4383,31 @@ file.Line("return spare;");
 
 		file.Line($"/// <summary>Every occurrence of <c>{name}</c>, in order, found as it is asked for.</summary>");
 
+		var returns  = $"global::System.Collections.Generic.IEnumerable<{match}>";
+		var limited  = LimitedOf(publication, tries: false);
+		var limiting = limited is null ? "" : "ParserLimits? limits, ";
+		var limits   = limited is null ? "" : "limits, ";
+
 		if (tracing is not null)
 		{
-			using (file.Block(
-				$"{AccessOf(publication)} static global::System.Collections.Generic.IEnumerable<{match}> {method}(string input{takes})"))
+			using (Form(file, publication, returns, method, $"string input{takes}", limited))
 			{
-				file.Line($"return {TracedOf(method)}(input{gives}, Tracing_DotGram.Value);");
+				file.Line($"return {TracedOf(method)}({limits}input{gives}, Tracing_DotGram.Value);");
 			}
 
 			file.Line();
 			file.Line($"/// <summary>What <c>{method}</c> enumerates, reporting to the sink that was set where it was called.</summary>");
 		}
 
-		using (file.Block(tracing is null
-			? $"{AccessOf(publication)} static global::System.Collections.Generic.IEnumerable<{match}> {method}(string input{takes})"
-			: $"static global::System.Collections.Generic.IEnumerable<{match}> {TracedOf(method)}(string input{takes}, GramTrace? trace)"))
+		using (tracing is null
+			? Form(file, publication, returns, method, $"string input{takes}", limited)
+			: file.Block($"static {returns} {TracedOf(method)}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))
 			{
-				file.Line($"var failure = new {FailureType} {{ Quiet = true }};");
+				file.Line(text.Probes && limited is not null
+					? $"var failure = new {FailureType} {{ Quiet = true, Limits = limits }};"
+					: $"var failure = new {FailureType} {{ Quiet = true }};");
 				file.Line();
 
 				var call = $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})";
@@ -6865,6 +6957,9 @@ file.Line("return spare;");
 
 		/// <summary>And the lines before it (<see cref="PlacesLines"/>).</summary>
 		public bool PlacesLines { get; init; }
+
+		/// <summary>Whether its reader probes the stack, and so reads the limits a call is held to (<c>Machine.Probes</c>).</summary>
+		public bool Probes { get; init; }
 	}
 
 	/// <summary>

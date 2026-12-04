@@ -28,18 +28,27 @@ static partial class CSharpEmitter
 
 		file.Line("/// <summary>Lazily parses consecutive elements; malformed input throws during enumeration.</summary>");
 
+		// The form that takes the limits of one call (LimitedOf), which the public one calls; its failures
+		// carry them where the reader probes the stack.
+		var limited  = LimitedOf(publication, tries: false);
+		var limiting = limited is null ? "" : "ParserLimits? limits, ";
+		var limits   = limited is null ? "" : "limits, ";
+		var fresh    = text.Probes && limited is not null
+			? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
+			: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";";
+
 		if (tracing is not null)
 		{
-			using (file.Block($"{AccessOf(publication)} static {type} {EmittedNameOf(publication)}(string input{takes})"))
-				file.Line($"return {TracedOf(EmittedNameOf(publication))}(input{gives}, Tracing_DotGram.Value);");
+			using (Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited))
+				file.Line($"return {TracedOf(EmittedNameOf(publication))}({limits}input{gives}, Tracing_DotGram.Value);");
 
 			file.Line();
 			file.Line($"/// <summary>What <c>{EmittedNameOf(publication)}</c> enumerates, reporting to the sink that was set where it was called.</summary>");
 		}
 
-		using (file.Block(tracing is null
-			? $"{AccessOf(publication)} static {type} {EmittedNameOf(publication)}(string input{takes})"
-			: $"static {type} {TracedOf(EmittedNameOf(publication))}(string input{takes}, GramTrace? trace)"))
+		using (tracing is null
+			? Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited)
+			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
 			file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
@@ -49,13 +58,13 @@ static partial class CSharpEmitter
 			{
 				if (tracing is null)
 				{
-					file.Line($"var failure = new {FailureType}()" + (publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
+					file.Line($"var failure = new {FailureType}()" + fresh);
 					file.Line($"var end = {MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands});");
 					file.Line($"if (end <= start) throw new global::System.FormatException({failed});");
 				}
 				else
 				{
-					file.Line($"var failure = new {FailureType}()" + (publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
+					file.Line($"var failure = new {FailureType}()" + fresh);
 					file.Line(TraceBegin("read", name, "start", machine, "input", null, sink: "trace"));
 					TracedRead(file, $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})", built, declare: true, sink: "trace");
 
