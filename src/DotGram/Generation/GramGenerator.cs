@@ -584,6 +584,18 @@ sealed class GramGenerator : IIncrementalGenerator
 		return asked.Trim().ToLowerInvariant() is "" or "none" or "summary" or "full";
 	}
 
+	/// <summary>
+	/// Whether one of the author's parts of a type says who may see it. A part that says nothing leaves it to
+	/// another part, and where every part says nothing a nested type is private.
+	/// </summary>
+	static bool StatesAccess(INamedTypeSymbol type)
+	{
+		return type.DeclaringSyntaxReferences.Any(static reference =>
+			reference.GetSyntax() is MemberDeclarationSyntax declaration &&
+			declaration.Modifiers.Any(static modifier => modifier.Kind() is
+				SyntaxKind.PublicKeyword or SyntaxKind.InternalKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword));
+	}
+
 	/// <summary>The symbol under which emitted code carries the counters of the repository's tests.</summary>
 	const string CountsSymbol = "DOTGRAM_COUNTS";
 
@@ -1656,6 +1668,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			SpanDeclared   = host.SpanDeclared,
 			SpanDeclaredInReading = host.SpanDeclaredInReading,
 			InputDeclared  = host.InputDeclared,
+			InputDeclaredInReading = host.InputDeclaredInReading,
+			AccessUnstated = host.AccessUnstated.Items,
 			TypesDeclared  = host.TypesDeclared.Items,
 			MembersDeclared = host.SharesLimits ? host.HostMembersDeclared.Items : host.MembersDeclared.Items,
 			MembersDeclaredInReading = host.SharesLimits && host.Options.Name is { Length: > 0 } ? host.MembersDeclared.Items : [],
@@ -1732,8 +1746,8 @@ sealed class GramGenerator : IIncrementalGenerator
 					host.Namespace,
 					host.ClassName,
 					result.SharedNeeds,
-					host.SpanDeclared,
-					host.InputDeclared,
+					host.SpanDeclared && !host.AccessUnstated.Items.Contains("SourceSpan"),
+					host.InputDeclared && !host.AccessUnstated.Items.Contains("ParserInput"),
 					host.Options.MaxBufferedInputLength,
 					host.Options.MaxExtraStacks)
 				: null);
@@ -2075,6 +2089,8 @@ sealed class GramGenerator : IIncrementalGenerator
 		bool    SpanDeclared   = false,
 		bool    SpanDeclaredInReading = false,
 		bool    InputDeclared  = false,
+		bool    InputDeclaredInReading = false,
+		EquatableArray<string> AccessUnstated = default,
 		EquatableArray<string> TypesDeclared   = default,
 		EquatableArray<string> MembersDeclared = default,
 		EquatableArray<string> HostMembersDeclared = default,
@@ -2313,6 +2329,19 @@ sealed class GramGenerator : IIncrementalGenerator
 			var spanDeclaredInReading = suffixDeclared &&
 				type.GetTypeMembers(suffix!).Any(static reading => reading.GetTypeMembers("SourceSpan").Length > 0);
 
+			// The same for the view of the input (GramCompilerOptions.InputDeclaredInReading).
+			var inputDeclaredInReading = suffixDeclared &&
+				type.GetTypeMembers(suffix!).Any(static reading => reading.GetTypeMembers("ParserInput", 1).Length > 0);
+
+			// The span and the view the author declares a part of, in the host or in the reading's class, with
+			// nothing said of who may see them: the generated part says it then (GramCompilerOptions.AccessUnstated).
+			var accessUnstated = new[] { ("SourceSpan", 0), ("ParserInput", 1) }
+				.Where(one => type.GetTypeMembers(one.Item1, one.Item2)
+					.Concat(suffixDeclared ? type.GetTypeMembers(suffix!).SelectMany(reading => reading.GetTypeMembers(one.Item1, one.Item2)) : [])
+					.Any(static declared => !StatesAccess(declared)))
+				.Select(static one => one.Item1)
+				.ToArray();
+
 			// What the author declares in the class the reading goes into under a name the generated part
 			// declares beside it (GramCompilerOptions.MembersDeclared). A reading's class the author did
 			// not declare holds nothing of the author's.
@@ -2331,11 +2360,12 @@ sealed class GramGenerator : IIncrementalGenerator
 				.ToArray();
 
 			// The classes the author declares in the class the reading goes into, which a rule's type of
-			// the same name is a part of (GramCompilerOptions.TypesDeclared).
+			// the same name is a part of, where the author's part says who may see it
+			// (GramCompilerOptions.TypesDeclared). A part that says nothing leaves it to the generated part.
 			var typesDeclared = into is null
 				? []
 				: into.GetTypeMembers()
-					.Where(static nested => nested is { TypeKind: TypeKind.Class, Arity: 0 })
+					.Where(static nested => nested is { TypeKind: TypeKind.Class, Arity: 0 } && StatesAccess(nested))
 					.Select(static nested => nested.Name)
 					.Distinct(StringComparer.Ordinal)
 					.OrderBy(static name => name, StringComparer.Ordinal)
@@ -2440,6 +2470,8 @@ sealed class GramGenerator : IIncrementalGenerator
 				SpanDeclared:   spanDeclared,
 				SpanDeclaredInReading: spanDeclaredInReading,
 				InputDeclared:  inputDeclared,
+				InputDeclaredInReading: inputDeclaredInReading,
+				AccessUnstated: new EquatableArray<string>([.. accessUnstated]),
 				TypesDeclared:  new EquatableArray<string>([.. typesDeclared]),
 				MembersDeclared: new EquatableArray<string>([.. membersDeclared]),
 				HostMembersDeclared: new EquatableArray<string>([.. hostMembersDeclared]),

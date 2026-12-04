@@ -148,6 +148,31 @@ public sealed class GeneratedSurfaceTests
 	}
 
 	/// <summary>
+	/// A part of the view declared in the class of a host's one reading is where the view is written, and
+	/// raises it; in the class of a reading of a host with several it would be a second view, and is refused.
+	/// </summary>
+	[Theory]
+	[InlineData("")]
+	[InlineData(" stream")]
+	public void A_view_declared_in_the_class_of_a_reading_is_written_there(string form)
+	{
+		var assembly = GeneratorDriverTests.Build(
+			"[DotGram.Gram(\"W = @Digit+\\nparse W" + form + "\", Name = \"Fast\")]\n" +
+			"public static partial class Probe\n{\npublic static partial class Fast\n{\npublic ref partial struct ParserInput<T> { }\n}\n" +
+			"public static bool Digit(Fast.ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
+
+		Assert.True(assembly.GetType("Probe+Fast+ParserInput`1")!.IsNestedPublic);
+		Assert.Null(assembly.GetType("Probe+ParserInput`1"));
+
+		var run = GeneratorDriverTests.RunGenerator(
+			"[DotGram.Gram(\"W = @Digit+\\nparse W\")]\n[DotGram.GramParserVariant(\"Slow\", Carrier = DotGram.GramCarrier.Deferred)]\n" +
+			"public static partial class Probe\n{\npublic static partial class Slow\n{\npublic ref partial struct ParserInput<T> { }\n}\n" +
+			"static bool Digit(ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
+
+		Assert.Contains(run.Diagnostics, static one => one.Id == "GRAM5018" && one.GetMessage().Contains("ParserInput"));
+	}
+
+	/// <summary>
 	/// A rule's type is public where a public publication's value reaches it — the value itself, and from
 	/// there the types of its properties, arrays and options among them — and internal where none does.
 	/// </summary>
@@ -212,6 +237,28 @@ public sealed class GeneratedSurfaceTests
 		Assert.True(assembly.GetType("Probe+Pair")!.IsNestedPublic);
 		Assert.True(assembly.GetType("Probe+Pair")!.IsSealed);
 		Assert.True(assembly.GetType("Probe+Item")!.IsNestedPublic);
+	}
+
+	/// <summary>
+	/// A part the host declares that says nothing of who may see the type only places it: the generated
+	/// part says what it would say without it, where a nested type would otherwise be private.
+	/// </summary>
+	[Fact]
+	public void A_part_that_says_nothing_of_access_leaves_it_to_the_generated_part()
+	{
+		var assembly = Host(
+			"Pair = a: Item & ',' & b: Item\nItem = d: ['0'..'9']\nWord : @SourceSpan = ['a'..'z']+\nparse Pair\nparse Word",
+			"partial class Pair { public override string ToString() { return \"pair\"; } }\npartial struct SourceSpan { }");
+
+		Assert.True(assembly.GetType("Probe+Pair")!.IsNestedPublic);
+		Assert.True(assembly.GetType("Probe+SourceSpan")!.IsNestedPublic);
+
+		var view = GeneratorDriverTests.Build(
+			"[DotGram.Gram(\"W = @Digit+\\nparse W stream\", Name = \"Fast\")]\n" +
+			"public static partial class Probe\n{\npublic static partial class Fast\n{\nref partial struct ParserInput<T> { }\n}\n" +
+			"static bool Digit(Fast.ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
+
+		Assert.True(view.GetType("Probe+Fast+ParserInput`1")!.IsNestedAssembly);
 	}
 
 	static System.Reflection.Assembly Host(string grammar, string members, string options = "")

@@ -60,6 +60,12 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="CSharpHostShape.InputDeclared"/>
 	public bool InputDeclared { get => Host.InputDeclared; set => Host.InputDeclared = value; }
 
+	/// <inheritdoc cref="CSharpHostShape.InputDeclaredInReading"/>
+	public bool InputDeclaredInReading { get => Host.InputDeclaredInReading; set => Host.InputDeclaredInReading = value; }
+
+	/// <inheritdoc cref="CSharpHostShape.AccessUnstated"/>
+	public IReadOnlyList<string> AccessUnstated { get => Host.AccessUnstated; set => Host.AccessUnstated = value; }
+
 	/// <inheritdoc cref="CSharpHostShape.TypesDeclared"/>
 	public IReadOnlyList<string> TypesDeclared { get => Host.TypesDeclared; set => Host.TypesDeclared = value; }
 

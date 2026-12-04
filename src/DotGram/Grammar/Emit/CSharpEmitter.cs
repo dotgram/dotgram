@@ -828,7 +828,7 @@ static partial class CSharpEmitter
 
 		if (!options.SharedTypes && spanNeeded && spanInHost)
 		{
-			file.Write(SourceSpanOf(declared: true, spanShown));
+			file.Write(SourceSpanOf(declared: !options.AccessUnstated.Contains("SourceSpan"), spanShown));
 			file.Line();
 		}
 
@@ -840,7 +840,7 @@ static partial class CSharpEmitter
 		if (!options.SharedTypes && inputViewed && inputInHost)
 		{
 			file.Write(ParserInputSource);
-			file.Write(ParserInputOf(declared: true));
+			file.Write(ParserInputOf(declared: !options.AccessUnstated.Contains("ParserInput")));
 			file.Line();
 		}
 
@@ -1236,7 +1236,9 @@ static partial class CSharpEmitter
 		// into the second read, and the type it names is the file's either way.
 		if (!options.SharedTypes && spanNeeded && !spanInHost)
 		{
-			file.Write(SourceSpanOf(options.Suffix is { Length: > 0 } ? options.SpanDeclaredInReading : options.SpanDeclared, spanShown));
+			file.Write(SourceSpanOf(
+				(options.Suffix is { Length: > 0 } ? options.SpanDeclaredInReading : options.SpanDeclared) && !options.AccessUnstated.Contains("SourceSpan"),
+				spanShown));
 			file.Line();
 		}
 
@@ -1330,7 +1332,9 @@ static partial class CSharpEmitter
 				file.Write(ParserInputSource);
 
 			if (inputViewed)
-				file.Write(ParserInputOf(options.InputDeclared));
+				file.Write(ParserInputOf(
+					(options.Suffix is { Length: > 0 } ? options.InputDeclaredInReading : options.InputDeclared) &&
+						!options.AccessUnstated.Contains("ParserInput")));
 		}
 
 		// The limits a caller may change at run time: what the readers and the buffered overloads read as a
