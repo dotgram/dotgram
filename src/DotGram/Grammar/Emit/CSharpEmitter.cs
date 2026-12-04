@@ -2305,33 +2305,49 @@ static partial class CSharpEmitter
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
 	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited)
 	{
+		var block = file.Block($"{access} static {returns} {name}({parameters})");
+
 		if (limited is null)
-			return file.Block($"{access} static {returns} {name}({parameters})");
+			return block;
 
-		using (file.Block($"{access} static {returns} {name}({parameters})"))
-			file.Line($"return {limited}(null, {Arguments(parameters)});");
-
-		file.Line();
-		file.Line($"/// <summary><c>{name}</c> held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
-
-		var block = file.Block($"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
-
-		return new Limiting(file, file.Length, block);
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
 	}
 
 	/// <summary>
-	/// The body of a limited form, closed: where nothing in it reads the limits — a reading whose reader does not
-	/// probe the stack, over input it does not buffer — it says so where it begins (<c>_ = limits;</c>), since the
-	/// parameter is there for the signature, which is one for every grammar whatever its readers read.
+	/// A public form and its limited form, written from one body: the body the caller wrote into the public form is
+	/// written again as the limited form's, which has the limits for a parameter where the public form has them as a
+	/// local that is null. The public form is thus what it was before limits were taken per call — no call in front
+	/// of the reading — and both say the same, which is the body.
 	/// </summary>
-	sealed class Limiting(Writer file, int start, IDisposable block) : IDisposable
+	/// <remarks>
+	/// Where nothing in the body reads the limits — a reading whose reader does not probe the stack, over input it
+	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
+	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
+	/// </remarks>
+	sealed class Limiting(Writer file, int start, IDisposable block, string header) : IDisposable
 	{
 		public void Dispose()
 		{
-			if (!file.Contains("limits", start))
-				file.InsertLine(file.InsertLine(start, "_ = limits;"), "");
+			var body  = file.Since(start);
+			var reads = body.Contains("limits", StringComparison.Ordinal);
+
+			if (reads)
+				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
 
 			block.Dispose();
+
+			file.Line();
+			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
+
+			using (file.Block(header))
+			{
+				var at = file.Length;
+
+				file.Write(body);
+
+				if (!reads)
+					file.InsertLine(file.InsertLine(at, "_ = limits;"), "");
+			}
 		}
 	}
 
