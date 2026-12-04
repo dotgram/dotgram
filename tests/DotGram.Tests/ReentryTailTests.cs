@@ -107,7 +107,7 @@ public sealed class ReentryTailTests
 		foreach (var rule in found)
 			Assert.Equal(tail, Reentry.Marked(graph, rule));
 
-		Assert.Equal(tail, Reentry.Any(graph));
+		Assert.Equal(tail, Reentry.MarkedRules(graph).Count > 0);
 	}
 
 	/// <summary>
@@ -213,16 +213,15 @@ public sealed class ReentryTailTests
 	}
 
 	/// <summary>
-	/// A cycle with something read after the call back, or whose reading depends on a value it builds or on the context,
-	/// is generated as the parser without the check is, character for character, in every reading form: no check, no
-	/// count and nothing thrown; it reads as it always read.
+	/// A cycle that may come back with nothing read after the call back, whose call back something besides the rest of
+	/// its alternative sees (here a repetition marked recover), or whose reading depends on a value it builds or on the
+	/// context, is generated as the parser without the check is, character for character, in every reading form: no
+	/// check, no count and nothing thrown; it reads as it always read.
 	/// </summary>
 	[Theory]
 	[InlineData("T = A & 'c'\nA = (@Still & A)? & @Still & A | 'b' & A")]
 	[InlineData("T = A & eof\nA = 'a' & A | @Still & A | 'b' | B & 'z'\nB = @Still & A")]
 	[InlineData("T = d: A & when @(d >= 5)\nA : @int = 'a' => @(1) | @Still & i: A => @(i + 1)")]
-	[InlineData("T = @Still & n: T & 'b' | 'x'+")]
-	[InlineData("T = P('a', 'b')\nP(x, y) = @Still & P(y, x) & x | y")]
 	[InlineData("T = E\nE = @Still & E << 2 | E & '+' & E << 1 | 'x'")]
 	[InlineData("T = ((@Still & T & 'b' | 'x')* recover ',' & ';')* recover ';' & eof")]
 	public void A_cycle_left_unchecked_is_written_as_without_the_check(string grammar)
@@ -242,6 +241,56 @@ public sealed class ReentryTailTests
 					Assert.Equal(without.Sources, with.Sources);
 					Assert.Contains(with.Told, static one => one.Id == Reentry.Reenters);
 				}
+	}
+
+	/// <summary>
+	/// A cycle that reads something after the call back on every way round, read as it is written, counts its entries
+	/// standing at a position: it answers as the parser without the count wherever that one ends, input for input — verdict,
+	/// end, outcome and message — by methods and in the engine, and ends wherever that one goes round.
+	/// </summary>
+	[Theory]
+	[InlineData("T = @Still & n: T & 'b' | 'x'+", "xb")]
+	[InlineData("T = P('a', 'b')\nP(x, y) = @Still & P(y, x) & x | y", "ab")]
+	[InlineData("T = (@Still & T | 'a') & 'b'", "ab")]
+	[InlineData("T = d: A & when @(d >= 1) & eof\nA : @int = 'a' => @(1) | @Still & i: A & 'b' => @(i + 1)", "ab")]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & B\nB = A & 'b'", "abc")]
+	public void A_cycle_with_something_read_after_the_call_back_is_counted(string grammar, string alphabet)
+	{
+		var (ended, round) = (0, 0);
+
+		foreach (var direct in new[] { true, false })
+		{
+			var (counted, countedSource) = Build(grammar, direct, unchecked_: false);
+			var (without, withoutSource) = Build(grammar, direct, unchecked_: true);
+
+			Assert.NotEqual(withoutSource, countedSource);
+			Assert.Contains("reentries", countedSource, StringComparison.Ordinal);
+
+			foreach (var input in Inputs(alphabet, 4))
+			{
+				var expected = Answer(without, input);
+				var got      = Answer(counted, input);
+
+				Assert.True(got != "LOOP", $"{(direct ? "direct" : "engine")} \"{input}\": the count goes round");
+
+				if (expected == "LOOP")
+				{
+					round++;
+
+					continue;
+				}
+
+				Assert.True(
+					expected == got,
+					$"{(direct ? "direct" : "engine")} \"{input}\": without the count {expected} | counted {got}");
+
+				ended++;
+			}
+		}
+
+		Assert.True(round > 0, "no input the parser without the count goes round on: the grammar shows nothing");
+
+		TestContext.Current.SendDiagnosticMessage($"{ended} inputs answered alike, {round} where the parser without the count goes round");
 	}
 
 	/// <summary>

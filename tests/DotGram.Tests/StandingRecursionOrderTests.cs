@@ -899,22 +899,85 @@ public sealed class StandingRecursionOrderTests
 		}
 	}
 
-	/// <summary>A value guard in a caller reads what the cycle builds: the rule is read as written, as in 0.3.0.</summary>
+	/// <summary>
+	/// A value guard in a caller reads what the cycle builds: the rule is read as written, as in 0.3.0, the build says so
+	/// for that reason, and the parse takes the fewest steps the guard lets through — the left recursion without the
+	/// recognizer would take them all and leave nothing to what follows.
+	/// </summary>
 	[Fact]
 	public void A_value_guard_on_the_way_keeps_the_rule_as_written()
 	{
 		var grammar = """
-			T = d: Sum & when @(d >= 2) & eof
-			Sum : @int = Num => @(1)
-			    | @Ws & s: Sum & '+' & Num => @(s + 1)
+			T   : @string = d: Sum & when @(d >= 2) & r: ('+' & Num)* => @(Text(d) + "|" + r)
+			Sum : @int    = Num => @(1)
+			              | @Ws & s: Sum & '+' & Num => @(s + 1)
 			Num = ['0'..'9']+
-			parse T
 			""".ReplaceLineEndings("\n");
 
-		var result = GramCompiler.Compile(grammar, Options(direct: true, tape: false, buffered: false, lexical: false));
+		var result = GramCompiler.Compile(grammar + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
 
 		Assert.DoesNotContain(result.Diagnostics, static one => GrammarNormalizer.IsStandingRefused(one));
-		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5021" && one.Message.Contains("is read as it is written", StringComparison.Ordinal));
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
+		Assert.Contains(
+			result.Diagnostics,
+			static one => one.Id == "GRAM5021" && one.Message.Contains("'T', which calls into it, reads a 'when'", StringComparison.Ordinal));
+
+		foreach (var (direct, tape, buffered) in Readings)
+			Assert.Equal("ok@7 2|+1+1", Answer(Build(grammar, direct, tape, buffered, lexical: false, out _), "1+1+1+1", typeof(string)));
+	}
+
+	/// <summary>
+	/// A rule that counts its entries at a position is called twice there after a deep attempt — first where what follows
+	/// refuses every reading of it, then where nothing does: the second call answers as the first would have, with the
+	/// memo asked for and without, over characters and with tokens asked for, and as the parser without the count wherever
+	/// that one ends. What an entry inside the rule's own chain read is never handed to a shallower one: such a rule is not
+	/// remembered, and its grammar, whose syntactic rules call a recognizer, is not cut into tokens either, where alone a
+	/// reader remembers.
+	/// </summary>
+	[Theory]
+	[InlineData("1+2+3",  "ok@5 3")]
+	[InlineData("1+2+3!", "ok@6 3!")]
+	[InlineData("1",      "ok@1 1")]
+	[InlineData("1+",     "no@2")]
+	[InlineData("1+2!+3", "no@4")]
+	public void A_counted_rule_called_twice_at_a_position_answers_alike_with_the_memo_and_without(string input, string expected)
+	{
+		var grammar = """
+			T   : @string = s: Sum & when @(s >= 0) & '!' => @(Text(s) + "!") | s: Sum => @(Text(s))
+			Sum : @int    = Num => @(1)
+			              | @Ws & s: Sum & '+' & Num => @(s + 1)
+			Num : string  = ['0'..'9']+
+			""".ReplaceLineEndings("\n");
+
+		var wrong = new List<string>();
+
+		foreach (var lexical in new[] { false, true })
+			foreach (var memo in new[] { true, false })
+				foreach (var (direct, tape, buffered) in Readings)
+				{
+					var source  = lexical ? Lexical(grammar) : grammar;
+					var options = Options(direct, tape, buffered, lexical);
+
+					options.MemoiseFailures  = memo;
+					options.MemoiseSuccesses = memo;
+
+					var result = GramCompiler.Compile(source + "\nparse T", options);
+
+					EmittedCode.Quiet(result.Diagnostics.Where(static one => one.Id is not (GramCompiler.BufferedUnsupported or GramCompiler.NotCut or "GRAM4016")));
+
+					var host   = buffered ? ViewHost : SpanHost;
+					var parser = EmittedCode.Compile(result.Sources[0].Text, className: "Probe", declarationMembers: host, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+					var answer = Answer(parser, input, typeof(string));
+
+					if (answer != expected)
+						wrong.Add($"{(lexical ? "tokens" : "characters")} memo {memo} {(direct ? "direct" : "engine")}/{(tape ? "tape" : "immediate")}/{(buffered ? "view" : "span")}: {answer}");
+				}
+
+		Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+
+		var old = Answer(Unchecked(() => Build(grammar, direct: true, tape: false, buffered: false, lexical: false, out _)), input, typeof(string));
+
+		Assert.True(old == "LOOP" || old == expected, $"0.3.0: {old}");
 	}
 
 	/// <summary>
