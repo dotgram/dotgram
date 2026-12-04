@@ -168,8 +168,8 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// The check is printed in both shapes a rule read by methods takes: in the method that reads the rule again
-	/// where it has a way back into it, and in a method in front of it where it has none; and nothing of it is printed
-	/// for a cycle with something read after the call back.
+	/// where it has a way back into it, and in a method in front of it where it has none; and for a cycle with something
+	/// read after the call back, the count of the entries standing at a position instead of the cut.
 	/// </summary>
 	[Fact]
 	public void Both_shapes_of_the_reader_are_checked()
@@ -188,8 +188,9 @@ public sealed class ReentryTests
 		var dispatched = Source(Table.Single(static row => row.Name == "dispatched").Grammar);
 		var tail       = Source(Table.Single(static row => row.Name == "tail").Grammar);
 
-		Assert.DoesNotContain("standing", plain, StringComparison.Ordinal);
-		Assert.DoesNotContain("reentr", plain, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("if (reentries > text.Length - pos)", plain, StringComparison.Ordinal);
+		Assert.Contains("standings0 = reentries;", plain, StringComparison.Ordinal);
+		Assert.DoesNotContain("standings", dispatched, StringComparison.Ordinal);
 		Assert.Contains("var read = Reentering_T(pos);", dispatched, StringComparison.Ordinal);
 		Assert.DoesNotContain("Reentering_T", tail, StringComparison.Ordinal);
 

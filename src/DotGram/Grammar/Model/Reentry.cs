@@ -27,8 +27,10 @@ namespace DotGram.Grammar.Model;
 /// is read after the call back (<see cref="Passes"/>), the rule is marked: it gets a check at its
 /// entry, which cuts an entry at a position the rule already stands at, at once (the reader and the
 /// engine print it from this fact). Where something is, a parse may need the rule entered there more
-/// than once, and no check on the rule and the position is exact: such a rule is not marked, and is
-/// written as it always was, as is every other rule.
+/// than once, and no check on the rule and the position is exact: such a rule is not marked. Where every
+/// way round reads something after the call back it is bounded instead (<see cref="Bounded"/>): its
+/// entries at one position are counted, and one deeper than the input left could need fails. Every
+/// other rule is written as it always was.
 /// </para>
 /// <para>
 /// Worked out once a graph, on the graph as it is emitted: after every pass that makes or rewrites
@@ -54,6 +56,9 @@ static class Reentry
 
 		/// <summary>The rules cut at once: those of a cycle that passes on what follows it unchanged.</summary>
 		public readonly HashSet<RuleSymbol> Marked = [];
+
+		/// <summary>The rules not cut at once whose every way round reads something after the call back: their entries at one position are counted.</summary>
+		public readonly HashSet<RuleSymbol> Bounded = [];
 
 		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept)> Told = [];
 	}
@@ -88,16 +93,53 @@ static class Reentry
 		return Of(graph).Marked.Contains(rule);
 	}
 
+	/// <summary>
+	/// Whether a rule not marked comes back to itself where it stands only through ways that read something after the call
+	/// back, which nothing but the call's own alternative sees: its live entries at one position are counted, and an entry
+	/// deeper than the input left from there, plus one, fails as an alternative does.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Reading is a search in depth over every way the rule can be read. Where each way round reads at least one
+	/// character after the call back, a reading that ends with <c>k</c> entries of the rule live at one position has read
+	/// at least <c>k - 1</c> characters from there, so an entry deeper than the input left plus one is on no way to a
+	/// reading that ends: cutting it takes away only ways that fail, or that the search would never have come back from,
+	/// and leaves every other in its order. Whatever a guard on the way reads, the count changes no answer a parse without
+	/// it gives, and ends every parse that went round in this rule.
+	/// </para>
+	/// <para>
+	/// That holds only where what an entry answers reaches nothing but the rest of its own alternative. A call back under a
+	/// lookahead, inside braces or a repetition, is seen by something else as well — a lookahead's sign, the first reading
+	/// a <c>{ }</c> keeps, a turn that ends a repetition where it fails — and an entry cut there could change what the
+	/// parse answers. A way round that may read nothing after the call back is the same: the levels at one position then
+	/// differ, if at all, by something other than the text. Such a rule is not bounded, and is read as it is written.
+	/// </para>
+	/// </remarks>
+	public static bool Bounded(RecognitionGraph graph, RuleSymbol rule)
+	{
+		return Of(graph).Bounded.Contains(rule);
+	}
+
+	/// <summary>The rules of a graph with a check at their entry, marked or bounded, in the order of its rules.</summary>
+	public static IReadOnlyList<RuleSymbol> CheckedRules(RecognitionGraph graph)
+	{
+		var facts = Of(graph);
+
+		return [.. graph.Rules.Where(rule => facts.Marked.Contains(rule) || facts.Bounded.Contains(rule))];
+	}
+
 	/// <summary>Whether a rule can come back to itself where it stands, through a recognizer that does not move: marked or not.</summary>
 	public static bool Found(RecognitionGraph graph, RuleSymbol rule)
 	{
 		return Of(graph).Found.Contains(rule);
 	}
 
-	/// <summary>Whether any rule of the graph is marked: where none is, nothing of the check is written.</summary>
+	/// <summary>Whether any rule of the graph is marked or bounded: where none is, nothing of the check is written.</summary>
 	public static bool Any(RecognitionGraph graph)
 	{
-		return Of(graph).Marked.Count > 0;
+		var facts = Of(graph);
+
+		return facts.Marked.Count > 0 || facts.Bounded.Count > 0;
 	}
 
 	/// <summary>The marked rules of a graph, in the order of its rules.</summary>
@@ -225,6 +267,8 @@ static class Reentry
 
 			if (cut)
 				facts.Marked.UnionWith(members);
+			else if (ReadsAfter(around, graph))
+				facts.Bounded.UnionWith(members);
 
 			// Told once, from the rule written first, on the rule whose call closes the cycle.
 			var first = members.OrderBy(rule => order[rule]).First();
@@ -336,6 +380,119 @@ static class Reentry
 				case Node.Counted  (var counted, _, _):  pending.Push((counted, false)); break;
 				case Node.Atomic   (var atomic):         pending.Push((atomic, false));  break;
 				case Node.Lookahead(_, var ahead):       pending.Push((ahead, false));   break;
+			}
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Whether every way round a component reads something after one of its calls back, and what each call back answers
+	/// is seen by nothing but the rest of its alternative (<see cref="Bounded"/>): no call around the component under a
+	/// lookahead, braces or a repetition, and no cycle among the calls that may be followed by nothing.
+	/// </summary>
+	static bool ReadsAfter(HashSet<RuleSymbol> around, RecognitionGraph graph)
+	{
+		// A rule climbed at strengths has its loop of operators in its body, after the call it climbs from: a loop that may
+		// read nothing, which the walk finds as it finds any other.
+		var loose = new Dictionary<RuleSymbol, HashSet<RuleSymbol>>();
+
+		foreach (var rule in around)
+		{
+			var calls = new HashSet<RuleSymbol>();
+
+			if (graph.Bodies.TryGetValue(rule, out var body) && !LooseCalls(body, around, graph, calls))
+				return false;
+
+			loose[rule] = calls;
+		}
+
+		var cycles = new CallGraph([.. around], rule => loose[rule]);
+
+		return !around.Any(cycles.Recurses);
+	}
+
+	/// <summary>
+	/// The calls of a body into a component that may be reached without moving and are not followed, in their alternative,
+	/// by something that has to read (<paramref name="loose"/>): the walk of <see cref="LeftCalls"/>, told at each part
+	/// whether something after it has to. False where such a call stands inside a part whose answer more than its
+	/// alternative sees.
+	/// </summary>
+	static bool LooseCalls(Node body, HashSet<RuleSymbol> around, RecognitionGraph graph, HashSet<RuleSymbol> loose)
+	{
+		var pending = new Stack<(Node Node, bool Reads, bool Seen)>();
+
+		pending.Push((body, false, false));
+
+		while (pending.Count > 0)
+		{
+			var (node, reads, seen) = pending.Pop();
+
+			switch (node)
+			{
+				case Node.Call(var callee, _):
+					if (!around.Contains(callee))
+						break;
+
+					if (seen)
+						return false;
+
+					if (!reads)
+						loose.Add(callee);
+
+					break;
+
+				case Node.Sequence(var nodes):
+				{
+					// Whether something after each part has to read: the parts after it, or what follows the sequence.
+					var after = new bool[nodes.Count];
+					var then  = reads;
+
+					for (var i = nodes.Count - 1; i >= 0; i--)
+					{
+						after[i] = then;
+						then   |= !FirstSets.MayStandStill(nodes[i], graph);
+					}
+
+					for (var i = 0; i < nodes.Count; i++)
+					{
+						pending.Push((nodes[i], after[i], seen));
+
+						if (!FirstSets.MayStandStill(nodes[i], graph))
+							break;
+					}
+
+					break;
+				}
+
+				case Node.Choice(var nodes):
+					foreach (var child in nodes)
+						pending.Push((child, reads, seen));
+
+					break;
+
+				// An option is a choice of its one turn and nothing; any other repetition may end where a turn fails.
+				case Node.Repeat(var repeated, _, var most):
+				{
+					var recovers = graph.Recoveries.TryGetValue(node, out var recovery);
+
+					pending.Push((repeated, reads, seen || most != 1 || recovers));
+
+					if (recovers)
+						pending.Push((recovery!.Sync, reads, true));
+
+					break;
+				}
+
+				case Node.Capture  (_, var captured):    pending.Push((captured, reads, seen)); break;
+				case Node.Construct(var built, _):       pending.Push((built, reads, seen));    break;
+				case Node.Marked   (var marked, _):      pending.Push((marked, reads, seen));   break;
+				case Node.Bind     (_, var bound, _):    pending.Push((bound, reads, seen));    break;
+
+				// A count may end where a turn fails, a { } keeps its first reading, a lookahead answers by its sign.
+				case Node.Counted  (var counted, _, _):  pending.Push((counted, reads, true));  break;
+				case Node.Atomic   (var atomic):         pending.Push((atomic, reads, true));  break;
+				case Node.Lookahead(_, var ahead):       pending.Push((ahead, reads, true));   break;
 			}
 		}
 

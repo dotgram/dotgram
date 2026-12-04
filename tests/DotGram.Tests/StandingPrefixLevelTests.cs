@@ -71,8 +71,9 @@ public sealed class StandingPrefixLevelTests
 	}
 
 	/// <summary>
-	/// Host code that may not move: told as Information (GRAM5021) with the danger named, and not as a warning that
-	/// would stop the build; the parse is what it was in 0.3.0, round for ever where the input needs the rule given up.
+	/// Host code that may not move: told as Information (GRAM5021), and not as a warning that would stop the build; the
+	/// parse is what it was in 0.3.0 where that one ended, and where the input needs the rule given up — where 0.3.0 went
+	/// round for ever — it is refused.
 	/// </summary>
 	[Fact]
 	public void Host_code_that_may_not_move_is_told_as_information_only()
@@ -88,7 +89,7 @@ public sealed class StandingPrefixLevelTests
 		Assert.Contains("goes round until the stack or memory runs out", told.Message, StringComparison.Ordinal);
 
 		Assert.Equal("1", Run(result, "1"));
-		Assert.Equal("LOOP", Run(result, "x"));
+		Assert.Equal("no", Run(result, "x"));
 	}
 
 	/// <summary>A prefix the grammar itself sees read nothing is the error it was, with nothing said beside it.</summary>
