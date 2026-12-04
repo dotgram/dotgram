@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string[] ParseScript(string input)
 		{
-			var match = TryParseScript(input);
+			return Limited_DotGram_ParseScript(null, input);
+		}
+
+		internal static string[] Limited_DotGram_ParseScript(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseScript(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Script</c>, answering rather than throwing.</summary>
 		public static Match<string[]> TryParseScript(string input)
+		{
+			return LimitedTry_DotGram_ParseScript(null, input);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -57,6 +67,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseScript(string input, out string[] value)
 		{
+			return LimitedTry_DotGram_ParseScript(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, out string[] value)
+		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -80,6 +95,11 @@ namespace DotGram.Snapshots
 		/// is an offset into the text.
 		/// </remarks>
 		public static Match<string[]> TryParseScript(string input, int at)
+		{
+			return LimitedTry_DotGram_ParseScript(null, input, at);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at)
 		{
 			if (at < 0 || at > input.Length)
 			{
@@ -124,6 +144,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseScript(string input, ref int at, out string[] value)
 		{
+			return LimitedTry_DotGram_ParseScript(null, input, ref at, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, out string[] value)
+		{
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -153,6 +178,11 @@ namespace DotGram.Snapshots
 		/// says how far it got. Positions are offsets into the whole input.
 		/// </remarks>
 		public static Match<string[]> TryParseScript(string input, int at, int length)
+		{
+			return LimitedTry_DotGram_ParseScript(null, input, at, length);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at, int length)
 		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 			{
@@ -196,6 +226,11 @@ namespace DotGram.Snapshots
 		/// refusal it stays where it was.
 		/// </remarks>
 		public static bool TryParseScript(string input, ref int at, int length, out string[] value)
+		{
+			return LimitedTry_DotGram_ParseScript(null, input, ref at, length, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, int length, out string[] value)
 		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
@@ -363,6 +398,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseScript(global::System.IO.TextReader input)
 		{
+			return Limited_DotGram_ParseScript(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.IO.TextReader input)
+		{
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
 			var furthest = 0L;
@@ -484,16 +524,21 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseScript(global::System.Collections.Generic.IEnumerable<string> input)
 		{
+			return Limited_DotGram_ParseScript(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+		{
 			if (input is null)
 				throw new global::System.ArgumentNullException(nameof(input));
 
-			return OverLines_DotGram(input);
+			return OverLines_DotGram(limits, input);
 
-			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
+			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
 				using var lines_DotGram = new Lines_DotGram(input);
 
-				foreach (var item_DotGram in global::DotGram.Snapshots.Split.ParseScript(lines_DotGram))
+				foreach (var item_DotGram in global::DotGram.Snapshots.Split.Limited_DotGram_ParseScript(limits, lines_DotGram))
 					yield return item_DotGram;
 			}
 		}
@@ -1113,6 +1158,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

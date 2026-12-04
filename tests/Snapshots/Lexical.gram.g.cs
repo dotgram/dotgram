@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string[] ParseProgram(string input)
 		{
-			var match = TryParseProgram(input);
+			return Limited_DotGram_ParseProgram(null, input);
+		}
+
+		internal static string[] Limited_DotGram_ParseProgram(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseProgram(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Program</c>, answering rather than throwing.</summary>
 		public static Match<string[]> TryParseProgram(string input)
+		{
+			return LimitedTry_DotGram_ParseProgram(null, input);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input)
 		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
@@ -98,6 +108,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseProgram(string input, out string[] value)
 		{
+			return LimitedTry_DotGram_ParseProgram(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, out string[] value)
+		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
 
@@ -140,6 +155,11 @@ namespace DotGram.Snapshots
 		/// is an offset into the text, and a reading begins at a token, so it begins at the first one at or after it.
 		/// </remarks>
 		public static Match<string[]> TryParseProgram(string input, int at)
+		{
+			return LimitedTry_DotGram_ParseProgram(null, input, at);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, int at)
 		{
 			if (at < 0 || at > input.Length)
 			{
@@ -218,6 +238,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseProgram(string input, ref int at, out string[] value)
 		{
+			return LimitedTry_DotGram_ParseProgram(null, input, ref at, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, ref int at, out string[] value)
+		{
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -267,6 +292,11 @@ namespace DotGram.Snapshots
 		/// reading that reaches it.
 		/// </remarks>
 		public static Match<string[]> TryParseProgram(string input, int at, int length)
+		{
+			return LimitedTry_DotGram_ParseProgram(null, input, at, length);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, int at, int length)
 		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 			{
@@ -344,6 +374,11 @@ namespace DotGram.Snapshots
 		/// refusal it stays where it was.
 		/// </remarks>
 		public static bool TryParseProgram(string input, ref int at, int length, out string[] value)
+		{
+			return LimitedTry_DotGram_ParseProgram(null, input, ref at, length, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, ref int at, int length, out string[] value)
 		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
@@ -961,6 +996,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

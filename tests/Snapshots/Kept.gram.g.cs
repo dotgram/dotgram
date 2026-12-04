@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseStart(string input)
 		{
-			var match = TryParseStart(input);
+			return Limited_DotGram_ParseStart(null, input);
+		}
+
+		internal static string Limited_DotGram_ParseStart(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseStart(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Start</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseStart(string input)
+		{
+			return LimitedTry_DotGram_ParseStart(null, input);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input)
 		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
@@ -46,7 +56,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = RecWhole_DotGram_Start(text, 0, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -99,6 +109,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseStart(string input, out string value)
 		{
+			return LimitedTry_DotGram_ParseStart(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input, out string value)
+		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
 
@@ -116,7 +131,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = RecWhole_DotGram_Start(text, 0, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -143,6 +158,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string> TryParseStart(string input, int at)
 		{
+			return LimitedTry_DotGram_ParseStart(null, input, at);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input, int at)
+		{
 			if (at < 0 || at > input.Length)
 			{
 				return Match<string>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
@@ -165,7 +185,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = Rec_DotGram_Start(text, from, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -221,6 +241,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseStart(string input, ref int at, out string value)
 		{
+			return LimitedTry_DotGram_ParseStart(null, input, ref at, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input, ref int at, out string value)
+		{
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -242,7 +267,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = Rec_DotGram_Start(text, from, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -272,6 +297,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string> TryParseStart(string input, int at, int length)
 		{
+			return LimitedTry_DotGram_ParseStart(null, input, at, length);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input, int at, int length)
+		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 			{
 				return Match<string>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
@@ -293,7 +323,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = Rec_DotGram_Start(text, 0, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -350,6 +380,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseStart(string input, ref int at, int length, out string value)
 		{
+			return LimitedTry_DotGram_ParseStart(null, input, ref at, length, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseStart(ParserLimits? limits, string input, ref int at, int length, out string value)
+		{
 			if (at < 0 || length < 0 || at > input.Length - length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -370,7 +405,7 @@ namespace DotGram.Snapshots
 
 			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
 			var parserWhole = new global::System.ReadOnlyMemory<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure { Quiet = true, Limits = limits };
 
 			var end = Rec_DotGram_Start(text, 0, ref failure, out var recognized, source, starts, lengths, parserWhole);
 
@@ -1376,6 +1411,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

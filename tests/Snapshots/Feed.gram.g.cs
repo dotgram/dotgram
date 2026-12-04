@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static global::DotGram.Snapshots.Feed.FeedValue ParseFeed(string input)
 		{
-			var match = TryParseFeed(input);
+			return Limited_DotGram_ParseFeed(null, input);
+		}
+
+		internal static global::DotGram.Snapshots.Feed.FeedValue Limited_DotGram_ParseFeed(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseFeed(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Feed</c>, answering rather than throwing.</summary>
 		public static Match<global::DotGram.Snapshots.Feed.FeedValue> TryParseFeed(string input)
+		{
+			return LimitedTry_DotGram_ParseFeed(null, input);
+		}
+
+		internal static Match<global::DotGram.Snapshots.Feed.FeedValue> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -57,6 +67,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseFeed(string input, out global::DotGram.Snapshots.Feed.FeedValue value)
 		{
+			return LimitedTry_DotGram_ParseFeed(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out global::DotGram.Snapshots.Feed.FeedValue value)
+		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -75,6 +90,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Every occurrence of <c>Name</c>, in order, found as it is asked for.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> FindName(string input)
+		{
+			return Limited_DotGram_FindName(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, string input)
 		{
 			for (var start = 0; start <= input.Length; )
 			{
@@ -101,6 +121,11 @@ namespace DotGram.Snapshots
 		/// occurrence being read needs and not the input (docs/syntax.md §6.3).
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> FindName(global::System.IO.TextReader input)
+		{
+			return Limited_DotGram_FindName(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
@@ -144,22 +169,32 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> FindName(global::System.Collections.Generic.IEnumerable<string> input)
 		{
+			return Limited_DotGram_FindName(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+		{
 			if (input is null)
 				throw new global::System.ArgumentNullException(nameof(input));
 
-			return OverLines_DotGram(input);
+			return OverLines_DotGram(limits, input);
 
-			static global::System.Collections.Generic.IEnumerable<Match<string>> OverLines_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
+			static global::System.Collections.Generic.IEnumerable<Match<string>> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
 				using var lines_DotGram = new Lines_DotGram(input);
 
-				foreach (var item_DotGram in global::DotGram.Snapshots.Feed.FindName(lines_DotGram))
+				foreach (var item_DotGram in global::DotGram.Snapshots.Feed.Limited_DotGram_FindName(limits, lines_DotGram))
 					yield return item_DotGram;
 			}
 		}
 
 		/// <summary>Every occurrence of <c>Row</c>, in order, found as it is asked for.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> AllRows(string input)
+		{
+			return Limited_DotGram_AllRows(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, string input)
 		{
 			for (var start = 0; start <= input.Length; )
 			{
@@ -186,6 +221,11 @@ namespace DotGram.Snapshots
 		/// occurrence being read needs and not the input (docs/syntax.md §6.3).
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> AllRows(global::System.IO.TextReader input)
+		{
+			return Limited_DotGram_AllRows(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			var window = new Window_DotGram(input, 4096);
 			var start  = 0;
@@ -229,16 +269,21 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> AllRows(global::System.Collections.Generic.IEnumerable<string> input)
 		{
+			return Limited_DotGram_AllRows(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+		{
 			if (input is null)
 				throw new global::System.ArgumentNullException(nameof(input));
 
-			return OverLines_DotGram(input);
+			return OverLines_DotGram(limits, input);
 
-			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> OverLines_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
+			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
 				using var lines_DotGram = new Lines_DotGram(input);
 
-				foreach (var item_DotGram in global::DotGram.Snapshots.Feed.AllRows(lines_DotGram))
+				foreach (var item_DotGram in global::DotGram.Snapshots.Feed.Limited_DotGram_AllRows(limits, lines_DotGram))
 					yield return item_DotGram;
 			}
 		}
@@ -2535,6 +2580,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

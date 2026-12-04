@@ -13,7 +13,12 @@ namespace DotGram.Snapshots
 			/// </exception>
 			public static global::DotGram.Snapshots.Url.Traced.UrlValue ParseUrl(string input)
 			{
-				var match = TryParseUrl(input);
+				return Limited_DotGram_ParseUrl(null, input);
+			}
+
+			internal static global::DotGram.Snapshots.Url.Traced.UrlValue Limited_DotGram_ParseUrl(ParserLimits? limits, string input)
+			{
+				var match = LimitedTry_DotGram_ParseUrl(limits, input);
 
 				if (match.IsSuccess)
 					return match.Value;
@@ -27,6 +32,11 @@ namespace DotGram.Snapshots
 
 			/// <summary>Parses the whole input as <c>Url</c>, answering rather than throwing.</summary>
 			public static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> TryParseUrl(string input)
+			{
+				return LimitedTry_DotGram_ParseUrl(null, input);
+			}
+
+			internal static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
@@ -82,6 +92,11 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseUrl(string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
+				return LimitedTry_DotGram_ParseUrl(null, input, out value);
+			}
+
+			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
+			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -114,10 +129,15 @@ namespace DotGram.Snapshots
 			/// <summary>Every occurrence of <c>Url</c>, in order, found as it is asked for.</summary>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(string input)
 			{
-				return Traced_DotGram_AllUrls(input, Tracing_DotGram.Value);
+				return Limited_DotGram_AllUrls(null, input);
 			}
 
-			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Traced_DotGram_AllUrls(string input, GramTrace? trace)
+			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, string input)
+			{
+				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
+			}
+
+			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Traced_DotGram_AllUrls(ParserLimits? limits, string input, GramTrace? trace)
 			{
 				for (var start = 0; start <= input.Length; )
 				{
@@ -168,10 +188,15 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(global::System.IO.TextReader input)
 			{
-				return Traced_DotGram_AllUrls(input, Tracing_DotGram.Value);
+				return Limited_DotGram_AllUrls(null, input);
 			}
 
-			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Traced_DotGram_AllUrls(global::System.IO.TextReader input, GramTrace? trace)
+			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input)
+			{
+				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
+			}
+
+			static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Traced_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input, GramTrace? trace)
 			{
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
@@ -238,16 +263,21 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(global::System.Collections.Generic.IEnumerable<string> input)
 			{
+				return Limited_DotGram_AllUrls(null, input);
+			}
+
+			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+			{
 				if (input is null)
 					throw new global::System.ArgumentNullException(nameof(input));
 
-				return OverLines_DotGram(input);
+				return OverLines_DotGram(limits, input);
 
-				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> OverLines_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 				{
 					using var lines_DotGram = new Lines_DotGram(input);
 
-					foreach (var item_DotGram in global::DotGram.Snapshots.Url.Traced.AllUrls(lines_DotGram))
+					foreach (var item_DotGram in global::DotGram.Snapshots.Url.Traced.Limited_DotGram_AllUrls(limits, lines_DotGram))
 						yield return item_DotGram;
 				}
 			}
@@ -4722,6 +4752,43 @@ namespace DotGram.Snapshots
 				internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 				{
 					return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+				}
+
+				internal Refusal_DotGram? Held_DotGram()
+				{
+					if (IsSuccess)
+						return null;
+
+					return new Refusal_DotGram(_otherwise!, _expected, _tied);
+				}
+			}
+
+			internal sealed class Refusal_DotGram
+			{
+				private readonly string _otherwise;
+
+				private readonly string[]? _expected;
+
+				private readonly string[][]? _tied;
+
+				internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+				{
+					_otherwise = said;
+					_expected  = expected;
+					_tied      = tied;
+				}
+
+				public string Error
+				{
+					get
+					{
+						return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+					}
+				}
+
+				public override string ToString()
+				{
+					return Error;
 				}
 			}
 

@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseItems(string input)
 		{
-			var match = TryParseItems(input);
+			return Limited_DotGram_ParseItems(null, input);
+		}
+
+		internal static string Limited_DotGram_ParseItems(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseItems(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Items</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseItems(string input)
+		{
+			return LimitedTry_DotGram_ParseItems(null, input);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input)
 		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
@@ -97,6 +107,11 @@ namespace DotGram.Snapshots
 		/// Nothing is said about a refusal: <c>TryParseItems</c> returning a match says where and why.
 		/// </remarks>
 		public static bool TryParseItems(string input, out string value)
+		{
+			return LimitedTry_DotGram_ParseItems(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input, out string value)
 		{
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
@@ -812,6 +827,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

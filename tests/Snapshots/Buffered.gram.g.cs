@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseFeed(string input)
 		{
-			var match = TryParseFeed(input);
+			return Limited_DotGram_ParseFeed(null, input);
+		}
+
+		internal static string Limited_DotGram_ParseFeed(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseFeed(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>Feed</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseFeed(string input)
+		{
+			return LimitedTry_DotGram_ParseFeed(null, input);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -57,6 +67,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseFeed(string input, out string value)
 		{
+			return LimitedTry_DotGram_ParseFeed(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out string value)
+		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -75,6 +90,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Every occurrence of <c>Record</c>, in order, found as it is asked for.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> FindRecord(string input)
+		{
+			return Limited_DotGram_FindRecord(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindRecord(ParserLimits? limits, string input)
 		{
 			for (var start = 0; start <= input.Length; )
 			{
@@ -99,7 +119,12 @@ namespace DotGram.Snapshots
 		/// <remarks>The caller owns input. Pending backtracking and captures may retain the whole input.</remarks>
 		public static Match<string> TryParseFeed(global::System.IO.TextReader input, int? bufferSize = null, int? maxRetained = null)
 		{
-			using var text = new BufferedText_DotGram(input, bufferSize ?? DefaultBufferSize, maxRetained ?? Limits.MaxBufferedInputLength);
+			return LimitedTry_DotGram_ParseFeed(null, input, bufferSize, maxRetained);
+		}
+
+		internal static Match<string> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.TextReader input, int? bufferSize, int? maxRetained)
+		{
+			using var text = new BufferedText_DotGram(input, bufferSize ?? DefaultBufferSize, maxRetained ?? (limits ?? Limits).MaxBufferedInputLength);
 			var failure = new Failure();
 			var end = Buf_DotGram_ParseFeed(text, 0, ref failure);
 			if (end < 0)
@@ -115,7 +140,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseFeed(global::System.IO.TextReader input, int? bufferSize = null, int? maxRetained = null)
 		{
-			var match = TryParseFeed(input, bufferSize, maxRetained);
+			return Limited_DotGram_ParseFeed(null, input, bufferSize, maxRetained);
+		}
+
+		internal static string Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.TextReader input, int? bufferSize, int? maxRetained)
+		{
+			var match = LimitedTry_DotGram_ParseFeed(limits, input, bufferSize, maxRetained);
 			if (match.IsSuccess)
 				return match.Value;
 
@@ -129,7 +159,12 @@ namespace DotGram.Snapshots
 		/// <remarks>The caller owns input. Pending backtracking and captures may retain the whole input.</remarks>
 		public static Match<byte[]> TryParseFeed(global::System.IO.Stream input, int? bufferSize = null, int? maxRetained = null)
 		{
-			using var text = new BufferedBytes_DotGram(input, bufferSize ?? DefaultBufferSize, maxRetained ?? Limits.MaxBufferedInputLength);
+			return LimitedTry_DotGram_ParseFeed(null, input, bufferSize, maxRetained);
+		}
+
+		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.Stream input, int? bufferSize, int? maxRetained)
+		{
+			using var text = new BufferedBytes_DotGram(input, bufferSize ?? DefaultBufferSize, maxRetained ?? (limits ?? Limits).MaxBufferedInputLength);
 			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
 			if (end < 0)
@@ -145,7 +180,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static byte[] ParseFeed(global::System.IO.Stream input, int? bufferSize = null, int? maxRetained = null)
 		{
-			var match = TryParseFeed(input, bufferSize, maxRetained);
+			return Limited_DotGram_ParseFeed(null, input, bufferSize, maxRetained);
+		}
+
+		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.Stream input, int? bufferSize, int? maxRetained)
+		{
+			var match = LimitedTry_DotGram_ParseFeed(limits, input, bufferSize, maxRetained);
 			if (match.IsSuccess)
 				return match.Value;
 
@@ -156,12 +196,33 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 		/// <summary>The same, over bytes the caller already holds.</summary>
-		public static Match<byte[]> TryParseFeed(byte[] input) => global::DotGram.Snapshots.Buffered.TryParseFeed(new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		public static Match<byte[]> TryParseFeed(byte[] input)
+		{
+			return LimitedTry_DotGram_ParseFeed(null, input);
+		}
+
+		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, byte[] input)
+		{
+			return global::DotGram.Snapshots.Buffered.LimitedTry_DotGram_ParseFeed(limits, new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		}
 		/// <summary>The same, over bytes the caller already holds.</summary>
-		public static byte[] ParseFeed(byte[] input) => global::DotGram.Snapshots.Buffered.ParseFeed(new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		public static byte[] ParseFeed(byte[] input)
+		{
+			return Limited_DotGram_ParseFeed(null, input);
+		}
+
+		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, byte[] input)
+		{
+			return global::DotGram.Snapshots.Buffered.Limited_DotGram_ParseFeed(limits, new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		}
 		/// <summary>Parses buffered input synchronously without retrying at refill boundaries.</summary>
 		/// <remarks>The caller owns input. Pending backtracking and captures may retain the whole input.</remarks>
 		public static Match<byte[]> TryParseFeed(global::System.ReadOnlyMemory<byte> input)
+		{
+			return LimitedTry_DotGram_ParseFeed(null, input);
+		}
+
+		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
 			using var text = new BufferedBytes_DotGram(input);
 			var failure = new Failure();
@@ -179,7 +240,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static byte[] ParseFeed(global::System.ReadOnlyMemory<byte> input)
 		{
-			var match = TryParseFeed(input);
+			return Limited_DotGram_ParseFeed(null, input);
+		}
+
+		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
+		{
+			var match = LimitedTry_DotGram_ParseFeed(limits, input);
 			if (match.IsSuccess)
 				return match.Value;
 
@@ -199,9 +265,14 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> FindRecord(global::System.IO.TextReader input, int? bufferSize = null, int? maxRetained = null)
 		{
+			return Limited_DotGram_FindRecord(null, input, bufferSize, maxRetained);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.IO.TextReader input, int? bufferSize, int? maxRetained)
+		{
 			if (input == null) throw new global::System.ArgumentNullException(nameof(input));
 			var capacity = bufferSize ?? DefaultBufferSize;
-			var limit = maxRetained ?? Limits.MaxBufferedInputLength;
+			var limit = maxRetained ?? (limits ?? Limits).MaxBufferedInputLength;
 			if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(bufferSize));
 			if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxRetained));
 			return Iterate_DotGram_FindRecord(input, capacity, limit);
@@ -233,9 +304,14 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<byte[]>> FindRecord(global::System.IO.Stream input, int? bufferSize = null, int? maxRetained = null)
 		{
+			return Limited_DotGram_FindRecord(null, input, bufferSize, maxRetained);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.IO.Stream input, int? bufferSize, int? maxRetained)
+		{
 			if (input == null) throw new global::System.ArgumentNullException(nameof(input));
 			var capacity = bufferSize ?? DefaultBufferSize;
-			var limit = maxRetained ?? Limits.MaxBufferedInputLength;
+			var limit = maxRetained ?? (limits ?? Limits).MaxBufferedInputLength;
 			if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(bufferSize));
 			if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxRetained));
 			return Iterate_DotGram_FindRecord(input, capacity, limit);
@@ -258,9 +334,22 @@ namespace DotGram.Snapshots
 			}
 		}
 		/// <summary>The same, over bytes the caller already holds.</summary>
-		public static global::System.Collections.Generic.IEnumerable<Match<byte[]>> FindRecord(byte[] input) => global::DotGram.Snapshots.Buffered.FindRecord(new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		public static global::System.Collections.Generic.IEnumerable<Match<byte[]>> FindRecord(byte[] input)
+		{
+			return Limited_DotGram_FindRecord(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, byte[] input)
+		{
+			return global::DotGram.Snapshots.Buffered.Limited_DotGram_FindRecord(limits, new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input))));
+		}
 		/// <summary>Lazily finds occurrences through a reusable buffer; leaves input open.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<byte[]>> FindRecord(global::System.ReadOnlyMemory<byte> input)
+		{
+			return Limited_DotGram_FindRecord(null, input);
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
 			using var text = new BufferedBytes_DotGram(input);
 			var start = 0;
@@ -3003,6 +3092,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

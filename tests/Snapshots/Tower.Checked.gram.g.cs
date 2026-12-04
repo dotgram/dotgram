@@ -13,7 +13,12 @@ namespace DotGram.Snapshots
 			/// </exception>
 			public static int ParseTower(string input)
 			{
-				var match = TryParseTower(input);
+				return Limited_DotGram_ParseTower(null, input);
+			}
+
+			internal static int Limited_DotGram_ParseTower(ParserLimits? limits, string input)
+			{
+				var match = LimitedTry_DotGram_ParseTower(limits, input);
 
 				if (match.IsSuccess)
 					return match.Value;
@@ -27,6 +32,11 @@ namespace DotGram.Snapshots
 
 			/// <summary>Parses the whole input as <c>Tower</c>, answering rather than throwing.</summary>
 			public static Match<int> TryParseTower(string input)
+			{
+				return LimitedTry_DotGram_ParseTower(null, input);
+			}
+
+			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input)
 			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
@@ -59,6 +69,11 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseTower(string input, out int value)
 			{
+				return LimitedTry_DotGram_ParseTower(null, input, out value);
+			}
+
+			internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, out int value)
+			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -82,6 +97,11 @@ namespace DotGram.Snapshots
 			/// is an offset into the text.
 			/// </remarks>
 			public static Match<int> TryParseTower(string input, int at)
+			{
+				return LimitedTry_DotGram_ParseTower(null, input, at);
+			}
+
+			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, int at)
 			{
 				if (at < 0 || at > input.Length)
 				{
@@ -126,6 +146,11 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseTower(string input, ref int at, out int value)
 			{
+				return LimitedTry_DotGram_ParseTower(null, input, ref at, out value);
+			}
+
+			internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, ref int at, out int value)
+			{
 				if (at < 0 || at > input.Length)
 					throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -155,6 +180,11 @@ namespace DotGram.Snapshots
 			/// says how far it got. Positions are offsets into the whole input.
 			/// </remarks>
 			public static Match<int> TryParseTower(string input, int at, int length)
+			{
+				return LimitedTry_DotGram_ParseTower(null, input, at, length);
+			}
+
+			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, int at, int length)
 			{
 				if (at < 0 || length < 0 || at > input.Length - length)
 				{
@@ -198,6 +228,11 @@ namespace DotGram.Snapshots
 			/// refusal it stays where it was.
 			/// </remarks>
 			public static bool TryParseTower(string input, ref int at, int length, out int value)
+			{
+				return LimitedTry_DotGram_ParseTower(null, input, ref at, length, out value);
+			}
+
+			internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, ref int at, int length, out int value)
 			{
 				if (at < 0 || length < 0 || at > input.Length - length)
 					throw new global::System.ArgumentOutOfRangeException(nameof(at));
@@ -3231,6 +3266,43 @@ namespace DotGram.Snapshots
 				internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 				{
 					return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+				}
+
+				internal Refusal_DotGram? Held_DotGram()
+				{
+					if (IsSuccess)
+						return null;
+
+					return new Refusal_DotGram(_otherwise!, _expected, _tied);
+				}
+			}
+
+			internal sealed class Refusal_DotGram
+			{
+				private readonly string _otherwise;
+
+				private readonly string[]? _expected;
+
+				private readonly string[][]? _tied;
+
+				internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+				{
+					_otherwise = said;
+					_expected  = expected;
+					_tied      = tied;
+				}
+
+				public string Error
+				{
+					get
+					{
+						return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+					}
+				}
+
+				public override string ToString()
+				{
+					return Error;
 				}
 			}
 

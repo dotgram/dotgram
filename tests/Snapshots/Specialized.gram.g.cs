@@ -11,7 +11,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseList(string input)
 		{
-			var match = TryParseList(input);
+			return Limited_DotGram_ParseList(null, input);
+		}
+
+		internal static int Limited_DotGram_ParseList(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseList(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -25,6 +30,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>List</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseList(string input)
+		{
+			return LimitedTry_DotGram_ParseList(null, input);
+		}
+
+		internal static Match<int> LimitedTry_DotGram_ParseList(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -57,6 +67,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseList(string input, out int value)
 		{
+			return LimitedTry_DotGram_ParseList(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseList(ParserLimits? limits, string input, out int value)
+		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -79,7 +94,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseSemicolons(string input)
 		{
-			var match = TryParseSemicolons(input);
+			return Limited_DotGram_ParseSemicolons(null, input);
+		}
+
+		internal static int Limited_DotGram_ParseSemicolons(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseSemicolons(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -93,6 +113,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>List</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseSemicolons(string input)
+		{
+			return LimitedTry_DotGram_ParseSemicolons(null, input);
+		}
+
+		internal static Match<int> LimitedTry_DotGram_ParseSemicolons(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -125,6 +150,11 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSemicolons(string input, out int value)
 		{
+			return LimitedTry_DotGram_ParseSemicolons(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseSemicolons(ParserLimits? limits, string input, out int value)
+		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -147,7 +177,12 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseLoose(string input)
 		{
-			var match = TryParseLoose(input);
+			return Limited_DotGram_ParseLoose(null, input);
+		}
+
+		internal static int Limited_DotGram_ParseLoose(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseLoose(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -161,6 +196,11 @@ namespace DotGram.Snapshots
 
 		/// <summary>Parses the whole input as <c>List</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseLoose(string input)
+		{
+			return LimitedTry_DotGram_ParseLoose(null, input);
+		}
+
+		internal static Match<int> LimitedTry_DotGram_ParseLoose(ParserLimits? limits, string input)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -192,6 +232,11 @@ namespace DotGram.Snapshots
 		/// Nothing is said about a refusal: <c>TryParseLoose</c> returning a match says where and why.
 		/// </remarks>
 		public static bool TryParseLoose(string input, out int value)
+		{
+			return LimitedTry_DotGram_ParseLoose(null, input, out value);
+		}
+
+		internal static bool LimitedTry_DotGram_ParseLoose(ParserLimits? limits, string input, out int value)
 		{
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -1010,6 +1055,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 
