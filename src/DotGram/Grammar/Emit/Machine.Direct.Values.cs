@@ -125,7 +125,7 @@ sealed partial class Machine
 				for (var i = 0; i < members.Count; i++)
 					if (members[i].Name == mine.Name)
 						shaped.Add(new DirectMember(
-							mine, i, mine.Rule is null ? Shaped(mine, mine.Slots, repeated) : MemberShape.Record, mine.Slots));
+							mine, i, mine.Rule is null ? Shaped(rule, mine, mine.Slots, repeated) : MemberShape.Record, mine.Slots));
 			}
 
 			return shaped;
@@ -152,29 +152,61 @@ sealed partial class Machine
 					if (members[i].Name == wanted.Name)
 						shaped.Add(new DirectMember(
 							wanted.IsOptional && !members[i].IsOptional ? members[i] with { IsOptional = true } : members[i],
-							i, Shaped(members[i], members[i].Slots, repeated), wanted.Slots));
+							i, Shaped(rule, members[i], members[i].Slots, repeated), wanted.Slots));
 			}
 
 			return shaped;
 		}
 
 		for (var i = 0; i < members.Count; i++)
-			shaped.Add(new DirectMember(members[i], i, Shaped(members[i], members[i].Slots, repeated), members[i].Slots));
+			shaped.Add(new DirectMember(members[i], i, Shaped(rule, members[i], members[i].Slots, repeated), members[i].Slots));
 
 		return shaped;
 	}
 
 	/// <summary>How a record holds one member: the text it stands on, or the record it names.</summary>
-	static MemberShape Shaped(ResultMember member, IReadOnlyList<int> slots, HashSet<int> repeated)
+	/// <remarks>
+	/// A rule that only hands back the text it captured (<see cref="HandsBackText"/>) is held as the text its call stood on,
+	/// as a capture of that text would be: its value is that text, cut where something reads it. Not where an alternative
+	/// hands the value up as it stands (<see cref="DirectForwards"/>): that value is the one the call left behind.
+	/// </remarks>
+	MemberShape Shaped(RuleSymbol rule, ResultMember member, IReadOnlyList<int> slots, HashSet<int> repeated)
 	{
-		if (member.Rule is not null)
-			return member.IsSequence ? MemberShape.Records : MemberShape.Record;
+		if (member.Rule is { } called)
+		{
+			if (member.IsSequence)
+				return MemberShape.Records;
+
+			for (var i = 0; i < slots.Count; i++)
+				if (repeated.Contains(slots[i]))
+					return MemberShape.Record;
+
+			return member.Joins.Count == 0 && member.Element is null && HandsBackText(called) && !Forwarded(rule, member)
+				? MemberShape.Text
+				: MemberShape.Record;
+		}
 
 		for (var i = 0; i < slots.Count; i++)
 			if (repeated.Contains(slots[i]))
 				return MemberShape.Pieces;
 
 		return MemberShape.Text;
+	}
+
+	/// <summary>Whether some alternative of a rule hands this member's value up as it stands.</summary>
+	bool Forwarded(RuleSymbol rule, ResultMember member)
+	{
+		if (!_factories.TryGetValue(rule, out var factories))
+			return false;
+
+		for (var factory = 0; factory < factories.Count; factory++)
+			if (DirectForwards(rule, factory) &&
+				factories[factory].Of is Node.Construct(var body, _) && Alone(body) is Node.Capture(var name, _) && name == member.Name)
+			{
+				return true;
+			}
+
+		return false;
 	}
 
 	/// <summary>The capture slots of a rule under its fold's loop: those a step writes, rule-local.</summary>
@@ -611,6 +643,88 @@ sealed partial class Machine
 
 		return Valued(called) &&
 			_results.QualifiedOf(called) == _results.QualifiedOf(rule) &&
+			Bare(text) == (Keywords.Contains(name) ? "@" + name : name);
+	}
+
+	/// <summary>
+	/// Whether a rule's one alternative is a capture of text and nothing else, and its construction hands that text back
+	/// unchanged (<c>Name : @string = text: NameText =&gt; @(text)</c>): its value is the text its call stood on.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A capture of such a rule is held as the positions of the call and cut where it is read, once, rather than built at
+	/// every reading of the call: a reading given back and read again, as a name giving characters back to find what follows
+	/// it is, built the name at every length it gave back to, and a long name cost the square of its length.
+	/// </para>
+	/// <para>
+	/// The construction is the identity, so the value is the same and no code of the author's is skipped that does anything.
+	/// Only where the cut is plainly the same text: over characters, the capture the whole of the body, the value a string
+	/// held as one. A reader that builds as it reads must be able to read the rule unbuilt, so that the call builds nothing.
+	/// </para>
+	/// </remarks>
+	bool HandsBackText(RuleSymbol rule)
+	{
+		if (_handsBackText.TryGetValue(rule, out var known))
+			return known;
+
+		known = IsHandingBackText(rule);
+		_handsBackText.Add(rule, known);
+
+		return known;
+	}
+
+	readonly Dictionary<RuleSymbol, bool> _handsBackText = [];
+
+	/// <summary>
+	/// Whether a call is the one a capture held as the text the call stood on is reading (<see cref="HandsBackText"/>): what
+	/// the call builds is read by nothing.
+	/// </summary>
+	/// <remarks>
+	/// Asked while the reader writes that capture, which says so: a call of a template's argument is one node wherever the
+	/// template reads it, captured as text in one place and collected as a value in another.
+	/// </remarks>
+	bool HeldAsText(Node.Call call)
+	{
+		return ReferenceEquals(_readAsText, call);
+	}
+
+	/// <summary>The call the capture being written holds as text, or null.</summary>
+	Node.Call? _readAsText;
+
+	bool IsHandingBackText(RuleSymbol rule)
+	{
+		if (OverKinds || _settings.BufferedBytes || _settings.SpanCaptures || _settings.Reread is not null && _settings.Reread.Contains(rule))
+			return false;
+
+		if (_settings.Carrier == CarrierKind.Immediate && !Demands.ReadUnbuilt(rule))
+			return false;
+
+		if (!_factories.TryGetValue(rule, out var factories) || factories.Count != 1 || IsExtent(rule) ||
+			_graph.Folds.ContainsKey(rule) || _graph.Climbing.ContainsKey(rule) || _graph.Located.Contains(rule))
+			return false;
+
+		if (!_graph.Types.TryGetValue(rule, out var type) || type != _graph.Language.Spelling(KnownType.Text) ||
+			_graph.AbsentTypes.Contains(type))
+			return false;
+
+		var made = factories[0];
+
+		if (made.Accumulator is not null ||
+			made.Of is not Node.Construct(Node.Capture(var name, _), Construction.Expression(var text, _)) ||
+			CSharpEmitter.WantsText(_graph, made) ||
+			CSharpEmitter.TakesSpan(_graph, made) ||
+			CSharpEmitter.Asks(_graph, made, "parserInput") ||
+			_graph.Context is not null && CSharpEmitter.Asks(_graph, made, "context") ||
+			_graph.State   is not null && CSharpEmitter.Asks(_graph, made, "parserState"))
+		{
+			return false;
+		}
+
+		var members = _graph.Results[rule];
+
+		return members.Count == 1 &&
+			members[0] is { Rule: null, IsSequence: false, IsOptional: false, Seam: false, Trails: false, Element: null } &&
+			members[0].Name == name && members[0].Joins.Count == 0 &&
 			Bare(text) == (Keywords.Contains(name) ? "@" + name : name);
 	}
 
