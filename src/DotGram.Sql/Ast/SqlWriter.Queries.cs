@@ -244,6 +244,10 @@ public static partial class SqlWriter
 			if (limit.LimitAll && limit.Count is not null)
 				throw Both(limit, "LimitAll", "Count");
 
+			// LIMIT writes its count or ALL, and has neither to write here.
+			if (limit.LimitKeyword && !limit.LimitAll && limit.Count is null)
+				throw Empty(limit, "Count", "LimitAll");
+
 			if (limit.OffsetAfter && !postgreSql)
 				throw Misplaced(limit, "OffsetAfter", "which only PostgreSQL reads; the standard's OFFSET stands first");
 
