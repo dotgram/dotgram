@@ -48,13 +48,23 @@ public sealed class GiveBackAllocationTests
 		Word = ['a'..'z']+
 		List : @List<string> = first: Item & rest: Rest* & Ows => @(Join(first, rest))
 		Rest : @string = Ows & ',' & Ows & item: Item => @(item)
-		Item : @string = text: Word => @(text.ToString())
+		Item : @string = text: Word => @(Text(text))
 		Pair : @List<string> = l: List & ',' & Ows & 'z' & '!' => @(Mark(l))
 		parse List
 		parse Pair
 		""";
 
+	// Over bytes the capture is a span, whose own ToString is its type name and length: what an
+	// item holds is decoded instead, so that the stream form builds the same values as the others.
 	const string Members = """
+		static string Text(string text)
+		{
+			return text;
+		}
+		static string Text(System.ReadOnlySpan<byte> text)
+		{
+			return System.Text.Encoding.ASCII.GetString(text);
+		}
 		static System.Collections.Generic.List<string> Join(string first, string[] rest)
 		{
 			var list = new System.Collections.Generic.List<string>(rest.Length + 1) { first };
