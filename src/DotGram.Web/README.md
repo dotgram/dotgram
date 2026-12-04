@@ -245,9 +245,9 @@ var elements = ForwardedElement.ParseField(
     "for=192.0.2.43, for=\"[2001:db8:cafe::17]:4711\";by=_hidden;proto=https;host=example.com");
 
 var client    = elements[0].For!.Name;       // 192.0.2.43
-var kind      = elements[1].For!.Kind;       // ForwardedNode.Kinds.IPv6
+var kind      = elements[1].For!.Kind;       // ForwardedNodeKind.IPv6
 var port      = elements[1].For!.PortNumber; // 4711
-var hidden    = elements[1].By!.Kind;        // ForwardedNode.Kinds.Obfuscated
+var hidden    = elements[1].By!.Kind;        // ForwardedNodeKind.Obfuscated
 var protocol  = elements[1].Proto;           // https
 ```
 

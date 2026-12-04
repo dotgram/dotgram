@@ -1,4 +1,20 @@
 #nullable enable
+*REMOVED*DotGram.Web.ForwardedNode.Deconstruct(out DotGram.Web.ForwardedNode.Kinds Kind, out string! Name, out string? Port) -> void
+DotGram.Web.ForwardedNode.Deconstruct(out DotGram.Web.ForwardedNodeKind Kind, out string! Name, out string? Port) -> void
+*REMOVED*DotGram.Web.ForwardedNode.ForwardedNode(DotGram.Web.ForwardedNode.Kinds Kind, string! Name, string? Port) -> void
+DotGram.Web.ForwardedNode.ForwardedNode(DotGram.Web.ForwardedNodeKind Kind, string! Name, string? Port) -> void
+*REMOVED*DotGram.Web.ForwardedNode.Kind.get -> DotGram.Web.ForwardedNode.Kinds
+DotGram.Web.ForwardedNode.Kind.get -> DotGram.Web.ForwardedNodeKind
+*REMOVED*DotGram.Web.ForwardedNode.Kinds
+*REMOVED*DotGram.Web.ForwardedNode.Kinds.IPv4 = 0 -> DotGram.Web.ForwardedNode.Kinds
+*REMOVED*DotGram.Web.ForwardedNode.Kinds.IPv6 = 1 -> DotGram.Web.ForwardedNode.Kinds
+*REMOVED*DotGram.Web.ForwardedNode.Kinds.Obfuscated = 3 -> DotGram.Web.ForwardedNode.Kinds
+*REMOVED*DotGram.Web.ForwardedNode.Kinds.Unknown = 2 -> DotGram.Web.ForwardedNode.Kinds
+DotGram.Web.ForwardedNodeKind
+DotGram.Web.ForwardedNodeKind.IPv4 = 0 -> DotGram.Web.ForwardedNodeKind
+DotGram.Web.ForwardedNodeKind.IPv6 = 1 -> DotGram.Web.ForwardedNodeKind
+DotGram.Web.ForwardedNodeKind.Obfuscated = 3 -> DotGram.Web.ForwardedNodeKind
+DotGram.Web.ForwardedNodeKind.Unknown = 2 -> DotGram.Web.ForwardedNodeKind
 DotGram.Web.WebParserLimits
 DotGram.Web.WebParserLimits.MaxExtraStacks.get -> int
 DotGram.Web.WebParserLimits.WithMaxExtraStacks(int value) -> DotGram.Web.WebParserLimits!

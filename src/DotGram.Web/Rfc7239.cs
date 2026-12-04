@@ -134,11 +134,27 @@ public sealed record ForwardedElement(IReadOnlyList<ForwardedElement.Pair> Pairs
 	}
 }
 
+/// <summary>The node identifiers of §6.</summary>
+public enum ForwardedNodeKind
+{
+	/// <summary>An IPv4 address (§6.1).</summary>
+	IPv4,
+
+	/// <summary>An IPv6 address, written in brackets (§6.1).</summary>
+	IPv6,
+
+	/// <summary><c>unknown</c>: the proxy does not know the node (§6.2).</summary>
+	Unknown,
+
+	/// <summary>A generated identifier, beginning with an underscore (§6.3).</summary>
+	Obfuscated,
+}
+
 /// <summary>A node identifier (RFC 7239 §6): an address, <c>unknown</c>, or an obfuscated identifier, and a port.</summary>
 /// <param name="Kind">Which of §6's four a name is.</param>
 /// <param name="Name">The address without brackets, <c>unknown</c>, or the obfuscated identifier with its underscore.</param>
 /// <param name="Port">The digits or the obfuscated port after the <c>:</c>, or null.</param>
-public sealed record ForwardedNode(ForwardedNode.Kinds Kind, string Name, string? Port)
+public sealed record ForwardedNode(ForwardedNodeKind Kind, string Name, string? Port)
 {
 	/// <summary>A node identifier (§6), after its value's quoted-string unescaping.</summary>
 	/// <exception cref="FormatException">The text is no node identifier; the message says where.</exception>
@@ -157,22 +173,6 @@ public sealed record ForwardedNode(ForwardedNode.Kinds Kind, string Name, string
 		return read;
 	}
 
-	/// <summary>The node identifiers of §6.</summary>
-	public enum Kinds
-	{
-		/// <summary>An IPv4 address (§6.1).</summary>
-		IPv4,
-
-		/// <summary>An IPv6 address, written in brackets (§6.1).</summary>
-		IPv6,
-
-		/// <summary><c>unknown</c>: the proxy does not know the node (§6.2).</summary>
-		Unknown,
-
-		/// <summary>A generated identifier, beginning with an underscore (§6.3).</summary>
-		Obfuscated,
-	}
-
 	/// <summary>The port as a number, or null where there is none or it is obfuscated. Up to five digits, as §6 allows.</summary>
 	public int? PortNumber =>
 		Port is { Length: > 0 } port && port[0] != '_' ? int.Parse(port, NumberStyles.None, CultureInfo.InvariantCulture) : null;
@@ -180,7 +180,7 @@ public sealed record ForwardedNode(ForwardedNode.Kinds Kind, string Name, string
 	/// <summary>The node as a value writes it.</summary>
 	public override string ToString()
 	{
-		return (Kind == Kinds.IPv6 ? "[" + Name + "]" : Name) + (Port is null ? "" : ":" + Port);
+		return (Kind == ForwardedNodeKind.IPv6 ? "[" + Name + "]" : Name) + (Port is null ? "" : ":" + Port);
 	}
 }
 
@@ -270,10 +270,10 @@ public sealed record ForwardedNode(ForwardedNode.Kinds Kind, string Name, string
 	// ── §6 ───────────────────────────────────────────────────────────────────────
 
 	Node : @ForwardedNode
-		= address: IPv4Address & port: NodePort             => @(new ForwardedNode(ForwardedNode.Kinds.IPv4, address, Rfc7239.Port(port)))
-		| '[' & address: IPv6Address & ']' & port: NodePort => @(new ForwardedNode(ForwardedNode.Kinds.IPv6, address, Rfc7239.Port(port)))
-		| "unknown"i & port: NodePort                       => @(new ForwardedNode(ForwardedNode.Kinds.Unknown, "unknown", Rfc7239.Port(port)))
-		| address: ObfuscatedName & port: NodePort          => @(new ForwardedNode(ForwardedNode.Kinds.Obfuscated, address, Rfc7239.Port(port)))
+		= address: IPv4Address & port: NodePort             => @(new ForwardedNode(ForwardedNodeKind.IPv4, address, Rfc7239.Port(port)))
+		| '[' & address: IPv6Address & ']' & port: NodePort => @(new ForwardedNode(ForwardedNodeKind.IPv6, address, Rfc7239.Port(port)))
+		| "unknown"i & port: NodePort                       => @(new ForwardedNode(ForwardedNodeKind.Unknown, "unknown", Rfc7239.Port(port)))
+		| address: ObfuscatedName & port: NodePort          => @(new ForwardedNode(ForwardedNodeKind.Obfuscated, address, Rfc7239.Port(port)))
 
 	// node-port = port / obfport, after its colon.
 	NodePort = (':' & (Digit{1,5} | ObfuscatedName))?
