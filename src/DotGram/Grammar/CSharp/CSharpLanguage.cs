@@ -214,6 +214,10 @@ sealed class CSharpLanguage : ITargetLanguage
 
 	public string PairOf(string first, string second)
 	{
+		// A pair of texts is a joined string read as a part of another, carried as what it was joined from until read.
+		if (first == "string" && second == "string")
+			return DotGram.Grammar.Emit.CSharpEmitter.JoinedPairType;
+
 		return $"global::System.ValueTuple<{first}, {second}>";
 	}
 
