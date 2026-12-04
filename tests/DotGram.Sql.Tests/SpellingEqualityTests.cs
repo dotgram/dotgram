@@ -34,7 +34,7 @@ public sealed class SpellingEqualityTests
 	{
 		var marked = Marked();
 
-		Assert.True(marked.Count >= 127, $"{marked.Count} spellings found");
+		Assert.True(marked.Count >= 187, $"{marked.Count} spellings found");
 
 		foreach (var (type, property) in marked)
 		{
@@ -66,6 +66,51 @@ public sealed class SpellingEqualityTests
 		Assert.Equal(new Limit { Count = One, LimitKeyword = true }, new Limit { Count = One, FetchRowWord = RowWord.Rows });
 		Assert.Equal(row.GetHashCode(), rows.GetHashCode());
 		Assert.NotEqual(SqlWriter.Write(Selected(row)), SqlWriter.Write(Selected(rows)));
+	}
+
+	/// <summary>
+	/// OUT and OUTPUT pass a variable back alike; an argument with neither does not pass it back: whether the word is
+	/// there is meaning, though which word it is is not.
+	/// </summary>
+	[Fact]
+	public void An_argument_passed_back_is_not_one_passed_in()
+	{
+		var value  = new Expression.Variable(new Identifier("@a"));
+		var none   = new ExecuteArgument(value);
+		var @out   = new ExecuteArgument(value) { Output = OutputKeyword.Out };
+		var output = new ExecuteArgument(value) { Output = OutputKeyword.Output };
+
+		Assert.NotEqual(none, @out);
+		Assert.Equal(@out, output);
+		Assert.Equal(@out.GetHashCode(), output.GetHashCode());
+	}
+
+	/// <summary>
+	/// Flags that read like a word written or left out and say what the statement does, as the census found them: two
+	/// nodes that differ in one alone stay unequal.
+	/// </summary>
+	[Theory]
+	[InlineData(typeof(GroupByClause), nameof(GroupByClause.AllKeyword))]
+	[InlineData(typeof(TableSource.Subquery), nameof(TableSource.Subquery.Lateral))]
+	[InlineData(typeof(Statement.Return), nameof(Statement.Return.NullKeyword))]
+	[InlineData(typeof(GroupingElement.Ordinary), nameof(GroupingElement.Ordinary.Parenthesized))]
+	[InlineData(typeof(Assignment), nameof(Assignment.Parenthesized))]
+	[InlineData(typeof(Expression.Invocation), nameof(Expression.Invocation.WithoutParentheses))]
+	[InlineData(typeof(Expression.Match), nameof(Expression.Match.UniqueKeyword))]
+	[InlineData(typeof(ObjectReference.OnTable), nameof(ObjectReference.OnTable.DomainWord))]
+	[InlineData(typeof(RoutineDesignator), nameof(RoutineDesignator.SpecificKeyword))]
+	[InlineData(typeof(JsonTableDefinition), nameof(JsonTableDefinition.Primitive))]
+	[InlineData(typeof(CorrespondingClause), nameof(CorrespondingClause.By))]
+	[InlineData(typeof(TableSource.Named), nameof(TableSource.Named.Only))]
+	[InlineData(typeof(TableSource.Join), nameof(TableSource.Join.Natural))]
+	[InlineData(typeof(AlterTableAction.Rebuild), nameof(AlterTableAction.Rebuild.All))]
+	[InlineData(typeof(Statement.Commit), nameof(Statement.Commit.DelayedDurability))]
+	public void A_flag_that_reads_like_a_word_and_is_meaning_keeps_its_nodes_apart(Type type, string name)
+	{
+		var property = type.GetProperty(name)!;
+
+		Assert.False(property.IsDefined(typeof(SpellingAttribute), true));
+		Assert.NotEqual(Made(type, property, property.PropertyType == typeof(bool?) ? null : false), Made(type, property, true));
 	}
 
 	/// <summary>

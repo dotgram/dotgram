@@ -341,6 +341,9 @@ public sealed record PartitionSpecification(Identifier Strategy, SqlList<IndexEl
 /// </summary>
 public sealed record ExclusionElement(IndexElement Element, QualifiedName Operator, bool OperatorKeyword = false) : ISqlNode
 {
+	[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+	SqlSpelling<bool> _operatorKeyword = new(OperatorKeyword);
+
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;

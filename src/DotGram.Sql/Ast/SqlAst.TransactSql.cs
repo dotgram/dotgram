@@ -48,7 +48,7 @@ public sealed record Batch(SqlList<Statement> Statements, string? Go = null)
 /// T-SQL: TOP (Transact-SQL). A <c>TOP</c> before a select list or a data change statement's target; <see cref="With"/>
 /// is what its WITH says, null where none was written.
 /// </summary>
-public sealed record TopClause(Expression Value, bool Parentheses, bool Percent, TopWith? With) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record TopClause(Expression Value, bool Parentheses, bool Percent, TopWith? With) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Parentheses { get => _parentheses.Value; init => _parentheses = new(value); } SqlSpelling<bool> _parentheses = new(Parentheses);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));

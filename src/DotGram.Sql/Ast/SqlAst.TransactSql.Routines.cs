@@ -106,7 +106,24 @@ public sealed record ExecuteArgument(Expression Value) : ISqlNode
 	public Identifier? Name { get; init; }
 
 	/// <summary>T-SQL: EXECUTE (Transact-SQL). <c>OUTPUT</c> or <c>OUT</c>; null where neither was written.</summary>
-	public OutputKeyword? Output { get; init; }
+	/// <remarks>
+	/// Which word was written is a spelling; whether one was is not, since only an argument so marked is passed back,
+	/// so the record compares that apart from the word.
+	/// </remarks>
+	[Spelling] public OutputKeyword? Output
+	{
+		get => _output.Value;
+		init
+		{
+			_output = new(value);
+			_passedBack = value is not null;
+		}
+	}
+
+	SqlSpelling<OutputKeyword?> _output;
+
+	// Whether OUTPUT or OUT was written at all, which the record compares (Output's remarks say why).
+	bool _passedBack;
 }
 
 /// <summary>T-SQL: EXECUTE (Transact-SQL). The word that passes a variable back.</summary>

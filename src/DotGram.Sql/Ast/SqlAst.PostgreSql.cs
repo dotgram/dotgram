@@ -22,7 +22,8 @@ public abstract partial record Expression
 	public sealed record OperatorCall(QualifiedName Operator, Expression? Left, Expression Right) : Expression
 	{
 		/// <summary>PostgreSQL: Operators. Written <c>OPERATOR(schema.op)</c> rather than as the bare symbol.</summary>
-		public bool OperatorKeyword { get; init; }
+		[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+		SqlSpelling<bool> _operatorKeyword;
 	}
 
 	/// <summary>
@@ -117,7 +118,11 @@ public abstract record QuantifiedOperator : ISqlNode
 	public sealed record Like(LikeKind Kind, bool Not) : QuantifiedOperator;
 
 	/// <summary>Any other operator, by its symbol or as <c>OPERATOR(schema.op)</c>.</summary>
-	public sealed record Named(QualifiedName Operator, bool OperatorKeyword = false) : QuantifiedOperator;
+	public sealed record Named(QualifiedName Operator, bool OperatorKeyword = false) : QuantifiedOperator
+	{
+		[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+		SqlSpelling<bool> _operatorKeyword = new(OperatorKeyword);
+	}
 }
 
 public sealed partial record Argument
@@ -135,7 +140,8 @@ public abstract partial record TableSource
 	public sealed partial record Function
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before the function.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>WITH ORDINALITY</c> after the function: a column numbering its rows.</summary>
 		public bool WithOrdinality { get; init; }
@@ -150,7 +156,8 @@ public abstract partial record TableSource
 	public sealed partial record Unnest
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before <c>unnest</c>, which may stand without it there.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 	}
 
 	/// <summary>
@@ -160,7 +167,8 @@ public abstract partial record TableSource
 	public sealed record RowsFrom(SqlList<RowsFromItem> Items, bool WithOrdinality, Alias? Alias = null) : TableSource
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before <c>ROWS FROM</c>.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 
 		/// <summary>PostgreSQL: SELECT (FROM Clause). The column definition list after the alias, <c>ROWS FROM (…) AS t (a int)</c>; null where none was written. With one, <see cref="Alias"/> names no columns.</summary>
 		public SqlList<FieldDefinition>? ColumnDefinitions { get; init; }

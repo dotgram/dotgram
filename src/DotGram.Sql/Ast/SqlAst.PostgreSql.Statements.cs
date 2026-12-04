@@ -21,7 +21,8 @@ public abstract partial record Statement
 		SqlSpelling<TransactionKeyword?> _keyword;
 
 		/// <summary>PostgreSQL: BEGIN. <c>BEGIN WORK</c>, which START TRANSACTION has no room for.</summary>
-		public bool Work { get; init; }
+		[Spelling] public bool Work { get => _work.Value; init => _work = new(value); }
+		SqlSpelling<bool> _work;
 	}
 
 	public sealed partial record Commit
@@ -232,7 +233,8 @@ public abstract partial record Statement
 	public sealed record MoveCursor : Statement
 	{
 		public FetchOrientation? Orientation { get; init; }
-		public bool FromKeyword { get; init; }
+		[Spelling] public bool FromKeyword { get => _fromKeyword.Value; init => _fromKeyword = new(value); }
+		SqlSpelling<bool> _fromKeyword;
 
 		/// <summary>Written <c>MOVE … IN c</c>, the word IN where FROM may stand.</summary>
 		[Spelling] public bool InKeyword { get => _inKeyword.Value; init => _inKeyword = new(value); }
