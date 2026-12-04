@@ -48,6 +48,8 @@ raw string literal, so it needs C# 11; a `.gram` file needs C# 8, which `netstan
 
 *The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
 
+*A grammar that does not say `stream` still gets reader forms in 0.4.0; they are removed in 0.5.0. From then a grammar is read from a reader only through `stream`, and lazily only through `yield`.*
+
 ## Generation summary in Build Output
 
 Enable a per-parser build message in the consuming project:

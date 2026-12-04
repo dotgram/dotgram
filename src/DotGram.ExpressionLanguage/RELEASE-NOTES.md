@@ -1,4 +1,22 @@
-﻿Since 0.2.0. The language reads more of C#'s initializers, with, target-typed new and nullable types, refuses what C# refuses in them, and parses faster.
+﻿0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, and a text with many terms whose construction fails is refused after one exception, not one for every term.
+
+BREAKING CHANGES, and what to do
+
+- Parse, TryParse and Compile carry [RequiresUnreferencedCode] and [RequiresDynamicCode] (the package finds what a text names by reflection and builds generic instantiations at run time), so a project that runs the trim or AOT analyzers - PublishTrimmed, PublishAot, IsAotCompatible - is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors. What to do: put the same attributes on the calling method, so its own callers are told; or, where the application keeps what its texts name, suppress the warning there with UnconditionalSuppressMessage.
+
+NEW
+
+- ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; zero, the default, is no limit).
+- Native AOT and trimming, in part: the package is marked AOT-compatible on net10.0, and under Native AOT a text over what the application kept reads and runs, its tree interpreted. The entry points that take no assembly throw there (pass the assembly or a ResolutionScope), and so does a generic instantiation nothing compiled ahead of time; members the trimmer removed are names the text cannot find. The README's "Native AOT and trimming" has the list.
+
+FIXED
+
+- A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
+- Under Native AOT the first type name a text read threw PlatformNotSupportedException, since an assembly's references cannot be listed there; a scope there reaches every assembly the application has, all of which are loaded from its start.
+
+0.3.0
+
+Since 0.2.0. The language reads more of C#'s initializers, with, target-typed new and nullable types, refuses what C# refuses in them, and parses faster.
 
 BREAKING CHANGES, and what to do
 
@@ -8,18 +26,15 @@ BREAKING CHANGES, and what to do
 - The public type ExpressionParser.ParserInput<T> is removed; nothing public took or returned it.
 - ExpressionParser.SourceSpan is no longer public; nothing public took or returned it.
 - ExpressionParser.Scan, the scanner of its lexer, is no longer public: the kind it gave was the grammar's own numbering of its tokens, which changed with the grammar. Migration: none in the package; a caller that cut text into tokens with it has no replacement.
-- Parse, TryParse and Compile carry [RequiresUnreferencedCode] and [RequiresDynamicCode] (the package finds what a text names by reflection and builds generic instantiations at run time), so a project that runs the trim or AOT analyzers - PublishTrimmed, PublishAot, IsAotCompatible - is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors. What to do: put the same attributes on the calling method, so its own callers are told; or, where the application keeps what its texts name, suppress the warning there with UnconditionalSuppressMessage.
 
 NEW
 
-- ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; zero, the default, is no limit).
 - A trailing comma after the last entry of an object, collection or array initializer; empty braces as an object initializer that sets nothing (new List<int> { }, Items = { }); indexers among members (new Dictionary<int, int> { [1] = 2 }), built as a block of assignments in C#'s order.
 - new[] { 1, 2L }, typed by the one type its elements convert to (CS0826 where there is none).
 - x with { Name = value, … } over a record class or a struct (CS8858 for any other type); with stays a name a variable may have.
 - new(…) with its type left out, wherever the place it stands in says the type: a declaration, a member or element of an initializer, an argument, a return, a cast, a throw, a ?: typed by its place.
 - T? as System.Nullable<T> in every type position; string? is string; int?? is refused (CS8629). After is and as, a bare ? is read as nullable only where what follows could not begin an expression, as C# reads it.
 - A switch with no natural type converts to object as to any other target.
-- Native AOT and trimming, in part: the package is marked AOT-compatible on net10.0, and under Native AOT a text over what the application kept reads and runs, its tree interpreted. The entry points that take no assembly throw there (pass the assembly or a ResolutionScope), and so does a generic instantiation nothing compiled ahead of time; members the trimmer removed are names the text cannot find. The README's "Native AOT and trimming" has the list.
 
 FASTER
 
@@ -29,11 +44,9 @@ FASTER
 
 FIXED
 
-- A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
 - A dotted name with more parts than any type in reach, generic or not, is refused in time and bytes proportional to its length, where it was quadratic, and worse on names new to the caches: a parameter typed by 800 parts after an unknown root took 59 GB and 143 seconds, a generic one of 1,600 parts 3.2 GB. The first such name in a scope counts how deep the types in reach go, once an assembly; a member chain on a declared name never does. A long member chain on a parameter is read in linear time as well.
 - Generic arguments nested n levels deep, closed or not, allocate in proportion to n, where every level copied the text of the levels inside it (2.6 GB at 6,400 levels).
 - A chain of conditionals whose branches meet in no type, b ? 1 : b ? 1 : … : b, and nests of switches and new() of that kind are typed in linear time, where every level asked the whole nest below it (1.9 seconds for 12,800 levels).
-- Under Native AOT the first type name a text read threw PlatformNotSupportedException, since an assembly's references cannot be listed there; a scope there reaches every assembly the application has, all of which are loaded from its start.
 
 KNOWN ISSUES
 

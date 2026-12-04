@@ -1,4 +1,16 @@
-﻿Since 0.2.0. The same formats, read the same way on accepted input; refusals that cost more than linear time are gone, and a few readers follow their RFC more closely.
+﻿0.4.0 (unreleased). Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
+
+NEW
+
+- WebParsers.Limits sets how many extra stacks any parser of the package may take on deep nesting (WebParserLimits.MaxExtraStacks; zero, the default, is no limit), so that JSON nested past it is refused with InsufficientExecutionStackException rather than read for as long as there is memory. Set it before parsing: while it changes, the package's grammars may briefly see different values.
+
+CHANGED
+
+- The package is marked AOT-compatible on net10.0: an application that publishes with PublishAot or trims gets no warning from it.
+
+0.3.0
+
+Since 0.2.0. The same formats, read the same way on accepted input; refusals that cost more than linear time are gone, and a few readers follow their RFC more closely.
 
 BREAKING CHANGES, and what to do
 
@@ -9,7 +21,6 @@ BREAKING CHANGES, and what to do
 
 NEW
 
-- WebParsers.Limits sets how many extra stacks any parser of the package may take on deep nesting (WebParserLimits.MaxExtraStacks; zero, the default, is no limit), so that JSON nested past it is refused with InsufficientExecutionStackException rather than read for as long as there is memory. Set it before parsing: while it changes, the package's grammars may briefly see different values.
 - WebLink.ParseStrictField and TryParseStrictField hold a Link field to the ABNF to the letter, and so refuse a registered relation type that is not lowercase (rel=Next), which ParseField takes in any case, as RFC 8288 compares it.
 
 FIXED
