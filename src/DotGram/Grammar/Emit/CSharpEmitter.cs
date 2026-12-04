@@ -2308,9 +2308,6 @@ static partial class CSharpEmitter
 		if (limited is null)
 			return file.Block($"{access} static {returns} {name}({parameters})");
 
-		// Inlined into its caller, so that a call of the public form is a call of the limited one and nothing more.
-		file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
-
 		using (file.Block($"{access} static {returns} {name}({parameters})"))
 			file.Line($"return {limited}(null, {Arguments(parameters)});");
 
