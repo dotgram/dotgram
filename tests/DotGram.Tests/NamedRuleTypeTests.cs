@@ -174,26 +174,31 @@ public sealed class NamedRuleTypeTests
 
 	/// <summary>
 	/// A type of the host's may declare a conversion from what is handed back, on its own side: the
-	/// grammar cannot see one, and leaves the question to the C# compiler, which answers yes.
+	/// grammar cannot see one, and leaves the question to the C# compiler, which answers yes. A rule's
+	/// type the host's public conversion takes is raised by the host, which declares its part.
 	/// </summary>
 	[Theory]
 	[InlineData(
 		"Pair = x: 'a'\nWrapped : @Box = p: Pair => p\nparse Wrapped",
-		"public sealed class Box { public string Held = \"\"; public static implicit operator Box(Pair p) { return new Box { Held = p.X }; } }",
-		"TryParseWrapped", "a", "Held", "a")]
+		"public partial class Pair { }\npublic sealed class Box { public string Held = \"\"; public static implicit operator Box(Pair p) { return new Box { Held = p.X }; } }",
+		"TryParseWrapped", "a", "Held", "a", "Pair")]
 	[InlineData(
 		"Item : @string = 'a' => @(\"A\")\nItems : @String = items: Item+ => items\nparse Items",
 		"public sealed class String { public string Held = \"\"; public static implicit operator String(string[] items) { return new String { Held = string.Join(\",\", items) }; } }",
-		"TryParseItems", "aa", "Held", "A,A")]
+		"TryParseItems", "aa", "Held", "A,A", "")]
 	[InlineData(
 		"Unused = x: 'a'\nA : @Unused = x: 'a' => x\nparse A",
 		"public sealed class Unused { public string Held = \"\"; public static implicit operator Unused(string s) { return new Unused { Held = s }; } }",
-		"TryParseA", "a", "Held", "a")]
+		"TryParseA", "a", "Held", "a", "")]
 	public void A_conversion_the_host_declares_is_left_to_the_csharp_compiler(
-		string grammar, string members, string method, string input, string field, string expected)
+		string grammar, string members, string method, string input, string field, string expected, string declared)
 	{
 		// A rule nothing reaches, Unused, is pruned and its type never written: the name is the host's.
-		var result = Compile(grammar);
+		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			TypesDeclared = declared.Length == 0 ? [] : [declared],
+		});
 
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
