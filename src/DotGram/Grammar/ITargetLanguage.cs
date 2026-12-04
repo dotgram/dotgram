@@ -333,8 +333,8 @@ interface ITargetLanguage
 	/// </summary>
 	bool TakesCharacterView(string type);
 
-	/// <summary>The members of a type that can be set as it is made.</summary>
-	/// <returns><c>false</c> where the type is not in scope, or nothing about it can be set.</returns>
+	/// <summary>The members of a type that can be set as it is made, without arguments.</summary>
+	/// <returns><c>false</c> where the type is not in scope, cannot be made without arguments, or nothing about it can be set.</returns>
 	bool TrySettableMembers(string type, out IReadOnlyList<ObjectMember> members);
 
 	/// <summary>

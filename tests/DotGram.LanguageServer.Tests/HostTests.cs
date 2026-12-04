@@ -226,6 +226,54 @@ public sealed class HostTests : IDisposable
 		await NoErrorsAsync(client, uri);
 	}
 
+	/// <summary>
+	/// A type built by names that cover none of its constructors, which the build refuses (GRAM4008) whether
+	/// it has settable properties or not, as it cannot be made without arguments: the editor resolves no C#
+	/// type a grammar names, so it leaves both to the build alike, and says nothing of either.
+	/// </summary>
+	[Fact]
+	public async Task A_type_made_only_with_arguments_is_left_to_the_build()
+	{
+		const string hosts = """
+			using DotGram;
+
+			namespace Parsers;
+
+			public sealed class Settable { public Settable(string x, string y = "d") { X = x; } public string X { get; set; } public string Y { get; set; } = ""; }
+
+			public sealed class Bare { public Bare(string x, string y = "d") { } }
+
+			[Gram("Settable.gram")]
+			public partial class SettableHost;
+
+			[Gram("Bare.gram")]
+			public partial class BareHost;
+			""";
+
+		string[] types = ["Settable", "Bare"];
+
+		File.WriteAllText(Path.Combine(_folder, "Hosts.cs"), hosts);
+
+		foreach (var type in types)
+			File.WriteAllText(Path.Combine(_folder, type + ".gram"), Grammar(type));
+
+		await using var client = await LspClient.StartAsync(null, _folder);
+
+		foreach (var type in types)
+		{
+			var uri = LspClient.Uri(Path.Combine(_folder, type + ".gram"));
+
+			await client.OpenAsync(uri, Grammar(type));
+			await ResolvedAsync(client, client.Server.Document(uri)!.Session);
+			await NoErrorsAsync(client, uri);
+		}
+
+		static string Grammar(string type)
+		{
+			return $"Num = ['0'..'9']+\nG : @{type} = x: Num\nparse G\n";
+		}
+	}
+
 	static async Task NoErrorsAsync(LspClient client, string uri)
 	{
 		var session = client.Server.Document(uri)!.Session;
