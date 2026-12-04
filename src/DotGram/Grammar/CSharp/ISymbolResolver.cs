@@ -51,9 +51,10 @@ interface ISymbolResolver
 	/// Only what an object initializer may write: <c>init</c> and settable properties, and
 	/// among them the <c>required</c> ones have to be covered or the type will not compile.
 	/// Whether one is settable from where the generated code sits is the host's business,
-	/// the same as for a constructor.
+	/// the same as for a constructor. A type an initializer cannot make — abstract, or with no
+	/// constructor callable without arguments — has nothing to set this way.
 	/// </remarks>
-	/// <returns><c>false</c> when the type is not in scope, or nothing about it can be set.</returns>
+	/// <returns><c>false</c> when the type is not in scope, cannot be made without arguments, or nothing about it can be set.</returns>
 	bool TryResolveSettableProperties(string qualifiedName, out IReadOnlyList<ObjectMember> properties);
 
 	/// <summary>
