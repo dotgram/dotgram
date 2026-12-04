@@ -161,6 +161,18 @@ sealed class CSharpHostShape
 	public bool SpanDeclaredInReading { get; set; }
 
 	/// <summary>
+	/// Whether the host declares a part of <c>ParserInput&lt;T&gt;</c> itself, and so says how visible it is.
+	/// </summary>
+	/// <remarks>
+	/// The view of the input is written only where a recognizer of the host takes it, and is
+	/// <c>internal</c>: it is the host's business, as those recognizers are. A host whose public
+	/// recognizer takes it raises it with <c>public ref partial struct ParserInput&lt;T&gt; { }</c>, and the
+	/// part generated beside it then says nothing of its own about accessibility, as for the span
+	/// (<see cref="SpanDeclared"/>).
+	/// </remarks>
+	public bool InputDeclared { get; set; }
+
+	/// <summary>
 	/// The members the author already declares, in the class the limits of this reading are declared
 	/// in — the class it is compiled into, or the host where it shares the host's (<see cref="SharesLimits"/>)
 	/// — under a name the generated part declares for its callers (<c>Limits</c>, <c>ParserLimits</c>):

@@ -93,7 +93,7 @@ enum SharedNeeds
 	/// <summary>The match of a reading that locates per call, which says where its reading ended.</summary>
 	ReadingEnd = 8,
 
-	/// <summary><c>ParserInput&lt;T&gt;</c>, which a buffered reader or a recognizer of the host reads.</summary>
+	/// <summary>What a buffered reader reads its input through, and <c>ParserInput&lt;T&gt;</c> reads a buffer through.</summary>
 	Input = 16,
 
 	/// <summary>A reading of a host that inherits a grammar, whose types hide the base's (CS0108).</summary>
@@ -101,6 +101,9 @@ enum SharedNeeds
 
 	/// <summary><c>Limits</c> and <c>ParserLimits</c>, which a reading that shares the host's reads (CSharpHostShape.SharesLimits).</summary>
 	Limits = 64,
+
+	/// <summary><c>ParserInput&lt;T&gt;</c>, which a recognizer of the host takes.</summary>
+	InputView = 128,
 }
 
 /// <summary>

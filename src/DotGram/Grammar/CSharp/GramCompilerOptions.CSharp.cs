@@ -57,6 +57,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="CSharpHostShape.SpanDeclaredInReading"/>
 	public bool SpanDeclaredInReading { get => Host.SpanDeclaredInReading; set => Host.SpanDeclaredInReading = value; }
 
+	/// <inheritdoc cref="CSharpHostShape.InputDeclared"/>
+	public bool InputDeclared { get => Host.InputDeclared; set => Host.InputDeclared = value; }
+
 	/// <inheritdoc cref="CSharpHostShape.MembersDeclared"/>
 	public IReadOnlyList<string> MembersDeclared { get => Host.MembersDeclared; set => Host.MembersDeclared = value; }
 
