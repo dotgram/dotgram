@@ -2278,8 +2278,8 @@ static partial class CSharpEmitter
 	/// parser's own and read the class's limits (SegmentEmitter).
 	/// </summary>
 	/// <remarks>
-	/// Every public form of a publication is a call of its limited form handing it null, which is the class's own
-	/// <c>Limits</c>, read as the parse begins as it always was. Code beside the grammar that holds limits of its
+	/// Every public form of a publication reads with null for its limits, which is the class's own <c>Limits</c>,
+	/// read as the parse begins as it always was, and its limited form is the same body with them for a parameter. Code beside the grammar that holds limits of its
 	/// own — one parser object of many, each with its own — calls the limited form instead, and nothing about the
 	/// class's setting changes for anybody else. Internal, as everything the generator names for itself is.
 	/// </remarks>
@@ -2292,10 +2292,9 @@ static partial class CSharpEmitter
 	}
 
 	/// <summary>
-	/// Opens a form of a publication: its public declaration where it takes no limits, and otherwise the public
-	/// declaration written whole as a call of the limited form (<see cref="LimitedOf"/>), handing it null, and then
-	/// the limited form's own declaration, whose body the caller writes. Its parameters are the public form's
-	/// after the limits, their defaults left out.
+	/// Opens a form of a publication, whose body the caller writes: where it takes limits, the same body is written
+	/// again as the limited form (<see cref="LimitedOf"/>, <see cref="Limiting"/>) when the form is closed. The limited
+	/// form's parameters are the public form's after the limits, their defaults left out.
 	/// </summary>
 	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited)
 	{
@@ -2305,69 +2304,68 @@ static partial class CSharpEmitter
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
 	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited)
 	{
+		var block = file.Block($"{access} static {returns} {name}({parameters})");
+
 		if (limited is null)
-			return file.Block($"{access} static {returns} {name}({parameters})");
+			return block;
 
-		using (file.Block($"{access} static {returns} {name}({parameters})"))
-			file.Line($"return {limited}(null, {Arguments(parameters)});");
-
-		file.Line();
-		file.Line($"/// <summary><c>{name}</c> held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
-
-		var block = file.Block($"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
-
-		return new Limiting(file, file.Length, block);
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})");
 	}
 
 	/// <summary>
-	/// The body of a limited form, closed: where nothing in it reads the limits — a reading whose reader does not
-	/// probe the stack, over input it does not buffer — it says so where it begins (<c>_ = limits;</c>), since the
-	/// parameter is there for the signature, which is one for every grammar whatever its readers read.
+	/// A public form and its limited form, written from one body: the body the caller wrote into the public form is
+	/// written again as the limited form's, which has the limits for a parameter where the public form has them as a
+	/// local that is null. The public form is thus what it was before limits were taken per call — no call in front
+	/// of the reading — and both say the same, which is the body.
 	/// </summary>
-	sealed class Limiting(Writer file, int start, IDisposable block) : IDisposable
+	/// <remarks>
+	/// Where nothing in the body reads the limits — a reading whose reader does not probe the stack, over input it
+	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
+	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
+	/// </remarks>
+	sealed class Limiting(Writer file, int start, IDisposable block, string header) : IDisposable
 	{
 		public void Dispose()
 		{
-			if (!file.Contains("limits", start))
-				file.InsertLine(file.InsertLine(start, "_ = limits;"), "");
+			var body  = Outdented(file.Since(start), file.Depth);
+			var reads = body.Contains("limits", StringComparison.Ordinal);
+
+			if (reads)
+				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
 
 			block.Dispose();
-		}
-	}
 
-	/// <summary>The parameters of a declaration as a call hands them on: each one's name, <c>ref</c> and <c>out</c> kept.</summary>
-	/// <remarks>
-	/// Split at the commas between parameters and not at those inside a type: a rule's value may be
-	/// <c>KeyValuePair&lt;string, int&gt;</c> or a tuple, and its <c>out</c> parameter is written with it.
-	/// </remarks>
-	static string Arguments(string parameters)
-	{
-		var arguments = new List<string>();
-		var text      = WithoutDefaults(parameters);
-		var depth     = 0;
-		var start     = 0;
+			file.Line();
+			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
 
-		for (var at = 0; at <= text.Length; at++)
-		{
-			if (at < text.Length)
+			using (file.Block(header))
 			{
-				if (text[at] is '<' or '(' or '[')
-					depth++;
-				else if (text[at] is '>' or ')' or ']')
-					depth--;
+				var at = file.Length;
 
-				if (text[at] != ',' || depth > 0)
-					continue;
+				file.Write(body);
+
+				if (!reads)
+					file.InsertLine(file.InsertLine(at, "_ = limits;"), "");
+			}
+		}
+
+		/// <summary>The body without the indentation it was written at, which writing it again puts back.</summary>
+		static string Outdented(string body, int depth)
+		{
+			var lines = body.Split('\n');
+
+			for (var i = 0; i < lines.Length; i++)
+			{
+				var cut = 0;
+
+				while (cut < depth && cut < lines[i].Length && lines[i][cut] == '\t')
+					cut++;
+
+				lines[i] = lines[i].Substring(cut);
 			}
 
-			var words = text.Substring(start, at - start).Trim().Split(' ');
-			var name  = words[words.Length - 1];
-
-			arguments.Add(words[0] is "ref" or "out" ? words[0] + " " + name : name);
-			start = at + 1;
+			return string.Join("\n", lines);
 		}
-
-		return string.Join(", ", arguments);
 	}
 
 	/// <summary>The parameters of a declaration without their defaults (<c>int? bufferSize = null</c>).</summary>
