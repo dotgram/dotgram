@@ -11,7 +11,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseA(string input)
 		{
-			return Limited_DotGram_ParseA(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseA(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseA(ParserLimits? limits, string input)
@@ -31,7 +42,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>A</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseA(string input)
 		{
-			return LimitedTry_DotGram_ParseA(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_A(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'A'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseA(ParserLimits? limits, string input)
@@ -63,7 +90,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseA(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseA(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_A(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseA(ParserLimits? limits, string input, out string value)
@@ -92,7 +132,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseB(string input)
 		{
-			return Limited_DotGram_ParseB(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseB(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseB(ParserLimits? limits, string input)
@@ -112,7 +163,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>B</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseB(string input)
 		{
-			return LimitedTry_DotGram_ParseB(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_B(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'B'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseB(ParserLimits? limits, string input)
@@ -144,7 +211,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseB(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseB(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_B(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseB(ParserLimits? limits, string input, out string value)
@@ -173,7 +253,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseC(string input)
 		{
-			return Limited_DotGram_ParseC(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseC(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseC(ParserLimits? limits, string input)
@@ -193,7 +284,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>C</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseC(string input)
 		{
-			return LimitedTry_DotGram_ParseC(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_C(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'C'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseC(ParserLimits? limits, string input)
@@ -225,7 +332,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseC(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseC(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_C(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseC(ParserLimits? limits, string input, out string value)
@@ -254,7 +374,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseD(string input)
 		{
-			return Limited_DotGram_ParseD(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseD(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseD(ParserLimits? limits, string input)
@@ -274,7 +405,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>D</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseD(string input)
 		{
-			return LimitedTry_DotGram_ParseD(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_D(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'D'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseD(ParserLimits? limits, string input)
@@ -306,7 +453,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseD(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseD(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_D(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseD(ParserLimits? limits, string input, out string value)
@@ -335,7 +495,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseE(string input)
 		{
-			return Limited_DotGram_ParseE(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseE(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseE(ParserLimits? limits, string input)
@@ -355,7 +526,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>E</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseE(string input)
 		{
-			return LimitedTry_DotGram_ParseE(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_E(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'E'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseE(ParserLimits? limits, string input)
@@ -387,7 +574,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseE(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseE(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_E(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseE(ParserLimits? limits, string input, out string value)
@@ -416,7 +616,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseF(string input)
 		{
-			return Limited_DotGram_ParseF(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseF(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseF(ParserLimits? limits, string input)
@@ -436,7 +647,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>F</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseF(string input)
 		{
-			return LimitedTry_DotGram_ParseF(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_F(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'F'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseF(ParserLimits? limits, string input)
@@ -468,7 +695,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseF(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseF(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_F(text, 0, ref failure);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = input.Substring(0, end);
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseF(ParserLimits? limits, string input, out string value)
@@ -497,7 +737,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseText(string input)
 		{
-			return Limited_DotGram_ParseText(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseText(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseText(ParserLimits? limits, string input)
@@ -517,7 +768,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Text</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseText(string input)
 		{
-			return LimitedTry_DotGram_ParseText(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Text(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Text'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseText(ParserLimits? limits, string input)
@@ -549,7 +816,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseText(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseText(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Text(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseText(ParserLimits? limits, string input, out string value)
@@ -578,7 +858,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseNumber(string input)
 		{
-			return Limited_DotGram_ParseNumber(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseNumber(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static int Limited_DotGram_ParseNumber(ParserLimits? limits, string input)
@@ -598,7 +889,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Number</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseNumber(string input)
 		{
-			return LimitedTry_DotGram_ParseNumber(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Number(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Number'.";
+
+				return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<int>.Success(recognized, 0, end);
 		}
 
 		internal static Match<int> LimitedTry_DotGram_ParseNumber(ParserLimits? limits, string input)
@@ -630,7 +937,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseNumber(string input, out int value)
 		{
-			return LimitedTry_DotGram_ParseNumber(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Number(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseNumber(ParserLimits? limits, string input, out int value)
@@ -659,7 +979,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseAlias(string input)
 		{
-			return Limited_DotGram_ParseAlias(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseAlias(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static int Limited_DotGram_ParseAlias(ParserLimits? limits, string input)
@@ -679,7 +1010,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Alias</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseAlias(string input)
 		{
-			return LimitedTry_DotGram_ParseAlias(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Alias(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Alias'.";
+
+				return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<int>.Success(recognized, 0, end);
 		}
 
 		internal static Match<int> LimitedTry_DotGram_ParseAlias(ParserLimits? limits, string input)
@@ -711,7 +1058,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseAlias(string input, out int value)
 		{
-			return LimitedTry_DotGram_ParseAlias(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Alias(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseAlias(ParserLimits? limits, string input, out int value)
@@ -740,7 +1100,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParsePredicted(string input)
 		{
-			return Limited_DotGram_ParsePredicted(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParsePredicted(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParsePredicted(ParserLimits? limits, string input)
@@ -760,7 +1131,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Predicted</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParsePredicted(string input)
 		{
-			return LimitedTry_DotGram_ParsePredicted(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Predicted(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Predicted'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParsePredicted(ParserLimits? limits, string input)
@@ -792,7 +1179,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParsePredicted(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParsePredicted(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Predicted(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParsePredicted(ParserLimits? limits, string input, out string value)
@@ -821,7 +1221,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseList(string input)
 		{
-			return Limited_DotGram_ParseList(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseList(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseList(ParserLimits? limits, string input)
@@ -841,7 +1252,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>List</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseList(string input)
 		{
-			return LimitedTry_DotGram_ParseList(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_List(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'List'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseList(ParserLimits? limits, string input)
@@ -873,7 +1300,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseList(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseList(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_List(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseList(ParserLimits? limits, string input, out string value)
@@ -902,7 +1342,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseCounted(string input)
 		{
-			return Limited_DotGram_ParseCounted(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseCounted(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseCounted(ParserLimits? limits, string input)
@@ -922,7 +1373,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Counted</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseCounted(string input)
 		{
-			return LimitedTry_DotGram_ParseCounted(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Counted(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Counted'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseCounted(ParserLimits? limits, string input)
@@ -954,7 +1421,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseCounted(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseCounted(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Counted(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseCounted(ParserLimits? limits, string input, out string value)
@@ -983,7 +1463,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseMaybe(string input)
 		{
-			return Limited_DotGram_ParseMaybe(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseMaybe(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseMaybe(ParserLimits? limits, string input)
@@ -1003,7 +1494,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Maybe</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseMaybe(string input)
 		{
-			return LimitedTry_DotGram_ParseMaybe(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Maybe(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Maybe'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseMaybe(ParserLimits? limits, string input)
@@ -1035,7 +1542,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseMaybe(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseMaybe(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Maybe(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseMaybe(ParserLimits? limits, string input, out string value)
@@ -1064,7 +1584,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseAhead(string input)
 		{
-			return Limited_DotGram_ParseAhead(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseAhead(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseAhead(ParserLimits? limits, string input)
@@ -1084,7 +1615,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Ahead</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseAhead(string input)
 		{
-			return LimitedTry_DotGram_ParseAhead(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Ahead(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Ahead'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseAhead(ParserLimits? limits, string input)
@@ -1116,7 +1663,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseAhead(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseAhead(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Ahead(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseAhead(ParserLimits? limits, string input, out string value)
@@ -1145,7 +1705,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseNot(string input)
 		{
-			return Limited_DotGram_ParseNot(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseNot(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseNot(ParserLimits? limits, string input)
@@ -1165,7 +1736,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Not</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseNot(string input)
 		{
-			return LimitedTry_DotGram_ParseNot(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Not(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Not'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseNot(ParserLimits? limits, string input)
@@ -1197,7 +1784,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseNot(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseNot(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Not(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseNot(ParserLimits? limits, string input, out string value)
@@ -1226,7 +1826,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseCommitted(string input)
 		{
-			return Limited_DotGram_ParseCommitted(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseCommitted(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseCommitted(ParserLimits? limits, string input)
@@ -1246,7 +1857,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Committed</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseCommitted(string input)
 		{
-			return LimitedTry_DotGram_ParseCommitted(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Committed(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Committed'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseCommitted(ParserLimits? limits, string input)
@@ -1278,7 +1905,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseCommitted(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseCommitted(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Committed(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseCommitted(ParserLimits? limits, string input, out string value)
@@ -1307,7 +1947,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseSum(string input)
 		{
-			return Limited_DotGram_ParseSum(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseSum(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static int Limited_DotGram_ParseSum(ParserLimits? limits, string input)
@@ -1327,7 +1978,26 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Sum</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseSum(string input)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input);
+			ParserLimits? limits = null;
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+			var failure = new Failure { Limits = limits };
+
+			var end = RecWhole_DotGram_Sum(text, 0, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sum'.";
+
+				return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<int>.Success(recognized, 0, end);
 		}
 
 		internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input)
@@ -1358,7 +2028,23 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSum(string input, out int value)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input, out value);
+			ParserLimits? limits = null;
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+			var failure = new Failure { Limits = limits };
+
+			var end = RecWhole_DotGram_Sum(text, 0, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, out int value)
@@ -1388,7 +2074,34 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<int> TryParseSum(string input, int at)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input, at);
+			ParserLimits? limits = null;
+
+			if (at < 0 || at > input.Length)
+			{
+				return Match<int>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+			var failure = new Failure { Limits = limits };
+
+			var end = Rec_DotGram_Sum(text, at, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sum'.";
+
+				return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<int>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at)
@@ -1429,7 +2142,27 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSum(string input, ref int at, out int value)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input, ref at, out value);
+			ParserLimits? limits = null;
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+			var failure = new Failure { Limits = limits };
+
+			var end = Rec_DotGram_Sum(text, at, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, out int value)
@@ -1463,7 +2196,34 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<int> TryParseSum(string input, int at, int length)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input, at, length);
+			ParserLimits? limits = null;
+
+			if (at < 0 || length < 0 || at > input.Length - length)
+			{
+				return Match<int>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
+			var failure = new Failure { Limits = limits };
+
+			var end = Rec_DotGram_Sum(text, at, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sum'.";
+
+				return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<int>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at, int length)
@@ -1504,7 +2264,27 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSum(string input, ref int at, int length, out int value)
 		{
-			return LimitedTry_DotGram_ParseSum(null, input, ref at, length, out value);
+			ParserLimits? limits = null;
+
+			if (at < 0 || length < 0 || at > input.Length - length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
+			var failure = new Failure { Limits = limits };
+
+			var end = Rec_DotGram_Sum(text, at, 0, ref failure, out var recognized, parserWhole);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, int length, out int value)
@@ -1536,7 +2316,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseEither(string input)
 		{
-			return Limited_DotGram_ParseEither(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseEither(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseEither(ParserLimits? limits, string input)
@@ -1556,7 +2347,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Either</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseEither(string input)
 		{
-			return LimitedTry_DotGram_ParseEither(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Either(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Either'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseEither(ParserLimits? limits, string input)
@@ -1588,7 +2395,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseEither(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseEither(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Either(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseEither(ParserLimits? limits, string input, out string value)
@@ -1617,7 +2437,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseWrapped(string input)
 		{
-			return Limited_DotGram_ParseWrapped(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseWrapped(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseWrapped(ParserLimits? limits, string input)
@@ -1637,7 +2468,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Wrapped</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseWrapped(string input)
 		{
-			return LimitedTry_DotGram_ParseWrapped(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Wrapped(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Wrapped'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseWrapped(ParserLimits? limits, string input)
@@ -1669,7 +2516,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseWrapped(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseWrapped(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Wrapped(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseWrapped(ParserLimits? limits, string input, out string value)
@@ -1698,7 +2558,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string[] ParseSheet(string input)
 		{
-			return Limited_DotGram_ParseSheet(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseSheet(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string[] Limited_DotGram_ParseSheet(ParserLimits? limits, string input)
@@ -1718,7 +2589,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Sheet</c>, answering rather than throwing.</summary>
 		public static Match<string[]> TryParseSheet(string input)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Sheet(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sheet'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input)
@@ -1750,7 +2637,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSheet(string input, out string[] value)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Sheet(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input, out string[] value)
@@ -1781,7 +2681,31 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string[]> TryParseSheet(string input, int at)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input, at);
+			if (at < 0 || at > input.Length)
+			{
+				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = Rec_DotGram_Sheet(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sheet'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input, int at)
@@ -1823,7 +2747,24 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSheet(string input, ref int at, out string[] value)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input, ref at, out value);
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = Rec_DotGram_Sheet(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input, ref int at, out string[] value)
@@ -1858,7 +2799,31 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string[]> TryParseSheet(string input, int at, int length)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input, at, length);
+			if (at < 0 || length < 0 || at > input.Length - length)
+			{
+				return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure();
+
+			var end = Rec_DotGram_Sheet(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Sheet'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<string[]> LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input, int at, int length)
@@ -1900,7 +2865,24 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseSheet(string input, ref int at, int length, out string[] value)
 		{
-			return LimitedTry_DotGram_ParseSheet(null, input, ref at, length, out value);
+			if (at < 0 || length < 0 || at > input.Length - length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure();
+
+			var end = Rec_DotGram_Sheet(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseSheet(ParserLimits? limits, string input, ref int at, int length, out string[] value)
@@ -1933,7 +2915,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseCi(string input)
 		{
-			return Limited_DotGram_ParseCi(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseCi(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseCi(ParserLimits? limits, string input)
@@ -1953,7 +2946,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Ci</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseCi(string input)
 		{
-			return LimitedTry_DotGram_ParseCi(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Ci(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Ci'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseCi(ParserLimits? limits, string input)
@@ -1985,7 +2994,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseCi(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseCi(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Ci(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseCi(ParserLimits? limits, string input, out string value)
@@ -2014,7 +3036,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseUpper(string input)
 		{
-			return Limited_DotGram_ParseUpper(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseUpper(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParseUpper(ParserLimits? limits, string input)
@@ -2034,7 +3067,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Upper</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseUpper(string input)
 		{
-			return LimitedTry_DotGram_ParseUpper(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Upper(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Upper'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseUpper(ParserLimits? limits, string input)
@@ -2066,7 +3115,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseUpper(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParseUpper(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Upper(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseUpper(ParserLimits? limits, string input, out string value)
@@ -2095,7 +3157,18 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParsePair(string input)
 		{
-			return Limited_DotGram_ParsePair(null, input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParsePair(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static string Limited_DotGram_ParsePair(ParserLimits? limits, string input)
@@ -2115,7 +3188,23 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Pair</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParsePair(string input)
 		{
-			return LimitedTry_DotGram_ParsePair(null, input);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Spaced_Pair(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Pair'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, null);
+			}
+
+			return Match<string>.Success(recognized, 0, end);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParsePair(ParserLimits? limits, string input)
@@ -2147,7 +3236,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParsePair(string input, out string value)
 		{
-			return LimitedTry_DotGram_ParsePair(null, input, out value);
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecWhole_DotGram_Spaced_Pair(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParsePair(ParserLimits? limits, string input, out string value)
@@ -2173,7 +3275,23 @@ namespace DotGram.Snapshots
 		/// <summary>Every occurrence of <c>Item</c>, in order, found as it is asked for.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> AnyItem(string input)
 		{
-			return Limited_DotGram_AnyItem(null, input);
+			for (var start = 0; start <= input.Length; )
+			{
+				var failure = new Failure { Quiet = true };
+
+				var end = Rec_DotGram_Item(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
+
+				if (end < 0)
+				{
+					start++;
+					continue;
+				}
+
+				yield return Match<string>.Success(recognized, start, end - start);
+
+				// A rule that matches nothing would otherwise find it for ever.
+				start = end > start ? end : start + 1;
+			}
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_AnyItem(ParserLimits? limits, string input)
@@ -2206,7 +3324,38 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> AnyItem(global::System.IO.TextReader input)
 		{
-			return Limited_DotGram_AnyItem(null, input);
+			var window = new Window_DotGram(input, 4096);
+			var start  = 0;
+
+			while (true)
+			{
+				var failure = new Failure();
+
+				var end = Rec_DotGram_Item(window.Span(), start, ref failure, out var recognized);
+
+				if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
+				{
+					window.Extend(ref start);
+					continue;
+				}
+
+				if (end < 0)
+				{
+					if (start >= window.Length)
+						yield break;
+
+					start++;
+					continue;
+				}
+
+				yield return Match<string>.Success(recognized, window.Offset + start, end - start);
+
+				// A rule that matches nothing would otherwise find it for ever.
+				start = end > start ? end : start + 1;
+
+				if (start > window.Length)
+					yield break;
+			}
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_AnyItem(ParserLimits? limits, global::System.IO.TextReader input)
@@ -2255,7 +3404,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<string>> AnyItem(global::System.Collections.Generic.IEnumerable<string> input)
 		{
-			return Limited_DotGram_AnyItem(null, input);
+			ParserLimits? limits = null;
+
+			if (input is null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			return OverLines_DotGram(limits, input);
+
+			static global::System.Collections.Generic.IEnumerable<Match<string>> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+			{
+				using var lines_DotGram = new Lines_DotGram(input);
+
+				foreach (var item_DotGram in global::DotGram.Snapshots.Minimal.Limited_DotGram_AnyItem(limits, lines_DotGram))
+					yield return item_DotGram;
+			}
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_AnyItem(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
@@ -2282,7 +3444,31 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string> TryParseText(string input, int at)
 		{
-			return LimitedTry_DotGram_ParseText(null, input, at);
+			if (at < 0 || at > input.Length)
+			{
+				return Match<string>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecAt_DotGram_Text_DotGram_Text(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Text'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseText(ParserLimits? limits, string input, int at)
@@ -2324,7 +3510,24 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseText(string input, ref int at, out string value)
 		{
-			return LimitedTry_DotGram_ParseText(null, input, ref at, out value);
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure();
+
+			var end = RecAt_DotGram_Text_DotGram_Text(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseText(ParserLimits? limits, string input, ref int at, out string value)
@@ -2359,7 +3562,31 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string> TryParseText(string input, int at, int length)
 		{
-			return LimitedTry_DotGram_ParseText(null, input, at, length);
+			if (at < 0 || length < 0 || at > input.Length - length)
+			{
+				return Match<string>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure();
+
+			var end = RecAt_DotGram_Text_DotGram_Text(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Text'.";
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string>.Success(recognized, at, end - at);
 		}
 
 		internal static Match<string> LimitedTry_DotGram_ParseText(ParserLimits? limits, string input, int at, int length)
@@ -2401,7 +3628,24 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseText(string input, ref int at, int length, out string value)
 		{
-			return LimitedTry_DotGram_ParseText(null, input, ref at, length, out value);
+			if (at < 0 || length < 0 || at > input.Length - length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure();
+
+			var end = RecAt_DotGram_Text_DotGram_Text(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+			at = end;
+
+			return true;
 		}
 
 		internal static bool LimitedTry_DotGram_ParseText(ParserLimits? limits, string input, ref int at, int length, out string value)
@@ -6186,7 +7430,159 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseSheet(global::System.IO.TextReader input)
 		{
-			return Limited_DotGram_ParseSheet(null, input);
+			ParserLimits? limits = null;
+
+			var window = new Window_DotGram(input, 4096);
+			var start  = 0;
+			var furthest = 0L;
+
+			// every Row
+			var ordinal0 = 0;
+			while (true)
+			{
+				var continuationFailure0 = new Failure();
+				var continuationEnd0 = -1;
+
+				while (true)
+				{
+					continuationFailure0 = new Failure { Limits = limits };
+					continuationEnd0 = WholeContinue0_DotGram_Sheet(window.Span(), start, ref continuationFailure0);
+
+					if (((continuationEnd0 < 0 ? continuationFailure0.Position : continuationEnd0) >= window.Length || continuationFailure0.Starved) && !window.Ended)
+					{
+						window.Extend(ref start);
+						continue;
+					}
+
+					break;
+				}
+
+				if (window.Offset + continuationFailure0.Position > furthest)
+					furthest = window.Offset + continuationFailure0.Position;
+
+				if (continuationEnd0 >= 0)
+					break;
+
+				var failure0 = new Failure();
+				string value0 = default!;
+				int end0;
+
+				while (true)
+				{
+					failure0 = new Failure { Limits = limits };
+					end0     = Rec_DotGram_Row_DotGram_Sheet(window.Span(), start, ref failure0, out value0);
+
+					if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+					{
+						window.Extend(ref start);
+						continue;
+					}
+
+					break;
+				}
+
+				if (end0 >= 0)
+				{
+					if (window.Offset + failure0.Position > furthest)
+						furthest = window.Offset + failure0.Position;
+				}
+
+				if (end0 < 0)
+				{
+					if (start >= window.Length && window.Ended)
+					{
+						if (window.Offset + failure0.Position > furthest)
+							furthest = window.Offset + failure0.Position;
+						break;
+					}
+
+					var from = start;
+					var to   = start;
+					var at   = -1;
+					var reached = failure0.Reach - from;
+
+					while (true)
+					{
+						while (to <= window.Length)
+						{
+							var syncAhead = global::System.MemoryExtensions.IndexOf(window.Span().Slice(to), ';');
+							to = syncAhead < 0 ? window.Length : to + syncAhead;
+
+							var syncFailure = new Failure { Limits = limits };
+							at = WholeSync_DotGram_Sheet(window.Span(), to, ref syncFailure);
+
+							if ((syncFailure.Starved || (at < 0 ? syncFailure.Position : at) >= window.Length) && !window.Ended)
+							{
+								at = -1;
+								break;
+							}
+
+							if (at > to)
+								break;
+
+							at = -1;
+							to++;
+						}
+
+						if (at >= 0 || window.Ended)
+							break;
+
+						var ahead = to - from;
+						var after = start - from;
+
+						window.Extend(ref from);
+
+						start = from + after;
+						to    = from + ahead;
+					}
+
+					if (at < 0)
+						to = at = window.Length;
+
+					OnRecovered("Row", window.Text(from, to - from), window.Offset + from, window.LineAt(from), window.ColumnAt(from), ordinal0, Rejected_DotGram(Wanted_DotGram(Expecting_DotGram(ref failure0, failure0.Reach, -1, 0)), "Row", window.LineAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ":" + window.ColumnAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
+					ordinal0++;
+					start = at;
+					continue;
+				}
+
+				yield return value0;
+				ordinal0++;
+				start = end0;
+			}
+
+			// eof
+			var failure1 = new Failure();
+			int end1;
+
+			while (true)
+			{
+				failure1 = new Failure { Limits = limits };
+				end1     = WholePart1_DotGram_Sheet(window.Span(), start, ref failure1);
+
+				if (((end1 < 0 ? failure1.Position : end1) >= window.Length || failure1.Starved) && !window.Ended)
+				{
+					window.Extend(ref start);
+					continue;
+				}
+
+				break;
+			}
+
+			if (window.Offset + failure1.Position > furthest)
+				furthest = window.Offset + failure1.Position;
+
+			if (end1 < 0)
+				throw new global::System.FormatException("Input does not match 'eof' at " + furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+
+			start = end1;
+
+			while (start >= window.Length && !window.Ended)
+			{
+				window.Extend(ref start);
+			}
+
+			if (start < window.Length)
+				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseSheet(ParserLimits? limits, global::System.IO.TextReader input)
@@ -6352,7 +7748,20 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseSheet(global::System.Collections.Generic.IEnumerable<string> input)
 		{
-			return Limited_DotGram_ParseSheet(null, input);
+			ParserLimits? limits = null;
+
+			if (input is null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			return OverLines_DotGram(limits, input);
+
+			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+			{
+				using var lines_DotGram = new Lines_DotGram(input);
+
+				foreach (var item_DotGram in global::DotGram.Snapshots.Minimal.Limited_DotGram_ParseSheet(limits, lines_DotGram))
+					yield return item_DotGram;
+			}
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseSheet(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)

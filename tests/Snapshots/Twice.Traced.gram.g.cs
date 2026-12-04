@@ -13,7 +13,18 @@ namespace DotGram.Snapshots
 			/// </exception>
 			public static int ParseSum(string input)
 			{
-				return Limited_DotGram_ParseSum(null, input);
+				ParserLimits? limits = null;
+
+				var match = LimitedTry_DotGram_ParseSum(limits, input);
+
+				if (match.IsSuccess)
+					return match.Value;
+
+				var error = match.Error!;
+
+				throw new global::System.FormatException(
+					(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+					" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
 
 			internal static int Limited_DotGram_ParseSum(ParserLimits? limits, string input)
@@ -33,7 +44,55 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Sum</c>, answering rather than throwing.</summary>
 			public static Match<int> TryParseSum(string input)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input);
+				ParserLimits? limits = null;
+
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = RecWhole_DotGram_Sum(text, 0, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					failure = new Failure { Limits = failure.Limits, Unasked = true };
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+					try
+					{
+						end = RecWhole_DotGram_Sum(text, 0, ref failure, out recognized, parserWhole);
+					}
+					catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+					{
+						throw;
+					}
+
+					Ended_DotGram(ref failure, read, end);
+				}
+
+				if (end < 0)
+				{
+					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+					var otherwise = starved
+						? "Expected more input."
+						: "Input does not match 'Sum'.";
+
+					return Rejected_DotGram(Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Tied_DotGram(failure.ExpectedMore)));
+				}
+
+				return Match<int>.Success(recognized, 0, end);
 			}
 
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input)
@@ -93,7 +152,36 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseSum(string input, out int value)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input, out value);
+				ParserLimits? limits = null;
+
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = RecWhole_DotGram_Sum(text, 0, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					value = default!;
+					return false;
+				}
+
+				value = recognized;
+
+				return true;
 			}
 
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, out int value)
@@ -136,7 +224,65 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<int> TryParseSum(string input, int at)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input, at);
+				ParserLimits? limits = null;
+
+				if (at < 0 || at > input.Length)
+				{
+					return Rejected_DotGram(Match<int>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null));
+				}
+
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					failure = new Failure { Limits = failure.Limits, Unasked = true };
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					try
+					{
+						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+					}
+					catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+					{
+						throw;
+					}
+
+					Ended_DotGram(ref failure, read, end);
+				}
+
+				var began = failure.Began;
+
+				if (end < 0)
+				{
+					if (failure.Position < at)
+						failure.Position = at;
+
+					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+					var otherwise = starved
+						? "Expected more input."
+						: "Input does not match 'Sum'.";
+
+					return Rejected_DotGram(Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Tied_DotGram(failure.ExpectedMore)));
+				}
+
+				return Match<int>.Success(recognized, began, end - began);
 			}
 
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at)
@@ -208,7 +354,42 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseSum(string input, ref int at, out int value)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input, ref at, out value);
+				ParserLimits? limits = null;
+
+				if (at < 0 || at > input.Length)
+					throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					value = default!;
+					return false;
+				}
+
+				var began = failure.Began;
+
+				value = recognized;
+				at = end;
+
+				return true;
 			}
 
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, out int value)
@@ -257,7 +438,65 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<int> TryParseSum(string input, int at, int length)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input, at, length);
+				ParserLimits? limits = null;
+
+				if (at < 0 || length < 0 || at > input.Length - length)
+				{
+					return Rejected_DotGram(Match<int>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null));
+				}
+
+				var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					failure = new Failure { Limits = failure.Limits, Unasked = true };
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					try
+					{
+						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+					}
+					catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+					{
+						throw;
+					}
+
+					Ended_DotGram(ref failure, read, end);
+				}
+
+				var began = failure.Began;
+
+				if (end < 0)
+				{
+					if (failure.Position < at)
+						failure.Position = at;
+
+					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+					var otherwise = starved
+						? "Expected more input."
+						: "Input does not match 'Sum'.";
+
+					return Rejected_DotGram(Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Tied_DotGram(failure.ExpectedMore)));
+				}
+
+				return Match<int>.Success(recognized, began, end - began);
 			}
 
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at, int length)
@@ -329,7 +568,42 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseSum(string input, ref int at, int length, out int value)
 			{
-				return LimitedTry_DotGram_ParseSum(null, input, ref at, length, out value);
+				ParserLimits? limits = null;
+
+				if (at < 0 || length < 0 || at > input.Length - length)
+					throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+				var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
+				var failure = new Failure { Quiet = true, Limits = limits };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				int recognized;
+				int end;
+
+				try
+				{
+					end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					value = default!;
+					return false;
+				}
+
+				var began = failure.Began;
+
+				value = recognized;
+				at = end;
+
+				return true;
 			}
 
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, int length, out int value)

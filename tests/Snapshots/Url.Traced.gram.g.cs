@@ -13,7 +13,18 @@ namespace DotGram.Snapshots
 			/// </exception>
 			public static global::DotGram.Snapshots.Url.Traced.UrlValue ParseUrl(string input)
 			{
-				return Limited_DotGram_ParseUrl(null, input);
+				ParserLimits? limits = null;
+
+				var match = LimitedTry_DotGram_ParseUrl(limits, input);
+
+				if (match.IsSuccess)
+					return match.Value;
+
+				var error = match.Error!;
+
+				throw new global::System.FormatException(
+					(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+					" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
 
 			internal static global::DotGram.Snapshots.Url.Traced.UrlValue Limited_DotGram_ParseUrl(ParserLimits? limits, string input)
@@ -33,7 +44,52 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Url</c>, answering rather than throwing.</summary>
 			public static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> TryParseUrl(string input)
 			{
-				return LimitedTry_DotGram_ParseUrl(null, input);
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var failure = new Failure { Quiet = true };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, "engine", input, null, 0, 0, 0);
+				global::DotGram.Snapshots.Url.Traced.UrlValue recognized;
+				int end;
+
+				try
+				{
+					end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					failure = new Failure { Unasked = true };
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, "engine", input, null, 0, 0, 0);
+					try
+					{
+						end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
+					}
+					catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+					{
+						throw;
+					}
+
+					Ended_DotGram(ref failure, read, end);
+				}
+
+				if (end < 0)
+				{
+					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+					var otherwise = starved
+						? "Expected more input."
+						: "Input does not match 'Url'.";
+
+					return Rejected_DotGram(Match<global::DotGram.Snapshots.Url.Traced.UrlValue>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Tied_DotGram(failure.ExpectedMore)));
+				}
+
+				return Match<global::DotGram.Snapshots.Url.Traced.UrlValue>.Success(recognized, 0, end);
 			}
 
 			internal static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
@@ -94,7 +150,33 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseUrl(string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
-				return LimitedTry_DotGram_ParseUrl(null, input, out value);
+				var text    = global::System.MemoryExtensions.AsSpan(input);
+				var failure = new Failure { Quiet = true };
+
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, "engine", input, null, 0, 0, 0);
+				global::DotGram.Snapshots.Url.Traced.UrlValue recognized;
+				int end;
+
+				try
+				{
+					end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
+				}
+				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
+				{
+					throw;
+				}
+
+				Ended_DotGram(ref failure, read, end);
+
+				if (end < 0)
+				{
+					value = default!;
+					return false;
+				}
+
+				value = recognized;
+
+				return true;
 			}
 
 			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
@@ -133,7 +215,9 @@ namespace DotGram.Snapshots
 			/// <summary>Every occurrence of <c>Url</c>, in order, found as it is asked for.</summary>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(string input)
 			{
-				return Limited_DotGram_AllUrls(null, input);
+				ParserLimits? limits = null;
+
+				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
 			}
 
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, string input)
@@ -192,7 +276,9 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(global::System.IO.TextReader input)
 			{
-				return Limited_DotGram_AllUrls(null, input);
+				ParserLimits? limits = null;
+
+				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
 			}
 
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input)
@@ -267,7 +353,20 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> AllUrls(global::System.Collections.Generic.IEnumerable<string> input)
 			{
-				return Limited_DotGram_AllUrls(null, input);
+				ParserLimits? limits = null;
+
+				if (input is null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
+				return OverLines_DotGram(limits, input);
+
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+				{
+					using var lines_DotGram = new Lines_DotGram(input);
+
+					foreach (var item_DotGram in global::DotGram.Snapshots.Url.Traced.Limited_DotGram_AllUrls(limits, lines_DotGram))
+						yield return item_DotGram;
+				}
 			}
 
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
