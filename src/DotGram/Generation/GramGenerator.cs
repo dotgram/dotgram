@@ -212,11 +212,20 @@ sealed class GramGenerator : IIncrementalGenerator
 			.Select(static (input, _) => AnswerSafely(input.Left, input.Right))
 			.WithTrackingName(AnsweredStage);
 
+		var reportingAsked = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
+			options.GlobalOptions.TryGetValue(ReportProperty, out var asked) ? asked : "");
+
+		// A value the property does not take is said once for the compilation, and read as `none`.
+		context.RegisterSourceOutput(reportingAsked, static (production, asked) =>
+		{
+			if (!IsReportLevel(asked))
+				production.ReportDiagnostic(Diagnostic.Create(Diagnostics.ReportLevelUnknown, Location.None, asked.Trim()));
+		});
+
 		var reporting = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-			options.GlobalOptions.TryGetValue("build_property.DesignTimeBuild", out var designTime) &&
-			string.Equals(designTime, "true", StringComparison.OrdinalIgnoreCase)
+			IsTrue(options, "build_property.DesignTimeBuild")
 				? Reporting.None
-				: options.GlobalOptions.TryGetValue("build_property.DotGramReportGeneration", out var asked)
+				: options.GlobalOptions.TryGetValue(ReportProperty, out var asked)
 					? Asked(asked)
 					: Reporting.None);
 
@@ -546,23 +555,45 @@ sealed class GramGenerator : IIncrementalGenerator
 		}
 	}
 
+	/// <summary>The build property that asks for the generation report, as the generator is handed it.</summary>
+	const string ReportProperty = "build_property.DotGramReportGeneration";
+
 	/// <summary>
-	/// What `DotGramReportGeneration` asked for, with the two older spellings it had.
+	/// What `DotGramReportGeneration` asked for: <c>none</c>, <c>summary</c> or <c>full</c>, in any case.
 	/// </summary>
 	/// <remarks>
-	/// Anything else is <see cref="Reporting.None"/>, which is also what an unset property means.
-	/// A generator has no good way to complain about a build property — it would have to raise a
-	/// diagnostic in every compilation that set it, which is the noise this level exists to
-	/// remove — so an unrecognized word is silence rather than a message.
+	/// Anything else is <see cref="Reporting.None"/>, which is also what an unset property means, and is
+	/// told once for the compilation (<see cref="IsReportLevel"/>).
 	/// </remarks>
 	static Reporting Asked(string asked)
 	{
 		return asked.Trim().ToLowerInvariant() switch
 		{
-			"full" or "true" => Reporting.Full,
+			"full"    => Reporting.Full,
 			"summary" => Reporting.Summary,
-			_ => Reporting.None,
+			_         => Reporting.None,
 		};
+	}
+
+	/// <summary>
+	/// Whether the property's value is one it takes: <c>none</c>, <c>summary</c> or <c>full</c> in any case,
+	/// or nothing, which is what a project that does not set it hands on.
+	/// </summary>
+	internal static bool IsReportLevel(string asked)
+	{
+		return asked.Trim().ToLowerInvariant() is "" or "none" or "summary" or "full";
+	}
+
+	/// <summary>
+	/// Whether one of the author's parts of a type says who may see it. A part that says nothing leaves it to
+	/// another part, and where every part says nothing a nested type is private.
+	/// </summary>
+	static bool StatesAccess(INamedTypeSymbol type)
+	{
+		return type.DeclaringSyntaxReferences.Any(static reference =>
+			reference.GetSyntax() is MemberDeclarationSyntax declaration &&
+			declaration.Modifiers.Any(static modifier => modifier.Kind() is
+				SyntaxKind.PublicKeyword or SyntaxKind.InternalKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword));
 	}
 
 	/// <summary>The symbol under which emitted code carries the counters of the repository's tests.</summary>
@@ -1230,9 +1261,11 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// </summary>
 	/// <param name="HintName">The file they are written into, one a host.</param>
 	/// <param name="SpanDeclared">Whether the host declares a part of the span itself.</param>
+	/// <param name="InputDeclared">And of the view of the input a recognizer takes.</param>
 	/// <param name="MaxRetained">The default of the limits this reading reads from the host, where it shares them.</param>
 	/// <param name="Stacks">The same, of the extra stacks.</param>
-	readonly record struct SharedTypesOf(string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, int MaxRetained, int Stacks);
+	readonly record struct SharedTypesOf(
+		string HintName, string? Namespace, string ClassName, SharedNeeds Needs, bool SpanDeclared, bool InputDeclared, int MaxRetained, int Stacks);
 
 	/// <summary>
 	/// The files of the hosts with several readings: each host's types, each written where one of
@@ -1255,7 +1288,7 @@ sealed class GramGenerator : IIncrementalGenerator
 
 			if (needs != SharedNeeds.None)
 				files.Add(new GeneratedSource(
-					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, limits.MaxRetained, limits.Stacks)));
+					host.Key, CSharpEmitter.SharedTypes(first.Namespace, first.ClassName, needs, first.SpanDeclared, first.InputDeclared, limits.MaxRetained, limits.Stacks)));
 		}
 
 		return new EquatableArray<GeneratedSource>(files.ToImmutable());
@@ -1634,6 +1667,10 @@ sealed class GramGenerator : IIncrementalGenerator
 			Readings       = host.Readings.Items,
 			SpanDeclared   = host.SpanDeclared,
 			SpanDeclaredInReading = host.SpanDeclaredInReading,
+			InputDeclared  = host.InputDeclared,
+			InputDeclaredInReading = host.InputDeclaredInReading,
+			AccessUnstated = host.AccessUnstated.Items,
+			TypesDeclared  = host.TypesDeclared.Items,
 			MembersDeclared = host.SharesLimits ? host.HostMembersDeclared.Items : host.MembersDeclared.Items,
 			MembersDeclaredInReading = host.SharesLimits && host.Options.Name is { Length: > 0 } ? host.MembersDeclared.Items : [],
 			SharesLimits   = host.SharesLimits,
@@ -1709,7 +1746,8 @@ sealed class GramGenerator : IIncrementalGenerator
 					host.Namespace,
 					host.ClassName,
 					result.SharedNeeds,
-					host.SpanDeclared,
+					host.SpanDeclared && !host.AccessUnstated.Items.Contains("SourceSpan"),
+					host.InputDeclared && !host.AccessUnstated.Items.Contains("ParserInput"),
 					host.Options.MaxBufferedInputLength,
 					host.Options.MaxExtraStacks)
 				: null);
@@ -2050,6 +2088,10 @@ sealed class GramGenerator : IIncrementalGenerator
 		bool    SuffixDeclared = false,
 		bool    SpanDeclared   = false,
 		bool    SpanDeclaredInReading = false,
+		bool    InputDeclared  = false,
+		bool    InputDeclaredInReading = false,
+		EquatableArray<string> AccessUnstated = default,
+		EquatableArray<string> TypesDeclared   = default,
 		EquatableArray<string> MembersDeclared = default,
 		EquatableArray<string> HostMembersDeclared = default,
 		bool    Repeated       = false,
@@ -2280,9 +2322,25 @@ sealed class GramGenerator : IIncrementalGenerator
 			// The same for the span the host's C# names (GramCompilerOptions.SpanDeclared).
 			var spanDeclared = type.GetTypeMembers("SourceSpan").Length > 0;
 
+			// And for the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).
+			var inputDeclared = type.GetTypeMembers("ParserInput", 1).Length > 0;
+
 			// And in the reading's own class, where the author declares that (GramCompilerOptions.SpanDeclaredInReading).
 			var spanDeclaredInReading = suffixDeclared &&
 				type.GetTypeMembers(suffix!).Any(static reading => reading.GetTypeMembers("SourceSpan").Length > 0);
+
+			// The same for the view of the input (GramCompilerOptions.InputDeclaredInReading).
+			var inputDeclaredInReading = suffixDeclared &&
+				type.GetTypeMembers(suffix!).Any(static reading => reading.GetTypeMembers("ParserInput", 1).Length > 0);
+
+			// The span and the view the author declares a part of, in the host or in the reading's class, with
+			// nothing said of who may see them: the generated part says it then (GramCompilerOptions.AccessUnstated).
+			var accessUnstated = new[] { ("SourceSpan", 0), ("ParserInput", 1) }
+				.Where(one => type.GetTypeMembers(one.Item1, one.Item2)
+					.Concat(suffixDeclared ? type.GetTypeMembers(suffix!).SelectMany(reading => reading.GetTypeMembers(one.Item1, one.Item2)) : [])
+					.Any(static declared => !StatesAccess(declared)))
+				.Select(static one => one.Item1)
+				.ToArray();
 
 			// What the author declares in the class the reading goes into under a name the generated part
 			// declares beside it (GramCompilerOptions.MembersDeclared). A reading's class the author did
@@ -2300,6 +2358,18 @@ sealed class GramGenerator : IIncrementalGenerator
 			var hostMembersDeclared = CSharpEmitter.LimitsNames
 				.Where(name => type.GetMembers(name).Length > 0)
 				.ToArray();
+
+			// The classes the author declares in the class the reading goes into, which a rule's type of
+			// the same name is a part of, where the author's part says who may see it
+			// (GramCompilerOptions.TypesDeclared). A part that says nothing leaves it to the generated part.
+			var typesDeclared = into is null
+				? []
+				: into.GetTypeMembers()
+					.Where(static nested => nested is { TypeKind: TypeKind.Class, Arity: 0 } && StatesAccess(nested))
+					.Select(static nested => nested.Name)
+					.Distinct(StringComparer.Ordinal)
+					.OrderBy(static name => name, StringComparer.Ordinal)
+					.ToArray();
 
 			// A request, like `Lexical`: a grammar the reader cannot write is written the
 			// way it was before the reader existed and told so (GRAM5006).
@@ -2399,6 +2469,10 @@ sealed class GramGenerator : IIncrementalGenerator
 				SuffixDeclared: suffixDeclared,
 				SpanDeclared:   spanDeclared,
 				SpanDeclaredInReading: spanDeclaredInReading,
+				InputDeclared:  inputDeclared,
+				InputDeclaredInReading: inputDeclaredInReading,
+				AccessUnstated: new EquatableArray<string>([.. accessUnstated]),
+				TypesDeclared:  new EquatableArray<string>([.. typesDeclared]),
 				MembersDeclared: new EquatableArray<string>([.. membersDeclared]),
 				HostMembersDeclared: new EquatableArray<string>([.. hostMembersDeclared]),
 				// The reading's own until the per-call facade's is given to the first (All).

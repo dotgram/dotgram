@@ -2445,7 +2445,7 @@ A publication is a method of the generated class, and a `parse` is two, `Name` a
 it is called is the name of members of the class: it may not be `Match`, `Outcome`, `SourceSpan`,
 `ParserInput`, `OnRecovered`, `OnHandingOff`, `OnTakingOver`, `Limits` or `ParserLimits`, which the class declares for its callers, nor `Failure`, `ParserEntry`, `DefaultBufferSize` or `DefaultMaxRetained`, which it
 declares internal for its own use, nor in a grammar read over tokens `Scan`, which it declares internal for the
-host's own code, nor `GramTrace`, `GramRead`, `GramWhy`, `GramTraceLog`, `GramProfile` or `Tracing`,
+host's own code, nor `GramTrace`, `GramRead`, `GramMachine`, `GramWhy`, `GramTraceLog`, `GramProfile` or `Tracing`,
 which a trace build of the grammar declares (§6.9) — in every build, traced or not, so that a grammar a
 project traces in Debug alone means the same names in Release — nor the name of the class itself, and neither of its two names may be the other
 publication's. That is refused where the directive is written (`GRAM5018`); give it another name with `as`.
@@ -3555,7 +3555,8 @@ thousand rules. A parser is found by everything its compile reads, so an edit th
 it compiles afresh. What is kept is bounded — up to about 80 MB for each version of the generator
 the server has loaded, and at most 64 parsers — and a parser the compile failed inside of
 (`GRAM0001`) is not kept. Builds inside an editor keep nothing. A generation report says `cached` where its time would
-be.
+be. That report is asked for with the property `DotGramReportGeneration`, which takes `none` (the default), `summary`
+or `full`; any other value is read as `none` and said once (`GRAM0013`).
 
 ```xml
 <PropertyGroup>
@@ -3666,8 +3667,8 @@ end, and then that the reading ended, refused: every `Enter` has its `Exit` and 
 the one that goes out.
 
 `GramRead` says what the reading is: the rule published, whether it is `Quiet`, whether it is one
-start of a `find`, which `Machine` reads it — `methods`, a method a rule; `engine`, one automaton
-over an arena; `flat`, one method for the whole reading — the `Text`, the names of the rules and the
+start of a `find`, which `Machine` reads it, a `GramMachine` — `Methods`, a method a rule; `Engine`, one
+automaton over an arena; `Flat`, one method for the whole reading — the `Text`, the names of the rules and the
 C# of the guards by the numbers the events carry (`RuleName`, `GuardText`), `OverTokens`, whether
 the positions the events carry are tokens rather than characters (a grammar read over tokens, §4), and
 `CharacterOf`, which turns a position into a character of the input — a position over tokens is a
@@ -3830,7 +3831,10 @@ The first call selects `bool Foo(char)`, the second
 
 The span-based recognizer's signature uses BCL types only; nothing emitted appears
 in it (§6.2). An input-view recognizer uses the host's generated `ParserInput<T>`
-instead. Both forms keep the same bare `@M` notation.
+instead, which is generated only where a recognizer takes it, and is `internal`; a host whose
+public recognizer takes it declares `public ref partial struct ParserInput<T> { }`, as for
+`SourceSpan` (§6.2): in the host, or in the class of its one reading where that class is the
+author's; a host with several readings has one view, in the host. Both forms keep the same bare `@M` notation.
 Its value is the text it covered — the same as any rule that captures nothing.
 
 The generated code calls a recognizer or a predicate through a method of its own, so that nothing
@@ -4159,7 +4163,7 @@ Url = scheme: ("https" | "http" | "ftp") & "://" & host: Host
 
 ```csharp
 // generated when no C# type exists
-public sealed class Url
+public sealed partial class Url
 {
     internal Url(string scheme, Host host) { Scheme = scheme; Host = host; }
 
@@ -4179,7 +4183,13 @@ constructor is `internal`: its parameters are the captures in the order the gram
 them, so a grammar that swapped two captures of one type would swap what a caller in another
 assembly passes, and nothing would say so. The parser builds the value and code in the same
 assembly may; outside it, the value is read. A value to be built elsewhere — by hand, by a
-test, by another assembly — is a type of the host's own, named with `: @T` (§7.1). Not
+test, by another assembly — is a type of the host's own, named with `: @T` (§7.1).
+
+The class is `public` where a public signature the generator writes reaches it — the value of a
+public publication, and from there the types of its properties, arrays and `?` included — and
+`internal` where none does: a rule no public method hands back is the grammar's own business. It
+is `partial`, so a host that hands one out through a member of its own declares its part,
+`public partial class Url { }`, and the generated part then says nothing of who may see it. Not
 a bespoke node framework, and not a `record`: a positional record needs `IsExternalInit`,
 which lives in `System.Runtime.CompilerServices`, and §6.2 is why nothing is ever emitted
 into a namespace that is not ours. A consumer targeting an older framework has their own

@@ -449,6 +449,14 @@ sealed class CSharpLanguage : ITargetLanguage
 				"they share one span, written in the host. Declare its part in the host instead (docs/syntax.md §6.2).",
 				0, 0, GramSeverity.Error));
 
+		// And so for the view of the input a recognizer takes.
+		if (options.SharedTypes && options.InputDeclaredInReading)
+			said.Add(new GramDiagnostic(
+				DotGram.Grammar.Emit.CSharpEmitter.GeneratedNameClash,
+				$"'ParserInput' is declared in '{options.Suffix}', the class of a reading of a host that has several: " +
+				"they share one view of the input, written in the host. Declare its part in the host instead (docs/syntax.md §7.1).",
+				0, 0, GramSeverity.Error));
+
 		return said;
 	}
 

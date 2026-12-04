@@ -4,15 +4,23 @@ namespace DotGram.Grammar.Emit;
 
 static partial class CSharpEmitter
 {
-	const string ParserInputTypes = """
+	/// <summary>What a buffered reader reads its input through, and the view below reads a buffer through.</summary>
+	const string ParserInputSource = """
 		internal interface IParserInputSource_DotGram<T>
 		{
 			bool Ensure(int position, int length);
 			global::System.ReadOnlySpan<T> Slice(int position, int length);
 		}
 
+		""";
+
+	/// <summary>
+	/// The view of the input a recognizer of the host takes, written only where one takes it.
+	/// <c>{{access}}</c> is what the generated part says of who may see it.
+	/// </summary>
+	const string ParserInputStruct = """
 		/// <summary>Borrowed input for an external recognizer. Positions are absolute.</summary>
-		public readonly ref struct ParserInput<T>
+		{{access}}readonly ref partial struct ParserInput<T>
 		{
 			private readonly global::System.ReadOnlySpan<T> _span;
 			private readonly IParserInputSource_DotGram<T>? _source;
@@ -71,4 +79,15 @@ static partial class CSharpEmitter
 			}
 		}
 		""";
+
+	/// <summary>
+	/// The view as the generated part declares it: <c>internal</c>, the host's own business as the
+	/// recognizers that take it are, and with nothing said of its own where the host declares a part of
+	/// it, whose accessibility is then the author's (GramCompilerOptions.InputDeclared). A host whose
+	/// public recognizer takes the view raises it so: <c>public ref partial struct ParserInput&lt;T&gt; { }</c>.
+	/// </summary>
+	static string ParserInputOf(bool declared)
+	{
+		return ParserInputStruct.Replace("{{access}}", declared ? "" : "internal ");
+	}
 }

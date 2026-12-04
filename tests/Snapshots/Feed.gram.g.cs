@@ -244,7 +244,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Feed</c> recognized.</summary>
-		public sealed class FeedValue
+		public sealed partial class FeedValue
 		{
 			internal FeedValue(global::DotGram.Snapshots.Feed.Header header, global::DotGram.Snapshots.Feed.Row[] rows, global::DotGram.Snapshots.Feed.Trailer trailer)
 			{
@@ -264,7 +264,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Header</c> recognized.</summary>
-		public sealed class Header
+		public sealed partial class Header
 		{
 			internal Header(string date)
 			{
@@ -276,7 +276,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Row</c> recognized.</summary>
-		public sealed class Row
+		public sealed partial class Row
 		{
 			internal Row(string name, string amount)
 			{
@@ -292,7 +292,7 @@ namespace DotGram.Snapshots
 		}
 
 		/// <summary>What the rule <c>Trailer</c> recognized.</summary>
-		public sealed class Trailer
+		public sealed partial class Trailer
 		{
 			internal Trailer(string count)
 			{

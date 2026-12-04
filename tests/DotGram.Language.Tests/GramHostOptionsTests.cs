@@ -117,11 +117,11 @@ public sealed class GramHostOptionsTests
 	}
 
 	/// <summary>
-	/// An assembly built by DotGram 0.2 carries its attributes under their old names, and a grammar
-	/// included from it is still read with the options it was compiled with.
+	/// An assembly built by DotGram 0.2 carries its attributes under their old names, which are no longer
+	/// read: each option is what it is where nothing is written.
 	/// </summary>
 	[Fact]
-	public void The_names_DotGram_0_2_wrote_are_still_read()
+	public void The_names_DotGram_0_2_wrote_are_not_read()
 	{
 		var compilation = Compile(Legacy + """
 			[DotGram.Gram("A = 'a'", IncludedAs = "Inc", PartSize = 7, Portable = false, Stacks = 3, Suffix = "S",
@@ -134,19 +134,19 @@ public sealed class GramHostOptionsTests
 		var first    = GramHostOptions.Read(readings[0], type, first: null);
 		var second   = GramHostOptions.Read(readings[1], type, first);
 
-		Assert.Equal("Inc", first.DefaultAlias);
-		Assert.Equal(7, first.TargetMethodPartSize);
-		Assert.False(first.ExportGrammar);
-		Assert.Equal(3, first.MaxExtraStacks);
-		Assert.Equal("S", first.Name);
-		Assert.True(first.UseSpanCaptures);
-		Assert.True(first.BufferedText);
-		Assert.Equal(9, first.MaxBufferedInputLength);
-		Assert.Equal(64, first.InitialBufferSize);
-		Assert.Equal("Located", second.Name);
-		Assert.True(second.UsePerCallLocations);
-		Assert.Equal("Inc", GramIncludes.Named(readings[0], GramIncludes.DefaultAliasArgument, "IncludedAs"));
-		Assert.Null(GramIncludes.Primary(type));
+		Assert.Null(first.DefaultAlias);
+		Assert.Equal(0, first.TargetMethodPartSize);
+		Assert.True(first.ExportGrammar);
+		Assert.Equal(0, first.MaxExtraStacks);
+		Assert.Null(first.Name);
+		Assert.False(first.UseSpanCaptures);
+		Assert.False(first.BufferedText);
+		Assert.Equal(int.MaxValue, first.MaxBufferedInputLength);
+		Assert.Equal(4096, first.InitialBufferSize);
+		Assert.Null(second.Name);
+		Assert.False(second.UsePerCallLocations);
+		Assert.Null(GramIncludes.Named(readings[0], GramIncludes.DefaultAliasArgument));
+		Assert.Same(readings[0], GramIncludes.Primary(type));
 	}
 
 	/// <summary>The attributes as DotGram 0.2 emitted them, by the names that matter here.</summary>

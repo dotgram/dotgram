@@ -161,7 +161,7 @@ namespace DotGram.Snapshots
 			}
 
 			/// <summary>What the rule <c>Url</c> recognized.</summary>
-			public sealed class UrlValue
+			public sealed partial class UrlValue
 			{
 				internal UrlValue(string scheme, global::DotGram.Snapshots.Url.Stepped.Authority authority, string path, string? query, string? fragment)
 				{
@@ -189,7 +189,7 @@ namespace DotGram.Snapshots
 			}
 
 			/// <summary>What the rule <c>Authority</c> recognized.</summary>
-			public sealed class Authority
+			public sealed partial class Authority
 			{
 				internal Authority(string? user, string host, string? port)
 				{

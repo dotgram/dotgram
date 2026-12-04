@@ -821,13 +821,26 @@ static partial class CSharpEmitter
 		// writes it, unless the author declared a part of it in the host, which the reading's class
 		// then reads it from. Written there rather than beside the reading, so that there is one
 		// span and it is the author's (GramCompilerOptions.SpanDeclaredInReading).
-		var spanNeeded = UsesSourceSpan(graph) || lexical is not null && UsesSourceSpan(lexical.Source);
-		var spanShown  = spanNeeded && ShowsSourceSpan(graph, results);
-		var spanInHost = options.Suffix is { Length: > 0 } && options.SpanDeclared;
+		var publicTypes = PublicResultTypes(graph, results, options.TypesDeclared);
+		var spanNeeded  = UsesSourceSpan(graph) || lexical is not null && UsesSourceSpan(lexical.Source);
+		var spanShown   = spanNeeded && ShowsSourceSpan(graph, results, publicTypes);
+		var spanInHost  = options.Suffix is { Length: > 0 } && options.SpanDeclared;
 
 		if (!options.SharedTypes && spanNeeded && spanInHost)
 		{
-			file.Write(SourceSpanOf(declared: true, spanShown));
+			file.Write(SourceSpanOf(declared: !options.AccessUnstated.Contains("SourceSpan"), spanShown));
+			file.Line();
+		}
+
+		// The view of the input a recognizer of the host takes, written only where one takes it, goes the same
+		// way: into the host where the author declared a part of it there, with what it reads a buffer through.
+		var inputViewed = NodeWalk.CallsTheHost(graph, static external => external.UsesInputView);
+		var inputInHost = options.Suffix is { Length: > 0 } && options.InputDeclared;
+
+		if (!options.SharedTypes && inputViewed && inputInHost)
+		{
+			file.Write(ParserInputSource);
+			file.Write(ParserInputOf(declared: !options.AccessUnstated.Contains("ParserInput")));
 			file.Line();
 		}
 
@@ -912,7 +925,9 @@ static partial class CSharpEmitter
 
 		foreach (var rule in results.Built)
 		{
-			EmitResultType(file, graph, results, rule);
+			EmitResultType(
+				file, graph, results, rule,
+				options.TypesDeclared.Contains(results.NameOf(rule)!) ? "" : publicTypes.Contains(rule) ? "public " : "internal ");
 			file.Line();
 		}
 
@@ -1221,7 +1236,9 @@ static partial class CSharpEmitter
 		// into the second read, and the type it names is the file's either way.
 		if (!options.SharedTypes && spanNeeded && !spanInHost)
 		{
-			file.Write(SourceSpanOf(options.Suffix is { Length: > 0 } ? options.SpanDeclaredInReading : options.SpanDeclared, spanShown));
+			file.Write(SourceSpanOf(
+				(options.Suffix is { Length: > 0 } ? options.SpanDeclaredInReading : options.SpanDeclared) && !options.AccessUnstated.Contains("SourceSpan"),
+				spanShown));
 			file.Line();
 		}
 
@@ -1305,11 +1322,20 @@ static partial class CSharpEmitter
 			}
 		}
 
-		var inputNeeded = machines.Exists(static compiled => compiled.Machine.BufferedInput) ||
-			NodeWalk.CallsTheHost(graph, static external => external.UsesInputView);
+		// What a buffered reader reads its input through, and the view of it a recognizer of the host takes,
+		// where one takes it (ParserInputOf).
+		var inputNeeded = inputViewed || machines.Exists(static compiled => compiled.Machine.BufferedInput);
 
-		if (!options.SharedTypes && inputNeeded)
-			file.Write(ParserInputTypes);
+		if (!options.SharedTypes && !(inputViewed && inputInHost))
+		{
+			if (inputNeeded)
+				file.Write(ParserInputSource);
+
+			if (inputViewed)
+				file.Write(ParserInputOf(
+					(options.Suffix is { Length: > 0 } ? options.InputDeclaredInReading : options.InputDeclared) &&
+						!options.AccessUnstated.Contains("ParserInput")));
+		}
 
 		// The limits a caller may change at run time: what the readers and the buffered overloads read as a
 		// parse begins, defaulting to the [Gram] values written below. One set for every reading of a host that
@@ -1326,6 +1352,7 @@ static partial class CSharpEmitter
 				(graph.Publications.Count > 0 ? SharedNeeds.Match : 0) |
 				(graph.Publications.Count > 0 && graph.LocationsPerCall ? SharedNeeds.ReadingEnd : 0) |
 				(inputNeeded ? SharedNeeds.Input : 0) |
+				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
 				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0);
 
@@ -4354,15 +4381,18 @@ file.Line("return spare;");
 	/// per capture, and nothing else.
 	/// </summary>
 	/// <remarks>
-	/// <c>public</c>, unlike the support types of §6.1 — those are shared between
+	/// Nested in the host, unlike the support types of §6.1 — those are shared between
 	/// assemblies and so have a version to skew, while this one is generated from the
 	/// grammar it belongs to, in the assembly that uses it. That is what lets a published
-	/// method hand it back. Its constructor is <c>internal</c>: its parameters are the captures in the
-	/// order the grammar writes them, so two captures of one type swapped in the grammar would swap
-	/// what a caller outside passes without a word from the compiler. The parser builds it, and code
-	/// beside the grammar may; a caller reads it.
+	/// method hand it back: <c>public</c> where a public signature reaches it, <c>internal</c>
+	/// where none does (<see cref="PublicResultTypes"/>), and <c>partial</c> always, so that a host
+	/// that hands it out itself declares a part of it and says who may see it. Its constructor is
+	/// <c>internal</c>: its parameters are the captures in the order the grammar writes them, so two
+	/// captures of one type swapped in the grammar would swap what a caller outside passes without a
+	/// word from the compiler. The parser builds it, and code beside the grammar may; a caller reads it.
 	/// </remarks>
-	static void EmitResultType(Writer file, RecognitionGraph graph, ResultTypes results, RuleSymbol rule)
+	/// <param name="access">What the generated part says of who may see it, with its space; empty where the host declares a part.</param>
+	static void EmitResultType(Writer file, RecognitionGraph graph, ResultTypes results, RuleSymbol rule, string access)
 	{
 		var name    = results.NameOf(rule)!;
 		var members = graph.Results[rule];
@@ -4376,7 +4406,7 @@ file.Line("return spare;");
 
 		file.Line($"/// <summary>What the rule <c>{rule.Name}</c> recognized.</summary>");
 
-		using (file.Block($"public sealed class {name}"))
+		using (file.Block($"{access}sealed partial class {name}"))
 		{
 			var parameters = members.Select(member => $"{Type(member)} {ResultTypes.ParameterOf(member)}");
 
@@ -5782,9 +5812,11 @@ file.Line("return spare;");
 	/// a second reading adds a type to the host only where it needs one the first did not.
 	/// </remarks>
 	/// <param name="spanDeclared">Whether the host declares a part of the span itself (GramCompilerOptions.SpanDeclared).</param>
+	/// <param name="inputDeclared">And of the view of the input a recognizer takes (GramCompilerOptions.InputDeclared).</param>
 	/// <param name="maxRetained">The default of the limits the readings that share them read (<see cref="SharedNeeds.Limits"/>).</param>
 	/// <param name="stacks">The same, of the extra stacks.</param>
-	internal static string SharedTypes(string? @namespace, string className, SharedNeeds needs, bool spanDeclared, int maxRetained, int stacks)
+	internal static string SharedTypes(
+		string? @namespace, string className, SharedNeeds needs, bool spanDeclared, bool inputDeclared, int maxRetained, int stacks)
 	{
 		var file  = new Writer(0);
 		var scope = new Stack<IDisposable>();
@@ -5825,7 +5857,10 @@ file.Line("return spare;");
 		}
 
 		if ((needs & SharedNeeds.Input) != 0)
-			file.Write(ParserInputTypes);
+			file.Write(ParserInputSource);
+
+		if ((needs & SharedNeeds.InputView) != 0)
+			file.Write(ParserInputOf(inputDeclared));
 
 		while (scope.Count > 0)
 			scope.Pop().Dispose();
@@ -5835,16 +5870,17 @@ file.Line("return spare;");
 
 	/// <summary>
 	/// Whether a public signature the generator writes names the span: the value of a
-	/// publication declared public, and a property of a rule's generated type.
+	/// publication declared public, and a property of a rule's generated type that is public
+	/// (<paramref name="publicTypes"/>).
 	/// </summary>
-	static bool ShowsSourceSpan(RecognitionGraph graph, ResultTypes results)
+	static bool ShowsSourceSpan(RecognitionGraph graph, ResultTypes results, HashSet<RuleSymbol> publicTypes)
 	{
 		foreach (var publication in graph.Publications)
-			if (AccessOf(publication) == "public" &&
+			if (PublishedAccess(publication) == "public" &&
 				(NamesSpan(results.ValueOf(publication.Rule)) || publication.ResultType is { } contract && NamesSpan(contract.Name)))
 				return true;
 
-		foreach (var rule in results.Built)
+		foreach (var rule in publicTypes)
 			foreach (var member in graph.Results[rule])
 				if (NamesSpan(results.ValueOf(member)))
 					return true;

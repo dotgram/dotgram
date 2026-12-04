@@ -180,11 +180,18 @@ static class Generator
 			.SelectMany(static one => one.GeneratedSources.Select(static source => source.SyntaxTree))
 			.ToImmutableArray();
 
+		// The tool asks for the summary whatever the project says; a value the property does not take is
+		// still told as the build tells it (GRAM0013), at the severity the build gives it.
+		var reported = inputs.Options.GlobalOptions.TryGetValue("build_property." + ReportProperty, out var asked) &&
+			!GramGenerator.IsReportLevel(asked)
+				? result.Diagnostics.Add(Diagnostic.Create(DotGram.Generation.Diagnostics.ReportLevelUnknown, Location.None, asked.Trim()))
+				: result.Diagnostics;
+
 		return new GeneratorOutput
 		{
 			Files       = files,
 			Trees       = trees,
-			Diagnostics = Severities.Apply(result.Diagnostics, inputs.Options, inputs.CompilationOptions),
+			Diagnostics = Severities.Apply(reported, inputs.Options, inputs.CompilationOptions),
 			Summaries   = summaries.ToImmutable(),
 			Updated     = updated,
 			Checked     = compilation.AddSyntaxTrees(otherTrees),

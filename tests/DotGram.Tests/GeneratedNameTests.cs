@@ -45,6 +45,7 @@ public sealed class GeneratedNameTests
 	[InlineData("Tracing")]
 	[InlineData("GramTrace")]
 	[InlineData("GramRead")]
+	[InlineData("GramMachine")]
 	[InlineData("GramWhy")]
 	[InlineData("GramTraceLog")]
 	[InlineData("GramProfile")]
@@ -461,9 +462,10 @@ public sealed class GeneratedNameTests
 			foreach (var type in tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<TypeDeclarationSyntax>())
 			{
 				// The class the generator writes into is partial, and so is a suffix of it; a rule's type is the
-				// author's, and what it declares is its captures (GRAM5018's last check). The span is a partial
+				// author's, and what it declares is its captures (GRAM5018's last check): partial too, so that a
+				// host can raise it, but sealed, which no class the generator writes into is. The span is a partial
 				// struct, so that a host can raise it, and is a type of the generator's like the others.
-				var host = type is ClassDeclarationSyntax && type.Modifiers.Any(static modifier => modifier.Text == "partial");
+				var host = type is ClassDeclarationSyntax && IsHostClass(type);
 
 				if (!host && type.Parent is TypeDeclarationSyntax && !IsGenerators(type))
 					continue;
@@ -480,7 +482,7 @@ public sealed class GeneratedNameTests
 						PropertyDeclarationSyntax property   => [(property.Identifier.Text, null)],
 						EventDeclarationSyntax @event        => [(@event.Identifier.Text, null)],
 						DelegateDeclarationSyntax @delegate  => [(@delegate.Identifier.Text, null)],
-						ClassDeclarationSyntax nested when nested.Modifiers.Any(static modifier => modifier.Text == "partial") => [],
+						ClassDeclarationSyntax nested when IsHostClass(nested) => [],
 						BaseTypeDeclarationSyntax nested     => [(nested.Identifier.Text, null)],
 						_                                    => Array.Empty<(string, string?)>(),
 					};
@@ -489,6 +491,12 @@ public sealed class GeneratedNameTests
 						yield return (scope, host, name, signature);
 				}
 			}
+	}
+
+	/// <summary>Whether a class is one the generator writes into: partial, and not a rule's type, which is sealed as well.</summary>
+	static bool IsHostClass(TypeDeclarationSyntax type)
+	{
+		return type.Modifiers.Any(static modifier => modifier.Text == "partial") && !type.Modifiers.Any(static modifier => modifier.Text == "sealed");
 	}
 
 	/// <summary>Whether a nested type is one the generator declares for its own use rather than a rule's type.</summary>

@@ -132,7 +132,7 @@ sealed class TraceTables
 static partial class CSharpEmitter
 {
 	/// <summary>The names a trace build declares in the class beside the parser, which a rule's type may not take.</summary>
-	public static readonly string[] TraceNames = ["GramTrace", "GramRead", "GramWhy", "GramTraceLog", "GramProfile", "Tracing"];
+	public static readonly string[] TraceNames = ["GramTrace", "GramRead", "GramMachine", "GramWhy", "GramTraceLog", "GramProfile", "Tracing"];
 
 	/// <summary>
 	/// What a trace build writes beside its parser: the sink and its scope, the helpers its
@@ -187,7 +187,19 @@ static partial class CSharpEmitter
 		string sink = "Tracing_DotGram.Value", string offset = "0", bool declare = true, string failure = "failure")
 	{
 		return $"{(declare ? "var " : "")}{read} = Began_DotGram(ref {failure}, {sink}, {Quoted(name)}, {(finding ? "true" : "false")}, {start}, " +
-			$"\"{machine}\", {text}, {tokens ?? "null, 0, 0"}, {offset});";
+			$"GramMachine.{MachineMember(machine)}, {text}, {tokens ?? "null, 0, 0"}, {offset});";
+	}
+
+	/// <summary>The member of the trace's <c>GramMachine</c> a machine's kind (<c>methods</c>, <c>engine</c>, <c>flat</c>) is.</summary>
+	static string MachineMember(string machine)
+	{
+		return machine switch
+		{
+			"methods" => "Methods",
+			"engine"  => "Engine",
+			"flat"    => "Flat",
+			_         => throw new ArgumentOutOfRangeException(nameof(machine), machine, "Not a kind of machine."),
+		};
 	}
 
 	/// <summary>A reading ends: the line that tells the sink.</summary>

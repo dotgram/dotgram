@@ -470,7 +470,7 @@ static partial class CSharpEmitter
 				if (_depth != 0)
 					return;
 
-				_pendingRead  = new GramRead(this, "", false, false, 0, "methods", text, null, 0, 0, 0);
+				_pendingRead  = new GramRead(this, "", false, false, 0, GramMachine.Methods, text, null, 0, 0, 0);
 				_pendingPaths = new Path[0];
 				_pendingCause = "No token of the grammar begins at that character, so no rule was read.";
 				_unlexed      = position;
@@ -682,7 +682,7 @@ static partial class CSharpEmitter
 					Summed();
 
 				Write((read.Quiet ? "quiet" : "recording") + " reading of " + read.Publication + " at " + Where(read, read.Start) +
-					(read.Machine == "methods" ? "" : " (on the " + read.Machine + ")"));
+					(read.Machine == GramMachine.Methods ? "" : " (on the " + (read.Machine == GramMachine.Engine ? "engine" : "flat") + ")"));
 
 				_reads.Add(read);
 				_bases.Add(_depth);

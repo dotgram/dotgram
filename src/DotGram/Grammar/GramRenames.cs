@@ -10,8 +10,8 @@ namespace DotGram.Grammar;
 /// </summary>
 /// <remarks>
 /// The old names are gone from source; C# says only that it cannot find one, which does not say what
-/// to write instead. A referenced assembly built by 0.2 is still read under them for one release
-/// (<c>GramHostOptions</c>, <c>GramIncludes</c>), and this goes with that reading in 0.4.
+/// to write instead. An assembly built by 0.2, whose attributes carry them, is no longer read under
+/// them: it is rebuilt.
 /// </remarks>
 static class GramRenames
 {

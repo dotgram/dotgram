@@ -28,11 +28,6 @@ namespace DotGram.Language;
 /// <see cref="DefaultAlias"/>, <see cref="Name"/> and <see cref="UsePerCallLocations"/> are the
 /// reading's own and are not inherited: each says which reading this is rather than how it compiles.
 /// </para>
-/// <para>
-/// An assembly built by DotGram 0.2 wrote the options under their old names (<c>IncludedAs</c>,
-/// <c>Suffix</c>, <c>Portable</c> and the rest), and a grammar is still included from one: each
-/// option is read under its old name too where the new one is not there. Kept for one release.
-/// </para>
 /// </remarks>
 sealed record GramHostOptions
 {
@@ -122,24 +117,24 @@ sealed record GramHostOptions
 	{
 		return new GramHostOptions
 		{
-			DefaultAlias           = Named(attribute, nameof(DefaultAlias), "IncludedAs") as string,
-			TargetMethodPartSize   = Named(attribute, nameof(TargetMethodPartSize), "PartSize") as int? ?? first?.TargetMethodPartSize ?? 0,
+			DefaultAlias           = Named(attribute, nameof(DefaultAlias)) as string,
+			TargetMethodPartSize   = Named(attribute, nameof(TargetMethodPartSize)) as int? ?? first?.TargetMethodPartSize ?? 0,
 			Lexical                = Named(attribute, nameof(Lexical)) as bool? ?? first?.Lexical ?? false,
-			ExportGrammar          = Named(attribute, nameof(ExportGrammar), "Portable") as bool? ?? first?.ExportGrammar ?? Visible(type),
-			ExportGrammarWritten   = Named(attribute, nameof(ExportGrammar), "Portable") as bool? ?? first?.ExportGrammarWritten,
+			ExportGrammar          = Named(attribute, nameof(ExportGrammar)) as bool? ?? first?.ExportGrammar ?? Visible(type),
+			ExportGrammarWritten   = Named(attribute, nameof(ExportGrammar)) as bool? ?? first?.ExportGrammarWritten,
 			LocationType           = (Named(attribute, nameof(LocationType)) as INamedTypeSymbol)?.ToDisplayString() ?? first?.LocationType,
 			Carrier                = Named(attribute, nameof(Carrier)) as int? ?? first?.Carrier ?? 0,
-			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks), "Stacks") as int? ?? first?.MaxExtraStacks ?? 0,
+			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks)) as int? ?? first?.MaxExtraStacks ?? 0,
 			Name                   = attribute.AttributeClass?.Name == "GramParserVariantAttribute"
 				? attribute.ConstructorArguments.FirstOrDefault().Value as string
-				: Named(attribute, nameof(Name), "Suffix") as string,
+				: Named(attribute, nameof(Name)) as string,
 			ConstructionsMayThrow  = Named(attribute, nameof(ConstructionsMayThrow)) as bool? ?? first?.ConstructionsMayThrow ?? false,
-			UseSpanCaptures        = Named(attribute, nameof(UseSpanCaptures), "SpanCaptures") as bool? ?? first?.UseSpanCaptures ?? false,
+			UseSpanCaptures        = Named(attribute, nameof(UseSpanCaptures)) as bool? ?? first?.UseSpanCaptures ?? false,
 			BufferedBytes          = Named(attribute, nameof(BufferedBytes)) as bool? ?? first?.BufferedBytes ?? false,
-			BufferedText           = Named(attribute, nameof(BufferedText), "BufferedInput") as bool? ?? first?.BufferedText ?? false,
-			MaxBufferedInputLength = Named(attribute, nameof(MaxBufferedInputLength), "MaxRetained") as int? ?? first?.MaxBufferedInputLength ?? int.MaxValue,
-			InitialBufferSize      = Named(attribute, nameof(InitialBufferSize), "BufferSize") as int? ?? first?.InitialBufferSize ?? 4096,
-			UsePerCallLocations    = Named(attribute, nameof(UsePerCallLocations), "PerCall") as bool? ?? false,
+			BufferedText           = Named(attribute, nameof(BufferedText)) as bool? ?? first?.BufferedText ?? false,
+			MaxBufferedInputLength = Named(attribute, nameof(MaxBufferedInputLength)) as int? ?? first?.MaxBufferedInputLength ?? int.MaxValue,
+			InitialBufferSize      = Named(attribute, nameof(InitialBufferSize)) as int? ?? first?.InitialBufferSize ?? 4096,
+			UsePerCallLocations    = Named(attribute, nameof(UsePerCallLocations)) as bool? ?? false,
 			Trace                  = Named(attribute, nameof(Trace)) as bool? ?? first?.Trace ?? false,
 		};
 	}
@@ -196,11 +191,5 @@ sealed record GramHostOptions
 	static object? Named(AttributeData attribute, string name)
 	{
 		return attribute.NamedArguments.FirstOrDefault(named => named.Key == name).Value.Value;
-	}
-
-	/// <summary>The named argument under its name, or else under the name DotGram 0.2 wrote it under.</summary>
-	static object? Named(AttributeData attribute, string name, string legacy)
-	{
-		return Named(attribute, name) ?? Named(attribute, legacy);
 	}
 }

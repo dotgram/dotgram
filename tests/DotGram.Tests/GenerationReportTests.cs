@@ -18,9 +18,9 @@ public sealed class GenerationReportTests
 
 	[Theory]
 	[InlineData("none", false)]
-	[InlineData("false", false)]
 	[InlineData("", false)]
-	[InlineData("sumary", false)]                  // a word nobody defined is silence, not a guess
+	[InlineData("false", false)]
+	[InlineData("sumary", false)]                  // a word nobody defined is not a guess
 	[InlineData("full", true)]
 	[InlineData("summary", true)]
 	public void Unasked_and_design_time_builds_do_not_emit_reports(string level, bool designTime)
@@ -64,17 +64,52 @@ public sealed class GenerationReportTests
 			StringComparison.Ordinal);
 	}
 
-	/// <summary>`true` is the spelling the levels replaced, and it still means the full report.</summary>
+	/// <summary>A level is read in any case, as MSBuild compares the property in the targets.</summary>
 	[Theory]
-	[InlineData("true")]
-	[InlineData("TRUE")]
 	[InlineData("Full")]
-	public void The_older_spelling_of_full_is_still_the_full_report(string level)
+	[InlineData("FULL")]
+	[InlineData(" full ")]
+	public void A_level_is_read_in_any_case(string level)
 	{
 		var run = Run(Source, level);
 
 		Assert.Contains("DotGram: Parser,", Report(run), StringComparison.Ordinal);
 		Assert.Contains("mode=characters", Detail(run), StringComparison.Ordinal);
+		Assert.DoesNotContain(run.Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
+	}
+
+	/// <summary>
+	/// Any other value is read as <c>none</c> and said once: <c>true</c> and <c>false</c>, which the
+	/// property once took for <c>full</c> and <c>none</c>, and a level misspelt.
+	/// </summary>
+	[Theory]
+	[InlineData("true")]
+	[InlineData("false")]
+	[InlineData("TRUE")]
+	[InlineData("sumary")]
+	public void A_value_the_property_does_not_take_is_a_warning_and_no_report(string level)
+	{
+		var run     = Run(Source, level);
+		var refused = Assert.Single(run.Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
+
+		Assert.Equal(DiagnosticSeverity.Warning, refused.Severity);
+		Assert.Equal(Location.None, refused.Location);
+		Assert.Contains($"'{level}'", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+		Assert.Contains("none, summary or full", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReport.g.cs", StringComparison.Ordinal));
+		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReportDetail.g.cs", StringComparison.Ordinal));
+	}
+
+	/// <summary>And the values it takes, or none set, are not.</summary>
+	[Theory]
+	[InlineData("")]
+	[InlineData("none")]
+	[InlineData("None")]
+	[InlineData("summary")]
+	[InlineData("full")]
+	public void A_value_the_property_takes_is_no_warning(string level)
+	{
+		Assert.DoesNotContain(Run(Source, level).Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
 	}
 
 	[Fact]

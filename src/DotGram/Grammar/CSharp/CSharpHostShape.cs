@@ -161,6 +161,47 @@ sealed class CSharpHostShape
 	public bool SpanDeclaredInReading { get; set; }
 
 	/// <summary>
+	/// Whether the host declares a part of <c>ParserInput&lt;T&gt;</c> itself, and so says how visible it is.
+	/// </summary>
+	/// <remarks>
+	/// The view of the input is written only where a recognizer of the host takes it, and is
+	/// <c>internal</c>: it is the host's business, as those recognizers are. A host whose public
+	/// recognizer takes it raises it with <c>public ref partial struct ParserInput&lt;T&gt; { }</c>, and the
+	/// part generated beside it then says nothing of its own about accessibility, as for the span
+	/// (<see cref="SpanDeclared"/>).
+	/// </remarks>
+	public bool InputDeclared { get; set; }
+
+	/// <summary>
+	/// Whether the class of this reading (<see cref="Suffix"/>), declared by the author, declares a
+	/// part of <c>ParserInput&lt;T&gt;</c>.
+	/// </summary>
+	/// <remarks>
+	/// As for the span (<see cref="SpanDeclaredInReading"/>): a host with one reading in a class of its
+	/// own has the view written where the author declared a part of it, and a host with several readings
+	/// has one view, in the host, so a part declared in a reading's class is refused (GRAM5018).
+	/// </remarks>
+	public bool InputDeclaredInReading { get; set; }
+
+	/// <summary>
+	/// <c>SourceSpan</c> and <c>ParserInput</c> where the author declares a part of them whose parts say
+	/// nothing of who may see them: the generated part says it, as where the author declares none, and
+	/// the author's part only places it (<see cref="SpanDeclared"/>, <see cref="InputDeclared"/>).
+	/// </summary>
+	public IReadOnlyList<string> AccessUnstated { get; set; } = [];
+
+	/// <summary>
+	/// The classes the author declares in the class this reading is compiled into, by name: a rule's type of
+	/// one of these names is a part of the author's class, whose accessibility is then the author's.
+	/// </summary>
+	/// <remarks>
+	/// A rule's type is <c>public</c> where a public signature the generator writes reaches it and
+	/// <c>internal</c> otherwise. A host that hands one out through a member of its own raises it with
+	/// <c>public partial class Name { }</c>, and the part generated beside it says nothing of its own.
+	/// </remarks>
+	public IReadOnlyList<string> TypesDeclared { get; set; } = [];
+
+	/// <summary>
 	/// The members the author already declares, in the class the limits of this reading are declared
 	/// in — the class it is compiled into, or the host where it shares the host's (<see cref="SharesLimits"/>)
 	/// — under a name the generated part declares for its callers (<c>Limits</c>, <c>ParserLimits</c>):

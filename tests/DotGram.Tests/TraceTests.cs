@@ -58,7 +58,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 			public override void Begin(GramRead read)
 			{
 				_reads.Add(read);
-				Lines.Add("begin " + (read.Quiet ? "quiet " : "recording ") + read.Publication + " " + read.Machine + (read.Finding ? " find" : "") + " at " + read.Start);
+				Lines.Add("begin " + (read.Quiet ? "quiet " : "recording ") + read.Publication + " " + read.Machine.ToString().ToLowerInvariant() + (read.Finding ? " find" : "") + " at " + read.Start);
 			}
 
 			public override void End(GramRead read, long end, long position, string[]? expected, global::System.Collections.Generic.IReadOnlyList<string[]>? expectedMore)
