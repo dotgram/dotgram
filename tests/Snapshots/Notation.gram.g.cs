@@ -1078,13 +1078,17 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var rb_0 = values.Count0;
-				string r0 = default!;
+				var a0 = -1;
+				var b0 = -1;
+				a0 = p;
+				unbuilt++;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Word(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq0, false);
+				unbuilt--;
 				if (q0 < 0) return -1;
 				p = q0;
-				r0 = last0;
+				b0 = p;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -1148,7 +1152,7 @@ namespace DotGram.Snapshots
 
 					p = q1;
 				}
-				if (unbuilt == 0) last0 = New_DotGram_List_With1(r0!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
+				if (unbuilt == 0) last0 = New_DotGram_List_With1((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
 				return p;
 			}
 
@@ -1293,7 +1297,8 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var a0 = -1;
 				var b0 = -1;
-				string r1 = default!;
+				var a1 = -1;
+				var b1 = -1;
 				a0 = p;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Sep_With1(p);
@@ -1301,13 +1306,16 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				b0 = p;
+				a1 = p;
+				unbuilt++;
 				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Word(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq1, false);
+				unbuilt--;
 				if (q1 < 0) return -1;
 				p = q1;
-				r1 = last0;
-				if (unbuilt == 0) last0 = New_DotGram_List_With1_Part2((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, r1!);
+				b1 = p;
+				if (unbuilt == 0) last0 = New_DotGram_List_With1_Part2((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, (a1 < 0 ? string.Empty : text.Slice(a1, b1 - a1).ToString())!);
 				return p;
 			}
 
@@ -1534,13 +1542,17 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var rb_0 = values.Count0;
-				string r0 = default!;
+				var a0 = -1;
+				var b0 = -1;
+				a0 = p;
+				unbuilt++;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Word(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq0, false);
+				unbuilt--;
 				if (q0 < 0) return -1;
 				p = q0;
-				r0 = last0;
+				b0 = p;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -1604,7 +1616,7 @@ namespace DotGram.Snapshots
 
 					p = q1;
 				}
-				if (unbuilt == 0) last0 = New_DotGram_List(r0!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
+				if (unbuilt == 0) last0 = New_DotGram_List((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, values.Take0(rb_0)!); else { values.Count0 = rb_0; }
 				return p;
 			}
 
@@ -1749,7 +1761,8 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var a0 = -1;
 				var b0 = -1;
-				string r1 = default!;
+				var a1 = -1;
+				var b1 = -1;
 				a0 = p;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Sep(p);
@@ -1757,13 +1770,16 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				b0 = p;
+				a1 = p;
+				unbuilt++;
 				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Word(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq1, false);
+				unbuilt--;
 				if (q1 < 0) return -1;
 				p = q1;
-				r1 = last0;
-				if (unbuilt == 0) last0 = New_DotGram_List_Part1((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, r1!);
+				b1 = p;
+				if (unbuilt == 0) last0 = New_DotGram_List_Part1((a0 < 0 ? string.Empty : text.Slice(a0, b0 - a0).ToString())!, (a1 < 0 ? string.Empty : text.Slice(a1, b1 - a1).ToString())!);
 				return p;
 			}
 
