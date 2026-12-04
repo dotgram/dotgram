@@ -31,7 +31,7 @@ public sealed class CallLimitsTests
 	public void The_call_s_limits_bound_the_stacks_a_parse_takes(string form)
 	{
 		var host  = Deep();
-		var taken = Taken(host);
+		var taken = Taken(host, form);
 
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 
@@ -185,14 +185,23 @@ public sealed class CallLimitsTests
 		return EmittedCode.Compile(Assert.Single(result.Sources).Text, declarationMembers: DeepMembers).GetType("Grammar")!;
 	}
 
-	/// <summary>How many extra stacks a parse of the nest takes, with nothing limiting them.</summary>
-	static int Taken(Type host)
+	/// <summary>How many extra stacks a parse of the nest takes through a form, with nothing limiting them.</summary>
+	/// <remarks>
+	/// Counted once the code has settled: the nest is read a few times first, since the frames of the code the
+	/// runtime compiles first are larger than those it compiles once the methods are hot, and a parse that needed
+	/// a stack more as it began would be let through by a limit of one fewer later on.
+	/// </remarks>
+	static int Taken(Type host, string form)
 	{
 		var field = host.GetField("Handed")!;
 
 		Call(host, "SetStacks", 0);
+
+		for (var warm = 0; warm < 3; warm++)
+			Assert.Equal(Depth, Run(host, form, null));
+
 		field.SetValue(null, 0);
-		Assert.Equal(Depth, Run(host, "Parse", null));
+		Assert.Equal(Depth, Run(host, form, null));
 
 		return (int)field.GetValue(null)!;
 	}
