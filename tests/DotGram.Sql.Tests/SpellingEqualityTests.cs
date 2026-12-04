@@ -39,6 +39,7 @@ public sealed class SpellingEqualityTests
 		foreach (var (type, property) in marked)
 		{
 			var (one, other) = TwoValues(property);
+
 			var first        = Made(type, property, one);
 			var second       = Made(type, property, other);
 			var name         = property.DeclaringType!.Name + "." + property.Name;
