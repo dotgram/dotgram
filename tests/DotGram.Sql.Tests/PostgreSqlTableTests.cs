@@ -33,7 +33,7 @@ public sealed class PostgreSqlTableTests
 		var back    = PostgreSqlParser.TryParseStatement(written);
 
 		Assert.True(back.IsSuccess, $"{text}: written as {written}, which does not read back");
-		Assert.True(made.Equals(back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
+		Assert.True(Spellings.Same(made, back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
 		Assert.Equal(written, PostgreSqlWriter.Write(back.Value!));
 		Assert.True(made.Equals(PostgreSqlParser.ParseStatement(text)), $"{text}: the located reading differs from the plain one");
 
@@ -225,7 +225,7 @@ public sealed class PostgreSqlTableTests
 		var back    = PostgreSqlParser.TryParseStatement(written);
 
 		Assert.True(back.IsSuccess, $"written as {written}: {back.Error}");
-		Assert.Equal(Table(Int(null, new ColumnGeneration.Default(new Expression.Parenthesized(value)))), back.Value);
+		Spellings.Equal(Table(Int(null, new ColumnGeneration.Default(new Expression.Parenthesized(value)))), back.Value);
 	}
 
 	/// <summary>The server reads these, and so does this: a typed or a partition's column's COLLATE, a named generation.</summary>

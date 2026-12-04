@@ -10,7 +10,8 @@ namespace DotGram.Sql.Ast;
 public sealed partial record ParameterDefinition
 {
 	/// <summary>PostgreSQL: CREATE FUNCTION. <c>IN OUT</c> written in two words, with Mode InOut.</summary>
-	[Spelling] public bool InOutTwoWords { get; init; }
+	[Spelling] public bool InOutTwoWords { get => _inOutTwoWords.Value; init => _inOutTwoWords = new(value); }
+	SqlSpelling<bool> _inOutTwoWords;
 }
 
 /// <summary>
@@ -46,7 +47,8 @@ public abstract partial record Statement
 		public bool IfNotExists { get; init; }
 
 		/// <summary>PostgreSQL: CREATE TABLE. <c>TEMP</c> written for <c>TEMPORARY</c>, with or without GLOBAL or LOCAL.</summary>
-		[Spelling] public bool TempWord { get; init; }
+		[Spelling] public bool TempWord { get => _tempWord.Value; init => _tempWord = new(value); }
+		SqlSpelling<bool> _tempWord;
 
 		/// <summary>
 		/// PostgreSQL: CREATE TABLE. <c>PARTITION OF parent FOR VALUES …</c>: the table is a partition of another, its
@@ -64,7 +66,8 @@ public abstract partial record Statement
 		public Identifier? AccessMethod { get; init; }
 
 		/// <summary>PostgreSQL: CREATE TABLE. <c>WITHOUT OIDS</c>, which says what the default says.</summary>
-		[Spelling] public bool WithoutOids { get; init; }
+		[Spelling] public bool WithoutOids { get => _withoutOids.Value; init => _withoutOids = new(value); }
+		SqlSpelling<bool> _withoutOids;
 
 		/// <summary>PostgreSQL: CREATE TABLE. <c>TABLESPACE name</c>.</summary>
 		public Identifier? Tablespace { get; init; }
@@ -108,7 +111,8 @@ public abstract partial record TableContents
 		/// <see cref="Query"/> is the query inside them, as the standard's reading holds it; brackets with a set operation, an
 		/// ORDER BY or a limit after them are the query's own, a <see cref="Query.Parenthesized"/>.
 		/// </summary>
-		[Spelling] public bool BracketsOmitted { get; init; }
+		[Spelling] public bool BracketsOmitted { get => _bracketsOmitted.Value; init => _bracketsOmitted = new(value); }
+		SqlSpelling<bool> _bracketsOmitted;
 
 		/// <summary>
 		/// A table made of a query as written after AS: brackets around the whole of it are the record's own, taken off the
@@ -152,7 +156,8 @@ public abstract partial record TableElement
 		/// PostgreSQL: CREATE TABLE. The column's options written without the words <c>WITH OPTIONS</c>, which the standard
 		/// requires and PostgreSQL leaves to the writer.
 		/// </summary>
-		[Spelling] public bool WithOptionsOmitted { get; init; }
+		[Spelling] public bool WithOptionsOmitted { get => _withOptionsOmitted.Value; init => _withOptionsOmitted = new(value); }
+		SqlSpelling<bool> _withOptionsOmitted;
 	}
 }
 
@@ -224,19 +229,22 @@ public abstract partial record SequenceOption
 	public sealed partial record Start
 	{
 		/// <summary>PostgreSQL: CREATE SEQUENCE. <c>START 1</c>, the word WITH left out.</summary>
-		[Spelling] public bool WithOmitted { get; init; }
+		[Spelling] public bool WithOmitted { get => _withOmitted.Value; init => _withOmitted = new(value); }
+		SqlSpelling<bool> _withOmitted;
 	}
 
 	public sealed partial record Increment
 	{
 		/// <summary>PostgreSQL: CREATE SEQUENCE. <c>INCREMENT 1</c>, the word BY left out.</summary>
-		[Spelling] public bool ByOmitted { get; init; }
+		[Spelling] public bool ByOmitted { get => _byOmitted.Value; init => _byOmitted = new(value); }
+		SqlSpelling<bool> _byOmitted;
 	}
 
 	public sealed partial record Restart
 	{
 		/// <summary>PostgreSQL: ALTER SEQUENCE. <c>RESTART 1</c>, the word WITH left out before the value.</summary>
-		[Spelling] public bool WithOmitted { get; init; }
+		[Spelling] public bool WithOmitted { get => _withOmitted.Value; init => _withOmitted = new(value); }
+		SqlSpelling<bool> _withOmitted;
 	}
 
 	/// <summary>PostgreSQL: CREATE SEQUENCE. <c>OWNED BY t.c</c>, the column the sequence goes with; <c>OWNED BY NONE</c> is the name none.</summary>
@@ -256,13 +264,15 @@ public sealed partial record SelectIntoTable
 	public TableScope? Scope { get; init; }
 
 	/// <summary>PostgreSQL: SELECT INTO. <c>TEMP</c> written for <c>TEMPORARY</c>.</summary>
-	[Spelling] public bool TempWord { get; init; }
+	[Spelling] public bool TempWord { get => _tempWord.Value; init => _tempWord = new(value); }
+	SqlSpelling<bool> _tempWord;
 
 	/// <summary>PostgreSQL: SELECT INTO. <c>UNLOGGED</c>.</summary>
 	public bool Unlogged { get; init; }
 
 	/// <summary>PostgreSQL: SELECT INTO. The word <c>TABLE</c> written before the name.</summary>
-	[Spelling] public bool TableKeyword { get; init; }
+	[Spelling] public bool TableKeyword { get => _tableKeyword.Value; init => _tableKeyword = new(value); }
+	SqlSpelling<bool> _tableKeyword;
 }
 
 /// <summary>PostgreSQL: CREATE TABLE. <c>PARTITION OF parent FOR VALUES …</c>: the parent, and the rows the partition holds.</summary>
@@ -331,6 +341,9 @@ public sealed record PartitionSpecification(Identifier Strategy, SqlList<IndexEl
 /// </summary>
 public sealed record ExclusionElement(IndexElement Element, QualifiedName Operator, bool OperatorKeyword = false) : ISqlNode
 {
+	[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+	SqlSpelling<bool> _operatorKeyword = new(OperatorKeyword);
+
 	SqlLocation _location;
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;

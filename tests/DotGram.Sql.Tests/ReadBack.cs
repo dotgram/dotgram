@@ -29,7 +29,7 @@ static class ReadBack
 		var back    = TransactSqlParser.Located.TryParseSql(written);
 
 		Assert.True(back.IsSuccess && back.Value!.Length == 1, $"{text}: written as {written}, which does not read back as one statement");
-		Assert.True(made.Equals(back.Value![0]), $"{text}: written as {written}, which reads back as {back.Value[0]}");
+		Spellings.Equal(made, back.Value![0], $"{text}: written as {written}, which reads back as {back.Value[0]}");
 		Assert.Equal(written, Ast.TransactSqlWriter.Write(back.Value[0]));
 
 		return made;

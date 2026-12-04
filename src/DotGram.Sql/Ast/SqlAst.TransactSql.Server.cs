@@ -170,7 +170,8 @@ public abstract partial record Statement
 		public EndpointPayload? Payload { get; init; }
 
 		/// <summary>T-SQL: CREATE ENDPOINT (Transact-SQL). The <c>AS</c> written after the <c>FOR</c> (the grammar reads both orders): the same endpoint.</summary>
-		[Spelling] public bool TransportLast { get; init; }
+		[Spelling] public bool TransportLast { get => _transportLast.Value; init => _transportLast = new(value); }
+		SqlSpelling<bool> _transportLast;
 	}
 
 	/// <summary>
@@ -189,7 +190,8 @@ public abstract partial record Statement
 		public EndpointPayload? Payload { get; init; }
 
 		/// <summary>T-SQL: ALTER ENDPOINT (Transact-SQL). The <c>AS</c> written after the <c>FOR</c>: the same endpoint.</summary>
-		[Spelling] public bool TransportLast { get; init; }
+		[Spelling] public bool TransportLast { get => _transportLast.Value; init => _transportLast = new(value); }
+		SqlSpelling<bool> _transportLast;
 	}
 }
 
@@ -271,7 +273,8 @@ public abstract record EndpointPayload : ISqlNode
 	public sealed record DatabaseMirroring(SqlList<Option> Options) : EndpointPayload
 	{
 		/// <summary>T-SQL: CREATE ENDPOINT (Transact-SQL). <c>DATA_MIRRORING</c> against <c>DATABASE_MIRRORING</c>: the same payload.</summary>
-		[Spelling] public bool DataMirroring { get; init; }
+		[Spelling] public bool DataMirroring { get => _dataMirroring.Value; init => _dataMirroring = new(value); }
+		SqlSpelling<bool> _dataMirroring;
 	}
 
 	/// <summary>

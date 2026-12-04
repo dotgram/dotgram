@@ -786,7 +786,7 @@ public sealed class WriterPrecedenceTests
 				continue;
 			}
 
-			Assert.True(tree.Equals(Unbracketed(back)), $"{reading.Name} reads {text} as another tree");
+			Assert.True(Spellings.Same(tree, Unbracketed(back)), $"{reading.Name} reads {text} as another tree");
 
 			// Every bracket is needed: without any one of them the text means something else, or nothing.
 			foreach (var (open, close) in Pairs(text))

@@ -187,7 +187,7 @@ public sealed class PostgreSqlWriterTests
 		if (written.Contains('(', StringComparison.Ordinal))
 			Assert.Equal(written, PostgreSqlWriter.Write(back));
 		else
-			Assert.True(tree.Equals(back), $"{which}: written as {written}, which reads back as {back}");
+			Assert.True(Spellings.Same(tree, back), $"{which}: written as {written}, which reads back as {back}");
 	}
 
 	/// <summary>What only PostgreSQL reads has no text in the standard's reading or T-SQL's, and both writers refuse it.</summary>
@@ -314,6 +314,7 @@ public sealed class PostgreSqlWriterTests
 	[InlineData("Unary.BitwiseNot")]
 	[InlineData("Insert.Conflicts twice")]
 	[InlineData("Query.DataChange.With")]
+	[InlineData("Limit.LimitKeyword with no count")]
 	[InlineData("TransactionKeyword.Tran")]
 	[InlineData("Commit.Name")]
 	[InlineData("Commit.DelayedDurability")]
@@ -452,6 +453,7 @@ public sealed class PostgreSqlWriterTests
 			"SetConstraints four-part name" => new Statement.SetConstraints { Target = new ConstraintTarget.Names([QualifiedName.Of(new Identifier("a"), new Identifier("b"), new Identifier("c"), new Identifier("d"))]), Timing = ConstraintTiming.Deferred },
 			"FetchOrientation hexadecimal count past 32 bits" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Forward, new LiteralValue.Numeric("0x80000000", NumericLiteralKind.HexInteger)) },
 			"Query.DataChange.With"      => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], With = new WithClause(false, [new CommonTableExpression(new Identifier("x"), [], new Query.DataChange(new Statement.Delete { Target = T }) { With = new WithClause(false, [new CommonTableExpression(new Identifier("y"), [], new Query.Select { Columns = [new SelectColumn.All()] })]) })]) } },
+			"Limit.LimitKeyword with no count" => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([T]), Limit = new Limit { Offset = A, LimitKeyword = true } } },
 			_ => throw new ArgumentOutOfRangeException(nameof(which)),
 		};
 

@@ -427,7 +427,8 @@ public abstract record LoginSource : ISqlNode
 		public bool MustChange { get; init; }
 
 		/// <summary><c>MUST_CHANGE HASHED</c>: the two words in the other order; set only where both are written.</summary>
-		[Spelling] public bool MustChangeFirst { get; init; }
+		[Spelling] public bool MustChangeFirst { get => _mustChangeFirst.Value; init => _mustChangeFirst = new(value); }
+		SqlSpelling<bool> _mustChangeFirst;
 	}
 
 	/// <summary><c>FROM WINDOWS</c>. Its settings, <c>WITH DEFAULT_DATABASE = d</c>, are the statement's.</summary>
@@ -500,28 +501,32 @@ public abstract record UserSource : ISqlNode
 	public sealed record Login(Identifier Name) : UserSource
 	{
 		/// <summary><c>FROM</c> where <c>FOR</c> is the other word of the same clause.</summary>
-		[Spelling] public bool From { get; init; }
+		[Spelling] public bool From { get => _from.Value; init => _from = new(value); }
+		SqlSpelling<bool> _from;
 	}
 
 	/// <summary><c>{ FOR | FROM } CERTIFICATE cert_name</c>.</summary>
 	public sealed record Certificate(Identifier Name) : UserSource
 	{
 		/// <summary><c>FROM</c> where <c>FOR</c> is the other word of the same clause.</summary>
-		[Spelling] public bool From { get; init; }
+		[Spelling] public bool From { get => _from.Value; init => _from = new(value); }
+		SqlSpelling<bool> _from;
 	}
 
 	/// <summary><c>{ FOR | FROM } ASYMMETRIC KEY key_name</c>.</summary>
 	public sealed record AsymmetricKey(Identifier Name) : UserSource
 	{
 		/// <summary><c>FROM</c> where <c>FOR</c> is the other word of the same clause.</summary>
-		[Spelling] public bool From { get; init; }
+		[Spelling] public bool From { get => _from.Value; init => _from = new(value); }
+		SqlSpelling<bool> _from;
 	}
 
 	/// <summary><c>{ FOR | FROM } EXTERNAL PROVIDER</c>.</summary>
 	public sealed record ExternalProvider : UserSource
 	{
 		/// <summary><c>FROM</c> where <c>FOR</c> is the other word of the same clause.</summary>
-		[Spelling] public bool From { get; init; }
+		[Spelling] public bool From { get => _from.Value; init => _from = new(value); }
+		SqlSpelling<bool> _from;
 	}
 
 	/// <summary><c>WITHOUT LOGIN</c>.</summary>

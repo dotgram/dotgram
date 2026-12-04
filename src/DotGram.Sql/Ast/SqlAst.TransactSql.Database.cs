@@ -41,7 +41,8 @@ public abstract partial record Statement
 		public DatabaseContainment? Containment { get; init; }
 
 		/// <summary>T-SQL: CREATE DATABASE (Transact-SQL). <c>PRIMARY</c> written after <c>ON</c>, before the first file.</summary>
-		[Spelling] public bool Primary { get; init; }
+		[Spelling] public bool Primary { get => _primary.Value; init => _primary = new(value); }
+		SqlSpelling<bool> _primary;
 
 		/// <summary>T-SQL: CREATE DATABASE (Transact-SQL). The files after <c>ON</c> in no filegroup of their own: the primary's.</summary>
 		public SqlList<DatabaseFile> Files { get; init; } = [];
@@ -647,7 +648,8 @@ public abstract record Termination : ISqlNode
 	public sealed record RollbackAfter(LiteralValue.Numeric Number) : Termination
 	{
 		/// <summary>T-SQL: ALTER DATABASE SET Options (Transact-SQL). <c>SECONDS</c> written after the number.</summary>
-		[Spelling] public bool Seconds { get; init; }
+		[Spelling] public bool Seconds { get => _seconds.Value; init => _seconds = new(value); }
+		SqlSpelling<bool> _seconds;
 	}
 
 	/// <summary>T-SQL: ALTER DATABASE SET Options (Transact-SQL). <c>ROLLBACK IMMEDIATE</c>.</summary>

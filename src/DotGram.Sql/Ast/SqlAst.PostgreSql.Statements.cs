@@ -13,34 +13,41 @@ public abstract partial record Statement
 	public sealed partial record StartTransaction
 	{
 		/// <summary>PostgreSQL: BEGIN. Written <c>BEGIN</c> rather than <c>START TRANSACTION</c>.</summary>
-		[Spelling] public bool Begin { get; init; }
+		[Spelling] public bool Begin { get => _begin.Value; init => _begin = new(value); }
+		SqlSpelling<bool> _begin;
 
 		/// <summary>PostgreSQL: BEGIN. <c>BEGIN TRANSACTION</c>: the word after BEGIN, which START TRANSACTION has no room for; null where none was written.</summary>
-		[Spelling] public TransactionKeyword? Keyword { get; init; }
+		[Spelling] public TransactionKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); }
+		SqlSpelling<TransactionKeyword?> _keyword;
 
 		/// <summary>PostgreSQL: BEGIN. <c>BEGIN WORK</c>, which START TRANSACTION has no room for.</summary>
-		public bool Work { get; init; }
+		[Spelling] public bool Work { get => _work.Value; init => _work = new(value); }
+		SqlSpelling<bool> _work;
 	}
 
 	public sealed partial record Commit
 	{
 		/// <summary>PostgreSQL: END. Written <c>END</c> rather than <c>COMMIT</c>.</summary>
-		[Spelling] public bool End { get; init; }
+		[Spelling] public bool End { get => _end.Value; init => _end = new(value); }
+		SqlSpelling<bool> _end;
 	}
 
 	public sealed partial record Rollback
 	{
 		/// <summary>PostgreSQL: ABORT. Written <c>ABORT</c> rather than <c>ROLLBACK</c>.</summary>
-		[Spelling] public bool Abort { get; init; }
+		[Spelling] public bool Abort { get => _abort.Value; init => _abort = new(value); }
+		SqlSpelling<bool> _abort;
 
 		/// <summary>PostgreSQL: ROLLBACK TO SAVEPOINT. Written <c>ROLLBACK TO s</c>, without the word SAVEPOINT.</summary>
-		[Spelling] public bool SavepointKeywordOmitted { get; init; }
+		[Spelling] public bool SavepointKeywordOmitted { get => _savepointKeywordOmitted.Value; init => _savepointKeywordOmitted = new(value); }
+		SqlSpelling<bool> _savepointKeywordOmitted;
 	}
 
 	public sealed partial record ReleaseSavepoint
 	{
 		/// <summary>PostgreSQL: RELEASE SAVEPOINT. Written <c>RELEASE s</c>, without the word SAVEPOINT.</summary>
-		[Spelling] public bool SavepointKeywordOmitted { get; init; }
+		[Spelling] public bool SavepointKeywordOmitted { get => _savepointKeywordOmitted.Value; init => _savepointKeywordOmitted = new(value); }
+		SqlSpelling<bool> _savepointKeywordOmitted;
 	}
 
 	/// <summary>PostgreSQL: PREPARE TRANSACTION. <c>PREPARE TRANSACTION 'id'</c>: the first phase of a two-phase commit, under the name the string gives.</summary>
@@ -55,7 +62,8 @@ public abstract partial record Statement
 	public sealed partial record SetTransaction
 	{
 		/// <summary>PostgreSQL: SET TRANSACTION. Written <c>SET SESSION TRANSACTION …</c>, the word SESSION saying what no word says.</summary>
-		[Spelling] public bool Session { get; init; }
+		[Spelling] public bool Session { get => _session.Value; init => _session = new(value); }
+		SqlSpelling<bool> _session;
 	}
 
 	public sealed partial record SetSessionCharacteristics
@@ -113,27 +121,31 @@ public abstract partial record Statement
 		public SetScope? Scope { get; init; }
 
 		/// <summary>Written <c>name = value</c> rather than <c>name TO value</c>.</summary>
-		[Spelling] public bool EqualsSign { get; init; }
+		[Spelling] public bool EqualsSign { get => _equalsSign.Value; init => _equalsSign = new(value); }
+		SqlSpelling<bool> _equalsSign;
 
 		/// <summary><c>SET name FROM CURRENT</c>: the value the session has now, for the transaction; the values are then empty.</summary>
 		public bool FromCurrent { get; init; }
 
 		/// <summary>Written in the statement's own words for the parameter, <c>SET XML OPTION DOCUMENT</c>; null where the name was written.</summary>
-		[Spelling] public ParameterSpelling? Spelling { get; init; }
+		[Spelling] public ParameterSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<ParameterSpelling?> _spelling;
 	}
 
 	/// <summary>PostgreSQL: SHOW. <c>SHOW name</c>, or <c>SHOW ALL</c> where the name is null.</summary>
 	public sealed record ShowParameter(QualifiedName? Name) : Statement
 	{
 		/// <summary>Written in the statement's own words for the parameter, <c>SHOW TIME ZONE</c> for <c>timezone</c>; null where the name was written.</summary>
-		[Spelling] public ParameterSpelling? Spelling { get; init; }
+		[Spelling] public ParameterSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<ParameterSpelling?> _spelling;
 	}
 
 	/// <summary>PostgreSQL: RESET. <c>RESET name</c>, or <c>RESET ALL</c> where the name is null.</summary>
 	public sealed record ResetParameter(QualifiedName? Name) : Statement
 	{
 		/// <summary>Written in the statement's own words for the parameter, <c>RESET TIME ZONE</c> for <c>timezone</c>; null where the name was written.</summary>
-		[Spelling] public ParameterSpelling? Spelling { get; init; }
+		[Spelling] public ParameterSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<ParameterSpelling?> _spelling;
 	}
 
 	/// <summary>
@@ -143,7 +155,8 @@ public abstract partial record Statement
 	public sealed record Explain(SqlList<Option> Options, Statement Statement) : Statement
 	{
 		/// <summary>Written <c>EXPLAIN ANALYZE VERBOSE …</c>, the options as bare words before the statement rather than in brackets.</summary>
-		[Spelling] public bool Bare { get; init; }
+		[Spelling] public bool Bare { get => _bare.Value; init => _bare = new(value); }
+		SqlSpelling<bool> _bare;
 	}
 
 	/// <summary>
@@ -153,7 +166,8 @@ public abstract partial record Statement
 	public sealed record Do(LiteralValue.String Body, Expression? Language = null) : Statement
 	{
 		/// <summary>Written with <c>LANGUAGE</c> before the body, <c>DO LANGUAGE sql 'body'</c>.</summary>
-		[Spelling] public bool LanguageFirst { get; init; }
+		[Spelling] public bool LanguageFirst { get => _languageFirst.Value; init => _languageFirst = new(value); }
+		SqlSpelling<bool> _languageFirst;
 	}
 
 	/// <summary>
@@ -165,14 +179,16 @@ public abstract partial record Statement
 	public sealed partial record DeallocatePrepare
 	{
 		/// <summary>PostgreSQL: DEALLOCATE. Written <c>DEALLOCATE p</c>, without the word PREPARE.</summary>
-		[Spelling] public bool PrepareOmitted { get; init; }
+		[Spelling] public bool PrepareOmitted { get => _prepareOmitted.Value; init => _prepareOmitted = new(value); }
+		SqlSpelling<bool> _prepareOmitted;
 	}
 
 	/// <summary>PostgreSQL: DEALLOCATE. <c>DEALLOCATE ALL</c>: every prepared statement of the session.</summary>
 	public sealed record DeallocateAll : Statement
 	{
 		/// <summary>Written <c>DEALLOCATE PREPARE ALL</c>, with the word PREPARE.</summary>
-		[Spelling] public bool PrepareKeyword { get; init; }
+		[Spelling] public bool PrepareKeyword { get => _prepareKeyword.Value; init => _prepareKeyword = new(value); }
+		SqlSpelling<bool> _prepareKeyword;
 	}
 
 	/// <summary>PostgreSQL: LISTEN. <c>LISTEN channel</c>.</summary>
@@ -194,30 +210,35 @@ public abstract partial record Statement
 		public bool NoWait { get; init; }
 
 		/// <summary>Written <c>LOCK t</c>, without the word TABLE.</summary>
-		[Spelling] public bool TableOmitted { get; init; }
+		[Spelling] public bool TableOmitted { get => _tableOmitted.Value; init => _tableOmitted = new(value); }
+		SqlSpelling<bool> _tableOmitted;
 	}
 
 	/// <summary>PostgreSQL: DISCARD. <c>DISCARD ALL | PLANS | SEQUENCES | TEMP</c>.</summary>
 	public sealed record Discard(DiscardTarget Target) : Statement
 	{
 		/// <summary>Written <c>DISCARD TEMPORARY</c>, the long word.</summary>
-		[Spelling] public bool Temporary { get; init; }
+		[Spelling] public bool Temporary { get => _temporary.Value; init => _temporary = new(value); }
+		SqlSpelling<bool> _temporary;
 	}
 
 	public sealed partial record FetchCursor
 	{
 		/// <summary>PostgreSQL: FETCH. Written <c>FETCH … IN c</c>, the word IN where FROM may stand.</summary>
-		[Spelling] public bool InKeyword { get; init; }
+		[Spelling] public bool InKeyword { get => _inKeyword.Value; init => _inKeyword = new(value); }
+		SqlSpelling<bool> _inKeyword;
 	}
 
 	/// <summary>PostgreSQL: MOVE. <c>MOVE FORWARD ALL IN c</c>: a FETCH that moves the cursor and gives no row back; the same words.</summary>
 	public sealed record MoveCursor : Statement
 	{
 		public FetchOrientation? Orientation { get; init; }
-		public bool FromKeyword { get; init; }
+		[Spelling] public bool FromKeyword { get => _fromKeyword.Value; init => _fromKeyword = new(value); }
+		SqlSpelling<bool> _fromKeyword;
 
 		/// <summary>Written <c>MOVE … IN c</c>, the word IN where FROM may stand.</summary>
-		[Spelling] public bool InKeyword { get; init; }
+		[Spelling] public bool InKeyword { get => _inKeyword.Value; init => _inKeyword = new(value); }
+		SqlSpelling<bool> _inKeyword;
 
 		public required CursorReference Cursor { get; init; }
 	}
@@ -232,17 +253,20 @@ public abstract partial record Statement
 	public sealed record Vacuum(SqlList<Option> Options, SqlList<VacuumRelation> Relations) : Statement
 	{
 		/// <summary>Written <c>VACUUM FULL FREEZE VERBOSE ANALYZE …</c>, the options as bare words in that order rather than in brackets.</summary>
-		[Spelling] public bool Bare { get; init; }
+		[Spelling] public bool Bare { get => _bare.Value; init => _bare = new(value); }
+		SqlSpelling<bool> _bare;
 	}
 
 	/// <summary>PostgreSQL: ANALYZE. <c>ANALYZE (VERBOSE) t (a), u</c>: the options and the relations, as VACUUM has them.</summary>
 	public sealed record Analyze(SqlList<Option> Options, SqlList<VacuumRelation> Relations) : Statement
 	{
 		/// <summary>Written <c>ANALYZE VERBOSE …</c>, the one option as a bare word rather than in brackets.</summary>
-		[Spelling] public bool Bare { get; init; }
+		[Spelling] public bool Bare { get => _bare.Value; init => _bare = new(value); }
+		SqlSpelling<bool> _bare;
 
 		/// <summary>Written <c>ANALYSE</c>.</summary>
-		[Spelling] public bool British { get; init; }
+		[Spelling] public bool British { get => _british.Value; init => _british = new(value); }
+		SqlSpelling<bool> _british;
 	}
 
 	/// <summary>
@@ -271,16 +295,20 @@ public abstract partial record Statement
 		public Expression? Where { get; init; }
 
 		/// <summary>Written with <c>WITH</c> before the options.</summary>
-		[Spelling] public bool WithKeyword { get; init; }
+		[Spelling] public bool WithKeyword { get => _withKeyword.Value; init => _withKeyword = new(value); }
+		SqlSpelling<bool> _withKeyword;
 
 		/// <summary>Written with the old option words rather than the bracketed list; set only where an old word was read.</summary>
-		[Spelling] public bool Bare { get; init; }
+		[Spelling] public bool Bare { get => _bare.Value; init => _bare = new(value); }
+		SqlSpelling<bool> _bare;
 
 		/// <summary>Written <c>COPY BINARY t …</c>: the option <c>format binary</c> as the word before the table.</summary>
-		[Spelling] public bool BinaryBeforeTable { get; init; }
+		[Spelling] public bool BinaryBeforeTable { get => _binaryBeforeTable.Value; init => _binaryBeforeTable = new(value); }
+		SqlSpelling<bool> _binaryBeforeTable;
 
 		/// <summary>Written <c>… DELIMITERS 'x'</c> after the file: the option <c>delimiter</c> in the old clause of its own.</summary>
-		[Spelling] public bool DelimitersClause { get; init; }
+		[Spelling] public bool DelimitersClause { get => _delimitersClause.Value; init => _delimitersClause = new(value); }
+		SqlSpelling<bool> _delimitersClause;
 	}
 }
 
@@ -296,7 +324,8 @@ public sealed partial record FetchOrientation
 	public bool All { get; init; }
 
 	/// <summary>PostgreSQL: FETCH. Written <c>FETCH 5 c</c> or <c>FETCH ALL c</c>, the word FORWARD left out.</summary>
-	[Spelling] public bool WordOmitted { get; init; }
+	[Spelling] public bool WordOmitted { get => _wordOmitted.Value; init => _wordOmitted = new(value); }
+	SqlSpelling<bool> _wordOmitted;
 }
 
 /// <summary>PostgreSQL: VACUUM, ANALYZE. One relation and the columns named after it, <c>t (a, b)</c>; the columns empty where none were.</summary>

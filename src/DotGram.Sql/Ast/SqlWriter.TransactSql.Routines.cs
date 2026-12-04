@@ -271,7 +271,8 @@ public static partial class SqlWriter
 		/// </summary>
 		static bool Binds(Expression value, bool rule)
 		{
-			var inside    = new HashSet<ISqlSpan>();
+			// By identity: a node outside every subquery may equal one inside, and must still be seen.
+			var inside    = new HashSet<ISqlSpan>(TransactSql.Build.Rules.ByReference.Instance);
 			var variables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			var queried   = false;
 			var drawn     = false;

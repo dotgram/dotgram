@@ -22,7 +22,8 @@ public abstract partial record Expression
 	public sealed record OperatorCall(QualifiedName Operator, Expression? Left, Expression Right) : Expression
 	{
 		/// <summary>PostgreSQL: Operators. Written <c>OPERATOR(schema.op)</c> rather than as the bare symbol.</summary>
-		public bool OperatorKeyword { get; init; }
+		[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+		SqlSpelling<bool> _operatorKeyword;
 	}
 
 	/// <summary>
@@ -46,13 +47,15 @@ public abstract partial record Expression
 		/// PostgreSQL: Type Casts. Which of PostgreSQL's spellings was written: <c>x::t</c>, or <c>t 'text'</c>, a typed
 		/// literal; null is <c>CAST(x AS t)</c>, the standard's.
 		/// </summary>
-		[Spelling] public CastSpelling? Spelling { get; init; }
+		[Spelling] public CastSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<CastSpelling?> _spelling;
 	}
 
 	public sealed partial record IsNull
 	{
 		/// <summary>PostgreSQL: Comparison Functions and Operators. Written <c>x ISNULL</c> or <c>x NOTNULL</c>, after the value.</summary>
-		[Spelling] public bool Postfix { get; init; }
+		[Spelling] public bool Postfix { get => _postfix.Value; init => _postfix = new(value); }
+		SqlSpelling<bool> _postfix;
 	}
 
 	public sealed partial record Element
@@ -61,7 +64,8 @@ public abstract partial record Expression
 		/// PostgreSQL: Subscripts. A slice written with a colon, <c>a[1:3]</c>, where the standard writes <c>TO</c>; a
 		/// bound left out, <c>a[:3]</c>, <c>a[2:]</c>, is null.
 		/// </summary>
-		[Spelling] public bool Colon { get; init; }
+		[Spelling] public bool Colon { get => _colon.Value; init => _colon = new(value); }
+		SqlSpelling<bool> _colon;
 	}
 
 	public sealed partial record Extract
@@ -76,7 +80,8 @@ public abstract partial record Expression
 	public sealed partial record Substring
 	{
 		/// <summary>PostgreSQL: substring. Written <c>FOR b FROM a</c>, the count before the start.</summary>
-		[Spelling] public bool ForFirst { get; init; }
+		[Spelling] public bool ForFirst { get => _forFirst.Value; init => _forFirst = new(value); }
+		SqlSpelling<bool> _forFirst;
 	}
 }
 
@@ -113,7 +118,11 @@ public abstract record QuantifiedOperator : ISqlNode
 	public sealed record Like(LikeKind Kind, bool Not) : QuantifiedOperator;
 
 	/// <summary>Any other operator, by its symbol or as <c>OPERATOR(schema.op)</c>.</summary>
-	public sealed record Named(QualifiedName Operator, bool OperatorKeyword = false) : QuantifiedOperator;
+	public sealed record Named(QualifiedName Operator, bool OperatorKeyword = false) : QuantifiedOperator
+	{
+		[Spelling] public bool OperatorKeyword { get => _operatorKeyword.Value; init => _operatorKeyword = new(value); }
+		SqlSpelling<bool> _operatorKeyword = new(OperatorKeyword);
+	}
 }
 
 public sealed partial record Argument
@@ -122,7 +131,8 @@ public sealed partial record Argument
 	public bool Variadic { get; init; }
 
 	/// <summary>PostgreSQL: Function Calls. A named argument written <c>name := value</c>, the older spelling of <c>name =&gt; value</c>.</summary>
-	[Spelling] public bool ColonEquals { get; init; }
+	[Spelling] public bool ColonEquals { get => _colonEquals.Value; init => _colonEquals = new(value); }
+	SqlSpelling<bool> _colonEquals;
 }
 
 public abstract partial record TableSource
@@ -130,7 +140,8 @@ public abstract partial record TableSource
 	public sealed partial record Function
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before the function.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>WITH ORDINALITY</c> after the function: a column numbering its rows.</summary>
 		public bool WithOrdinality { get; init; }
@@ -145,7 +156,8 @@ public abstract partial record TableSource
 	public sealed partial record Unnest
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before <c>unnest</c>, which may stand without it there.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 	}
 
 	/// <summary>
@@ -155,7 +167,8 @@ public abstract partial record TableSource
 	public sealed record RowsFrom(SqlList<RowsFromItem> Items, bool WithOrdinality, Alias? Alias = null) : TableSource
 	{
 		/// <summary>PostgreSQL: SELECT (FROM Clause). <c>LATERAL</c> was written before <c>ROWS FROM</c>.</summary>
-		public bool Lateral { get; init; }
+		[Spelling] public bool Lateral { get => _lateral.Value; init => _lateral = new(value); }
+		SqlSpelling<bool> _lateral;
 
 		/// <summary>PostgreSQL: SELECT (FROM Clause). The column definition list after the alias, <c>ROWS FROM (…) AS t (a int)</c>; null where none was written. With one, <see cref="Alias"/> names no columns.</summary>
 		public SqlList<FieldDefinition>? ColumnDefinitions { get; init; }
@@ -164,7 +177,8 @@ public abstract partial record TableSource
 	public sealed partial record Named
 	{
 		/// <summary>PostgreSQL: FROM Clause. <c>t *</c>: the table and its descendants, which is what a bare name means too, said in so many words.</summary>
-		[Spelling] public bool Star { get; init; }
+		[Spelling] public bool Star { get => _star.Value; init => _star = new(value); }
+		SqlSpelling<bool> _star;
 	}
 
 	public sealed partial record Parenthesized
@@ -200,7 +214,8 @@ public abstract partial record Statement
 		public DropBehavior? Behavior { get; init; }
 
 		/// <summary>PostgreSQL: TRUNCATE. Written <c>TRUNCATE t</c>, without the word TABLE.</summary>
-		[Spelling] public bool TableOmitted { get; init; }
+		[Spelling] public bool TableOmitted { get => _tableOmitted.Value; init => _tableOmitted = new(value); }
+		SqlSpelling<bool> _tableOmitted;
 	}
 }
 
@@ -289,19 +304,22 @@ public abstract partial record DataType
 	public sealed partial record Array
 	{
 		/// <summary>PostgreSQL: Arrays. Written <c>t[n]</c> or <c>t[]</c>, where the standard writes <c>t ARRAY[n]</c>.</summary>
-		[Spelling] public bool Brackets { get; init; }
+		[Spelling] public bool Brackets { get => _brackets.Value; init => _brackets = new(value); }
+		SqlSpelling<bool> _brackets;
 	}
 
 	public sealed partial record DateTime
 	{
 		/// <summary>PostgreSQL: Date/Time Types. Written <c>timestamptz</c> or <c>timetz</c>, the type with time zone in one word.</summary>
-		[Spelling] public bool Abbreviated { get; init; }
+		[Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); }
+		SqlSpelling<bool> _abbreviated;
 	}
 
 	public sealed partial record Boolean
 	{
 		/// <summary>PostgreSQL: Boolean Type. Written <c>bool</c>.</summary>
-		[Spelling] public bool Abbreviated { get; init; }
+		[Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); }
+		SqlSpelling<bool> _abbreviated;
 	}
 
 	/// <summary>

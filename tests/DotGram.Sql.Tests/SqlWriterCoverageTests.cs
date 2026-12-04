@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 using DotGram.Sql.Ast;
+using DotGram.Sql.PostgreSql;
 using DotGram.Sql.Standard;
 using DotGram.Sql.TransactSql;
 
@@ -439,6 +440,8 @@ public sealed class SqlWriterCoverageTests
 		[typeof(EventScope)]         = v => new Statement.DropEventSession(new Identifier("s"), (EventScope)v),
 		// Routines: EXECUTE's word, and the word that passes a variable back.
 		[typeof(ExecuteKeyword)]     = v => new Statement.ExecuteModule(new ModuleReference.Named(T), []) { Keyword = (ExecuteKeyword)v },
+		// JSON: a member written KEY k VALUE v, k VALUE v or k : v.
+		[typeof(JsonMemberSyntax)]   = v => Spellings.With(SqlStandardParser.ParseStatement("SELECT JSON_OBJECT('a' VALUE 1) FROM t"), typeof(JsonMember).GetProperty(nameof(JsonMember.Syntax))!, v, out _),
 		[typeof(OutputKeyword)]      = v => new Statement.ExecuteModule(new ModuleReference.Named(T), [new ExecuteArgument(new Expression.Variable(new Identifier("@a"))) { Output = (OutputKeyword)v }]) { Keyword = ExecuteKeyword.Exec },
 		// Database: the database family (SqlAst.TransactSql.Database.cs).
 		[typeof(FileGroupContents)]  = v => new Statement.AlterDatabase(new Identifier("d"), new AlterDatabaseAction.AddFileGroup(new Identifier("g"), (FileGroupContents)v)),
@@ -627,15 +630,75 @@ public sealed class SqlWriterCoverageTests
 	{
 		var pairs = new Dictionary<string, (ISqlNode Off, ISqlNode On)>(StringComparer.Ordinal)
 		{
+			// The spellings the second census found: keywords a dialect makes optional, brackets, and orders of two clauses.
+			["StartTransaction.Work"] = Spelled(PostgreSqlParser.ParseStatement("BEGIN WORK"), typeof(Statement.StartTransaction), nameof(Statement.StartTransaction.Work)),
+			["MoveCursor.FromKeyword"] = Spelled(PostgreSqlParser.ParseStatement("MOVE FROM c"), typeof(Statement.MoveCursor), nameof(Statement.MoveCursor.FromKeyword)),
+			["FetchCursor.FromKeyword"] = Spelled(PostgreSqlParser.ParseStatement("FETCH NEXT FROM c"), typeof(Statement.FetchCursor), nameof(Statement.FetchCursor.FromKeyword)),
+			["ExclusionElement.OperatorKeyword"] = Spelled(PostgreSqlParser.ParseStatement("CREATE TABLE t (a int, EXCLUDE USING gist (a WITH OPERATOR(=)))"), typeof(ExclusionElement), nameof(ExclusionElement.OperatorKeyword)),
+			["Named.OperatorKeyword"] = Spelled(PostgreSqlParser.ParseStatement("SELECT 1 WHERE a OPERATOR(@@) ANY (b)"), typeof(QuantifiedOperator.Named), nameof(QuantifiedOperator.Named.OperatorKeyword)),
+			["OperatorCall.OperatorKeyword"] = Spelled(PostgreSqlParser.ParseStatement("SELECT a OPERATOR(@@) b"), typeof(Expression.OperatorCall), nameof(Expression.OperatorCall.OperatorKeyword)),
+			["Function.Lateral"] = Spelled(PostgreSqlParser.ParseStatement("SELECT * FROM t, LATERAL f(t.a)"), typeof(TableSource.Function), nameof(TableSource.Function.Lateral)),
+			["Unnest.Lateral"] = Spelled(PostgreSqlParser.ParseStatement("SELECT * FROM t, LATERAL unnest(t.a)"), typeof(TableSource.Unnest), nameof(TableSource.Unnest.Lateral)),
+			["RowsFrom.Lateral"] = Spelled(PostgreSqlParser.ParseStatement("SELECT * FROM t, LATERAL ROWS FROM (f(t.a))"), typeof(TableSource.RowsFrom), nameof(TableSource.RowsFrom.Lateral)),
+			["Trim.FromKeyword"] = Spelled(PostgreSqlParser.ParseStatement("SELECT trim(FROM a)"), typeof(Expression.Trim), nameof(Expression.Trim.FromKeyword)),
+			["ReferencesSpecification.DeleteRuleFirst"] = Spelled(PostgreSqlParser.ParseStatement("CREATE TABLE t (a int REFERENCES u ON DELETE CASCADE ON UPDATE SET NULL)"), typeof(ReferencesSpecification), nameof(ReferencesSpecification.DeleteRuleFirst)),
+			["ConstraintCharacteristics.DeferrableFirst"] = Spelled(PostgreSqlParser.ParseStatement("CREATE TABLE t (a int UNIQUE DEFERRABLE INITIALLY DEFERRED)"), typeof(ConstraintCharacteristics), nameof(ConstraintCharacteristics.DeferrableFirst)),
+			["AddColumn.ColumnKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALTER TABLE t ADD COLUMN b INT"), typeof(AlterTableAction.AddColumn), nameof(AlterTableAction.AddColumn.ColumnKeyword)),
+			["AlterColumn.ColumnKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALTER TABLE t ALTER COLUMN b DROP DEFAULT"), typeof(AlterTableAction.AlterColumn), nameof(AlterTableAction.AlterColumn.ColumnKeyword)),
+			["DropColumn.ColumnKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALTER TABLE t DROP COLUMN b RESTRICT"), typeof(AlterTableAction.DropColumn), nameof(AlterTableAction.DropColumn.ColumnKeyword)),
+			["TransitionReference.AsKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE TRIGGER s.g BEFORE UPDATE OF a ON t REFERENCING OLD ROW AS o FOR EACH ROW BEGIN ATOMIC SET SCHEMA 's'; END"), typeof(TransitionReference), nameof(TransitionReference.AsKeyword)),
+			["CreateDomain.AsKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE DOMAIN d AS INT"), typeof(Statement.CreateDomain), nameof(Statement.CreateDomain.AsKeyword)),
+			// LIMIT ALL limits nothing: the same as no LIMIT, LimitKeyword being the other half of that spelling.
+			["Limit.LimitAll"] = (Selected with { Limit = new Limit { Offset = A } }, Selected with { Limit = new Limit { Offset = A, LimitAll = true, LimitKeyword = true } }),
+			["Row.RowKeyword"] = Spelled(PostgreSqlParser.ParseStatement("SELECT ROW(1, 2)"), typeof(Expression.Row), nameof(Expression.Row.RowKeyword)),
+			["Nested.PathKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT a FROM JSON_TABLE (j, '$' COLUMNS (NESTED PATH '$.c' COLUMNS (d INT))) t"), typeof(JsonTableColumn.Nested), nameof(JsonTableColumn.Nested.PathKeyword)),
+			["JsonQuotes.OnScalarString"] = Spelled(SqlStandardParser.ParseStatement("SELECT JSON_QUERY(a, '$' KEEP QUOTES ON SCALAR STRING) FROM t"), typeof(JsonQuotes), nameof(JsonQuotes.OnScalarString)),
+			["Default.UnionCrossFirst"] = Spelled(SqlStandardParser.ParseStatement("SELECT a FROM JSON_TABLE (j, '$' COLUMNS (NESTED '$.c' COLUMNS (d INT)) PLAN DEFAULT (CROSS, INNER)) t"), typeof(JsonTablePlan.Default), nameof(JsonTablePlan.Default.UnionCrossFirst)),
+			["Member.Quoted"] = (new JsonPathAccessor.Member("b", false), new JsonPathAccessor.Member("b", true)),
+			["ExpressionItem.AsKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT a AS x FROM t"), typeof(SelectColumn.ExpressionItem), nameof(SelectColumn.ExpressionItem.AsKeyword)),
+			["Alias.AsKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT x.a FROM t AS x"), typeof(Alias), nameof(Alias.AsKeyword)),
+			["Join.OuterKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT a FROM t LEFT OUTER JOIN u ON a = b"), typeof(TableSource.Join), nameof(TableSource.Join.OuterKeyword)),
+			["Expression.Array.Trigraphs"] = Spelled(SqlStandardParser.ParseStatement("SELECT ARRAY??(1, 2??) FROM t"), typeof(Expression.Array), nameof(Expression.Array.Trigraphs)),
+			["DataType.Array.Trigraphs"] = Spelled(SqlStandardParser.ParseStatement("SELECT CAST(a AS INT ARRAY??(10??)) FROM t"), typeof(DataType.Array), nameof(DataType.Array.Trigraphs)),
+			["Multiset.Trigraphs"] = Spelled(SqlStandardParser.ParseStatement("SELECT MULTISET??(1, 2??) FROM t"), typeof(Expression.Multiset), nameof(Expression.Multiset.Trigraphs)),
+			["Element.Trigraphs"] = Spelled(SqlStandardParser.ParseStatement("SELECT a??(1??) FROM t"), typeof(Expression.Element), nameof(Expression.Element.Trigraphs)),
+			["AssignmentTarget.Trigraphs"] = Spelled(SqlStandardParser.ParseStatement("UPDATE t SET a??(1??) = 2"), typeof(AssignmentTarget), nameof(AssignmentTarget.Trigraphs)),
+			["MemberOf.OfKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT a FROM t WHERE m MEMBER OF n"), typeof(Expression.MemberOf), nameof(Expression.MemberOf.OfKeyword)),
+			["SubmultisetOf.OfKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT a FROM t WHERE m SUBMULTISET OF n"), typeof(Expression.SubmultisetOf), nameof(Expression.SubmultisetOf.OfKeyword)),
+			["RowValue.RowKeyword"] = Spelled(SqlStandardParser.ParseStatement("INSERT INTO t VALUES ROW (DEFAULT, 1)"), typeof(RowValue), nameof(RowValue.RowKeyword)),
+			["TransitionReference.RowKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE TRIGGER s.g BEFORE UPDATE OF a ON t REFERENCING OLD ROW AS o FOR EACH ROW BEGIN ATOMIC SET SCHEMA 's'; END"), typeof(TransitionReference), nameof(TransitionReference.RowKeyword)),
+			["PolymorphicTableFunctionBody.PrivateDataKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE FUNCTION f (t TABLE NO PASS THROUGH) RETURNS ONLY PASS THROUGH PRIVATE DATA (a INT) DESCRIBE WITH SPECIFIC PROCEDURE d FULFILL WITH PROCEDURE g"), typeof(PolymorphicTableFunctionBody), nameof(PolymorphicTableFunctionBody.PrivateDataKeyword)),
+			["Input.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("DESCRIBE INPUT s USING SQL DESCRIPTOR 'd'"), typeof(DescribeBody.Input), nameof(DescribeBody.Input.SqlKeyword)),
+			["Output.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("DESCRIBE OUTPUT s USING SQL DESCRIPTOR 'd'"), typeof(DescribeBody.Output), nameof(DescribeBody.Output.SqlKeyword)),
+			["Output.OutputKeyword"] = Spelled(SqlStandardParser.ParseStatement("DESCRIBE OUTPUT s USING SQL DESCRIPTOR 'd'"), typeof(DescribeBody.Output), nameof(DescribeBody.Output.OutputKeyword)),
+			["Descriptor.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("EXECUTE s INTO SQL DESCRIPTOR GLOBAL 'd' USING :b"), typeof(DynamicArguments.Descriptor), nameof(DynamicArguments.Descriptor.SqlKeyword)),
+			["CreateSchema.PathFirst"] = Spelled(SqlStandardParser.ParseStatement("CREATE SCHEMA s AUTHORIZATION u PATH s, t DEFAULT CHARACTER SET c"), typeof(Statement.CreateSchema), nameof(Statement.CreateSchema.PathFirst)),
+			["CreateCharacterSet.AsKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE CHARACTER SET c AS GET latin1"), typeof(Statement.CreateCharacterSet), nameof(Statement.CreateCharacterSet.AsKeyword)),
+			["CreateTransform.PluralKeyword"] = Spelled(SqlStandardParser.ParseStatement("CREATE TRANSFORMS FOR t g (TO SQL WITH FUNCTION f)"), typeof(Statement.CreateTransform), nameof(Statement.CreateTransform.PluralKeyword)),
+			["AlterTransform.PluralKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALTER TRANSFORMS FOR t g (ADD (TO SQL WITH FUNCTION f))"), typeof(Statement.AlterTransform), nameof(Statement.AlterTransform.PluralKeyword)),
+			["DropTransform.PluralKeyword"] = Spelled(SqlStandardParser.ParseStatement("DROP TRANSFORMS ALL FOR t RESTRICT"), typeof(Statement.DropTransform), nameof(Statement.DropTransform.PluralKeyword)),
+			["AllocateCursor.CursorKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALLOCATE c CURSOR FOR PROCEDURE p"), typeof(Statement.AllocateCursor), nameof(Statement.AllocateCursor.CursorKeyword)),
+			["AllocateDescriptor.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("ALLOCATE SQL DESCRIPTOR 'd' WITH MAX 10"), typeof(Statement.AllocateDescriptor), nameof(Statement.AllocateDescriptor.SqlKeyword)),
+			["DeallocateDescriptor.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("DEALLOCATE SQL DESCRIPTOR 'd'"), typeof(Statement.DeallocateDescriptor), nameof(Statement.DeallocateDescriptor.SqlKeyword)),
+			["GetDescriptor.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("GET SQL DESCRIPTOR 'd' :n = COUNT"), typeof(Statement.GetDescriptor), nameof(Statement.GetDescriptor.SqlKeyword)),
+			["SetDescriptor.SqlKeyword"] = Spelled(SqlStandardParser.ParseStatement("SET SQL DESCRIPTOR 'd' COUNT = 2"), typeof(Statement.SetDescriptor), nameof(Statement.SetDescriptor.SqlKeyword)),
+			["Parameter.IndicatorKeyword"] = Spelled(SqlStandardParser.ParseStatement("SELECT :a INDICATOR :b FROM t"), typeof(Expression.Parameter), nameof(Expression.Parameter.IndicatorKeyword)),
+			["TableArgument.PartitionParenthesized"] = (
+				new Expression.TableArgument(A, true) { PartitionBy = [A] },
+				new Expression.TableArgument(A, true) { PartitionBy = [A], PartitionParenthesized = true }),
+			["TableArgument.OrderByParenthesized"] = (
+				new Expression.TableArgument(A, true) { OrderBy = [new SortItem(A)] },
+				new Expression.TableArgument(A, true) { OrderBy = [new SortItem(A)], OrderByParenthesized = true }),
+			["Named.TableKeyword"] = Spelled(SqlStandardParser.ParseStatement("GRANT SELECT ON TABLE t TO u"), typeof(PrivilegeObject.Named), nameof(PrivilegeObject.Named.TableKeyword)),
+			["TopClause.Parentheses"] = Spelled(TransactSqlParser.ParseStatement("SELECT TOP (1) a FROM t"), typeof(TopClause), nameof(TopClause.Parentheses)),
+			["Commit.Work"] = Spelled(TransactSqlParser.ParseStatement("COMMIT WORK"), typeof(Statement.Commit), nameof(Statement.Commit.Work)),
+			["Rollback.Work"] = Spelled(TransactSqlParser.ParseStatement("ROLLBACK WORK"), typeof(Statement.Rollback), nameof(Statement.Rollback.Work)),
+			["GoTo.TwoWordKeyword"] = (
+				new Statement.Whenever { Condition = new SqlCondition.Major(SqlConditionMajor.Exception), Action = new ConditionAction.GoTo("l", false) },
+				new Statement.Whenever { Condition = new SqlCondition.Major(SqlConditionMajor.Exception), Action = new ConditionAction.GoTo("l", true) }),
 			["Comparison.Exclamation"] = (
 				new Expression.Comparison(A, ComparisonOperator.NotEqual, B),
 				new Expression.Comparison(A, ComparisonOperator.NotEqual, B, Exclamation: true)),
-			["Character.Max"] = (
-				new DataType.Character(CharacterTypeKind.Varchar),
-				new DataType.Character(CharacterTypeKind.Varchar, Max: true)),
-			["Binary.Max"] = (
-				new DataType.Binary(BinaryTypeKind.Varbinary),
-				new DataType.Binary(BinaryTypeKind.Varbinary, Max: true)),
 			["Updatability.Underscored"] = (
 				new FileGroupChange.Updatability(FileGroupUpdatability.ReadOnly, false),
 				new FileGroupChange.Updatability(FileGroupUpdatability.ReadOnly, true)),
@@ -783,10 +846,6 @@ public sealed class SqlWriterCoverageTests
 			["Limit.OffsetAfter"] = (
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows } },
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows, OffsetAfter = true } }),
-			// PostgreSQL's string of bits written in hexits, `X'1F'`, against SQL-92's bits, `B'01'`.
-			["BitString.Hexadecimal"] = (
-				new LiteralValue.BitString("'01'"),
-				new LiteralValue.BitString("'01'") { Hexadecimal = true }),
 			// T-SQL's `0x0A` is the digits after its introducer; the standard's is X and the quoted digits.
 			["Binary.ZeroX"] = (
 				new LiteralValue.Binary("'0A'"),
@@ -1028,9 +1087,11 @@ public sealed class SqlWriterCoverageTests
 			return one.PropertyType == typeof(bool) || !(Nullable.GetUnderlyingType(one.PropertyType) ?? one.PropertyType).IsEnum;
 		}
 
-		var flags = marked.Where(Paired)
-			.Select(one => one.DeclaringType!.Name + "." + one.Name)
-			.Distinct(StringComparer.Ordinal)
+		// A flag is named by its record and itself, and by the record's family too where two records of one name hold it.
+		var held  = marked.Where(Paired).Select(static one => (Type: one.DeclaringType!, one.Name)).Distinct().ToList();
+		var twice = held.GroupBy(static one => one.Type.Name + "." + one.Name).Where(static group => group.Count() > 1).Select(static group => group.Key).ToHashSet(StringComparer.Ordinal);
+		var flags = held
+			.Select(one => (twice.Contains(one.Type.Name + "." + one.Name) ? one.Type.DeclaringType!.Name + "." : "") + one.Type.Name + "." + one.Name)
 			.OrderBy(one => one, StringComparer.Ordinal)
 			.ToList();
 
@@ -1056,6 +1117,9 @@ public sealed class SqlWriterCoverageTests
 			"FetchCursor.InKeyword", "MoveCursor.InKeyword", "FetchOrientation.WordOmitted", "Vacuum.Bare", "Analyze.Bare", "Analyze.British", "Copy.WithKeyword", "Copy.Bare",
 			"Copy.BinaryBeforeTable", "Copy.DelimitersClause", "ParameterDefinition.InOutTwoWords", "CreateTable.TempWord", "CreateTable.WithoutOids",
 			"ColumnOptions.WithOptionsOmitted", "Start.WithOmitted", "Increment.ByOmitted", "Restart.WithOmitted", "SelectIntoTable.TempWord", "SelectIntoTable.TableKeyword", "AsQuery.BracketsOmitted",
+			"StartTransaction.Work", "MoveCursor.FromKeyword", "FetchCursor.FromKeyword", "ExclusionElement.OperatorKeyword", "Named.OperatorKeyword", "OperatorCall.OperatorKeyword",
+			"Function.Lateral", "Unnest.Lateral", "RowsFrom.Lateral", "Trim.FromKeyword", "ReferencesSpecification.DeleteRuleFirst", "ConstraintCharacteristics.DeferrableFirst",
+			"Limit.LimitAll", "Row.RowKeyword",
 		};
 
 		foreach (var (name, pair) in pairs)
@@ -1069,7 +1133,7 @@ public sealed class SqlWriterCoverageTests
 			var off = Written(pair.Off);
 			// Only a flag no place reads yet may be refused; every other one must be written.
 			// A spelling only another dialect's writer prints is refused by the standard's, which is its text being lost on purpose.
-			var on  = name is "Option.EqualsOmitted" or "BitString.Hexadecimal" or "Named.Star" or "IsNull.Postfix" or "Element.Colon" or "Substring.ForFirst"
+			var on  = name is "Option.EqualsOmitted" or "Named.Star" or "IsNull.Postfix" or "Element.Colon" or "Substring.ForFirst"
 				or "Array.Brackets" or "DateTime.Abbreviated" or "Boolean.Abbreviated" or "Argument.ColonEquals" or "Limit.LimitKeyword" or "Limit.OffsetAfter" or "TruncateTable.TableOmitted"
 				or "StartTransaction.Begin" or "Commit.End" or "Rollback.Abort" or "Rollback.SavepointKeywordOmitted" or "ReleaseSavepoint.SavepointKeywordOmitted" or "SetTransaction.Session"
 				or "DeallocatePrepare.PrepareOmitted" or "SetParameter.EqualsSign" or "Explain.Bare" or "Do.LanguageFirst" or "DeallocateAll.PrepareKeyword" or "LockTable.TableOmitted" or "Discard.Temporary"
@@ -1079,7 +1143,32 @@ public sealed class SqlWriterCoverageTests
 			Assert.True(
 				(off is null && on is null) || off != on,
 				name + ": the writer takes the node and writes the same text either way, so the spelling is lost");
+
+			// Written apart, and equal all the same: a spelling takes no part in a node's equality or its hash.
+			if (MoreThanTheSpelling.Contains(name))
+				continue;
+
+			Assert.True(pair.Off.Equals(pair.On), name + ": two nodes that differ only in this spelling are unequal");
+			Assert.Equal(pair.Off.GetHashCode(), pair.On.GetHashCode());
 		}
+	}
+
+	/// <summary>
+	/// The pairs of <see cref="Every_spelling_flag_reaches_the_text"/> whose two nodes differ in more than the flag, as the
+	/// text a spelling stands beside does: equality is asked of each flag alone in <c>SpellingEqualityTests</c>.
+	/// </summary>
+	static readonly HashSet<string> MoreThanTheSpelling = new(StringComparer.Ordinal)
+	{
+		// `0x0A` holds the digits after its introducer, `X'0A'` the quoted digits.
+		"Binary.ZeroX",
+	};
+
+	/// <summary>A tree read with a spelling, and the same tree with that spelling turned off wherever it is held.</summary>
+	static (ISqlNode Off, ISqlNode On) Spelled(ISqlNode on, Type type, string property)
+	{
+		var off = Spellings.With(on, type.GetProperty(property)!, false, out var found);
+
+		return found ? (off, on) : throw new InvalidOperationException($"{type.Name}.{property} is held nowhere in {on}");
 	}
 
 	/// <summary>What the writer makes of a node, or null where it does not take the node at all.</summary>

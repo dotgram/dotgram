@@ -16,6 +16,12 @@ namespace DotGram.Sql.Ast;
 /// all equal, and every list is a <see cref="SqlList{T}"/>, which compares element by element. So a
 /// tree equals its own reparse, located or not.
 /// </para>
+/// <para>
+/// Nor does it compare how a construct was spelled where the reference gives two spellings one meaning:
+/// <c>a != b</c> equals <c>a &lt;&gt; b</c> and <c>DROP PROC p</c> equals <c>DROP PROCEDURE p</c>, and both hash
+/// alike, while each node still holds its spelling and the writer prints it. Whoever needs the written
+/// form compares those properties as well.
+/// </para>
 /// </remarks>
 public interface ISqlNode : ISqlSpan;
 
@@ -29,6 +35,13 @@ public interface ISqlNode : ISqlSpan;
 /// text back as written: <c>!=</c> against <c>&lt;&gt;</c>, <c>MAX</c> against a number,
 /// <c>READ_ONLY</c> against <c>READONLY</c>, <c>PROC</c> against <c>PROCEDURE</c>. Without the flag the
 /// two spellings are one tree and the writer has to pick one, which loses the other.
+/// </para>
+/// <para>
+/// Equality and the hash leave such a property out, as they leave out the span: it is held in a
+/// <see cref="SqlSpelling{T}"/>, whose values are all equal, so two trees that differ only in how
+/// something was spelled are equal and hash alike. A flag that says what a construct is rather than how it
+/// was written — <c>MAX</c> on a character type with no length, hexits against bits — is not marked, and
+/// stays in equality.
 /// </para>
 /// <para>
 /// It is here so that the check can find them. <c>SqlWriterCoverageTests</c> asks of every property
@@ -275,7 +288,8 @@ public abstract partial record Statement : ISqlNode
 	{
 		public QualifiedName? Name { get; init; }
 		// BNF: <schema character set or path>, written either way round.
-		public bool PathFirst { get; init; }
+		[Spelling] public bool PathFirst { get => _pathFirst.Value; init => _pathFirst = new(value); }
+		SqlSpelling<bool> _pathFirst;
 		public AuthorizationIdentifier? Authorization { get; init; }
 		public CharacterSetName? DefaultCharacterSet { get; init; }
 		public PathSpecification? Path { get; init; }
@@ -343,14 +357,14 @@ public abstract partial record Statement : ISqlNode
 	public sealed partial record DropView : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: <domain definition>, <alter domain statement>, <drop domain statement>
-	public sealed record CreateDomain : Statement { public required QualifiedName Name { get; init; } public bool AsKeyword { get; init; } public required DataType Type { get; init; } public Expression? Default { get; init; } public SqlList<Constraint> Constraints { get; init; } = []; public CollationName? Collation { get; init; } }
+	public sealed record CreateDomain : Statement { public required QualifiedName Name { get; init; } [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword; public required DataType Type { get; init; } public Expression? Default { get; init; } public SqlList<Constraint> Constraints { get; init; } = []; public CollationName? Collation { get; init; } }
 	public sealed record AlterDomain : Statement { public required QualifiedName Name { get; init; } public required AlterDomainAction Action { get; init; } }
 	// PostgreSQL: DROP DOMAIN. Several names, IF EXISTS, and the behavior left out, as DropType reads them; the standard's
 	// is one name with its behavior.
 	public sealed record DropDomain : Statement { public SqlList<QualifiedName> Names { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 
 	// BNF: character set/collation/translation/assertion statements
-	public sealed record CreateCharacterSet : Statement { public required CharacterSetName Name { get; init; } public bool AsKeyword { get; init; } public required CharacterSetName Source { get; init; } public CollationName? Collation { get; init; } }
+	public sealed record CreateCharacterSet : Statement { public required CharacterSetName Name { get; init; } [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword; public required CharacterSetName Source { get; init; } public CollationName? Collation { get; init; } }
 	public sealed record DropCharacterSet : Statement { public required CharacterSetName Name { get; init; } }
 	public sealed record CreateCollation : Statement { public required CollationName Name { get; init; } public required CharacterSetName CharacterSet { get; init; } public required CollationName Source { get; init; } public PadCharacteristic? Padding { get; init; } }
 	// PostgreSQL: DROP COLLATION. Several names, IF EXISTS, and the behavior left out, as DropDomain reads them; the standard's
@@ -384,9 +398,9 @@ public abstract partial record Statement : ISqlNode
 	public sealed record DropCast : Statement { public required DataType SourceType { get; init; } public required DataType TargetType { get; init; } public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } }
 	public sealed record CreateOrdering : Statement { public required QualifiedName TypeName { get; init; } public required OrderingDefinition Ordering { get; init; } }
 	public sealed record DropOrdering : Statement { public required QualifiedName TypeName { get; init; } public required DropBehavior Behavior { get; init; } }
-	public sealed record CreateTransform : Statement { public bool PluralKeyword { get; init; } public required QualifiedName TypeName { get; init; } public SqlList<TransformGroup> Groups { get; init; } = []; }
-	public sealed record AlterTransform : Statement { public bool PluralKeyword { get; init; } public required QualifiedName TypeName { get; init; } public SqlList<TransformAlterGroup> Groups { get; init; } = []; }
-	public sealed record DropTransform : Statement { public bool PluralKeyword { get; init; } public required TransformDropTarget Target { get; init; } public required QualifiedName TypeName { get; init; } public required DropBehavior Behavior { get; init; } }
+	public sealed record CreateTransform : Statement { [Spelling] public bool PluralKeyword { get => _pluralKeyword.Value; init => _pluralKeyword = new(value); } SqlSpelling<bool> _pluralKeyword; public required QualifiedName TypeName { get; init; } public SqlList<TransformGroup> Groups { get; init; } = []; }
+	public sealed record AlterTransform : Statement { [Spelling] public bool PluralKeyword { get => _pluralKeyword.Value; init => _pluralKeyword = new(value); } SqlSpelling<bool> _pluralKeyword; public required QualifiedName TypeName { get; init; } public SqlList<TransformAlterGroup> Groups { get; init; } = []; }
+	public sealed record DropTransform : Statement { [Spelling] public bool PluralKeyword { get => _pluralKeyword.Value; init => _pluralKeyword = new(value); } SqlSpelling<bool> _pluralKeyword; public required TransformDropTarget Target { get; init; } public required QualifiedName TypeName { get; init; } public required DropBehavior Behavior { get; init; } }
 
 	// BNF: schema routine, alter/drop routine
 	public sealed partial record CreateRoutine : Statement { public required RoutineDefinition Definition { get; init; } }
@@ -394,7 +408,7 @@ public abstract partial record Statement : ISqlNode
 	// T-SQL: DROP PROCEDURE (Transact-SQL). The page publishes `DROP { PROC | PROCEDURE }`, two words for
 	// one statement, so which was written is kept beside it or `DROP PROC p` writes back as
 	// `DROP PROCEDURE p`.
-	public sealed record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get; init; } }
+	public sealed record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get => _proc.Value; init => _proc = new(value); } SqlSpelling<bool> _proc; }
 
 	// BNF: sequence generator definition/alter/drop
 	public sealed record CreateSequence : Statement { public required QualifiedName Name { get; init; } public SqlList<SequenceOption> Options { get; init; } = []; }
@@ -412,12 +426,12 @@ public abstract partial record Statement : ISqlNode
 	// properties before the word CURSOR, the extended one after it, and `Extended` says which was
 	// written. With no property written at all the two forms print the same, so the flag only decides
 	// anything once one was.
-	public sealed record DeclareCursor : Statement { public required CursorReference Cursor { get; init; } public required CursorProperties Properties { get; init; } public required CursorSource SourceValue { get; init; } [Spelling] public bool Extended { get; init; } }
+	public sealed record DeclareCursor : Statement { public required CursorReference Cursor { get; init; } public required CursorProperties Properties { get; init; } public required CursorSource SourceValue { get; init; } [Spelling] public bool Extended { get => _extended.Value; init => _extended = new(value); } SqlSpelling<bool> _extended; }
 	public sealed record OpenCursor : Statement { public required CursorReference Cursor { get; init; } public DynamicArguments? Using { get; init; } }
 	// BNF: <fetch statement>, <dynamic fetch statement>: targets, or `INTO [SQL] DESCRIPTOR d`, and whether FROM was written.
-	public sealed partial record FetchCursor : Statement { public FetchOrientation? Orientation { get; init; } public bool FromKeyword { get; init; } public required CursorReference Cursor { get; init; } public DynamicArguments? Into { get; init; } }
+	public sealed partial record FetchCursor : Statement { public FetchOrientation? Orientation { get; init; } [Spelling] public bool FromKeyword { get => _fromKeyword.Value; init => _fromKeyword = new(value); } SqlSpelling<bool> _fromKeyword; public required CursorReference Cursor { get; init; } public DynamicArguments? Into { get; init; } }
 	public sealed record CloseCursor : Statement { public required CursorReference Cursor { get; init; } }
-	public sealed record AllocateCursor : Statement { public required CursorReference Cursor { get; init; } public bool CursorKeyword { get; init; } public CursorProperties? Properties { get; init; } public required CursorAllocationSource SourceValue { get; init; } }
+	public sealed record AllocateCursor : Statement { public required CursorReference Cursor { get; init; } [Spelling] public bool CursorKeyword { get => _cursorKeyword.Value; init => _cursorKeyword = new(value); } SqlSpelling<bool> _cursorKeyword; public CursorProperties? Properties { get; init; } public required CursorAllocationSource SourceValue { get; init; } }
 
 	// BNF: <temporary table declaration>.
 	public sealed record DeclareLocalTemporaryTable : Statement { public required QualifiedName Name { get; init; } public SqlList<TableElement> Elements { get; init; } = []; public TableCommitAction? OnCommit { get; init; } }
@@ -434,7 +448,7 @@ public abstract partial record Statement : ISqlNode
 	public sealed partial record StartTransaction : Statement { public SqlList<TransactionMode> Modes { get; init; } = []; }
 	// T-SQL: SET TRANSACTION ISOLATION LEVEL (Transact-SQL). `Tran` is the word written where the page
 	// publishes `TRAN` for `TRANSACTION`.
-	public sealed partial record SetTransaction : Statement { public bool Local { get; init; } public SqlList<TransactionMode> Modes { get; init; } = []; [Spelling] public bool Tran { get; init; } }
+	public sealed partial record SetTransaction : Statement { public bool Local { get; init; } public SqlList<TransactionMode> Modes { get; init; } = []; [Spelling] public bool Tran { get => _tran.Value; init => _tran = new(value); } SqlSpelling<bool> _tran; }
 	public sealed record SetConstraints : Statement { public ConstraintTarget Target { get; init; } = new ConstraintTarget.All(); public required ConstraintTiming Timing { get; init; } }
 	public sealed record Savepoint : Statement { public required Identifier Name { get; init; } }
 	public sealed partial record ReleaseSavepoint : Statement { public required Identifier Name { get; init; } }
@@ -444,13 +458,13 @@ public abstract partial record Statement : ISqlNode
 	// had a state no text says: TRAN written and no keyword. `Name` is the transaction a commit may name,
 	// and
 	// `DelayedDurability` its `WITH (DELAYED_DURABILITY = { OFF | ON })`; null is no WITH at all.
-	public sealed partial record Commit : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } [Spelling] public TransactionKeyword? Keyword { get; init; } public TransactionName? Name { get; init; } public bool? DelayedDurability { get; init; } }
+	public sealed partial record Commit : Statement { [Spelling] public bool Work { get => _work.Value; init => _work = new(value); } SqlSpelling<bool> _work; public ChainMode? Chain { get; init; } [Spelling] public TransactionKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); } SqlSpelling<TransactionKeyword?> _keyword; public TransactionName? Name { get; init; } public bool? DelayedDurability { get; init; } }
 	// T-SQL: ROLLBACK TRANSACTION, ROLLBACK WORK (Transact-SQL). `Keyword` is as Commit's. `Name` is what
 	// T-SQL writes after `ROLLBACK TRAN`, which its page says may be a transaction or a savepoint and
 	// which the syntax cannot tell apart; `ToSavepoint` is the standard's `TO SAVEPOINT s`, a different
 	// construct that knows what it names. At most one of the two is set — the writer refuses a node with
 	// both, and `SqlWriterCoverageTests` holds each grammar to the one it may use.
-	public sealed partial record Rollback : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } public Identifier? ToSavepoint { get; init; } [Spelling] public TransactionKeyword? Keyword { get; init; } public TransactionName? Name { get; init; } }
+	public sealed partial record Rollback : Statement { [Spelling] public bool Work { get => _work.Value; init => _work = new(value); } SqlSpelling<bool> _work; public ChainMode? Chain { get; init; } public Identifier? ToSavepoint { get; init; } [Spelling] public TransactionKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); } SqlSpelling<TransactionKeyword?> _keyword; public TransactionName? Name { get; init; } }
 
 	// BNF: connection/session statements
 	public sealed record Connect : Statement { public required ConnectionTarget Target { get; init; } }
@@ -470,10 +484,10 @@ public abstract partial record Statement : ISqlNode
 	public sealed partial record SetSessionCharacteristics : Statement { public SqlList<SqlList<TransactionMode>> Characteristics { get; init; } = []; }
 
 	// BNF: diagnostics/descriptor/dynamic SQL
-	public sealed record AllocateDescriptor : Statement { public bool SqlKeyword { get; init; } public required DescriptorReference Descriptor { get; init; } public Expression? Max { get; init; } }
-	public sealed record DeallocateDescriptor : Statement { public bool SqlKeyword { get; init; } public required DescriptorReference Descriptor { get; init; } }
-	public sealed record GetDescriptor : Statement { public bool SqlKeyword { get; init; } public required DescriptorReference Descriptor { get; init; } public required DescriptorGet Body { get; init; } }
-	public sealed record SetDescriptor : Statement { public bool SqlKeyword { get; init; } public required DescriptorReference Descriptor { get; init; } public required DescriptorSet Body { get; init; } }
+	public sealed record AllocateDescriptor : Statement { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword; public required DescriptorReference Descriptor { get; init; } public Expression? Max { get; init; } }
+	public sealed record DeallocateDescriptor : Statement { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword; public required DescriptorReference Descriptor { get; init; } }
+	public sealed record GetDescriptor : Statement { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword; public required DescriptorReference Descriptor { get; init; } public required DescriptorGet Body { get; init; } }
+	public sealed record SetDescriptor : Statement { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword; public required DescriptorReference Descriptor { get; init; } public required DescriptorSet Body { get; init; } }
 	public sealed record CopyDescriptor : Statement { public required DescriptorCopy Body { get; init; } }
 	public sealed record Prepare : Statement { public required StatementReference Statement { get; init; } public Expression? Attributes { get; init; } public required Expression Sql { get; init; } }
 	public sealed partial record DeallocatePrepare : Statement { public required StatementReference Statement { get; init; } }
@@ -610,7 +624,8 @@ public abstract partial record Query : ISqlNode
 		/// <c>TABLE t</c> was written for <c>SELECT * FROM t</c>. Written so while the query is exactly
 		/// that; a query changed into anything else is written in full.
 		/// </summary>
-		[Spelling] public bool Table { get; init; }
+		[Spelling] public bool Table { get => _table.Value; init => _table = new(value); }
+		SqlSpelling<bool> _table;
 
 		/// <summary>
 		/// <c>INTO …</c>. In T-SQL it is written in the first operand and receives the whole result's
@@ -729,7 +744,11 @@ public abstract partial record SelectColumn : ISqlNode, ISqlLocatable
 	}
 
 	public sealed record All : SelectColumn;
-	public sealed partial record ExpressionItem(Expression Expression, Identifier? Alias = null, bool AsKeyword = false) : SelectColumn;
+	public sealed partial record ExpressionItem(Expression Expression, Identifier? Alias = null, bool AsKeyword = false) : SelectColumn
+	{
+		[Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); }
+		SqlSpelling<bool> _asKeyword = new(AsKeyword);
+	}
 	public sealed record QualifiedAll(Expression Qualifier, SqlList<Identifier>? RenamedFields = null) : SelectColumn;
 }
 
@@ -758,7 +777,8 @@ public sealed record SetOperation(SetOperator Operator, Query Query) : ISqlNode
 	}
 
 	/// <summary><c>UNION DISTINCT</c> was written for <c>UNION</c>. Only with a kind without <c>ALL</c>.</summary>
-	[Spelling] public bool Distinct { get; init; }
+	[Spelling] public bool Distinct { get => _distinct.Value; init => _distinct = new(value); }
+	SqlSpelling<bool> _distinct;
 	public CorrespondingClause? Corresponding { get; init; }
 }
 
@@ -847,7 +867,21 @@ public sealed record Limit : ISqlNode
 	public Expression? Offset { get; init; }
 
 	/// <summary>The rows returned, <c>FETCH FIRST n ROWS ONLY</c>; null where none was written, as in <c>FETCH FIRST ROW ONLY</c>.</summary>
-	public Expression? Count { get; init; }
+	public Expression? Count
+	{
+		get => _count;
+		init
+		{
+			_count = value;
+			_oneImplied = value is null && _fetchRowWord.Value is not null;
+		}
+	}
+
+	Expression? _count;
+
+	// A FETCH written with no count, `FETCH FIRST ROW ONLY`, which returns one row where a limit with neither a count
+	// nor a FETCH returns them all. The record compares it, though which word FETCH was written with it does not.
+	bool _oneImplied;
 
 	/// <summary><c>FETCH FIRST n PERCENT ROWS ONLY</c>.</summary>
 	public bool Percent { get; init; }
@@ -856,22 +890,42 @@ public sealed record Limit : ISqlNode
 	public bool WithTies { get; init; }
 
 	/// <summary><c>OFFSET m ROW</c> or <c>ROWS</c>; null where no OFFSET was written.</summary>
-	[Spelling] public RowWord? OffsetRowWord { get; init; }
+	[Spelling] public RowWord? OffsetRowWord { get => _offsetRowWord.Value; init => _offsetRowWord = new(value); }
+	SqlSpelling<RowWord?> _offsetRowWord;
 
 	/// <summary><c>FETCH … ROW</c> or <c>ROWS</c>; null where no FETCH was written.</summary>
-	[Spelling] public RowWord? FetchRowWord { get; init; }
+	/// <remarks>
+	/// Which word was written is a spelling; whether one was, where no <see cref="Count"/> was, is not: <c>FETCH FIRST
+	/// ROW ONLY</c> returns one row, and a limit with neither returns them all, so the record compares that apart from
+	/// the word.
+	/// </remarks>
+	[Spelling] public RowWord? FetchRowWord
+	{
+		get => _fetchRowWord.Value;
+		init
+		{
+			_fetchRowWord = new(value);
+			_oneImplied = value is not null && _count is null;
+		}
+	}
+
+	SqlSpelling<RowWord?> _fetchRowWord;
 
 	/// <summary><c>FETCH FIRST</c> or <c>FETCH NEXT</c>.</summary>
-	[Spelling] public FetchPosition Position { get; init; }
+	[Spelling] public FetchPosition Position { get => _position.Value; init => _position = new(value); }
+	SqlSpelling<FetchPosition> _position;
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. <c>LIMIT n</c> rather than <c>FETCH FIRST n ROWS ONLY</c>; the count is <see cref="Count"/>, or <see cref="LimitAll"/>.</summary>
-	[Spelling] public bool LimitKeyword { get; init; }
+	[Spelling] public bool LimitKeyword { get => _limitKeyword.Value; init => _limitKeyword = new(value); }
+	SqlSpelling<bool> _limitKeyword;
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. <c>LIMIT ALL</c>, which limits nothing and says so; <see cref="Count"/> is null.</summary>
-	public bool LimitAll { get; init; }
+	[Spelling] public bool LimitAll { get => _limitAll.Value; init => _limitAll = new(value); }
+	SqlSpelling<bool> _limitAll;
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. The OFFSET written after the LIMIT or FETCH, <c>LIMIT 10 OFFSET 5</c>; the standard writes OFFSET first.</summary>
-	[Spelling] public bool OffsetAfter { get; init; }
+	[Spelling] public bool OffsetAfter { get => _offsetAfter.Value; init => _offsetAfter = new(value); }
+	SqlSpelling<bool> _offsetAfter;
 }
 public enum RowWord { Row, Rows }
 public enum FetchPosition { First, Next }
@@ -1004,7 +1058,8 @@ public abstract partial record TableSource : ISqlNode
 		/// <summary>
 		/// <c>OUTER</c> was written after <c>LEFT</c>, <c>RIGHT</c> or <c>FULL</c>.
 		/// </summary>
-		public bool OuterKeyword { get; init; }
+		[Spelling] public bool OuterKeyword { get => _outerKeyword.Value; init => _outerKeyword = new(value); }
+		SqlSpelling<bool> _outerKeyword;
 
 		// BNF: <partitioned join table>'s <join column list> on either side, `t PARTITION BY (a) LEFT JOIN u`.
 		public SqlList<Expression>? LeftPartition { get; init; }
@@ -1054,7 +1109,7 @@ public abstract record JoinSpecification : ISqlNode
 	public sealed record On(Expression Condition) : JoinSpecification;
 	public sealed record Using(SqlList<Identifier> Columns, Identifier? Correlation = null) : JoinSpecification;
 }
-public sealed record Alias(Identifier Name, SqlList<Identifier>? Columns = null, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record Alias(Identifier Name, SqlList<Identifier>? Columns = null, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword = new(AsKeyword);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -1113,7 +1168,8 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	{
 		// BNF: <indicator parameter>, <indicator variable> — `:a INDICATOR :i` or `:a :i`.
 		public Identifier? Indicator { get; init; }
-		public bool IndicatorKeyword { get; init; }
+		[Spelling] public bool IndicatorKeyword { get => _indicatorKeyword.Value; init => _indicatorKeyword = new(value); }
+		SqlSpelling<bool> _indicatorKeyword;
 
 		/// <summary>PostgreSQL: Positional Parameters. The number of <c>$1</c>, where the parameter is <see cref="ParameterKind.Positional"/>.</summary>
 		public int? Ordinal { get; init; }
@@ -1141,7 +1197,11 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	// BNF: <multiset value expression>, <multiset term> — `MULTISET UNION ALL`, which carries a quantifier.
 	public sealed record MultisetOperation(Expression Left, MultisetOperator Operator, SetQuantifier? Quantifier, Expression Right) : Expression;
 
-	public sealed record Row(SqlList<Expression> Items, bool RowKeyword = false) : Expression;
+	public sealed record Row(SqlList<Expression> Items, bool RowKeyword = false) : Expression
+	{
+		[Spelling] public bool RowKeyword { get => _rowKeyword.Value; init => _rowKeyword = new(value); }
+		SqlSpelling<bool> _rowKeyword = new(RowKeyword);
+	}
 	public sealed record Parenthesized(Expression Value) : Expression;
 	public sealed record Subquery(Query Query) : Expression;
 
@@ -1199,13 +1259,25 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	public sealed record New(QualifiedName TypeName, SqlList<Argument> Arguments) : Expression;
 	public sealed record Dereference(Expression Value) : Expression;
 
-	public sealed record Array(SqlList<Expression> Items, bool Trigraphs = false) : Expression;
-	public sealed record Multiset(SqlList<Expression> Items, bool Trigraphs = false) : Expression;
+	public sealed record Array(SqlList<Expression> Items, bool Trigraphs = false) : Expression
+	{
+		[Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); }
+		SqlSpelling<bool> _trigraphs = new(Trigraphs);
+	}
+	public sealed record Multiset(SqlList<Expression> Items, bool Trigraphs = false) : Expression
+	{
+		[Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); }
+		SqlSpelling<bool> _trigraphs = new(Trigraphs);
+	}
 	public sealed record CollectionQuery(CollectionKind Kind, Query Query) : Expression;
 
 	// BNF: <array element reference>, and a JSON simplified accessor's `[1 TO 3]`. Trigraphs are `??(` and `??)`.
 	// PostgreSQL: Subscripts. `Index` is null where a slice's lower bound is left out, `a[:3]`.
-	public sealed partial record Element(Expression Collection, Expression? Index, Expression? To = null, bool Trigraphs = false) : Expression;
+	public sealed partial record Element(Expression Collection, Expression? Index, Expression? To = null, bool Trigraphs = false) : Expression
+	{
+		[Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); }
+		SqlSpelling<bool> _trigraphs = new(Trigraphs);
+	}
 
 	// BNF: a JSON simplified accessor's `.*` and `[*]`.
 	// T-SQL: `t.*` as an argument (CHECKSUM, BINARY_CHECKSUM, CONTAINS, FREETEXT): all columns of `t`; the target is the table's reference, as in `SelectColumn.QualifiedAll`.
@@ -1229,7 +1301,11 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	// PostgreSQL: substring. `From` is null where only `FOR` was written.
 	public sealed partial record Substring(Expression Value, Expression? From, Expression? For, CharacterLengthUnits? Using) : Expression;
 	public sealed record SubstringSimilar(Expression Value, Expression Pattern, Expression Escape) : Expression;
-	public sealed record Trim(TrimSpecification? Specification, Expression? Character, bool FromKeyword, Expression Source) : Expression;
+	public sealed record Trim(TrimSpecification? Specification, Expression? Character, bool FromKeyword, Expression Source) : Expression
+	{
+		[Spelling] public bool FromKeyword { get => _fromKeyword.Value; init => _fromKeyword = new(value); }
+		SqlSpelling<bool> _fromKeyword = new(FromKeyword);
+	}
 	public sealed record Overlay(Expression Value, Expression Placing, Expression From, Expression? For, CharacterLengthUnits? Using) : Expression;
 	public sealed record Position(Expression Value, Expression Within, CharacterLengthUnits? Using) : Expression;
 	public sealed record Length(LengthFunction Function, Expression Value, CharacterLengthUnits? Using) : Expression;
@@ -1261,7 +1337,11 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	// `NotEqual` written with `!`; `!<` and `!>` are operators of their own, `NotLess` and
 	// `NotGreater`. A spelling is kept as a flag beside the value here as `Trigraphs` is on
 	// `AssignmentTarget`, so one meaning stays one operator and the text still writes back.
-	public sealed record Comparison(Expression Left, ComparisonOperator Operator, Expression Right, [property: Spelling] bool Exclamation = false) : Expression;
+	public sealed record Comparison(Expression Left, ComparisonOperator Operator, Expression Right, bool Exclamation = false) : Expression
+	{
+		[Spelling] public bool Exclamation { get => _exclamation.Value; init => _exclamation = new(value); }
+		SqlSpelling<bool> _exclamation = new(Exclamation);
+	}
 	public sealed record Between(Expression Value, bool Not, BetweenSymmetry? Symmetry, Expression Lower, Expression Upper) : Expression;
 	public sealed record In(Expression Value, bool Not, InSource SourceValue) : Expression;
 
@@ -1285,8 +1365,16 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 
 	public sealed partial record IsDistinct(Expression Left, bool Not, Expression Right) : Expression;
 	public sealed record IsNormalized(Expression Value, bool Not, NormalForm? Form) : Expression;
-	public sealed record MemberOf(Expression Value, bool Not, bool OfKeyword, Expression Collection) : Expression;
-	public sealed record SubmultisetOf(Expression Value, bool Not, bool OfKeyword, Expression Collection) : Expression;
+	public sealed record MemberOf(Expression Value, bool Not, bool OfKeyword, Expression Collection) : Expression
+	{
+		[Spelling] public bool OfKeyword { get => _ofKeyword.Value; init => _ofKeyword = new(value); }
+		SqlSpelling<bool> _ofKeyword = new(OfKeyword);
+	}
+	public sealed record SubmultisetOf(Expression Value, bool Not, bool OfKeyword, Expression Collection) : Expression
+	{
+		[Spelling] public bool OfKeyword { get => _ofKeyword.Value; init => _ofKeyword = new(value); }
+		SqlSpelling<bool> _ofKeyword = new(OfKeyword);
+	}
 	public sealed record IsSet(Expression Value, bool Not) : Expression;
 	public sealed record IsOf(Expression Value, bool Not, SqlList<TypeTest> Types) : Expression;
 	public sealed record PeriodPredicate(PeriodValue Left, PeriodOperator Operator, PeriodRight Right) : Expression;
@@ -1322,10 +1410,12 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	{
 		public Alias? Alias { get; init; }
 		public SqlList<Expression>? PartitionBy { get; init; }
-		public bool PartitionParenthesized { get; init; }
+		[Spelling] public bool PartitionParenthesized { get => _partitionParenthesized.Value; init => _partitionParenthesized = new(value); }
+		SqlSpelling<bool> _partitionParenthesized;
 		public TablePruning? Pruning { get; init; }
 		public SqlList<SortItem>? OrderBy { get; init; }
-		public bool OrderByParenthesized { get; init; }
+		[Spelling] public bool OrderByParenthesized { get => _orderByParenthesized.Value; init => _orderByParenthesized = new(value); }
+		SqlSpelling<bool> _orderByParenthesized;
 	}
 
 	// BNF: <descriptor value constructor>, `DESCRIPTOR (a INT, b)`.
@@ -1510,11 +1600,12 @@ public abstract partial record DataType : ISqlNode
 	}
 
 	// T-SQL: char and varchar, nchar and nvarchar (Transact-SQL). `Max` is the length written as
-	// `MAX`, and `Length` is null where it is set.
-	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, [property: Spelling] bool Max = false) : DataType;
+	// `MAX`, and `Length` is null where it is set. It is no spelling: with no length, it is what tells a large
+	// object from a type of one character, so it takes part in equality.
+	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
 	// T-SQL: binary and varbinary (Transact-SQL). `Max` is the length written as `MAX`, and
-	// `Length` is null where it is set.
-	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, [property: Spelling] bool Max = false) : DataType;
+	// `Length` is null where it is set; as on Character, it takes part in equality.
+	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
 	public sealed record Numeric(NumericTypeKind Kind, int? Precision = null, int? Scale = null) : DataType;
 	public sealed partial record Boolean : DataType;
 	public sealed partial record DateTime(DateTimeTypeKind Kind, int? Precision = null, TimeZoneMode? TimeZone = null) : DataType;
@@ -1526,7 +1617,11 @@ public abstract partial record DataType : ISqlNode
 	}
 	public sealed record Row(SqlList<FieldDefinition> Fields) : DataType;
 	public sealed record Reference(QualifiedName ReferencedType, QualifiedName? Scope = null) : DataType;
-	public sealed partial record Array(DataType ElementType, int? MaximumCardinality = null, bool Trigraphs = false) : DataType;
+	public sealed partial record Array(DataType ElementType, int? MaximumCardinality = null, bool Trigraphs = false) : DataType
+	{
+		[Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); }
+		SqlSpelling<bool> _trigraphs = new(Trigraphs);
+	}
 	public sealed record Multiset(DataType ElementType) : DataType;
 	public sealed partial record UserDefined(QualifiedName Name) : DataType;
 	public sealed record Json : DataType;
@@ -1667,7 +1762,7 @@ public abstract partial record Constraint : ISqlNode
 }
 public enum UniqueKind { Unique, PrimaryKey, UniqueValue }
 public enum NullDistinctness { Distinct, NotDistinct }
-public sealed partial record ReferencesSpecification(QualifiedName Table, SqlList<Identifier> Columns, Identifier? Period, MatchType? Match, ReferentialAction? OnUpdate, ReferentialAction? OnDelete, bool DeleteRuleFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed partial record ReferencesSpecification(QualifiedName Table, SqlList<Identifier> Columns, Identifier? Period, MatchType? Match, ReferentialAction? OnUpdate, ReferentialAction? OnDelete, bool DeleteRuleFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool DeleteRuleFirst { get => _deleteRuleFirst.Value; init => _deleteRuleFirst = new(value); } SqlSpelling<bool> _deleteRuleFirst = new(DeleteRuleFirst);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -1676,7 +1771,7 @@ public sealed partial record ReferencesSpecification(QualifiedName Table, SqlLis
 public enum MatchType { Full, Partial, Simple }
 public enum ReferentialAction { Cascade, SetNull, SetDefault, Restrict, NoAction }
 // DeferrableFirst: `DEFERRABLE INITIALLY DEFERRED` rather than `INITIALLY DEFERRED DEFERRABLE`.
-public sealed record ConstraintCharacteristics(ConstraintTiming? Timing, bool? Deferrable, bool? Enforced, bool DeferrableFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record ConstraintCharacteristics(ConstraintTiming? Timing, bool? Deferrable, bool? Enforced, bool DeferrableFirst = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool DeferrableFirst { get => _deferrableFirst.Value; init => _deferrableFirst = new(value); } SqlSpelling<bool> _deferrableFirst = new(DeferrableFirst);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -1697,10 +1792,22 @@ public abstract partial record AlterTableAction : ISqlNode
 	{
 	}
 
-	public sealed record AddColumn(ColumnDefinition Column, bool ColumnKeyword = false) : AlterTableAction;
-	public sealed record AlterColumn(Identifier Column, AlterColumnAction Action, bool ColumnKeyword = false) : AlterTableAction;
+	public sealed record AddColumn(ColumnDefinition Column, bool ColumnKeyword = false) : AlterTableAction
+	{
+		[Spelling] public bool ColumnKeyword { get => _columnKeyword.Value; init => _columnKeyword = new(value); }
+		SqlSpelling<bool> _columnKeyword = new(ColumnKeyword);
+	}
+	public sealed record AlterColumn(Identifier Column, AlterColumnAction Action, bool ColumnKeyword = false) : AlterTableAction
+	{
+		[Spelling] public bool ColumnKeyword { get => _columnKeyword.Value; init => _columnKeyword = new(value); }
+		SqlSpelling<bool> _columnKeyword = new(ColumnKeyword);
+	}
 	// T-SQL: ALTER TABLE (Transact-SQL) writes no behavior, so it is null there; the standard's parser always sets it.
-	public sealed partial record DropColumn(Identifier Column, DropBehavior? Behavior, bool ColumnKeyword = false) : AlterTableAction;
+	public sealed partial record DropColumn(Identifier Column, DropBehavior? Behavior, bool ColumnKeyword = false) : AlterTableAction
+	{
+		[Spelling] public bool ColumnKeyword { get => _columnKeyword.Value; init => _columnKeyword = new(value); }
+		SqlSpelling<bool> _columnKeyword = new(ColumnKeyword);
+	}
 	public sealed record AddConstraint(Constraint Constraint) : AlterTableAction;
 	public sealed record AlterConstraint(QualifiedName Name, bool Enforced) : AlterTableAction;
 	// T-SQL: ALTER TABLE (Transact-SQL) writes no behavior, so it is null there; the standard's parser always sets it.
@@ -1876,7 +1983,11 @@ public abstract record JsonPathAccessor : ISqlNode
 	{
 	}
 
-	public sealed record Member(string Name, bool Quoted) : JsonPathAccessor;
+	public sealed record Member(string Name, bool Quoted) : JsonPathAccessor
+	{
+		[Spelling] public bool Quoted { get => _quoted.Value; init => _quoted = new(value); }
+		SqlSpelling<bool> _quoted = new(Quoted);
+	}
 	public sealed record WildcardMember : JsonPathAccessor;
 	public sealed record Array(SqlList<JsonSubscript> Subscripts) : JsonPathAccessor;
 	public sealed record WildcardArray : JsonPathAccessor;
@@ -1982,7 +2093,11 @@ public abstract record JsonTableColumn : ISqlNode
 	public sealed record Ordinality(Identifier Name) : JsonTableColumn;
 	public sealed record Regular(Identifier Name, DataType Type, string? Path, JsonValueBehavior? OnEmpty, JsonValueBehavior? OnError) : JsonTableColumn;
 	public sealed record Formatted(Identifier Name, DataType Type, JsonRepresentation? Format, string? Path, JsonWrapperBehavior? Wrapper, JsonQuotes? Quotes, JsonQueryBehavior? OnEmpty, JsonQueryBehavior? OnError) : JsonTableColumn;
-	public sealed record Nested(string Path, Identifier? Name, SqlList<JsonTableColumn> Columns, bool PathKeyword = false) : JsonTableColumn;
+	public sealed record Nested(string Path, Identifier? Name, SqlList<JsonTableColumn> Columns, bool PathKeyword = false) : JsonTableColumn
+	{
+		[Spelling] public bool PathKeyword { get => _pathKeyword.Value; init => _pathKeyword = new(value); }
+		SqlSpelling<bool> _pathKeyword = new(PathKeyword);
+	}
 	public sealed record Chaining(Identifier Name) : JsonTableColumn;
 }
 public abstract record JsonTablePlan : ISqlNode
@@ -2003,7 +2118,11 @@ public abstract record JsonTablePlan : ISqlNode
 	public sealed record Inner(Identifier Parent, JsonTablePlan Child) : JsonTablePlan;
 	public sealed record Union(SqlList<JsonTablePlan> Items) : JsonTablePlan;
 	public sealed record Cross(SqlList<JsonTablePlan> Items) : JsonTablePlan;
-	public sealed record Default(JsonTableDefaultInnerOuter? InnerOuter, JsonTableDefaultUnionCross? UnionCross, bool UnionCrossFirst = false) : JsonTablePlan;
+	public sealed record Default(JsonTableDefaultInnerOuter? InnerOuter, JsonTableDefaultUnionCross? UnionCross, bool UnionCrossFirst = false) : JsonTablePlan
+	{
+		[Spelling] public bool UnionCrossFirst { get => _unionCrossFirst.Value; init => _unionCrossFirst = new(value); }
+		SqlSpelling<bool> _unionCrossFirst = new(UnionCrossFirst);
+	}
 	public sealed record Parenthesized(JsonTablePlan Value) : JsonTablePlan;
 }
 public enum JsonTableDefaultInnerOuter { Inner, Outer }
@@ -2023,7 +2142,7 @@ public sealed record JsonOutput(DataType Type, JsonRepresentation? Format = null
 }
 
 // BNF: <JSON query quotes behavior>: `KEEP QUOTES ON SCALAR STRING`.
-public sealed record JsonQuotes(JsonQuotesBehavior Behavior, bool OnScalarString) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record JsonQuotes(JsonQuotesBehavior Behavior, bool OnScalarString) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool OnScalarString { get => _onScalarString.Value; init => _onScalarString = new(value); } SqlSpelling<bool> _onScalarString = new(OnScalarString);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2031,7 +2150,7 @@ public sealed record JsonQuotes(JsonQuotesBehavior Behavior, bool OnScalarString
 }
 
 // BNF: <JSON name and value>: `KEY k VALUE v`, `k VALUE v` or `k : v`, with the value's format.
-public sealed record JsonMember(Expression Key, Expression Value, JsonMemberSyntax Syntax, JsonInputClause? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record JsonMember(Expression Key, Expression Value, JsonMemberSyntax Syntax, JsonInputClause? Format = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public JsonMemberSyntax Syntax { get => _syntax.Value; init => _syntax = new(value); } SqlSpelling<JsonMemberSyntax> _syntax = new(Syntax);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2068,7 +2187,7 @@ public abstract partial record InsertSource : ISqlNode
 	public sealed record Values(SqlList<RowValue> Rows) : InsertSource;
 	public sealed record DefaultValues : InsertSource;
 }
-public sealed record RowValue(SqlList<Expression> Items, bool RowKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record RowValue(SqlList<Expression> Items, bool RowKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool RowKeyword { get => _rowKeyword.Value; init => _rowKeyword = new(value); } SqlSpelling<bool> _rowKeyword = new(RowKeyword);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2132,7 +2251,7 @@ public sealed partial record Assignment(SqlList<AssignmentTarget> Targets, Expre
 }
 
 // BNF: <set target>, <update target>, <mutated set clause>. Trigraphs are `??(` and `??)` around the index.
-public sealed record AssignmentTarget(QualifiedName Name, Expression? Index = null, SqlList<Identifier>? MutationPath = null, bool Trigraphs = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record AssignmentTarget(QualifiedName Name, Expression? Index = null, SqlList<Identifier>? MutationPath = null, bool Trigraphs = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Trigraphs { get => _trigraphs.Value; init => _trigraphs = new(value); } SqlSpelling<bool> _trigraphs = new(Trigraphs);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2424,7 +2543,7 @@ public sealed record TriggerEvent(TriggerEventKind Kind, SqlList<Identifier> Col
 	}
 }
 public enum TriggerEventKind { Insert, Delete, Update }
-public sealed record TransitionReference(TransitionKind Kind, Identifier Name, bool RowKeyword = false, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record TransitionReference(TransitionKind Kind, Identifier Name, bool RowKeyword = false, bool AsKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); } SqlSpelling<bool> _asKeyword = new(AsKeyword); [Spelling] public bool RowKeyword { get => _rowKeyword.Value; init => _rowKeyword = new(value); } SqlSpelling<bool> _rowKeyword = new(RowKeyword);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2575,7 +2694,7 @@ public abstract partial record RoutineBody : ISqlNode
 public enum SqlSecurity { Invoker, Definer }
 public enum ExternalSecurity { Definer, Invoker, ImplementationDefined }
 // PrivateParameters is null where no `PRIVATE` was written; PrivateDataKeyword is `PRIVATE DATA`.
-public sealed record PolymorphicTableFunctionBody(SqlList<ParameterDefinition>? PrivateParameters, RoutineDesignator? Describe, RoutineDesignator? Start, RoutineDesignator Fulfill, RoutineDesignator? Finish, bool PrivateDataKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record PolymorphicTableFunctionBody(SqlList<ParameterDefinition>? PrivateParameters, RoutineDesignator? Describe, RoutineDesignator? Start, RoutineDesignator Fulfill, RoutineDesignator? Finish, bool PrivateDataKeyword = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool PrivateDataKeyword { get => _privateDataKeyword.Value; init => _privateDataKeyword = new(value); } SqlSpelling<bool> _privateDataKeyword = new(PrivateDataKeyword);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2706,7 +2825,11 @@ public abstract record RevokeBody : ISqlNode
 	// because T-SQL writes CASCADE or nothing where the standard always writes one of the two words, and
 	// `To` is the page's other spelling: it publishes `{ TO | FROM }` for the same clause, and FROM is
 	// the standard's, so the flag marks the deviation and not the norm.
-	public sealed record Privileges(RevokeOption? Option, SqlList<Privilege> Items, PrivilegeObject? Object, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior? Behavior, Identifier? AsPrincipal = null, [property: Spelling] bool To = false) : RevokeBody;
+	public sealed record Privileges(RevokeOption? Option, SqlList<Privilege> Items, PrivilegeObject? Object, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior? Behavior, Identifier? AsPrincipal = null, bool To = false) : RevokeBody
+	{
+		[Spelling] public bool To { get => _to.Value; init => _to = new(value); }
+		SqlSpelling<bool> _to = new(To);
+	}
 	public sealed record Roles(bool AdminOptionFor, SqlList<Identifier> Names, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior Behavior) : RevokeBody;
 }
 // BNF: <action>. PrivilegeKind is written by TransactSql/permissions.py, in SqlAst.Permissions.cs,
@@ -2714,7 +2837,7 @@ public abstract record RevokeBody : ISqlNode
 // T-SQL: GRANT (Transact-SQL). `Abbreviated` is the page's shorter word for the same permission: `ALL`
 // for ALL PRIVILEGES and `EXEC` for EXECUTE. It has no text on any other kind, and the writer refuses
 // it there.
-public sealed record Privilege(PrivilegeKind Kind, SqlList<Identifier> Columns, SqlList<RoutineDesignator> Methods, [property: Spelling] bool Abbreviated = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record Privilege(PrivilegeKind Kind, SqlList<Identifier> Columns, SqlList<RoutineDesignator> Methods, bool Abbreviated = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); } SqlSpelling<bool> _abbreviated = new(Abbreviated);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2741,7 +2864,11 @@ public abstract record PrivilegeObject : ISqlNode
 	// OBJECT. `Columns` is the column list that page lets follow the SECURABLE — `ON t (a, b)` — and not
 	// only a permission, which is `Privilege.Columns`. The engine reads both and objects afterwards where
 	// both are written (1019), so the tree holds them apart.
-	public sealed record Named(PrivilegeObjectKind Kind, QualifiedName Name, RoutineDesignator? Routine = null, bool TableKeyword = false, SqlList<Identifier>? Columns = null) : PrivilegeObject;
+	public sealed record Named(PrivilegeObjectKind Kind, QualifiedName Name, RoutineDesignator? Routine = null, bool TableKeyword = false, SqlList<Identifier>? Columns = null) : PrivilegeObject
+	{
+		[Spelling] public bool TableKeyword { get => _tableKeyword.Value; init => _tableKeyword = new(value); }
+		SqlSpelling<bool> _tableKeyword = new(TableKeyword);
+	}
 
 	// T-SQL: GRANT (Transact-SQL). `ON class::securable`, `SCHEMA::s`; `OBJECT::t` is the class written out.
 	// The grammar reads a column list after any class, `ON SCHEMA::s (c1)`, which the engine objects to
@@ -2776,7 +2903,8 @@ public sealed partial record CursorProperties(CursorSensitivity? Sensitivity, Cu
 	public CursorType? Type { get; init; }
 	public CursorConcurrency? Concurrency { get; init; }
 	public bool TypeWarning { get; init; }
-	[Spelling] public bool ForwardOnly { get; init; }
+	[Spelling] public bool ForwardOnly { get => _forwardOnly.Value; init => _forwardOnly = new(value); }
+	SqlSpelling<bool> _forwardOnly;
 
 	public void Locate(int at, int length)
 	{
@@ -2791,10 +2919,10 @@ public enum CursorReturnability { WithReturn, WithoutReturn }
 // and the cursor's `FOR UPDATE` was written first, which the engine reads either way round. It is a flag
 // about two children of this node — the Select whose OPTION it is, and the updatability beside it — and not
 // about a sibling's text, which is why it is allowed to live here.
-public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, [property: Spelling] bool UpdatabilityBeforeOptions = false) : CursorSource; public sealed record Prepared(StatementReference Statement) : CursorSource; }
+public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, bool UpdatabilityBeforeOptions = false) : CursorSource { [Spelling] public bool UpdatabilityBeforeOptions { get => _updatabilityBeforeOptions.Value; init => _updatabilityBeforeOptions = new(value); } SqlSpelling<bool> _updatabilityBeforeOptions = new(UpdatabilityBeforeOptions); } public sealed record Prepared(StatementReference Statement) : CursorSource; }
 // T-SQL: DECLARE CURSOR (Transact-SQL). `Underscored` is `READ_ONLY`, which the ISO form of that page
 // publishes where the standard and T-SQL's `SET @c = CURSOR` write `READ ONLY`.
-public sealed record UpdatabilityClause(bool ReadOnly, SqlList<Identifier> UpdateColumns, [property: Spelling] bool Underscored = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record UpdatabilityClause(bool ReadOnly, SqlList<Identifier> UpdateColumns, bool Underscored = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Underscored { get => _underscored.Value; init => _underscored = new(value); } SqlSpelling<bool> _underscored = new(Underscored);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2838,9 +2966,9 @@ public sealed record DescriptorWrite(DescriptorItem Item, Expression Value) : IS
 public enum DescriptorItem { Count, KeyType, DynamicFunction, DynamicFunctionCode, TopLevelCount, Cardinality, CharacterSetCatalog, CharacterSetName, CharacterSetSchema, CollationCatalog, CollationName, CollationSchema, Data, DatetimeIntervalCode, DatetimeIntervalPrecision, Degree, Indicator, KeyMember, Length, Level, Name, Nullable, NullOrdering, OctetLength, ParameterMode, ParameterOrdinalPosition, ParameterSpecificCatalog, ParameterSpecificName, ParameterSpecificSchema, Precision, ReturnedCardinality, ReturnedLength, ReturnedOctetLength, Scale, ScopeCatalog, ScopeName, ScopeSchema, SortDirection, Type, Unnamed, UserDefinedTypeCatalog, UserDefinedTypeName, UserDefinedTypeSchema, UserDefinedTypeCode }
 public abstract record DescriptorCopy : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescriptorCopy() { } public sealed record Whole(DescriptorReference Source, DescriptorReference Target) : DescriptorCopy; public sealed record Item(DescriptorReference Source, Expression SourceIndex, SqlList<DescriptorCopyOption> Options, DescriptorReference Target, Expression TargetIndex) : DescriptorCopy; }
 public enum DescriptorCopyOption { Name, Type, Data }
-public abstract record DescribeBody : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeBody() { } public sealed record Input(StatementReference Statement, DescriptorReference Descriptor, bool? WithNesting, bool SqlKeyword = false) : DescribeBody; public sealed record Output(DescribeObject Object, DescriptorReference Descriptor, bool? WithNesting, bool OutputKeyword, bool SqlKeyword = false) : DescribeBody; }
+public abstract record DescribeBody : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeBody() { } public sealed record Input(StatementReference Statement, DescriptorReference Descriptor, bool? WithNesting, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } public sealed record Output(DescribeObject Object, DescriptorReference Descriptor, bool? WithNesting, bool OutputKeyword, bool SqlKeyword = false) : DescribeBody { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); [Spelling] public bool OutputKeyword { get => _outputKeyword.Value; init => _outputKeyword = new(value); } SqlSpelling<bool> _outputKeyword = new(OutputKeyword); } }
 public abstract record DescribeObject : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DescribeObject() { } public sealed record Statement(StatementReference Value) : DescribeObject; public sealed record Cursor(CursorReference Value) : DescribeObject; }
-public abstract record DynamicArguments : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DynamicArguments() { } public sealed record Values(SqlList<Expression> Items) : DynamicArguments; public sealed record Descriptor(DescriptorReference Value, bool SqlKeyword) : DynamicArguments; }
+public abstract record DynamicArguments : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected DynamicArguments() { } public sealed record Values(SqlList<Expression> Items) : DynamicArguments; public sealed record Descriptor(DescriptorReference Value, bool SqlKeyword) : DynamicArguments { [Spelling] public bool SqlKeyword { get => _sqlKeyword.Value; init => _sqlKeyword = new(value); } SqlSpelling<bool> _sqlKeyword = new(SqlKeyword); } }
 
 // --- Transactions/connections ---------------------------------------------
 public abstract partial record TransactionMode : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected TransactionMode() { } public sealed record Isolation(IsolationLevel Level) : TransactionMode; public sealed record Access(TransactionAccess Mode) : TransactionMode; public sealed record DiagnosticsSize(Expression Size) : TransactionMode; }
@@ -2905,7 +3033,7 @@ public enum ConditionInformationItemName { CatalogName, ClassOrigin, ColumnName,
 // --- SQL conditions / WHENEVER ---------------------------------------------
 public abstract record SqlCondition : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected SqlCondition() { } public sealed record Major(SqlConditionMajor Value) : SqlCondition; public sealed record State(string ClassCode, string? SubclassCode) : SqlCondition; public sealed record Constraint(QualifiedName Name) : SqlCondition; }
 public enum SqlConditionMajor { Exception, Warning, NotFound }
-public abstract record ConditionAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConditionAction() { } public sealed record Continue : ConditionAction; public sealed record GoTo(string Target, bool TwoWordKeyword) : ConditionAction; }
+public abstract record ConditionAction : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected ConditionAction() { } public sealed record Continue : ConditionAction; public sealed record GoTo(string Target, bool TwoWordKeyword) : ConditionAction { [Spelling] public bool TwoWordKeyword { get => _twoWordKeyword.Value; init => _twoWordKeyword = new(value); } SqlSpelling<bool> _twoWordKeyword = new(TwoWordKeyword); } }
 
 // --- Embedded SQL -----------------------------------------------------------
 /// <summary>BNF: embedded SQL host-program sections. Kept out of the core SQL families.</summary>

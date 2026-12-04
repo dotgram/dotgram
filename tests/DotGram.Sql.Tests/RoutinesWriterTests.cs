@@ -389,6 +389,7 @@ public sealed class RoutinesWriterTests
 	[InlineData("a rule of two variables")]
 	[InlineData("a rule drawing from a sequence")]
 	[InlineData("a default drawing from a sequence")]
+	[InlineData("a default drawing from a sequence after a subquery drawing the same")]
 	[InlineData("a default of DEFAULT")]
 	[InlineData("an aggregate of no parameter")]
 	[InlineData("an aggregate's parameter with a default")]
@@ -592,6 +593,11 @@ public sealed class RoutinesWriterTests
 			"a rule drawing from a sequence" => new Statement.CreateRule(R, new Expression.Comparison(V, ComparisonOperator.Less, new Expression.NextValue(new QualifiedName([Name("s")])))),
 			// Syntax.Binds, Msg 11719.
 			"a default drawing from a sequence" => new Statement.CreateDefault(R, new Expression.NextValue(new QualifiedName([Name("s")]))),
+			// Syntax.Binds, Msg 11719: the draw outside is refused though an equal one stands in the subquery before it.
+			"a default drawing from a sequence after a subquery drawing the same" => new Statement.CreateDefault(R, new Expression.Binary(
+				new Expression.Subquery(new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.NextValue(new QualifiedName([Name("s")])))] }),
+				BinaryOperator.Add,
+				new Expression.NextValue(new QualifiedName([Name("s")])))),
 			// SetValue: NULL or a value.
 			"a default of DEFAULT" => new Statement.CreateDefault(R, new Expression.Default()),
 			// CodeStatement: one AggregateParameter at least.

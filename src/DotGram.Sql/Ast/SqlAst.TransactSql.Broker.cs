@@ -139,7 +139,8 @@ public abstract partial record Statement
 	public sealed record BeginDialog(Identifier Handle, QualifiedName From, Expression To) : Statement
 	{
 		/// <summary>T-SQL: BEGIN DIALOG CONVERSATION (Transact-SQL). <c>DIALOG CONVERSATION</c> against <c>DIALOG</c>: the same statement.</summary>
-		[Spelling] public bool Conversation { get; init; }
+		[Spelling] public bool Conversation { get => _conversation.Value; init => _conversation = new(value); }
+		SqlSpelling<bool> _conversation;
 
 		/// <summary>T-SQL: BEGIN DIALOG CONVERSATION (Transact-SQL). <c>, 'broker'</c> after the service: which broker it is on; null where none is said.</summary>
 		public Expression? Instance { get; init; }
@@ -187,7 +188,8 @@ public abstract partial record Statement
 	public sealed record Send(SqlList<Expression> Conversations) : Statement
 	{
 		/// <summary>T-SQL: SEND (Transact-SQL). <c>(handle)</c> against <c>handle</c>: the same statement; several handles are always in brackets.</summary>
-		[Spelling] public bool Bracketed { get; init; }
+		[Spelling] public bool Bracketed { get => _bracketed.Value; init => _bracketed = new(value); }
+		SqlSpelling<bool> _bracketed;
 
 		/// <summary>T-SQL: SEND (Transact-SQL). <c>MESSAGE TYPE type</c>: a name or a local variable; null where none is said.</summary>
 		public Expression? MessageType { get; init; }
