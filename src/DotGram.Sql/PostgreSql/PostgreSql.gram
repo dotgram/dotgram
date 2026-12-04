@@ -552,7 +552,12 @@ TrimTail : @Nodes.TrimArguments
 // with the spelling kept, so that a text two parsers read is one tree; a quoted or a qualified name
 // is the open set, as gram.y reads it.
 Typename : @DataType
-	= setof: "SETOF"i? & t: SimpleTypename & bounds: ArrayBounds => @(Nodes.Typed(t, bounds, setof is not null))
+	= "SETOF"i & t: ArrayedTypename => @(new DataType.SetOf(t))
+	| t: ArrayedTypename => @(t)
+
+// The type a bound may follow, built by a rule of its own so that it is located whether `SETOF` is in front of it or not.
+ArrayedTypename : @DataType
+	= t: SimpleTypename & bounds: ArrayBounds => @(Nodes.Typed(t, bounds))
 
 ArrayBounds : @Nodes.Bounds
 	= "ARRAY"i & ('[' & cardinality: Integer & when @(Nodes.FitsInteger(cardinality)) & ']')? => @(new Nodes.Bounds.Standard(cardinality))
