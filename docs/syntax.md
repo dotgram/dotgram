@@ -4079,7 +4079,9 @@ ordinary C# rules.
 Captures are matched to the result type by name, in a fixed order:
 
 1. a constructor whose every parameter is covered by captures;
-2. `init`/`required` properties;
+2. `init`/`required` properties, where C# can make the type with no arguments — a struct, or a
+   class with a constructor it can call without any (none written, or every parameter optional or
+   `params`); not an abstract class or an interface;
 3. an explicit `=> @Factory(...)` when neither fits.
 
 Names are matched by one mechanical casing transform: the capture `symbol` fits the
