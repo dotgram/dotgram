@@ -2467,9 +2467,6 @@ static partial class CSharpEmitter
 		// probes the stack, the call's limits, which its first reading takes over the class's.
 		string Fresh(bool quiet, bool unasked = false)
 		{
-			if (probes && limited is not null)
-				return quiet ? $"new {FailureType} {{ Quiet = true, Limits = limits }}" : unasked ? $"new {FailureType} {{ Unasked = true, Limits = limits }}" : $"new {FailureType} {{ Limits = limits }}";
-
 			return quiet ? $"new {FailureType} {{ Quiet = true }}" : unasked ? $"new {FailureType} {{ Unasked = true }}" : $"new {FailureType}()";
 		}
 
@@ -2812,7 +2809,7 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
-			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, false))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
@@ -3004,7 +3001,7 @@ static partial class CSharpEmitter
 			// whole form is emitted exactly as it always was.
 			var halt = positional ? "halted" : "at";
 
-			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes))
+			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, false))
 			{
 				// A window is refused before anything is read where it does not lie in the text.
 				if (windowed)
