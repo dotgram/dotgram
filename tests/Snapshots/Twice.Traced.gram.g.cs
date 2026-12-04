@@ -32,7 +32,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -50,7 +50,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = RecWhole_DotGram_Sum(text, 0, ref failure, out recognized, parserWhole);
@@ -87,7 +87,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -130,7 +130,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -148,7 +148,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
@@ -195,7 +195,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -241,7 +241,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -259,7 +259,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
@@ -306,7 +306,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
 				var failure = new Failure { Quiet = true };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -2170,6 +2170,19 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			/// <summary>What reads a reading (<see cref="GramRead.Machine"/>).</summary>
+			public enum GramMachine
+			{
+				/// <summary>A method a rule.</summary>
+				Methods,
+
+				/// <summary>One automaton over an arena, which can go back into a rule that has returned.</summary>
+				Engine,
+
+				/// <summary>One method for the whole reading, which reports the rule read and what it scans.</summary>
+				Flat,
+			}
+
 			/// <summary>One reading of an input, as a sink is told it began.</summary>
 			/// <remarks>
 			/// The reading's own bookkeeping as well: every event goes through it to the sink, and it
@@ -2199,7 +2212,7 @@ namespace DotGram.Snapshots
 				internal readonly GramTrace Sink;
 
 				internal GramRead(
-					GramTrace sink, string publication, bool quiet, bool finding, int start, string machine, string? text,
+					GramTrace sink, string publication, bool quiet, bool finding, int start, GramMachine machine, string? text,
 					int[]? starts, int count, int end, long offset)
 				{
 					Sink        = sink;
@@ -2234,12 +2247,8 @@ namespace DotGram.Snapshots
 				/// </summary>
 				public long Start { get; }
 
-				/// <summary>
-				/// What reads it: <c>methods</c>, a method a rule; <c>engine</c>, one automaton over an
-				/// arena, which can go back into a rule that has returned; or <c>flat</c>, one method
-				/// for the whole reading, which reports the rule read and what it scans.
-				/// </summary>
-				public string Machine { get; }
+				/// <summary>What reads it (<see cref="GramMachine"/>).</summary>
+				public GramMachine Machine { get; }
 
 				/// <summary>Whether a position is a token rather than a character.</summary>
 				public bool OverTokens
@@ -2605,7 +2614,7 @@ namespace DotGram.Snapshots
 			}
 
 			static GramRead? Began_DotGram(
-				ref Failure failure, GramTrace? sink, string publication, bool finding, int start, string machine, string? text,
+				ref Failure failure, GramTrace? sink, string publication, bool finding, int start, GramMachine machine, string? text,
 				int[]? starts, int count, int end, long offset)
 			{
 				if (sink == null)
@@ -3161,7 +3170,7 @@ namespace DotGram.Snapshots
 					if (_depth != 0)
 						return;
 
-					_pendingRead  = new GramRead(this, "", false, false, 0, "methods", text, null, 0, 0, 0);
+					_pendingRead  = new GramRead(this, "", false, false, 0, GramMachine.Methods, text, null, 0, 0, 0);
 					_pendingPaths = new Path[0];
 					_pendingCause = "No token of the grammar begins at that character, so no rule was read.";
 					_unlexed      = position;
@@ -3373,7 +3382,7 @@ namespace DotGram.Snapshots
 						Summed();
 
 					Write((read.Quiet ? "quiet" : "recording") + " reading of " + read.Publication + " at " + Where(read, read.Start) +
-						(read.Machine == "methods" ? "" : " (on the " + read.Machine + ")"));
+						(read.Machine == GramMachine.Methods ? "" : " (on the " + (read.Machine == GramMachine.Engine ? "engine" : "flat") + ")"));
 
 					_reads.Add(read);
 					_bases.Add(_depth);
