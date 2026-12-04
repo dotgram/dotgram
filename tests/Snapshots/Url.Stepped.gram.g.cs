@@ -4137,6 +4137,7 @@ namespace DotGram.Snapshots
 				if (p > furthest) furthest = p;
 				p = mark0;
 				L5_or: ;
+				c = text[p];
 				if (c != ':') goto L1_done;
 				p += 1;
 				L2_took: ;

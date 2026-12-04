@@ -1374,7 +1374,7 @@ sealed partial class Machine
 
 			Emit(code, body, "Refuse");
 
-			var written = Exits(Threaded(code.ToString()), reports || starves);
+			var written = Exits(Threaded(Reloaded(code.ToString())), reports || starves);
 			var head    = new Writer(0);
 
 			head.Line("var p = pos;");
@@ -1476,6 +1476,61 @@ sealed partial class Machine
 			}
 
 			return head.ToString();
+		}
+
+		/// <summary>Whether this scan code assigns <c>c</c>, so that it no longer holds the character it held before.</summary>
+		static bool Overwrites(string written)
+		{
+			return Character.Matches(written).Cast<Match>().Any(static one => one.Groups[1].Success);
+		}
+
+		/// <summary>
+		/// Where <c>c</c> has to hold the character at the position again (<see cref="Emit"/>): written where it was
+		/// lost and resolved once the whole scan is, by what comes after it.
+		/// </summary>
+		const string Reload = "/*reload*/";
+
+		/// <summary>
+		/// The local <c>c</c> where the scan names it — not a character literal, nor a member — and, in the group, the
+		/// assignment where it is one.
+		/// </summary>
+		static readonly Regex Character = new(@"(?<![\w.'\\])c\b(?!')(\s*=(?!=))?", RegexOptions.CultureInvariant);
+
+		/// <summary>
+		/// Each <see cref="Reload"/> as the read it asks for where what follows it reads <c>c</c> before it assigns it,
+		/// and taken out where it assigns it first or never names it: a read nobody uses would be a warning in the
+		/// consumer's build. From the last to the first, so that of two in a row only the later one stays.
+		/// </summary>
+		static string Reloaded(string written)
+		{
+			if (!written.Contains(Reload, StringComparison.Ordinal))
+				return written;
+
+			var lines = new List<string>(written.Split('\n'));
+
+			// Whether the first line below that names `c` reads it: walked upward, so one pass decides them all.
+			var reads = false;
+
+			for (var i = lines.Count - 1; i >= 0; i--)
+			{
+				if (string.Equals(lines[i].Trim(), Reload, StringComparison.Ordinal))
+				{
+					if (reads)
+					{
+						lines[i] = lines[i].Replace(Reload, "c = text[p];");
+						reads    = false;
+					}
+					else
+						lines.RemoveAt(i);
+
+					continue;
+				}
+
+				if (Character.Match(lines[i]) is { Success: true } first)
+					reads = !first.Groups[1].Success;
+			}
+
+			return string.Join("\n", lines);
 		}
 
 		/// <param name="loaded">
@@ -1793,8 +1848,17 @@ sealed partial class Machine
 
 					var taken = false;
 
+					// Every alternative begins where the choice began, but not with the character the
+					// choice loaded: one that refused after reading further, or after looking behind or
+					// ahead, left `c` holding that character. The next one reads the character again,
+					// or `('a' & ['x'..'y'] | 'b')` takes the `b` after `a` for its own.
+					var reloads = false;
+
 					for (var i = 0; i < alternatives.Count; i++)
 					{
+						if (reloads)
+							code.Line(Reload);
+
 						if (i == alternatives.Count - 1)
 						{
 							Emit(code, alternatives[i], fail, loaded);
@@ -1807,6 +1871,8 @@ sealed partial class Machine
 
 						_alternatives.Add(next);
 						Emit(buffer, alternatives[i], next, loaded);
+
+						reloads = reloads || loaded && Overwrites(buffer.ToString());
 
 						// An alternative that cannot fail — `'b'?`, `X*` — is where the choice ends:
 						// what is written after it is never reached, and C# says so with CS0162 in
@@ -1838,7 +1904,8 @@ sealed partial class Machine
 
 				case Node.Lookahead(var positive, var inside):
 				{
-					var mark = Mark();
+					var mark       = Mark();
+					var overwrites = false;
 
 					code.Line($"mark{mark} = p;");
 
@@ -1851,9 +1918,13 @@ sealed partial class Machine
 						var over = $"L{_labels++}_past";
 						var seen = $"L{_labels++}_seen";
 
+						var body = new Writer(0);
+
 						_positive++;
-						Emit(code, inside, seen, loaded);
+						Emit(body, inside, seen, loaded);
 						_positive--;
+						code.Write(body.ToString());
+						overwrites = Overwrites(body.ToString());
 						// A lookahead's own advance is not distance covered: it looked and
 						// put the position back. Counting it would have `eof` — which is
 						// `?!any` — report a refusal one character past where the input
@@ -1875,9 +1946,13 @@ sealed partial class Machine
 					{
 						var absent = $"L{_labels++}_absent";
 
+						var body = new Writer(0);
+
 						_negating++;
-						Emit(code, inside, absent, loaded);
+						Emit(body, inside, absent, loaded);
 						_negating--;
+						code.Write(body.ToString());
+						overwrites = Overwrites(body.ToString());
 						code.Line($"p = mark{mark};");
 						if (Seam)
 							code.Line("quietAt = p;");
@@ -1886,6 +1961,10 @@ sealed partial class Machine
 					}
 
 					_lookingAhead--;
+
+					// The look put the position back but not `c`, which what follows may still trust.
+					if (loaded && overwrites)
+						code.Line(Reload);
 
 					Unmark();
 
@@ -1906,6 +1985,11 @@ sealed partial class Machine
 						code.Line("c = text[p - 1];");
 						code.Line($"if ({CSharpEmitter.Test(boundary, tabulate)}) goto {fail};");
 					}
+
+					// What follows may trust `c` to hold the character at the position, which the look
+					// behind has just replaced with the one before it.
+					if (loaded)
+						code.Line(Reload);
 
 					break;
 
