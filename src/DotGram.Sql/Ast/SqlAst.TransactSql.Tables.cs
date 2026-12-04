@@ -199,7 +199,8 @@ public abstract partial record Constraint
 		/// T-SQL: table_constraint (Transact-SQL). The options written without brackets, <c>WITH FILLFACTOR = 80</c>
 		/// and <c>WITH SORTED_DATA</c>, which are a syntax of their own.
 		/// </summary>
-		[Spelling] public bool OptionsUnbracketed { get; init; }
+		[Spelling] public bool OptionsUnbracketed { get => _optionsUnbracketed.Value; init => _optionsUnbracketed = new(value); }
+		SqlSpelling<bool> _optionsUnbracketed;
 
 		/// <summary>T-SQL: table_constraint (Transact-SQL). <c>ON</c> a filegroup or a partition scheme.</summary>
 		public Placement? On { get; init; }
@@ -211,7 +212,8 @@ public abstract partial record Constraint
 		/// T-SQL: column_constraint (Transact-SQL). <c>FOREIGN KEY REFERENCES …</c> on a column, which names no
 		/// columns of its own and writes the words all the same.
 		/// </summary>
-		[Spelling] public bool ForeignKeyWords { get; init; }
+		[Spelling] public bool ForeignKeyWords { get => _foreignKeyWords.Value; init => _foreignKeyWords = new(value); }
+		SqlSpelling<bool> _foreignKeyWords;
 	}
 
 	public sealed partial record Check
@@ -298,7 +300,8 @@ public sealed record IndexDefinition(Identifier? Name) : ISqlNode
 	/// T-SQL: CREATE INDEX (Transact-SQL). The options written without brackets, <c>WITH PAD_INDEX, FILLFACTOR = 80</c>:
 	/// the old list CREATE INDEX still reads, each a word alone or FILLFACTOR with its number.
 	/// </summary>
-	[Spelling] public bool OptionsUnbracketed { get; init; }
+	[Spelling] public bool OptionsUnbracketed { get => _optionsUnbracketed.Value; init => _optionsUnbracketed = new(value); }
+	SqlSpelling<bool> _optionsUnbracketed;
 
 	/// <summary>T-SQL: CREATE INDEX (Transact-SQL). <c>ON</c> and <c>FILESTREAM_ON</c>, in the order written.</summary>
 	public SqlList<Placement> Placements { get; init; } = [];
@@ -345,7 +348,8 @@ public abstract partial record AlterTableAction
 		/// T-SQL: ALTER TABLE (Transact-SQL). <c>DROP c</c>: the word left out, first in a list or after another
 		/// constraint, where what is dropped is a constraint all the same.
 		/// </summary>
-		[Spelling] public bool ConstraintKeywordOmitted { get; init; }
+		[Spelling] public bool ConstraintKeywordOmitted { get => _constraintKeywordOmitted.Value; init => _constraintKeywordOmitted = new(value); }
+		SqlSpelling<bool> _constraintKeywordOmitted;
 	}
 
 	/// <summary>
@@ -428,7 +432,8 @@ public abstract partial record AlterColumnAction
 		/// T-SQL: ALTER TABLE (Transact-SQL). <c>ALTER COLUMN c INT</c>: the type written alone, without the
 		/// standard's <c>SET DATA TYPE</c>.
 		/// </summary>
-		[Spelling] public bool SetDataTypeOmitted { get; init; }
+		[Spelling] public bool SetDataTypeOmitted { get => _setDataTypeOmitted.Value; init => _setDataTypeOmitted = new(value); }
+		SqlSpelling<bool> _setDataTypeOmitted;
 
 		/// <summary>
 		/// T-SQL: ALTER TABLE (Transact-SQL). What is said of the altered column after its type, in the order written: a
@@ -540,7 +545,8 @@ public abstract partial record Statement
 		/// T-SQL: CREATE SPATIAL INDEX (Transact-SQL). <c>USING [GEOMETRY_GRID]</c>: the scheme's word written in brackets, as
 		/// the grammar reads any name there.
 		/// </summary>
-		[Spelling] public bool UsingBracketed { get; init; }
+		[Spelling] public bool UsingBracketed { get => _usingBracketed.Value; init => _usingBracketed = new(value); }
+		SqlSpelling<bool> _usingBracketed;
 
 		public SqlList<Option> Options { get; init; } = [];
 
@@ -576,13 +582,15 @@ public abstract partial record Statement
 		/// T-SQL: CREATE FULLTEXT INDEX (Transact-SQL). <c>ON (FILEGROUP fg, c)</c>: the filegroup written before the catalog
 		/// in the brackets, which read the two in either order.
 		/// </summary>
-		[Spelling] public bool FileGroupFirst { get; init; }
+		[Spelling] public bool FileGroupFirst { get => _fileGroupFirst.Value; init => _fileGroupFirst = new(value); }
+		SqlSpelling<bool> _fileGroupFirst;
 
 		/// <summary>
 		/// T-SQL: CREATE FULLTEXT INDEX (Transact-SQL). <c>ON (c)</c>: the catalog alone written in the brackets, against
 		/// <c>ON c</c>.
 		/// </summary>
-		[Spelling] public bool CatalogBracketed { get; init; }
+		[Spelling] public bool CatalogBracketed { get => _catalogBracketed.Value; init => _catalogBracketed = new(value); }
+		SqlSpelling<bool> _catalogBracketed;
 
 		public SqlList<Option> Options { get; init; } = [];
 
@@ -590,7 +598,8 @@ public abstract partial record Statement
 		/// T-SQL: CREATE FULLTEXT INDEX (Transact-SQL). <c>WITH CHANGE_TRACKING = AUTO</c>: the options written without
 		/// their brackets, which the statement reads as well.
 		/// </summary>
-		[Spelling] public bool OptionsUnbracketed { get; init; }
+		[Spelling] public bool OptionsUnbracketed { get => _optionsUnbracketed.Value; init => _optionsUnbracketed = new(value); }
+		SqlSpelling<bool> _optionsUnbracketed;
 	}
 
 	/// <summary>T-SQL: ALTER FULLTEXT INDEX (Transact-SQL). <c>ALTER FULLTEXT INDEX ON t …</c>.</summary>
@@ -639,7 +648,8 @@ public abstract partial record Statement
 		/// T-SQL: UPDATE STATISTICS (Transact-SQL). <c>UPDATE STATISTICS t s</c>: one name written without the
 		/// brackets, which the statement reads as well.
 		/// </summary>
-		[Spelling] public bool NameUnbracketed { get; init; }
+		[Spelling] public bool NameUnbracketed { get => _nameUnbracketed.Value; init => _nameUnbracketed = new(value); }
+		SqlSpelling<bool> _nameUnbracketed;
 
 		/// <summary>
 		/// T-SQL: UPDATE STATISTICS (Transact-SQL). <c>WITH FULLSCAN, RESAMPLE ON PARTITIONS (1), …</c>, written
@@ -856,7 +866,8 @@ public abstract record FullTextAlteration : ISqlNode
 	public sealed record SetChangeTracking(Identifier Mode) : FullTextAlteration
 	{
 		/// <summary>T-SQL: ALTER FULLTEXT INDEX (Transact-SQL). <c>SET CHANGE_TRACKING AUTO</c>: the <c>=</c> left out.</summary>
-		[Spelling] public bool EqualsOmitted { get; init; }
+		[Spelling] public bool EqualsOmitted { get => _equalsOmitted.Value; init => _equalsOmitted = new(value); }
+		SqlSpelling<bool> _equalsOmitted;
 	}
 
 	/// <summary>
@@ -885,7 +896,8 @@ public abstract record FullTextAlteration : ISqlNode
 	public sealed record SetStopList(Identifier? Name, bool Off, bool System) : FullTextAlteration
 	{
 		/// <summary>T-SQL: ALTER FULLTEXT INDEX (Transact-SQL). <c>SET STOPLIST s</c>: the <c>=</c> left out.</summary>
-		[Spelling] public bool EqualsOmitted { get; init; }
+		[Spelling] public bool EqualsOmitted { get => _equalsOmitted.Value; init => _equalsOmitted = new(value); }
+		SqlSpelling<bool> _equalsOmitted;
 	}
 
 	/// <summary>
@@ -894,7 +906,8 @@ public abstract record FullTextAlteration : ISqlNode
 	public sealed record SetSearchPropertyList(Identifier? Name, bool Off) : FullTextAlteration
 	{
 		/// <summary>T-SQL: ALTER FULLTEXT INDEX (Transact-SQL). <c>SET SEARCH PROPERTY LIST p</c>: the <c>=</c> left out.</summary>
-		[Spelling] public bool EqualsOmitted { get; init; }
+		[Spelling] public bool EqualsOmitted { get => _equalsOmitted.Value; init => _equalsOmitted = new(value); }
+		SqlSpelling<bool> _equalsOmitted;
 	}
 
 	/// <summary>

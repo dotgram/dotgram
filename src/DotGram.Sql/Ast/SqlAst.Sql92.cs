@@ -31,7 +31,7 @@ public abstract partial record LiteralValue
 	/// </summary>
 	public sealed record BitString(string Text) : LiteralValue
 	{
-		/// <summary>PostgreSQL: Bit-String Constants. Written in hexits, <c>X'1FF'</c>, rather than bits, <c>B'0101'</c>; the text is the same quoted body.</summary>
-		[Spelling] public bool Hexadecimal { get; init; }
+		/// <summary>PostgreSQL: Bit-String Constants. Written in hexits, <c>X'1FF'</c>, rather than bits, <c>B'0101'</c>; the text is the same quoted body, read otherwise, so the flag takes part in equality.</summary>
+		public bool Hexadecimal { get; init; }
 	}
 }

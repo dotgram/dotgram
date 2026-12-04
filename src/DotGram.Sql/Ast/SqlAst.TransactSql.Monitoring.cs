@@ -233,7 +233,8 @@ public sealed record AuditAction(AddOrDrop Action, SqlList<ActionWords> Actions)
 	/// T-SQL: CREATE SERVER AUDIT SPECIFICATION (Transact-SQL). A comma written after the action's bracket, which the grammar reads
 	/// between two actions and after the last: the same specification.
 	/// </summary>
-	[Spelling] public bool Comma { get; init; }
+	[Spelling] public bool Comma { get => _comma.Value; init => _comma = new(value); }
+	SqlSpelling<bool> _comma;
 }
 
 /// <summary>T-SQL: CREATE DATABASE AUDIT SPECIFICATION. What an audit action is watched on, and for whom: <c>ON OBJECT::dbo.t BY dbo, NULL</c>.</summary>
@@ -333,7 +334,8 @@ public abstract record EventPredicate : ISqlNode
 	public sealed record Compare(QualifiedName Field, ComparisonOperator Operator, Expression Value) : EventPredicate
 	{
 		/// <summary>T-SQL: CREATE EVENT SESSION (Transact-SQL). <c>!=</c> against <c>&lt;&gt;</c>: the same comparison, of <see cref="ComparisonOperator.NotEqual"/> alone.</summary>
-		[Spelling] public bool Exclamation { get; init; }
+		[Spelling] public bool Exclamation { get => _exclamation.Value; init => _exclamation = new(value); }
+		SqlSpelling<bool> _exclamation;
 	}
 
 	/// <summary><c>field LIKE value</c>, <c>field NOT LIKE value</c> (<c>EventCompare</c>).</summary>

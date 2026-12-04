@@ -630,12 +630,6 @@ public sealed class SqlWriterCoverageTests
 			["Comparison.Exclamation"] = (
 				new Expression.Comparison(A, ComparisonOperator.NotEqual, B),
 				new Expression.Comparison(A, ComparisonOperator.NotEqual, B, Exclamation: true)),
-			["Character.Max"] = (
-				new DataType.Character(CharacterTypeKind.Varchar),
-				new DataType.Character(CharacterTypeKind.Varchar, Max: true)),
-			["Binary.Max"] = (
-				new DataType.Binary(BinaryTypeKind.Varbinary),
-				new DataType.Binary(BinaryTypeKind.Varbinary, Max: true)),
 			["Updatability.Underscored"] = (
 				new FileGroupChange.Updatability(FileGroupUpdatability.ReadOnly, false),
 				new FileGroupChange.Updatability(FileGroupUpdatability.ReadOnly, true)),
@@ -783,10 +777,6 @@ public sealed class SqlWriterCoverageTests
 			["Limit.OffsetAfter"] = (
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows } },
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows, OffsetAfter = true } }),
-			// PostgreSQL's string of bits written in hexits, `X'1F'`, against SQL-92's bits, `B'01'`.
-			["BitString.Hexadecimal"] = (
-				new LiteralValue.BitString("'01'"),
-				new LiteralValue.BitString("'01'") { Hexadecimal = true }),
 			// T-SQL's `0x0A` is the digits after its introducer; the standard's is X and the quoted digits.
 			["Binary.ZeroX"] = (
 				new LiteralValue.Binary("'0A'"),
@@ -1069,7 +1059,7 @@ public sealed class SqlWriterCoverageTests
 			var off = Written(pair.Off);
 			// Only a flag no place reads yet may be refused; every other one must be written.
 			// A spelling only another dialect's writer prints is refused by the standard's, which is its text being lost on purpose.
-			var on  = name is "Option.EqualsOmitted" or "BitString.Hexadecimal" or "Named.Star" or "IsNull.Postfix" or "Element.Colon" or "Substring.ForFirst"
+			var on  = name is "Option.EqualsOmitted" or "Named.Star" or "IsNull.Postfix" or "Element.Colon" or "Substring.ForFirst"
 				or "Array.Brackets" or "DateTime.Abbreviated" or "Boolean.Abbreviated" or "Argument.ColonEquals" or "Limit.LimitKeyword" or "Limit.OffsetAfter" or "TruncateTable.TableOmitted"
 				or "StartTransaction.Begin" or "Commit.End" or "Rollback.Abort" or "Rollback.SavepointKeywordOmitted" or "ReleaseSavepoint.SavepointKeywordOmitted" or "SetTransaction.Session"
 				or "DeallocatePrepare.PrepareOmitted" or "SetParameter.EqualsSign" or "Explain.Bare" or "Do.LanguageFirst" or "DeallocateAll.PrepareKeyword" or "LockTable.TableOmitted" or "Discard.Temporary"
@@ -1079,8 +1069,25 @@ public sealed class SqlWriterCoverageTests
 			Assert.True(
 				(off is null && on is null) || off != on,
 				name + ": the writer takes the node and writes the same text either way, so the spelling is lost");
+
+			// Written apart, and equal all the same: a spelling takes no part in a node's equality or its hash.
+			if (MoreThanTheSpelling.Contains(name))
+				continue;
+
+			Assert.True(pair.Off.Equals(pair.On), name + ": two nodes that differ only in this spelling are unequal");
+			Assert.Equal(pair.Off.GetHashCode(), pair.On.GetHashCode());
 		}
 	}
+
+	/// <summary>
+	/// The pairs of <see cref="Every_spelling_flag_reaches_the_text"/> whose two nodes differ in more than the flag, as the
+	/// text a spelling stands beside does: equality is asked of each flag alone in <c>SpellingEqualityTests</c>.
+	/// </summary>
+	static readonly HashSet<string> MoreThanTheSpelling = new(StringComparer.Ordinal)
+	{
+		// `0x0A` holds the digits after its introducer, `X'0A'` the quoted digits.
+		"Binary.ZeroX",
+	};
 
 	/// <summary>What the writer makes of a node, or null where it does not take the node at all.</summary>
 	static string? Written(ISqlNode node)

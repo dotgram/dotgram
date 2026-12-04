@@ -26,7 +26,7 @@ public sealed class PostgreSqlObjectTests
 		var back    = PostgreSqlParser.TryParseStatement(written);
 
 		Assert.True(back.IsSuccess, $"{text}: written as {written}, which does not read back");
-		Assert.True(made.Equals(back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
+		Assert.True(Spellings.Same(made, back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
 		Assert.Equal(written, PostgreSqlWriter.Write(back.Value!));
 		Assert.True(made.Equals(PostgreSqlParser.ParseStatement(text)), $"{text}: the located reading differs from the plain one");
 
@@ -378,7 +378,7 @@ public sealed class PostgreSqlObjectTests
 			var written = PostgreSqlWriter.Write(comment);
 			var back    = PostgreSqlParser.TryParseStatement(written);
 
-			Assert.True(back.IsSuccess && comment.Equals(back.Value), $"{kind}: {written}");
+			Assert.True(back.IsSuccess && Spellings.Same(comment, back.Value), $"{kind}: {written}");
 		}
 	}
 }

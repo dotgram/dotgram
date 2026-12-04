@@ -106,7 +106,8 @@ public abstract partial record Statement
 		public Expression.Variable? Cookie { get; init; }
 
 		/// <summary>T-SQL: EXECUTE AS (Transact-SQL). <c>EXEC</c> written for <c>EXECUTE</c> (SessionStatement's ExecWord).</summary>
-		[Spelling] public bool Exec { get; init; }
+		[Spelling] public bool Exec { get => _exec.Value; init => _exec = new(value); }
+		SqlSpelling<bool> _exec;
 	}
 
 	/// <summary>T-SQL: REVERT (Transact-SQL). <c>REVERT [WITH COOKIE = value]</c>.</summary>
@@ -151,7 +152,8 @@ public abstract record VariableDeclaration : ISqlNode
 	public sealed record Typed(Identifier Name, DataType Type, Expression? Value) : VariableDeclaration
 	{
 		/// <summary>T-SQL: DECLARE @local_variable (Transact-SQL). <c>AS</c> written between the name and the type.</summary>
-		[Spelling] public bool AsKeyword { get; init; }
+		[Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); }
+		SqlSpelling<bool> _asKeyword;
 	}
 
 	/// <summary>
@@ -161,7 +163,8 @@ public abstract record VariableDeclaration : ISqlNode
 	public sealed record Table(Identifier Name, SqlList<TableElement> Elements) : VariableDeclaration
 	{
 		/// <summary>T-SQL: DECLARE @local_variable (Transact-SQL). <c>AS</c> written between the name and <c>TABLE</c>.</summary>
-		[Spelling] public bool AsKeyword { get; init; }
+		[Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); }
+		SqlSpelling<bool> _asKeyword;
 	}
 }
 
@@ -187,7 +190,8 @@ public abstract record AtomicOption : ISqlNode
 	public sealed record Isolation(IsolationLevel Level) : AtomicOption
 	{
 		/// <summary>T-SQL: CREATE PROCEDURE (Transact-SQL). <c>TRAN</c> written for <c>TRANSACTION</c>.</summary>
-		[Spelling] public bool Tran { get; init; }
+		[Spelling] public bool Tran { get => _tran.Value; init => _tran = new(value); }
+		SqlSpelling<bool> _tran;
 	}
 
 	/// <summary>

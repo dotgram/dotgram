@@ -23,7 +23,8 @@ public abstract partial record Statement
 		/// T-SQL: INSERT (Transact-SQL). The word before the target: <c>INTO</c>, <c>OVER</c>, which the grammar
 		/// reads and no page describes, or null where none was written.
 		/// </summary>
-		[Spelling] public IntoKeyword? Into { get; init; } = IntoKeyword.Into;
+		[Spelling] public IntoKeyword? Into { get => _into.Value; init => _into = new(value); }
+		SqlSpelling<IntoKeyword?> _into = new(IntoKeyword.Into);
 	}
 
 	public sealed partial record Update
@@ -62,7 +63,8 @@ public abstract partial record Statement
 		public FromClause? From { get; init; }
 
 		/// <summary>T-SQL: DELETE (Transact-SQL). <c>DELETE t</c> against <c>DELETE FROM t</c>.</summary>
-		[Spelling] public bool FromOmitted { get; init; }
+		[Spelling] public bool FromOmitted { get => _fromOmitted.Value; init => _fromOmitted = new(value); }
+		SqlSpelling<bool> _fromOmitted;
 	}
 
 	public sealed partial record Merge
@@ -78,7 +80,8 @@ public abstract partial record Statement
 		public SqlList<QueryHint> Hints { get; init; } = [];
 
 		/// <summary>T-SQL: MERGE (Transact-SQL). <c>MERGE t</c> against <c>MERGE INTO t</c>.</summary>
-		[Spelling] public bool IntoOmitted { get; init; }
+		[Spelling] public bool IntoOmitted { get => _intoOmitted.Value; init => _intoOmitted = new(value); }
+		SqlSpelling<bool> _intoOmitted;
 	}
 
 	public sealed partial record TruncateTable
@@ -140,7 +143,8 @@ public abstract partial record MergeClause
 	public sealed partial record NotMatched
 	{
 		/// <summary>T-SQL: MERGE (Transact-SQL). <c>WHEN NOT MATCHED BY TARGET</c>, which means what the words without BY TARGET mean.</summary>
-		[Spelling] public bool ByTarget { get; init; }
+		[Spelling] public bool ByTarget { get => _byTarget.Value; init => _byTarget = new(value); }
+		SqlSpelling<bool> _byTarget;
 	}
 }
 

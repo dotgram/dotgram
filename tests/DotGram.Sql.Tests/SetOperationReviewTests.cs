@@ -80,7 +80,7 @@ public sealed class SetOperationReviewTests
 		var written = SqlWriter.Write(tree);
 
 		Assert.Equal(input, written);
-		Assert.Equal(tree, Both.ParseQueryExpression(written));
+		Spellings.Equal(tree, Both.ParseQueryExpression(written));
 		Assert.Equal(tree.GetHashCode(), Both.ParseQueryExpression(written).GetHashCode());
 	}
 
@@ -96,7 +96,7 @@ public sealed class SetOperationReviewTests
 		var written = SqlWriter.Write(tree);
 
 		Assert.Equal(input, written);
-		Assert.Equal(tree, Both.ParseInsertStatement(written));
+		Spellings.Equal(tree, Both.ParseInsertStatement(written));
 		Assert.IsType<InsertSource.Subquery>(tree.SourceValue);
 	}
 
@@ -110,7 +110,7 @@ public sealed class SetOperationReviewTests
 		var written = SqlWriter.Write(tree);
 
 		Assert.Equal(input, written);
-		Assert.Equal(tree, SqlStandardParser.ParseStatement(written));
+		Spellings.Equal(tree, SqlStandardParser.ParseStatement(written));
 	}
 
 	[Fact]

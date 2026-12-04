@@ -215,7 +215,7 @@ public sealed class SetOperationTests
 		var written = SqlWriter.Write(tree);
 
 		Assert.Equal(input, written);
-		Assert.Equal(tree, Both.ParseQueryExpression(written));
+		Spellings.Equal(tree, Both.ParseQueryExpression(written));
 	}
 
 	[Fact]

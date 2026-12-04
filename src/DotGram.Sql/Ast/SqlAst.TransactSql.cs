@@ -122,7 +122,7 @@ public enum JsonMode { Auto, Path }
 /// <c>ROOT ('r')</c> and <c>XMLSCHEMA ('uri')</c>; <see cref="Absent"/> is <c>ELEMENTS ABSENT</c>, which means what
 /// <c>ELEMENTS</c> alone means.
 /// </summary>
-public sealed record ForDirective(ForDirectiveKind Kind, Expression? Name = null, [property: Spelling] bool Absent = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record ForDirective(ForDirectiveKind Kind, Expression? Name = null, bool Absent = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Absent { get => _absent.Value; init => _absent = new(value); } SqlSpelling<bool> _absent = new(Absent);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -163,7 +163,8 @@ public abstract record TableHint : ISqlNode
 	public sealed record Named(Identifier Name, SqlList<Expression> Arguments) : TableHint
 	{
 		/// <summary>How the values were written; the form never changes what the hint means.</summary>
-		[Spelling] public HintArgumentForm Form { get; init; } = HintArgumentForm.Brackets;
+		[Spelling] public HintArgumentForm Form { get => _form.Value; init => _form = new(value); }
+		SqlSpelling<HintArgumentForm> _form = new(HintArgumentForm.Brackets);
 	}
 
 	/// <summary><c>FORCESEEK (ix (a, b))</c>: the index and the columns it is sought on. A bare <c>FORCESEEK</c> is <see cref="Named"/>.</summary>
@@ -195,7 +196,8 @@ public abstract record QueryHint : ISqlNode
 	public sealed record Named(Identifier Name, SqlList<Expression> Arguments) : QueryHint
 	{
 		/// <summary>How the value was written; the form never changes what the hint means.</summary>
-		[Spelling] public HintArgumentForm Form { get; init; } = HintArgumentForm.Brackets;
+		[Spelling] public HintArgumentForm Form { get => _form.Value; init => _form = new(value); }
+		SqlSpelling<HintArgumentForm> _form = new(HintArgumentForm.Brackets);
 	}
 
 	/// <summary>A hint of several fixed words: <c>HASH GROUP</c>, <c>FORCE ORDER</c>, <c>KEEP PLAN</c>.</summary>
@@ -274,7 +276,8 @@ public sealed record Option(Identifier Name, Expression? Value, SqlList<Option> 
 	/// without a lookahead that narrows it. Where a place's own rule fixes the form for a name (<c>RECOVERY FULL</c>,
 	/// <c>PAD_INDEX = ON</c>), the flag stays false and that place's writer prints the fixed form.
 	/// </summary>
-	[Spelling] public bool EqualsOmitted { get; init; }
+	[Spelling] public bool EqualsOmitted { get => _equalsOmitted.Value; init => _equalsOmitted = new(value); }
+	SqlSpelling<bool> _equalsOmitted;
 
 	/// <summary>
 	/// T-SQL: DROP INDEX (Transact-SQL), ALTER TABLE (Transact-SQL). Where an option puts what it moves: <c>MOVE TO fg</c>,
@@ -410,7 +413,8 @@ public abstract partial record Expression
 		/// T-SQL: CONTAINS (Transact-SQL). <c>(c)</c> and <c>(*)</c> against <c>c</c> and <c>*</c>; always set for two
 		/// columns or more.
 		/// </summary>
-		[Spelling] public bool ColumnsBracketed { get; init; }
+		[Spelling] public bool ColumnsBracketed { get => _columnsBracketed.Value; init => _columnsBracketed = new(value); }
+		SqlSpelling<bool> _columnsBracketed;
 	}
 
 	/// <summary>
@@ -484,14 +488,19 @@ public abstract partial record Expression
 	/// The date part these take as their first argument, which is neither a column nor a value: its kind and
 	/// which of its words was written (<c>day</c>, <c>dd</c>, <c>d</c>).
 	/// </summary>
-	public sealed record DatePart(DatePartKind Kind, [property: Spelling] DatePartSpelling Spelling = DatePartSpelling.Name) : Expression;
+	public sealed record DatePart(DatePartKind Kind, DatePartSpelling Spelling = DatePartSpelling.Name) : Expression
+	{
+		[Spelling] public DatePartSpelling Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<DatePartSpelling> _spelling = new(Spelling);
+	}
 
 	public sealed partial record Like
 	{
 		/// <summary>
 		/// T-SQL: LIKE (Transact-SQL). The escape clause written in ODBC's braces, <c>{ESCAPE '%'}</c>.
 		/// </summary>
-		[Spelling] public bool BracedEscape { get; init; }
+		[Spelling] public bool BracedEscape { get => _bracedEscape.Value; init => _bracedEscape = new(value); }
+		SqlSpelling<bool> _bracedEscape;
 	}
 
 	/// <summary>
@@ -525,7 +534,8 @@ public abstract partial record DataType
 	/// T-SQL: the type's name when it was written as an identifier — bracketed, quoted or <c>sys.</c>-qualified —
 	/// rather than as the key word; the same type.
 	/// </summary>
-	[Spelling] public QualifiedName? WrittenName { get; init; }
+	[Spelling] public QualifiedName? WrittenName { get => _writtenName.Value; init => _writtenName = new(value); }
+	SqlSpelling<QualifiedName?> _writtenName;
 
 	/// <summary>
 	/// T-SQL: Data types (Transact-SQL), a page syntax.md does not transcribe. A type T-SQL names that the standard
@@ -630,7 +640,8 @@ public abstract partial record LiteralValue
 		/// Written <c>0x…</c>. Then <c>Text</c> is the digits after the <c>0x</c>; without it, <c>Text</c> is the
 		/// quoted digits after the standard's <c>X</c>. The introducer is not in the text, as a string's is not.
 		/// </summary>
-		[Spelling] public bool ZeroX { get; init; }
+		[Spelling] public bool ZeroX { get => _zeroX.Value; init => _zeroX = new(value); }
+		SqlSpelling<bool> _zeroX;
 	}
 }
 
@@ -761,7 +772,11 @@ public abstract record FileGroupChange : ISqlNode
 	/// <c>READONLY</c> and <c>READ_ONLY</c>, <c>READWRITE</c> and <c>READ_WRITE</c>. The underscore is a
 	/// spelling, so it is kept as a flag, as <c>Exclamation</c> is for <c>!=</c>.
 	/// </remarks>
-	public sealed record Updatability(FileGroupUpdatability Kind, [property: Spelling] bool Underscored) : FileGroupChange;
+	public sealed record Updatability(FileGroupUpdatability Kind, bool Underscored) : FileGroupChange
+	{
+		[Spelling] public bool Underscored { get => _underscored.Value; init => _underscored = new(value); }
+		SqlSpelling<bool> _underscored = new(Underscored);
+	}
 
 	/// <summary><c>DEFAULT</c>, which takes nothing.</summary>
 	public sealed record Default : FileGroupChange;
@@ -863,9 +878,13 @@ public abstract partial record Statement
 	/// </remarks>
 	public sealed record BeginTransaction(
 		bool Distributed = false,
-		[property: Spelling] bool Tran = false,
+		bool Tran = false,
 		TransactionName? Name = null,
-		TransactionMark? Mark = null) : Statement;
+		TransactionMark? Mark = null) : Statement
+		{
+			[Spelling] public bool Tran { get => _tran.Value; init => _tran = new(value); }
+			SqlSpelling<bool> _tran = new(Tran);
+		}
 
 	/// <summary>
 	/// T-SQL: DENY (Transact-SQL). <c>DENY permission … [ON [class ::] securable] TO principal …
@@ -899,7 +918,11 @@ public abstract partial record Statement
 	/// word SAVE and takes a name or a variable, so it is a statement of its own (proposal 21).
 	/// </remarks>
 	public sealed record SaveTransaction(
-		TransactionName Name, [property: Spelling] bool Tran = false) : Statement;
+		TransactionName Name, bool Tran = false) : Statement
+		{
+			[Spelling] public bool Tran { get => _tran.Value; init => _tran = new(value); }
+			SqlSpelling<bool> _tran = new(Tran);
+		}
 }
 
 /// <summary>

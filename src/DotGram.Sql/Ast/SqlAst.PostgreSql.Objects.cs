@@ -102,7 +102,8 @@ public abstract partial record Statement
 	public sealed partial record DropRole
 	{
 		/// <summary>PostgreSQL: DROP ROLE. Written <c>DROP USER</c> or <c>DROP GROUP</c>, older words for the same statement; null is ROLE.</summary>
-		[Spelling] public RoleWord? Word { get; init; }
+		[Spelling] public RoleWord? Word { get => _word.Value; init => _word = new(value); }
+		SqlSpelling<RoleWord?> _word;
 	}
 }
 

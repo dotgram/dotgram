@@ -151,7 +151,7 @@ public sealed class TreeEqualityTests
 
 					if (!reparsed.IsSuccess)
 						faults.Add($"printed as `{written}`, which the parser refuses to read back");
-					else if (!Equals(statement, reparsed.Value))
+					else if (!Spellings.Same(statement, reparsed.Value))
 						faults.Add($"printed as `{written}`, which reparses to a different tree");
 				}
 			}
@@ -227,7 +227,7 @@ public sealed class TreeEqualityTests
 
 					if (!secondRead.IsSuccess)
 						faults.Add($"`{candidate}` printed as `{written}`, which SQL-92 refuses to read back");
-					else if (!Equals(firstRead.Value, secondRead.Value) && !Sql92TreeTests.IsWrittenAsAnotherTree(candidate, written, secondRead.Value!))
+					else if (!Spellings.Same(firstRead.Value, secondRead.Value) && !Sql92TreeTests.IsWrittenAsAnotherTree(candidate, written, secondRead.Value!))
 						faults.Add($"`{candidate}` printed as `{written}`, which reparses to a different tree");
 				}
 			}
@@ -300,7 +300,7 @@ public sealed class TreeEqualityTests
 
 					if (!secondRead.IsSuccess)
 						faults.Add($"`{candidate}` printed as `{written}`, which SQL:2023 refuses to read back");
-					else if (!Equals(firstRead.Value, secondRead.Value))
+					else if (!Spellings.Same(firstRead.Value, secondRead.Value))
 						faults.Add($"`{candidate}` printed as `{written}`, which reparses to a different tree");
 				}
 			}

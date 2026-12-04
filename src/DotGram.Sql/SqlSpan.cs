@@ -326,6 +326,41 @@ internal readonly struct SqlUncompared<T> : IEquatable<SqlUncompared<T>>
 }
 
 /// <summary>
+/// What a record holds a spelling in: a property marked <c>[Spelling]</c>, which says which of the words the reference
+/// gives one meaning was written, kept out of the record's equality and hash as <see cref="SqlLocation"/> keeps the span.
+/// </summary>
+/// <remarks>
+/// Two trees that differ only in how a construct was spelled — <c>!=</c> and <c>&lt;&gt;</c>, <c>PROC</c> and
+/// <c>PROCEDURE</c> — are then equal and hash alike, and the writer still prints the spelling each holds. A property is
+/// <c>get =&gt; _x.Value; init =&gt; _x = new(value);</c> over a field of this type, which every record compares as equal
+/// and hashes as nothing, without boxing the value.
+/// </remarks>
+internal readonly struct SqlSpelling<T> : IEquatable<SqlSpelling<T>>
+{
+	public SqlSpelling(T value)
+	{
+		Value = value;
+	}
+
+	public T Value { get; }
+
+	public bool Equals(SqlSpelling<T> other)
+	{
+		return true;
+	}
+
+	public override bool Equals(object? obj)
+	{
+		return obj is SqlSpelling<T>;
+	}
+
+	public override int GetHashCode()
+	{
+		return 0;
+	}
+}
+
+/// <summary>
 /// What a T-SQL reading that was asked for locations offers a node: its span and where the text
 /// in front of it begins.
 /// </summary>

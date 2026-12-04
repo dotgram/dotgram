@@ -18,7 +18,8 @@ public abstract partial record Statement
 		/// T-SQL: EXECUTE (Transact-SQL). <c>EXEC</c> or <c>EXECUTE</c>; null where the call is written without the
 		/// word, which the grammar reads only as a batch's first statement.
 		/// </summary>
-		[Spelling] public ExecuteKeyword? Keyword { get; init; }
+		[Spelling] public ExecuteKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); }
+		SqlSpelling<ExecuteKeyword?> _keyword;
 
 		/// <summary>T-SQL: EXECUTE (Transact-SQL). <c>@rc =</c>, the variable the return status goes to, with its @.</summary>
 		public Identifier? ReturnStatus { get; init; }
@@ -40,7 +41,8 @@ public abstract partial record Statement
 	public sealed record ExecuteString(Expression Sql, SqlList<Expression> Values) : Statement
 	{
 		/// <summary>T-SQL: EXECUTE (Transact-SQL). <c>EXEC</c> written for <c>EXECUTE</c>.</summary>
-		[Spelling] public bool Exec { get; init; }
+		[Spelling] public bool Exec { get => _exec.Value; init => _exec = new(value); }
+		SqlSpelling<bool> _exec;
 
 		/// <summary>T-SQL: EXECUTE (Transact-SQL). <c>AS LOGIN = 'x'</c> or <c>AS USER = N'u'</c>, a string only.</summary>
 		public ExecutionContext? Context { get; init; }
@@ -201,19 +203,22 @@ public sealed partial record RoutineDefinition
 	public LiteralValue.Numeric? Number { get; init; }
 
 	/// <summary>T-SQL: CREATE PROCEDURE (Transact-SQL). <c>PROC</c> written for <c>PROCEDURE</c>.</summary>
-	[Spelling] public bool Proc { get; init; }
+	[Spelling] public bool Proc { get => _proc.Value; init => _proc = new(value); }
+	SqlSpelling<bool> _proc;
 
 	/// <summary>
 	/// T-SQL: CREATE PROCEDURE (Transact-SQL). A procedure's parameters written without their brackets, <c>CREATE PROCEDURE p
 	/// @a int AS …</c>; a function's brackets are required.
 	/// </summary>
-	[Spelling] public bool Unbracketed { get; init; }
+	[Spelling] public bool Unbracketed { get => _unbracketed.Value; init => _unbracketed = new(value); }
+	SqlSpelling<bool> _unbracketed;
 
 	/// <summary>
 	/// T-SQL: CREATE FUNCTION (Transact-SQL). A function's body or inline <c>RETURN</c> with no <c>AS</c> before it; a
 	/// procedure's <c>AS</c> is required.
 	/// </summary>
-	[Spelling] public bool AsOmitted { get; init; }
+	[Spelling] public bool AsOmitted { get => _asOmitted.Value; init => _asOmitted = new(value); }
+	SqlSpelling<bool> _asOmitted;
 
 	/// <summary>T-SQL: CREATE FUNCTION (Transact-SQL). A CLR table-valued function's <c>ORDER (column, …)</c>.</summary>
 	public SqlList<SortItem> Order { get; init; } = [];
@@ -254,10 +259,12 @@ public sealed partial record ReturnsDefinition
 public sealed partial record ParameterDefinition
 {
 	/// <summary>T-SQL: CREATE PROCEDURE (Transact-SQL). <c>OUT</c> written for <c>OUTPUT</c>, with Mode Out only.</summary>
-	[Spelling] public bool ShortOutput { get; init; }
+	[Spelling] public bool ShortOutput { get => _shortOutput.Value; init => _shortOutput = new(value); }
+	SqlSpelling<bool> _shortOutput;
 
 	/// <summary>T-SQL: CREATE PROCEDURE (Transact-SQL). <c>@a AS INT</c>: <c>AS</c> written between the name and the type.</summary>
-	[Spelling] public bool AsKeyword { get; init; }
+	[Spelling] public bool AsKeyword { get => _asKeyword.Value; init => _asKeyword = new(value); }
+	SqlSpelling<bool> _asKeyword;
 }
 
 /// <summary>
@@ -320,7 +327,8 @@ public abstract partial record Statement
 		public SqlList<Identifier> EventNames { get; init; } = [];
 
 		/// <summary>T-SQL: CREATE TRIGGER (Transact-SQL). <c>FOR</c> written for <c>AFTER</c>.</summary>
-		[Spelling] public bool For { get; init; }
+		[Spelling] public bool For { get => _for.Value; init => _for = new(value); }
+		SqlSpelling<bool> _for;
 
 		/// <summary>T-SQL: CREATE TRIGGER (Transact-SQL). <c>WITH option, …</c> before FOR, AFTER or INSTEAD OF.</summary>
 		public SqlList<RoutineOption> Options { get; init; } = [];

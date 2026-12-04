@@ -101,7 +101,8 @@ public sealed partial record SampleClause
 	/// T-SQL: FROM clause plus JOIN, APPLY, PIVOT (T-SQL). <c>TABLESAMPLE (10)</c> with its <c>SYSTEM</c> left out,
 	/// which T-SQL allows and the standard's <see cref="Method"/> does not.
 	/// </summary>
-	[Spelling] public bool MethodOmitted { get; init; }
+	[Spelling] public bool MethodOmitted { get => _methodOmitted.Value; init => _methodOmitted = new(value); }
+	SqlSpelling<bool> _methodOmitted;
 
 	/// <summary>
 	/// T-SQL: FROM clause plus JOIN, APPLY, PIVOT (T-SQL). <c>PERCENT</c> or <c>ROWS</c> after the sample number;
@@ -190,7 +191,8 @@ public abstract partial record TableSource
 	public sealed record Predict(Expression Model, TableSource Data, Identifier? Runtime, SqlList<ColumnDefinition> Schema, Alias? Alias = null) : TableSource
 	{
 		/// <summary>T-SQL: PREDICT (Transact-SQL). <c>PREDICT (DATA = …, MODEL = …)</c>: the data written before the model.</summary>
-		[Spelling] public bool DataFirst { get; init; }
+		[Spelling] public bool DataFirst { get => _dataFirst.Value; init => _dataFirst = new(value); }
+		SqlSpelling<bool> _dataFirst;
 	}
 }
 
@@ -221,7 +223,8 @@ public abstract partial record TableSource
 		/// T-SQL: CONTAINSTABLE (Transact-SQL) (no syntax block in syntax.md). <c>(c)</c> and <c>(*)</c> against <c>c</c>
 		/// and <c>*</c>; always set for two columns or more, which the writer refuses unbracketed.
 		/// </summary>
-		[Spelling] public bool ColumnsBracketed { get; init; }
+		[Spelling] public bool ColumnsBracketed { get => _columnsBracketed.Value; init => _columnsBracketed = new(value); }
+		SqlSpelling<bool> _columnsBracketed;
 	}
 
 	/// <summary>
@@ -231,7 +234,8 @@ public abstract partial record TableSource
 	public sealed record FreetextTable(QualifiedName Table, SqlList<Expression> Columns, Expression Search, Expression? Language, Expression? Top, Alias? Alias = null) : TableSource
 	{
 		/// <summary>T-SQL: FREETEXTTABLE (Transact-SQL) (no syntax block in syntax.md). As <see cref="ContainsTable.ColumnsBracketed"/>.</summary>
-		[Spelling] public bool ColumnsBracketed { get; init; }
+		[Spelling] public bool ColumnsBracketed { get => _columnsBracketed.Value; init => _columnsBracketed = new(value); }
+		SqlSpelling<bool> _columnsBracketed;
 	}
 }
 
@@ -304,7 +308,8 @@ public abstract partial record SelectColumn
 		/// T-SQL: SELECT Clause (Transact-SQL). <c>x = a</c> against <c>a AS x</c>: the alias written before the value,
 		/// the same column.
 		/// </summary>
-		[Spelling] public bool AliasFirst { get; init; }
+		[Spelling] public bool AliasFirst { get => _aliasFirst.Value; init => _aliasFirst = new(value); }
+		SqlSpelling<bool> _aliasFirst;
 	}
 
 	/// <summary>
@@ -423,7 +428,7 @@ public enum GraphDirection { Right, Left }
 /// no most, or <c>+</c>, which is <c>{1,}</c> written short (<see cref="Plus"/>; the writer refuses it with any other
 /// bounds).
 /// </summary>
-public sealed record GraphQuantifier(int Min, int? Max, [property: Spelling] bool Plus) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record GraphQuantifier(int Min, int? Max, bool Plus) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Plus { get => _plus.Value; init => _plus = new(value); } SqlSpelling<bool> _plus = new(Plus);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));

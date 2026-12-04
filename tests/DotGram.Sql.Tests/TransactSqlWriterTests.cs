@@ -1096,7 +1096,7 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal("SELECT a FROM t WHERE a = " + text, written);
-		Assert.Equal(tree, Read(written));
+		Spellings.Equal(tree, Read(written));
 	}
 
 	/// <summary>A number the standard reads is written by the standard's writer, one that is none is refused there too.</summary>
@@ -1156,7 +1156,7 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal("SELECT a FROM " + name + " WHERE c = 1", written);
-		Assert.Equal(tree, Read(written));
+		Spellings.Equal(tree, Read(written));
 	}
 
 	/// <summary>
@@ -1372,6 +1372,6 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal(text, written);
-		Assert.Equal(tree, TransactSqlParser.ParseStatement(written));
+		Spellings.Equal(tree, TransactSqlParser.ParseStatement(written));
 	}
 }

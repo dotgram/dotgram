@@ -16,6 +16,12 @@ namespace DotGram.Sql.Ast;
 /// all equal, and every list is a <see cref="SqlList{T}"/>, which compares element by element. So a
 /// tree equals its own reparse, located or not.
 /// </para>
+/// <para>
+/// Nor does it compare how a construct was spelled where the reference gives two spellings one meaning:
+/// <c>a != b</c> equals <c>a &lt;&gt; b</c> and <c>DROP PROC p</c> equals <c>DROP PROCEDURE p</c>, and both hash
+/// alike, while each node still holds its spelling and the writer prints it. Whoever needs the written
+/// form compares those properties as well.
+/// </para>
 /// </remarks>
 public interface ISqlNode : ISqlSpan;
 
@@ -29,6 +35,13 @@ public interface ISqlNode : ISqlSpan;
 /// text back as written: <c>!=</c> against <c>&lt;&gt;</c>, <c>MAX</c> against a number,
 /// <c>READ_ONLY</c> against <c>READONLY</c>, <c>PROC</c> against <c>PROCEDURE</c>. Without the flag the
 /// two spellings are one tree and the writer has to pick one, which loses the other.
+/// </para>
+/// <para>
+/// Equality and the hash leave such a property out, as they leave out the span: it is held in a
+/// <see cref="SqlSpelling{T}"/>, whose values are all equal, so two trees that differ only in how
+/// something was spelled are equal and hash alike. A flag that says what a construct is rather than how it
+/// was written — <c>MAX</c> on a character type with no length, hexits against bits — is not marked, and
+/// stays in equality.
 /// </para>
 /// <para>
 /// It is here so that the check can find them. <c>SqlWriterCoverageTests</c> asks of every property
@@ -394,7 +407,7 @@ public abstract partial record Statement : ISqlNode
 	// T-SQL: DROP PROCEDURE (Transact-SQL). The page publishes `DROP { PROC | PROCEDURE }`, two words for
 	// one statement, so which was written is kept beside it or `DROP PROC p` writes back as
 	// `DROP PROCEDURE p`.
-	public sealed record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get; init; } }
+	public sealed record DropRoutine : Statement { public SqlList<RoutineDesignator> Routines { get; init; } = []; public bool IfExists { get; init; } public DropBehavior? Behavior { get; init; } [Spelling] public bool Proc { get => _proc.Value; init => _proc = new(value); } SqlSpelling<bool> _proc; }
 
 	// BNF: sequence generator definition/alter/drop
 	public sealed record CreateSequence : Statement { public required QualifiedName Name { get; init; } public SqlList<SequenceOption> Options { get; init; } = []; }
@@ -412,7 +425,7 @@ public abstract partial record Statement : ISqlNode
 	// properties before the word CURSOR, the extended one after it, and `Extended` says which was
 	// written. With no property written at all the two forms print the same, so the flag only decides
 	// anything once one was.
-	public sealed record DeclareCursor : Statement { public required CursorReference Cursor { get; init; } public required CursorProperties Properties { get; init; } public required CursorSource SourceValue { get; init; } [Spelling] public bool Extended { get; init; } }
+	public sealed record DeclareCursor : Statement { public required CursorReference Cursor { get; init; } public required CursorProperties Properties { get; init; } public required CursorSource SourceValue { get; init; } [Spelling] public bool Extended { get => _extended.Value; init => _extended = new(value); } SqlSpelling<bool> _extended; }
 	public sealed record OpenCursor : Statement { public required CursorReference Cursor { get; init; } public DynamicArguments? Using { get; init; } }
 	// BNF: <fetch statement>, <dynamic fetch statement>: targets, or `INTO [SQL] DESCRIPTOR d`, and whether FROM was written.
 	public sealed partial record FetchCursor : Statement { public FetchOrientation? Orientation { get; init; } public bool FromKeyword { get; init; } public required CursorReference Cursor { get; init; } public DynamicArguments? Into { get; init; } }
@@ -434,7 +447,7 @@ public abstract partial record Statement : ISqlNode
 	public sealed partial record StartTransaction : Statement { public SqlList<TransactionMode> Modes { get; init; } = []; }
 	// T-SQL: SET TRANSACTION ISOLATION LEVEL (Transact-SQL). `Tran` is the word written where the page
 	// publishes `TRAN` for `TRANSACTION`.
-	public sealed partial record SetTransaction : Statement { public bool Local { get; init; } public SqlList<TransactionMode> Modes { get; init; } = []; [Spelling] public bool Tran { get; init; } }
+	public sealed partial record SetTransaction : Statement { public bool Local { get; init; } public SqlList<TransactionMode> Modes { get; init; } = []; [Spelling] public bool Tran { get => _tran.Value; init => _tran = new(value); } SqlSpelling<bool> _tran; }
 	public sealed record SetConstraints : Statement { public ConstraintTarget Target { get; init; } = new ConstraintTarget.All(); public required ConstraintTiming Timing { get; init; } }
 	public sealed record Savepoint : Statement { public required Identifier Name { get; init; } }
 	public sealed partial record ReleaseSavepoint : Statement { public required Identifier Name { get; init; } }
@@ -444,13 +457,13 @@ public abstract partial record Statement : ISqlNode
 	// had a state no text says: TRAN written and no keyword. `Name` is the transaction a commit may name,
 	// and
 	// `DelayedDurability` its `WITH (DELAYED_DURABILITY = { OFF | ON })`; null is no WITH at all.
-	public sealed partial record Commit : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } [Spelling] public TransactionKeyword? Keyword { get; init; } public TransactionName? Name { get; init; } public bool? DelayedDurability { get; init; } }
+	public sealed partial record Commit : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } [Spelling] public TransactionKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); } SqlSpelling<TransactionKeyword?> _keyword; public TransactionName? Name { get; init; } public bool? DelayedDurability { get; init; } }
 	// T-SQL: ROLLBACK TRANSACTION, ROLLBACK WORK (Transact-SQL). `Keyword` is as Commit's. `Name` is what
 	// T-SQL writes after `ROLLBACK TRAN`, which its page says may be a transaction or a savepoint and
 	// which the syntax cannot tell apart; `ToSavepoint` is the standard's `TO SAVEPOINT s`, a different
 	// construct that knows what it names. At most one of the two is set — the writer refuses a node with
 	// both, and `SqlWriterCoverageTests` holds each grammar to the one it may use.
-	public sealed partial record Rollback : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } public Identifier? ToSavepoint { get; init; } [Spelling] public TransactionKeyword? Keyword { get; init; } public TransactionName? Name { get; init; } }
+	public sealed partial record Rollback : Statement { public bool Work { get; init; } public ChainMode? Chain { get; init; } public Identifier? ToSavepoint { get; init; } [Spelling] public TransactionKeyword? Keyword { get => _keyword.Value; init => _keyword = new(value); } SqlSpelling<TransactionKeyword?> _keyword; public TransactionName? Name { get; init; } }
 
 	// BNF: connection/session statements
 	public sealed record Connect : Statement { public required ConnectionTarget Target { get; init; } }
@@ -610,7 +623,8 @@ public abstract partial record Query : ISqlNode
 		/// <c>TABLE t</c> was written for <c>SELECT * FROM t</c>. Written so while the query is exactly
 		/// that; a query changed into anything else is written in full.
 		/// </summary>
-		[Spelling] public bool Table { get; init; }
+		[Spelling] public bool Table { get => _table.Value; init => _table = new(value); }
+		SqlSpelling<bool> _table;
 
 		/// <summary>
 		/// <c>INTO …</c>. In T-SQL it is written in the first operand and receives the whole result's
@@ -758,7 +772,8 @@ public sealed record SetOperation(SetOperator Operator, Query Query) : ISqlNode
 	}
 
 	/// <summary><c>UNION DISTINCT</c> was written for <c>UNION</c>. Only with a kind without <c>ALL</c>.</summary>
-	[Spelling] public bool Distinct { get; init; }
+	[Spelling] public bool Distinct { get => _distinct.Value; init => _distinct = new(value); }
+	SqlSpelling<bool> _distinct;
 	public CorrespondingClause? Corresponding { get; init; }
 }
 
@@ -847,7 +862,21 @@ public sealed record Limit : ISqlNode
 	public Expression? Offset { get; init; }
 
 	/// <summary>The rows returned, <c>FETCH FIRST n ROWS ONLY</c>; null where none was written, as in <c>FETCH FIRST ROW ONLY</c>.</summary>
-	public Expression? Count { get; init; }
+	public Expression? Count
+	{
+		get => _count;
+		init
+		{
+			_count = value;
+			_oneImplied = value is null && _fetchRowWord.Value is not null;
+		}
+	}
+
+	Expression? _count;
+
+	// A FETCH written with no count, `FETCH FIRST ROW ONLY`, which returns one row where a limit with neither a count
+	// nor a FETCH returns them all. The record compares it, though which word FETCH was written with it does not.
+	bool _oneImplied;
 
 	/// <summary><c>FETCH FIRST n PERCENT ROWS ONLY</c>.</summary>
 	public bool Percent { get; init; }
@@ -856,22 +885,41 @@ public sealed record Limit : ISqlNode
 	public bool WithTies { get; init; }
 
 	/// <summary><c>OFFSET m ROW</c> or <c>ROWS</c>; null where no OFFSET was written.</summary>
-	[Spelling] public RowWord? OffsetRowWord { get; init; }
+	[Spelling] public RowWord? OffsetRowWord { get => _offsetRowWord.Value; init => _offsetRowWord = new(value); }
+	SqlSpelling<RowWord?> _offsetRowWord;
 
 	/// <summary><c>FETCH … ROW</c> or <c>ROWS</c>; null where no FETCH was written.</summary>
-	[Spelling] public RowWord? FetchRowWord { get; init; }
+	/// <remarks>
+	/// Which word was written is a spelling; whether one was, where no <see cref="Count"/> was, is not: <c>FETCH FIRST
+	/// ROW ONLY</c> returns one row, and a limit with neither returns them all, so the record compares that apart from
+	/// the word.
+	/// </remarks>
+	[Spelling] public RowWord? FetchRowWord
+	{
+		get => _fetchRowWord.Value;
+		init
+		{
+			_fetchRowWord = new(value);
+			_oneImplied = value is not null && _count is null;
+		}
+	}
+
+	SqlSpelling<RowWord?> _fetchRowWord;
 
 	/// <summary><c>FETCH FIRST</c> or <c>FETCH NEXT</c>.</summary>
-	[Spelling] public FetchPosition Position { get; init; }
+	[Spelling] public FetchPosition Position { get => _position.Value; init => _position = new(value); }
+	SqlSpelling<FetchPosition> _position;
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. <c>LIMIT n</c> rather than <c>FETCH FIRST n ROWS ONLY</c>; the count is <see cref="Count"/>, or <see cref="LimitAll"/>.</summary>
-	[Spelling] public bool LimitKeyword { get; init; }
+	[Spelling] public bool LimitKeyword { get => _limitKeyword.Value; init => _limitKeyword = new(value); }
+	SqlSpelling<bool> _limitKeyword;
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. <c>LIMIT ALL</c>, which limits nothing and says so; <see cref="Count"/> is null.</summary>
 	public bool LimitAll { get; init; }
 
 	/// <summary>PostgreSQL: LIMIT and OFFSET. The OFFSET written after the LIMIT or FETCH, <c>LIMIT 10 OFFSET 5</c>; the standard writes OFFSET first.</summary>
-	[Spelling] public bool OffsetAfter { get; init; }
+	[Spelling] public bool OffsetAfter { get => _offsetAfter.Value; init => _offsetAfter = new(value); }
+	SqlSpelling<bool> _offsetAfter;
 }
 public enum RowWord { Row, Rows }
 public enum FetchPosition { First, Next }
@@ -1261,7 +1309,11 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	// `NotEqual` written with `!`; `!<` and `!>` are operators of their own, `NotLess` and
 	// `NotGreater`. A spelling is kept as a flag beside the value here as `Trigraphs` is on
 	// `AssignmentTarget`, so one meaning stays one operator and the text still writes back.
-	public sealed record Comparison(Expression Left, ComparisonOperator Operator, Expression Right, [property: Spelling] bool Exclamation = false) : Expression;
+	public sealed record Comparison(Expression Left, ComparisonOperator Operator, Expression Right, bool Exclamation = false) : Expression
+	{
+		[Spelling] public bool Exclamation { get => _exclamation.Value; init => _exclamation = new(value); }
+		SqlSpelling<bool> _exclamation = new(Exclamation);
+	}
 	public sealed record Between(Expression Value, bool Not, BetweenSymmetry? Symmetry, Expression Lower, Expression Upper) : Expression;
 	public sealed record In(Expression Value, bool Not, InSource SourceValue) : Expression;
 
@@ -1510,11 +1562,12 @@ public abstract partial record DataType : ISqlNode
 	}
 
 	// T-SQL: char and varchar, nchar and nvarchar (Transact-SQL). `Max` is the length written as
-	// `MAX`, and `Length` is null where it is set.
-	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, [property: Spelling] bool Max = false) : DataType;
+	// `MAX`, and `Length` is null where it is set. It is no spelling: with no length, it is what tells a large
+	// object from a type of one character, so it takes part in equality.
+	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
 	// T-SQL: binary and varbinary (Transact-SQL). `Max` is the length written as `MAX`, and
-	// `Length` is null where it is set.
-	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, [property: Spelling] bool Max = false) : DataType;
+	// `Length` is null where it is set; as on Character, it takes part in equality.
+	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
 	public sealed record Numeric(NumericTypeKind Kind, int? Precision = null, int? Scale = null) : DataType;
 	public sealed partial record Boolean : DataType;
 	public sealed partial record DateTime(DateTimeTypeKind Kind, int? Precision = null, TimeZoneMode? TimeZone = null) : DataType;
@@ -2706,7 +2759,11 @@ public abstract record RevokeBody : ISqlNode
 	// because T-SQL writes CASCADE or nothing where the standard always writes one of the two words, and
 	// `To` is the page's other spelling: it publishes `{ TO | FROM }` for the same clause, and FROM is
 	// the standard's, so the flag marks the deviation and not the norm.
-	public sealed record Privileges(RevokeOption? Option, SqlList<Privilege> Items, PrivilegeObject? Object, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior? Behavior, Identifier? AsPrincipal = null, [property: Spelling] bool To = false) : RevokeBody;
+	public sealed record Privileges(RevokeOption? Option, SqlList<Privilege> Items, PrivilegeObject? Object, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior? Behavior, Identifier? AsPrincipal = null, bool To = false) : RevokeBody
+	{
+		[Spelling] public bool To { get => _to.Value; init => _to = new(value); }
+		SqlSpelling<bool> _to = new(To);
+	}
 	public sealed record Roles(bool AdminOptionFor, SqlList<Identifier> Names, SqlList<Grantee> Grantees, Grantor? GrantedBy, DropBehavior Behavior) : RevokeBody;
 }
 // BNF: <action>. PrivilegeKind is written by TransactSql/permissions.py, in SqlAst.Permissions.cs,
@@ -2714,7 +2771,7 @@ public abstract record RevokeBody : ISqlNode
 // T-SQL: GRANT (Transact-SQL). `Abbreviated` is the page's shorter word for the same permission: `ALL`
 // for ALL PRIVILEGES and `EXEC` for EXECUTE. It has no text on any other kind, and the writer refuses
 // it there.
-public sealed record Privilege(PrivilegeKind Kind, SqlList<Identifier> Columns, SqlList<RoutineDesignator> Methods, [property: Spelling] bool Abbreviated = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record Privilege(PrivilegeKind Kind, SqlList<Identifier> Columns, SqlList<RoutineDesignator> Methods, bool Abbreviated = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Abbreviated { get => _abbreviated.Value; init => _abbreviated = new(value); } SqlSpelling<bool> _abbreviated = new(Abbreviated);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
@@ -2776,7 +2833,8 @@ public sealed partial record CursorProperties(CursorSensitivity? Sensitivity, Cu
 	public CursorType? Type { get; init; }
 	public CursorConcurrency? Concurrency { get; init; }
 	public bool TypeWarning { get; init; }
-	[Spelling] public bool ForwardOnly { get; init; }
+	[Spelling] public bool ForwardOnly { get => _forwardOnly.Value; init => _forwardOnly = new(value); }
+	SqlSpelling<bool> _forwardOnly;
 
 	public void Locate(int at, int length)
 	{
@@ -2791,10 +2849,10 @@ public enum CursorReturnability { WithReturn, WithoutReturn }
 // and the cursor's `FOR UPDATE` was written first, which the engine reads either way round. It is a flag
 // about two children of this node — the Select whose OPTION it is, and the updatability beside it — and not
 // about a sibling's text, which is why it is allowed to live here.
-public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, [property: Spelling] bool UpdatabilityBeforeOptions = false) : CursorSource; public sealed record Prepared(StatementReference Statement) : CursorSource; }
+public abstract record CursorSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorSource() { } public sealed record Query(Statement.Select Select, UpdatabilityClause? Updatability, bool UpdatabilityBeforeOptions = false) : CursorSource { [Spelling] public bool UpdatabilityBeforeOptions { get => _updatabilityBeforeOptions.Value; init => _updatabilityBeforeOptions = new(value); } SqlSpelling<bool> _updatabilityBeforeOptions = new(UpdatabilityBeforeOptions); } public sealed record Prepared(StatementReference Statement) : CursorSource; }
 // T-SQL: DECLARE CURSOR (Transact-SQL). `Underscored` is `READ_ONLY`, which the ISO form of that page
 // publishes where the standard and T-SQL's `SET @c = CURSOR` write `READ ONLY`.
-public sealed record UpdatabilityClause(bool ReadOnly, SqlList<Identifier> UpdateColumns, [property: Spelling] bool Underscored = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
+public sealed record UpdatabilityClause(bool ReadOnly, SqlList<Identifier> UpdateColumns, bool Underscored = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Underscored { get => _underscored.Value; init => _underscored = new(value); } SqlSpelling<bool> _underscored = new(Underscored);
 	public void Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
