@@ -24,6 +24,11 @@
 		<AssemblyMetadata Include="DotGramSourceRoot" Value="$(MSBuildThisFileDirectory)" />
 	</ItemGroup>
 
+	<!-- The platform's hang-dump extension in every test project: the hang-dump options of `dotnet test` end a hung run with a dump of the process instead of waiting for the job to be killed. -->
+	<ItemGroup Condition="'$(IsTestProject)' == 'true'">
+		<PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
+	</ItemGroup>
+
 	<PropertyGroup>
 		<LangVersion>latest</LangVersion>
 		<Nullable>enable</Nullable>
