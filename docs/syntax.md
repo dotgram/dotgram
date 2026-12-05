@@ -4367,7 +4367,8 @@ full stop: ` at 5.`, the offset `Position` gives, in invariant digits; over segm
 where a line is a segment and a column an offset in it, ` at line 2, column 1.`. A refused
 element of a `yield` says what was expected there, with the same text the parse of the whole
 collection gives at that place: `Expected ';' at 17.`, and `Expected Row or end of input at 3.`
-where the collection could have ended before it.
+where the collection could have ended before it; empty input, where the collection must hold an
+element (`Rule+`), is refused by what the element wanted, as the parse refuses it.
 
 **An exception the host's own code throws is not an outcome.** A factory after `=>`, a guard
 after `when`, an external recognizer: what they throw propagates from every publication, with
