@@ -16,7 +16,7 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   ([§6.5](syntax.md#65-maxextrastacks-how-deep-a-reading-may-go)). A reading over a window — a
   `TextReader` or a `Stream` — cannot move to another stack, and fails where the stack runs low.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
-  `maxRetained` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
+  `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
   ([§6.3](syntax.md#63-the-input-type-picks-the-execution-mode)). It bounds the input retained, not
   the parser's whole memory.
@@ -24,7 +24,7 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   an immutable `ParserLimits` that starts as what `[Gram]` wrote (`MaxExtraStacks`,
   `MaxBufferedInputLength`) and that a program changes while it runs:
   `MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4)`. A parse reads it once, as it begins,
-  so setting it while other threads parse is safe, and a call's own `maxRetained` still wins
+  so setting it while other threads parse is safe, and a call's own `maxBufferedInputLength` still wins
   ([§6.5](syntax.md#limits-at-run-time)). The packages say so in their own words:
   `TransactSqlParser.Limits`, `SqlStandardParser.Limits`, `Sql92Parser.Limits` and `PostgreSqlParser.Limits`
   in `DotGram.Sql`, each of which its `Located` reads too,
@@ -56,9 +56,9 @@ Plainly, as of this version:
   limit set. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until
-  the longest record fits, and there is no `maxRetained` on it: a file of one line without a line end
+  the longest record fits, and there is no `maxBufferedInputLength` on it: a file of one line without a line end
   is held whole. A grammar over segments reads its lines through the same window. Only the `stream`
-  forms take `maxRetained`.
+  forms take `maxBufferedInputLength`.
 - **JSON has no depth limit by default.** `DotGram.Web` reads nesting as deep as the input goes, on as
   many stacks as it takes (a test reads 100,000 levels), and the memory of the tree grows with it.
   RFC 8259 §9 lets a parser set a limit; this one leaves it to the caller. `WebParsers.Limits` bounds
@@ -73,7 +73,7 @@ Plainly, as of this version:
 - **Bound the length before the parse.** For text in memory, check its length; for a request body,
   its declared and actual size. That bounds the time and the memory of every grammar the generator
   did not warn about, and JSON's depth with it: a level takes a character at least.
-- **Read a stream with `stream` and pass `maxRetained`** where a single record could be arbitrarily
+- **Read a stream with `stream` and pass `maxBufferedInputLength`** where a single record could be arbitrarily
   long, or put a counting `TextReader` in front of the reader overload that refuses past a size.
 - **Set `Limits.MaxExtraStacks`** — or `MaxExtraStacks` on `[Gram]` for a grammar of your own — on a
   recursive grammar that faces input it did not write, so a nest past what any real input holds fails

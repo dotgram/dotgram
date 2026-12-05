@@ -2443,7 +2443,7 @@ whether the result is lazy. The words on the left are written in that order, eac
 
 A publication is a method of the generated class, and a `parse` is two, `Name` and `TryName`, so what
 it is called is the name of members of the class: it may not be `Match`, `Outcome`, `SourceSpan`,
-`ParserInput`, `OnRecovered`, `OnHandingOff`, `OnTakingOver`, `Limits` or `ParserLimits`, which the class declares for its callers, nor `Failure`, `ParserEntry`, `DefaultBufferSize` or `DefaultMaxRetained`, which it
+`ParserInput`, `OnRecovered`, `OnHandingOff`, `OnTakingOver`, `Limits` or `ParserLimits`, which the class declares for its callers, nor `Failure`, `ParserEntry`, `DefaultInitialBufferSize` or `DefaultMaxBufferedInputLength`, which it
 declares internal for its own use, nor in a grammar read over tokens `Scan`, which it declares internal for the
 host's own code, nor `GramTrace`, `GramRead`, `GramMachine`, `GramWhy`, `GramTraceLog`, `GramProfile` or `Tracing`,
 which a trace build of the grammar declares (§6.9) — in every build, traced or not, so that a grammar a
@@ -2804,19 +2804,20 @@ reader overload for that publication. The added methods use the same names, over
 
 ```csharp
 Match<Document> TryParseDocument(TextReader input,
-    int? bufferSize = null, int? maxRetained = null);
+    int? initialBufferSize = null, int? maxBufferedInputLength = null);
 Document ParseDocument(TextReader input,
-    int? bufferSize = null, int? maxRetained = null);
+    int? initialBufferSize = null, int? maxBufferedInputLength = null);
 ```
 
 A null buffer parameter takes the grammar's own default, and a number takes precedence for
 that call. The defaults are `[Gram(..., InitialBufferSize = 4096, MaxBufferedInputLength = int.MaxValue)]`,
 the values shown being what applies where the attribute does not say; a `[GramParserVariant]`
 inherits them and may set its own. The generated class holds them as the read-only
-`DefaultBufferSize` and `DefaultMaxRetained`, internal to the assembly: code beside the grammar
-can read them, a caller in another assembly cannot. Either set to zero or less is `GRAM0009`.
-What a null `maxRetained` takes is the class's `Limits.MaxBufferedInputLength`, which starts as
-`DefaultMaxRetained` and which a program may change while it runs (§6.5, *Limits at run time*).
+`DefaultInitialBufferSize` and `DefaultMaxBufferedInputLength`, internal to the assembly: code
+beside the grammar can read them, a caller in another assembly cannot. Either set to zero or less
+is `GRAM0009`. What a null `maxBufferedInputLength` takes is the class's
+`Limits.MaxBufferedInputLength`, which starts as `DefaultMaxBufferedInputLength` and which a
+program may change while it runs (§6.5, *Limits at run time*).
 
 The byte form uses `Stream` under the same method names. Explicit buffered input
 does not imply a lazy result: `parse` returns its declared result unless `yield`
@@ -2849,7 +2850,7 @@ interface dispatch per symbol. A short nonempty read is not EOF. Refilling does 
 restart recognition or rerun semantic guards. Backtracking changes a logical index
 into retained input; the source need not support seeking.
 
-`bufferSize` is the initial logical capacity. `maxRetained` bounds retained input
+`initialBufferSize` is the initial logical capacity. `maxBufferedInputLength` bounds retained input
 elements, not total parser memory; both must be positive. Storage is rented from
 `ArrayPool<T>`; a larger pool bucket does not increase the read size or retention
 limit. Buffers are cleared and returned on completion, failure, or disposal of a
@@ -2860,7 +2861,7 @@ buffer goes back to the pool, because renting a fresh one costs every parse that
 needed and reuses a proven-dead prefix, compacting on refill rather than on every
 symbol. Exceeding retention or position capacity throws `IOException`, separately
 from a grammar mismatch; for retention the message names the limit and says to pass a
-larger `maxRetained`. Determining EOF at the retention limit may consume one
+larger `maxBufferedInputLength`. Determining EOF at the retention limit may consume one
 additional element before reporting that limit.
 
 Release analysis is currently conservative: source-independent, single-rule
@@ -3169,7 +3170,7 @@ began on or one it was carried to, in its first reading of a refused input or th
 that writes the message — keeps the limits it began with, and one begun after the set reads the
 new ones. Nothing is locked, and a parse pays one read of a static field for it.
 
-Which value applies, first to last: a call's own `maxRetained`, where a buffered overload is
+Which value applies, first to last: a call's own `maxBufferedInputLength`, where a buffered overload is
 given one; then `Limits`; then the attribute's value, which is what `ParserLimits.Default` holds.
 `MaxExtraStacks` has no argument of a call.
 

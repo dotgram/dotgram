@@ -605,7 +605,7 @@ static partial class CSharpEmitter
 		/// <remarks>
 		/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
 		/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-		/// <c>maxRetained</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
 		/// </remarks>
 		/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 		public static ParserLimits Limits
@@ -639,7 +639,7 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-			/// passes no <c>maxRetained</c>; past it the parse throws <c>IOException</c>.
+			/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxBufferedInputLength { get; }

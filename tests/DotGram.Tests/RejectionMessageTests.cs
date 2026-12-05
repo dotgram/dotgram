@@ -299,7 +299,7 @@ public sealed class RejectionMessageTests
 			var parse = host.GetType("Grammar")!.GetMethods().Single(one =>
 				one.Name == "TryParseStart" && one.GetParameters()[0].ParameterType == (input is Stream ? typeof(Stream) : typeof(TextReader)) &&
 				one.ReturnType.Name.StartsWith("Match", StringComparison.Ordinal));
-			var arguments = parse.GetParameters().Select((one, at) => at == 0 ? input : one.Name == "bufferSize" ? buffer : one.DefaultValue).ToArray();
+			var arguments = parse.GetParameters().Select((one, at) => at == 0 ? input : one.Name == "initialBufferSize" ? buffer : one.DefaultValue).ToArray();
 			var match = parse.Invoke(null, arguments)!;
 			var value = (IEnumerable)match.GetType().GetProperty("Value")!.GetValue(match)!;
 			var told  = value.Cast<object>().Select(static one => one.ToString()!).ToArray();

@@ -1373,11 +1373,11 @@ static partial class CSharpEmitter
 		if (machines.Exists(static compiled => compiled.Machine.BufferedInput))
 		{
 			// What a streaming overload takes where its caller passes null: the grammar's own
-			// [Gram(MaxRetained, BufferSize)], read-only here, overridden per call.
-			file.Line("/// <summary>What a buffered parse retains at most where a call does not say ([Gram(MaxRetained)]).</summary>");
-			file.Line($"internal const int DefaultMaxRetained = {options.MaxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
-			file.Line("/// <summary>A buffered parse's initial capacity where a call does not say ([Gram(BufferSize)]).</summary>");
-			file.Line($"internal const int DefaultBufferSize = {options.BufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+			// [Gram(MaxBufferedInputLength, InitialBufferSize)], read-only here, overridden per call.
+			file.Line("/// <summary>What a buffered parse retains at most where a call does not say ([Gram(MaxBufferedInputLength)]).</summary>");
+			file.Line($"internal const int DefaultMaxBufferedInputLength = {options.MaxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+			file.Line("/// <summary>A buffered parse's initial capacity where a call does not say ([Gram(InitialBufferSize)]).</summary>");
+			file.Line($"internal const int DefaultInitialBufferSize = {options.BufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
 			file.Line();
 		}
 
@@ -2406,7 +2406,7 @@ static partial class CSharpEmitter
 		}
 	}
 
-	/// <summary>The parameters of a declaration without their defaults (<c>int? bufferSize = null</c>).</summary>
+	/// <summary>The parameters of a declaration without their defaults (<c>int? initialBufferSize = null</c>).</summary>
 	static string WithoutDefaults(string parameters)
 	{
 		return parameters.Replace(" = null", "");

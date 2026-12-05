@@ -67,14 +67,14 @@ public sealed class LongRecordTests
 	/// The window a reader is read through holds the element it is in the middle of, and the
 	/// recovery's skip is part of that element, so the line is held whole while it is skipped: the
 	/// window grows to it, and nothing bounds that growth (docs/syntax.md §6.3 — the reader form
-	/// takes no <c>maxRetained</c>). What is asserted is that it is the LINE that is held and not
+	/// takes no <c>maxBufferedInputLength</c>). What is asserted is that it is the LINE that is held and not
 	/// more: the growth from a line of <see cref="ShortLine"/> characters to one of
 	/// <see cref="LongLine"/> is at most <see cref="Window"/> bytes a character: the window, grown by
 	/// doubling, and the buffer it grew from. A parse that kept a copy of the skipped text beside
 	/// the window fails it.
 	/// </para>
 	/// <para>
-	/// The buffered form with no limit (<c>maxRetained</c> left at <c>int.MaxValue</c>) holds the same
+	/// The buffered form with no limit (<c>maxBufferedInputLength</c> left at <c>int.MaxValue</c>) holds the same
 	/// way and is asserted the same way, lazily and whole.
 	/// </para>
 	/// </remarks>
@@ -110,7 +110,7 @@ public sealed class LongRecordTests
 	/// <para>
 	/// This is today's behaviour and not a promise that the line can be skipped. The recovery's skip
 	/// over a bad element is held like any other part of the element, so a line longer than
-	/// <c>maxRetained</c> is not stepped over: the parse throws the <c>IOException</c> §6.3 names for
+	/// <c>maxBufferedInputLength</c> is not stepped over: the parse throws the <c>IOException</c> §6.3 names for
 	/// a retention limit, with the limit in its message, and the records after the line are not read.
 	/// What it must not do is hold more than the limit on the way: the peak at a line four times as
 	/// long is the same, within <see cref="Slack"/>, because neither run holds more than the window.
@@ -133,7 +133,7 @@ public sealed class LongRecordTests
 			var failure = Assert.IsType<IOException>(run.Failure);
 
 			Assert.Contains(Retained.ToString(), failure.Message, StringComparison.Ordinal);
-			Assert.Contains("maxRetained",        failure.Message, StringComparison.Ordinal);
+			Assert.Contains("maxBufferedInputLength", failure.Message, StringComparison.Ordinal);
 		}
 
 		Assert.True(

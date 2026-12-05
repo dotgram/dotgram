@@ -249,7 +249,7 @@ public sealed partial class BackReferenceTests
 					var thrown = Assert.Throws<TargetInvocationException>(() => Over(assembly, "TryParseR", input, over, 1, retained: 8));
 
 					Assert.IsType<IOException>(thrown.InnerException);
-					Assert.Contains("maxRetained", thrown.InnerException!.Message, StringComparison.Ordinal);
+					Assert.Contains("maxBufferedInputLength", thrown.InnerException!.Message, StringComparison.Ordinal);
 				}
 
 				Assert.Equal((true, "aaa:aaa"), Answer(Over(assembly, "TryParseR", "aaa:aaa", over, 1, retained: 8)));
