@@ -2368,7 +2368,7 @@ static partial class CSharpEmitter
 		var declared = file.Length;
 		var outer    = limited is null
 			? block
-			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {Undecorated(WithoutDefaults(parameters))})", reads);
+			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
 
 		if (lazy && checks.Count > 0)
 		{
@@ -2378,7 +2378,7 @@ static partial class CSharpEmitter
 			file.Line($"return {LazyIterator}({arguments});");
 			file.Line();
 
-			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{Undecorated(WithoutDefaults(parameters))})");
+			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{WithoutDefaults(parameters)})");
 
 			// The iterator closes before the form does, and so before the form's body is written again as its
 			// limited form's.
@@ -2422,47 +2422,109 @@ static partial class CSharpEmitter
 	static List<NullCheck> NullChecks(string parameters)
 	{
 		var checks = new List<NullCheck>();
-		var input  = parameters.IndexOf(" input", StringComparison.Ordinal);
 
-		if (input > 0)
+		foreach (var parameter in Declared(parameters))
 		{
-			var type = parameters.Substring(0, input);
-
-			if (!type.EndsWith("?", StringComparison.Ordinal) &&
-				!type.StartsWith("global::System.ReadOnlyMemory<", StringComparison.Ordinal) &&
-				!type.StartsWith("global::System.ReadOnlySpan<", StringComparison.Ordinal))
+			if (parameter.Name == "input" && !Nullable(parameter.Type) &&
+				!parameter.Type.StartsWith("global::System.ReadOnlyMemory<", StringComparison.Ordinal) &&
+				!parameter.Type.StartsWith("global::System.ReadOnlySpan<", StringComparison.Ordinal))
 				checks.Add(new NullCheck("if (input == null)", "throw new global::System.ArgumentNullException(nameof(input));"));
-		}
 
-		if (HasContext(parameters))
-		{
-			var at = ContextAt(parameters);
-
-			if (parameters[at - 1] != '?')
+			if (parameter.Name == "context" && !Nullable(parameter.Type))
 				checks.Add(new NullCheck("if ((object)context == null)", "throw new global::System.ArgumentNullException(nameof(context));"));
 		}
 
 		return checks;
 	}
 
+	/// <summary>Whether a parameter's type, as it is written, may be null.</summary>
+	static bool Nullable(string type)
+	{
+		return type.EndsWith("?", StringComparison.Ordinal);
+	}
+
 	/// <summary>Whether <paramref name="parameters"/> take the grammar's context.</summary>
 	static bool HasContext(string parameters)
 	{
-		return ContextAt(parameters) > 0;
+		return Declared(parameters).Exists(static one => one.Name == "context");
 	}
 
-	/// <summary>Where the name of the context parameter begins, past the space after its type; -1 where there is none.</summary>
-	static int ContextAt(string parameters)
-	{
-		for (var at = parameters.IndexOf(" context", StringComparison.Ordinal); at > 0; at = parameters.IndexOf(" context", at + 1, StringComparison.Ordinal))
-		{
-			var end = at + " context".Length;
+	/// <summary>
+	/// One parameter of a form as it is declared: its attributes, its type with any modifier in front of it, its name,
+	/// and the declaration without the attributes or a default.
+	/// </summary>
+	readonly record struct Parameter(string Attributes, string Type, string Name, string Plain);
 
-			if (end == parameters.Length || parameters[end] is ',' or ')')
-				return at;
+	/// <summary>
+	/// <paramref name="parameters"/> taken apart as C# reads a parameter list: split at the commas outside brackets,
+	/// parentheses and literals, each one's attributes, default and name taken off by the same rule. Not searched for a
+	/// name: an attribute's literal (a language id) may hold any text, a parameter's name and a comma included.
+	/// </summary>
+	static List<Parameter> Declared(string parameters)
+	{
+		var declared = new List<Parameter>();
+		var start    = 0;
+
+		for (var at = 0; at <= parameters.Length; at = PastDeclared(parameters, at))
+		{
+			if (at < parameters.Length && parameters[at] != ',')
+				continue;
+
+			var one        = parameters.Substring(start, at - start).Trim();
+			var attributes = 0;
+
+			while (attributes < one.Length && one[attributes] == '[')
+			{
+				attributes = PastDeclared(one, attributes);
+
+				while (attributes < one.Length && one[attributes] == ' ')
+					attributes++;
+			}
+
+			var bare     = one.Substring(attributes);
+			var assigned = bare.IndexOf(" = ", StringComparison.Ordinal);
+			var typed    = assigned < 0 ? bare : bare.Substring(0, assigned);
+			var space    = typed.LastIndexOf(' ');
+
+			if (one.Length > 0)
+				declared.Add(new Parameter(one.Substring(0, attributes), typed.Substring(0, space), typed.Substring(space + 1), typed));
+
+			start = at + 1;
 		}
 
-		return -1;
+		return declared;
+	}
+
+	/// <summary>
+	/// Where what begins at <paramref name="at"/> ends: past a literal, or past the bracket or parenthesis that closes
+	/// one opened there, or one character on.
+	/// </summary>
+	static int PastDeclared(string text, int at)
+	{
+		if (at >= text.Length)
+			return at + 1;
+
+		var c = text[at];
+
+		if (c is '"' or '\'')
+		{
+			for (at++; at < text.Length && text[at] != c; at++)
+				if (text[at] == '\\')
+					at++;
+
+			return at + 1;
+		}
+
+		var close = c switch { '[' => ']', '(' => ')', '<' => '>', '{' => '}', _ => '\0' };
+
+		if (close == '\0')
+			return at + 1;
+
+		for (at++; at < text.Length && text[at] != close; at = PastDeclared(text, at))
+		{
+		}
+
+		return at + 1;
 	}
 
 	/// <summary>
@@ -2521,10 +2583,14 @@ static partial class CSharpEmitter
 		}
 	}
 
-	/// <summary>The parameters of a declaration without their defaults (<c>int? initialBufferSize = null</c>).</summary>
+	/// <summary>
+	/// The parameters of a declaration without their defaults (<c>int? initialBufferSize = null</c>) and without the
+	/// attributes a public form declares on them: for the limited form, which nobody calls with a literal, and for a lazy
+	/// form's local iterator, whose parameters take none below C# 9 (<see cref="Declared"/>).
+	/// </summary>
 	static string WithoutDefaults(string parameters)
 	{
-		return parameters.Replace(" = null", "");
+		return string.Join(", ", Declared(parameters).Select(static one => one.Plain));
 	}
 
 	/// <summary>
@@ -7273,29 +7339,7 @@ file.Line("return spare;");
 	/// <summary>What the value of a <c>bool TryParse…</c> is annotated with (<c>GramCompilerOptions.MaybeNullWhen</c>).</summary>
 	internal const string MaybeNullWhenFalse = "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] ";
 
-	/// <summary>
-	/// <paramref name="parameters"/> without the attributes a public form declares on them: for the limited form, which
-	/// nobody calls with a literal, and for a lazy form's local iterator, whose parameters take none below C# 9.
-	/// </summary>
-	/// <remarks>
-	/// Taken apart as they were put together, not matched by a pattern: the language id is a string literal, which may
-	/// hold any character an attribute's own syntax does, a bracket included.
-	/// </remarks>
-	static string Undecorated(string parameters)
-	{
-		parameters = parameters.Replace(MaybeNullWhenFalse, "");
 
-		if (!parameters.StartsWith(StringSyntaxOpen, StringComparison.Ordinal))
-			return parameters;
-
-		// Past the literal's closing quote, skipping what it escapes, and past the `)] ` after it.
-		var at = StringSyntaxOpen.Length + 1;
-
-		while (parameters[at] != '"')
-			at += parameters[at] == '\\' ? 2 : 1;
-
-		return parameters.Substring(at + ")] ".Length + 1);
-	}
 
 	/// <summary>
 	/// One machine as the planning stage weighs it: what it reads and how it would be read, before

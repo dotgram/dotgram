@@ -327,6 +327,33 @@ public sealed class ParseFormContractTests
 	}
 
 	/// <summary>
+	/// A language id is text the forms' parameters are not read from: one that spells a parameter (<c>a context)</c>,
+	/// <c>x? input</c>) neither invents a check of a context the forms do not take nor drops the check of the input.
+	/// </summary>
+	[Theory]
+	[InlineData("a context)")]
+	[InlineData("x? input")]
+	[InlineData("y, string context = null")]
+	public void A_language_id_spelling_a_parameter_changes_no_check(string id)
+	{
+		var assembly = GeneratorDriverTests.Build(
+			"[DotGram.Gram(\"Word : @string = t: ['a'..'z']+ & ';' => @(t)\\nWords : @string[] = Word*\\npositional parse Word\\nparse Words as Each yield : @string\")]\n" +
+			$"[DotGram.GramLanguage({CSharpString(id)})]\n" +
+			"public static partial class Host\n{\n}\n");
+		var host  = assembly.GetType("Host")!;
+		var forms = Forms(host, "input");
+
+		Assert.True(forms.Length >= 6, $"only {forms.Length} forms take an input");
+		Unrefused(host, forms, "input");
+	}
+
+	/// <summary><paramref name="text"/> as a C# literal.</summary>
+	static string CSharpString(string text)
+	{
+		return "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
+	}
+
+	/// <summary>
 	/// Where the full name of an attribute would mean two types — the framework's and a polyfill another assembly makes
 	/// visible (CS0433), or the framework's and one the compilation declares itself (CS0436) — the signature carries
 	/// none, and the compilation builds without an error or a warning in what was generated.
