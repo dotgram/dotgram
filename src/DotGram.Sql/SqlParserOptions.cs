@@ -24,7 +24,8 @@ public sealed class SqlParserOptions
 	/// </summary>
 	/// <remarks>
 	/// Locations cost a reading something, so they are asked for. A located tree equals the plain one: a span takes no
-	/// part in equality.
+	/// part in equality. T-SQL and PostgreSQL locate; the standard's parsers, SQL:2023 and SQL-92, have no located
+	/// reading yet, and their trees carry no span whichever this says.
 	/// </remarks>
 	public bool Locations { get; init; }
 
