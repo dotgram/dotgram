@@ -235,8 +235,8 @@ GluedNumber = (Real | Decimal | Integer) ~ Identifier
 // `$1` and the label `x`, and the server does not.
 GluedParameter = Parameter ~ Identifier
 
-// gram.y Sconst after UESCAPE: the escape character, in a plain or an escape string.
-Uescape : @string = "UESCAPE"i & e: (String | EscapeString) & when @(Nodes.IsEscape(e)) => @(e)
+// gram.y Sconst after UESCAPE: the escape character, in a string of any form.
+Uescape : @string = "UESCAPE"i & e: (String | EscapeString | DollarQuoted) & when @(Nodes.IsEscape(e)) => @(e)
 
 // ── The expressions: gram.y a_expr, b_expr, c_expr ──────────────────────────
 //
