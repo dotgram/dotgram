@@ -15,8 +15,9 @@ namespace DotGram.Sql;
 /// </para>
 /// <para>
 /// A window is read from its start and need not be read to its end: <see cref="SqlMatch{T}.Length"/> says how much of
-/// it the value was read from. A refusal is answered, not thrown; an exception thrown by code the reading calls passes
-/// through.
+/// it the value was read from. A refusal is answered, not thrown, but for a text nested deeper than the parser's
+/// <see cref="SqlParserLimits"/> allow, which throws <see cref="InsufficientExecutionStackException"/>; an exception
+/// thrown by code the reading calls passes through.
 /// </para>
 /// <para>
 /// The names are the same in every dialect, and what an entry reads is the dialect's own: each entry's table says

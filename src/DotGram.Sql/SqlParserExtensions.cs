@@ -22,7 +22,9 @@ namespace DotGram.Sql;
 /// <see cref="ISqlParser.TryParseScript"/> reads a window.
 /// </para>
 /// <para>
-/// <c>TryParse</c> never throws for what the text says; an exception thrown by code the reading calls passes through.
+/// <c>TryParse</c> never throws for what the text says, with one exception: a text nested deeper than the parser's
+/// <see cref="SqlParserLimits"/> allow throws <see cref="InsufficientExecutionStackException"/>. An exception thrown by
+/// code the reading calls passes through.
 /// <c>Parse</c> throws <see cref="SqlParseException"/> where <c>TryParse</c> refuses.
 /// </para>
 /// <para>
