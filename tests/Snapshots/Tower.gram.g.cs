@@ -11,6 +11,9 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static int ParseTower(string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			ParserLimits? limits = null;
 
 			var match = LimitedTry_DotGram_ParseTower(limits, input);
@@ -27,6 +30,9 @@ namespace DotGram.Snapshots
 
 		internal static int Limited_DotGram_ParseTower(ParserLimits? limits, string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var match = LimitedTry_DotGram_ParseTower(limits, input);
 
 			if (match.IsSuccess)
@@ -42,6 +48,9 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Tower</c>, answering rather than throwing.</summary>
 		public static Match<int> TryParseTower(string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -70,6 +79,9 @@ namespace DotGram.Snapshots
 		internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -102,6 +114,9 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseTower(string input, out int value)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -121,6 +136,9 @@ namespace DotGram.Snapshots
 		internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, out int value)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -144,12 +162,14 @@ namespace DotGram.Snapshots
 		/// reading began and how far it got, so a caller may go on from it. A position
 		/// is an offset into the text.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
 		public static Match<int> TryParseTower(string input, int at)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
-			{
-				return Match<int>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-			}
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -185,10 +205,11 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
-			{
-				return Match<int>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-			}
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -226,8 +247,12 @@ namespace DotGram.Snapshots
 		/// On a reading, <paramref name="at"/> moves to the end of what was read; on a
 		/// refusal it stays where it was.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
 		public static bool TryParseTower(string input, ref int at, out int value)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -253,6 +278,9 @@ namespace DotGram.Snapshots
 		internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, ref int at, out int value)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
@@ -282,12 +310,17 @@ namespace DotGram.Snapshots
 		/// <c>at + length</c> on; it is not required to reach that far, and what comes back
 		/// says how far it got. Positions are offsets into the whole input.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="length"/> is negative or reaches past the end of the input.</exception>
 		public static Match<int> TryParseTower(string input, int at, int length)
 		{
-			if (at < 0 || length < 0 || at > input.Length - length)
-			{
-				return Match<int>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-			}
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -323,10 +356,13 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
-			if (at < 0 || length < 0 || at > input.Length - length)
-			{
-				return Match<int>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-			}
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -364,10 +400,17 @@ namespace DotGram.Snapshots
 		/// On a reading, <paramref name="at"/> moves to the end of what was read; on a
 		/// refusal it stays where it was.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="length"/> is negative or reaches past the end of the input.</exception>
 		public static bool TryParseTower(string input, ref int at, int length, out int value)
 		{
-			if (at < 0 || length < 0 || at > input.Length - length)
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -392,8 +435,13 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
-			if (at < 0 || length < 0 || at > input.Length - length)
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -3106,14 +3154,18 @@ namespace DotGram.Snapshots
                                (inner >= 0);
 #line default
 
-		/// <summary>What kind of answer a publication gave (docs/syntax.md §7.5).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <remarks>
+		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
+		/// never set — is not a success.
+		/// </remarks>
 		public enum Outcome
 		{
-			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
-			Success,
-
 			/// <summary>The input was there and did not fit.</summary>
 			NoMatch,
+
+			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
+			Success,
 
 			/// <summary>The input ran out where more was needed.</summary>
 			Starved,
@@ -3147,7 +3199,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (docs/syntax.md §7.5).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -3285,7 +3337,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (docs/syntax.md §6.3).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -3294,6 +3346,27 @@ namespace DotGram.Snapshots
 			/// into a buffer rather than an offset into the input, so an <c>int</c>.
 			/// </summary>
 			public int Length { get; }
+
+			/// <summary>
+			/// The outcome, where it was said as <c>at</c> and the <c>Position</c>, then the value or why there
+			/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+			/// </summary>
+			/// <remarks>
+			/// The position is an offset into the whole input, as <c>Position</c> is, written without regard
+			/// to the culture; over segments it is an offset into the segments joined. A refusal's
+			/// <c>Error</c> is built here, as it is wherever it is asked for.
+			/// </remarks>
+			public override string ToString()
+			{
+				var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+
+				if (IsSuccess)
+					return said + ": " + (Value == null ? "null" : Value.ToString());
+
+				var error = Error;
+
+				return error == null ? said : said + ": " + error;
+			}
 
 			internal static Match<T> Success(T value, long position, int length)
 			{
@@ -3635,7 +3708,7 @@ namespace DotGram.Snapshots
 		/// <remarks>
 		/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
 		/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-		/// <c>maxRetained</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
 		/// </remarks>
 		/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 		public static ParserLimits Limits
@@ -3669,7 +3742,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-			/// passes no <c>maxRetained</c>; past it the parse throws <c>IOException</c>.
+			/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxBufferedInputLength { get; }
