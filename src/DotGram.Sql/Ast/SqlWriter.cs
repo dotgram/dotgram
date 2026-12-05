@@ -587,9 +587,12 @@ public static partial class SqlWriter
 		/// </summary>
 		string ConstantText(LiteralValue literal, LiteralSpelling? spelling, string value, bool national = false)
 		{
-			// PostgreSQL's strings hold no zero character, whatever the form.
+			// PostgreSQL's strings hold no zero character and no half of a surrogate pair, whatever the form.
 			if (postgreSql && value.IndexOf('\0') >= 0)
 				throw Misplaced(literal, "Text", "with a zero character, which PostgreSQL's strings do not hold");
+
+			if (postgreSql && LoneSurrogate(value))
+				throw Misplaced(literal, "Text", "with half of a surrogate pair, which is no character PostgreSQL holds");
 
 			if (spelling is { } written && (literal is LiteralValue.String || postgreSql)
 				&& QuotedText.String(dialect, written.Written, written.UnicodeEscape, out var readNational, out _) is { } read
@@ -597,6 +600,20 @@ public static partial class SqlWriter
 				return written.UnicodeEscape is { } escape ? written.Written + "UESCAPE'" + escape + "'" : written.Written;
 
 			return (national ? "N" : "") + QuotedText.Quote(value);
+		}
+
+		/// <summary>Whether a text holds half of a surrogate pair without the other half beside it.</summary>
+		static bool LoneSurrogate(string text)
+		{
+			for (var at = 0; at < text.Length; at++)
+			{
+				if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+					at++;
+				else if (char.IsSurrogate(text[at]))
+					return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>The spelling of a binary or bit string where this dialect reads it as the text, or null where it does not.</summary>

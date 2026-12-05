@@ -329,6 +329,8 @@ public sealed class LiteralSpellingTests
 	[InlineData("typed constant of a type named timestamp in PostgreSQL")]
 	[InlineData("typed constant of a type named interval in PostgreSQL")]
 	[InlineData("typed constant of a user's type named date in PostgreSQL")]
+	[InlineData("lone surrogate in PostgreSQL")]
+	[InlineData("lone surrogate in a typed constant in PostgreSQL")]
 	public void A_meaning_a_dialect_cannot_say_is_refused(string which)
 	{
 		var set  = new CharacterSetName(new QualifiedName(new Identifier("latin1")));
@@ -361,6 +363,8 @@ public sealed class LiteralSpellingTests
 			"typed constant of a type named timestamp in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("timestamp")), []), "x"),
 			"typed constant of a type named interval in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("interval")), []), "x"),
 			"typed constant of a user's type named date in PostgreSQL" => new LiteralValue.Typed(new DataType.UserDefined(new QualifiedName(new Identifier("date"))), "x"),
+			"lone surrogate in PostgreSQL"                    => new LiteralValue.String("a\uD83D"),
+			"lone surrogate in a typed constant in PostgreSQL" => new LiteralValue.Typed(@int, "\uDE00a"),
 			_                                                 => throw new ArgumentOutOfRangeException(nameof(which)),
 		};
 
