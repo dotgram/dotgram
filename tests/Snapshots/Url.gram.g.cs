@@ -42,31 +42,10 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Url</c>, answering rather than throwing.</summary>
 		public static Match<global::DotGram.Snapshots.Url.UrlValue> TryParseUrl(string input)
 		{
-			var text    = global::System.MemoryExtensions.AsSpan(input);
-			var failure = new Failure { Quiet = true };
-
-			var end = RecWhole_DotGram_Url(text, 0, ref failure, out var recognized);
-
-			if (end < 0)
-			{
-				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
-			}
-
-			if (end < 0)
-			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-				var otherwise = starved
-					? "Expected more input."
-					: "Input does not match 'Url'.";
-
-				return Match<global::DotGram.Snapshots.Url.UrlValue>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-			}
-
-			return Match<global::DotGram.Snapshots.Url.UrlValue>.Success(recognized, 0, end);
+			return LimitedTry_DotGram_ParseUrl(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<global::DotGram.Snapshots.Url.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -141,25 +120,10 @@ namespace DotGram.Snapshots
 		/// <summary>Every occurrence of <c>Url</c>, in order, found as it is asked for.</summary>
 		public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.UrlValue>> AllUrls(string input)
 		{
-			for (var start = 0; start <= input.Length; )
-			{
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Url(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					start++;
-					continue;
-				}
-
-				yield return Match<global::DotGram.Snapshots.Url.UrlValue>.Success(recognized, start, end - start);
-
-				// A rule that matches nothing would otherwise find it for ever.
-				start = end > start ? end : start + 1;
-			}
+			return Limited_DotGram_AllUrls(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -190,40 +154,10 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.UrlValue>> AllUrls(global::System.IO.TextReader input)
 		{
-			var window = new Window_DotGram(input, 4096);
-			var start  = 0;
-
-			while (true)
-			{
-				var failure = new Failure();
-
-				var end = Rec_DotGram_Url(window.Span(), start, ref failure, out var recognized);
-
-				if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
-				{
-					window.Extend(ref start);
-					continue;
-				}
-
-				if (end < 0)
-				{
-					if (start >= window.Length)
-						yield break;
-
-					start++;
-					continue;
-				}
-
-				yield return Match<global::DotGram.Snapshots.Url.UrlValue>.Success(recognized, window.Offset + start, end - start);
-
-				// A rule that matches nothing would otherwise find it for ever.
-				start = end > start ? end : start + 1;
-
-				if (start > window.Length)
-					yield break;
-			}
+			return Limited_DotGram_AllUrls(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;

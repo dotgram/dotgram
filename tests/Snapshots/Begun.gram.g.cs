@@ -42,72 +42,10 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Items</c>, answering rather than throwing.</summary>
 		public static Match<string> TryParseItems(string input)
 		{
-			var source = input;
-			var tokens = Tokenize_DotGram(source);
-
-			var starts  = tokens.Starts;
-			var lengths = tokens.Lengths;
-			var count   = tokens.Count;
-
-			if (tokens.Stopped >= 0)
-			{
-				var at = tokens.Stopped;
-
-				Recycle_DotGram(tokens);
-
-				var stopped = at < source.Length ? source[at] : '\0';
-
-				return Match<string>.Failed(Outcome.NoMatch, at >= source.Length ? "Expected more input." : "Unexpected character '" + (global::System.Char.IsControl(stopped) || stopped == '\'' || stopped == '\\' ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString()) + "'.", at, null, null);
-			}
-
-			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
-
-			var end = RecWhole_DotGram_Items(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-			if (end < 0)
-			{
-				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_Items(text, 0, ref failure, out recognized, source, starts, lengths);
-			}
-
-			if (end < 0)
-			{
-				if (tokens.Cut && failure.Position >= count - 1)
-				{
-					Recycle_DotGram(tokens);
-
-					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-				}
-
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-				var otherwise = starved
-					? "Expected more input."
-					: "Input does not match 'Items'.";
-
-				var at = failure.Position < count ? starts[failure.Position] : source.Length;
-
-				Recycle_DotGram(tokens);
-
-				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-			}
-
-			if (tokens.Cut && end == count)
-			{
-				Recycle_DotGram(tokens);
-
-				return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-			}
-
-			var whole = recognized;
-			var over  = end == 0 ? 0 : starts[end - 1] + lengths[end - 1];
-
-			Recycle_DotGram(tokens);
-
-			return Match<string>.Success(whole, 0, over);
+			return LimitedTry_DotGram_ParseItems(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -184,41 +122,10 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseItems(string input, out string value)
 		{
-			var source = input;
-			var tokens = Tokenize_DotGram(source);
-
-			var starts  = tokens.Starts;
-			var lengths = tokens.Lengths;
-			var count   = tokens.Count;
-
-			if (tokens.Stopped >= 0 || tokens.Cut)
-			{
-				Recycle_DotGram(tokens);
-
-				value = default!;
-				return false;
-			}
-
-			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-			var failure = new Failure { Quiet = true };
-
-			var end = RecWhole_DotGram_Items(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-			if (end < 0)
-			{
-				Recycle_DotGram(tokens);
-
-				value = default!;
-				return false;
-			}
-
-			value = recognized;
-
-			Recycle_DotGram(tokens);
-
-			return true;
+			return LimitedTry_DotGram_ParseItems(null, input, out value);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input, out string value)
 		{
 			_ = limits;

@@ -44,31 +44,10 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Tower</c>, answering rather than throwing.</summary>
 			public static Match<int> TryParseTower(string input)
 			{
-				var text    = global::System.MemoryExtensions.AsSpan(input);
-				var failure = new Failure { Quiet = true };
-
-				var end = RecWhole_DotGram_Tower(text, 0, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Tower(text, 0, ref failure, out recognized);
-				}
-
-				if (end < 0)
-				{
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Tower'.";
-
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				return Match<int>.Success(recognized, 0, end);
+				return LimitedTry_DotGram_ParseTower(null, input);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input)
 			{
 				_ = limits;
@@ -148,41 +127,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<int> TryParseTower(string input, int at)
 			{
-				if (at < 0 || at > input.Length)
-				{
-					return Match<int>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-				}
-
-				var text    = global::System.MemoryExtensions.AsSpan(input);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Tower(text, at, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
-				}
-
-				var began = failure.Began;
-
-				if (end < 0)
-				{
-					if (failure.Position < at)
-						failure.Position = at;
-
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Tower'.";
-
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				return Match<int>.Success(recognized, began, end - began);
+				return LimitedTry_DotGram_ParseTower(null, input, at);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, int at)
 			{
 				_ = limits;
@@ -230,28 +178,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseTower(string input, ref int at, out int value)
 			{
-				if (at < 0 || at > input.Length)
-					throw new global::System.ArgumentOutOfRangeException(nameof(at));
-
-				var text    = global::System.MemoryExtensions.AsSpan(input);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Tower(text, at, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					value = default!;
-					return false;
-				}
-
-				var began = failure.Began;
-
-				value = recognized;
-				at = end;
-
-				return true;
+				return LimitedTry_DotGram_ParseTower(null, input, ref at, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, ref int at, out int value)
 			{
 				_ = limits;
@@ -286,41 +216,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<int> TryParseTower(string input, int at, int length)
 			{
-				if (at < 0 || length < 0 || at > input.Length - length)
-				{
-					return Match<int>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-				}
-
-				var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Tower(text, at, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
-				}
-
-				var began = failure.Began;
-
-				if (end < 0)
-				{
-					if (failure.Position < at)
-						failure.Position = at;
-
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Tower'.";
-
-					return Match<int>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				return Match<int>.Success(recognized, began, end - began);
+				return LimitedTry_DotGram_ParseTower(null, input, at, length);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, int at, int length)
 			{
 				_ = limits;
@@ -368,28 +267,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseTower(string input, ref int at, int length, out int value)
 			{
-				if (at < 0 || length < 0 || at > input.Length - length)
-					throw new global::System.ArgumentOutOfRangeException(nameof(at));
-
-				var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Tower(text, at, ref failure, out var recognized);
-
-				if (end < 0)
-				{
-					value = default!;
-					return false;
-				}
-
-				var began = failure.Began;
-
-				value = recognized;
-				at = end;
-
-				return true;
+				return LimitedTry_DotGram_ParseTower(null, input, ref at, length, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseTower(ParserLimits? limits, string input, ref int at, int length, out int value)
 			{
 				_ = limits;

@@ -44,72 +44,10 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Program</c>, answering rather than throwing.</summary>
 			public static Match<string[]> TryParseProgram(string input)
 			{
-				var source = input;
-				var tokens = Tokenize_DotGram(source);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				if (tokens.Stopped >= 0)
-				{
-					var at = tokens.Stopped;
-
-					Recycle_DotGram(tokens);
-
-					var stopped = at < source.Length ? source[at] : '\0';
-
-					return Match<string[]>.Failed(Outcome.NoMatch, at >= source.Length ? "Expected more input." : "Unexpected character '" + (global::System.Char.IsControl(stopped) || stopped == '\'' || stopped == '\\' ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString()) + "'.", at, null, null);
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = RecWhole_DotGram_Program(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
-				}
-
-				if (end < 0)
-				{
-					if (tokens.Cut && failure.Position >= count - 1)
-					{
-						Recycle_DotGram(tokens);
-
-						return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-					}
-
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Program'.";
-
-					var at = failure.Position < count ? starts[failure.Position] : source.Length;
-
-					Recycle_DotGram(tokens);
-
-					return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				if (tokens.Cut && end == count)
-				{
-					Recycle_DotGram(tokens);
-
-					return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-				}
-
-				var whole = recognized;
-				var over  = end == 0 ? 0 : starts[end - 1] + lengths[end - 1];
-
-				Recycle_DotGram(tokens);
-
-				return Match<string[]>.Success(whole, 0, over);
+				return LimitedTry_DotGram_ParseProgram(null, input);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input)
 			{
 				_ = limits;
@@ -186,41 +124,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseProgram(string input, out string[] value)
 			{
-				var source = input;
-				var tokens = Tokenize_DotGram(source);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				if (tokens.Stopped >= 0 || tokens.Cut)
-				{
-					Recycle_DotGram(tokens);
-
-					value = default!;
-					return false;
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = RecWhole_DotGram_Program(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0)
-				{
-					Recycle_DotGram(tokens);
-
-					value = default!;
-					return false;
-				}
-
-				value = recognized;
-
-				Recycle_DotGram(tokens);
-
-				return true;
+				return LimitedTry_DotGram_ParseProgram(null, input, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, out string[] value)
 			{
 				_ = limits;
@@ -268,75 +175,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<string[]> TryParseProgram(string input, int at)
 			{
-				if (at < 0 || at > input.Length)
-				{
-					return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-				}
-
-				var source = input;
-				var tokens = Tokenized_DotGram(source);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				var from = TokenAt_DotGram(starts, count, at);
-
-				if (from < 0)
-				{
-
-					return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Program(text, from, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Program(text, from, ref failure, out recognized, source, starts, lengths);
-				}
-
-				var began = starts[from];
-
-				if (end < 0)
-				{
-					if (failure.Position < from)
-						failure.Position = from;
-
-					if (tokens.Cut && failure.Position >= count - 1)
-					{
-
-						return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-					}
-
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Program'.";
-
-					var halted = failure.Position < count ? starts[failure.Position] : source.Length;
-
-
-					return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				if (tokens.Cut && end == count)
-				{
-
-					return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
-				}
-
-				var whole = recognized;
-				var over  = end == from ? began : starts[end - 1] + lengths[end - 1];
-
-
-				return Match<string[]>.Success(whole, began, over - began);
+				return LimitedTry_DotGram_ParseProgram(null, input, at);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, int at)
 			{
 				_ = limits;
@@ -418,46 +260,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseProgram(string input, ref int at, out string[] value)
 			{
-				if (at < 0 || at > input.Length)
-					throw new global::System.ArgumentOutOfRangeException(nameof(at));
-
-				var source = input;
-				var tokens = Tokenized_DotGram(source);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				var from = TokenAt_DotGram(starts, count, at);
-
-				if (from < 0)
-				{
-
-					value = default!;
-					return false;
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Program(text, from, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0 || (tokens.Cut && end == count))
-				{
-
-					value = default!;
-					return false;
-				}
-
-				var began = starts[from];
-
-				value = recognized;
-				at = end == from ? began : starts[end - 1] + lengths[end - 1];
-
-
-				return true;
+				return LimitedTry_DotGram_ParseProgram(null, input, ref at, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, ref int at, out string[] value)
 			{
 				_ = limits;
@@ -512,75 +318,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static Match<string[]> TryParseProgram(string input, int at, int length)
 			{
-				if (at < 0 || length < 0 || at > input.Length - length)
-				{
-					return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-				}
-
-				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				if (count == 0)
-				{
-					Recycle_DotGram(tokens);
-
-					return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", at + length, null, null);
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Program(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Program(text, 0, ref failure, out recognized, source, starts, lengths);
-				}
-
-				var began = count > 0 ? starts[0] : at;
-
-				if (end < 0)
-				{
-					if (tokens.Cut && failure.Position >= count - 1)
-					{
-						Recycle_DotGram(tokens);
-
-						return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", at + length, null, null);
-					}
-
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Program'.";
-
-					var halted = failure.Position < count ? starts[failure.Position] : at + length;
-
-					Recycle_DotGram(tokens);
-
-					return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, halted, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-				}
-
-				if (tokens.Cut && end == count)
-				{
-					Recycle_DotGram(tokens);
-
-					return Match<string[]>.Failed(Outcome.Starved, "Expected more input.", at + length, null, null);
-				}
-
-				var whole = recognized;
-				var over  = end == 0 ? began : starts[end - 1] + lengths[end - 1];
-
-				Recycle_DotGram(tokens);
-
-				return Match<string[]>.Success(whole, began, over - began);
+				return LimitedTry_DotGram_ParseProgram(null, input, at, length);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<string[]> LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, int at, int length)
 			{
 				_ = limits;
@@ -662,47 +403,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseProgram(string input, ref int at, int length, out string[] value)
 			{
-				if (at < 0 || length < 0 || at > input.Length - length)
-					throw new global::System.ArgumentOutOfRangeException(nameof(at));
-
-				var source = input;
-				var tokens = Tokenize_DotGram(source, at, at + length, true);
-
-				var starts  = tokens.Starts;
-				var lengths = tokens.Lengths;
-				var count   = tokens.Count;
-
-				if (count == 0)
-				{
-					Recycle_DotGram(tokens);
-
-					value = default!;
-					return false;
-				}
-
-				var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
-				var failure = new Failure { Quiet = true };
-
-				var end = Rec_DotGram_Program(text, 0, ref failure, out var recognized, source, starts, lengths);
-
-				if (end < 0 || (tokens.Cut && end == count))
-				{
-					Recycle_DotGram(tokens);
-
-					value = default!;
-					return false;
-				}
-
-				var began = count > 0 ? starts[0] : at;
-
-				value = recognized;
-				at = end == 0 ? began : starts[end - 1] + lengths[end - 1];
-
-				Recycle_DotGram(tokens);
-
-				return true;
+				return LimitedTry_DotGram_ParseProgram(null, input, ref at, length, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseProgram(ParserLimits? limits, string input, ref int at, int length, out string[] value)
 			{
 				_ = limits;

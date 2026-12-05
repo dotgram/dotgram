@@ -44,54 +44,10 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Url</c>, answering rather than throwing.</summary>
 			public static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> TryParseUrl(string input)
 			{
-				var text    = global::System.MemoryExtensions.AsSpan(input);
-				var failure = new Failure { Quiet = true };
-
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, GramMachine.Engine, input, null, 0, 0, 0);
-				global::DotGram.Snapshots.Url.Traced.UrlValue recognized;
-				int end;
-
-				try
-				{
-					end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
-				}
-				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
-				{
-					throw;
-				}
-
-				Ended_DotGram(ref failure, read, end);
-
-				if (end < 0)
-				{
-					failure = new Failure { Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, GramMachine.Engine, input, null, 0, 0, 0);
-					try
-					{
-						end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
-					}
-					catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
-					{
-						throw;
-					}
-
-					Ended_DotGram(ref failure, read, end);
-				}
-
-				if (end < 0)
-				{
-					var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-					var otherwise = starved
-						? "Expected more input."
-						: "Input does not match 'Url'.";
-
-					return Rejected_DotGram(Match<global::DotGram.Snapshots.Url.Traced.UrlValue>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Tied_DotGram(failure.ExpectedMore)));
-				}
-
-				return Match<global::DotGram.Snapshots.Url.Traced.UrlValue>.Success(recognized, 0, end);
+				return LimitedTry_DotGram_ParseUrl(null, input);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
 				_ = limits;
@@ -150,35 +106,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseUrl(string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
-				var text    = global::System.MemoryExtensions.AsSpan(input);
-				var failure = new Failure { Quiet = true };
-
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Url", false, 0, GramMachine.Engine, input, null, 0, 0, 0);
-				global::DotGram.Snapshots.Url.Traced.UrlValue recognized;
-				int end;
-
-				try
-				{
-					end = RecWhole_DotGram_Url(text, 0, ref failure, out recognized);
-				}
-				catch (global::System.Exception) when (Thrown_DotGram(ref failure, read))
-				{
-					throw;
-				}
-
-				Ended_DotGram(ref failure, read, end);
-
-				if (end < 0)
-				{
-					value = default!;
-					return false;
-				}
-
-				value = recognized;
-
-				return true;
+				return LimitedTry_DotGram_ParseUrl(null, input, out value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
 				_ = limits;

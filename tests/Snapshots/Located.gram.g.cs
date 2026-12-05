@@ -42,31 +42,10 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Config</c>, answering rather than throwing.</summary>
 		public static Match<Entry[]> TryParseConfig(string input)
 		{
-			var text    = global::System.MemoryExtensions.AsSpan(input);
-			var failure = new Failure { Quiet = true };
-
-			var end = RecWhole_DotGram_Config(text, 0, ref failure, out var recognized);
-
-			if (end < 0)
-			{
-				failure = new Failure { Unasked = true, Doors = failure.Position };
-				end     = RecWhole_DotGram_Config(text, 0, ref failure, out recognized);
-			}
-
-			if (end < 0)
-			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
-
-				var otherwise = starved
-					? "Expected more input."
-					: "Input does not match 'Config'.";
-
-				return Match<Entry[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
-			}
-
-			return Match<Entry[]>.Success(recognized, 0, end);
+			return LimitedTry_DotGram_ParseConfig(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<Entry[]> LimitedTry_DotGram_ParseConfig(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -824,119 +803,10 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<Entry> ParseConfig(global::System.IO.TextReader input)
 		{
-			var window = new Window_DotGram(input, 4096);
-			var start  = 0;
-			var furthest = 0L;
-
-			var triviaFailureLead = new Failure();
-			int triviaEndLead;
-
-			while (true)
-			{
-				triviaFailureLead = new Failure { Origin = window.Offset };
-				triviaEndLead = WholeTrivia_DotGram_Config(window.Span(), start, ref triviaFailureLead);
-
-				if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
-				{
-					window.Extend(ref start);
-					continue;
-				}
-
-				break;
-			}
-
-			if (window.Offset + triviaFailureLead.Position > furthest)
-				furthest = window.Offset + triviaFailureLead.Position;
-
-			if (triviaEndLead >= 0)
-				start = triviaEndLead;
-
-			// every Entry
-			while (true)
-			{
-				var seamFailure0 = new Failure();
-				int seamEnd0;
-
-				while (true)
-				{
-					seamFailure0 = new Failure { Origin = window.Offset };
-					seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
-
-					if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
-					{
-						window.Extend(ref start);
-						continue;
-					}
-
-					break;
-				}
-
-				if (window.Offset + seamFailure0.Position > furthest)
-					furthest = window.Offset + seamFailure0.Position;
-
-				if (seamEnd0 >= 0)
-					start = seamEnd0;
-
-				var failure0 = new Failure();
-				Entry value0 = default!;
-				int end0;
-
-				while (true)
-				{
-					failure0 = new Failure { Origin = window.Offset };
-					end0     = Rec_DotGram_Entry(window.Span(), start, ref failure0, out value0);
-
-					if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
-					{
-						window.Extend(ref start);
-						continue;
-					}
-
-					break;
-				}
-
-				if (window.Offset + failure0.Position > furthest)
-					furthest = window.Offset + failure0.Position;
-
-				if (end0 < 0)
-					break;
-
-				yield return value0;
-				start = end0;
-			}
-
-			var triviaFailureTrail = new Failure();
-			int triviaEndTrail;
-
-			while (true)
-			{
-				triviaFailureTrail = new Failure { Origin = window.Offset };
-				triviaEndTrail = WholeTrivia_DotGram_Config(window.Span(), start, ref triviaFailureTrail);
-
-				if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
-				{
-					window.Extend(ref start);
-					continue;
-				}
-
-				break;
-			}
-
-			if (window.Offset + triviaFailureTrail.Position > furthest)
-				furthest = window.Offset + triviaFailureTrail.Position;
-
-			if (triviaEndTrail >= 0)
-				start = triviaEndTrail;
-
-			while (start >= window.Length && !window.Ended)
-			{
-				window.Extend(ref start);
-			}
-
-			if (start < window.Length)
-				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+			return Limited_DotGram_ParseConfig(null, input);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Entry> Limited_DotGram_ParseConfig(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;
