@@ -3,7 +3,7 @@
 | T-SQL | 1605 | 1399 (87.2 %) | 384 | 206 |
 | SQL standard | 1249 | 941 (75.3 %) | 250 | 308 |
 | SQL-92 | 155 | 132 (85.2 %) | 32 | 23 |
-| PostgreSQL | 746 | 656 (87.9 %) | 104 | 90 |
+| PostgreSQL | 748 | 658 (88.0 %) | 105 | 90 |
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
 | FIX | 5 | 5 (100.0 %) | 0 | 0 |
 | Expression language | 358 | 308 (86.0 %) | 98 | 50 |
@@ -11,7 +11,7 @@
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4633 | 3894 (84.0 %) | 1048 | 739 |
+| All | 4635 | 3896 (84.1 %) | 1049 | 739 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -46,4 +46,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: f014d87882d5914a
+Verdicts: 305bf2b8b54a634e
