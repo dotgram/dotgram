@@ -41,10 +41,11 @@ public sealed class CallLimitsTests
 		Assert.Equal("deep", Run(host, form, taken / 2));
 		Assert.Equal(Depth, Run(host, form, null));
 
-		// The class too few; the call any number, and then as many as it takes.
+		// The class too few; the call any number, and then enough: twice what it took, the headroom the half above
+		// gives the other way.
 		Call(host, "SetStacks", taken / 2);
 		Assert.Equal(Depth, Run(host, form, 0));
-		Assert.Equal(Depth, Run(host, form, taken));
+		Assert.Equal(Depth, Run(host, form, taken * 2));
 		Assert.Equal("deep", Run(host, form, null));
 	}
 
@@ -191,6 +192,11 @@ public sealed class CallLimitsTests
 	/// Counted once the code has settled: the nest is read a few times first, since the frames of the code the
 	/// runtime compiles first are larger than those it compiles once the methods are hot, and a parse that needed
 	/// a stack more as it began would be let through by a limit of one fewer later on.
+	/// <para>
+	/// The highest of three readings: with tests running beside it, the stacks one reading takes vary slightly from
+	/// the next (a warmed reading has taken four where the others took five), for a reason not pinned down. So the
+	/// bounds the test holds a reading to have headroom both ways: half of this stops it, twice this lets it through.
+	/// </para>
 	/// </remarks>
 	static int Taken(Type host, string form)
 	{
@@ -201,10 +207,17 @@ public sealed class CallLimitsTests
 		for (var warm = 0; warm < 3; warm++)
 			Assert.Equal(Depth, Run(host, form, null));
 
-		field.SetValue(null, 0);
-		Assert.Equal(Depth, Run(host, form, null));
+		var most = 0;
 
-		return (int)field.GetValue(null)!;
+		for (var reading = 0; reading < 3; reading++)
+		{
+			field.SetValue(null, 0);
+			Assert.Equal(Depth, Run(host, form, null));
+
+			most = Math.Max(most, (int)field.GetValue(null)!);
+		}
+
+		return most;
 	}
 
 	/// <summary>Reads the nest on a thread whose stack runs low early, so that the reading moves.</summary>
