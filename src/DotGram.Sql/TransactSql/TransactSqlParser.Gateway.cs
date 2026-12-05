@@ -44,10 +44,14 @@ public abstract partial class TransactSqlParser
 		return Entries.Carry(read, old, locate, out value);
 	}
 
-	/// <summary>A script cut as sqlcmd cuts it, given what the script is given, and each batch read by <paramref name="read"/>.</summary>
-	internal static Match<Ast.Batch[]> Script(string input, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
+	/// <summary>
+	/// A window of a text cut as a script, as sqlcmd cuts it, given what the script is given, and each batch read by
+	/// <paramref name="read"/>; every position the text's.
+	/// </summary>
+	internal static Match<Ast.Batch[]> Script(
+		string input, int at, int length, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
 	{
-		return SqlScriptReading.Script(input, options, read);
+		return SqlScriptReading.Script(input, at, length, options, read);
 	}
 
 	/// <summary>One batch of a script, read whole through a window of its text or refused where the reading stops short.</summary>

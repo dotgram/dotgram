@@ -400,6 +400,63 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Equal("a.sql", batches[0].Source!.Locate(0, 1).Source);
 	}
 
+	/// <summary>
+	/// A script in a window of a larger text answers in the text's positions, in every dialect: its batches are windows of
+	/// the text, their located spans and its refusal are where the text has them, and they are what the same script read
+	/// as a text of its own says, moved by where the window begins.
+	/// </summary>
+	[Theory]
+	[InlineData("TransactSql", "SELECT a FROM t\nGO\n  -- only\nGO\nSELECT b FROM u /* c */\n", "SELECT a FROM t\nGO\nSELECT FROM\n")]
+	[InlineData("StandardSql", "SELECT a FROM t; SELECT b FROM u /* c */ ", "SELECT a FROM t; SELECT FROM")]
+	[InlineData("Sql92",       "SELECT a FROM t; SELECT b FROM u ", "SELECT a FROM t; SELECT FROM")]
+	[InlineData("PostgreSql",  "SELECT a FROM t; SELECT b FROM u /* c */ ", "SELECT a FROM t; SELECT FROM")]
+	public void A_script_window_answers_in_the_text_s_positions(string dialect, string accepted, string refused)
+	{
+		var parser = dialect switch
+		{
+			"TransactSql" => SqlParser.TransactSql(options: Located),
+			"StandardSql" => SqlParser.StandardSql(options: Located),
+			"Sql92"       => SqlParser.StandardSql(StandardSqlVersion.Sql92, Located),
+			_             => (ISqlParser)SqlParser.PostgreSql(options: Located),
+		};
+
+		const string before = "SELECT x FROM before;\nGO\n";
+		const string after  = "\nGO\nSELECT y FROM after";
+
+		var text   = before + accepted + after;
+		var alone  = parser.ParseScript(accepted);
+		var window = parser.TryParseScript(text, before.Length, accepted.Length);
+
+		Assert.True(window.IsSuccess, window.Error);
+		Assert.Equal(before.Length, window.Position);
+		Assert.Equal(accepted.Length, window.Length);
+		Assert.Equal(alone, window.Value);
+		Assert.Equal(alone.Length, window.Value.Length);
+
+		for (var i = 0; i < alone.Length; i++)
+		{
+			var source = window.Value[i].Source!;
+
+			Assert.Same(text, source.Text);
+			Assert.Equal(alone[i].Source!.At + before.Length, source.At);
+			Assert.Equal(alone[i].Source!.ToString(), source.ToString());
+			Assert.Equal(Moved(Spans(alone[i]), before.Length), Spans(window.Value[i]));
+		}
+
+		var refusal = parser.TryParseScript(refused);
+		var inside  = parser.TryParseScript(before + refused + after, before.Length, refused.Length);
+
+		Assert.False(refusal.IsSuccess);
+		Assert.False(inside.IsSuccess);
+		Assert.Equal(refusal.Position + before.Length, inside.Position);
+		Assert.Equal(refusal.Error, inside.Error);
+	}
+
+	static List<SqlSpan> Moved(List<SqlSpan> spans, int by)
+	{
+		return spans.Select(span => span.Known ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
+	}
+
 	// ── Plain SQL as a script ───────────────────────────────────────────────
 
 	/// <summary>

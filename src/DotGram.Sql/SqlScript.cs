@@ -306,6 +306,24 @@ public sealed class ScriptBatch
 	}
 
 	/// <summary>
+	/// This verbatim batch, cut from a copy of <paramref name="text"/> whose part before <paramref name="from"/> was
+	/// blanked, as a batch of <paramref name="text"/> itself: from <paramref name="from"/> at the earliest, and null
+	/// where it ends before it.
+	/// </summary>
+	internal ScriptBatch? Over(string text, int from)
+	{
+		var at  = Math.Max(At, from);
+		var end = At + Length;
+
+		if (end <= from)
+			return null;
+
+		var origin = new ScriptOrigin(_pieces[0].Source.Name, text);
+
+		return new ScriptBatch(text, at, end - at, Count, true, Separator, [new ScriptPiece(at, end - at, origin, at, end - at, false)]);
+	}
+
+	/// <summary>
 	/// The text the batch is a window of.
 	/// </summary>
 	public string Text { get; }

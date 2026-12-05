@@ -49,24 +49,16 @@ sealed class TransactSqlDialectParser : SqlParserCore, ITransactSqlParser
 	// ── Script ───────────────────────────────────────────────────────────────
 
 	/// <remarks>
-	/// A window that is not the whole text is cut as a script of its own: its batches are windows of the window's
-	/// text, and a refusal's position is moved back into the whole.
+	/// A window is cut as a script of its own, and answers in the text's positions, as every batch of it does.
 	/// </remarks>
 	internal override SqlMatch<Ast.Batch[]> WindowScript(string text, int at, int length, ScriptOptions? script)
 	{
-		if (at == 0 && length == text.Length)
-			return WholeScript(text, script);
-
-		var read = Answer(TransactSqlParser.Script(text.Substring(at, length), script, _batch));
-
-		return read.IsSuccess
-			? SqlMatch<Ast.Batch[]>.Matched(read.Value, at, length, at + length)
-			: read.Moved<Ast.Batch[]>(read.Position + at);
+		return Answer(TransactSqlParser.Script(text, at, length, script, _batch));
 	}
 
 	internal override SqlMatch<Ast.Batch[]> WholeScript(string text, ScriptOptions? script)
 	{
-		return Answer(TransactSqlParser.Script(text, script, _batch));
+		return Answer(TransactSqlParser.Script(text, 0, text.Length, script, _batch));
 	}
 
 	internal override SqlMatch<Ast.Statement[]> ReadBatch(ScriptBatch batch)

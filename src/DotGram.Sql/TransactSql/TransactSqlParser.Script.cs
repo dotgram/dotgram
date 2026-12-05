@@ -708,20 +708,27 @@ public abstract partial class TransactSqlParser
 		/// </summary>
 		public static Match<Ast.Batch[]> Script(string input, Func<ScriptBatch, Match<Ast.Statement[]>> read)
 		{
-			return Script(input, null, read);
+			return Script(input, 0, input.Length, null, read);
 		}
 
 		/// <summary>
-		/// Reads a script as <see cref="Script(string, Func{ScriptBatch, Match{Ast.Statement[]}})"/> does, given what
-		/// the script is given: its name, variables and the files it may include.
+		/// Reads a window of a text as a script, as <see cref="Script(string, Func{ScriptBatch, Match{Ast.Statement[]}})"/>
+		/// reads a whole one, given what the script is given: its name, variables and the files it may include.
 		/// </summary>
-		public static Match<Ast.Batch[]> Script(string input, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
+		/// <remarks>
+		/// Positions stay the text's. What stands before the window is cut as line breaks, which hold nothing a tool reads,
+		/// so that every position the cutter reports is one in the text; a batch of nothing but them is not the window's
+		/// and is left out, and a verbatim batch that begins among them begins at the window, over the text itself.
+		/// </remarks>
+		public static Match<Ast.Batch[]> Script(
+			string input, int at, int length, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
 		{
 			if (input is null)
 				throw new ArgumentNullException(nameof(input));
 
-			var script  = SqlScript.Read(input, options);
-			var batches = new Ast.Batch[script.Batches.Count];
+			var whole   = at == 0 && length == input.Length;
+			var script  = SqlScript.Read(whole ? input : new string('\n', at) + input.Substring(at, length), options);
+			var batches = new System.Collections.Generic.List<Ast.Batch>(script.Batches.Count);
 			var refusal = default(Match<Ast.Batch[]>?);
 
 			foreach (var diagnostic in script.Diagnostics)
@@ -733,9 +740,12 @@ public abstract partial class TransactSqlParser
 				break;
 			}
 
-			for (var i = 0; i < batches.Length; i++)
+			foreach (var cut in script.Batches)
 			{
-				var batch = script.Batches[i];
+				var batch = whole || !cut.IsVerbatim ? cut : cut.Over(input, at);
+
+				if (batch is null)
+					continue;
 
 				if (refusal is { } before && before.Position < batch.Locate(batch.At, 0).Span.At)
 					return before;
@@ -744,21 +754,21 @@ public abstract partial class TransactSqlParser
 
 				if (!match.IsSuccess)
 				{
-					var at = batch.Locate((int)match.Position, 0).Span.At;
+					var stopped = batch.Locate((int)match.Position, 0).Span.At;
 
-					if (refusal is { } earlier && earlier.Position <= at)
+					if (refusal is { } earlier && earlier.Position <= stopped)
 						return earlier;
 
-					return match.Refusal<Ast.Batch[]>(at, "Input does not match 'Sql'.");
+					return match.Refusal<Ast.Batch[]>(stopped, "Input does not match 'Sql'.");
 				}
 
-				batches[i] = new Ast.Batch(SqlList.Own(match.Value), Go(batch)) { Source = batch };
+				batches.Add(new Ast.Batch(SqlList.Own(match.Value), Go(batch)) { Source = batch });
 			}
 
 			if (refusal is { } last)
 				return last;
 
-			return Match<Ast.Batch[]>.Success(batches, 0, input.Length);
+			return Match<Ast.Batch[]>.Success(batches.ToArray(), at, length);
 		}
 
 		public delegate bool WindowReading(string input, ref int at, int length, out Ast.Statement[] value);

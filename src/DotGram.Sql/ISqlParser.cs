@@ -58,9 +58,9 @@ public interface ISqlParser
 	/// <item><term>Standard, PostgreSQL</term><description>Plain SQL, sent in one go: one batch of what <see cref="TryParseSql"/> reads. An empty text is no batch; spacing or a comment alone is one batch of no statements.</description></item>
 	/// </list>
 	/// Positions are offsets into <paramref name="text"/>; in a T-SQL batch where a variable was substituted, its
-	/// <see cref="Batch.Source"/> maps them back. In T-SQL a window that is not the whole text is cut as a script of
-	/// its own: its batches are windows of the window's text, so their positions count from <paramref name="at"/>, while
-	/// the refusal's <see cref="SqlMatch{T}.Position"/> is still one in <paramref name="text"/>.
+	/// <see cref="Batch.Source"/> maps them back. A window that is not the whole text is cut as a script of its own,
+	/// and still answers in <paramref name="text"/>'s positions: the batches, their spans and their
+	/// <see cref="Batch.Source"/> are windows of <paramref name="text"/>.
 	/// </remarks>
 	SqlMatch<Batch[]> TryParseScript(string text, int at, int length, ScriptOptions? script = null);
 
