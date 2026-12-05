@@ -306,6 +306,38 @@ public sealed class LiteralSpellingTests
 		Assert.Equal("0X0A", TransactSqlWriter.Write(TransactSqlParser.ParseExpression("0X0A")));
 	}
 
+	/// <summary>
+	/// SQL Server drops a backslash before a line break inside a string (SQL Server 2025: <c>'a\⏎b'</c> and <c>'a\␍⏎b'</c>
+	/// are <c>ab</c>, <c>'a\␍b'</c> is <c>a␍b</c>); T-SQL's reader does, and its writer keeps such a backslash in the value
+	/// by a continuation after it, which the server reads back as the backslash.
+	/// </summary>
+	[Theory]
+	[InlineData("'a\\\nb'", "ab")]
+	[InlineData("'a\\\r\nb'", "ab")]
+	[InlineData("'a\\\rb'", "a\rb")]
+	[InlineData("N'x\\\n'", "x")]
+	[InlineData("'a\\\\\n\nb'", "a\\\nb")]
+	public void A_TSql_string_drops_a_backslash_before_a_line_break(string input, string value)
+	{
+		var read = Assert.IsType<LiteralValue.String>(TransactSqlParser.ParseExpression(input));
+
+		Assert.Equal(value, read.Text);
+		Assert.Equal(input, TransactSqlWriter.Write(read));
+		Assert.Equal(read, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(read with { Spelling = null })));
+	}
+
+	/// <summary>PostgreSQL's <c>E'a\\⏎b'</c> holds a backslash before a line break: T-SQL's writer keeps it, and SQL Server reads it back.</summary>
+	[Fact]
+	public void A_backslash_before_a_line_break_crosses_into_TSql()
+	{
+		var read    = PostgreSqlParser.ParseExpression("E'a\\\\\nb'");
+		var written = TransactSqlWriter.Write(read);
+
+		Assert.Equal("a\\\nb", ((LiteralValue.String)read).Text);
+		Assert.Equal("'a\\\\\n\nb'", written);
+		Assert.Equal(read, TransactSqlParser.ParseExpression(written));
+	}
+
 	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
 	[Fact]
 	public void A_stale_spelling_prints_the_value()
