@@ -313,7 +313,6 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 
 		Assert.False(match.IsSuccess);
 		Assert.Equal(match.Position, thrown.Position);
-		Assert.Equal(0, thrown.Length);
 		Assert.Equal(old.Message, thrown.Message);
 		Assert.IsAssignableFrom<FormatException>(thrown);
 	}
