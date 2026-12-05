@@ -182,7 +182,7 @@ public sealed class LiteralSpellingTests
 	[InlineData("E'a\\n'",          "E'a\\n'",          "'a\n'",          "'a\n'")]
 	[InlineData("$$it's$$",         "$$it's$$",         "'it''s'",        "'it''s'")]
 	[InlineData("U&'\\0061'",       "U&'\\0061'",       "'a'",            "U&'\\0061'")]
-	[InlineData("n'a'",             "n'a'",             "n'a'",           "n'a'")]
+	[InlineData("n'a'",             "n'a'",             "N'a'",           "n'a'")]
 	[InlineData("'a'\n'b'",         "'a'\n'b'",         "'ab'",           "'a'\n'b'")]
 	public void A_writer_prints_a_spelling_it_reads_back(string input, string postgreSql, string transactSql, string standard)
 	{
@@ -290,6 +290,20 @@ public sealed class LiteralSpellingTests
 
 		Assert.Equal("'$a'", written);
 		Assert.Equal(literal, PostgreSqlParser.ParseExpression(written));
+	}
+
+	/// <summary>
+	/// SQL Server reads a national string only after a capital N — `SELECT n'abc'` is the column n and the alias 'abc' — while
+	/// it reads `0X0A` as `0x0A`: T-SQL's writer prints a small n as N and keeps either case of 0x.
+	/// </summary>
+	[Fact]
+	public void TSqls_writer_prints_only_a_prefix_SQL_Server_reads()
+	{
+		var national = TransactSqlParser.ParseExpression("n'abc'");
+
+		Assert.Equal("N'abc'", TransactSqlWriter.Write(national));
+		Assert.Equal("n'abc'", PostgreSqlWriter.Write(national));
+		Assert.Equal("0X0A", TransactSqlWriter.Write(TransactSqlParser.ParseExpression("0X0A")));
 	}
 
 	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
