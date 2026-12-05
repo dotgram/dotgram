@@ -33,6 +33,9 @@
 		<PackageReference Include="xunit.v3" />
 		<!-- For driving the generator in memory and reading back what it produced. -->
 		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+		<!-- Compilations for net10.0 and for netstandard2.0, which has no MaybeNullWhen or StringSyntax attribute of its own. -->
+		<PackageReference Include="Basic.Reference.Assemblies.Net100" />
+		<PackageReference Include="Basic.Reference.Assemblies.NetStandard20" />
 	</ItemGroup>
 
 	<ItemGroup>
