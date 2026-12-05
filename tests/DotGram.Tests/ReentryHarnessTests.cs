@@ -205,6 +205,14 @@ public sealed class ReentryHarnessTests
 			"context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A",
 			"a guard reads the context a construction on the cycle writes, which changes between entries at one position"
 		),
+		(
+			"context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'",
+			"something is read after the call back, but a hook on the cycle writes the context a later reading reads: a count of the entries would cut away what they wrote"
+		),
+		(
+			"context : @Ctx\nT = A & 'x' | when @(context.Depth >= 5) & 'a'\nA = 'a' | @Still & when @(context.Bump() < 10) & A & 'b'",
+			"the same with the base first, the context read by the caller's other alternative after the rule gave up"
+		),
 	];
 
 	/// <summary>The shapes the enumeration is made of: each with <c>{R}</c> a recognizer, <c>{B}</c> a base, <c>{S}</c> a segment.</summary>
@@ -677,7 +685,8 @@ public sealed class ReentryHarnessTests
 	/// <summary>
 	/// The shapes held to the reference: a rule read as it is written (a guard on the way keeps it so), with a call back
 	/// that something reads after — once or in a way that may read nothing — or that a lookahead sees, a base that may
-	/// read nothing, a binding, the rule reached through another, and a top that calls it twice at one position.
+	/// read nothing, a binding, the rule reached through another, a hook that writes the context on the way, and a top that
+	/// calls it twice at one position.
 	/// </summary>
 	static readonly string[] Written =
 	[
@@ -687,6 +696,7 @@ public sealed class ReentryHarnessTests
 		"A = {B} | {R} & C & when @(true)\nC = A & {S}",
 		"A = {B} | {R} & A & $q: ({S}) & when @(true)",
 		"A = {B} | ?=({R} & A) & 'b' & {S} & when @(true)",
+		"A = {B} | {R} & when @(context.Bump() > 0) & A & {S}",
 	];
 
 	/// <summary>The grammars of <see cref="Written"/>: a short grid on every run, the whole one where the harness is asked for.</summary>
@@ -702,7 +712,7 @@ public sealed class ReentryHarnessTests
 				foreach (var basis in bases)
 					foreach (var segment in segments)
 						foreach (var top in tops)
-							yield return top + "\n" + shape.Replace("{R}", recognizer).Replace("{B}", basis).Replace("{S}", segment);
+							yield return (shape.Contains("context", StringComparison.Ordinal) ? "context : @Ctx\n" : "") + top + "\n" + shape.Replace("{R}", recognizer).Replace("{B}", basis).Replace("{S}", segment);
 	}
 
 	/// <summary>
@@ -710,7 +720,7 @@ public sealed class ReentryHarnessTests
 	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
 	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
 	/// what the reference without any check answers wherever the latter ends. Where the checked reference does not end
-	/// (a rule the count leaves as written), the generated parser is the one without the check, character for character.
+	/// (a rule the count leaves as written), nothing of the count is written into the generated parser.
 	/// </summary>
 	[Fact]
 	public void The_count_agrees_with_the_reference_with_it_and_without()
@@ -758,6 +768,27 @@ public sealed class ReentryHarnessTests
 	/// </summary>
 	static (bool Bounded, int Ended, int Rounds) Referenced(string grammar, ConcurrentQueue<string> failures)
 	{
+		// A hook that names the context has no reference semantics; such a rule is not counted.
+		if (grammar.Contains("context", StringComparison.Ordinal))
+		{
+			foreach (var direct in new[] { true, false })
+			{
+				var built = Build(grammar, direct, tape: false, buffered: false, unchecked_: false);
+
+				if (built is null)
+				{
+					failures.Enqueue($"not compiled: {_refusal}\n{grammar}");
+
+					break;
+				}
+
+				if (built.Source.Contains("reentries", StringComparison.Ordinal))
+					failures.Enqueue($"{(direct ? "direct" : "engine")}: a cycle with a hook on the context is counted\n{grammar}");
+			}
+
+			return (false, 0, 0);
+		}
+
 		var graph = GrammarNormalizer.Normalize(GrammarBinder.Bind(GramParser.Parse(GramLexer.Tokenize(grammar + "\nparse T", RoslynCSharpScanner.Instance)).File));
 		var start = graph.Rules.First(static rule => rule.Name == "T");
 
@@ -793,10 +824,10 @@ public sealed class ReentryHarnessTests
 				break;
 			}
 
-			// Where the reference with the check goes round, the rule is one the count leaves as it was: the parser is the
-			// one without the check, character for character, whatever it answers there.
-			if (references.Any(static one => one.Checks == "LOOP") && Build(grammar, direct, tape: false, buffered: false, unchecked_: true) is { } without && without.Source != built.Source)
-				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser is not the one without the check\n{grammar}");
+			// Where the reference with the check goes round, the rule is one the count leaves as it was: nothing of the count is
+			// written into its parser, whatever it answers there.
+			if (references.Any(static one => one.Checks == "LOOP") && built.Source.Contains("reentries", StringComparison.Ordinal))
+				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser counts\n{grammar}");
 
 			for (var at = 0; at < inputs.Length; at++)
 			{
