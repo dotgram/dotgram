@@ -169,7 +169,7 @@ public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 				"TransactSql170" => (SqlParser.TransactSql(TransactSqlVersion.Sql2025, locate ? Located : null), typeof(TransactSqlParser.Located), TransactSqlNames("170")),
 				"StandardSql"    => (SqlParser.StandardSql(options: locate ? Located : null), typeof(SqlStandardParser), ["TryParseSql", "TryParseStatement", "TryParseSearchCondition", "TryParseExpression", "TryParseValue", "TryParseDataType"]),
 				"Sql92"          => (SqlParser.StandardSql(StandardSqlVersion.Sql92, locate ? Located : null), typeof(Sql92Parser), ["TryParseSql", "TryParseSelect", "TryParseSearchCondition", "TryParseValueExpression", "TryParseValue", "TryParseDataType"]),
-				_                => (SqlParser.PostgreSql(options: locate ? Located : null), locate ? typeof(PostgreSqlParser.Located) : typeof(PostgreSqlParser), new[] { "TryParseSql", "TryParseStatement", "TryParseSearchCondition", "TryParseExpression", "", "TryParseDataType" }),
+				_                => (SqlParser.PostgreSql(options: locate ? Located : null), locate ? typeof(PostgreSqlParser.Located) : typeof(PostgreSqlParser), new[] { "TryParseSql", "TryParseStatement", "TryParseSearchCondition", "TryParseExpression", "TryParseValue", "TryParseDataType" }),
 			};
 
 			var tsql = dialect.StartsWith("TransactSql", StringComparison.Ordinal);

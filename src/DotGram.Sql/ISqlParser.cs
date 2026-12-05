@@ -159,7 +159,7 @@ public interface ISqlParser
 	/// <item><term>T-SQL</term><description>A signed number (money's <c>$</c> included), <c>'…'</c>, <c>N'…'</c>, <c>0x…</c>, <c>NULL</c>; at every level alike.</description></item>
 	/// <item><term>SQL:2023</term><description>A signed number, the string kinds, binary, <c>DATE</c>/<c>TIME</c>/<c>TIMESTAMP '…'</c>, <c>INTERVAL</c>, <c>TRUE</c>/<c>FALSE</c>/<c>UNKNOWN</c>, <c>NULL</c>.</description></item>
 	/// <item><term>SQL-92</term><description>A signed number, a string, a national string, a bit or hex string, a date, time or timestamp, an interval, <c>NULL</c>.</description></item>
-	/// <item><term>PostgreSQL</term><description>Not read yet: this version throws <see cref="NotSupportedException"/>.</description></item>
+	/// <item><term>PostgreSQL</term><description>A signed number, a string in any of its forms, a bit string, <c>TRUE</c>/<c>FALSE</c>, <c>NULL</c>, and a typed constant (<c>int '1'</c>, <c>INTERVAL '1' DAY</c>).</description></item>
 	/// </list>
 	/// </remarks>
 	SqlMatch<LiteralValue> TryParseValue(string text, int at, int length);

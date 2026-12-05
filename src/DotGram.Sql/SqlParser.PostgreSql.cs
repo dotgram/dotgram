@@ -134,29 +134,23 @@ sealed class PostgreSqlDialectParser : SqlParserCore, IPostgreSqlParser
 
 	internal override SqlMatch<LiteralValue> WindowValue(string text, int at, int length)
 	{
-		return UnreadValue();
+		return Answer(_locate
+			? PostgreSqlParser.Located.LimitedTry_DotGram_ParseValue(_limits, text, at, length)
+			: PostgreSqlParser.LimitedTry_DotGram_ParseValue(_limits, text, at, length));
 	}
 
 	internal override SqlMatch<LiteralValue> WholeValue(string text)
 	{
-		return UnreadValue();
+		return Answer(_locate
+			? PostgreSqlParser.Located.LimitedTry_DotGram_ParseValue(_limits, text)
+			: PostgreSqlParser.LimitedTry_DotGram_ParseValue(_limits, text));
 	}
 
 	internal override bool WholeValue(string text, out LiteralValue value)
 	{
-		value = UnreadValue().Value;
-
-		return false;
-	}
-
-	/// <summary>
-	/// PostgreSQL's literal is not read yet: its typed constants (<c>int '1'</c>) are built as casts, which a literal
-	/// cannot hand back.
-	/// </summary>
-	// lands with the constants' rework
-	static SqlMatch<LiteralValue> UnreadValue()
-	{
-		throw new NotSupportedException("A PostgreSQL value is not read by this version: read it as an expression.");
+		return _locate
+			? PostgreSqlParser.Located.LimitedTry_DotGram_ParseValue(_limits, text, out value)
+			: PostgreSqlParser.LimitedTry_DotGram_ParseValue(_limits, text, out value);
 	}
 
 	internal override SqlMatch<DataType> WindowDataType(string text, int at, int length)
@@ -212,7 +206,9 @@ sealed class PostgreSqlDialectParser : SqlParserCore, IPostgreSqlParser
 
 	internal override SqlMatch<LiteralValue> FromValue(string text, int at)
 	{
-		return UnreadValue();
+		return Answer(_locate
+			? PostgreSqlParser.Located.LimitedTry_DotGram_ParseValue(_limits, text, at)
+			: PostgreSqlParser.LimitedTry_DotGram_ParseValue(_limits, text, at));
 	}
 
 	internal override SqlMatch<DataType> FromDataType(string text, int at)

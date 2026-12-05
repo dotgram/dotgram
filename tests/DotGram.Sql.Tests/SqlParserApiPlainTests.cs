@@ -32,7 +32,7 @@ public sealed class SqlParserApiPlainTests(ITestOutputHelper output)
 		("Statement",       "TryParseStatement",       "TryParseSelect",          "TryParseStatement"),
 		("SearchCondition", "TryParseSearchCondition", "TryParseSearchCondition", "TryParseSearchCondition"),
 		("Expression",      "TryParseExpression",      "TryParseValueExpression", "TryParseExpression"),
-		("Value",           "TryParseValue",           "TryParseValue",           ""),
+		("Value",           "TryParseValue",           "TryParseValue",           "TryParseValue"),
 		("DataType",        "TryParseDataType",        "TryParseDataType",        "TryParseDataType"),
 	];
 

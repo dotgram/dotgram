@@ -606,17 +606,13 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Equal(0, SqlParserLimits.Default.MaxExtraStacks);
 	}
 
-	/// <summary>PostgreSQL's value is not read yet, and says so.</summary>
-	[Fact(Skip = "PostgreSQL's literal is read once its typed constants are literals of the tree.")]
+	/// <summary>PostgreSQL's value is read as its grammar's Value reads one, and a call is refused.</summary>
+	[Fact]
 	public void A_PostgreSql_value_is_read()
 	{
 		Assert.Equal(new Ast.LiteralValue.Null(), SqlParser.PostgreSql().ParseValue("NULL"));
-	}
-
-	[Fact]
-	public void A_PostgreSql_value_is_not_read_yet()
-	{
-		Assert.Throws<NotSupportedException>(() => SqlParser.PostgreSql().TryParseValue("1"));
+		Assert.True(SqlParser.PostgreSql().TryParseValue("int '1'").IsSuccess);
+		Assert.False(SqlParser.PostgreSql().TryParseValue("f(1)").IsSuccess);
 	}
 
 	// ── Helpers ─────────────────────────────────────────────────────────────
