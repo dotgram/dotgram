@@ -1,6 +1,7 @@
 #nullable enable
 static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.set -> void
+override DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.ToString() -> string!
 DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits
 static DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.Default.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
@@ -9,6 +10,11 @@ DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxBufferedInputLength(
 DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 static DotGram.Sql.Standard.Sql92Parser.Limits.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 static DotGram.Sql.Standard.Sql92Parser.Limits.set -> void
+override DotGram.Sql.Standard.Sql92Parser.Match<T>.ToString() -> string!
+DotGram.Sql.Standard.Sql92Parser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome.NoMatch = 1 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome.Success = 0 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+DotGram.Sql.Standard.Sql92Parser.Outcome.Success = 1 -> DotGram.Sql.Standard.Sql92Parser.Outcome
 DotGram.Sql.Standard.Sql92Parser.ParserLimits
 static DotGram.Sql.Standard.Sql92Parser.ParserLimits.Default.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 DotGram.Sql.Standard.Sql92Parser.ParserLimits.MaxBufferedInputLength.get -> int
@@ -17,6 +23,11 @@ DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxBufferedInputLength(int val
 DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 static DotGram.Sql.Standard.SqlStandardParser.Limits.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
 static DotGram.Sql.Standard.SqlStandardParser.Limits.set -> void
+override DotGram.Sql.Standard.SqlStandardParser.Match<T>.ToString() -> string!
+DotGram.Sql.Standard.SqlStandardParser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome.NoMatch = 1 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome.Success = 0 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+DotGram.Sql.Standard.SqlStandardParser.Outcome.Success = 1 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
 DotGram.Sql.Standard.SqlStandardParser.ParserLimits
 static DotGram.Sql.Standard.SqlStandardParser.ParserLimits.Default.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
 DotGram.Sql.Standard.SqlStandardParser.ParserLimits.MaxBufferedInputLength.get -> int
@@ -25,6 +36,11 @@ DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxBufferedInputLength(i
 DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
 static DotGram.Sql.TransactSql.TransactSqlParser.Limits.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 static DotGram.Sql.TransactSql.TransactSqlParser.Limits.set -> void
+override DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ToString() -> string!
+DotGram.Sql.TransactSql.TransactSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome.NoMatch = 1 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Success = 0 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Success = 1 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits
 static DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.Default.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
