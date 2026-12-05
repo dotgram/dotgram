@@ -41,6 +41,7 @@ public sealed class LiteralSpellingTests
 	[InlineData("E'\\q\\\\\\''",            "q\\'")]
 	[InlineData("E'it''s'",                 "it's")]
 	[InlineData("E'\\x'",                   "x")]
+	[InlineData("E'\\😀'",                   "😀")]
 	[InlineData("E'a'\n'\\n'",              "a\n")]
 	[InlineData("E'\\xc3'\n'\\xa9'",        "é")]
 	[InlineData("E'a' -- c\n'b'",           "ab")]
