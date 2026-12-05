@@ -927,8 +927,10 @@ static partial class CSharpEmitter
 			/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
 			/// </summary>
 			/// <remarks>
-			/// The position is an offset into the whole input, as <c>Position</c> is, written without regard
-			/// to the culture; over segments it is an offset into the segments joined. A refusal's
+			/// The whole of it is written without regard to the culture: the position, an offset into the
+			/// whole input as <c>Position</c> is, and over segments an offset into the segments joined; and
+			/// a value that formats itself, written as the invariant culture formats it. A value's own
+			/// <c>ToString</c> is called as it is, and what it throws is thrown here. A refusal's
 			/// <c>Error</c> is built here, as it is wherever it is asked for.
 			/// </remarks>
 			public override string ToString()
@@ -936,7 +938,14 @@ static partial class CSharpEmitter
 				var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
 
 				if (IsSuccess)
-					return said + ": " + (Value == null ? "null" : Value.ToString());
+				{
+					object? value = Value;
+
+					return said + ": " + (
+						value == null ? "null" :
+						value is global::System.IFormattable formattable ? formattable.ToString(null, global::System.Globalization.CultureInfo.InvariantCulture) :
+						value.ToString());
+				}
 
 				var error = Error;
 

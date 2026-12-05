@@ -72,6 +72,35 @@ public sealed class ParseFormContractTests
 	}
 
 	/// <summary>
+	/// A match says its value as the invariant culture formats it, whatever the culture of the thread that asks.
+	/// </summary>
+	[Fact]
+	public void A_match_says_its_value_without_regard_to_the_culture()
+	{
+		var result = GramCompiler.Compile(
+			"Number : @double = d: (['0'..'9']+ & '.' & ['0'..'9']+) => @(double.Parse(d, System.Globalization.CultureInfo.InvariantCulture))\nparse Number",
+			new GramCompilerOptions { CSharpScanner = RoslynCSharpScanner.Instance });
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var host   = EmittedCode.Compile(Assert.Single(result.Sources).Text).GetType("Grammar")!;
+		var before = System.Globalization.CultureInfo.CurrentCulture;
+
+		try
+		{
+			System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("ar-SA");
+
+			var match = host.GetMethod("TryParseNumber", [typeof(string)])!.Invoke(null, ["1.5"])!;
+
+			Assert.Equal("Success at 0: 1.5", match.ToString());
+		}
+		finally
+		{
+			System.Globalization.CultureInfo.CurrentCulture = before;
+		}
+	}
+
+	/// <summary>
 	/// A buffer of nothing is refused by the name the caller passed it under, in the forms that read at once as in the
 	/// lazy ones: <c>initialBufferSize</c> and <c>maxBufferedInputLength</c>.
 	/// </summary>
