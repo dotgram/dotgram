@@ -2372,23 +2372,23 @@ public abstract partial class TransactSqlParser
 				: read.Refusal<Ast.Statement[]>(read.Position, Otherwise);
 		}
 
-		public static bool Carry(bool read, Build.Statement old, bool locate, out Ast.Statement value)
+		public static bool Carry(bool read, Build.Statement? old, bool locate, out Ast.Statement value)
 		{
-			value = read ? Build.Carried(old, locate) : null!;
+			value = read ? Build.Carried(old!, locate) : null!;
 
 			return read;
 		}
 
-		public static bool Carry(bool read, Ast.Expression old, bool locate, out Ast.Expression value)
+		public static bool Carry(bool read, Ast.Expression? old, bool locate, out Ast.Expression value)
 		{
-			value = read ? Build.Carried(old, locate) : null!;
+			value = read ? Build.Carried(old!, locate) : null!;
 
 			return read;
 		}
 
-		public static bool Carry(bool read, Build.Statement[] old, bool locate, out Ast.Statement[] value)
+		public static bool Carry(bool read, Build.Statement[]? old, bool locate, out Ast.Statement[] value)
 		{
-			value = read ? Build.Carried(old, locate) : null!;
+			value = read ? Build.Carried(old!, locate) : null!;
 
 			return read;
 		}
