@@ -2326,8 +2326,8 @@ static partial class CSharpEmitter
 	}
 
 	/// <summary>
-	/// Opens a form of a publication, whose body the caller writes: where it takes limits, the same body is written
-	/// again as the limited form (<see cref="LimitedOf"/>, <see cref="Limiting"/>) when the form is closed. The limited
+	/// Opens a form of a publication, whose body the caller writes: where it takes limits, the body is moved
+	/// into the limited form (<see cref="LimitedOf"/>, <see cref="Limiting"/>) when the form is closed, which the public form calls. The limited
 	/// form's parameters are the public form's after the limits, their defaults left out.
 	/// </summary>
 	/// <param name="reads">
@@ -2348,34 +2348,32 @@ static partial class CSharpEmitter
 		if (limited is null)
 			return block;
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads, $"return {limited}(null, {Arguments(parameters)});");
 	}
 
 	/// <summary>
-	/// A public form and its limited form, written from one body: the body the caller wrote into the public form is
-	/// written again as the limited form's, which has the limits for a parameter where the public form has them as a
-	/// local that is null. The public form is thus what it was before limits were taken per call — no call in front
-	/// of the reading — and both say the same, which is the body.
+	/// A public form and its limited form: the body the caller wrote into the public form is moved into the limited
+	/// form, which has the limits for a parameter, and the public form calls it handing it null.
 	/// </summary>
 	/// <remarks>
 	/// Where nothing in the body reads the limits — a reading whose reader does not probe the stack, over input it
-	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
-	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
+	/// does not buffer — the limited form says its parameter is unread where it begins (<c>_ = limits;</c>): the
+	/// parameter is there for the signature, one for every grammar.
 	/// <para>
 	/// The limited form is never inlined. The JIT takes a whole reading into a caller that hands it a limits object
-	/// it knows (a field, a static), and the reading then runs slower than the public form by 2 to 4 % on a refusal:
-	/// either the caller's budget runs out and the reading's own helpers stay calls, or the body lands in the
-	/// caller's frame and its try/finally. Called, it is compiled alone, as the public form is.
+	/// it knows (a field, a static), or into the public form's call, and the reading then runs 2 to 7 % slower on a
+	/// refusal: either the caller's budget runs out and the reading's own helpers stay calls, or the body lands in
+	/// the caller's frame and its try/finally. Called, it is compiled alone, and every caller runs the same code.
 	/// </para>
 	/// </remarks>
-	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads) : IDisposable
+	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads, string forward) : IDisposable
 	{
 		public void Dispose()
 		{
 			var body = Outdented(file.Since(start), file.Depth);
 
-			if (reads)
-				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
+			file.Cut(start);
+			file.Line(forward);
 
 			block.Dispose();
 
@@ -2411,6 +2409,41 @@ static partial class CSharpEmitter
 
 			return string.Join("\n", lines);
 		}
+	}
+
+	/// <summary>The parameters of a declaration as a call hands them on: each one's name, <c>ref</c> and <c>out</c> kept.</summary>
+	/// <remarks>
+	/// Split at the commas between parameters and not at those inside a type: a rule's value may be
+	/// <c>KeyValuePair&lt;string, int&gt;</c> or a tuple, and its <c>out</c> parameter is written with it.
+	/// </remarks>
+	static string Arguments(string parameters)
+	{
+		var arguments = new List<string>();
+		var text      = WithoutDefaults(parameters);
+		var depth     = 0;
+		var start     = 0;
+
+		for (var at = 0; at <= text.Length; at++)
+		{
+			if (at < text.Length)
+			{
+				if (text[at] is '<' or '(' or '[')
+					depth++;
+				else if (text[at] is '>' or ')' or ']')
+					depth--;
+
+				if (text[at] != ',' || depth > 0)
+					continue;
+			}
+
+			var words = text.Substring(start, at - start).Trim().Split(' ');
+			var name  = words[words.Length - 1];
+
+			arguments.Add(words[0] is "ref" or "out" ? words[0] + " " + name : name);
+			start = at + 1;
+		}
+
+		return string.Join(", ", arguments);
 	}
 
 	/// <summary>The parameters of a declaration without their defaults (<c>int? bufferSize = null</c>).</summary>
