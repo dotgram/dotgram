@@ -3,7 +3,7 @@
 | T-SQL | 1605 | 1399 (87.2 %) | 384 | 206 |
 | SQL standard | 1251 | 943 (75.4 %) | 250 | 308 |
 | SQL-92 | 155 | 132 (85.2 %) | 32 | 23 |
-| PostgreSQL | 752 | 662 (88.0 %) | 105 | 90 |
+| PostgreSQL | 757 | 665 (87.8 %) | 107 | 92 |
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
 | FIX | 5 | 5 (100.0 %) | 0 | 0 |
 | Expression language | 358 | 308 (86.0 %) | 98 | 50 |
@@ -11,7 +11,7 @@
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4641 | 3902 (84.1 %) | 1049 | 739 |
+| All | 4646 | 3905 (84.1 %) | 1051 | 741 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -22,7 +22,7 @@
 | BitwiseOrExpression | 54 | 25 | SQL standard 49, PostgreSQL 5 |
 | NamedArgument | 42 | 36 | T-SQL 21, SQL standard 7, Web 2, Expression language 12 |
 | BitwiseAndExpression | 33 | 25 | SQL standard 33 |
-| CastExpression | 28 | 19 | T-SQL 11, SQL standard 2, PostgreSQL 12, Expression language 2, Examples 1 |
+| CastExpression | 29 | 20 | T-SQL 11, SQL standard 2, PostgreSQL 13, Expression language 2, Examples 1 |
 | GenericName | 27 | 26 | T-SQL 8, SQL standard 9, SQL-92 1, PostgreSQL 1, Web 7, Query language 1 |
 | ConditionalAccessExpression | 23 | 12 | T-SQL 19, SQL standard 4 |
 | ArrayCreationExpression | 22 | 20 | T-SQL 22 |
@@ -32,7 +32,7 @@
 | ImplicitArrayCreationExpression | 13 | 12 | T-SQL 8, SQL standard 1, Web 3, Expression language 1 |
 | NotPattern | 13 | 6 | T-SQL 11, PostgreSQL 2 |
 | AliasQualifiedName | 8 | 4 | Std 8 |
-| IsExpression | 6 | 6 | T-SQL 2, PostgreSQL 4 |
+| IsExpression | 7 | 7 | T-SQL 2, PostgreSQL 5 |
 | OutArgument | 6 | 1 | Web 1, Examples 1, Std 4 |
 | InterpolatedStringExpression | 3 | 3 | Examples 3 |
 | SimpleLambdaExpression | 3 | 3 | Query language 3 |
@@ -46,4 +46,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: 7d7a1a153263d955
+Verdicts: ab7a63b84308e940
