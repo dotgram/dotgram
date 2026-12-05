@@ -19,6 +19,11 @@ namespace DotGram.Sql;
 /// <c>TryParse</c> never throws for what the text says; an exception thrown by code the reading calls passes through.
 /// <c>Parse</c> throws <see cref="SqlParseException"/> where <c>TryParse</c> refuses.
 /// </para>
+/// <para>
+/// The whole forms, and the reading of a cut batch, read through the parser's own whole reading, which only the
+/// parsers of DotGram.Sql have: on an implementation of <see cref="ISqlParser"/> outside DotGram.Sql they throw
+/// <see cref="NotSupportedException"/>. The window and positional forms call the parser's window and work on any.
+/// </para>
 /// </remarks>
 public static class SqlParserExtensions
 {
@@ -37,6 +42,7 @@ public static class SqlParserExtensions
 	/// <param name="script">What the script is given: its name, variables and the files it may include.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseScript</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseScript"/>.</remarks>
 	public static Batch[] ParseScript(this ISqlParser parser, string text, ScriptOptions? script = null)
 	{
@@ -50,12 +56,13 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="script">What the script is given: its name, variables and the files it may include.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseScript"/>.</remarks>
 	public static SqlMatch<Batch[]> TryParseScript(this ISqlParser parser, string text, ScriptOptions? script = null)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeScript(text, script) : parser.TryParseScript(text, 0, text.Length, script);
+		return Core(parser).WholeScript(text, script);
 	}
 
 	/// <summary>
@@ -83,6 +90,7 @@ public static class SqlParserExtensions
 	/// <param name="value">What was read, where it is read.</param>
 	/// <param name="script">What the script is given: its name, variables and the files it may include.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseScript"/>.</remarks>
 	public static bool TryParseScript(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -108,6 +116,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseSql</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSql"/>.</remarks>
 	public static Statement[] ParseSql(this ISqlParser parser, string text)
 	{
@@ -120,12 +129,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSql"/>.</remarks>
 	public static SqlMatch<Statement[]> TryParseSql(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeSql(text) : parser.TryParseSql(text, 0, text.Length);
+		return Core(parser).WholeSql(text);
 	}
 
 	/// <summary>
@@ -151,6 +161,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSql"/>.</remarks>
 	public static bool TryParseSql(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -160,14 +171,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeSql(text, out value);
-
-		var match = parser.TryParseSql(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeSql(text, out value);
 	}
 
 	// ── Statement ──────────────────────────────────────────────────────────────────
@@ -179,6 +183,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseStatement</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseStatement"/>.</remarks>
 	public static Statement ParseStatement(this ISqlParser parser, string text)
 	{
@@ -191,12 +196,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseStatement"/>.</remarks>
 	public static SqlMatch<Statement> TryParseStatement(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeStatement(text) : parser.TryParseStatement(text, 0, text.Length);
+		return Core(parser).WholeStatement(text);
 	}
 
 	/// <summary>
@@ -222,6 +228,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseStatement"/>.</remarks>
 	public static bool TryParseStatement(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -231,14 +238,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeStatement(text, out value);
-
-		var match = parser.TryParseStatement(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeStatement(text, out value);
 	}
 
 	// ── SearchCondition ──────────────────────────────────────────────────────────────────
@@ -250,6 +250,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseSearchCondition</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSearchCondition"/>.</remarks>
 	public static Expression ParseSearchCondition(this ISqlParser parser, string text)
 	{
@@ -262,12 +263,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSearchCondition"/>.</remarks>
 	public static SqlMatch<Expression> TryParseSearchCondition(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeSearchCondition(text) : parser.TryParseSearchCondition(text, 0, text.Length);
+		return Core(parser).WholeSearchCondition(text);
 	}
 
 	/// <summary>
@@ -293,6 +295,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseSearchCondition"/>.</remarks>
 	public static bool TryParseSearchCondition(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -302,14 +305,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeSearchCondition(text, out value);
-
-		var match = parser.TryParseSearchCondition(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeSearchCondition(text, out value);
 	}
 
 	// ── Expression ──────────────────────────────────────────────────────────────────
@@ -321,6 +317,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseExpression</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseExpression"/>.</remarks>
 	public static Expression ParseExpression(this ISqlParser parser, string text)
 	{
@@ -333,12 +330,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseExpression"/>.</remarks>
 	public static SqlMatch<Expression> TryParseExpression(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeExpression(text) : parser.TryParseExpression(text, 0, text.Length);
+		return Core(parser).WholeExpression(text);
 	}
 
 	/// <summary>
@@ -364,6 +362,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseExpression"/>.</remarks>
 	public static bool TryParseExpression(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -373,14 +372,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeExpression(text, out value);
-
-		var match = parser.TryParseExpression(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeExpression(text, out value);
 	}
 
 	// ── Value ──────────────────────────────────────────────────────────────────
@@ -392,6 +384,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseValue</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseValue"/>.</remarks>
 	public static LiteralValue ParseValue(this ISqlParser parser, string text)
 	{
@@ -404,12 +397,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseValue"/>.</remarks>
 	public static SqlMatch<LiteralValue> TryParseValue(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeValue(text) : parser.TryParseValue(text, 0, text.Length);
+		return Core(parser).WholeValue(text);
 	}
 
 	/// <summary>
@@ -435,6 +429,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseValue"/>.</remarks>
 	public static bool TryParseValue(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -444,14 +439,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeValue(text, out value);
-
-		var match = parser.TryParseValue(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeValue(text, out value);
 	}
 
 	// ── DataType ──────────────────────────────────────────────────────────────────
@@ -463,6 +451,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
 	/// <exception cref="SqlParseException">The text is not read; the <c>TryParseDataType</c> forms answer instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseDataType"/>.</remarks>
 	public static DataType ParseDataType(this ISqlParser parser, string text)
 	{
@@ -475,12 +464,13 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseDataType"/>.</remarks>
 	public static SqlMatch<DataType> TryParseDataType(this ISqlParser parser, string text)
 	{
 		Check(parser, text);
 
-		return parser is SqlParserCore core ? core.WholeDataType(text) : parser.TryParseDataType(text, 0, text.Length);
+		return Core(parser).WholeDataType(text);
 	}
 
 	/// <summary>
@@ -506,6 +496,7 @@ public static class SqlParserExtensions
 	/// <param name="text">The text.</param>
 	/// <param name="value">What was read, where it is read.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="text"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>What each dialect reads: <see cref="ISqlParser.TryParseDataType"/>.</remarks>
 	public static bool TryParseDataType(this ISqlParser parser, string text,
 #if NETCOREAPP3_0_OR_GREATER
@@ -515,14 +506,7 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		if (parser is SqlParserCore core)
-			return core.WholeDataType(text, out value);
-
-		var match = parser.TryParseDataType(text, 0, text.Length);
-
-		value = match.Value;
-
-		return match.IsSuccess;
+		return Core(parser).WholeDataType(text, out value);
 	}
 
 	// ── One batch of a cut script ────────────────────────────────────────────
@@ -534,6 +518,7 @@ public static class SqlParserExtensions
 	/// <param name="batch">A batch of <see cref="SqlScript.Read"/>.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="batch"/> is null.</exception>
 	/// <exception cref="SqlParseException">The batch is not read; <see cref="TryParseSql(ISqlParser, ScriptBatch)"/> answers instead.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>As <see cref="TryParseSql(ISqlParser, ScriptBatch)"/>.</remarks>
 	public static Statement[] ParseSql(this ISqlParser parser, ScriptBatch batch)
 	{
@@ -547,6 +532,7 @@ public static class SqlParserExtensions
 	/// <param name="parser">The parser.</param>
 	/// <param name="batch">A batch of <see cref="SqlScript.Read"/>.</param>
 	/// <exception cref="ArgumentNullException"><paramref name="parser"/> or <paramref name="batch"/> is null.</exception>
+	/// <exception cref="NotSupportedException">The parser is not one of DotGram.Sql's: whole readings are its own.</exception>
 	/// <remarks>
 	/// <para>
 	/// The batch's window of <see cref="ScriptBatch.Text"/> is read to its end, or refused where the reading stops; one
@@ -566,7 +552,22 @@ public static class SqlParserExtensions
 		if (batch is null)
 			throw new ArgumentNullException(nameof(batch));
 
-		return parser is SqlParserCore core ? core.ReadBatch(batch) : parser.TryParseSql(batch.Text, batch.At, batch.Length);
+		return Core(parser).ReadBatch(batch);
+	}
+
+	/// <summary>What a whole form says to a parser that is not DotGram.Sql's.</summary>
+	const string Foreign = "Implemented by DotGram.Sql only; members may be added in a minor release.";
+
+	/// <summary>
+	/// The parser as one of DotGram.Sql's, which reads a whole text itself: a window cannot say whether what follows the
+	/// value is only spacing and comments, so a whole form has nothing to read through on another implementation.
+	/// </summary>
+	static SqlParserCore Core(ISqlParser parser)
+	{
+		if (parser is SqlParserCore core)
+			return core;
+
+		throw new NotSupportedException(Foreign);
 	}
 
 	static void Check(ISqlParser parser, string text)

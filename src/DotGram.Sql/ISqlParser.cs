@@ -22,6 +22,10 @@ namespace DotGram.Sql;
 /// The names are the same in every dialect, and what an entry reads is the dialect's own: each entry's table says
 /// what it reads where.
 /// </para>
+/// <para>
+/// Implemented by DotGram.Sql only; members may be added in a minor release. The whole forms of
+/// <see cref="SqlParserExtensions"/> throw <see cref="NotSupportedException"/> on an implementation outside it.
+/// </para>
 /// </remarks>
 public interface ISqlParser
 {
@@ -181,6 +185,7 @@ public interface ISqlParser
 /// <summary>
 /// A parser of SQL Server's T-SQL at one compatibility level.
 /// </summary>
+/// <remarks>Implemented by DotGram.Sql only; members may be added in a minor release.</remarks>
 public interface ITransactSqlParser : ISqlParser
 {
 	/// <summary>
@@ -193,8 +198,8 @@ public interface ITransactSqlParser : ISqlParser
 /// A parser of one edition of the SQL standard.
 /// </summary>
 /// <remarks>
-/// Its trees carry no span: the standard's grammars have no located reading yet, so
-/// <see cref="SqlParserOptions.Locations"/> changes nothing here.
+/// Implemented by DotGram.Sql only; members may be added in a minor release. Its trees carry no span: the
+/// standard's grammars have no located reading yet, so <see cref="SqlParserOptions.Locations"/> changes nothing here.
 /// </remarks>
 public interface IStandardSqlParser : ISqlParser
 {
@@ -207,6 +212,7 @@ public interface IStandardSqlParser : ISqlParser
 /// <summary>
 /// A parser of PostgreSQL's SQL.
 /// </summary>
+/// <remarks>Implemented by DotGram.Sql only; members may be added in a minor release.</remarks>
 public interface IPostgreSqlParser : ISqlParser
 {
 	/// <summary>
