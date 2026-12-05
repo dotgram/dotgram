@@ -73,11 +73,7 @@ public sealed class SqlParserApiForeignTests
 		Alike(inner.TryParseSearchCondition(text, 25), parser.TryParseSearchCondition(text, 25));
 		Alike(inner.TryParseExpression(text, 25), parser.TryParseExpression(text, 25));
 		Alike(inner.TryParseDataType("x int", 2), parser.TryParseDataType("x int", 2));
-
-		if (dialect == "PostgreSql")
-			Assert.Throws<NotSupportedException>(() => parser.TryParseValue(text, 29));
-		else
-			Alike(inner.TryParseValue(text, 29), parser.TryParseValue(text, 29));
+		Alike(inner.TryParseValue(text, 29), parser.TryParseValue(text, 29));
 	}
 
 	static void Alike<T>(SqlMatch<T> expected, SqlMatch<T> actual)
