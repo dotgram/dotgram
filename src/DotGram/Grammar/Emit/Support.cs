@@ -922,6 +922,27 @@ static partial class CSharpEmitter
 			/// </summary>
 			public int Length { get; }
 
+			/// <summary>
+			/// The outcome, where it was said as <c>at</c> and the <c>Position</c>, then the value or why there
+			/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+			/// </summary>
+			/// <remarks>
+			/// The position is an offset into the whole input, as <c>Position</c> is, written without regard
+			/// to the culture; over segments it is an offset into the segments joined. A refusal's
+			/// <c>Error</c> is built here, as it is wherever it is asked for.
+			/// </remarks>
+			public override string ToString()
+			{
+				var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+
+				if (IsSuccess)
+					return said + ": " + (Value == null ? "null" : Value.ToString());
+
+				var error = Error;
+
+				return error == null ? said : said + ": " + error;
+			}
+
 			internal static Match<T> Success(T value, long position, int length)
 			{
 				return new Match<T>(Outcome.Success, value, position, length, null, null, null);

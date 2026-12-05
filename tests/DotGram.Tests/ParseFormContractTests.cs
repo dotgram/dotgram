@@ -37,6 +37,37 @@ public sealed class ParseFormContractTests
 	}
 
 	/// <summary>
+	/// A match says what it is: the outcome, the position as <c>at</c> and an invariant number, then the value or the
+	/// refusal's <c>Error</c>, which does not say the position again. A match nobody made says only its outcome.
+	/// </summary>
+	[Fact]
+	public void A_match_says_its_outcome_position_and_value_or_error()
+	{
+		var host  = Host("text");
+		var found = ((IEnumerable)host.GetMethod("AnyItem", [typeof(string)])!.Invoke(null, [";;ab;"])!).Cast<object>().First();
+
+		Assert.Equal("Success at 2: ab", found.ToString());
+
+		var nested = Host("lexical");
+
+		foreach (var (input, at) in new[] { ("((a)", 0), (" ((a(", 1), ("(a]", 0) })
+		{
+			var refused = nested.GetMethod("TryParseStart", [typeof(string), typeof(int)])!.Invoke(null, [input, at])!;
+			var error   = (string)refused.GetType().GetProperty("Error")!.GetValue(refused)!;
+			var outcome = refused.GetType().GetProperty("Outcome")!.GetValue(refused)!;
+			var place   = refused.GetType().GetProperty("Position")!.GetValue(refused)!;
+
+			Assert.Equal($"{outcome} at {place}: {error}", refused.ToString());
+			Assert.DoesNotContain(" at ", error, StringComparison.Ordinal);
+		}
+
+		var whole = UrlGrammar.TryParseUrl("not a url");
+
+		Assert.Equal($"NoMatch at {whole.Position}: {whole.Error}", whole.ToString());
+		Assert.Equal("NoMatch at 0", default(UrlGrammar.Match<UrlGrammar.Url>).ToString());
+	}
+
+	/// <summary>
 	/// A buffer of nothing is refused by the name the caller passed it under, in the forms that read at once as in the
 	/// lazy ones: <c>initialBufferSize</c> and <c>maxBufferedInputLength</c>.
 	/// </summary>
