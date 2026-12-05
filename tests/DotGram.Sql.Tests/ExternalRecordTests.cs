@@ -78,7 +78,7 @@ public sealed class ExternalRecordTests
 	[InlineData("CREATE EXTERNAL TABLE t (a INT,) WITH (REJECT_VALUE = 1.5,)",                        "Commas loose")]
 	[InlineData("CREATE EXTERNAL TABLE t (a INT) WITH ()",                                            "No setting")]
 	[InlineData("create external table t (a int) with (reject_type = value, distribution = replicated, data_source = [d])", "Table lower case")]
-	[InlineData("create external table t with (location = n'x') as select 1 as a",                    "Query lower case")]
+	[InlineData("create external table t with (location = N'x') as select 1 as a",                    "Query lower case")]
 	public void The_rules_build_the_table_record_the_text_means(string text, string expected)
 	{
 		var made = TransactSqlParser.Located.ParseStatement(text);

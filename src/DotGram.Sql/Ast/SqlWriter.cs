@@ -594,7 +594,8 @@ public static partial class SqlWriter
 			if (postgreSql && LoneSurrogate(value))
 				throw Misplaced(literal, "Text", "with half of a surrogate pair, which is no character PostgreSQL holds");
 
-			if (spelling is { } written && (literal is LiteralValue.String || postgreSql)
+			// SQL Server reads `n'a'` as the name n and the alias 'a': only the capital N begins a national string there.
+			if (spelling is { } written && (literal is LiteralValue.String || postgreSql) && !(transactSql && written.Written.StartsWith('n'))
 				&& QuotedText.String(dialect, written.Written, written.UnicodeEscape, out var readNational, out _) is { } read
 				&& readNational == national && string.Equals(read, value, StringComparison.Ordinal))
 				return written.UnicodeEscape is { } escape ? written.Written + "UESCAPE'" + escape + "'" : written.Written;
