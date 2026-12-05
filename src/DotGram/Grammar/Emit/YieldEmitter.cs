@@ -47,11 +47,10 @@ static partial class CSharpEmitter
 		}
 
 		using (tracing is null
-			? Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, text.Probes)
+			? Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, text.Probes, lazy: true)
 			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
-			file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
 			if (publication.YieldMinimum > 0)
 				file.Line($"if (input.Length == 0) throw new global::System.FormatException(\"Expected at least one element at {none}.\");");
 			using (file.Block("for (var start = 0; start < input.Length; )"))
