@@ -279,12 +279,14 @@ static class QuotedText
 
 		var tag = written.Substring(0, close + 1);
 
-		if (written.Length < 2 * tag.Length || !written.EndsWith(tag, StringComparison.Ordinal))
+		// The first closing tag after the opening one ends the string, so it must be the last characters: one that
+		// overlaps them, `$a$$a$a$`, closes it before them, and what follows is no part of it.
+		if (written.Length < 2 * tag.Length || written.IndexOf(tag, tag.Length, StringComparison.Ordinal) != written.Length - tag.Length)
 			return null;
 
 		var body = written.Substring(tag.Length, written.Length - 2 * tag.Length);
 
-		return body.IndexOf(tag, StringComparison.Ordinal) >= 0 || body.IndexOf('\0') >= 0 ? null : body;
+		return body.IndexOf('\0') >= 0 ? null : body;
 	}
 
 	/// <summary>

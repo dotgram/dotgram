@@ -103,6 +103,8 @@ public sealed class LiteralSpellingTests
 	[InlineData("'a' /* */\n'b'")]
 	[InlineData("$a$ b $b$")]
 	[InlineData("$1$ b $1$")]
+	[InlineData("$a$$a$a$")]
+	[InlineData("$a$x$a$a$")]
 	[InlineData("B'01'")]
 	[InlineData("")]
 	public void A_text_that_is_not_one_string_is_none(string written)
@@ -277,6 +279,17 @@ public sealed class LiteralSpellingTests
 
 		Assert.Equal(bits, Sql92Parser.ParseValue(SqlWriter.Write(bits)));
 		Assert.Equal(bits, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(bits)));
+	}
+
+	/// <summary>A dollar quote whose closing tag overlaps an earlier one is not printed: PostgreSQL would end the string there.</summary>
+	[Fact]
+	public void A_dollar_spelling_closed_early_is_not_printed()
+	{
+		var literal = new LiteralValue.String("$a") { Spelling = new LiteralSpelling("$a$$a$a$") };
+		var written = PostgreSqlWriter.Write(literal);
+
+		Assert.Equal("'$a'", written);
+		Assert.Equal(literal, PostgreSqlParser.ParseExpression(written));
 	}
 
 	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
