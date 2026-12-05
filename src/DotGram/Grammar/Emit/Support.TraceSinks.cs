@@ -36,7 +36,8 @@ static partial class CSharpEmitter
 	/// (<see cref="SpokenPlace"/>), put into the text here.
 	/// </para>
 	/// </remarks>
-	internal static readonly string TraceSinks = TraceSinksText.Replace("/*PLACE*/", SpokenPlace("Line", "Column"));
+	internal static readonly string TraceSinks =
+		TraceSinksText.Replace("/*PLACE*/", SpokenPlace("Line", "Column", between: "\n\t\t\t\t\t\t"));
 
 	const string TraceSinksText = """
 		/// <summary>
@@ -536,7 +537,9 @@ static partial class CSharpEmitter
 					// nothing where the text the reading read is not known.
 					if (Line > 0)
 						text.Append(message.EndsWith(".", global::System.StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message)
-							.Append(" at ").Append(/*PLACE*/).Append('.');
+							.Append(" at ")
+							.Append(/*PLACE*/)
+							.Append('.');
 					else
 						text.Append(message);
 

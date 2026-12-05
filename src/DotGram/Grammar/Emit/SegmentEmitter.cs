@@ -97,7 +97,7 @@ static partial class CSharpEmitter
 
 					throw new global::System.FormatException(
 						Holds_DotGram.Substring(0, Holds_DotGram.Length - 1) + " at " +
-						{{SpokenPlace("(line + 1)", $"(input[line].IndexOf({JoinerLiteral}) + 1)")}} + ".");
+						{{SpokenPlace("(line + 1)", $"(input[line].IndexOf({JoinerLiteral}) + 1)", between: "\n\t\t\t")}} + ".");
 				}
 
 				return text;
@@ -160,7 +160,7 @@ static partial class CSharpEmitter
 						start = at + 1;
 					}
 
-				return {{SpokenPlace("line", "(position - start + 1)")}};
+				return {{SpokenPlace("line", "(position - start + 1)", between: "\n\t\t")}};
 			}
 
 			/// <summary>A sequence of segments as a list, which it may already be.</summary>
@@ -221,7 +221,7 @@ static partial class CSharpEmitter
 				public static string Holds(int line, int column)
 				{
 					return "A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at " +
-						{{SpokenPlace("line", "column")}} + ".";
+						{{SpokenPlace("line", "column", between: "\n\t\t\t")}} + ".";
 				}
 
 				public override int Read(char[] buffer, int index, int count)
@@ -719,7 +719,7 @@ static partial class CSharpEmitter
 		 $"\t\tif (_line.IndexOf({JoinerLiteral}) >= 0)\n" +
 		 "\t\t\tthrow new global::System.FormatException(\n" +
 		 "\t\t\t\t\"A segment holds U+0000, which this grammar reads as the end of a segment and never as a character of one at \" +\n" +
-		 $"\t\t\t\t{SpokenPlace("_count", $"(_line.IndexOf({JoinerLiteral}) + 1)")} + \".\");"),
+		 $"\t\t\t\t{SpokenPlace("_count", $"(_line.IndexOf({JoinerLiteral}) + 1)", between: "\n\t\t\t\t")} + \".\");"),
 
 		// Window: a line ends at the joiner, and at nothing else.
 		("return c == '\\r' || c == '\\n' && !(at > 0 ? _buffer[at - 1] == '\\r' : _droppedCr);", $"return c == {JoinerLiteral};"),
