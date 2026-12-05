@@ -28,7 +28,9 @@ static partial class CSharpEmitter
 		var place   = publication.Joined
 			? "At_DotGram(input, failure.Position)"
 			: "failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)";
-		var none    = publication.Joined ? SpokenPlace("1", "1") : "\"0\"";
+		var none    = publication.Joined
+			? "\"Expected at least one element at \" + At_DotGram(input, 0) + \".\""
+			: "\"Expected at least one element at 0.\"";
 		var starved = "failure.OutOfInput == failure.Position + 1 || failure.Position >= input.Length";
 
 		file.Line("/// <summary>Lazily parses consecutive elements; malformed input throws during enumeration.</summary>");
@@ -58,7 +60,7 @@ static partial class CSharpEmitter
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
 			file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
 			if (publication.YieldMinimum > 0)
-				file.Line($"if (input.Length == 0) throw new global::System.FormatException(\"Expected at least one element at \" + {none} + \".\");");
+				file.Line($"if (input.Length == 0) throw new global::System.FormatException({none});");
 			using (file.Block("for (var start = 0; start < input.Length; )"))
 			{
 				if (tracing is null)

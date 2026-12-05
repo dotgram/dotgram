@@ -3194,7 +3194,8 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 
 	/// <summary>
 	/// A place in a text that counts lines, as a refusal says it: the C# that spells
-	/// <paramref name="line"/> and <paramref name="column"/>, both expressions counted from 1.
+	/// <paramref name="line"/> and <paramref name="column"/>, both counted from 1 and each a primary
+	/// expression (a name, a call, or parenthesized), which is what a call on it needs.
 	/// Every message that names a line and a column says it with this, so that how one is said is
 	/// decided here alone.
 	/// </summary>
@@ -3202,7 +3203,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	{
 		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
 
-		return $"\"line \" + ({line}).ToString({Invariant}) + \", column \" + ({column}).ToString({Invariant})";
+		return $"\"line \" + {line}.ToString({Invariant}) + \", column \" + {column}.ToString({Invariant})";
 	}
 
 	/// <summary>
