@@ -2378,7 +2378,9 @@ static partial class CSharpEmitter
 			// which costs a short input up to a tenth. So a short body stays in the public form and is written again
 			// as the limited form's; a longer one, which the JIT compiles alone either way, is the limited form's
 			// only, and the public form calls it.
-			if (Statements(body) <= ShortBody)
+			var isShort = Statements(body) <= ShortBody;
+
+			if (isShort)
 			{
 				if (reads)
 					file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
@@ -2393,7 +2395,11 @@ static partial class CSharpEmitter
 
 			file.Line();
 			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
-			file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
+			// A short limited form is left to the JIT like its public twin, so that a caller holding limits of its
+			// own gets the reading taken into its frame as a caller of the public form does.
+			if (!isShort)
+				file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 
 			using (file.Block(header))
 			{
