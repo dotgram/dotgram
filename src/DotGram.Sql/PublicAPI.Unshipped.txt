@@ -47,3 +47,103 @@ DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxBufferedInputLength.ge
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxExtraStacks.get -> int
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+DotGram.Sql.IPostgreSqlParser
+DotGram.Sql.IPostgreSqlParser.Version.get -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.ISqlParser
+DotGram.Sql.ISqlParser.Dialect.get -> DotGram.Sql.SqlDialect
+DotGram.Sql.ISqlParser.Options.get -> DotGram.Sql.SqlParserOptions!
+DotGram.Sql.ISqlParser.TryParseDataType(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+DotGram.Sql.ISqlParser.TryParseExpression(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseScript(string! text, int at, int length, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+DotGram.Sql.ISqlParser.TryParseSearchCondition(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseSql(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+DotGram.Sql.ISqlParser.TryParseStatement(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+DotGram.Sql.ISqlParser.TryParseValue(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+DotGram.Sql.ISqlParser.Version.get -> System.Enum!
+DotGram.Sql.IStandardSqlParser
+DotGram.Sql.IStandardSqlParser.Version.get -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.ITransactSqlParser
+DotGram.Sql.ITransactSqlParser.Version.get -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.PostgreSqlVersion.Latest = 0 -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.PostgreSql = 3 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.StandardSql = 1 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.TransactSql = 2 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.Unknown = 0 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlMatch<T>
+DotGram.Sql.SqlMatch<T>.Error.get -> string?
+DotGram.Sql.SqlMatch<T>.IsSuccess.get -> bool
+DotGram.Sql.SqlMatch<T>.Length.get -> int
+DotGram.Sql.SqlMatch<T>.Outcome.get -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlMatch<T>.Position.get -> int
+DotGram.Sql.SqlMatch<T>.SqlMatch() -> void
+DotGram.Sql.SqlMatch<T>.Value.get -> T
+DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.NoMatch = 0 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.Starved = 2 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.Success = 1 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlParseException
+DotGram.Sql.SqlParseException.Position.get -> int
+DotGram.Sql.SqlParser
+DotGram.Sql.SqlParserExtensions
+DotGram.Sql.SqlParserLimits
+DotGram.Sql.SqlParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.SqlParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.SqlParserLimits!
+DotGram.Sql.SqlParserOptions
+DotGram.Sql.SqlParserOptions.Limits.get -> DotGram.Sql.SqlParserLimits!
+DotGram.Sql.SqlParserOptions.Limits.init -> void
+DotGram.Sql.SqlParserOptions.Locations.get -> bool
+DotGram.Sql.SqlParserOptions.Locations.init -> void
+DotGram.Sql.SqlParserOptions.SqlParserOptions() -> void
+DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Latest = 0 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Sql2023 = 2023 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Sql92 = 1992 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Latest = 0 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2008 = 100 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2012 = 110 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2014 = 120 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2016 = 130 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2017 = 140 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2019 = 150 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2022 = 160 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2025 = 170 -> DotGram.Sql.TransactSqlVersion
+static DotGram.Sql.SqlParser.Get(DotGram.Sql.SqlDialect dialect, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
+static DotGram.Sql.SqlParser.Get(System.Enum! version, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
+static DotGram.Sql.SqlParser.PostgreSql(DotGram.Sql.PostgreSqlVersion version = DotGram.Sql.PostgreSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.IPostgreSqlParser!
+static DotGram.Sql.SqlParser.StandardSql(DotGram.Sql.StandardSqlVersion version = DotGram.Sql.StandardSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.IStandardSqlParser!
+static DotGram.Sql.SqlParser.TransactSql(DotGram.Sql.TransactSqlVersion version = DotGram.Sql.TransactSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ITransactSqlParser!
+static DotGram.Sql.SqlParserExtensions.ParseDataType(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.DataType!
+static DotGram.Sql.SqlParserExtensions.ParseExpression(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Expression!
+static DotGram.Sql.SqlParserExtensions.ParseScript(this DotGram.Sql.ISqlParser! parser, string! text, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.Ast.Batch![]!
+static DotGram.Sql.SqlParserExtensions.ParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Expression!
+static DotGram.Sql.SqlParserExtensions.ParseSql(this DotGram.Sql.ISqlParser! parser, DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+static DotGram.Sql.SqlParserExtensions.ParseSql(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Statement![]!
+static DotGram.Sql.SqlParserExtensions.ParseStatement(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Statement!
+static DotGram.Sql.SqlParserExtensions.ParseValue(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.LiteralValue!
+static DotGram.Sql.SqlParserExtensions.TryParseDataType(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+static DotGram.Sql.SqlParserExtensions.TryParseDataType(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+static DotGram.Sql.SqlParserExtensions.TryParseDataType(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.DataType! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseExpression(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseExpression(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseExpression(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Expression! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseScript(this DotGram.Sql.ISqlParser! parser, string! text, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseScript(this DotGram.Sql.ISqlParser! parser, string! text, int at, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseScript(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Batch![]! value, DotGram.Sql.ScriptOptions? script = null) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Expression! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Statement![]! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseStatement(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+static DotGram.Sql.SqlParserExtensions.TryParseStatement(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+static DotGram.Sql.SqlParserExtensions.TryParseStatement(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Statement! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+static DotGram.Sql.SqlParserLimits.Default.get -> DotGram.Sql.SqlParserLimits!
+static DotGram.Sql.SqlParserOptions.Default.get -> DotGram.Sql.SqlParserOptions!
