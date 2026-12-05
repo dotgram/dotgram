@@ -105,16 +105,16 @@ static partial class Nodes
 
 	// ── Literals ───────────────────────────────────────────────────────────────
 
-	/// <summary>
-	/// A number as written, its kind read from its text: an integer in one of four radixes, a decimal with a
-	/// point, or an approximate one with an exponent.
-	/// </summary>
 	/// <summary>A number under its sign, one literal whose text is both, of the kind the digits are.</summary>
 	public static LiteralValue SignedNumber(string sign, string text)
 	{
 		return new LiteralValue.Numeric(sign + text, ((LiteralValue.Numeric)Number(text)).Kind);
 	}
 
+	/// <summary>
+	/// A number as written, its kind read from its text: an integer in one of four radixes, a decimal with a
+	/// point, or an approximate one with an exponent.
+	/// </summary>
 	public static LiteralValue Number(string text)
 	{
 		var kind = text.Length > 1 && text[0] == '0'
