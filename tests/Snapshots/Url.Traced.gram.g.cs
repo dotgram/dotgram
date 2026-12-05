@@ -6343,7 +6343,10 @@ namespace DotGram.Snapshots
 						// nothing where the text the reading read is not known.
 						if (Line > 0)
 							text.Append(message.EndsWith(".", global::System.StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message)
-								.Append(" at ").Append("line " + Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ", column " + Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append('.');
+								.Append(" at ")
+								.Append("line " + Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+									", column " + Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture))
+								.Append('.');
 						else
 							text.Append(message);
 
