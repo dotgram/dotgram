@@ -348,6 +348,38 @@ public sealed class LiteralSpellingTests
 		Assert.Equal(read, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(read with { Spelling = null })));
 	}
 
+	/// <summary>
+	/// A single-quoted text T-SQL reads as a name is read as a string literal is: SQL Server 2025 names the column of
+	/// <c>SELECT 1 AS 'a\⏎b'</c> <c>ab</c>. The writers keep a backslash before a line break in the name by a continuation.
+	/// </summary>
+	[Theory]
+	[InlineData("SELECT 1 AS 'a\\\nb'", "ab")]
+	[InlineData("SELECT 1 AS N'a\\\r\nb'", "ab")]
+	[InlineData("SELECT 1 AS 'it''s'", "it's")]
+	[InlineData("SELECT 1 AS 'a\\\\\n\nb'", "a\\\nb")]
+	public void A_string_style_alias_reads_as_a_string_does(string text, string name)
+	{
+		var read  = TransactSqlParser.ParseStatement(text);
+		var alias = Assert.IsType<SelectColumn.ExpressionItem>(((Query.Select)((Statement.Select)read).Query).Columns[0]).Alias!;
+
+		Assert.Equal(name, alias.Text);
+		Assert.Equal(read, TransactSqlParser.ParseStatement(TransactSqlWriter.Write(read)));
+	}
+
+	/// <summary>A filegroup and a group's name written as strings are read and written the same way.</summary>
+	[Theory]
+	[InlineData("CREATE QUEUE q ON 'f\\\ng'")]
+	[InlineData("CREATE TABLE t (a INT) ON 'f\\\ng'")]
+	[InlineData("CREATE WORKLOAD GROUP 'f\\\ng'")]
+	public void A_string_style_place_reads_as_a_string_does(string text)
+	{
+		var read    = TransactSqlParser.ParseStatement(text);
+		var written = TransactSqlWriter.Write(read);
+
+		Assert.Contains("'fg'", written, StringComparison.Ordinal);
+		Assert.Equal(read, TransactSqlParser.ParseStatement(written));
+	}
+
 	/// <summary>PostgreSQL's <c>E'a\\⏎b'</c> holds a backslash before a line break: T-SQL's writer keeps it, and SQL Server reads it back.</summary>
 	[Fact]
 	public void A_backslash_before_a_line_break_crosses_into_TSql()

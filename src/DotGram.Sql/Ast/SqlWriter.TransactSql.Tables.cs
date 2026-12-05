@@ -1320,7 +1320,7 @@ public static partial class SqlWriter
 		void PutPlacementTarget(Placement placement)
 		{
 			if (placement.Target.Style == IdentifierStyle.String)
-				Word("'" + placement.Target.Text.Replace("'", "''") + "'");
+				Word(StringName(placement.Target));
 			else if (Plain(placement.Target, "DEFAULT"))
 				PutKeyWord(placement.Target);    // PlacementTarget: the DEFAULT filegroup is the word.
 			else

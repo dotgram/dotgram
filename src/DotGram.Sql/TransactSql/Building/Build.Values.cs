@@ -790,6 +790,19 @@ static partial class Build
 				: new Literal("Parameter", text);
 		}
 
+		/// <summary>
+		/// A single-quoted text read as a name, <c>'a'</c> or <c>N'a'</c> — a column's alias, a filegroup, a pool: its value as
+		/// a string literal's is read, the doubled quotes and the backslash continuations undone, held as a string-style
+		/// identifier.
+		/// </summary>
+		public static Ast.Identifier StringName(string token)
+		{
+			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, token, null, out var national, out _)
+				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
+
+			return new Ast.Identifier(value, national ? Ast.IdentifierStyle.NationalString : Ast.IdentifierStyle.String);
+		}
+
 		/// <summary>A string literal as one token of text, <c>'a'</c> or <c>N'a'</c>, where a builder reads one from words.</summary>
 		public static Ast.Expression String(string token)
 		{

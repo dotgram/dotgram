@@ -703,10 +703,7 @@ static partial class Build
 			{
 				if (quoted && _at < _tokens.Count && _tokens[_at].Kind == SqlTokens.Kind.String)
 				{
-					var token = _tokens[_at++].Text;
-					var text  = token[(token.IndexOf('\'') + 1)..^1].Replace("''", "'");
-
-					return new Ast.Placement(kind, new Ast.Identifier(text, token[0] == '\'' ? Ast.IdentifierStyle.String : Ast.IdentifierStyle.NationalString), null);
+					return new Ast.Placement(kind, Values.StringName(_tokens[_at++].Text), null);
 				}
 
 				return new Ast.Placement(kind, Name(), null);

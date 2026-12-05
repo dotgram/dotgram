@@ -525,12 +525,8 @@ public static partial class SqlWriter
 
 			switch (placement.Target.Style)
 			{
-				case IdentifierStyle.String when quoted:
-					Word("'" + placement.Target.Text.Replace("'", "''") + "'");
-					break;
-
-				case IdentifierStyle.NationalString when quoted:
-					Word("N'" + placement.Target.Text.Replace("'", "''") + "'");
+				case IdentifierStyle.String or IdentifierStyle.NationalString when quoted:
+					Word(StringName(placement.Target));
 					break;
 
 				default:

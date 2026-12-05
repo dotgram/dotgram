@@ -271,7 +271,7 @@ static partial class Build
 		/// <summary>A pool's or a group's name: a name, or a string in single quotes held as a string-style identifier.</summary>
 		static Ast.Identifier PoolName(object old, string name)
 		{
-			return name.StartsWith('\'') ? new Ast.Identifier(name[1..^1].Replace("''", "'"), Ast.IdentifierStyle.String) : Values.Part(old, name);
+			return name.StartsWith('\'') ? Values.StringName(name) : Values.Part(old, name);
 		}
 
 		internal static Ast.Statement Pool(Defining old)

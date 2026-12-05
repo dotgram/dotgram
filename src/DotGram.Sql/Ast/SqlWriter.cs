@@ -609,6 +609,15 @@ public static partial class SqlWriter
 			return (national ? "N" : "") + (transactSql ? QuotedText.TransactSqlQuote(value) : QuotedText.Quote(value));
 		}
 
+		/// <summary>
+		/// A string-style name, T-SQL's single-quoted text read as a name: its value in quotes as a string literal's is
+		/// written, the backslash before a line break kept, and N before a national one.
+		/// </summary>
+		static string StringName(Identifier name)
+		{
+			return (name.Style == IdentifierStyle.NationalString ? "N" : "") + QuotedText.TransactSqlQuote(name.Text);
+		}
+
 		/// <summary>Whether a text holds half of a surrogate pair without the other half beside it.</summary>
 		static bool LoneSurrogate(string text)
 		{

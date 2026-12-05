@@ -853,7 +853,7 @@ public static partial class SqlWriter
 		void PutPoolName(Identifier name, string place)
 		{
 			if (name.Style == IdentifierStyle.String)
-				Word("'" + name.Text.Replace("'", "''") + "'");
+				Word(StringName(name));
 			else
 				PutOneName(name, place);
 		}
