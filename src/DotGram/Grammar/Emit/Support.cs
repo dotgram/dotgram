@@ -2088,11 +2088,11 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// Whether the materializer links this entry into the chain of the call it was read
-			/// in, which only these kinds hold in <see cref="CallIndex"/>.
+			/// in.
 			/// </summary>
 			/// <remarks>
-			/// Another kind may keep something else there — the record of a repetition's turn
-			/// keeps how many ties stood when the turn began — so the walk that links and the
+			/// Not every kind keeps a call in <see cref="CallIndex"/> — the record of a repetition's
+			/// turn keeps how many ties stood when the turn began — so the walk that links and the
 			/// truncation that unlinks both ask this, rather than each its own list of kinds.
 			/// </remarks>
 			internal bool Linked
