@@ -44,8 +44,8 @@ public abstract partial record Expression
 	public sealed partial record Cast
 	{
 		/// <summary>
-		/// PostgreSQL: Type Casts. Which of PostgreSQL's spellings was written: <c>x::t</c>, or <c>t 'text'</c>, a typed
-		/// literal; null is <c>CAST(x AS t)</c>, the standard's.
+		/// PostgreSQL: Type Casts. Which of PostgreSQL's spellings was written: <c>x::t</c>; null is <c>CAST(x AS t)</c>,
+		/// the standard's. A type before a string, <c>t 'text'</c>, is no cast but a constant, <see cref="LiteralValue.Typed"/>.
 		/// </summary>
 		[Spelling] public CastSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
 		SqlSpelling<CastSpelling?> _spelling;
@@ -90,8 +90,27 @@ public enum CastSpelling
 {
 	/// <summary><c>x::t</c>.</summary>
 	DoubleColon,
-	/// <summary><c>t 'text'</c>: a type before a string, which is that type's value.</summary>
-	TypedLiteral,
+}
+
+public abstract partial record LiteralValue
+{
+	/// <summary>
+	/// PostgreSQL: Constants of Other Types. <c>int '1'</c>, <c>numeric(10, 2) '1.5'</c>, <c>uuid '…'</c>: a constant of the
+	/// type, written as quoted text — not a cast and not a string. <see cref="Text"/> is the string's value, never read
+	/// as the type's.
+	/// </summary>
+	/// <remarks>
+	/// <c>'1'::int</c> is a cast of a string, another tree of the same value, as gram.y has it. A date, a time or a
+	/// timestamp with no precision and no zone is a <see cref="DateTime"/>, and an interval with no precision an
+	/// <see cref="Interval"/>, whatever form its string is written in; no constant one of those holds is a
+	/// <see cref="Typed"/>.
+	/// </remarks>
+	public sealed record Typed(DataType Type, string Text) : LiteralValue
+	{
+		/// <summary>How the string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
+	}
 }
 
 /// <summary>

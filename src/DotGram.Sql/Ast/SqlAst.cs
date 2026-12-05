@@ -22,6 +22,10 @@ namespace DotGram.Sql.Ast;
 /// alike, while each node still holds its spelling and the writer prints it. Whoever needs the written
 /// form compares those properties as well.
 /// </para>
+/// <para>
+/// Nor by which of a constant's forms was written: a literal written as quoted text holds its value, and how it was
+/// written is its <see cref="LiteralSpelling"/>, so <c>'a'</c>, PostgreSQL's <c>E'a'</c> and <c>$$a$$</c> are equal.
+/// </para>
 /// </remarks>
 public interface ISqlNode : ISqlSpan;
 
@@ -41,7 +45,8 @@ public interface ISqlNode : ISqlSpan;
 /// <see cref="SqlSpelling{T}"/>, whose values are all equal, so two trees that differ only in how
 /// something was spelled are equal and hash alike. A flag that says what a construct is rather than how it
 /// was written — <c>MAX</c> on a character type with no length, hexits against bits — is not marked, and
-/// stays in equality.
+/// stays in equality. A literal's <see cref="LiteralSpelling"/>, how a constant written as quoted text was written, is
+/// marked and held the same way.
 /// </para>
 /// <para>
 /// It is here so that the check can find them. <c>SqlWriterCoverageTests</c> asks of every property
@@ -1490,6 +1495,13 @@ public sealed record ListaggOverflow(bool Truncate, Expression? Filler = null, b
 /// literal costs one node; a position that takes only a literal (a default, an option, a length) is typed
 /// <see cref="LiteralValue"/>.
 /// </summary>
+/// <remarks>
+/// A constant written as quoted text — a string, a date, an interval, a binary or bit string, a typed constant — holds
+/// its value in <c>Text</c>: the quotes, the doubled quotes, the escapes, the parts it was continued in and what stood
+/// between them resolved. How it was written is its <c>Spelling</c>, a <see cref="LiteralSpelling"/> that takes no part
+/// in equality or the hash, so <c>'a'</c> and PostgreSQL's <c>E'a'</c> are one tree and each prints back as written.
+/// <c>Spelling</c> is null where the text is what the dialect's writer prints for the value anyway.
+/// </remarks>
 public abstract partial record LiteralValue : Expression
 {
 	private protected LiteralValue()
@@ -1497,24 +1509,102 @@ public abstract partial record LiteralValue : Expression
 	}
 
 	public sealed record Numeric(string Text, NumericLiteralKind Kind) : LiteralValue;
-	// Text is the literal's spelling as written, from its first quote to its last: the segments of `'a' 'b'`
-	// and the separators between them included, the introducer not.
-	public sealed record String(string Text, StringLiteralKind Kind, CharacterSetName? CharacterSet = null, char? UnicodeEscape = null) : LiteralValue;
+
+	/// <summary>
+	/// A character string: <c>'a'</c>, a national one, <c>N'a'</c>, and one introduced by a character set,
+	/// <c>_latin1'a'</c>.
+	/// </summary>
+	/// <remarks>
+	/// <see cref="Text"/> is the string's value: <c>'it''s'</c> has the text <c>it's</c>. <see cref="National"/> and
+	/// <see cref="CharacterSet"/> are what the string is; whether it was written <c>E'…'</c>, <c>U&amp;'…'</c>,
+	/// <c>$$…$$</c> or in continued parts is <see cref="Spelling"/>, outside equality.
+	/// </remarks>
+	public sealed record String(string Text, bool National = false, CharacterSetName? CharacterSet = null) : LiteralValue
+	{
+		/// <summary>How the string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
+	}
+
 	// `new`: Expression.Binary, an operator applied to two values, is another node, which a literal's own
 	// Binary hides inside LiteralValue.
-	public new sealed partial record Binary(string Text) : LiteralValue;
+	/// <summary>A binary string: T-SQL's <c>0x0A</c>, the standard's <c>X'0A'</c>.</summary>
+	/// <remarks>
+	/// <see cref="Text"/> is the hex digits alone, in capitals, from either form: <c>0x0a</c> and <c>X'0A'</c> are one
+	/// value. Which form was written, the case of its digits and the spaces between them are <see cref="Spelling"/>.
+	/// </remarks>
+	public new sealed partial record Binary(string Text) : LiteralValue
+	{
+		/// <summary>How the binary string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
+	}
+
 	public sealed record Boolean(BooleanLiteral Value) : LiteralValue;
-	public sealed record DateTime(DateTimeLiteralKind Kind, string Text) : LiteralValue;
+
+	/// <summary>A date, a time or a timestamp, <c>DATE '2020-01-01'</c>.</summary>
+	/// <remarks><see cref="Text"/> is the string's value, <c>2020-01-01</c>, never read as a date.</remarks>
+	public sealed record DateTime(DateTimeLiteralKind Kind, string Text) : LiteralValue
+	{
+		/// <summary>How the string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
+	}
+
 	// Sign is `INTERVAL -'1' DAY`'s, null where none was written.
 	// PostgreSQL: Interval Input. `Qualifier` is null where none was written, `INTERVAL '1 day'`.
-	public sealed record Interval(string Text, IntervalQualifier? Qualifier, UnaryOperator? Sign = null) : LiteralValue;
+	/// <summary>An interval, <c>INTERVAL '1' DAY</c>.</summary>
+	/// <remarks><see cref="Text"/> is the string's value, <c>1</c>, never read as an interval.</remarks>
+	public sealed record Interval(string Text, IntervalQualifier? Qualifier, UnaryOperator? Sign = null) : LiteralValue
+	{
+		/// <summary>How the string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
+	}
+
 	public sealed record Null : LiteralValue;
 }
+
+/// <summary>
+/// How a constant written as quoted text was written: <see cref="Written"/>, its characters from the first through the
+/// last closing quote, and <see cref="UnicodeEscape"/>, the character a <c>UESCAPE</c> clause after it named.
+/// </summary>
+/// <remarks>
+/// <para>
+/// <see cref="Written"/> holds the letter before the quote in the case it was written (<c>e</c>, <c>N</c>, <c>U&amp;</c>,
+/// <c>x</c>), the quotes, the body exactly — escapes, doubled quotes —, every continued part with what stood before it,
+/// a dollar quote's tags, and a binary string's <c>0x</c>. It does not hold a character set's introducer, the
+/// <c>UESCAPE</c> clause, a typed constant's type, the key word of a date or an interval, or an interval's sign and
+/// qualifier: those are the literal's own.
+/// </para>
+/// <para>
+/// Not a node: it has no span, and no walker visits it. A writer prints <see cref="Written"/> where its dialect reads it
+/// back as the literal's value, and the value in its own form otherwise.
+/// </para>
+/// </remarks>
+public sealed record LiteralSpelling(string Written, char? UnicodeEscape = null)
+{
+	/// <summary>Which of the forms <see cref="Written"/> is, read from its first characters.</summary>
+	public LiteralForm Form => QuotedText.FormOf(Written);
+}
+
+/// <summary>The forms of a constant written as quoted text.</summary>
+public enum LiteralForm
+{
+	/// <summary><c>'…'</c>, with or without a letter before it: <c>N'…'</c>, <c>X'…'</c>, <c>B'…'</c>.</summary>
+	Quoted,
+	/// <summary>PostgreSQL: String Constants with C-Style Escapes. <c>E'…'</c>, whose backslashes escape.</summary>
+	Escape,
+	/// <summary><c>U&amp;'…'</c>, whose escapes name characters by their code points.</summary>
+	Unicode,
+	/// <summary>PostgreSQL: Dollar-Quoted String Constants. <c>$$…$$</c> or <c>$tag$…$tag$</c>.</summary>
+	Dollar,
+	/// <summary>T-SQL: Constants (Transact-SQL). A binary string written <c>0x…</c>.</summary>
+	ZeroX,
+}
+
 // T-SQL: money and smallmoney (Transact-SQL). `Money` is a literal written with a currency sign.
 public enum NumericLiteralKind { DecimalInteger, HexInteger, OctalInteger, BinaryInteger, Decimal, Approximate, Money }
-// PostgreSQL: String Constants. `Escaped` is `E'…'`, whose backslashes escape; `Dollar` is `$tag$ … $tag$`, whose
-// tag is in the text. The text keeps the letter or the tag, so the kind is read from it, as a number's is.
-public enum StringLiteralKind { Character, National, Unicode, Escaped, Dollar }
 public enum BooleanLiteral { True, False, Unknown }
 public enum DateTimeLiteralKind { Date, Time, Timestamp }
 

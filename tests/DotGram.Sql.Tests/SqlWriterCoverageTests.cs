@@ -373,7 +373,7 @@ public sealed class SqlWriterCoverageTests
 		[typeof(RoleWord)]           = v => new Statement.DropRole { Names = [new Identifier("r")], Word = (RoleWord)v },
 		[typeof(ParameterMode)]      = v => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition((ParameterMode)v, null, new DataType.Numeric(NumericTypeKind.Int), false, null)])] },
 		[typeof(LikeKind)]           = v => new Expression.Like(A, false, (LikeKind)v, B),
-		[typeof(CastSpelling)]       = v => new Expression.Cast(new LiteralValue.String("'1'", StringLiteralKind.Character), new DataType.Numeric(NumericTypeKind.Int)) { Spelling = (CastSpelling)v },
+		[typeof(CastSpelling)]       = v => new Expression.Cast(new LiteralValue.String("1"), new DataType.Numeric(NumericTypeKind.Int)) { Spelling = (CastSpelling)v },
 		[typeof(TriggerScope)]       = v => new Statement.DropTrigger { Names = [T], On = (TriggerScope)v },
 		[typeof(NumericLiteralKind)] = v => new LiteralValue.Numeric("1", (NumericLiteralKind)v),
 		[typeof(DateTimeLiteralKind)] = v => new LiteralValue.DateTime((DateTimeLiteralKind)v, "2026-09-26"),
@@ -448,9 +448,9 @@ public sealed class SqlWriterCoverageTests
 		[typeof(FileGroupUpdatability)] = v => new Statement.AlterDatabase(new Identifier("d"), new AlterDatabaseAction.ModifyFileGroup(new Identifier("g"), new FileGroupChange.Updatability((FileGroupUpdatability)v, false))),
 		[typeof(FileGroupAutoGrow)]  = v => new Statement.AlterDatabase(new Identifier("d"), new AlterDatabaseAction.ModifyFileGroup(new Identifier("g"), new FileGroupChange.AutoGrow((FileGroupAutoGrow)v))),
 		[typeof(DatabaseContainment)] = v => new Statement.CreateDatabase(new Identifier("d")) { Containment = (DatabaseContainment)v },
-		[typeof(AttachKind)]         = v => new Statement.CreateDatabase(new Identifier("d")) { Files = [new DatabaseFile([new Option(new Identifier("FILENAME"), new LiteralValue.String("'f'", StringLiteralKind.Character), [])])], Source = new DatabaseSource.ForAttach((AttachKind)v) },
-		[typeof(DeviceKind)]         = v => new Statement.BackupServer([new BackupDevice.Physical((DeviceKind)v, new LiteralValue.String("'f'", StringLiteralKind.Character))]),
-		[typeof(KeyPlaceKind)]       = v => new Statement.BackupMasterKey(new KeyPlace((KeyPlaceKind)v, new LiteralValue.String("'f'", StringLiteralKind.Character)), new LiteralValue.String("'p'", StringLiteralKind.Character)),
+		[typeof(AttachKind)]         = v => new Statement.CreateDatabase(new Identifier("d")) { Files = [new DatabaseFile([new Option(new Identifier("FILENAME"), new LiteralValue.String("f"), [])])], Source = new DatabaseSource.ForAttach((AttachKind)v) },
+		[typeof(DeviceKind)]         = v => new Statement.BackupServer([new BackupDevice.Physical((DeviceKind)v, new LiteralValue.String("f"))]),
+		[typeof(KeyPlaceKind)]       = v => new Statement.BackupMasterKey(new KeyPlace((KeyPlaceKind)v, new LiteralValue.String("f")), new LiteralValue.String("p")),
 		[typeof(RangeSide)]          = v => new Statement.CreatePartitionFunction(new Identifier("f"), new DataType.Numeric(NumericTypeKind.Int), []) { Range = (RangeSide)v },
 		// Security: the database encryption key's algorithm, and the change a block predicate blocks.
 		[typeof(DatabaseKeyAlgorithm)] = v => new Statement.AlterDatabaseEncryptionKey(new DatabaseEncryptionKeyChange.Regenerate((DatabaseKeyAlgorithm)v)),
@@ -467,7 +467,7 @@ public sealed class SqlWriterCoverageTests
 		[typeof(KillOption)]         = v => new Statement.Kill(new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger)) { With = (KillOption)v },
 		// Server: what an availability group is permitted, and what is done to a SOAP endpoint's web method.
 		[typeof(AvailabilityPermission)] = v => new Statement.AlterAvailabilityGroup(new Identifier("g"), new AvailabilityAction.CreateAnyDatabase((AvailabilityPermission)v)),
-		[typeof(WebMethodAction)]    = v => new Statement.AlterEndpoint(new Identifier("e")) { Payload = new EndpointPayload.Soap([new SoapItem.WebMethod(new LiteralValue.String("'m'", StringLiteralKind.Character)) { Action = (WebMethodAction)v, Options = (WebMethodAction)v == WebMethodAction.Drop ? [] : [new Option(new Identifier("NAME"), new LiteralValue.String("'n'", StringLiteralKind.Character), [])] }]) },
+		[typeof(WebMethodAction)]    = v => new Statement.AlterEndpoint(new Identifier("e")) { Payload = new EndpointPayload.Soap([new SoapItem.WebMethod(new LiteralValue.String("m")) { Action = (WebMethodAction)v, Options = (WebMethodAction)v == WebMethodAction.Drop ? [] : [new Option(new Identifier("NAME"), new LiteralValue.String("n"), [])] }]) },
 	};
 
 	static EventPredicate EventEqual()
@@ -798,8 +798,8 @@ public sealed class SqlWriterCoverageTests
 				new Statement.Explain([new Option(new Identifier("verbose"), null, [])], new Statement.Select { Query = Selected }),
 				new Statement.Explain([new Option(new Identifier("verbose"), null, [])], new Statement.Select { Query = Selected }) { Bare = true }),
 			["Do.LanguageFirst"] = (
-				new Statement.Do(new LiteralValue.String("'x'", StringLiteralKind.Character), A),
-				new Statement.Do(new LiteralValue.String("'x'", StringLiteralKind.Character), A) { LanguageFirst = true }),
+				new Statement.Do(new LiteralValue.String("x"), A),
+				new Statement.Do(new LiteralValue.String("x"), A) { LanguageFirst = true }),
 			["DeallocateAll.PrepareKeyword"] = (
 				new Statement.DeallocateAll(),
 				new Statement.DeallocateAll { PrepareKeyword = true }),
@@ -834,8 +834,8 @@ public sealed class SqlWriterCoverageTests
 				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("format"), new Expression.Reference(new QualifiedName([new Identifier("binary")])), [])] },
 				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("format"), new Expression.Reference(new QualifiedName([new Identifier("binary")])), [])], BinaryBeforeTable = true }),
 			["Copy.DelimitersClause"] = (
-				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("delimiter"), new LiteralValue.String("','", StringLiteralKind.Character), [])] },
-				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("delimiter"), new LiteralValue.String("','", StringLiteralKind.Character), [])], DelimitersClause = true }),
+				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("delimiter"), new LiteralValue.String(","), [])] },
+				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("delimiter"), new LiteralValue.String(","), [])], DelimitersClause = true }),
 			["Copy.Bare"] = (
 				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("freeze"), new LiteralValue.Boolean(BooleanLiteral.True), [])] },
 				new Statement.Copy { Table = new TableSource.Named(T), Direction = CopyDirection.From, Stream = StandardStream.Stdin, Options = [new Option(new Identifier("freeze"), new LiteralValue.Boolean(BooleanLiteral.True), [])], Bare = true }),
@@ -846,10 +846,25 @@ public sealed class SqlWriterCoverageTests
 			["Limit.OffsetAfter"] = (
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows } },
 				Selected with { Limit = new Limit { Offset = A, Count = B, FetchRowWord = RowWord.Rows, OffsetAfter = true } }),
-			// T-SQL's `0x0A` is the digits after its introducer; the standard's is X and the quoted digits.
-			["Binary.ZeroX"] = (
-				new LiteralValue.Binary("'0A'"),
-				new LiteralValue.Binary("0A") { ZeroX = true }),
+			// How a constant written as quoted text was written: continued parts, small letters, PostgreSQL's forms.
+			["String.Spelling"] = (
+				new LiteralValue.String("ab"),
+				new LiteralValue.String("ab") { Spelling = new LiteralSpelling("'a' 'b'") }),
+			["Binary.Spelling"] = (
+				new LiteralValue.Binary("0A"),
+				new LiteralValue.Binary("0A") { Spelling = new LiteralSpelling("x'0a'") }),
+			["BitString.Spelling"] = (
+				new LiteralValue.BitString("01"),
+				new LiteralValue.BitString("01") { Spelling = new LiteralSpelling("b'01'") }),
+			["DateTime.Spelling"] = (
+				new LiteralValue.DateTime(DateTimeLiteralKind.Date, "2020-01-01"),
+				new LiteralValue.DateTime(DateTimeLiteralKind.Date, "2020-01-01") { Spelling = new LiteralSpelling("E'2020-01-01'") }),
+			["Interval.Spelling"] = (
+				new LiteralValue.Interval("1", new IntervalQualifier(DateTimeField.Day)),
+				new LiteralValue.Interval("1", new IntervalQualifier(DateTimeField.Day)) { Spelling = new LiteralSpelling("$$1$$") }),
+			["Typed.Spelling"] = (
+				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1"),
+				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1") { Spelling = new LiteralSpelling("U&'\\0031'") }),
 			// T-SQL's type named as an identifier, the same type as its key word.
 			["DataType.WrittenName"] = (
 				new DataType.Numeric(NumericTypeKind.Int),
@@ -942,8 +957,8 @@ public sealed class SqlWriterCoverageTests
 				new Statement.DeclareVariables([new VariableDeclaration.Table(new Identifier("@t"), [new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), null, [], null))]) { AsKeyword = true }])),
 			// Routines: EXEC written for EXECUTE before a string run.
 			["ExecuteString.Exec"] = (
-				new Statement.ExecuteString(new LiteralValue.String("'SELECT 1'", StringLiteralKind.Character), []),
-				new Statement.ExecuteString(new LiteralValue.String("'SELECT 1'", StringLiteralKind.Character), []) { Exec = true }),
+				new Statement.ExecuteString(new LiteralValue.String("SELECT 1"), []),
+				new Statement.ExecuteString(new LiteralValue.String("SELECT 1"), []) { Exec = true }),
 			// Routines: PROC for PROCEDURE, and a parameter's OUT for OUTPUT and AS before its type.
 			["RoutineDefinition.Proc"] = (
 				Procedure(Parameter()),
@@ -990,12 +1005,12 @@ public sealed class SqlWriterCoverageTests
 				new Statement.CreateUser(new Identifier("u")) { Source = new UserSource.ExternalProvider() },
 				new Statement.CreateUser(new Identifier("u")) { Source = new UserSource.ExternalProvider() { From = true } }),
 			["Password.MustChangeFirst"] = (
-				new Statement.CreateLogin(new Identifier("l"), new LoginSource.Password(new LiteralValue.String("'p'", StringLiteralKind.Character)) { Hashed = true, MustChange = true }),
-				new Statement.CreateLogin(new Identifier("l"), new LoginSource.Password(new LiteralValue.String("'p'", StringLiteralKind.Character)) { Hashed = true, MustChange = true, MustChangeFirst = true })),
+				new Statement.CreateLogin(new Identifier("l"), new LoginSource.Password(new LiteralValue.String("p")) { Hashed = true, MustChange = true }),
+				new Statement.CreateLogin(new Identifier("l"), new LoginSource.Password(new LiteralValue.String("p")) { Hashed = true, MustChange = true, MustChangeFirst = true })),
 			// Broker: DIALOG CONVERSATION against DIALOG, and a lone handle in brackets or bare.
 			["BeginDialog.Conversation"] = (
-				new Statement.BeginDialog(new Identifier("@h"), new QualifiedName([new Identifier("s")]), new LiteralValue.String("'t'", StringLiteralKind.Character)),
-				new Statement.BeginDialog(new Identifier("@h"), new QualifiedName([new Identifier("s")]), new LiteralValue.String("'t'", StringLiteralKind.Character)) { Conversation = true }),
+				new Statement.BeginDialog(new Identifier("@h"), new QualifiedName([new Identifier("s")]), new LiteralValue.String("t")),
+				new Statement.BeginDialog(new Identifier("@h"), new QualifiedName([new Identifier("s")]), new LiteralValue.String("t")) { Conversation = true }),
 			["Send.Bracketed"] = (
 				new Statement.Send([new Expression.Variable(new Identifier("@h"))]),
 				new Statement.Send([new Expression.Variable(new Identifier("@h"))]) { Bracketed = true }),
@@ -1054,8 +1069,8 @@ public sealed class SqlWriterCoverageTests
 				new Statement.CreateIndex(T, new IndexDefinition(I) { Columns = [new IndexElement(A)], Options = [new Option(new Identifier("PAD_INDEX"), null, [])] }),
 				new Statement.CreateIndex(T, new IndexDefinition(I) { Columns = [new IndexElement(A)], Options = [new Option(new Identifier("PAD_INDEX"), null, [])], OptionsUnbracketed = true })),
 			["FullTextPredicate.ColumnsBracketed"] = (
-				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Named(T)]), Where = new Expression.FullTextPredicate(FullTextPredicateKind.FreeText, [A], new LiteralValue.String("'x'", StringLiteralKind.Character)) } },
-				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Named(T)]), Where = new Expression.FullTextPredicate(FullTextPredicateKind.FreeText, [A], new LiteralValue.String("'x'", StringLiteralKind.Character)) { ColumnsBracketed = true } } }),
+				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Named(T)]), Where = new Expression.FullTextPredicate(FullTextPredicateKind.FreeText, [A], new LiteralValue.String("x")) } },
+				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Named(T)]), Where = new Expression.FullTextPredicate(FullTextPredicateKind.FreeText, [A], new LiteralValue.String("x")) { ColumnsBracketed = true } } }),
 			["Predict.DataFirst"] = (
 				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Predict(new Expression.Variable(new Identifier("@m")), new TableSource.Named(T) { Alias = new Alias(new Identifier("d")) }, null, [new ColumnDefinition(new Identifier("s"), new DataType.Numeric(NumericTypeKind.Float), null, [], null)])]) } },
 				new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.Predict(new Expression.Variable(new Identifier("@m")), new TableSource.Named(T) { Alias = new Alias(new Identifier("d")) }, null, [new ColumnDefinition(new Identifier("s"), new DataType.Numeric(NumericTypeKind.Float), null, [], null)]) { DataFirst = true }]) } }),
@@ -1119,7 +1134,7 @@ public sealed class SqlWriterCoverageTests
 			"ColumnOptions.WithOptionsOmitted", "Start.WithOmitted", "Increment.ByOmitted", "Restart.WithOmitted", "SelectIntoTable.TempWord", "SelectIntoTable.TableKeyword", "AsQuery.BracketsOmitted",
 			"StartTransaction.Work", "MoveCursor.FromKeyword", "FetchCursor.FromKeyword", "ExclusionElement.OperatorKeyword", "Named.OperatorKeyword", "OperatorCall.OperatorKeyword",
 			"Function.Lateral", "Unnest.Lateral", "RowsFrom.Lateral", "Trim.FromKeyword", "ReferencesSpecification.DeleteRuleFirst", "ConstraintCharacteristics.DeferrableFirst",
-			"Limit.LimitAll", "Row.RowKeyword",
+			"Limit.LimitAll", "Row.RowKeyword", "DateTime.Spelling", "Interval.Spelling", "Typed.Spelling",
 		};
 
 		foreach (var (name, pair) in pairs)
@@ -1157,11 +1172,7 @@ public sealed class SqlWriterCoverageTests
 	/// The pairs of <see cref="Every_spelling_flag_reaches_the_text"/> whose two nodes differ in more than the flag, as the
 	/// text a spelling stands beside does: equality is asked of each flag alone in <c>SpellingEqualityTests</c>.
 	/// </summary>
-	static readonly HashSet<string> MoreThanTheSpelling = new(StringComparer.Ordinal)
-	{
-		// `0x0A` holds the digits after its introducer, `X'0A'` the quoted digits.
-		"Binary.ZeroX",
-	};
+	static readonly HashSet<string> MoreThanTheSpelling = new(StringComparer.Ordinal);
 
 	/// <summary>A tree read with a spelling, and the same tree with that spelling turned off wherever it is held.</summary>
 	static (ISqlNode Off, ISqlNode On) Spelled(ISqlNode on, Type type, string property)
@@ -1499,12 +1510,12 @@ public sealed class SqlWriterCoverageTests
 			StringComparison.Ordinal);
 	}
 
-	/// <summary>The two binary literals each write their own introducer and digits.</summary>
+	/// <summary>One binary string, written in each reading's own form: the standard's X and quotes, T-SQL's 0x.</summary>
 	[Fact]
 	public void A_binary_literal_writes_its_own_introducer()
 	{
-		Assert.Equal("X'0A'", SqlWriter.Write(new LiteralValue.Binary("'0A'")));
-		Assert.Equal("0x0A", SqlWriter.Write(new LiteralValue.Binary("0A") { ZeroX = true }));
+		Assert.Equal("X'0A'", SqlWriter.Write(new LiteralValue.Binary("0A")));
+		Assert.Equal("0x0A", TransactSqlWriter.Write(new LiteralValue.Binary("0A")));
 	}
 
 	/// <summary>
@@ -1519,7 +1530,6 @@ public sealed class SqlWriterCoverageTests
 	[InlineData("TRY_CAST with a format")]
 	[InlineData("an ODBC call without brackets that holds more than its name")]
 	[InlineData("a 0x literal in quotes")]
-	[InlineData("an X literal without quotes")]
 	[InlineData("a written name that is not the key word")]
 	[InlineData("a written name qualified by other than sys")]
 	[InlineData("a written name on a type of several words")]
@@ -1807,7 +1817,6 @@ public sealed class SqlWriterCoverageTests
 	[InlineData("a mask function on other than ADD MASKED")]
 	[InlineData("ADD MASKED without its function")]
 	[InlineData("a collation beside SET DATA TYPE")]
-	[InlineData("a bit string literal without quotes")]
 	[InlineData("a union join with a condition")]
 	[InlineData("a natural union join")]
 	[InlineData("an outer union join")]
@@ -1828,7 +1837,7 @@ public sealed class SqlWriterCoverageTests
 			"TRY_CAST with a format"                => new Expression.Cast(A, type, "'YYYY'") { Try = true },
 			"an ODBC call without brackets that holds more than its name" =>
 				new Expression.OdbcEscape(new Identifier("fn"), new Expression.Invocation(T, []) { Quantifier = SetQuantifier.Distinct }, false),
-			"a 0x literal in quotes"                => new LiteralValue.Binary("'0A'") { ZeroX = true },
+			"a 0x literal in quotes"                => new LiteralValue.Binary("'0A'"),
 			"a written name that is not the key word" => new DataType.Numeric(NumericTypeKind.Int) { WrittenName = new QualifiedName([new Identifier("[integer]", IdentifierStyle.Bracketed)]) },
 			"a written name qualified by other than sys" => new DataType.Numeric(NumericTypeKind.Int) { WrittenName = new QualifiedName([new Identifier("dbo"), new Identifier("int")]) },
 			"a written name on a type of several words" => new DataType.Numeric(NumericTypeKind.DoublePrecision) { WrittenName = new QualifiedName([new Identifier("[double precision]", IdentifierStyle.Bracketed)]) },
@@ -1894,7 +1903,7 @@ public sealed class SqlWriterCoverageTests
 			"JSON_QUERY with no path beside the standard's members" =>
 				new Expression.JsonQuery(new JsonApiCommon(A, null, null, []), null, null, null, null, JsonQueryBehavior.Null),
 			"a written name on xml qualified by dbo" => new DataType.Xml() { WrittenName = new QualifiedName([new Identifier("dbo"), new Identifier("xml")]) },
-			"a 0x literal that is not hex digits"   => new LiteralValue.Binary("0x0A") { ZeroX = true },
+			"a 0x literal that is not hex digits"   => new LiteralValue.Binary("0x0A"),
 			"GraphPath with a WITHIN GROUP order"   => new Expression.Invocation(T, [new Argument(A)]) { GraphPath = true, WithinGroup = new WithinGroupClause(new OrderByClause([new SortItem(A)])) },
 			"a table variable with hints in a FROM" => Joined(new TableSource.Variable(new Identifier("@t")) { Hints = [new TableHint.Named(new Identifier("NOLOCK"), [])] }),
 			"a table variable with a sample in a FROM" => Joined(new TableSource.Variable(new Identifier("@t")) { Sample = new SampleClause(SampleMethod.System, A) }),
@@ -2163,7 +2172,6 @@ public sealed class SqlWriterCoverageTests
 				Identity   = IdentityRestart.Restart,
 				Partitions = [new PartitionRange(Two, null)],
 			},
-			"a bit string literal without quotes"   => new LiteralValue.BitString("0101"),
 			"a union join with a condition"         => UnionJoin with { Specification = new JoinSpecification.On(A) },
 			"a natural union join"                  => UnionJoin with { Natural = true },
 			"an outer union join"                   => UnionJoin with { OuterKeyword = true },
@@ -2225,9 +2233,9 @@ public sealed class SqlWriterCoverageTests
 	}
 
 	/// <summary><c>'s'</c>, a string written out.</summary>
-	static readonly LiteralValue.String Str = new("'s'", StringLiteralKind.Character);
+	static readonly LiteralValue.String Str = new("s");
 
-	static readonly OpenDataSource Server = new(new LiteralValue.String("'p'", StringLiteralKind.Character), new LiteralValue.String("'i'", StringLiteralKind.Character));
+	static readonly OpenDataSource Server = new(new LiteralValue.String("p"), new LiteralValue.String("i"));
 
 	/// <summary>A collation named by the parts given.</summary>
 	static CollationName Collation(params string[] parts)
@@ -2352,7 +2360,7 @@ public sealed class SqlWriterCoverageTests
 			"a data source with ONLY"                            => Joined(named with { DataSource = Server, Only = true }),
 			"GROUP BY ALL with WITH CUBE"                        => Selected with { GroupBy = new GroupByClause(null, [new GroupingElement.Ordinary([A])]) { AllKeyword = true, With = GroupByWith.Cube } },
 			"GROUP BY ALL with a quantifier"                     => Selected with { GroupBy = new GroupByClause(SetQuantifier.All, [new GroupingElement.Ordinary([A])]) { AllKeyword = true } },
-			"XMLNAMESPACES with RECURSIVE"                       => Selected with { With = new WithClause(true, []) { XmlNamespaces = [new XmlNamespace(new LiteralValue.String("'u'", StringLiteralKind.Character), null)] } },
+			"XMLNAMESPACES with RECURSIVE"                       => Selected with { With = new WithClause(true, []) { XmlNamespaces = [new XmlNamespace(new LiteralValue.String("u"), null)] } },
 			"a query hint with arguments in brackets"            => new Statement.Select { Query = Selected, Hints = [new QueryHint.Named(new Identifier("MAXDOP"), [A])] },
 			"a hint written bare with two arguments"             => new Statement.Select { Query = Selected, Hints = [new QueryHint.Named(new Identifier("MAXDOP"), [A, B]) { Form = HintArgumentForm.Bare }] },
 			"a hint written with = and no argument"              => Joined(named with { Hints = [new TableHint.Named(new Identifier("INDEX"), []) { Form = HintArgumentForm.Assigned }] }),
@@ -2550,7 +2558,7 @@ new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, nul
 	public void SQL92s_own_nodes_are_written()
 	{
 		Assert.Equal("SELECT a FROM t UNION JOIN u", SqlWriter.Write(Selected with { From = new FromClause([UnionJoin]) }));
-		Assert.Equal("B'0101'", SqlWriter.Write(new LiteralValue.BitString("'0101'")));
+		Assert.Equal("B'0101'", SqlWriter.Write(new LiteralValue.BitString("0101")));
 		Assert.Equal("BIT VARYING(8)", SqlWriter.Write(new DataType.BitString(BitStringTypeKind.BitVarying, 8)));
 	}
 

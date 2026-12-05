@@ -161,8 +161,8 @@ public sealed class MonitoringRecordTests
 						[
 							{ Name.Text: "a", Value: Ast.LiteralValue.Numeric { Text: "-1" } },
 							{ Value: Ast.Expression.Parenthesized { Value: Ast.LiteralValue.Numeric { Text: "2" } } },
-							{ Value: Ast.Expression.Parenthesized { Value: Ast.Expression.Parenthesized { Value: Ast.LiteralValue.Binary { ZeroX: true } } } },
-							{ Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } },
+							{ Value: Ast.Expression.Parenthesized { Value: Ast.Expression.Parenthesized { Value: Ast.LiteralValue.Binary } } },
+							{ Value: Ast.LiteralValue.String { National: true } },
 							{ Value: Ast.LiteralValue.Numeric { Kind: Ast.NumericLiteralKind.Approximate } },
 						],
 						Actions: [{ Parts.Count: 2 }, { Parts.Count: 1 }],
@@ -220,7 +220,7 @@ public sealed class MonitoringRecordTests
 			"Like" => held is Ast.EventPredicate.Like { Negated: false },
 			"Not like" => held is Ast.EventPredicate.Like { Negated: true },
 			"Call" => held is Ast.EventPredicate.Call { Name.Parts.Count: 2, Field.Parts.Count: 1, Value: Ast.LiteralValue.Numeric { Text: "-1.5" } },
-			"Values" => held is Ast.EventPredicate.Join { Left: Ast.EventPredicate.Join { Left: Ast.EventPredicate.Compare { Value: Ast.Expression.Parenthesized { Value: Ast.Expression.Parenthesized } }, Right: Ast.EventPredicate.Compare { Value: Ast.LiteralValue.Numeric { Text: "-2" } } }, Right: Ast.EventPredicate.Compare { Value: Ast.LiteralValue.Binary { ZeroX: true } } },
+			"Values" => held is Ast.EventPredicate.Join { Left: Ast.EventPredicate.Join { Left: Ast.EventPredicate.Compare { Value: Ast.Expression.Parenthesized { Value: Ast.Expression.Parenthesized } }, Right: Ast.EventPredicate.Compare { Value: Ast.LiteralValue.Numeric { Text: "-2" } } }, Right: Ast.EventPredicate.Compare { Value: Ast.LiteralValue.Binary } },
 			"Lower case" => held is Ast.EventPredicate.Join { Left: Ast.EventPredicate.Compare { Field.Parts.Count: 3 }, Operator: Ast.EventJoin.And, Right: Ast.EventPredicate.Not { Operand: Ast.EventPredicate.Call { Name.Parts.Count: 3, Field.Parts.Count: 2 } } },
 			_ => false,
 		};

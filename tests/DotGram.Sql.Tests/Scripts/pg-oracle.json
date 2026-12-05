@@ -50,16 +50,14 @@
 			"expression": "E'\\u0000'",
 			"text": "SELECT E'\\u0000'",
 			"accepted": false,
-			"error": "invalid Unicode escape value at or near \"\\u0000\", at index 9",
-			"known": "the lexer checks no escape's value: a zero, a lone surrogate or a short escape is refused by the server inside the token"
+			"error": "invalid Unicode escape value at or near \"\\u0000\", at index 9"
 		},
 		{
 			"name": "escape_unicode_surrogate",
 			"expression": "E'\\uD800'",
 			"text": "SELECT E'\\uD800'",
 			"accepted": false,
-			"error": "invalid Unicode surrogate pair at or near \"'\", at index 15",
-			"known": "the lexer checks no escape's value: a zero, a lone surrogate or a short escape is refused by the server inside the token"
+			"error": "invalid Unicode surrogate pair at or near \"'\", at index 15"
 		},
 		{
 			"name": "unicode_string",
@@ -72,8 +70,7 @@
 			"expression": "U&'\\00zz'",
 			"text": "SELECT U&'\\00zz'",
 			"accepted": false,
-			"error": "invalid Unicode escape, at index 10",
-			"known": "the lexer checks no escape's value: a zero, a lone surrogate or a short escape is refused by the server inside the token"
+			"error": "invalid Unicode escape, at index 10"
 		},
 		{
 			"name": "unicode_string_uescape",

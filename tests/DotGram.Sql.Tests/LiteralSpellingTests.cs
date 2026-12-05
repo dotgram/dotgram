@@ -1,0 +1,333 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+
+using DotGram.Sql.Ast;
+using DotGram.Sql.PostgreSql;
+using DotGram.Sql.Standard;
+using DotGram.Sql.TransactSql;
+
+using Xunit;
+
+namespace DotGram.Sql.Tests;
+
+// Inside the namespace, where it is asked before DotGram.Sql's own: the tree T-SQL builds.
+using Expression = DotGram.Sql.Ast.Expression;
+
+/// <summary>
+/// A constant written as quoted text holds its value in <c>Text</c> and how it was written in a
+/// <see cref="LiteralSpelling"/> outside equality: the reader of each dialect's forms, the equalities and
+/// inequalities that follow, what each writer prints, and where a typed constant was written.
+/// </summary>
+public sealed class LiteralSpellingTests
+{
+	/// <summary>The text a string literal was written as: its spelling, or its value in quotes where it keeps none.</summary>
+	internal static string Written(LiteralValue.String literal)
+	{
+		return literal.Spelling?.Written ?? (literal.National ? "N" : "") + QuotedText.Quote(literal.Text);
+	}
+
+	// ── PostgreSQL's reader ────────────────────────────────────────────────────
+
+	/// <summary>Every escape of an escape string, and the forms around it, as the server reads them.</summary>
+	[Theory]
+	[InlineData("E'\\b\\f\\n\\r\\t'",      "\b\f\n\r\t")]
+	[InlineData("E'\\101\\60'",             "A0")]
+	[InlineData("E'\\501'",                 "A")]
+	[InlineData("E'\\x41\\x4'",             "A\u0004")]
+	[InlineData("E'\\xc3\\xa9'",            "é")]
+	[InlineData("E'\\u00e9\\U0001F600'",    "é😀")]
+	[InlineData("E'\\uD83D\\uDE00'",        "😀")]
+	[InlineData("E'\\q\\\\\\''",            "q\\'")]
+	[InlineData("E'it''s'",                 "it's")]
+	[InlineData("E'\\x'",                   "x")]
+	[InlineData("E'a'\n'\\n'",              "a\n")]
+	[InlineData("E'\\xc3'\n'\\xa9'",        "é")]
+	[InlineData("E'a' -- c\n'b'",           "ab")]
+	[InlineData("U&'\\0061\\+000062'",      "ab")]
+	[InlineData("U&'\\D83D\\DE00'",         "😀")]
+	[InlineData("U&'\\\\'",                 "\\")]
+	[InlineData("U&'\\00'\n'61'",           "a")]
+	[InlineData("$$a'b$$",                  "a'b")]
+	[InlineData("$t$a$$b$t$",               "a$$b")]
+	[InlineData("'a'\n\n  'b'",             "ab")]
+	public void PostgreSQL_reads_a_strings_value(string written, string value)
+	{
+		Assert.Equal(value, QuotedText.String(SqlDialect.PostgreSql, written, null, out _, out _));
+		Assert.Equal(value, Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression(written)).Text);
+	}
+
+	/// <summary>A Unicode string's own escape character applies to every part, and doubled stands for itself.</summary>
+	[Theory]
+	[InlineData("U&'!0061'", '!', "a")]
+	[InlineData("U&'!0061'\n'!0062'", '!', "ab")]
+	[InlineData("U&'!!\\'", '!', "!\\")]
+	[InlineData("U&'#+000061'", '#', "a")]
+	public void A_unicode_escape_names_its_character_in_every_part(string written, char escape, string value)
+	{
+		Assert.Equal(value, QuotedText.String(SqlDialect.PostgreSql, written, escape, out _, out _));
+
+		var literal = Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression($"{written} UESCAPE '{escape}'"));
+
+		Assert.Equal(value, literal.Text);
+		Assert.Equal(new LiteralSpelling(written, escape), literal.Spelling);
+	}
+
+	/// <summary>What the server refuses — bytes that are no UTF-8, a zero character, a lone surrogate, an escape that is none — is no string.</summary>
+	[Theory]
+	[InlineData("E'\\xff'")]
+	[InlineData("E'\\777'")]
+	[InlineData("E'\\xc3'")]
+	[InlineData("E'\\xc3' 'x'")]
+	[InlineData("E'\\0'")]
+	[InlineData("E'\\x00'")]
+	[InlineData("E'\\u0000'")]
+	[InlineData("E'\\uD83D'")]
+	[InlineData("E'\\uDE00'")]
+	[InlineData("E'\\uD83D'\n'\\uDE00'")]
+	[InlineData("E'\\U00110000'")]
+	[InlineData("U&'\\0000'")]
+	[InlineData("U&'\\D83D'")]
+	[InlineData("U&'\\zzzz'")]
+	public void What_the_server_refuses_is_no_string(string written)
+	{
+		Assert.Null(QuotedText.String(SqlDialect.PostgreSql, written, null, out _, out _));
+		Assert.False(PostgreSqlParser.TryParseExpression("SELECT " + written).IsSuccess);
+	}
+
+	/// <summary>The reader checks the whole text, as a writer hands it whatever a tree holds.</summary>
+	[Theory]
+	[InlineData("'a")]
+	[InlineData("'a' 'b'")]
+	[InlineData("'a'; DROP TABLE t; --'")]
+	[InlineData("'a' /* */\n'b'")]
+	[InlineData("$a$ b $b$")]
+	[InlineData("$1$ b $1$")]
+	[InlineData("B'01'")]
+	[InlineData("")]
+	public void A_text_that_is_not_one_string_is_none(string written)
+	{
+		Assert.Null(QuotedText.String(SqlDialect.PostgreSql, written, null, out _, out _));
+	}
+
+	// ── Equality ───────────────────────────────────────────────────────────────
+
+	/// <summary>One value in every form PostgreSQL reads is one tree, with one hash.</summary>
+	[Fact]
+	public void The_forms_of_one_string_are_equal()
+	{
+		string[] forms = ["'a'", "E'a'", "e'a'", "$$a$$", "$t$a$t$", "U&'\\0061'", "U&'!0061' UESCAPE '!'", "''\n'a'", "E'\\x61'"];
+
+		var trees = forms.Select(static one => PostgreSqlParser.ParseExpression(one)).ToList();
+
+		foreach (var tree in trees)
+		{
+			Assert.Equal(trees[0], tree);
+			Assert.Equal(trees[0].GetHashCode(), tree.GetHashCode());
+		}
+
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("E'\\n'"), PostgreSqlParser.ParseExpression("'\\n'"));
+		Assert.Equal(TransactSqlParser.ParseExpression("'a'"), PostgreSqlParser.ParseExpression("E'a'"));
+		Assert.Equal(SqlStandardParser.ParseExpression("'ab'"), SqlStandardParser.ParseExpression("'a' -- c\n'b'"));
+	}
+
+	/// <summary>A binary string is its digits in either form; a date its string in any form; a typed constant is neither a string nor a cast.</summary>
+	[Fact]
+	public void Constants_compare_by_their_value()
+	{
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), SqlStandardParser.ParseExpression("X'0A'"));
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0a"), SqlStandardParser.ParseExpression("x'0 A'"));
+		Assert.Equal(SqlStandardParser.ParseExpression("DATE '2020-01-01'"), PostgreSqlParser.ParseExpression("DATE E'2020-01-01'"));
+		Assert.Equal(SqlStandardParser.ParseExpression("INTERVAL '1' DAY"), PostgreSqlParser.ParseExpression("INTERVAL $$1$$ DAY"));
+
+		var typed = PostgreSqlParser.ParseExpression("int '1'");
+
+		Assert.IsType<LiteralValue.Typed>(typed);
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("'1'"), typed);
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("'1'::int"), typed);
+		Assert.Equal(PostgreSqlParser.ParseExpression("int E'1'"), typed);
+		Assert.Equal(typed.GetHashCode(), PostgreSqlParser.ParseExpression("int E'1'").GetHashCode());
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("B'1111'"), PostgreSqlParser.ParseExpression("X'F'"));
+		Assert.Equal(PostgreSqlParser.ParseExpression("X'1f'"), PostgreSqlParser.ParseExpression("X'1F'"));
+	}
+
+	/// <summary><c>N'a'</c> is a national string in every dialect, unequal to <c>'a'</c>, and each writer prints it so.</summary>
+	[Fact]
+	public void A_national_string_is_national_in_every_dialect()
+	{
+		var national = new LiteralValue.String("a", National: true);
+
+		Assert.Equal(national, TransactSqlParser.ParseExpression("N'a'"));
+		Assert.Equal(national, SqlStandardParser.ParseExpression("N'a'"));
+		Assert.Equal(national, Sql92Parser.ParseValueExpression("N'a'"));
+		Assert.Equal(national, PostgreSqlParser.ParseExpression("N'a'"));
+
+		Assert.NotEqual(TransactSqlParser.ParseExpression("'a'"), TransactSqlParser.ParseExpression("N'a'"));
+		Assert.NotEqual(SqlStandardParser.ParseExpression("'a'"), SqlStandardParser.ParseExpression("N'a'"));
+		Assert.NotEqual(Sql92Parser.ParseValueExpression("'a'"), Sql92Parser.ParseValueExpression("N'a'"));
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("'a'"), PostgreSqlParser.ParseExpression("N'a'"));
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("nchar 'x'"), PostgreSqlParser.ParseExpression("N'x'"));
+
+		Assert.Equal("N'a'", SqlWriter.Write(national));
+		Assert.Equal("N'a'", TransactSqlWriter.Write(national));
+		Assert.Equal("N'a'", PostgreSqlWriter.Write(national));
+	}
+
+	// ── Writers ────────────────────────────────────────────────────────────────
+
+	/// <summary>Each dialect prints a spelling it reads back as the value, and the value in its own form otherwise.</summary>
+	[Theory]
+	[InlineData("E'a\\n'",          "E'a\\n'",          "'a\n'",          "'a\n'")]
+	[InlineData("$$it's$$",         "$$it's$$",         "'it''s'",        "'it''s'")]
+	[InlineData("U&'\\0061'",       "U&'\\0061'",       "'a'",            "U&'\\0061'")]
+	[InlineData("n'a'",             "n'a'",             "n'a'",           "n'a'")]
+	[InlineData("'a'\n'b'",         "'a'\n'b'",         "'ab'",           "'a'\n'b'")]
+	public void A_writer_prints_a_spelling_it_reads_back(string input, string postgreSql, string transactSql, string standard)
+	{
+		var literal = PostgreSqlParser.ParseExpression(input);
+
+		Assert.Equal(postgreSql, PostgreSqlWriter.Write(literal));
+		Assert.Equal(transactSql, TransactSqlWriter.Write(literal));
+		Assert.Equal(standard, SqlWriter.Write(literal));
+	}
+
+	/// <summary>Every literal of SQL:2023 and of SQL-92 prints back as it was written.</summary>
+	[Theory]
+	[InlineData("'a'", "both")]
+	[InlineData("'it''s'", "both")]
+	[InlineData("N'a'", "both")]
+	[InlineData("n'a'", "both")]
+	[InlineData("_latin1'abc'", "both")]
+	[InlineData("X'0A'", "both")]
+	[InlineData("x'0a'", "both")]
+	[InlineData("B'0101'", "92")]
+	[InlineData("b'01'", "92")]
+	[InlineData("DATE '2020-01-01'", "both")]
+	[InlineData("TIME '10:00:00'", "both")]
+	[InlineData("INTERVAL -'1' DAY", "both")]
+	[InlineData("'a' 'b'", "2023")]
+	[InlineData("'a' -- c\n'b'", "2023")]
+	[InlineData("'a' /* c */ 'b'", "2023")]
+	[InlineData("U&'a\\0041'", "2023")]
+	[InlineData("u&'a'", "2023")]
+	[InlineData("U&'a\\0041'UESCAPE'\\'", "2023")]
+	[InlineData("_latin1U&'a'", "2023")]
+	[InlineData("x'0a 1B' '2c'", "2023")]
+	public void A_standard_literal_prints_as_it_was_written(string text, string readers)
+	{
+		if (readers != "92")
+			Assert.Equal(text, SqlWriter.Write(SqlStandardParser.ParseValue(text)));
+
+		if (readers != "2023")
+			Assert.Equal(text, SqlWriter.Write(Sql92Parser.ParseValue(text)));
+	}
+
+	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
+	[Fact]
+	public void A_stale_spelling_prints_the_value()
+	{
+		var read  = Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression("E'a'"));
+		var stale = read with { Text = "b" };
+
+		Assert.Equal("'b'", PostgreSqlWriter.Write(stale));
+		Assert.Equal("N'b'", PostgreSqlWriter.Write(stale with { National = true }));
+		Assert.Equal("X'0B'", SqlWriter.Write(new LiteralValue.Binary("0B") { Spelling = new LiteralSpelling("x'0a'") }));
+		Assert.Equal("0x0B", TransactSqlWriter.Write(new LiteralValue.Binary("0B") { Spelling = new LiteralSpelling("0x0a") }));
+		Assert.Equal("DATE '2021-01-01'", PostgreSqlWriter.Write(new LiteralValue.DateTime(DateTimeLiteralKind.Date, "2021-01-01") { Spelling = new LiteralSpelling("E'2020-01-01'") }));
+	}
+
+	/// <summary>A meaning a dialect cannot say, or would read as another node, is refused by its writer.</summary>
+	[Theory]
+	[InlineData("introduced string in T-SQL")]
+	[InlineData("date in T-SQL")]
+	[InlineData("interval in T-SQL")]
+	[InlineData("bit string in T-SQL")]
+	[InlineData("typed constant in T-SQL")]
+	[InlineData("binary digits that are not hexits in T-SQL")]
+	[InlineData("typed constant in the standard")]
+	[InlineData("hexadecimal bit string in the standard")]
+	[InlineData("introduced string in PostgreSQL")]
+	[InlineData("binary string in PostgreSQL")]
+	[InlineData("national introduced string in the standard")]
+	[InlineData("zero character in PostgreSQL")]
+	[InlineData("typed constant of a set in PostgreSQL")]
+	[InlineData("typed constant of an array in PostgreSQL")]
+	[InlineData("typed constant of an interval with a qualifier in PostgreSQL")]
+	[InlineData("typed constant of a bare date in PostgreSQL")]
+	public void A_meaning_a_dialect_cannot_say_is_refused(string which)
+	{
+		var set  = new CharacterSetName(new QualifiedName(new Identifier("latin1")));
+		var @int = new DataType.Numeric(NumericTypeKind.Int);
+
+		Func<ISqlNode, string> writer = which.EndsWith("T-SQL", StringComparison.Ordinal) ? TransactSqlWriter.Write
+			: which.EndsWith("standard", StringComparison.Ordinal) ? SqlWriter.Write
+			: PostgreSqlWriter.Write;
+
+		ISqlNode node = which switch
+		{
+			"introduced string in T-SQL"                      => new LiteralValue.String("a", CharacterSet: set),
+			"date in T-SQL"                                   => new LiteralValue.DateTime(DateTimeLiteralKind.Date, "2020-01-01"),
+			"interval in T-SQL"                               => new LiteralValue.Interval("1", new IntervalQualifier(DateTimeField.Day)),
+			"bit string in T-SQL"                             => new LiteralValue.BitString("01"),
+			"typed constant in T-SQL"                         => new LiteralValue.Typed(@int, "1"),
+			"binary digits that are not hexits in T-SQL"      => new LiteralValue.Binary("0X"),
+			"typed constant in the standard"                  => new LiteralValue.Typed(@int, "1"),
+			"hexadecimal bit string in the standard"          => new LiteralValue.BitString("F") { Hexadecimal = true },
+			"introduced string in PostgreSQL"                 => new LiteralValue.String("a", CharacterSet: set),
+			"binary string in PostgreSQL"                     => new LiteralValue.Binary("0A"),
+			"national introduced string in the standard"      => new LiteralValue.String("a", true, set),
+			"zero character in PostgreSQL"                    => new LiteralValue.String("a\0"),
+			"typed constant of a set in PostgreSQL"           => new LiteralValue.Typed(new DataType.SetOf(@int), "1"),
+			"typed constant of an array in PostgreSQL"        => new LiteralValue.Typed(new DataType.Array(@int) { Brackets = true }, "{1}"),
+			"typed constant of an interval with a qualifier in PostgreSQL" => new LiteralValue.Typed(new DataType.Interval(new IntervalQualifier(DateTimeField.Day)), "1"),
+			"typed constant of a bare date in PostgreSQL"     => new LiteralValue.Typed(new DataType.DateTime(DateTimeTypeKind.Date), "2020-01-01"),
+			_                                                 => throw new ArgumentOutOfRangeException(nameof(which)),
+		};
+
+		Assert.ThrowsAny<ArgumentException>(() => writer(node));
+	}
+
+	/// <summary>A typed constant reads back from what PostgreSQL's writer prints, its spelling with it.</summary>
+	[Theory]
+	[InlineData("int '1'")]
+	[InlineData("int E'1'")]
+	[InlineData("numeric(10, 2) $$1.5$$")]
+	[InlineData("timestamptz 'now'")]
+	[InlineData("INTERVAL(3) '1'")]
+	[InlineData("TIME(2) U&'12:00'")]
+	[InlineData("myschema.t 'x'")]
+	[InlineData("nchar 'x'")]
+	public void A_typed_constant_comes_back_spelled_alike(string input)
+	{
+		var read = PostgreSqlParser.ParseExpression(input);
+
+		Assert.IsType<LiteralValue.Typed>(read);
+		Spellings.Equal(read, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(read)));
+	}
+
+	// ── Where it was written ───────────────────────────────────────────────────
+
+	/// <summary>A typed constant spans its type and its string, its type its own; the walker visits the type and nothing for the spelling.</summary>
+	[Fact]
+	public void A_typed_constant_spans_its_type_and_its_string()
+	{
+		const string text = "SELECT numeric(10, 2) E'1.5'";
+
+		var typed = Assert.IsType<LiteralValue.Typed>(((Query.Select)((Statement.Select)PostgreSqlParser.Located.ParseStatement(text)).Query).Columns.OfType<SelectColumn.ExpressionItem>().Single().Expression);
+
+		Assert.Equal("numeric(10, 2) E'1.5'", text.Substring(typed.Span.At, typed.Span.Length));
+		Assert.Equal("numeric(10, 2)", text.Substring(typed.Type.Span.At, typed.Type.Span.Length));
+
+		var visited = new List<string>();
+
+		SqlWalker.Walk(typed, node =>
+		{
+			visited.Add(node.GetType().Name);
+
+			return true;
+		});
+
+		Assert.Equal(["Typed", "Numeric"], visited.Take(2));
+		Assert.DoesNotContain(nameof(LiteralSpelling), visited);
+	}
+}

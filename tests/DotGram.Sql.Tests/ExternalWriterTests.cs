@@ -26,12 +26,12 @@ public sealed class ExternalWriterTests
 
 	static Expression Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression NStr(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.National);
+		return new LiteralValue.String(text, National: true);
 	}
 
 	static Expression Word(string word)
@@ -46,7 +46,7 @@ public sealed class ExternalWriterTests
 
 	static Expression Hex(string digits)
 	{
-		return new LiteralValue.Binary(digits) { ZeroX = true };
+		return new LiteralValue.Binary(digits);
 	}
 
 	static Expression Digits(string digits)
@@ -91,7 +91,7 @@ public sealed class ExternalWriterTests
 
 	static LiteralValue.String Quoted(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Option Opt(string name, Expression? value = null, params Option[] options)
@@ -155,7 +155,7 @@ public sealed class ExternalWriterTests
 			new Statement.CreateExternalLibrary(X, [File(Opt("PLATFORM", Word("WINDOWS")), Opt("CONTENT", Str("c:\\a.zip"))), File(Opt("CONTENT", Hex("01")), Opt("PLATFORM", Word("LINUX")))], Quoted("R")) { Authorization = Y },
 			"CREATE EXTERNAL LIBRARY x AUTHORIZATION y FROM (PLATFORM = WINDOWS, CONTENT = 'c:\\a.zip'), (CONTENT = 0x01, PLATFORM = LINUX) WITH (LANGUAGE = 'R')"),
 		["Create external library of every content"] = (
-			new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Word("NONE"))), File(Opt("CONTENT", Word("p"))), File(Opt("CONTENT", Digits("1"))), File(Opt("CONTENT", NStr("n")), Opt("CONTENT", Named(new Identifier("[NONE]", IdentifierStyle.Bracketed))))], new LiteralValue.String("'Python'", StringLiteralKind.National)),
+			new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Word("NONE"))), File(Opt("CONTENT", Word("p"))), File(Opt("CONTENT", Digits("1"))), File(Opt("CONTENT", NStr("n")), Opt("CONTENT", Named(new Identifier("[NONE]", IdentifierStyle.Bracketed))))], new LiteralValue.String("Python", National: true)),
 			"CREATE EXTERNAL LIBRARY x FROM (CONTENT = NONE), (CONTENT = p), (CONTENT = 1), (CONTENT = N'n', CONTENT = [NONE]) WITH (LANGUAGE = N'Python')"),
 		["Alter external library set"] = (
 			new Statement.AlterExternalLibrary(X, new ExternalLibraryChange.Set([File(Opt("CONTENT", Str("p")), Opt("PLATFORM", Word("LINUX")))]), Quoted("R")) { Authorization = Y },
@@ -284,9 +284,7 @@ public sealed class ExternalWriterTests
 		// LOCATION is Quoted, not a name.
 		["a data source location that is a name"] = new Statement.CreateExternalDataSource(X, [Opt("LOCATION", Word("a"))]),
 		// LOCATION is Quoted, plain or national: no character set and no Unicode string.
-		["a data source location that is a Unicode string"] = new Statement.CreateExternalDataSource(X, [Opt("LOCATION", new LiteralValue.String("'a'", StringLiteralKind.Unicode))]),
 		// A string closes before the text ends.
-		["a data source location that is not closed"] = new Statement.CreateExternalDataSource(X, [Opt("LOCATION", new LiteralValue.String("'a", StringLiteralKind.Character))]),
 		// CREDENTIAL is ExternalName: a name, not a string (Msg 102).
 		["a data source credential that is a string"] = new Statement.CreateExternalDataSource(X, [Opt("CREDENTIAL", Str("c"))]),
 		// ExternalName is `Identifier & ?!'.'`: one part.
@@ -426,9 +424,6 @@ public sealed class ExternalWriterTests
 		// LibraryFileOption has no FILE_NAME, which a language's file has.
 		["a library file setting it has not"] = new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Str("p")), Opt("FILE_NAME", Str("f")))], Quoted("R")),
 		// LibraryWith reads LANGUAGE = Quoted.
-		["a library language that is a Unicode string"] = new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Str("p")))], new LiteralValue.String("'R'", StringLiteralKind.Unicode)),
-		["a library language that is not closed"] = new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Str("p")))], new LiteralValue.String("'R", StringLiteralKind.Character)),
-		["an altered library language that is not a string"] = new Statement.AlterExternalLibrary(X, new ExternalLibraryChange.Set([File(Opt("CONTENT", Str("p")))]), new LiteralValue.String("R", StringLiteralKind.Character)),
 		// A setting with a second word is none of the catalogue's.
 		["a library file setting of two words"] = new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Str("p")), new Option(new Identifier("CONTENT"), Str("p"), []) { Words = [new Identifier("X")] })], Quoted("R")),
 		["a library file setting that holds a blank"] = new Statement.CreateExternalLibrary(X, [File(Opt("CONTENT", Str("p")), Opt("CON TENT", Str("p")))], Quoted("R")),
@@ -450,7 +445,6 @@ public sealed class ExternalWriterTests
 		["a language environment that is a number"] = new Statement.CreateExternalLanguage(X, [File(Opt("CONTENT", Str("a")), Opt("FILE_NAME", Str("f")), Opt("ENVIRONMENT_VARIABLES", Digits("1")))]),
 		// CONTENT is a value, and T-SQL reads no X'…' literal.
 		["a language content that is X'…'"] = new Statement.CreateExternalLanguage(X, [File(Opt("CONTENT", new LiteralValue.Binary("'01'")), Opt("FILE_NAME", Str("f")))]),
-		["a language content that is a Unicode string"] = new Statement.CreateExternalLanguage(X, [File(Opt("CONTENT", new LiteralValue.String("'a'", StringLiteralKind.Unicode)), Opt("FILE_NAME", Str("f")))]),
 		// A signed number is a minus over a number to a value expression.
 		["a language content that is a signed number"] = new Statement.CreateExternalLanguage(X, [File(Opt("CONTENT", new LiteralValue.Numeric("-1", NumericLiteralKind.DecimalInteger)), Opt("FILE_NAME", Str("f")))]),
 		// SetValue is a value, not a condition (Msg 4145).

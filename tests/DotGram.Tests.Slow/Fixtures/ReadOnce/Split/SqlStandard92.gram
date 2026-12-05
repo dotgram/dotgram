@@ -1,4 +1,4 @@
-@using System;
+﻿@using System;
 @using DotGram.Sql.Ast;
 @using DotGram.Sql.Standard;
 
@@ -440,18 +440,18 @@ UnsignedValueSpecification : @Expression = l: UnsignedLiteral => @(l) | v: Gener
 // standard after 1992, and is SQL-92's own literal (LiteralValue.BitString).
 UnsignedLiteral : @LiteralValue
     = t: UnsignedNumericLiteral         => @(Nodes.NumericLiteral(t))
-    | t: CharacterStringLiteral         => @(Nodes.StringLiteral(t, StringLiteralKind.Character))
-    | t: NationalCharacterStringLiteral => @(Nodes.StringLiteral(t, StringLiteralKind.National))
-    | t: BitStringLiteral               => @(new LiteralValue.BitString(Nodes.Quoted(t)))
+    | t: CharacterStringLiteral         => @(Nodes.StringLiteral(t))
+    | t: NationalCharacterStringLiteral => @(Nodes.StringLiteral(t))
+    | t: BitStringLiteral               => @(Nodes.BitStringLiteral(t))
     | t: HexStringLiteral               => @(Nodes.BinaryLiteral(t))
-    | t: DateLiteral                    => @(new LiteralValue.DateTime(DateTimeLiteralKind.Date,      Nodes.Quoted(t)))
-    | t: TimeLiteral                    => @(new LiteralValue.DateTime(DateTimeLiteralKind.Time,      Nodes.Quoted(t)))
-    | t: TimestampLiteral               => @(new LiteralValue.DateTime(DateTimeLiteralKind.Timestamp, Nodes.Quoted(t)))
+    | t: DateLiteral                    => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Date,      t))
+    | t: TimeLiteral                    => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Time,      t))
+    | t: TimestampLiteral               => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Timestamp, t))
     | v: IntervalLiteral                => @(v)
 
 // §5.3. The sign belongs to the literal here and not to <factor>, which is what lets
 // `INTERVAL -'1' DAY` read.
-IntervalLiteral : @LiteralValue = "INTERVAL"i & w: (['+' | '-']? & t: QuotedString) & q: IntervalQualifier => @(new LiteralValue.Interval(t, q, Nodes.LeadingSign(w)))
+IntervalLiteral : @LiteralValue = "INTERVAL"i & w: (['+' | '-']? & t: QuotedString) & q: IntervalQualifier => @(Nodes.IntervalLiteral(t, q, Nodes.LeadingSign(w)))
 
 // §6.3 <general value specification>: the parameters and the niladic functions that
 // stand where a value does.

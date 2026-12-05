@@ -42,20 +42,20 @@ public sealed class EntrySetTests
 	}
 
 	[Theory]
-	[InlineData("'a'",      "'a'",      Ast.StringLiteralKind.Character)]
-	[InlineData("'it''s'",  "'it''s'",  Ast.StringLiteralKind.Character)]
-	[InlineData("N'a'",     "'a'",      Ast.StringLiteralKind.National)]
-	[InlineData("n'a'",     "'a'",      Ast.StringLiteralKind.National)]
-	public void A_TSql_string_is_a_literal(string input, string text, Ast.StringLiteralKind kind)
+	[InlineData("'a'",      "a",    false)]
+	[InlineData("'it''s'",  "it's", false)]
+	[InlineData("N'a'",     "a",    true)]
+	[InlineData("n'a'",     "a",    true)]
+	public void A_TSql_string_is_a_literal(string input, string text, bool national)
 	{
-		Assert.Equal(new Ast.LiteralValue.String(text, kind), TSqlValue(input));
+		Assert.Equal(new Ast.LiteralValue.String(text, national), TSqlValue(input));
 	}
 
 	[Fact]
 	public void A_TSql_binary_string_and_null_are_literals()
 	{
-		Assert.Equal(new Ast.LiteralValue.Binary("0A") { ZeroX = true }, TSqlValue("0x0A"));
-		Assert.Equal(new Ast.LiteralValue.Binary("") { ZeroX = true }, TSqlValue("0x"));
+		Assert.Equal(new Ast.LiteralValue.Binary("0A"), TSqlValue("0x0A"));
+		Assert.Equal(new Ast.LiteralValue.Binary(""), TSqlValue("0x"));
 		Assert.Equal(new Ast.LiteralValue.Null(), TSqlValue("NULL"));
 		Assert.Equal(new Ast.LiteralValue.Null(), TSqlValue("null"));
 	}

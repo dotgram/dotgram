@@ -220,8 +220,7 @@ static partial class Build
 					return new Ast.Statement.BulkInsert(
 						Values.Name(old, table),
 
-						// The file's quoted string is kept with its N, which is a national string and not the character one with an N in it.
-						file is Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.Character, Text: var token } ? Values.String(token) : Values.Of(file),
+						Values.Of(file),
 						Each(options ?? [], BulkOption));
 
 				case Query.FromStream(var columns, var options) when old.Target is TableReference.Named { Table: var table }:

@@ -984,12 +984,8 @@ static partial class Build
 		/// </remarks>
 		public static bool OneOf(Ast.Expression? value, params string[] names)
 		{
-			if (Values.LiteralText(value) is not { } text)
+			if (Values.LiteralText(value) is not { } said)
 				return false;
-
-			var start = text.IndexOf('\'');
-			var end   = text.LastIndexOf('\'');
-			var said  = start >= 0 && end > start ? text.Substring(start + 1, end - start - 1) : text;
 
 			return Array.Exists(names, one => string.Equals(one, said, StringComparison.OrdinalIgnoreCase));
 		}

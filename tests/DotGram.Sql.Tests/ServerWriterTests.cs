@@ -25,12 +25,12 @@ public sealed class ServerWriterTests
 
 	static Expression Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression NStr(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.National);
+		return new LiteralValue.String(text, National: true);
 	}
 
 	static Expression Word(string word)
@@ -241,7 +241,7 @@ public sealed class ServerWriterTests
 			new Statement.Dbcc(new Identifier("CHECKDB")) { Arguments = [] },
 			"DBCC CHECKDB ()"),
 		["Dbcc with its arguments"] = (
-			new Statement.Dbcc(new Identifier("foo")) { Arguments = [Arg(Digits("1")), Arg(Number("-2", NumericLiteralKind.DecimalInteger)), Arg(Number("1.", NumericLiteralKind.Decimal)), Arg(Number(".5", NumericLiteralKind.Decimal)), Arg(Number("1e1", NumericLiteralKind.Approximate)), Arg(Number("$3", NumericLiteralKind.Money)), Arg(Number("£-4.5", NumericLiteralKind.Money)), Arg(Str("s")), Arg(NStr("n")), Arg(new LiteralValue.Binary("0600") { ZeroX = true }), Arg(new LiteralValue.Null()), Arg(Var("@@v")), Arg(Word("NEXT")), Arg(Word("#t")), Arg(new Expression.Reference(new QualifiedName([new Identifier("[default]", IdentifierStyle.Bracketed)])))] },
+			new Statement.Dbcc(new Identifier("foo")) { Arguments = [Arg(Digits("1")), Arg(Number("-2", NumericLiteralKind.DecimalInteger)), Arg(Number("1.", NumericLiteralKind.Decimal)), Arg(Number(".5", NumericLiteralKind.Decimal)), Arg(Number("1e1", NumericLiteralKind.Approximate)), Arg(Number("$3", NumericLiteralKind.Money)), Arg(Number("£-4.5", NumericLiteralKind.Money)), Arg(Str("s")), Arg(NStr("n")), Arg(new LiteralValue.Binary("0600")), Arg(new LiteralValue.Null()), Arg(Var("@@v")), Arg(Word("NEXT")), Arg(Word("#t")), Arg(new Expression.Reference(new QualifiedName([new Identifier("[default]", IdentifierStyle.Bracketed)])))] },
 			"DBCC foo (1, -2, 1., .5, 1e1, $3, £-4.5, 's', N'n', 0x0600, NULL, @@v, NEXT, #t, [default])"),
 		["Dbcc with named arguments"] = (
 			new Statement.Dbcc(new Identifier("foo")) { Arguments = [Arg(Str("x"), "a"), Arg(Digits("1"), "@x"), Arg(Word("c"), "b")] },
@@ -586,7 +586,7 @@ public sealed class ServerWriterTests
 		["a kill of a session that is hexadecimal"] = new Statement.Kill(Number("0x10", NumericLiteralKind.HexInteger)),
 		["a kill of a session that is money"] = new Statement.Kill(Number("$1", NumericLiteralKind.Money)),
 		["a kill of a session that is a sum"] = new Statement.Kill(new Expression.Binary(Digits("1"), BinaryOperator.Add, Digits("2"))),
-		["a kill of a session with a character set"] = new Statement.Kill(new LiteralValue.String("'x'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(Dotted("utf8")) }),
+		["a kill of a session with a character set"] = new Statement.Kill(new LiteralValue.String("x") { CharacterSet = new CharacterSetName(Dotted("utf8")) }),
 		["a kill with an option that is none"] = new Statement.Kill(Digits("1")) { With = (KillOption)9 },
 		["a statistics job that is a string"] = new Statement.KillStatsJob(new LiteralValue.Numeric("'1'", NumericLiteralKind.DecimalInteger)),
 		["a statistics job that is a plus"] = new Statement.KillStatsJob(Number("+1", NumericLiteralKind.DecimalInteger)),
@@ -617,7 +617,7 @@ public sealed class ServerWriterTests
 		["a dbcc argument that is money of a currency the engine refuses"] = new Statement.Dbcc(X) { Arguments = [Arg(Number("₿3", NumericLiteralKind.Money))] },
 		["a dbcc argument that is money with a point first"] = new Statement.Dbcc(X) { Arguments = [Arg(Number("$.5", NumericLiteralKind.Money))] },
 		["a dbcc argument in brackets"] = new Statement.Dbcc(X) { Arguments = [Arg(new Expression.Parenthesized(Digits("1")))] },
-		["a dbcc argument that is a string with a character set"] = new Statement.Dbcc(X) { Arguments = [Arg(new LiteralValue.String("'x'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(Dotted("utf8")) })] },
+		["a dbcc argument that is a string with a character set"] = new Statement.Dbcc(X) { Arguments = [Arg(new LiteralValue.String("x") { CharacterSet = new CharacterSetName(Dotted("utf8")) })] },
 		["a dbcc argument that is a standard binary string"] = new Statement.Dbcc(X) { Arguments = [Arg(new LiteralValue.Binary("'10'"))] },
 		["a dbcc argument passed back"] = new Statement.Dbcc(X) { Arguments = [new ExecuteArgument(Var("@v")) { Output = OutputKeyword.Output }] },
 		["a dbcc argument named in brackets"] = new Statement.Dbcc(X) { Arguments = [new ExecuteArgument(Digits("1")) { Name = new Identifier("[a]", IdentifierStyle.Bracketed) }] },
@@ -677,7 +677,7 @@ public sealed class ServerWriterTests
 		["an affinity that is a number"] = Configured(Words("PROCESS", ["AFFINITY", "CPU"], Digits("1"))),
 		// The log: a path is a string or DEFAULT, a size whole megabytes, a count whole.
 		["a log path that is a name"] = Configured(Words("DIAGNOSTICS", ["LOG", "PATH"], Word("p"))),
-		["a log path that is a string with a character set"] = Configured(Words("DIAGNOSTICS", ["LOG", "PATH"], new LiteralValue.String("'p'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(Dotted("utf8")) })),
+		["a log path that is a string with a character set"] = Configured(Words("DIAGNOSTICS", ["LOG", "PATH"], new LiteralValue.String("p") { CharacterSet = new CharacterSetName(Dotted("utf8")) })),
 		["a log size in kilobytes"] = Configured(Words("DIAGNOSTICS", ["LOG", "MAX_SIZE"], Measured("10", "KB"))),
 		["a log size with no unit"] = Configured(Words("DIAGNOSTICS", ["LOG", "MAX_SIZE"], Digits("10"))),
 		["a log size that is a decimal"] = Configured(Words("DIAGNOSTICS", ["LOG", "MAX_SIZE"], new Expression.Measured(Number("1.5", NumericLiteralKind.Decimal), new Identifier("MB")))),
@@ -807,8 +807,7 @@ public sealed class ServerWriterTests
 		["an availability role that is PRIMARY"] = Altered(new AvailabilityAction.Set(Opt("ROLE", Word("PRIMARY")))),
 		["an availability setting set with a name that omits its ="] = Altered(new AvailabilityAction.Set(new Option(new Identifier("DB_FAILOVER"), Word("ON"), []) { EqualsOmitted = true })),
 		// AvailabilityReplica: a string and a bracket of one setting at least.
-		["a replica named by a name"] = Made(Replicated(new AvailabilityReplica((LiteralValue.String)new LiteralValue.String("n", StringLiteralKind.Character), [Url]))),
-		["a replica named by a string with a character set"] = Made(Replicated(new AvailabilityReplica(new LiteralValue.String("'n'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(Dotted("utf8")) }, [Url]))),
+		["a replica named by a string with a character set"] = Made(Replicated(new AvailabilityReplica(new LiteralValue.String("n") { CharacterSet = new CharacterSetName(Dotted("utf8")) }, [Url]))),
 		["a replica of no setting"] = Made(Replicated(Replica("n"))),
 		["a replica setting it has not"] = Made(Replicated(Replica("n", Opt("PORT", Digits("1"))))),
 		["a replica endpoint that is a name"] = Made(Replicated(Replica("n", Opt("ENDPOINT_URL", Word("u"))))),
@@ -834,12 +833,9 @@ public sealed class ServerWriterTests
 		// A listener: DHCP, or IP and addresses with a port; an address is a string and, where it has one, a mask; both with DHCP.
 		["a listener on the network with an address and no mask"] = new Statement.CreateAvailabilityGroup(X, Replicated(Replica("n", Url))) { ListenerName = (LiteralValue.String)Str("d"), Listener = new AvailabilityListener.Dhcp(Address("1.2.3.4")) },
 		["a listener of no address"] = Altered(new AvailabilityAction.AddListener((LiteralValue.String)Str("d"), new AvailabilityListener.Ip([]))),
-		["a listener of an address that is a name"] = Altered(new AvailabilityAction.AddListener((LiteralValue.String)Str("d"), new AvailabilityListener.Ip([new ListenerAddress(new LiteralValue.String("a", StringLiteralKind.Character), null)]))),
 		["a listener of a port that is signed"] = Altered(new AvailabilityAction.AddListener((LiteralValue.String)Str("d"), new AvailabilityListener.Ip([Address("1.2.3.4")]) { Port = Number("-1", NumericLiteralKind.DecimalInteger) })),
 		["a listener of a port that is a decimal"] = Altered(new AvailabilityAction.AddListener((LiteralValue.String)Str("d"), new AvailabilityListener.Ip([Address("1.2.3.4")]) { Port = Number("1.5", NumericLiteralKind.Decimal) })),
 		["a listener modified to a port that is signed"] = Altered(new AvailabilityAction.ModifyListener((LiteralValue.String)Str("d"), new ListenerChange.Port(Number("-1", NumericLiteralKind.DecimalInteger)))),
-		["a listener named by a name"] = Altered(new AvailabilityAction.RestartListener(new LiteralValue.String("d", StringLiteralKind.Character))),
-		["a listener named by a variable"] = Altered(new AvailabilityAction.RemoveListener(new LiteralValue.String("@d", StringLiteralKind.Character))),
 		["an availability permission that is none"] = Altered(new AvailabilityAction.CreateAnyDatabase((AvailabilityPermission)9)),
 		// An endpoint is named by an Identifier, and owned by one only where it is made.
 		["an endpoint named by a variable"] = new Statement.CreateEndpoint(new Identifier("@e")),
@@ -926,7 +922,6 @@ public sealed class ServerWriterTests
 		["a SOAP method dropped with a bracket"] = Endpoint(null, Soap(Method("m", WebMethodAction.Drop, Opt("NAME", Str("n"))))),
 		["a SOAP method added with no bracket"] = Endpoint(null, Soap(Method("m", WebMethodAction.Add))),
 		["a SOAP method written bare, with no bracket"] = Endpoint(null, Soap(Method("m", null))),
-		["a SOAP method named by a name"] = Endpoint(null, Soap(new SoapItem.WebMethod(new LiteralValue.String("m", StringLiteralKind.Character)) { Action = WebMethodAction.Add, Options = [Opt("NAME", Str("n"))] })),
 		["a SOAP method that is no action"] = Endpoint(null, Soap(Method("m", (WebMethodAction)9, Opt("NAME", Str("n"))))),
 		["a SOAP method object that is a name"] = Endpoint(null, Soap(Method("m", WebMethodAction.Add, Opt("NAME", Word("d.dbo.n"))))),
 		["a SOAP method schema outside its words"] = Endpoint(null, Soap(Method("m", WebMethodAction.Add, Opt("SCHEMA", Word("OTHER"))))),

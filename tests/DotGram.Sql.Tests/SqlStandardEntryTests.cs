@@ -332,13 +332,13 @@ public sealed class SqlStandardEntryTests
 	[InlineData("'a' /* 'c' */ 'b'", "'a' /* 'c' */ 'b'")]
 	[InlineData("'a' --c 'b'\n'd'", "'a' --c 'b'\n'd'")]
 	[InlineData("'it''s' --c 'b'", "'it''s'")]
-	[InlineData("N'a' --c 'b'", "'a'")]
+	[InlineData("N'a' --c 'b'", "N'a'")]
 	public void A_literal_ends_before_a_comment_no_line_break_ends(string input, string text)
 	{
 		var value = SqlStandardParser.ParseValue(input);
 
-		Assert.Equal(text, ((LiteralValue.String)value).Text);
-		Assert.Equal(text, ((LiteralValue.String)SqlStandardParser.ParseExpression(input)).Text);
+		Assert.Equal(text, LiteralSpellingTests.Written((LiteralValue.String)value));
+		Assert.Equal(text, LiteralSpellingTests.Written((LiteralValue.String)SqlStandardParser.ParseExpression(input)));
 	}
 
 	[Theory]
@@ -350,7 +350,7 @@ public sealed class SqlStandardEntryTests
 		var select = (Statement.Select)SqlStandardParser.ParseStatement(input);
 		var column = (SelectColumn.ExpressionItem)((Query.Select)select.Query).Columns[0];
 
-		Assert.Equal(text, ((LiteralValue.String)column.Expression).Text);
+		Assert.Equal(text, LiteralSpellingTests.Written((LiteralValue.String)column.Expression));
 	}
 
 	[Theory]

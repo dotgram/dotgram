@@ -627,24 +627,6 @@ public enum DatePartKind { Year, Quarter, Month, DayOfYear, Day, Week, Weekday, 
 /// <summary>T-SQL: DATEADD (Transact-SQL). Which of a date part's words was written (<see cref="DatePartKind"/>).</summary>
 public enum DatePartSpelling { Name, Abbreviation, SecondAbbreviation }
 
-/// <summary>T-SQL's own literals, in the standard's family (proposal 11).</summary>
-public abstract partial record LiteralValue
-{
-	/// <summary>
-	/// T-SQL: Constants (Transact-SQL), a page syntax.md does not transcribe. T-SQL writes a binary string
-	/// <c>0x0A</c> where the standard writes <c>X'0A'</c>.
-	/// </summary>
-	public new sealed partial record Binary
-	{
-		/// <summary>
-		/// Written <c>0x…</c>. Then <c>Text</c> is the digits after the <c>0x</c>; without it, <c>Text</c> is the
-		/// quoted digits after the standard's <c>X</c>. The introducer is not in the text, as a string's is not.
-		/// </summary>
-		[Spelling] public bool ZeroX { get => _zeroX.Value; init => _zeroX = new(value); }
-		SqlSpelling<bool> _zeroX;
-	}
-}
-
 /// <summary>T-SQL: ALTER DATABASE (Transact-SQL). What an <c>ALTER DATABASE</c> does.</summary>
 /// <remarks>
 /// One action a statement, as the published syntax has it. <c>SET</c> is one of them: its options are one closed

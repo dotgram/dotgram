@@ -304,7 +304,7 @@ public static partial class SqlWriter
 
 				// T-SQL: WAITFOR (Transact-SQL). A string, a national one or a variable (WaitValue).
 				case Statement.WaitFor wait:
-					if (wait.Value is not (LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } or Expression.Variable))
+					if (wait.Value is not (LiteralValue.String { CharacterSet: null } or Expression.Variable))
 						throw Misplaced(wait, "Value", "other than a string or a variable (WaitValue)");
 
 					Word("WAITFOR");
@@ -371,7 +371,7 @@ public static partial class SqlWriter
 						return true;
 					}
 
-					if (setUser.Name is not (LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } or Expression.Variable))
+					if (setUser.Name is not (LiteralValue.String { CharacterSet: null } or Expression.Variable))
 						throw Misplaced(setUser, "Name", "other than a string or a variable (SessionUser)");
 
 					PutExpression(setUser.Name);
@@ -676,7 +676,7 @@ public static partial class SqlWriter
 			["DEADLOCK_PRIORITY"]         = (SetConstant, false),
 			["LOCK_TIMEOUT"]              = (static value => SetNumber(value, whole: true), false),
 			["LANGUAGE"]                  = (SetConstant, false),
-			["FIPS_FLAGGER"]              = (static value => value is LiteralValue.String { Kind: StringLiteralKind.Character, CharacterSet: null, UnicodeEscape: null }, false),
+			["FIPS_FLAGGER"]              = (static value => value is LiteralValue.String { National: false, CharacterSet: null }, false),
 			["CONTEXT_INFO"]              = (SetConstant, false),
 			["QUERY_GOVERNOR_COST_LIMIT"] = (static value => SetNumber(value, whole: false), false),
 			["ROWCOUNT"]                  = (static value => value is Expression.Variable || SetNumber(value, whole: false, signed: false), true),
@@ -693,8 +693,8 @@ public static partial class SqlWriter
 			return value switch
 			{
 				LiteralValue.Numeric => SetNumber(value, whole: false),
-				LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } => true,
-				LiteralValue.Binary { ZeroX: true } or Expression.Variable => true,
+				LiteralValue.String { CharacterSet: null } => true,
+				LiteralValue.Binary or Expression.Variable => true,
 				Expression.Reference { Name: [{ Style: IdentifierStyle.Regular or IdentifierStyle.Bracketed or IdentifierStyle.Delimited } name] } => name.Text.Length > 0,
 				_ => false,
 			};
@@ -1042,7 +1042,7 @@ public static partial class SqlWriter
 				Expression.Unary { Operator: UnaryOperator.Minus, Operand: LiteralValue.Numeric number } => Unsigned(number.Text, number.Kind),
 				LiteralValue.Numeric { Kind: NumericLiteralKind.Money } => true,
 				LiteralValue.Numeric number => Unsigned(number.Text, number.Kind),
-				LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } => true,
+				LiteralValue.String { CharacterSet: null } => true,
 				LiteralValue.Binary or LiteralValue.Null or Expression.Variable => true,
 				Expression.OdbcEscape { Called: false, Value: LiteralValue.String } => true,
 				Expression.Reference { Name.Parts: [var name] } => name.Text.Length > 0 && name.Style is not (IdentifierStyle.String or IdentifierStyle.NationalString),

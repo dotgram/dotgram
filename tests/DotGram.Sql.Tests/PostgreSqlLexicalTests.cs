@@ -23,29 +23,35 @@ public sealed class PostgreSqlLexicalTests
 {
 	// ── Strings ────────────────────────────────────────────────────────────────
 
-	/// <summary>A string's kind is the letter that begins it, and its text is kept from its first quote.</summary>
+	/// <summary>
+	/// A string's text is its value in every form, its quotes, escapes and parts resolved; how it was written is its
+	/// spelling, which a string written as the writer prints it does not keep.
+	/// </summary>
 	[Theory]
-	[InlineData("'a'",                 StringLiteralKind.Character, "'a'")]
-	[InlineData("'it''s'",             StringLiteralKind.Character, "'it''s'")]
-	[InlineData("'a'\n'b'",            StringLiteralKind.Character, "'a'\n'b'")]
-	[InlineData("'a' -- c\n  'b'",     StringLiteralKind.Character, "'a' -- c\n  'b'")]
-	[InlineData("E'a\\n\\''",          StringLiteralKind.Escaped,   "'a\\n\\''")]
-	[InlineData("e'\\u0041'",          StringLiteralKind.Escaped,   "'\\u0041'")]
-	[InlineData("N'a'",                StringLiteralKind.National,  "'a'")]
-	[InlineData("U&'d\\0061t'",        StringLiteralKind.Unicode,   "'d\\0061t'")]
-	[InlineData("$$ a $$",             StringLiteralKind.Dollar,    "$$ a $$")]
-	[InlineData("$tag$ a $x$ b $tag$", StringLiteralKind.Dollar,    "$tag$ a $x$ b $tag$")]
-	[InlineData("$a_1$$$a_1$",         StringLiteralKind.Dollar,    "$a_1$$$a_1$")]
-	public void A_string_keeps_its_kind_and_its_text(string input, StringLiteralKind kind, string text)
+	[InlineData("'a'",                 "a",         false, null)]
+	[InlineData("'it''s'",             "it's",      false, null)]
+	[InlineData("'a'\n'b'",            "ab",        false, LiteralForm.Quoted)]
+	[InlineData("'a' -- c\n  'b'",     "ab",        false, LiteralForm.Quoted)]
+	[InlineData("E'a\\n\\''",          "a\n'",      false, LiteralForm.Escape)]
+	[InlineData("e'\\u0041'",          "A",         false, LiteralForm.Escape)]
+	[InlineData("N'a'",                "a",         true,  null)]
+	[InlineData("n'a'",                "a",         true,  LiteralForm.Quoted)]
+	[InlineData("U&'d\\0061t'",        "dat",       false, LiteralForm.Unicode)]
+	[InlineData("$$ a $$",             " a ",       false, LiteralForm.Dollar)]
+	[InlineData("$tag$ a $x$ b $tag$", " a $x$ b ", false, LiteralForm.Dollar)]
+	[InlineData("$a_1$$$a_1$",         "$",         false, LiteralForm.Dollar)]
+	public void A_strings_text_is_its_value_and_its_form_its_spelling(string input, string text, bool national, LiteralForm? form)
 	{
 		var value = Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression(input));
 
-		Assert.Equal(kind, value.Kind);
 		Assert.Equal(text, value.Text);
-		Assert.Null(value.UnicodeEscape);
+		Assert.Equal(national, value.National);
+		Assert.Equal(form, value.Spelling?.Form);
+		Assert.Equal(form is null ? null : input, value.Spelling?.Written);
+		Assert.Null(value.Spelling?.UnicodeEscape);
 	}
 
-	/// <summary>A Unicode string's <c>UESCAPE</c> names its escape character, in a plain or an escape string, which stands beside the text.</summary>
+	/// <summary>A Unicode string's <c>UESCAPE</c> names its escape character, in a plain or an escape string, which the spelling keeps.</summary>
 	[Theory]
 	[InlineData("U&'d!0061t' UESCAPE '!'")]
 	[InlineData("U&'d!0061t' UESCAPE E'!'")]
@@ -53,9 +59,9 @@ public sealed class PostgreSqlLexicalTests
 	{
 		var value = Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression(input));
 
-		Assert.Equal(StringLiteralKind.Unicode, value.Kind);
-		Assert.Equal("'d!0061t'", value.Text);
-		Assert.Equal('!', value.UnicodeEscape);
+		Assert.Equal("dat", value.Text);
+		Assert.Equal(new LiteralSpelling("U&'d!0061t'", '!'), value.Spelling);
+		Assert.Equal(LiteralForm.Unicode, value.Spelling!.Form);
 	}
 
 	/// <summary>
@@ -78,17 +84,19 @@ public sealed class PostgreSqlLexicalTests
 		Assert.False(PostgreSqlParser.TryParseExpression(input).IsSuccess);
 	}
 
-	/// <summary>A string of bits, written in bits or in hexits, keeps which.</summary>
+	/// <summary>A string of bits, written in bits or in hexits, keeps which; its text is the digits alone, hexits in capitals.</summary>
 	[Theory]
-	[InlineData("B'0101'", "'0101'", false)]
-	[InlineData("x'1FF'",  "'1FF'",  true)]
-	[InlineData("B'01'\n'10'", "'01'\n'10'", false)]
-	public void A_bit_string_keeps_its_spelling(string input, string text, bool hexadecimal)
+	[InlineData("B'0101'",      "0101", false, false)]
+	[InlineData("X'1FF'",       "1FF",  true,  false)]
+	[InlineData("x'1ff'",       "1FF",  true,  true)]
+	[InlineData("B'01'\n'10'", "0110", false, true)]
+	public void A_bit_string_keeps_its_spelling(string input, string text, bool hexadecimal, bool spelled)
 	{
 		var value = Assert.IsType<LiteralValue.BitString>(PostgreSqlParser.ParseExpression(input));
 
 		Assert.Equal(text, value.Text);
 		Assert.Equal(hexadecimal, value.Hexadecimal);
+		Assert.Equal(spelled ? input : null, value.Spelling?.Written);
 	}
 
 	// ── Numbers and parameters ─────────────────────────────────────────────────

@@ -32,19 +32,39 @@ public static partial class SqlWriter
 					return true;
 
 				case LiteralValue.BitString bits:
-					if (!bits.Text.StartsWith("'", StringComparison.Ordinal))
-						throw Misplaced(bits, "Text", "without quotes");
+					if (transactSql)
+						throw Misplaced(bits, "Text", "that T-SQL does not read: it has no bit string");
 
 					// X'…' is PostgreSQL's bit string and the standard's binary string: written for another reading it would come back as the other.
 					if (bits.Hexadecimal && !postgreSql)
 						throw Misplaced(bits, "Hexadecimal", "which only PostgreSQL reads as a string of bits; the standard reads X'…' as a binary string");
 
-					Word((bits.Hexadecimal ? "X" : "B") + bits.Text);
+					// PostgreSQL checks the digits after the syntax, which reads any character but a quote, and holds hex digits in
+					// capitals; SQL-92 reads bits alone.
+					if (postgreSql ? bits.Text.IndexOfAny(NoBitText) >= 0 || bits.Hexadecimal && bits.Text.IndexOfAny(SmallHexits) >= 0 : !Bits(bits.Text))
+						throw Misplaced(bits, "Text", postgreSql ? "with a quote, a zero character or a hex digit in small letters" : "that is not bits");
+
+					Word(Spelled(bits.Spelling, QuotedText.Bits(dialect, bits.Spelling?.Written ?? "", out var hexadecimal, out _) is { } read && hexadecimal == bits.Hexadecimal ? read : null, bits.Text)
+						?? (bits.Hexadecimal ? "X'" : "B'") + bits.Text + "'");
 					return true;
 
 				default:
 					return false;
 			}
+		}
+
+		static readonly char[] NoBitText   = ['\'', '\0'];
+		static readonly char[] SmallHexits = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+		static bool Bits(string text)
+		{
+			foreach (var c in text)
+			{
+				if (c is not ('0' or '1'))
+					return false;
+			}
+
+			return true;
 		}
 
 		/// <summary>

@@ -392,7 +392,7 @@ public sealed class TransactSqlWriterTests
 	[InlineData("ab\\ \ncd")]
 	public void A_backslash_in_a_binary_string_that_ends_no_line_is_refused(string digits)
 	{
-		var tree = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new LiteralValue.Binary(digits) { ZeroX = true })] } };
+		var tree = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new LiteralValue.Binary(digits))] } };
 
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(tree));
 	}
@@ -448,7 +448,7 @@ public sealed class TransactSqlWriterTests
 	[Fact]
 	public void An_odbc_escape_called_on_a_value_or_a_convert_of_the_wrong_shape_is_refused()
 	{
-		var literal = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.OdbcEscape(Plain("d"), new LiteralValue.String("'2020-01-01'", StringLiteralKind.Character), true))] } };
+		var literal = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.OdbcEscape(Plain("d"), new LiteralValue.String("2020-01-01"), true))] } };
 		var other   = (ISqlNode)Swap(Read("SELECT {fn convert(1, sql_integer)}"), Plain("sql_integer"), Plain("foo"));
 
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(literal));
@@ -1164,8 +1164,6 @@ public sealed class TransactSqlWriterTests
 	/// the number 1 stood in `SELECT a FROM t WHERE a = 1`.
 	/// </summary>
 	[Theory]
-	[InlineData("a binary string X'01'")]
-	[InlineData("a Unicode string")]
 	[InlineData("a string with a character set")]
 	[InlineData("a date literal")]
 	[InlineData("a time literal")]
@@ -1188,9 +1186,7 @@ public sealed class TransactSqlWriterTests
 
 		Expression form = which switch
 		{
-			"a binary string X'01'"                => new LiteralValue.Binary("'01'"),
-			"a Unicode string"                     => new LiteralValue.String("'a'", StringLiteralKind.Unicode),
-			"a string with a character set"        => new LiteralValue.String("'a'", StringLiteralKind.Character, new CharacterSetName(Q(Plain("latin1")))),
+			"a string with a character set"        => new LiteralValue.String("a", false, new CharacterSetName(Q(Plain("latin1")))),
 			"a date literal"                       => new LiteralValue.DateTime(DateTimeLiteralKind.Date, "'2020-01-01'"),
 			"a time literal"                       => new LiteralValue.DateTime(DateTimeLiteralKind.Time, "'01:02:03'"),
 			"a boolean literal"                    => new LiteralValue.Boolean(BooleanLiteral.True),

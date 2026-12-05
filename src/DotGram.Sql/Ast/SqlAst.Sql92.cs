@@ -26,12 +26,19 @@ public enum BitStringTypeKind { Bit, BitVarying }
 public abstract partial record LiteralValue
 {
 	/// <summary>
-	/// SQL-92: §5.3 &lt;bit string literal&gt;; removed in SQL:2003. <c>B'0101'</c>: the text from its first quote,
-	/// as <see cref="Binary"/> holds <c>X'…'</c>.
+	/// SQL-92: §5.3 &lt;bit string literal&gt;; removed in SQL:2003. <c>B'0101'</c>: <see cref="Text"/> is the bits alone,
+	/// <c>0101</c>, as <see cref="Binary"/> holds the hex digits of <c>X'…'</c>.
 	/// </summary>
 	public sealed record BitString(string Text) : LiteralValue
 	{
-		/// <summary>PostgreSQL: Bit-String Constants. Written in hexits, <c>X'1FF'</c>, rather than bits, <c>B'0101'</c>; the text is the same quoted body, read otherwise, so the flag takes part in equality.</summary>
+		/// <summary>
+		/// PostgreSQL: Bit-String Constants. Written in hexits, <c>X'1FF'</c>, rather than bits, <c>B'0101'</c>: the radix
+		/// <see cref="Text"/> is read in, so the flag takes part in equality. Hex digits are held in capitals.
+		/// </summary>
 		public bool Hexadecimal { get; init; }
+
+		/// <summary>How the bit string was written, where a writer would print it otherwise; null where it would not.</summary>
+		[Spelling] public LiteralSpelling? Spelling { get => _spelling.Value; init => _spelling = new(value); }
+		SqlSpelling<LiteralSpelling?> _spelling;
 	}
 }

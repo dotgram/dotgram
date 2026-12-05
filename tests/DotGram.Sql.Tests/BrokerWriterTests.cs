@@ -27,12 +27,12 @@ public sealed class BrokerWriterTests
 
 	static Expression Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression NStr(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.National);
+		return new LiteralValue.String(text, National: true);
 	}
 
 	static Expression Word(string word)
@@ -197,10 +197,10 @@ public sealed class BrokerWriterTests
 			"ALTER ROUTE x WITH LIFETIME = 5"),
 
 		["Create remote service binding"] = (
-			new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("'s'", StringLiteralKind.Character), [Opt("USER", Word("u"))]),
+			new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("s"), [Opt("USER", Word("u"))]),
 			"CREATE REMOTE SERVICE BINDING x TO SERVICE 's' WITH USER = u"),
 		["Create remote service binding with all"] = (
-			new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("'s'", StringLiteralKind.National), [Opt("ANONYMOUS", Word("OFF")), Opt("USER", Bracketed("[u]"))]) { Authorization = Y },
+			new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("s", National: true), [Opt("ANONYMOUS", Word("OFF")), Opt("USER", Bracketed("[u]"))]) { Authorization = Y },
 			"CREATE REMOTE SERVICE BINDING x AUTHORIZATION y TO SERVICE N's' WITH ANONYMOUS = OFF, USER = [u]"),
 		["Alter remote service binding"] = (
 			new Statement.AlterRemoteServiceBinding(X, [Opt("ANONYMOUS", Word("ON"))]),
@@ -423,9 +423,8 @@ public sealed class BrokerWriterTests
 		["a route with a setting named in brackets"] = new Statement.AlterRoute(X, [new Option(new Identifier("[ADDRESS]", IdentifierStyle.Bracketed), Str("a"), [])]),
 
 		// BindingOption: the user is an Identifier, the switch ON or OFF; a binding made names its user.
-		["a binding made with no user"] = new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("'s'", StringLiteralKind.Character), [Opt("ANONYMOUS", Word("ON"))]),
-		["a binding to a service that is a variable"] = new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("@s", StringLiteralKind.Character), [Opt("USER", Word("u"))]),
-		["a binding to a service with a character set"] = new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("'s'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(new QualifiedName([new Identifier("utf8")])) }, [Opt("USER", Word("u"))]),
+		["a binding made with no user"] = new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("s"), [Opt("ANONYMOUS", Word("ON"))]),
+		["a binding to a service with a character set"] = new Statement.CreateRemoteServiceBinding(X, new LiteralValue.String("s") { CharacterSet = new CharacterSetName(new QualifiedName([new Identifier("utf8")])) }, [Opt("USER", Word("u"))]),
 		["a binding altered with no setting"] = new Statement.AlterRemoteServiceBinding(X, []),
 		["a binding with a user that is a string"] = new Statement.AlterRemoteServiceBinding(X, [Opt("USER", Str("u"))]),
 		["a binding with a user that is a reserved word"] = new Statement.AlterRemoteServiceBinding(X, [Opt("USER", Word("select"))]),

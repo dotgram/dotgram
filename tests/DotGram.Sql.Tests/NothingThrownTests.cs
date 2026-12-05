@@ -124,7 +124,7 @@ public sealed class NothingThrownTests
 		Assert.Equal(expected, TransactSqlParser.ParseStatement(text));
 		Assert.Equal(expected, TransactSqlParser.Located.ParseStatement(text));
 		Assert.Equal(
-			"'default()'",
+			"default()",
 			Assert.IsType<Ast.LiteralValue.String>(Assert.IsType<Ast.AlterColumnAction.Property>(
 				Assert.IsType<Ast.AlterTableAction.AlterColumn>(Assert.Single(((Ast.Statement.AlterTable)expected).Actions)).Action).MaskFunction).Text);
 	}

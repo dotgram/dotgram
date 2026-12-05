@@ -16,7 +16,7 @@ public static partial class SqlWriter
 			{
 				// T-SQL: BULK INSERT (Transact-SQL). A file, a string or a name: the grammar's BulkFile reads no other.
 				case Statement.BulkInsert bulk:
-					if (bulk.File is not (Expression.Reference or LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null }))
+					if (bulk.File is not (Expression.Reference or LiteralValue.String { CharacterSet: null }))
 						throw Misplaced(bulk, "File", "that is neither a string nor a name, which is all BULK INSERT reads after FROM");
 
 					Word("BULK INSERT");
@@ -288,9 +288,7 @@ public static partial class SqlWriter
 		/// <summary>What a string written out holds, lower-cased, or null for a value that is no such string.</summary>
 		static string? BulkString(Expression? value)
 		{
-			return value is LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null, Text: var text }
-				? text.Substring(1, text.Length - 2).ToLowerInvariant()
-				: null;
+			return value is LiteralValue.String { CharacterSet: null, Text: var text } ? text.ToLowerInvariant() : null;
 		}
 
 		enum BulkValue { Order, Flag, Count, Whole, CodePage, Text, FileType, Format }
@@ -314,11 +312,11 @@ public static partial class SqlWriter
 			var form = value switch
 			{
 				Expression.Variable variable when !variable.Name.Text.StartsWith("@@", StringComparison.Ordinal) => TextForms.Variable,
-				LiteralValue.Binary { ZeroX: true } => TextForms.Binary,
+				LiteralValue.Binary => TextForms.Binary,
 				LiteralValue.Numeric { Kind: NumericLiteralKind.DecimalInteger or NumericLiteralKind.Decimal, Text: var text }
 					=> text.StartsWith("-", StringComparison.Ordinal) ? TextForms.Number | TextForms.Negative : TextForms.Number,
 				LiteralValue.Null => TextForms.Null,
-				LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } => TextForms.String,
+				LiteralValue.String { CharacterSet: null } => TextForms.String,
 				_ => (TextForms)0,
 			};
 
@@ -334,7 +332,7 @@ public static partial class SqlWriter
 			if (stamp is null)
 				return;
 
-			if (stamp is not LiteralValue.Binary { ZeroX: true })
+			if (stamp is not LiteralValue.Binary)
 				throw Misplaced(statement, "Timestamp", "that is not a 0x string, which is all TIMESTAMP = reads");
 
 			Word("TIMESTAMP");

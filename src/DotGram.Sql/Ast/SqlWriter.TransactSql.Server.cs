@@ -253,7 +253,7 @@ public static partial class SqlWriter
 					return;
 
 				case LiteralValue.String text when IsQuoted(text):
-				case LiteralValue.Binary { ZeroX: true }:
+				case LiteralValue.Binary:
 				case LiteralValue.Null:
 					PutExpression(value);
 					return;

@@ -493,7 +493,7 @@ public static partial class SqlWriter
 						Word("EXECUTE AS OWNER");
 						break;
 
-					case ActivationSetting.ExecuteAs { Context: { Kind: ExecutionContextKind.User, Name: LiteralValue.String { Kind: StringLiteralKind.Character } user } } when IsQuoted(user):
+					case ActivationSetting.ExecuteAs { Context: { Kind: ExecutionContextKind.User, Name: LiteralValue.String { National: false } user } } when IsQuoted(user):
 						Word("EXECUTE AS");
 						PutExpression(user);
 						break;

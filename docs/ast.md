@@ -70,6 +70,11 @@ and a set of nodes holds the two once, while each tree keeps its flag and is wri
 read. A flag that changes what the construct is stays in equality: `varchar(MAX)` against
 `varchar`, `X'10'` against `B'10'`, and whether a `FETCH` was written at all, since `FETCH FIRST
 ROW ONLY` returns one row. Whoever needs the written form compares the spelling properties too.
+A constant written as quoted text holds its value in `Text` — quotes, doubled quotes, escapes and
+continued parts resolved — and how it was written in its `Spelling`, a `LiteralSpelling` that takes
+no part in equality either: `'a'`, PostgreSQL's `E'a'`, `$$a$$` and `U&'\0061'`, and `'a'` continued
+across a line break, are one tree, and so are T-SQL's `0x0A` and the standard's `X'0A'`. What a
+constant is stays in equality: `'a'` against `N'a'`, `'1'` against `int '1'` and against `'1'::int`.
 Not every written form is such a flag yet: identifier quoting (`[a]`, `"a"`, `a`), a default
 written against left out (`ORDER BY a` and `ORDER BY a ASC`), and synonyms inside one kind
 (`INT` and `INTEGER`) still make different trees.
@@ -960,13 +965,14 @@ it. The families stand in alphabetical order, each family's records in the order
 | `ListenerChange.AddIp` | T-SQL | ADD IP ('address' [, 'mask']) — under ALTER AVAILABILITY GROUP (Transact-SQL) |
 | `ListenerChange.Port` | T-SQL | PORT = n, whole digits — under ALTER AVAILABILITY GROUP (Transact-SQL) |
 | `LiteralValue.Numeric` | SQL:2023 | under &lt;literal value&gt; |
-| `LiteralValue.String` | SQL:2023 | Text is the literal's spelling as written, from its first quote to its last — under &lt;literal value&gt; |
-| `LiteralValue.Binary` | T-SQL | Constants (Transact-SQL) |
+| `LiteralValue.String` | SQL:2023 | Text is the string's value; how it was written is its Spelling, outside equality — under &lt;literal value&gt; |
+| `LiteralValue.Binary` | T-SQL | Text is the hex digits alone, in capitals, of `0x0A` and `X'0A'` alike — Constants (Transact-SQL) |
 | `LiteralValue.Boolean` | SQL:2023 | under &lt;literal value&gt; |
 | `LiteralValue.DateTime` | SQL:2023 | &lt;date literal&gt; |
 | `LiteralValue.Interval` | SQL:2023 | the sign written after INTERVAL, null where none was — &lt;interval literal&gt; |
 | `LiteralValue.Null` | SQL:2023 | &lt;value&gt; |
 | `LiteralValue.BitString` | SQL-92 | §5.3 &lt;bit string literal&gt; |
+| `LiteralValue.Typed` | PostgreSQL | Constants of Other Types: `int '1'`, a type and its constant's text, neither a string nor a cast |
 | `LoginSource.Password` | T-SQL | WITH PASSWORD = 'p' [HASHED] [MUST_CHANGE] — under CREATE LOGIN (Transact-SQL) |
 | `LoginSource.Windows` | T-SQL | FROM WINDOWS — under CREATE LOGIN (Transact-SQL) |
 | `LoginSource.ExternalProvider` | T-SQL | FROM EXTERNAL PROVIDER — under CREATE LOGIN (Transact-SQL) |

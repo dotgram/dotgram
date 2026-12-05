@@ -97,7 +97,7 @@ public sealed class ExternalRecordTests
 			"Commas loose" => made is Ast.Statement.CreateExternalTable { Contents: Ast.TableContents.Elements { Items.Count: 1 }, Options: [{ Name.Text: "REJECT_VALUE", Value: Ast.LiteralValue.Numeric { Kind: Ast.NumericLiteralKind.Decimal } }] },
 			"No setting" => made is Ast.Statement.CreateExternalTable { Options.Count: 0 },
 			"Table lower case" => made is Ast.Statement.CreateExternalTable { Options: [{ Name.Text: "reject_type", Value: Ast.Expression.Current { Kind: Ast.CurrentValue.Value } }, { Name.Text: "distribution" }, { Name.Text: "data_source" }] },
-			"Query lower case" => made is Ast.Statement.CreateExternalTable { Contents: Ast.TableContents.AsQuery, Options: [{ Name.Text: "location", Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }] },
+			"Query lower case" => made is Ast.Statement.CreateExternalTable { Contents: Ast.TableContents.AsQuery, Options: [{ Name.Text: "location", Value: Ast.LiteralValue.String { National: true } }] },
 			_ => false,
 		};
 
@@ -135,7 +135,7 @@ public sealed class ExternalRecordTests
 
 		var holds = expected switch
 		{
-			"Library" => made is Ast.Statement.CreateExternalLibrary { Authorization: null, Files: [{ Options: [{ Name.Text: "CONTENT" }] }], Language: { Kind: Ast.StringLiteralKind.Character } },
+			"Library" => made is Ast.Statement.CreateExternalLibrary { Authorization: null, Files: [{ Options: [{ Name.Text: "CONTENT" }] }], Language: { National: false } },
 			"Library owner" => made is Ast.Statement.CreateExternalLibrary { Authorization.Text: "dbo" },
 			"Library set" => made is Ast.Statement.AlterExternalLibrary { Authorization: null, Change: Ast.ExternalLibraryChange.Set { Files.Count: 1 } },
 			"Library add" => made is Ast.Statement.AlterExternalLibrary { Change: Ast.ExternalLibraryChange.Add { Files.Count: 1 } },
@@ -143,10 +143,10 @@ public sealed class ExternalRecordTests
 			"Content NONE" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Value: Ast.Expression.Reference { Name.Parts: [{ Text: "NONE", Style: Ast.IdentifierStyle.Regular }] } }] }] },
 			"Content [NONE]" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Value: Ast.Expression.Reference { Name.Parts: [{ Text: "[NONE]", Style: Ast.IdentifierStyle.Bracketed }] } }] }] },
 			"Content number" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Value: Ast.LiteralValue.Numeric { Text: "1", Kind: Ast.NumericLiteralKind.DecimalInteger } }] }] },
-			"Content name, national language" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Value: Ast.Expression.Reference { Name.Parts: [{ Text: "p" }] } }] }], Language: { Kind: Ast.StringLiteralKind.National } },
-			"Library lower case" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Name.Text: "content" }] }], Language.Text: "'R'" },
+			"Content name, national language" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Value: Ast.Expression.Reference { Name.Parts: [{ Text: "p" }] } }] }], Language: { National: true } },
+			"Library lower case" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Name.Text: "content" }] }], Language.Text: "R" },
 			"Library comments" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Name.Text: "CONTENT", Value: Ast.LiteralValue.String }] }] },
-			"Two files" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Name.Text: "PLATFORM" }, { Name.Text: "CONTENT" }] }, { Options: [{ Value: Ast.LiteralValue.Binary { ZeroX: true } }] }] },
+			"Two files" => made is Ast.Statement.CreateExternalLibrary { Files: [{ Options: [{ Name.Text: "PLATFORM" }, { Name.Text: "CONTENT" }] }, { Options: [{ Value: Ast.LiteralValue.Binary }] }] },
 			_ => false,
 		};
 
@@ -185,7 +185,7 @@ public sealed class ExternalRecordTests
 			"Content variable" => made is Ast.Statement.CreateExternalLanguage { Files: [{ Options: [{ Value: Ast.Expression.Variable { Name.Text: "@c" } }, ..] }] },
 			"Content NULL" => made is Ast.Statement.CreateExternalLanguage { Files: [{ Options: [{ Value: Ast.LiteralValue.Null }, ..] }] },
 			"Language lower case" => made is Ast.Statement.CreateExternalLanguage { Authorization.Text: "dbo", Files: [{ Options: [{ Value: Ast.LiteralValue.Null }, { Name.Text: "file_name" }, { Name.Text: "platform" }] }, { Options.Count: 2 }] },
-			"Content call" => made is Ast.Statement.CreateExternalLanguage { Files: [{ Options: [{ Value: Ast.Expression.Invocation { Arguments.Count: 2 } }, { Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }, { Name.Text: "PARAMETERS" }] }] },
+			"Content call" => made is Ast.Statement.CreateExternalLanguage { Files: [{ Options: [{ Value: Ast.Expression.Invocation { Arguments.Count: 2 } }, { Value: Ast.LiteralValue.String { National: true } }, { Name.Text: "PARAMETERS" }] }] },
 			_ => false,
 		};
 

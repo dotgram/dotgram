@@ -32,12 +32,12 @@ public sealed class SecurityWriterTests
 
 	static Expression Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression Hex(string digits)
 	{
-		return new LiteralValue.Binary(digits) { ZeroX = true };
+		return new LiteralValue.Binary(digits);
 	}
 
 	static Expression Word(string word)
@@ -532,7 +532,7 @@ public sealed class SecurityWriterTests
 
 	static LiteralValue.String Quoted(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static KeyEncryptor.Password PasswordOf(string text)
@@ -577,7 +577,7 @@ public sealed class SecurityWriterTests
 				Source = new CertificateSource.File(Quoted("f")) { Executable = true, Format = Quoted("PFX"), PrivateKey = [Opt("FILE", Str("k")), new Option(new Identifier("DECRYPTION"), Str("p"), []) { Words = [new Identifier("BY"), new Identifier("PASSWORD")] }] },
 			},
 			"Create certificate file alone" => new Statement.CreateCertificate(X) { Source = new CertificateSource.File(Quoted("f")) },
-			"Create certificate binary" => new Statement.CreateCertificate(X) { Source = new CertificateSource.Binary(new LiteralValue.Binary("01") { ZeroX = true }) { PrivateKey = [Opt("BINARY", Hex("02"))] } },
+			"Create certificate binary" => new Statement.CreateCertificate(X) { Source = new CertificateSource.Binary(new LiteralValue.Binary("01")) { PrivateKey = [Opt("BINARY", Hex("02"))] } },
 			"Alter certificate remove" => new Statement.AlterCertificate(X, new CertificateChange.RemovePrivateKey()),
 			"Alter certificate private" => new Statement.AlterCertificate(X, new CertificateChange.WithPrivateKey([Opt("FILE", Str("k"))])),
 			"Alter certificate active" => new Statement.AlterCertificate(X, new CertificateChange.ActiveForBeginDialog(false)),
@@ -629,7 +629,7 @@ public sealed class SecurityWriterTests
 			"Alter security policy add" => new Statement.AlterSecurityPolicy(T, new SecurityPolicyChange.AddNotForReplication()),
 			"Alter security policy drop" => new Statement.AlterSecurityPolicy(T, new SecurityPolicyChange.DropNotForReplication()),
 			"Add sensitivity classification" => new Statement.AddSensitivityClassification([Q, new QualifiedName([new Identifier("db"), new Identifier("dbo"), new Identifier("t")])], [Opt("LABEL", Str("l")), Opt("RANK", Word("HIGH"))]),
-			"Add signature" => new Statement.AddSignature(false, Q, [new SignedBy.Certificate(T) { Proof = new SignatureProof.Password(Quoted("p")) }, new SignedBy.AsymmetricKey(T) { Proof = new SignatureProof.Signature(new LiteralValue.Binary("01") { ZeroX = true }) }, new SignedBy.SymmetricKey(Y), new SignedBy.Password(Quoted("x"))]),
+			"Add signature" => new Statement.AddSignature(false, Q, [new SignedBy.Certificate(T) { Proof = new SignatureProof.Password(Quoted("p")) }, new SignedBy.AsymmetricKey(T) { Proof = new SignatureProof.Signature(new LiteralValue.Binary("01")) }, new SignedBy.SymmetricKey(Y), new SignedBy.Password(Quoted("x"))]),
 			"Add counter signature" => new Statement.AddSignature(true, T, [new SignedBy.Certificate(One(Y))]) { Class = SecurableClass.Object },
 			"Drop signature proof" => new Statement.DropSignature(false, T, [new SignedBy.AsymmetricKey(One(Y)) { Proof = new SignatureProof.Password(Quoted("p")) }, new SignedBy.SymmetricKey(X)]),
 			_ => throw new ArgumentOutOfRangeException(nameof(which), which, null),
@@ -802,7 +802,6 @@ public sealed class SecurityWriterTests
 	[InlineData("an asymmetric key made here with a provider setting")]
 	[InlineData("an asymmetric key made here with two algorithms")]
 	[InlineData("an algorithm the grammar has none of")]
-	[InlineData("a path that is a Unicode string")]
 	[InlineData("a private key of no setting")]
 	[InlineData("an asymmetric key private key file")]
 	[InlineData("a symmetric key made here with no setting")]
@@ -832,8 +831,6 @@ public sealed class SecurityWriterTests
 	[InlineData("a column master key path twice")]
 	[InlineData("an enclave that is not the third")]
 	[InlineData("an enclave with a name for its signature")]
-	[InlineData("a credential identity that is a Unicode string")]
-	[InlineData("a cryptographic provider file that is a Unicode string")]
 	[InlineData("a key opened by a symmetric key of two parts")]
 	[InlineData("a key opened by a certificate of two parts")]
 	[InlineData("a key opened by the service master key")]
@@ -854,7 +851,6 @@ public sealed class SecurityWriterTests
 	[InlineData("a signature by a certificate of two parts")]
 	[InlineData("a signature by a key of two parts")]
 	[InlineData("a signature proof that is a binary string written X'…'")]
-	[InlineData("a signature password that is a Unicode string")]
 	public void A_key_statement_with_no_text_is_refused(string which)
 	{
 		ISqlNode node = which switch
@@ -868,7 +864,6 @@ public sealed class SecurityWriterTests
 			// KeyAlgorithm is a closed list: `ALGORITHM = FOO` is Msg 102.
 			"an algorithm the grammar has none of" => new Statement.CreateAsymmetricKey(X) { Options = [Opt("ALGORITHM", Word("FOO"))] },
 			// Quoted reads a character or a national string.
-			"a path that is a Unicode string" => new Statement.CreateAsymmetricKey(X) { Source = new AsymmetricKeySource.File(new LiteralValue.String("'f'", StringLiteralKind.Unicode)) },
 			// KeyPasswordSetting is read once at least inside the brackets.
 			"a private key of no setting" => new Statement.AlterAsymmetricKey(X, new AsymmetricKeyChange.WithPrivateKey([])),
 			// ALTER ASYMMETRIC KEY reads KeyPassword in the brackets, not FILE.
@@ -927,9 +922,7 @@ public sealed class SecurityWriterTests
 			// MasterKeyEnclave reads SIGNATURE = binary.
 			"an enclave with a name for its signature" => new Statement.CreateColumnMasterKey(X, [Opt("KEY_PATH", Str("p")), Opt("KEY_STORE_PROVIDER_NAME", Str("s")), new Option(new Identifier("ENCLAVE_COMPUTATIONS"), null, [Opt("SIGNATURE", Word("s"))])]),
 			// CredentialWith reads Quoted.
-			"a credential identity that is a Unicode string" => new Statement.CreateCredential(X, new LiteralValue.String("'i'", StringLiteralKind.Unicode)),
 			// CREATE CRYPTOGRAPHIC PROVIDER reads FROM FILE = Quoted.
-			"a cryptographic provider file that is a Unicode string" => new Statement.CreateCryptographicProvider(X, new LiteralValue.String("'f'", StringLiteralKind.Unicode)),
 			// KeyDecryptor reads an Identifier.
 			"a key opened by a symmetric key of two parts" => new Statement.OpenSymmetricKey(X, new KeyEncryptor.SymmetricKey(Q)),
 			// KeyDecryptor reads an Identifier.
@@ -971,7 +964,6 @@ public sealed class SecurityWriterTests
 			// TSql.BinaryLiteral reads 0x….
 			"a signature proof that is a binary string written X'…'" => new Statement.AddSignature(false, T, [new SignedBy.Certificate(One(X)) { Proof = new SignatureProof.Signature(new LiteralValue.Binary("'01'")) }]),
 			// SignatureCrypto reads PASSWORD = Quoted.
-			"a signature password that is a Unicode string" => new Statement.AddSignature(false, T, [new SignedBy.Password(new LiteralValue.String("'p'", StringLiteralKind.Unicode))]),
 			_ => throw new ArgumentOutOfRangeException(nameof(which), which, null),
 		};
 

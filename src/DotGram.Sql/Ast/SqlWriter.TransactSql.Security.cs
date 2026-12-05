@@ -693,8 +693,8 @@ public static partial class SqlWriter
 					PutIdentifier(part);
 					return;
 
-				case LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } when forms.HasFlag(Forms.String):
-				case LiteralValue.Binary { ZeroX: true } when forms.HasFlag(Forms.Hex):
+				case LiteralValue.String { CharacterSet: null } when forms.HasFlag(Forms.String):
+				case LiteralValue.Binary when forms.HasFlag(Forms.Hex):
 				case LiteralValue.Numeric { Kind: NumericLiteralKind.DecimalInteger } numeric when forms.HasFlag(Forms.Digits) && numeric.Text.All(static digit => digit is >= '0' and <= '9') && numeric.Text.Length > 0:
 				case LiteralValue.Null when forms.HasFlag(Forms.Null):
 					PutExpression(value);
@@ -722,10 +722,10 @@ public static partial class SqlWriter
 					switch (password.Value)
 					{
 						// CreatePassword: a string, which may say it is a hash, or a hash in hex, which has to.
-						case LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null }:
+						case LiteralValue.String { CharacterSet: null }:
 							break;
 
-						case LiteralValue.Binary { ZeroX: true } when password.Hashed:
+						case LiteralValue.Binary when password.Hashed:
 							break;
 
 						default:
@@ -971,20 +971,17 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutQuoted(ISqlNode owner, LiteralValue.String value, string where)
 		{
-			if (value is not { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null })
+			if (value is not { CharacterSet: null })
 				throw Misplaced(owner, "a string of another kind", $"in {where}, which reads a character or national string (Quoted)");
 
 			PutExpression(value);
 		}
 
 		/// <summary>
-		/// A binary string as <c>TSql.BinaryLiteral</c> reads it: written <c>0x…</c>.
+		/// A binary string as <c>TSql.BinaryLiteral</c> reads it: written <c>0x…</c>, which is how T-SQL writes every one.
 		/// </summary>
 		void PutHex(ISqlNode owner, LiteralValue.Binary value, string where)
 		{
-			if (!value.ZeroX)
-				throw Misplaced(owner, "a binary string written X'…'", $"in {where}, which reads 0x… (BinaryLiteral)");
-
 			PutExpression(value);
 		}
 

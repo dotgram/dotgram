@@ -119,7 +119,7 @@ public sealed class QualifiedNameTests
 		var reference = new Expression.Reference(none);
 
 		Assert.Throws<ArgumentException>(() => SqlWriter.Write(reference));
-		Assert.Throws<ArgumentException>(() => SqlWriter.Write(new LiteralValue.String("'abc'", StringLiteralKind.Character, new CharacterSetName(none))));
+		Assert.Throws<ArgumentException>(() => SqlWriter.Write(new LiteralValue.String("abc", false, new CharacterSetName(none))));
 		Assert.Throws<InvalidOperationException>(() => SqlWalker.Walk(reference, static _ => true));
 	}
 

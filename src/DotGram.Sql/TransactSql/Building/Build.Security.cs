@@ -1753,10 +1753,10 @@ static partial class Build
 			});
 		}
 
-		/// <summary>A string as the writer prints it: a national one with its <c>N</c>, which its text leaves out.</summary>
+		/// <summary>A string as written: its spelling, or the value in quotes, a national one with its <c>N</c>.</summary>
 		static string Printed(Ast.LiteralValue.String value)
 		{
-			return (value.Kind == Ast.StringLiteralKind.National ? "N" : "") + value.Text;
+			return value.Spelling?.Written ?? (value.National ? "N" : "") + Ast.QuotedText.Quote(value.Text);
 		}
 
 		static Ast.SignatureProof? Proof(Reader reader, List<string> written)

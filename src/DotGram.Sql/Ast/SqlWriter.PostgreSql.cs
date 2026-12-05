@@ -89,6 +89,35 @@ public static partial class SqlWriter
 		}
 
 		/// <summary>
+		/// PostgreSQL: Constants of Other Types. A type and its constant's quoted text, <c>INT '1'</c>. A type no constant
+		/// begins with is refused — a set, an array, which the server refuses there — and so is one whose constant reads
+		/// back as another record: a date, a time or a timestamp with no precision and no zone is a
+		/// <see cref="LiteralValue.DateTime"/>, an interval with no precision a <see cref="LiteralValue.Interval"/>.
+		/// </summary>
+		void PutTyped(LiteralValue.Typed typed)
+		{
+			OnlyPostgreSql(typed);
+
+			switch (typed.Type)
+			{
+				case DataType.SetOf:
+					throw Misplaced(typed, "Type", "that is a SETOF, which no constant's type is");
+
+				case DataType.Array:
+					throw Misplaced(typed, "Type", "that is an array, which PostgreSQL does not read before a constant's text");
+
+				case DataType.Interval { Qualifier: not null } or DataType.Interval { Precision: null }:
+					throw Misplaced(typed, "Type", "that is an interval with a qualifier or no precision, which reads back as LiteralValue.Interval");
+
+				case DataType.DateTime { Precision: null, TimeZone: null }:
+					throw Misplaced(typed, "Type", "that is a date, a time or a timestamp with no precision and no zone, which reads back as LiteralValue.DateTime");
+			}
+
+			PutType(typed.Type);
+			Word(ConstantText(typed, typed.Spelling, typed.Text));
+		}
+
+		/// <summary>
 		/// An operator by its symbol, or by name in <c>OPERATOR(schema.op)</c>; a bare one may not be qualified, and its symbol
 		/// is one the grammar reads as an operator by name — not a run no operator token holds, and not a symbol the grammar
 		/// reads as the standard's node (`+`, `=`, `||`), which would read back as that node. A quantified form reads the

@@ -94,24 +94,27 @@ public sealed class SqlStandardTreeTests
 	}
 
 	[Theory]
-	[InlineData("'abc'", "'abc'", StringLiteralKind.Character, null)]
-	[InlineData("'a' 'b'", "'a' 'b'", StringLiteralKind.Character, null)]
-	[InlineData("N'a'", "'a'", StringLiteralKind.National, null)]
-	[InlineData("_latin1'abc'", "'abc'", StringLiteralKind.Character, "latin1")]
-	[InlineData("_s.utf8'abc'", "'abc'", StringLiteralKind.Character, "s|utf8")]
-	[InlineData("U&'a\\0041'", "'a\\0041'", StringLiteralKind.Unicode, null)]
-	[InlineData("_u&\".s\".x'a'", "'a'", StringLiteralKind.Character, "u&\".s\"|x")]
-	[InlineData("_u&\"'s\".x'a'", "'a'", StringLiteralKind.Character, "u&\"'s\"|x")]
-	[InlineData("_latin1U&'a'", "'a'", StringLiteralKind.Unicode, "latin1")]
-	[InlineData("_s.xu&'a'", "'a'", StringLiteralKind.Unicode, "s|x")]
-	public void A_string_keeps_its_quotes_its_kind_and_its_character_set(string input, string text, StringLiteralKind kind, string? characterSet)
+	[InlineData("'abc'", "abc", false, null, null)]
+	[InlineData("'it''s'", "it's", false, null, null)]
+	[InlineData("'a' 'b'", "ab", false, null, "'a' 'b'")]
+	[InlineData("N'a'", "a", true, null, null)]
+	[InlineData("n'a'", "a", true, null, "n'a'")]
+	[InlineData("_latin1'abc'", "abc", false, "latin1", null)]
+	[InlineData("_s.utf8'abc'", "abc", false, "s|utf8", null)]
+	[InlineData("U&'a\\0041'", "aA", false, null, "U&'a\\0041'")]
+	[InlineData("_u&\".s\".x'a'", "a", false, "u&\".s\"|x", null)]
+	[InlineData("_u&\"'s\".x'a'", "a", false, "u&\"'s\"|x", null)]
+	[InlineData("_latin1U&'a'", "a", false, "latin1", "U&'a'")]
+	[InlineData("_s.xu&'a'", "a", false, "s|x", "u&'a'")]
+	public void A_string_keeps_its_value_its_meaning_its_character_set_and_how_it_was_written(string input, string text, bool national, string? characterSet, string? written)
 	{
 		var literal = Assert.IsType<LiteralValue.String>(Both.ParseLiteral(input));
 
 		Assert.Equal(text, literal.Text);
-		Assert.Equal(kind, literal.Kind);
+		Assert.Equal(national, literal.National);
 		Assert.Equal(characterSet, literal.CharacterSet is null ? null : string.Join("|", literal.CharacterSet.Name.Parts.Select(one => one.Text)));
-		Assert.Null(literal.UnicodeEscape);
+		Assert.Equal(written, literal.Spelling?.Written);
+		Assert.Null(literal.Spelling?.UnicodeEscape);
 	}
 
 	[Fact]
@@ -119,20 +122,24 @@ public sealed class SqlStandardTreeTests
 	{
 		var literal = Assert.IsType<LiteralValue.String>(Both.ParseLiteral("U&'a\\0041'UESCAPE'\\'"));
 
-		Assert.Equal("'a\\0041'", literal.Text);
-		Assert.Equal('\\', literal.UnicodeEscape);
+		Assert.Equal("aA", literal.Text);
+		Assert.Equal(new LiteralSpelling("U&'a\\0041'", '\\'), literal.Spelling);
 	}
 
 	[Fact]
-	public void A_binary_string_keeps_its_quotes()
+	public void A_binary_string_keeps_its_digits()
 	{
-		Assert.Equal("'0A 1B'", Assert.IsType<LiteralValue.Binary>(Both.ParseLiteral("X'0A 1B'")).Text);
+		var literal = Assert.IsType<LiteralValue.Binary>(Both.ParseLiteral("X'0a 1B'"));
+
+		Assert.Equal("0A1B", literal.Text);
+		Assert.Equal("X'0a 1B'", literal.Spelling?.Written);
+		Assert.Null(Assert.IsType<LiteralValue.Binary>(Both.ParseLiteral("X'0A1B'")).Spelling);
 	}
 
 	[Theory]
-	[InlineData("DATE '2020-01-01'", DateTimeLiteralKind.Date, "'2020-01-01'")]
-	[InlineData("TIME '10:00:00'", DateTimeLiteralKind.Time, "'10:00:00'")]
-	[InlineData("TIMESTAMP '2020-01-01 10:00:00'", DateTimeLiteralKind.Timestamp, "'2020-01-01 10:00:00'")]
+	[InlineData("DATE '2020-01-01'", DateTimeLiteralKind.Date, "2020-01-01")]
+	[InlineData("TIME '10:00:00'", DateTimeLiteralKind.Time, "10:00:00")]
+	[InlineData("TIMESTAMP '2020-01-01 10:00:00'", DateTimeLiteralKind.Timestamp, "2020-01-01 10:00:00")]
 	public void A_datetime_keeps_its_kind_and_its_string(string input, DateTimeLiteralKind kind, string text)
 	{
 		var literal = Assert.IsType<LiteralValue.DateTime>(Both.ParseLiteral(input));
@@ -146,7 +153,7 @@ public sealed class SqlStandardTreeTests
 	{
 		var literal = Assert.IsType<LiteralValue.Interval>(Both.ParseLiteral("INTERVAL -'1:30' HOUR(2) TO MINUTE"));
 
-		Assert.Equal("'1:30'", literal.Text);
+		Assert.Equal("1:30", literal.Text);
 		Assert.Equal(UnaryOperator.Minus, literal.Sign);
 		Assert.Equal(new IntervalQualifier(DateTimeField.Hour, 2, DateTimeField.Minute), literal.Qualifier! with { });
 		Assert.Null(Both.ParseLiteral("INTERVAL '1' DAY") is LiteralValue.Interval { Sign: { } } ? "signed" : null);
@@ -677,7 +684,7 @@ public sealed class SqlStandardTreeTests
 			Ast.LiteralValue literal => literal switch
 			{
 				LiteralValue.Numeric number => number.Text,
-				LiteralValue.String text => text.Text,
+				LiteralValue.String text => (text.National ? "N" : "") + QuotedText.Quote(text.Text),
 				LiteralValue.Null => "NULL",
 				var other => Record(other),
 			},

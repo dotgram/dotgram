@@ -248,7 +248,7 @@ public sealed class TransactSqlRecordTests
 			},
 			"Truncate partitions"         => made is Ast.Statement.TruncateTable { Partitions: [{ To: null }, { To: not null }] },
 			"ReadText"                    => made is Ast.Statement.ReadText { HoldLock: true, Column.Parts.Count: 2, Pointer: Ast.Expression.Variable },
-			"WriteText"                   => made is Ast.Statement.WriteText { Bulk: true, Log: true, Data: null, Timestamp: Ast.LiteralValue.Binary { ZeroX: true } },
+			"WriteText"                   => made is Ast.Statement.WriteText { Bulk: true, Log: true, Data: null, Timestamp: Ast.LiteralValue.Binary },
 			"UpdateText source"           => made is Ast.Statement.UpdateText
 			{
 				Offset: Ast.LiteralValue.Null, Log: true, Data: null, Source.Parts.Count: 2, SourcePointer: Ast.Expression.Variable,
@@ -604,7 +604,7 @@ public sealed class TransactSqlRecordTests
 	[InlineData("SELECT CAST (a AS xml(CONTENT s))",                  "DataType.Xml { Content, s }")]
 	[InlineData("SELECT CAST (a AS [xml])",                           "DataType.Xml { [xml] }")]
 	[InlineData("SELECT CAST (a AS [xml] (CONTENT s))",               "DataType.Xml { Content, s, [xml] }")]
-	[InlineData("SELECT 0x0A",                                        "LiteralValue.Binary { 0A, ZeroX }")]
+	[InlineData("SELECT 0x0A",                                        "LiteralValue.Binary { 0A }")]
 	[InlineData("SELECT NEXT VALUE FOR s OVER (ORDER BY a)",          "Expression.NextValue { Over }")]
 	[InlineData("SELECT SUM (a) OVER (ORDER BY a ROWS 2 PRECEDING)",  "WindowFrame { Rows, 2 Preceding }")]
 	[InlineData("SELECT STRING_AGG (a, ',') WITHIN GROUP (ORDER BY a)", "Expression.Invocation { WithinGroup }")]
@@ -636,7 +636,7 @@ public sealed class TransactSqlRecordTests
 			"Expression.Convert { Style = 112 }" =>
 				value is Ast.Expression.Convert { Style: Ast.LiteralValue.Numeric { Text: "112" }, Try: false },
 			"Expression.Parse { Try, Culture = 'en-US' }" =>
-				value is Ast.Expression.Parse { Try: true, Culture: Ast.LiteralValue.String { Text: "'en-US'" } },
+				value is Ast.Expression.Parse { Try: true, Culture: Ast.LiteralValue.String { Text: "en-US" } },
 			"Expression.Cast { Try }" =>
 				value is Ast.Expression.Cast { Try: true },
 			"DataType.Numeric { Int }" =>
@@ -659,8 +659,8 @@ public sealed class TransactSqlRecordTests
 				Target(value) is Ast.DataType.Xml { Modifier: Ast.XmlTypeModifier.Content, Schema.Parts: [{ Text: "s" }], WrittenName.Parts: [{ Text: "[xml]" }] },
 			"DataType.Xml { Content, s }" =>
 				Target(value) is Ast.DataType.Xml { Modifier: Ast.XmlTypeModifier.Content, Schema.Parts: [{ Text: "s" }] },
-			"LiteralValue.Binary { 0A, ZeroX }" =>
-				value is Ast.LiteralValue.Binary { Text: "0A", ZeroX: true },
+			"LiteralValue.Binary { 0A }" =>
+				value is Ast.LiteralValue.Binary { Text: "0A", Spelling: null },
 			"Expression.NextValue { Over }" =>
 				value is Ast.Expression.NextValue { Over.OrderBy.Items.Count: 1 },
 			"WindowFrame { Rows, 2 Preceding }" =>
@@ -766,7 +766,7 @@ public sealed class TransactSqlRecordTests
 			{
 				Variables:
 				[
-					{ Value: Ast.LiteralValue.Binary { ZeroX: true } },
+					{ Value: Ast.LiteralValue.Binary },
 					{ Value: Ast.LiteralValue.Numeric { Kind: Ast.NumericLiteralKind.Approximate } },
 					{ Value: Ast.LiteralValue.Numeric { Kind: Ast.NumericLiteralKind.Decimal } },
 				],

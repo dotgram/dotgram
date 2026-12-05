@@ -103,7 +103,7 @@ public sealed class ProceduralRecordTests
 			"BEGIN TRAN" => made is Ast.Statement.BeginTransaction { Tran: true, Distributed: false, Name: null, Mark: null },
 			"BEGIN TRANSACTION" => made is Ast.Statement.BeginTransaction { Tran: false, Name.Name.Text: "t" },
 			"BEGIN DISTRIBUTED" => made is Ast.Statement.BeginTransaction { Distributed: true },
-			"a mark" => made is Ast.Statement.BeginTransaction { Mark.Description: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } },
+			"a mark" => made is Ast.Statement.BeginTransaction { Mark.Description: Ast.LiteralValue.String { National: true } },
 			"SAVE a variable" => made is Ast.Statement.SaveTransaction { Tran: true, Name: { Name: null, Variable: Ast.Expression.Variable } },
 			"COMMIT a variable" => made is Ast.Statement.Commit { Name.Variable: Ast.Expression.Variable },
 			"DEALLOCATE" => made is Ast.Statement.DeallocateCursor { Cursor: { Global: false, ExtendedName: null } },
