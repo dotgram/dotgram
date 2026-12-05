@@ -49,6 +49,12 @@ sealed class Writer(int depth)
 		return _text.ToString(start, _text.Length - start);
 	}
 
+	/// <summary>Drops what was written from <paramref name="start"/> on.</summary>
+	public void Cut(int start)
+	{
+		_text.Length = start;
+	}
+
 	/// <summary>One line at the current depth, ending in no whitespace.</summary>
 	/// <remarks>
 	/// Nothing the generator writes ends in whitespace: a blank line is an ending and not an
