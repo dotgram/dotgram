@@ -600,7 +600,7 @@ public static partial class SqlWriter
 				&& readNational == national && string.Equals(read, value, StringComparison.Ordinal))
 				return written.UnicodeEscape is { } escape ? written.Written + "UESCAPE'" + escape + "'" : written.Written;
 
-			return (national ? "N" : "") + QuotedText.Quote(value);
+			return (national ? "N" : "") + (transactSql ? QuotedText.TransactSqlQuote(value) : QuotedText.Quote(value));
 		}
 
 		/// <summary>Whether a text holds half of a surrogate pair without the other half beside it.</summary>

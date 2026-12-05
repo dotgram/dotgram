@@ -48,6 +48,31 @@ static class QuotedText
 	}
 
 	/// <summary>
+	/// A character string's value in T-SQL's quotes. SQL Server drops a backslash before a line break inside a string, so
+	/// a backslash the value holds there is written with a continuation after it, <c>\</c>, <c>\</c> and a line feed,
+	/// which the server reads as the one backslash.
+	/// </summary>
+	public static string TransactSqlQuote(string value)
+	{
+		var quoted = Quote(value);
+
+		if (quoted.IndexOf('\\') < 0)
+			return quoted;
+
+		var written = new StringBuilder(quoted.Length + 8);
+
+		for (var at = 0; at < quoted.Length; at++)
+		{
+			written.Append(quoted[at]);
+
+			if (quoted[at] == '\\' && at + 1 < quoted.Length && quoted[at + 1] is '\n' or '\r')
+				written.Append("\\\n");
+		}
+
+		return written.ToString();
+	}
+
+	/// <summary>
 	/// The spelling a builder keeps for a literal: none where what was written is the form a writer prints for the value
 	/// anyway, which costs a plain literal nothing beside its text.
 	/// </summary>
@@ -96,7 +121,11 @@ static class QuotedText
 		return national ? null : value;
 	}
 
-	/// <summary>T-SQL: Constants (Transact-SQL). <c>'…'</c> or <c>N'…'</c>, one part, <c>''</c> for a quote.</summary>
+	/// <summary>
+	/// T-SQL: Constants (Transact-SQL). <c>'…'</c> or <c>N'…'</c>, one part, <c>''</c> for a quote; and a backslash before a
+	/// line break is a continuation, which SQL Server drops: with a line feed after it, or a carriage return and a line feed,
+	/// all of it; with a carriage return alone, the backslash.
+	/// </summary>
 	static string? TransactSqlString(string written, out bool national, out bool plain)
 	{
 		var at = 0;
@@ -117,7 +146,28 @@ static class QuotedText
 
 		plain = written[0] is '\'' or 'N';
 
-		return value;
+		if (value.IndexOf('\\') < 0)
+			return value;
+
+		var continued = new StringBuilder(value.Length);
+
+		for (var i = 0; i < value.Length; i++)
+		{
+			if (value[i] == '\\' && i + 1 < value.Length && value[i + 1] is '\n' or '\r')
+			{
+				if (value[i + 1] == '\n')
+					i++;
+				else if (i + 2 < value.Length && value[i + 2] == '\n')
+					i += 2;
+
+				plain = false;
+				continue;
+			}
+
+			continued.Append(value[i]);
+		}
+
+		return continued.ToString();
 	}
 
 	/// <summary>
