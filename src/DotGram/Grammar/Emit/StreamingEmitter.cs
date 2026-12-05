@@ -781,8 +781,7 @@ static partial class CSharpEmitter
 	{
 		var held = $"(int)global::System.Math.Min(window.Length, {absolute} - window.Offset)";
 
-		return $"\"line \" + window.LineAt({held}).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " +
-			$"\", column \" + window.ColumnAt({held}).ToString(global::System.Globalization.CultureInfo.InvariantCulture)";
+		return SpokenPlace($"window.LineAt({held})", $"window.ColumnAt({held})");
 	}
 
 	static string Comment(Stage stage)

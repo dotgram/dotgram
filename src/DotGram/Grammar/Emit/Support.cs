@@ -2306,8 +2306,9 @@ static partial class CSharpEmitter
 		static void Step_DotGram(string action, int state, int position, int arena)
 		{
 			global::System.Console.Error.WriteLine(
-				".Gram " + action + " state=" + state.ToString() +
-				" at " + position.ToString() + " arena=" + arena.ToString());
+				".Gram " + action + " state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 		}
 
 		/// <summary>
@@ -2333,8 +2334,9 @@ static partial class CSharpEmitter
 
 			global::System.Console.Error.WriteLine(
 				".Gram " + action + (rule.Length > 0 ? " in " + rule : "") +
-				" state=" + state.ToString() + " at " + position.ToString() +
-				" \"" + window + "\" arena=" + arena.ToString());
+				" state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" \"" + window + "\" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 		}
 		""";
 
@@ -3189,6 +3191,60 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			return wanted[0] == '\u0000' ? wanted.Substring(1) : wanted;
 		}
 		""";
+
+	/// <summary>
+	/// A place in a text that counts lines, as a refusal says it: the C# that spells
+	/// <paramref name="line"/> and <paramref name="column"/>, both expressions counted from 1.
+	/// Every message that names a line and a column says it with this, so that how one is said is
+	/// decided here alone.
+	/// </summary>
+	internal static string SpokenPlace(string line, string column)
+	{
+		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
+
+		return $"\"line \" + ({line}).ToString({Invariant}) + \", column \" + ({column}).ToString({Invariant})";
+	}
+
+	/// <summary>
+	/// What a <c>yield</c> throws for an element it could not read: the sentence a parse of that
+	/// element says (<see cref="ThrowRefusal"/>), built from what the element's reading recorded
+	/// once it has failed, with where it was said before its full stop.
+	/// </summary>
+	/// <param name="file">Where the statements go: the block that throws.</param>
+	/// <param name="name">What the author called the publication, which a refusal that names nothing says.</param>
+	/// <param name="starved">The C# test of whether more input could still have fit where the reading stopped.</param>
+	/// <param name="place">The C# of where it stopped, as the publication's other forms say it.</param>
+	/// <param name="ties">
+	/// What hands the sets that tied over to the match: <c>Handed_DotGram</c>, which gives the list
+	/// back to the thread, <c>Tied_DotGram</c> in a trace build, whose sink reads it after; null where
+	/// the machine records none.
+	/// </param>
+	/// <param name="sink">
+	/// The trace sink told of the refusal, which is told what a match's <c>Error</c> says, as the
+	/// other forms tell it; null where none is told.
+	/// </param>
+	internal static void ThrowElementRefusal(
+		Writer file, string name, string starved, string place, string? ties, string? sink)
+	{
+		file.Line($"var starved = {starved};");
+		file.Line();
+		file.Line(
+			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, failure.Expected, " +
+			(ties is null ? "null" : ties + "(failure.ExpectedMore)") + ").Error!;");
+		file.Line();
+
+		if (sink is not null)
+		{
+			file.Line($"if ({sink} != null && {sink}.HearsRejections)");
+			file.Then($"{sink}.Rejected(failure.Position, error);");
+			file.Line();
+		}
+
+		file.Line("throw new global::System.FormatException(");
+		file.Then("(error.EndsWith(\".\", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +");
+		file.Then($"\" at \" + {place} + \".\");");
+	}
 
 	/// <summary>
 	/// <c>parserMessage</c> and the hook's <c>message</c>: what would have fit and where, the

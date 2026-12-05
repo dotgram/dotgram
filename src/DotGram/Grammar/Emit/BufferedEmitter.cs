@@ -572,7 +572,7 @@ static partial class CSharpEmitter
 					file.Line("var ordinal = 0;");
 
 				if (publication.YieldMinimum > 0)
-					file.Line("if (!text.Peek(0, out _)) throw new global::System.FormatException(\"Expected at least one element at offset 0.\");");
+					file.Line("if (!text.Peek(0, out _)) throw new global::System.FormatException(\"Expected at least one element at 0.\");");
 
 				using (file.Block("while (text.Peek(start, out _))"))
 				{
@@ -580,7 +580,18 @@ static partial class CSharpEmitter
 						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
 						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
-					file.Line("if (end <= start) throw new global::System.FormatException(\"Invalid element at offset \" + failure.Position.ToString() + \".\");");
+
+					// What a parse of the element says, as the forms over a string say it, starved where
+					// the Try form below is: more input could still have fit where the reading stopped.
+					using (file.Block("if (end <= start)"))
+						ThrowElementRefusal(
+							file, name,
+							machine.ReadsRecovery && !machine.InPlace
+								? "failure.OutOfInput == failure.Position + 1 || failure.Position >= text.End && !text.Peek(failure.Position, out _)"
+								: "failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _)",
+							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
+							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: null);
+
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
 
