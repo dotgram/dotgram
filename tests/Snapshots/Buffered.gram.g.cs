@@ -28,6 +28,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static string Limited_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			if (input == null)
@@ -76,6 +77,7 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -133,6 +135,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out string value)
 		{
 			_ = limits;
@@ -186,6 +189,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindRecord(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -237,6 +241,7 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(text.Slice(0, end).ToString(), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.TextReader input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -274,6 +279,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static string Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.TextReader input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -309,6 +315,7 @@ namespace DotGram.Snapshots
 			return Match<byte[]>.Success(text.Slice(0, end).ToArray(), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.Stream input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -346,6 +353,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.IO.Stream input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -372,6 +380,7 @@ namespace DotGram.Snapshots
 			return global::DotGram.Snapshots.Buffered.LimitedTry_DotGram_ParseFeed(limits, new global::System.ReadOnlyMemory<byte>(input));
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, byte[] input)
 		{
 			if (input == null)
@@ -390,6 +399,7 @@ namespace DotGram.Snapshots
 			return global::DotGram.Snapshots.Buffered.Limited_DotGram_ParseFeed(limits, new global::System.ReadOnlyMemory<byte>(input));
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, byte[] input)
 		{
 			if (input == null)
@@ -412,6 +422,7 @@ namespace DotGram.Snapshots
 			return Match<byte[]>.Success(text.Slice(0, end).ToArray(), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<byte[]> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
 			_ = limits;
@@ -445,6 +456,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static byte[] Limited_DotGram_ParseFeed(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
 			var match = LimitedTry_DotGram_ParseFeed(limits, input);
@@ -479,6 +491,7 @@ namespace DotGram.Snapshots
 			return Iterate_DotGram_FindRecord(input, capacity, limit);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.IO.TextReader input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -529,6 +542,7 @@ namespace DotGram.Snapshots
 			return Iterate_DotGram_FindRecord(input, capacity, limit);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.IO.Stream input, int? initialBufferSize, int? maxBufferedInputLength)
 		{
 			if (input == null)
@@ -568,6 +582,7 @@ namespace DotGram.Snapshots
 			return global::DotGram.Snapshots.Buffered.Limited_DotGram_FindRecord(limits, new global::System.ReadOnlyMemory<byte>(input));
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, byte[] input)
 		{
 			if (input == null)
@@ -594,6 +609,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<byte[]>> Limited_DotGram_FindRecord(ParserLimits? limits, global::System.ReadOnlyMemory<byte> input)
 		{
 			_ = limits;
@@ -5059,6 +5075,11 @@ namespace DotGram.Snapshots
 			internal int LookaheadIndex { get; }
 			internal int Value       { get; }
 			internal int RuleIndex   { get; }
+
+			internal bool Linked
+			{
+				get { return Kind == Capture || Kind == RuleCapture || Kind == Construct || Kind == Recovery; }
+			}
 		}
 
 		static partial void RentParser_DotGram(ref Parser_DotGram parser);
