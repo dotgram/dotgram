@@ -102,6 +102,39 @@ public sealed partial class RefusalPlaceFormTests
 	}
 
 	/// <summary>
+	/// Empty input: a collection that must hold an element is refused by what the element wanted, as
+	/// its parse refuses it, over a string, a reader, bytes and segments; one that may hold none is
+	/// read as empty.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Renderings))]
+	public void Empty_input_is_refused_as_the_parse_of_the_collection_refuses_it(string rendering, bool direct, CarrierKind carrier)
+	{
+		foreach (var (repeat, must) in new[] { ("+", true), ("*", false) })
+		{
+			var grammar    = $"Rows : @int[] = Row{repeat}\nRow : @int = ['a'..'z']+ & ';' => @(1)\nparse Rows\nparse Rows as Lazy yield : @int\n";
+			var overString = Build(grammar, buffered: false, direct, carrier);
+			var overBytes  = Build(grammar, buffered: true, direct, carrier, bytes: true);
+			var segments   = Build(Segments.Replace("Row*", "Row" + repeat, StringComparison.Ordinal), buffered: false, direct, carrier);
+			var forms      = new (string Form, Func<object?> Read, Func<object?> Parse)[]
+			{
+				("string", () => Call(overString, "Lazy", typeof(string), ""), () => Call(overString, "ParseRows", typeof(string), "")),
+				("reader", () => Call(overBytes, "Lazy", typeof(TextReader), new StringReader("")), () => Call(overString, "ParseRows", typeof(string), "")),
+				("stream", () => Call(overBytes, "Lazy", typeof(Stream), new MemoryStream()), () => Call(overString, "ParseRows", typeof(string), "")),
+				("bytes", () => Call(overBytes, "Lazy", typeof(byte[]), Array.Empty<byte>()), () => Call(overString, "ParseRows", typeof(string), "")),
+				("segments", () => Call(segments, "Lazy", typeof(IReadOnlyList<string>), Array.Empty<string>()),
+					() => Call(segments, "ParseRows", typeof(IReadOnlyList<string>), Array.Empty<string>())),
+			};
+
+			foreach (var (form, read, parse) in forms)
+				if (must)
+					Assert.Equal((rendering, form, Thrown(parse)), (rendering, form, Thrown(read)));
+				else
+					Assert.Empty(((System.Collections.IEnumerable)read()!).Cast<object>());
+		}
+	}
+
+	/// <summary>
 	/// Collections of one element each, published whole and as a <c>yield</c>: an element whose value
 	/// is its text, one built by a <c>=&gt;</c>, one made of another rule, and a collection that must
 	/// hold one, where the end of the input is no answer at the start.
@@ -193,7 +226,8 @@ public sealed partial class RefusalPlaceFormTests
 	[GeneratedRegex(@" at (\d+)\.$")]
 	private static partial Regex Offset();
 
-	static Assembly Build(string grammar, bool buffered, bool direct = true, CarrierKind carrier = CarrierKind.Auto)
+	static Assembly Build(
+		string grammar, bool buffered, bool direct = true, CarrierKind carrier = CarrierKind.Auto, bool bytes = false)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -201,6 +235,7 @@ public sealed partial class RefusalPlaceFormTests
 			Direct        = direct,
 			Carrier       = carrier,
 			BufferedInput = buffered,
+			BufferedBytes = bytes,
 			CSharpScanner = RoslynCSharpScanner.Instance,
 		});
 
