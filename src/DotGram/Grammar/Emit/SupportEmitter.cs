@@ -186,7 +186,7 @@ static class SupportEmitter
 				/// </summary>
 				/// <remarks>
 				/// The default of the generated class's <c>Limits.MaxBufferedInputLength</c>, which a
-				/// program may change while it runs; a streaming overload's own <c>maxRetained</c>
+				/// program may change while it runs; a streaming overload's own <c>maxBufferedInputLength</c>
 				/// overrides both for that call. Past the limit the parse throws <c>IOException</c>
 				/// naming it. The default is no limit.
 				/// </remarks>
@@ -195,7 +195,7 @@ static class SupportEmitter
 				/// <summary>
 				/// The initial capacity of a buffered parse's buffer, where a call does not say.
 				/// </summary>
-				/// <remarks>A streaming overload's own <c>bufferSize</c> overrides it for that call.</remarks>
+				/// <remarks>A streaming overload's own <c>initialBufferSize</c> overrides it for that call.</remarks>
 				public int InitialBufferSize { get; set; } = 4096;
 
 				/// <summary>

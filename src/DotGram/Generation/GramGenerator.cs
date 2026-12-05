@@ -260,19 +260,32 @@ sealed class GramGenerator : IIncrementalGenerator
 		// And one that defines DOTGRAM_NO_SETTLE reads every call of a rule that ends in a run giving
 		// characters back through the rule itself, so that a comparison can hold the parser with the
 		// settled copies to the one without them (GramCompilerOptions.SettleRunTails).
-		var counting = context.ParseOptionsProvider.Combine(tracing).Select(static (input, _) =>
-			new BuildSwitches
+		//
+		// And the two attributes a generated signature carries where the compilation can see them, from the
+		// framework or from a polyfill (GramCompilerOptions.MaybeNullWhen, .StringSyntax): asked of the
+		// compilation, and handed on as two flags, which change only when a reference does.
+		var attributes = context.CompilationProvider.Select(static (compilation, _) =>
+			(MaybeNullWhen: Sees(compilation, MaybeNullWhenAttribute), StringSyntax: Sees(compilation, StringSyntaxAttribute)));
+
+		var counting = context.ParseOptionsProvider.Combine(tracing).Combine(attributes).Select(static (both, _) =>
+		{
+			var (input, seen) = both;
+
+			return new BuildSwitches
 			{
-				Counts    =  input.Left.PreprocessorSymbolNames.Contains(CountsSymbol),
-				Memoises  = !input.Left.PreprocessorSymbolNames.Contains(NoMemoSymbol),
-				Keeps     = !input.Left.PreprocessorSymbolNames.Contains(NoSuccessMemoSymbol),
-				Traces    =  input.Right,
-				Collapses = !input.Left.PreprocessorSymbolNames.Contains(NoCollapseSymbol),
-				Settles   = !input.Left.PreprocessorSymbolNames.Contains(NoSettleSymbol),
-				Utf8      =  input.Left is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp11 },
-				Checks    =  input.Left.PreprocessorSymbolNames.Contains(ChecksSymbol),
-				Steps     =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
-			});
+				Counts        =  input.Left.PreprocessorSymbolNames.Contains(CountsSymbol),
+				Memoises      = !input.Left.PreprocessorSymbolNames.Contains(NoMemoSymbol),
+				Keeps         = !input.Left.PreprocessorSymbolNames.Contains(NoSuccessMemoSymbol),
+				Traces        =  input.Right,
+				Collapses     = !input.Left.PreprocessorSymbolNames.Contains(NoCollapseSymbol),
+				Settles       = !input.Left.PreprocessorSymbolNames.Contains(NoSettleSymbol),
+				Utf8          =  input.Left is CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp11 },
+				Checks        =  input.Left.PreprocessorSymbolNames.Contains(ChecksSymbol),
+				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
+				MaybeNullWhen =  seen.MaybeNullWhen,
+				StringSyntax  =  seen.StringSyntax,
+			};
+		});
 
 		// `DotGramPositionalFollow`: an experimental build-wide switch that compiles every `parse`
 		// knowing it is also read from a position (GramCompilerOptions.PositionalFollow). Off
@@ -653,6 +666,37 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether the engine writes its step trace (<c>DOTGRAM_STEPS</c>).</summary>
 		public bool Steps { get; init; }
+
+		/// <summary>Whether the compilation sees <c>MaybeNullWhenAttribute</c> (GramCompilerOptions.MaybeNullWhen).</summary>
+		public bool MaybeNullWhen { get; init; }
+
+		/// <summary>Whether the compilation sees <c>StringSyntaxAttribute</c> (GramCompilerOptions.StringSyntax).</summary>
+		public bool StringSyntax { get; init; }
+	}
+
+	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
+
+	const string StringSyntaxAttribute = "System.Diagnostics.CodeAnalysis.StringSyntaxAttribute";
+
+	/// <summary>
+	/// Whether generated code in <paramref name="compilation"/> can name the attribute <paramref name="name"/> by its
+	/// full name and mean one type: exactly one type of that name, from the framework or a polyfill, that the
+	/// compilation's own assembly may use.
+	/// </summary>
+	/// <remarks>
+	/// Two are as good as none. A polyfill a reference makes visible beside the framework's is an ambiguity the
+	/// compiler refuses (CS0433), and one the compilation declares itself beside the framework's is chosen with a
+	/// warning (CS0436), an error where warnings are; the generated signature then carries no attribute at all.
+	/// </remarks>
+	static bool Sees(Compilation compilation, string name)
+	{
+		var seen = 0;
+
+		foreach (var type in compilation.GetTypesByMetadataName(name))
+			if (compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
+				seen++;
+
+		return seen == 1;
 	}
 
 	/// <summary>What <c>DotGramPositionalFollow</c> asks for: nothing, <c>true</c> or <c>split</c>.</summary>
@@ -1691,6 +1735,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,
+			MaybeNullWhen      = counting.MaybeNullWhen,
+			StringSyntax       = counting.StringSyntax,
 			Checks             = counting.Checks,
 			Steps              = counting.Steps,
 

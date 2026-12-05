@@ -494,15 +494,15 @@ static partial class CSharpEmitter
 	/// asking for <c>parserSpan</c>. <c>{{access}}</c> is what the generated part says of who may
 	/// see it (<see cref="SourceSpanOf"/>).
 	/// </summary>
-	const string SourceSpanStruct = """
+	static readonly string SourceSpanStruct = PublicDocs.Linked("""
 		/// <summary>
 		/// Half-open range of the input: [Start, End).
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// What a capture of type <c>SourceSpan</c> comes back as, and what a
-		/// <c>recover</c> factory asking for <c>parserSpan</c> is handed (docs/syntax.md
-		/// §8.2). Two integers rather than the text between them: the text is already in the
+		/// <c>recover</c> factory asking for <c>parserSpan</c> is handed (<see href="{{docs:syntax.md#82-recover--a-repetition-that-survives-a-bad-element}}">docs/syntax.md §8.2</see>).
+		/// Two integers rather than the text between them: the text is already in the
 		/// caller's hands, and cutting a string out of it is the one allocation a parse
 		/// cannot avoid on the caller's behalf.
 		/// </para>
@@ -546,7 +546,7 @@ static partial class CSharpEmitter
 			/// <summary>Where it begins and one past where it ends, as <c>[start..end)</c>.</summary>
 			public override string ToString() { return "[" + Start + ".." + End + ")"; }
 		}
-		""";
+		""");
 
 	/// <summary>The name a rule may not take, like <see cref="MatchType"/>.</summary>
 	internal const string OutcomeType = "Outcome";
@@ -605,7 +605,7 @@ static partial class CSharpEmitter
 		/// <remarks>
 		/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
 		/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-		/// <c>maxRetained</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
 		/// </remarks>
 		/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 		public static ParserLimits Limits
@@ -639,7 +639,7 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-			/// passes no <c>maxRetained</c>; past it the parse throws <c>IOException</c>.
+			/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxBufferedInputLength { get; }
@@ -672,20 +672,24 @@ static partial class CSharpEmitter
 		}
 		""";
 
-	internal const string OutcomeEnum = """
-		/// <summary>What kind of answer a publication gave (docs/syntax.md §7.5).</summary>
+	internal static readonly string OutcomeEnum = PublicDocs.Linked("""
+		/// <summary>What kind of answer a publication gave (<see href="{{docs:syntax.md#75-recognition-outcomes}}">docs/syntax.md §7.5</see>).</summary>
+		/// <remarks>
+		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
+		/// never set — is not a success.
+		/// </remarks>
 		public enum Outcome
 		{
-			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
-			Success,
-
 			/// <summary>The input was there and did not fit.</summary>
 			NoMatch,
+
+			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
+			Success,
 
 			/// <summary>The input ran out where more was needed.</summary>
 			Starved,
 		}
-		""";
+		""");
 
 	/// <summary>
 	/// <see cref="MatchStruct"/>, and where the grammar decides locations per call
@@ -735,7 +739,7 @@ static partial class CSharpEmitter
 
 		""";
 
-	internal const string MatchStruct = """
+	internal static readonly string MatchStruct = PublicDocs.Linked("""
 		/// <summary>What a publication answers with: the value, or why there is none.</summary>
 		public readonly struct Match<T>
 		{
@@ -770,7 +774,7 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (docs/syntax.md §7.5).
+			/// that ran out (<see href="{{docs:syntax.md#75-recognition-outcomes}}">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -908,7 +912,7 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (docs/syntax.md §6.3).
+			/// file larger than an <c>int</c> can index (<see href="{{docs:syntax.md#63-the-input-type-picks-the-execution-mode}}">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -917,6 +921,36 @@ static partial class CSharpEmitter
 			/// into a buffer rather than an offset into the input, so an <c>int</c>.
 			/// </summary>
 			public int Length { get; }
+
+			/// <summary>
+			/// The outcome, where it was said as <c>at</c> and the <c>Position</c>, then the value or why there
+			/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+			/// </summary>
+			/// <remarks>
+			/// The whole of it is written without regard to the culture: the position, an offset into the
+			/// whole input as <c>Position</c> is, and over segments an offset into the segments joined; and
+			/// a value that formats itself, written as the invariant culture formats it. A value's own
+			/// <c>ToString</c> is called as it is, and what it throws is thrown here. A refusal's
+			/// <c>Error</c> is built here, as it is wherever it is asked for.
+			/// </remarks>
+			public override string ToString()
+			{
+				var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+
+				if (IsSuccess)
+				{
+					object? value = Value;
+
+					return said + ": " + (
+						value == null ? "null" :
+						value is global::System.IFormattable formattable ? formattable.ToString(null, global::System.Globalization.CultureInfo.InvariantCulture) :
+						value.ToString());
+				}
+
+				var error = Error;
+
+				return error == null ? said : said + ": " + error;
+			}
 
 			internal static Match<T> Success(T value, long position, int length)
 			{
@@ -1054,7 +1088,7 @@ static partial class CSharpEmitter
 
 			return new[] { said.Append(" said no.").ToString() };
 		}
-		""";
+		""");
 
 	/// <summary>
 	/// What every recognizer carries so that a failure can be described.
@@ -2927,11 +2961,12 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// <c>=&gt;</c>, so what the consumer compiles never depends on how it was built.
 	/// </para>
 	/// </remarks>
-	internal const string RecoveredHook = """
+	internal static readonly string RecoveredHook = PublicDocs.Linked("""
 		/// <summary>
-		/// Called for each element a recovering repetition could not read (docs/syntax.md
-		/// §8.3). Implement it in your own half of this class to be told; leave it alone
-		/// and every call to it, arguments included, is removed at compile time.
+		/// Called for each element a recovering repetition could not read
+		/// (<see href="{{docs:syntax.md#83-what-a-parse-hands-back}}">docs/syntax.md §8.3</see>).
+		/// Implement it in your own half of this class to be told; leave it alone and every call
+		/// to it, arguments included, is removed at compile time.
 		/// </summary>
 		/// <param name="rule">The rule the element should have been.</param>
 		/// <param name="text">The input it covered, up to where the parse picked up again.</param>
@@ -2942,7 +2977,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 		/// <param name="message">Why it was rejected.</param>
 		static partial void OnRecovered(
 			string rule, string text, long position, int line, int column, int ordinal, string message);
-		""";
+		""");
 
 	/// <summary>
 	/// Where a position is, for a person. Emitted once per class, and only for a grammar

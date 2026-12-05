@@ -1164,7 +1164,7 @@ static partial class CSharpEmitter
 						? $"global::System.Collections.Generic.IEnumerable<{MatchType}<{value}>>"
 					: $"global::System.Collections.Generic.IEnumerable<{graph.Types[publication.Rule].Substring(0, graph.Types[publication.Rule].Length - "[]".Length)}>";
 
-				EmitOverSegments(file, publication, value, context, streamed);
+				EmitOverSegments(file, publication, value, context, streamed, options.MaybeNullWhen);
 			}
 		}
 
@@ -1373,11 +1373,11 @@ static partial class CSharpEmitter
 		if (machines.Exists(static compiled => compiled.Machine.BufferedInput))
 		{
 			// What a streaming overload takes where its caller passes null: the grammar's own
-			// [Gram(MaxRetained, BufferSize)], read-only here, overridden per call.
-			file.Line("/// <summary>What a buffered parse retains at most where a call does not say ([Gram(MaxRetained)]).</summary>");
-			file.Line($"internal const int DefaultMaxRetained = {options.MaxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
-			file.Line("/// <summary>A buffered parse's initial capacity where a call does not say ([Gram(BufferSize)]).</summary>");
-			file.Line($"internal const int DefaultBufferSize = {options.BufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+			// [Gram(MaxBufferedInputLength, InitialBufferSize)], read-only here, overridden per call.
+			file.Line("/// <summary>What a buffered parse retains at most where a call does not say ([Gram(MaxBufferedInputLength)]).</summary>");
+			file.Line($"internal const int DefaultMaxBufferedInputLength = {options.MaxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
+			file.Line("/// <summary>A buffered parse's initial capacity where a call does not say ([Gram(InitialBufferSize)]).</summary>");
+			file.Line($"internal const int DefaultInitialBufferSize = {options.BufferSize.ToString(System.Globalization.CultureInfo.InvariantCulture)};");
 			file.Line();
 		}
 
@@ -1843,7 +1843,7 @@ static partial class CSharpEmitter
 		string recognitionContract)
 	{
 		return "[global::DotGram.GramLanguageDescriptorAttribute(" +
-		$"3, \"{EscapeString(languageId)}\", \"{Hash(source)}\", " +
+		$"3, {Quoted(languageId)}, \"{Hash(source)}\", " +
 		$"\"{Base64(source)}\", \"{Base64(Entries(graph))}\", \"{Base64(classifications)}\", " +
 		$"\"{Base64(recognitionContract)}\")]";
 	}
@@ -1871,11 +1871,6 @@ static partial class CSharpEmitter
 			text.Append(item.ToString("x2"));
 
 		return text.ToString();
-	}
-
-	static string EscapeString(string value)
-	{
-		return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 	}
 
 	/// <summary>
@@ -2335,20 +2330,208 @@ static partial class CSharpEmitter
 	/// another limited form handed them. Said by the caller, which writes the reading, and not looked for in the
 	/// text, where a rule called <c>limits</c> names methods and messages after itself.
 	/// </param>
-	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads)
+	/// <param name="lazy">
+	/// Whether the body the caller writes is an iterator. Its arguments are then checked at the call and not at the first
+	/// <c>MoveNext</c>: the form checks them and returns what a local iterator of the same parameters enumerates, and the
+	/// caller writes the body into that iterator. Where there is nothing to check, the form is the iterator itself.
+	/// </param>
+	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads, bool lazy = false)
 	{
-		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads);
+		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads, lazy);
 	}
 
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
-	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads)
+	/// <remarks>
+	/// Every form checks its input, and the grammar's context where its type is not nullable, before anything else: a
+	/// null is the caller's mistake, said as <c>ArgumentNullException</c> naming the parameter, whatever form was called.
+	/// </remarks>
+	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads, bool lazy = false)
 	{
-		var block = file.Block($"{access} static {returns} {name}({parameters})");
+		var block  = file.Block($"{access} static {returns} {name}({parameters})");
+		var start  = file.Length;
+		var checks = NullChecks(parameters);
 
-		if (limited is null)
-			return block;
+		foreach (var check in checks)
+		{
+			file.Line(check.Condition);
+			file.Then(check.Throw);
+		}
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+		if (checks.Count > 0)
+			file.Line();
+
+		var declared = file.Length;
+		var outer    = limited is null
+			? block
+			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+
+		if (lazy && checks.Count > 0)
+		{
+			var handsLimits = limited is not null && reads;
+			var arguments   = (handsLimits ? "limits, " : "") + "input" + (HasContext(parameters) ? ", context" : "");
+
+			file.Line($"return {LazyIterator}({arguments});");
+			file.Line();
+
+			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{WithoutDefaults(parameters)})");
+
+			// The iterator closes before the form does, and so before the form's body is written again as its
+			// limited form's.
+			return new Closing(iterator, outer);
+		}
+
+		return outer;
+	}
+
+	/// <summary>What a form reading from a position says it throws where the position is not in the input.</summary>
+	const string AtOutside = "/// <exception cref=\"global::System.ArgumentOutOfRangeException\"><paramref name=\"at\"/> is negative or past the end of the input.</exception>";
+
+	/// <summary>The same of a window's length.</summary>
+	const string LengthOutside = "/// <exception cref=\"global::System.ArgumentOutOfRangeException\"><paramref name=\"length\"/> is negative or reaches past the end of the input.</exception>";
+
+	/// <summary>What the local iterator of a lazy form is called (<see cref="Form(Writer, string, string, string, string, string?, bool, bool)"/>).</summary>
+	const string LazyIterator = "Lazily_DotGram";
+
+	/// <summary>Two blocks closed in turn: the inner one, then the outer.</summary>
+	sealed class Closing(IDisposable inner, IDisposable outer) : IDisposable
+	{
+		public void Dispose()
+		{
+			inner.Dispose();
+			outer.Dispose();
+		}
+	}
+
+	/// <summary>A check of one parameter against null: the condition and what it throws.</summary>
+	readonly record struct NullCheck(string Condition, string Throw);
+
+	/// <summary>
+	/// The checks a form with <paramref name="parameters"/> makes first: its <c>input</c>, unless that is a value type
+	/// (memory or a span of it), and its <c>context</c>, unless the grammar wrote that type nullable.
+	/// </summary>
+	/// <remarks>
+	/// The context's type is a name the generator never resolves (§7.7), so it may be a struct: it is compared as an
+	/// object, which is never null for a struct and which an optimising compiler folds away there, and which calls no
+	/// equality operator the type may declare.
+	/// </remarks>
+	static List<NullCheck> NullChecks(string parameters)
+	{
+		var checks = new List<NullCheck>();
+
+		foreach (var parameter in Declared(parameters))
+		{
+			if (parameter.Name == "input" && !Nullable(parameter.Type) &&
+				!parameter.Type.StartsWith("global::System.ReadOnlyMemory<", StringComparison.Ordinal) &&
+				!parameter.Type.StartsWith("global::System.ReadOnlySpan<", StringComparison.Ordinal))
+				checks.Add(new NullCheck("if (input == null)", "throw new global::System.ArgumentNullException(nameof(input));"));
+
+			if (parameter.Name == "context" && !Nullable(parameter.Type))
+				checks.Add(new NullCheck("if ((object)context == null)", "throw new global::System.ArgumentNullException(nameof(context));"));
+		}
+
+		return checks;
+	}
+
+	/// <summary>
+	/// Whether a parameter's type, as it is written, may be null: <c>T?</c>, or <c>Nullable&lt;T&gt;</c> however it
+	/// is qualified.
+	/// </summary>
+	static bool Nullable(string type)
+	{
+		if (type.EndsWith("?", StringComparison.Ordinal))
+			return true;
+
+		var name = type.Replace(" ", "");
+
+		foreach (var prefix in new[] { "global::", "System." })
+			if (name.StartsWith(prefix, StringComparison.Ordinal))
+				name = name.Substring(prefix.Length);
+
+		return name.StartsWith("Nullable<", StringComparison.Ordinal);
+	}
+
+	/// <summary>Whether <paramref name="parameters"/> take the grammar's context.</summary>
+	static bool HasContext(string parameters)
+	{
+		return Declared(parameters).Exists(static one => one.Name == "context");
+	}
+
+	/// <summary>
+	/// One parameter of a form as it is declared: its attributes, its type with any modifier in front of it, its name,
+	/// and the declaration without the attributes or a default.
+	/// </summary>
+	readonly record struct Parameter(string Attributes, string Type, string Name, string Plain);
+
+	/// <summary>
+	/// <paramref name="parameters"/> taken apart as C# reads a parameter list: split at the commas outside brackets,
+	/// parentheses and literals, each one's attributes, default and name taken off by the same rule. Not searched for a
+	/// name: an attribute's literal (a language id) may hold any text, a parameter's name and a comma included.
+	/// </summary>
+	static List<Parameter> Declared(string parameters)
+	{
+		var declared = new List<Parameter>();
+		var start    = 0;
+
+		for (var at = 0; at <= parameters.Length; at = PastDeclared(parameters, at))
+		{
+			if (at < parameters.Length && parameters[at] != ',')
+				continue;
+
+			var one        = parameters.Substring(start, at - start).Trim();
+			var attributes = 0;
+
+			while (attributes < one.Length && one[attributes] == '[')
+			{
+				attributes = PastDeclared(one, attributes);
+
+				while (attributes < one.Length && one[attributes] == ' ')
+					attributes++;
+			}
+
+			var bare     = one.Substring(attributes);
+			var assigned = bare.IndexOf(" = ", StringComparison.Ordinal);
+			var typed    = assigned < 0 ? bare : bare.Substring(0, assigned);
+			var space    = typed.LastIndexOf(' ');
+
+			if (one.Length > 0)
+				declared.Add(new Parameter(one.Substring(0, attributes), typed.Substring(0, space), typed.Substring(space + 1), typed));
+
+			start = at + 1;
+		}
+
+		return declared;
+	}
+
+	/// <summary>
+	/// Where what begins at <paramref name="at"/> ends: past a literal, or past the bracket or parenthesis that closes
+	/// one opened there, or one character on.
+	/// </summary>
+	static int PastDeclared(string text, int at)
+	{
+		if (at >= text.Length)
+			return at + 1;
+
+		var c = text[at];
+
+		if (c is '"' or '\'')
+		{
+			for (at++; at < text.Length && text[at] != c; at++)
+				if (text[at] == '\\')
+					at++;
+
+			return at + 1;
+		}
+
+		var close = c switch { '[' => ']', '(' => ')', '<' => '>', '{' => '}', _ => '\0' };
+
+		if (close == '\0')
+			return at + 1;
+
+		for (at++; at < text.Length && text[at] != close; at = PastDeclared(text, at))
+		{
+		}
+
+		return at + 1;
 	}
 
 	/// <summary>
@@ -2368,14 +2551,15 @@ static partial class CSharpEmitter
 	/// caller's frame and its try/finally. Called, it is compiled alone, as the public form is.
 	/// </para>
 	/// </remarks>
-	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads) : IDisposable
+	/// <param name="declared">Where the public form declares its local limits: past the checks of its arguments.</param>
+	sealed class Limiting(Writer file, int start, int declared, IDisposable block, string header, bool reads) : IDisposable
 	{
 		public void Dispose()
 		{
 			var body = Outdented(file.Since(start), file.Depth);
 
 			if (reads)
-				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
+				file.InsertLine(file.InsertLine(declared, "ParserLimits? limits = null;"), "");
 
 			block.Dispose();
 
@@ -2413,10 +2597,14 @@ static partial class CSharpEmitter
 		}
 	}
 
-	/// <summary>The parameters of a declaration without their defaults (<c>int? bufferSize = null</c>).</summary>
+	/// <summary>
+	/// The parameters of a declaration without their defaults (<c>int? initialBufferSize = null</c>) and without the
+	/// attributes a public form declares on them: for the limited form, which nobody calls with a literal, and for a lazy
+	/// form's local iterator, whose parameters take none below C# 9 (<see cref="Declared"/>).
+	/// </summary>
 	static string WithoutDefaults(string parameters)
 	{
-		return parameters.Replace(" = null", "");
+		return string.Join(", ", Declared(parameters).Select(static one => one.Plain));
 	}
 
 	/// <summary>
@@ -2473,6 +2661,9 @@ static partial class CSharpEmitter
 		// and never names it, is published exactly as it was before the name existed.
 		var state = compiled.Machine.UsesContext ? graph.Context : null;
 		var takes = state is null ? "" : $", {state} context";
+
+		// The text the public forms take, said to be in the grammar's language where it has one (TextInput).
+		var stringInput = TextInput(publication, options);
 		var gives = state is null ? "" : ", context";
 
 		// What the tokenizer is handed to hand on where it measures a terminal over its text: the context and the
@@ -2701,6 +2892,7 @@ static partial class CSharpEmitter
 			Places      = places,
 			PlacesLines = lines,
 			Probes      = probes,
+			Input       = stringInput,
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -2731,7 +2923,7 @@ static partial class CSharpEmitter
 			file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 			file.Line("/// </exception>");
 
-			using (Form(file, publication, value, method, $"string input{takes}", limited, reads: true))
+			using (Form(file, publication, value, method, $"{stringInput}{takes}", limited, reads: true))
 			{
 				file.Line(limitedTries is null ? $"var match = Try{method}(input{gives});" : $"var match = {limitedTries}(limits, input{gives});");
 				file.Line();
@@ -2744,7 +2936,7 @@ static partial class CSharpEmitter
 			file.Line();
 			file.Line($"/// <summary>Parses the whole input as <c>{name}</c>, answering rather than throwing.</summary>");
 
-			Asking("string input", positional: false);
+			Asking(stringInput, positional: false);
 
 			file.Line();
 			Answering(positional: false);
@@ -2776,6 +2968,7 @@ static partial class CSharpEmitter
 					? ", and a reading begins at a token, so it begins at the first one at or after it."
 					: "."));
 			file.Line("/// </remarks>");
+			file.Line(AtOutside);
 
 			begins   = overKinds ? "from" : "at";
 			reader   = EntryOf(publication.Rule, false, compiled.Tag);
@@ -2785,7 +2978,7 @@ static partial class CSharpEmitter
 			position = begun;
 			extent   = overKinds ? $"over - {begun}" : $"end - {begun}";
 
-			Asking("string input, int at", positional: true);
+			Asking($"{stringInput}, int at", positional: true);
 
 			file.Line();
 			Answering(positional: true);
@@ -2809,6 +3002,8 @@ static partial class CSharpEmitter
 				file.Line("/// reading that reaches it.");
 			}
 			file.Line("/// </remarks>");
+			file.Line(AtOutside);
+			file.Line(LengthOutside);
 
 			// A window is cut into tokens from its own start, so a reading may begin where no
 			// token of the whole text does — and it still begins past the trivia there.
@@ -2817,7 +3012,7 @@ static partial class CSharpEmitter
 			extent   = overKinds ? $"over - {begun}" : $"end - {begun}";
 			hands    = handing.Replace(LocatingFloor, locating == true ? "at" : "-1");
 
-			Asking("string input, int at, int length", positional: true, windowed: true);
+			Asking($"{stringInput}, int at, int length", positional: true, windowed: true);
 
 			file.Line();
 			Answering(positional: true, windowed: true);
@@ -2836,8 +3031,8 @@ static partial class CSharpEmitter
 			var kept = positional && !windowed && keeps;
 
 			var parameters = positional
-				? windowed ? "string input, ref int at, int length" : "string input, ref int at"
-				: "string input";
+				? windowed ? $"{stringInput}, ref int at, int length" : $"{stringInput}, ref int at"
+				: stringInput;
 
 			file.Line(positional
 				? $"/// <summary>Reads a <c>{name}</c> at <paramref name=\"at\"/>, answering only whether one is there.</summary>"
@@ -2853,18 +3048,21 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
-			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
+			if (positional)
+				file.Line(AtOutside);
+
+			if (windowed)
+				file.Line(LengthOutside);
+
+			// The value is the type's default where the form answers false, whatever the type says of null.
+			var annotated = options.MaybeNullWhen ? MaybeNullWhenFalse : "";
+
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, {annotated}out {value} value", limitedTries, probes))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
 				if (positional)
-				{
-					file.Line(windowed
-						? "if (at < 0 || length < 0 || at > input.Length - length)"
-						: "if (at < 0 || at > input.Length)");
-					file.Then($"throw new global::System.ArgumentOutOfRangeException(nameof(at));");
-					file.Line();
-				}
+					OutOfRange(windowed);
 
 				if (overKinds)
 				{
@@ -3035,6 +3233,22 @@ static partial class CSharpEmitter
 			return windowed ? ", readTo" : ", over";
 		}
 
+		// The check of a position, and of a window's length, that a form reading from a position makes
+		// first: each named as the parameter that is out of range.
+		void OutOfRange(bool windowed)
+		{
+			file.Line("if (at < 0 || at > input.Length)");
+			file.Then("throw new global::System.ArgumentOutOfRangeException(nameof(at));");
+
+			if (windowed)
+			{
+				file.Line("if (length < 0 || length > input.Length - at)");
+				file.Then("throw new global::System.ArgumentOutOfRangeException(nameof(length));");
+			}
+
+			file.Line();
+		}
+
 		void Asking(string parameters, bool positional, bool windowed = false)
 		{
 			// As in Answering: what the cutting cache holds is not recycled here.
@@ -3047,29 +3261,11 @@ static partial class CSharpEmitter
 
 			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes))
 			{
-				// A window is refused before anything is read where it does not lie in the text.
-				if (windowed)
-				{
-					using (file.Block("if (at < 0 || length < 0 || at > input.Length - length)"))
-						Refusing(
-							$"return {match}.Failed({OutcomeType}.NoMatch, " +
-							"\"The window \" + at.ToString() + \"..\" + (at + length).ToString() + " +
-							"\" is outside the input.\", at, null, null);");
-
-					file.Line();
-				}
-
-				// And a position, over kinds as over characters: one the caller made up is
-				// nowhere in the text, and the tokens have no answer for it either (§6.3).
-				if (positional && !windowed)
-				{
-					using (file.Block("if (at < 0 || at > input.Length)"))
-						Refusing(
-							$"return {match}.Failed({OutcomeType}.NoMatch, " +
-							"\"Position \" + at.ToString() + \" is outside the input.\", at, null, null);");
-
-					file.Line();
-				}
+				// A position or a window the caller made up is nowhere in the text, over kinds as over
+				// characters, and the tokens have no answer for it either (§6.3): the caller's mistake,
+				// thrown as the form that answers only whether throws it, and not a refusal of the input.
+				if (positional)
+					OutOfRange(windowed);
 
 				// A split grammar reads its input twice: once into kinds and once as kinds. What
 				// the caller hands over is a string either way — the two halves are the parser's
@@ -4480,7 +4676,7 @@ file.Line("return spare;");
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes)
+			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes, lazy: true)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))
@@ -7132,7 +7328,32 @@ file.Line("return spare;");
 
 		/// <summary>Whether its reader probes the stack, and so reads the limits a call is held to (<c>Machine.Probes</c>).</summary>
 		public bool Probes { get; init; }
+
+		/// <summary>The text its methods take, as they declare it (<see cref="TextInput"/>).</summary>
+		public string Input { get; init; } = "string input";
 	}
+
+	/// <summary>
+	/// The text a public form of a publication takes, as it declares it: <c>string input</c>, said to be in the
+	/// grammar's language (<c>[StringSyntax("id")]</c>) where the host names one with <c>[GramLanguage]</c>, the
+	/// compilation sees the attribute, and the publication is a <c>parse</c>, so that an editor treats a literal passed
+	/// to it as that language. A <c>find</c> looks through text that is not, and says nothing.
+	/// </summary>
+	static string TextInput(Publication publication, GramCompilerOptions options)
+	{
+		if (!options.StringSyntax || options.LanguageId is not { } id || publication.Kind == PublishKind.Find)
+			return "string input";
+
+		return StringSyntaxOpen + Quoted(id) + ")] string input";
+	}
+
+	/// <summary>What <see cref="TextInput"/> opens the attribute with, before the language id's literal.</summary>
+	const string StringSyntaxOpen = "[global::System.Diagnostics.CodeAnalysis.StringSyntax(";
+
+	/// <summary>What the value of a <c>bool TryParse…</c> is annotated with (<c>GramCompilerOptions.MaybeNullWhen</c>).</summary>
+	internal const string MaybeNullWhenFalse = "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] ";
+
+
 
 	/// <summary>
 	/// One machine as the planning stage weighs it: what it reads and how it would be read, before

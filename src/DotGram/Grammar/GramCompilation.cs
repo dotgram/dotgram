@@ -254,6 +254,12 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.Utf8Literals"/>
 	public bool Utf8Literals { get => Author.Utf8Literals; set => Author.Utf8Literals = value; }
 
+	/// <inheritdoc cref="AuthorOptions.MaybeNullWhen"/>
+	public bool MaybeNullWhen { get => Author.MaybeNullWhen; set => Author.MaybeNullWhen = value; }
+
+	/// <inheritdoc cref="AuthorOptions.StringSyntax"/>
+	public bool StringSyntax { get => Author.StringSyntax; set => Author.StringSyntax = value; }
+
 	/// <inheritdoc cref="GrammarOptions.PositionalFollow"/>
 	public bool PositionalFollow { get => Grammar.PositionalFollow; set => Grammar.PositionalFollow = value; }
 
@@ -597,6 +603,23 @@ sealed class AuthorOptions
 	/// The generator sets it from the effective language version of the compilation.
 	/// </remarks>
 	public bool Utf8Literals { get; set; }
+
+	/// <summary>
+	/// Whether the compilation sees <c>System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute</c>, so that the value a
+	/// <c>bool TryParse…(…, out T value)</c> hands out is annotated <c>[MaybeNullWhen(false)]</c>.
+	/// </summary>
+	/// <remarks>
+	/// Set by the generator from the compilation: the framework's attribute, or a polyfill the consumer's assembly
+	/// can use. Without one — netstandard2.0 with no polyfill — the parameter carries none.
+	/// </remarks>
+	public bool MaybeNullWhen { get; set; }
+
+	/// <summary>
+	/// Whether the compilation sees <c>System.Diagnostics.CodeAnalysis.StringSyntaxAttribute</c>, so that the text a
+	/// parse method of a grammar with a language id takes is annotated <c>[StringSyntax("id")]</c>.
+	/// </summary>
+	/// <remarks>Set by the generator from the compilation, as <see cref="MaybeNullWhen"/> is.</remarks>
+	public bool StringSyntax { get; set; }
 
 	/// <summary>
 	/// Typed value storage for all direct tape readers in this compilation. Other

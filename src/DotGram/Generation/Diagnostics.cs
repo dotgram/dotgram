@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
-using System.Linq;
+
+using DotGram.Grammar.Emit;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -223,18 +224,7 @@ static class Diagnostics
 	/// </summary>
 	public static string HelpLink(string id)
 	{
-		var version = typeof(Diagnostics).Assembly
-			.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-			.OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
-			.FirstOrDefault()?.InformationalVersion ?? "";
-		var plus    = version.IndexOf('+');
-
-		if (plus >= 0)
-			version = version.Substring(0, plus);
-
-		var at = version.Length == 0 || version.IndexOf('-') >= 0 ? "main" : "v" + version;
-
-		return "https://github.com/dotgram/dotgram/blob/" + at + "/docs/diagnostics.md#" + id.ToLowerInvariant();
+		return PublicDocs.Link("diagnostics.md", id.ToLowerInvariant());
 	}
 
 	/// <summary>

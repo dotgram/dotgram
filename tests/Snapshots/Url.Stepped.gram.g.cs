@@ -13,6 +13,9 @@ namespace DotGram.Snapshots
 			/// </exception>
 			public static global::DotGram.Snapshots.Url.Stepped.UrlValue ParseUrl(string input)
 			{
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
 				ParserLimits? limits = null;
 
 				var match = LimitedTry_DotGram_ParseUrl(limits, input);
@@ -30,6 +33,9 @@ namespace DotGram.Snapshots
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::DotGram.Snapshots.Url.Stepped.UrlValue Limited_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
 				var match = LimitedTry_DotGram_ParseUrl(limits, input);
 
 				if (match.IsSuccess)
@@ -45,6 +51,9 @@ namespace DotGram.Snapshots
 			/// <summary>Parses the whole input as <c>Url</c>, answering rather than throwing.</summary>
 			public static Match<global::DotGram.Snapshots.Url.Stepped.UrlValue> TryParseUrl(string input)
 			{
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -74,6 +83,9 @@ namespace DotGram.Snapshots
 			internal static Match<global::DotGram.Snapshots.Url.Stepped.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
 				_ = limits;
+
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
 
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
@@ -106,6 +118,9 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static bool TryParseUrl(string input, out global::DotGram.Snapshots.Url.Stepped.UrlValue value)
 			{
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -127,6 +142,9 @@ namespace DotGram.Snapshots
 			{
 				_ = limits;
 
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
 				var text    = global::System.MemoryExtensions.AsSpan(input);
 				var failure = new Failure { Quiet = true };
 
@@ -146,22 +164,30 @@ namespace DotGram.Snapshots
 			/// <summary>Every occurrence of <c>Url</c>, in order, found as it is asked for.</summary>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> AllUrls(string input)
 			{
-				for (var start = 0; start <= input.Length; )
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
+				return Lazily_DotGram(input);
+
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Lazily_DotGram(string input)
 				{
-					var failure = new Failure { Quiet = true };
-
-					var end = Rec_DotGram_Url(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
-
-					if (end < 0)
+					for (var start = 0; start <= input.Length; )
 					{
-						start++;
-						continue;
+						var failure = new Failure { Quiet = true };
+
+						var end = Rec_DotGram_Url(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
+
+						if (end < 0)
+						{
+							start++;
+							continue;
+						}
+
+						yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, start, end - start);
+
+						// A rule that matches nothing would otherwise find it for ever.
+						start = end > start ? end : start + 1;
 					}
-
-					yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, start, end - start);
-
-					// A rule that matches nothing would otherwise find it for ever.
-					start = end > start ? end : start + 1;
 				}
 			}
 
@@ -170,63 +196,79 @@ namespace DotGram.Snapshots
 			{
 				_ = limits;
 
-				for (var start = 0; start <= input.Length; )
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
+
+				return Lazily_DotGram(input);
+
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Lazily_DotGram(string input)
 				{
-					var failure = new Failure { Quiet = true };
-
-					var end = Rec_DotGram_Url(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
-
-					if (end < 0)
+					for (var start = 0; start <= input.Length; )
 					{
-						start++;
-						continue;
+						var failure = new Failure { Quiet = true };
+
+						var end = Rec_DotGram_Url(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
+
+						if (end < 0)
+						{
+							start++;
+							continue;
+						}
+
+						yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, start, end - start);
+
+						// A rule that matches nothing would otherwise find it for ever.
+						start = end > start ? end : start + 1;
 					}
-
-					yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, start, end - start);
-
-					// A rule that matches nothing would otherwise find it for ever.
-					start = end > start ? end : start + 1;
 				}
 			}
 
 			/// <summary>Every occurrence of <c>Url</c> in a reader, read as it is asked for.</summary>
 			/// <remarks>
 			/// The input is read through a buffer that is reused, so what is held is what the
-			/// occurrence being read needs and not the input (docs/syntax.md §6.3).
+			/// occurrence being read needs and not the input (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> AllUrls(global::System.IO.TextReader input)
 			{
-				var window = new Window_DotGram(input, 4096);
-				var start  = 0;
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
 
-				while (true)
+				return Lazily_DotGram(input);
+
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Lazily_DotGram(global::System.IO.TextReader input)
 				{
-					var failure = new Failure();
+					var window = new Window_DotGram(input, 4096);
+					var start  = 0;
 
-					var end = Rec_DotGram_Url(window.Span(), start, ref failure, out var recognized);
-
-					if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
+					while (true)
 					{
-						window.Extend(ref start);
-						continue;
-					}
+						var failure = new Failure();
 
-					if (end < 0)
-					{
-						if (start >= window.Length)
+						var end = Rec_DotGram_Url(window.Span(), start, ref failure, out var recognized);
+
+						if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						if (end < 0)
+						{
+							if (start >= window.Length)
+								yield break;
+
+							start++;
+							continue;
+						}
+
+						yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, window.Offset + start, end - start);
+
+						// A rule that matches nothing would otherwise find it for ever.
+						start = end > start ? end : start + 1;
+
+						if (start > window.Length)
 							yield break;
-
-						start++;
-						continue;
 					}
-
-					yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, window.Offset + start, end - start);
-
-					// A rule that matches nothing would otherwise find it for ever.
-					start = end > start ? end : start + 1;
-
-					if (start > window.Length)
-						yield break;
 				}
 			}
 
@@ -235,41 +277,49 @@ namespace DotGram.Snapshots
 			{
 				_ = limits;
 
-				var window = new Window_DotGram(input, 4096);
-				var start  = 0;
+				if (input == null)
+					throw new global::System.ArgumentNullException(nameof(input));
 
-				while (true)
+				return Lazily_DotGram(input);
+
+				static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Lazily_DotGram(global::System.IO.TextReader input)
 				{
-					var failure = new Failure();
+					var window = new Window_DotGram(input, 4096);
+					var start  = 0;
 
-					var end = Rec_DotGram_Url(window.Span(), start, ref failure, out var recognized);
-
-					if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
+					while (true)
 					{
-						window.Extend(ref start);
-						continue;
-					}
+						var failure = new Failure();
 
-					if (end < 0)
-					{
-						if (start >= window.Length)
+						var end = Rec_DotGram_Url(window.Span(), start, ref failure, out var recognized);
+
+						if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						if (end < 0)
+						{
+							if (start >= window.Length)
+								yield break;
+
+							start++;
+							continue;
+						}
+
+						yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, window.Offset + start, end - start);
+
+						// A rule that matches nothing would otherwise find it for ever.
+						start = end > start ? end : start + 1;
+
+						if (start > window.Length)
 							yield break;
-
-						start++;
-						continue;
 					}
-
-					yield return Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>.Success(recognized, window.Offset + start, end - start);
-
-					// A rule that matches nothing would otherwise find it for ever.
-					start = end > start ? end : start + 1;
-
-					if (start > window.Length)
-						yield break;
 				}
 			}
 
-			/// <summary>The same, over a sequence of lines (docs/syntax.md §6.3).</summary>
+			/// <summary>The same, over a sequence of lines (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).</summary>
 			/// <remarks>
 			/// The lines are read as though they were a file, with a newline put back on the
 			/// end of each: a sequence of lines has had its terminators taken off, and <c>Url</c>
@@ -277,10 +327,10 @@ namespace DotGram.Snapshots
 			/// </remarks>
 			public static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> AllUrls(global::System.Collections.Generic.IEnumerable<string> input)
 			{
-				ParserLimits? limits = null;
-
-				if (input is null)
+				if (input == null)
 					throw new global::System.ArgumentNullException(nameof(input));
+
+				ParserLimits? limits = null;
 
 				return OverLines_DotGram(limits, input);
 
@@ -296,7 +346,7 @@ namespace DotGram.Snapshots
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Stepped.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
-				if (input is null)
+				if (input == null)
 					throw new global::System.ArgumentNullException(nameof(input));
 
 				return OverLines_DotGram(limits, input);
@@ -4684,14 +4734,18 @@ namespace DotGram.Snapshots
 
 			static readonly byte[] RecognizeClass8_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
-			/// <summary>What kind of answer a publication gave (docs/syntax.md §7.5).</summary>
+			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+			/// <remarks>
+			/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
+			/// never set — is not a success.
+			/// </remarks>
 			public enum Outcome
 			{
-				/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
-				Success,
-
 				/// <summary>The input was there and did not fit.</summary>
 				NoMatch,
+
+				/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
+				Success,
 
 				/// <summary>The input ran out where more was needed.</summary>
 				Starved,
@@ -4725,7 +4779,7 @@ namespace DotGram.Snapshots
 
 				/// <summary>
 				/// Which kind of answer this is: the value, input that did not fit, or input
-				/// that ran out (docs/syntax.md §7.5).
+				/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 				/// </summary>
 				public Outcome Outcome { get; }
 
@@ -4863,7 +4917,7 @@ namespace DotGram.Snapshots
 				/// <summary>
 				/// Where the match began, or how far the input could be followed before it
 				/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-				/// file larger than an <c>int</c> can index (docs/syntax.md §6.3).
+				/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 				/// </summary>
 				public long Position { get; }
 
@@ -4872,6 +4926,36 @@ namespace DotGram.Snapshots
 				/// into a buffer rather than an offset into the input, so an <c>int</c>.
 				/// </summary>
 				public int Length { get; }
+
+				/// <summary>
+				/// The outcome, where it was said as <c>at</c> and the <c>Position</c>, then the value or why there
+				/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+				/// </summary>
+				/// <remarks>
+				/// The whole of it is written without regard to the culture: the position, an offset into the
+				/// whole input as <c>Position</c> is, and over segments an offset into the segments joined; and
+				/// a value that formats itself, written as the invariant culture formats it. A value's own
+				/// <c>ToString</c> is called as it is, and what it throws is thrown here. A refusal's
+				/// <c>Error</c> is built here, as it is wherever it is asked for.
+				/// </remarks>
+				public override string ToString()
+				{
+					var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+
+					if (IsSuccess)
+					{
+						object? value = Value;
+
+						return said + ": " + (
+							value == null ? "null" :
+							value is global::System.IFormattable formattable ? formattable.ToString(null, global::System.Globalization.CultureInfo.InvariantCulture) :
+							value.ToString());
+					}
+
+					var error = Error;
+
+					return error == null ? said : said + ": " + error;
+				}
 
 				internal static Match<T> Success(T value, long position, int length)
 				{
@@ -5164,7 +5248,7 @@ namespace DotGram.Snapshots
 			/// <remarks>
 			/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
 			/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-			/// <c>maxRetained</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+			/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
 			/// </remarks>
 			/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 			public static ParserLimits Limits
@@ -5198,7 +5282,7 @@ namespace DotGram.Snapshots
 
 				/// <summary>
 				/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-				/// passes no <c>maxRetained</c>; past it the parse throws <c>IOException</c>.
+				/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 				/// <c>int.MaxValue</c> is no limit.
 				/// </summary>
 				public int MaxBufferedInputLength { get; }

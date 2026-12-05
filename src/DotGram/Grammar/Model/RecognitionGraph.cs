@@ -2,6 +2,7 @@
 using System.Text;
 
 using DotGram.Grammar.Binding;
+using DotGram.Grammar.Parsing;
 
 namespace DotGram.Grammar.Model;
 
@@ -1216,9 +1217,21 @@ sealed class RecognitionGraph(
 
 		for (var ns = rule.Namespace; ns is not null; ns = ns.Parent)
 			if (ns.Context is { } declared)
-				return declared.Name;
+				return Written(declared);
 
 		return Context;
+	}
+
+	/// <summary>
+	/// A context's type as every signature writes it: nullable where the grammar wrote it so
+	/// (<c>context : @Names?</c>), so that a caller may hand over none and the parse does not refuse it.
+	/// </summary>
+	internal static string? Written(TypeRef? context)
+	{
+		if (context is null)
+			return null;
+
+		return context.IsOptional ? context.Name + "?" : context.Name;
 	}
 
 	/// <summary>

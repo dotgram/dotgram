@@ -95,7 +95,7 @@ public abstract record FixContext
 	{
 		get;
 		init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(MaxFieldLength));
-	} = FixGrammar.DefaultMaxRetained;
+	} = FixGrammar.DefaultMaxBufferedInputLength;
 
 	internal const int DefaultMaxMessageLength = 16 * 1024 * 1024;
 

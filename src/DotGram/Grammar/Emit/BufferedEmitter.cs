@@ -432,15 +432,15 @@ static partial class CSharpEmitter
 		var machine    = compiled.Machine;
 		var bytes      = machine.BufferedBytes;
 		var type       = (bytes ? results.ForBytes() : results).QualifiedOf(publication.Rule);
-		var parameters = buffered ? ", int? bufferSize = null, int? maxRetained = null" : "";
+		var parameters = buffered ? ", int? initialBufferSize = null, int? maxBufferedInputLength = null" : "";
 		// The forms that take the limits of one call (LimitedOf), which the public ones call: what they hold the
-		// input to where the call passes no maxRetained, and what a reader that probes the stack begins with.
+		// input to where the call passes no maxBufferedInputLength, and what a reader that probes the stack begins with.
 		var limited    = LimitedOf(publication, tries: false);
 		var tries      = LimitedOf(publication, tries: true);
 		var probes     = compiled.Direct && machine.Probes && limited is not null;
 		var limits     = limited is null ? "" : "limits, ";
-		var construct  = buffered ? $"(input, bufferSize ?? DefaultBufferSize, maxRetained ?? {LimitsRead(limited)}.MaxBufferedInputLength)" : "(input)";
-		var forward    = buffered ? ", bufferSize, maxRetained" : "";
+		var construct  = buffered ? $"(input, initialBufferSize ?? DefaultInitialBufferSize, maxBufferedInputLength ?? {LimitsRead(limited)}.MaxBufferedInputLength)" : "(input)";
+		var forward    = buffered ? ", initialBufferSize, maxBufferedInputLength" : "";
 		var value      = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : type ?? (bytes ? "byte[]" : "string");
 		var match      = $"{MatchType}<{value}>";
 		var method     = publication.MethodName;
@@ -456,9 +456,11 @@ static partial class CSharpEmitter
 
 		if (!buffered)
 		{
-			// A byte[] is the same bytes, handed over; checked for null here, because the
-			// conversion to memory would quietly make an empty input of it.
-			var passed = "new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input)))" +
+			// A byte[] is the same bytes, handed over; checked for null first, because the
+			// conversion to memory would quietly make an empty input of it: by the form, and here
+			// where there is no form around it.
+			var passed = "new global::System.ReadOnlyMemory<byte>(input)" + (machine.UsesContext ? ", context" : "");
+			var held   = "new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input)))" +
 				(machine.UsesContext ? ", context" : "");
 
 			// Called through the class: the parameter is `input`, and so may the publication be.
@@ -468,7 +470,7 @@ static partial class CSharpEmitter
 
 				if (limitedName is null)
 				{
-					file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({passed});");
+					file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({held});");
 
 					return;
 				}
@@ -491,7 +493,7 @@ static partial class CSharpEmitter
 		// twice, so int? made its object 16 bytes larger a call (measured, D9), and a check made
 		// inside it waits for the first MoveNext. The overload resolves the defaults and checks
 		// its arguments at the call, then hands plain ints to a private iterator.
-		var lazyConstruct = buffered ? "(input, bufferSize, maxRetained)" : construct;
+		var lazyConstruct = buffered ? "(input, initialBufferSize, maxBufferedInputLength)" : construct;
 
 		// The iterator is handed the limits only where its reader reads them: a parameter is a field of the
 		// iterator, twice.
@@ -509,7 +511,7 @@ static partial class CSharpEmitter
 			var iterator = Named("Iterate", method);
 
 			if (!buffered && tracing is null)
-				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes);
+				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes, lazy: true);
 
 			if (!buffered)
 			{
@@ -526,22 +528,21 @@ static partial class CSharpEmitter
 			file.Line($"/// <summary>Reads <c>{name}</c> from the input, one at a time as they are asked for.</summary>");
 			file.Line("/// <remarks>");
 			file.Line("/// The input is the caller's and is left open. It is read through a buffer of");
-			file.Line("/// <paramref name=\"bufferSize\"/>, holding no more than <paramref name=\"maxRetained\"/>");
-			file.Line("/// at once, so what is held is what is being read and not the input (§6.3).");
+			file.Line("/// <paramref name=\"initialBufferSize\"/>, holding no more than <paramref name=\"maxBufferedInputLength\"/>");
+			file.Line($"/// at once, so what is held is what is being read and not the input ({Section63}).");
 			file.Line("/// Stopping early leaves whatever was read ahead in that buffer.");
 			file.Line("/// </remarks>");
 
 			using (Form(file, publication, returns, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 			{
-				file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
-				file.Line("var capacity = bufferSize ?? DefaultBufferSize;");
-				file.Line($"var limit = maxRetained ?? {LimitsRead(limited)}.MaxBufferedInputLength;");
-				file.Line("if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(bufferSize));");
-				file.Line("if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxRetained));");
+				file.Line("var capacity = initialBufferSize ?? DefaultInitialBufferSize;");
+				file.Line($"var limit = maxBufferedInputLength ?? {LimitsRead(limited)}.MaxBufferedInputLength;");
+				file.Line("if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(initialBufferSize));");
+				file.Line("if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxBufferedInputLength));");
 				file.Line($"return {iterator}({iterating}input{(machine.UsesContext ? ", context" : "")}, capacity, limit{tracedArgument});");
 			}
 
-			return file.Block($"private static {returns} {iterator}({iterated}{inputType} input{context}, int bufferSize, int maxRetained{traced})");
+			return file.Block($"private static {returns} {iterator}({iterated}{inputType} input{context}, int initialBufferSize, int maxBufferedInputLength{traced})");
 		}
 
 		// One reading of the input, told to the sink where the build traces: `end` declared, and
@@ -886,14 +887,16 @@ static partial class CSharpEmitter
 			// keeps pooled speed; above it a parse pays the table, and the process keeps none of it.
 			private const int KeptLength = 1048576;
 
-			public BufferedText_DotGram(global::System.IO.TextReader input, int capacity, int limit)
+			// Named as the public forms name what they hand on, so that a check failing here names
+			// the caller's own argument.
+			public BufferedText_DotGram(global::System.IO.TextReader input, int initialBufferSize, int maxBufferedInputLength)
 			{
 				if (input == null) throw new global::System.ArgumentNullException(nameof(input));
-				if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(capacity));
-				if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(limit));
+				if (initialBufferSize <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(initialBufferSize));
+				if (maxBufferedInputLength <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxBufferedInputLength));
 				_input = input;
-				_limit = limit;
-				_capacity = global::System.Math.Min(capacity, limit);
+				_limit = maxBufferedInputLength;
+				_capacity = global::System.Math.Min(initialBufferSize, maxBufferedInputLength);
 				_buffer = global::System.Buffers.ArrayPool<char>.Shared.Rent(_capacity);
 			}
 
@@ -990,7 +993,7 @@ static partial class CSharpEmitter
 							// TextReader.Peek is optional; verify EOF with the block-read contract.
 							var probe = new char[1];
 							if (_input.Read(probe, 0, 1) == 0) { _ended = true; break; }
-							throw new global::System.IO.IOException("Buffered input needs more than " + _limit.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " retained characters; pass a larger maxRetained.");
+							throw new global::System.IO.IOException("Buffered input needs more than " + _limit.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + " retained characters; pass a larger maxBufferedInputLength.");
 						}
 						var capacity = _capacity <= _limit / 2 ? _capacity * 2 : _limit;
 						var grown = global::System.Buffers.ArrayPool<char>.Shared.Rent(capacity);

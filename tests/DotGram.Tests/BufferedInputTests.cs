@@ -39,9 +39,9 @@ public sealed partial class BufferedInputTests
 				using var data = new System.IO.MemoryStream(System.Text.Encoding.ASCII.GetBytes(input));
 				if (yield)
 					return System.Linq.Enumerable.ToArray(bytes
-						? ReadRows(data, bufferSize: 1, maxRetained: 8)
-						: ReadRows(chars, bufferSize: 1, maxRetained: 8));
-				return bytes ? ParseStart(data, bufferSize: 1) : ParseStart(chars, bufferSize: 1);
+						? ReadRows(data, initialBufferSize: 1, maxBufferedInputLength: 8)
+						: ReadRows(chars, initialBufferSize: 1, maxBufferedInputLength: 8));
+				return bytes ? ParseStart(data, initialBufferSize: 1) : ParseStart(chars, initialBufferSize: 1);
 			}
 			""");
 		foreach (var bytes in new[] { false, true })
@@ -72,7 +72,7 @@ public sealed partial class BufferedInputTests
 		var error = Assert.IsType<IOException>(thrown.InnerException);
 
 		Assert.Contains("more than 4 retained " + unit, error.Message, StringComparison.Ordinal);
-		Assert.Contains("maxRetained", error.Message, StringComparison.Ordinal);
+		Assert.Contains("maxBufferedInputLength", error.Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -102,7 +102,7 @@ public sealed partial class BufferedInputTests
 		var thrown = Assert.Throws<TargetInvocationException>(() =>
 			host.GetMethod(method, [domain, typeof(int?), typeof(int?)])!.Invoke(null, [input, bufferSize, maxRetained]));
 		var refused = Assert.IsType<ArgumentOutOfRangeException>(thrown.InnerException);
-		Assert.Equal(bufferSize <= 0 ? "bufferSize" : "maxRetained", refused.ParamName);
+		Assert.Equal(bufferSize <= 0 ? "initialBufferSize" : "maxBufferedInputLength", refused.ParamName);
 	}
 
 	/// <summary>Bytes already in memory are read in place, and answer what the stream does.</summary>
@@ -151,8 +151,8 @@ public sealed partial class BufferedInputTests
 		});
 		EmittedCode.Quiet(result.Diagnostics);
 		var source = Assert.Single(result.Sources).Text;
-		Assert.Contains("internal const int DefaultMaxRetained = 4;", source, StringComparison.Ordinal);
-		Assert.Contains("internal const int DefaultBufferSize = 2;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultMaxBufferedInputLength = 4;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultInitialBufferSize = 2;", source, StringComparison.Ordinal);
 
 		var method = EmittedCode.Compile(source).GetType("Grammar")!
 			.GetMethod("All", [bytes ? typeof(Stream) : typeof(TextReader), typeof(int?), typeof(int?)])!;
@@ -179,8 +179,8 @@ public sealed partial class BufferedInputTests
 			new GramCompilerOptions { BufferedInput = true, CSharpScanner = RoslynCSharpScanner.Instance });
 		EmittedCode.Quiet(result.Diagnostics);
 		var source = Assert.Single(result.Sources).Text;
-		Assert.Contains("internal const int DefaultMaxRetained = 2147483647;", source, StringComparison.Ordinal);
-		Assert.Contains("internal const int DefaultBufferSize = 4096;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultMaxBufferedInputLength = 2147483647;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultInitialBufferSize = 4096;", source, StringComparison.Ordinal);
 	}
 
 	/// <summary>The attribute sets the defaults the generated class holds.</summary>
@@ -190,8 +190,8 @@ public sealed partial class BufferedInputTests
 		var run = GeneratorDriverTests.RunGenerator(
 			"[DotGram.Gram(\"Row = 'a'\\nparse Row\", BufferedText = true, MaxBufferedInputLength = 16, InitialBufferSize = 8)]\npublic partial class Defaults;");
 		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
-		Assert.Contains("internal const int DefaultMaxRetained = 16;", source, StringComparison.Ordinal);
-		Assert.Contains("internal const int DefaultBufferSize = 8;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultMaxBufferedInputLength = 16;", source, StringComparison.Ordinal);
+		Assert.Contains("internal const int DefaultInitialBufferSize = 8;", source, StringComparison.Ordinal);
 	}
 
 	/// <summary>A limit or a capacity of nothing is refused where it is written.</summary>
@@ -598,7 +598,7 @@ public sealed partial class BufferedInputTests
 		var compilation = GramCompiler.Compile(grammar, options);
 		EmittedCode.Quiet(compilation.Diagnostics);
 		var assembly = EmittedCode.Compile(compilation.Sources.Single().Text, declarationMembers: """
-			public static string[] Whole(System.IO.TextReader input) => ParseStart(input, bufferSize: 2);
+			public static string[] Whole(System.IO.TextReader input) => ParseStart(input, initialBufferSize: 2);
 			public static string[] Default(System.IO.TextReader input) => ParseStart(input);
 			""");
 		Assert.Null(assembly.GetType("Grammar")!.GetMethod("ParseStart", [typeof(TextReader)]));
