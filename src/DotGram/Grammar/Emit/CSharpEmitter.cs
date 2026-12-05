@@ -2372,8 +2372,22 @@ static partial class CSharpEmitter
 		{
 			var body = Outdented(file.Since(start), file.Depth);
 
-			file.Cut(start);
-			file.Line(forward);
+			// A short body — a span, a failure and a call into the reader — is one the JIT takes whole into the
+			// caller of the public form, and the reading then runs in that caller's frame as it was written. Reached
+			// through a limited form that is never inlined, it would run a call deeper in a method compiled alone,
+			// which costs a short input up to a tenth. So a short body stays in the public form and is written again
+			// as the limited form's; a longer one, which the JIT compiles alone either way, is the limited form's
+			// only, and the public form calls it.
+			if (Statements(body) <= ShortBody)
+			{
+				if (reads)
+					file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
+			}
+			else
+			{
+				file.Cut(start);
+				file.Line(forward);
+			}
 
 			block.Dispose();
 
@@ -2390,6 +2404,25 @@ static partial class CSharpEmitter
 				if (!reads)
 					file.InsertLine(file.InsertLine(at, "_ = limits;"), "");
 			}
+		}
+
+		/// <summary>The most lines of code a body may have to be written in the public form as well (see above).</summary>
+		const int ShortBody = 10;
+
+		/// <summary>The lines of a body that say something: not blank, and not a brace alone.</summary>
+		static int Statements(string body)
+		{
+			var count = 0;
+
+			foreach (var line in body.Split('\n'))
+			{
+				var text = line.Trim();
+
+				if (text.Length > 0 && text != "{" && text != "}")
+					count++;
+			}
+
+			return count;
 		}
 
 		/// <summary>The body without the indentation it was written at, which writing it again puts back.</summary>
