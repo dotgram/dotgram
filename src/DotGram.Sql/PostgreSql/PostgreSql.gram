@@ -449,8 +449,10 @@ WhenClause : @CaseWhen = "WHEN"i & test: AExpr & "THEN"i & result: AExpr => @(ne
 // gram.y func_application and the three clauses after it; and AexprConst's `func_name '(' … ')'
 // Sconst` and `func_name Sconst`, the typed literals. The name is read once, and what follows it
 // says which: a bracket, whose arguments are read once and whose close may be followed by the
-// clauses or by the string that makes the call a type; or a string alone.
-FuncExpr : @Expression = name: FuncName & tail: FuncTail => @(Nodes.Function(name, tail))
+// clauses or by the string that makes the call a type; or a string alone. `E` glued to a quote is no
+// name: scan.l begins an escape string there, and refuses one whose escapes are none (`E'\u12'`),
+// where the escape string's token did not match.
+FuncExpr : @Expression = ?!("E"i ~ String) & name: FuncName & tail: FuncTail => @(Nodes.Function(name, tail))
 
 FuncTail : @Nodes.FuncTail
 	= '(' & body: CallBody & ')' & rest: CallRest & when @(Nodes.ModifiersFit(body, rest)) => @(new Nodes.FuncTail.Call(body, rest))
