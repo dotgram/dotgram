@@ -2361,6 +2361,12 @@ static partial class CSharpEmitter
 	/// Where nothing in the body reads the limits — a reading whose reader does not probe the stack, over input it
 	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
 	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
+	/// <para>
+	/// The limited form is never inlined. The JIT takes a whole reading into a caller that hands it a limits object
+	/// it knows (a field, a static), and the reading then runs slower than the public form by 2 to 4 % on a refusal:
+	/// either the caller's budget runs out and the reading's own helpers stay calls, or the body lands in the
+	/// caller's frame and its try/finally. Called, it is compiled alone, as the public form is.
+	/// </para>
 	/// </remarks>
 	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads) : IDisposable
 	{
@@ -2375,6 +2381,7 @@ static partial class CSharpEmitter
 
 			file.Line();
 			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
+			file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 
 			using (file.Block(header))
 			{
