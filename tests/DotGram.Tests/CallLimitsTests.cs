@@ -265,6 +265,53 @@ public sealed class CallLimitsTests
 	}
 
 	/// <summary>
+	/// Every limited form, over every carrier, is never inlined into its caller, and no other form is: the attribute
+	/// stands directly above each limited form and nowhere else.
+	/// </summary>
+	[Fact]
+	public void Only_the_limited_forms_are_marked_not_to_be_inlined()
+	{
+		var result = GramCompiler.Compile(
+			"Value : @int = '(' & v: Value & ')' => @(v + 1) | 'a' => @(0)\n" +
+			"Values : @int[] = Value+\n" +
+			"parse Value\n" +
+			"positional parse Value as Positioned stream\n" +
+			"parse Value as Streamed stream\n" +
+			"parse Value as Octets stream bytes\n" +
+			"find Value as Each\n" +
+			"parse Values as All yield",
+			new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance });
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var lines     = Assert.Single(result.Sources).Text.Split('\n');
+		var attribute = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
+		var limited   = 0;
+		var marked    = 0;
+
+		for (var index = 0; index < lines.Length; index++)
+		{
+			var line = lines[index].Trim();
+
+			if (line == attribute)
+			{
+				marked++;
+
+				Assert.Contains("(ParserLimits? limits, ", lines[index + 1], StringComparison.Ordinal);
+			}
+			else if (line.Contains("static ", StringComparison.Ordinal) && line.Contains("Limited", StringComparison.Ordinal) && line.Contains("_DotGram_", StringComparison.Ordinal) && line.Contains("(ParserLimits? limits, ", StringComparison.Ordinal))
+			{
+				limited++;
+
+				Assert.Equal(attribute, lines[index - 1].Trim());
+			}
+		}
+
+		Assert.True(limited >= 4, $"only {limited} limited forms were found");
+		Assert.Equal(limited, marked);
+	}
+
+	/// <summary>
 	/// A rule called <c>limits</c> names methods and messages after itself; whether a form reads the limits is said by
 	/// the emitter and not read off that text, so its forms declare no local nobody reads, which a build that treats
 	/// warnings as errors refuses. Over a string and buffered.
