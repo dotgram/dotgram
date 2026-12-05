@@ -645,7 +645,7 @@ static partial class CSharpEmitter
 					file.Line();
 					file.Line($"/// <summary>Parses the segments as <c>{name}</c>, answering only whether they are one.</summary>");
 
-					using (file.Block($"{access} static bool Try{method}({input} input{takes}, {(annotated ? "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] " : "")}out {value} value)"))
+					using (file.Block($"{access} static bool Try{method}({input} input{takes}, {(annotated ? MaybeNullWhenFalse : "")}out {value} value)"))
 					{
 						// This form says only whether, so what a reader would tell of a refusal is dropped.
 						file.Line($"var text = {refusing.Replace("out var why", "out _")};");

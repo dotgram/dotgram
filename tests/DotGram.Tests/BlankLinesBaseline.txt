@@ -101,7 +101,6 @@ src/DotGram/Grammar/Emit/Support.cs declarations 1
 src/DotGram/Grammar/Emit/Support.cs short-if-group 7
 src/DotGram/Grammar/Emit/Writer.cs short-if-group 1
 src/DotGram/Grammar/Emit/YieldEmitter.cs control 1
-src/DotGram/Grammar/Emit/YieldEmitter.cs short-if-group 2
 src/DotGram/Grammar/Model/CallGraph.cs declarations 1
 src/DotGram/Grammar/Model/CaptureLayout.cs short-if-group 1
 src/DotGram/Grammar/Model/ContinuationCache.cs control 2

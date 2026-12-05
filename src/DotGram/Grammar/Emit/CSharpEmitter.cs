@@ -2368,7 +2368,7 @@ static partial class CSharpEmitter
 		var declared = file.Length;
 		var outer    = limited is null
 			? block
-			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {Undecorated(WithoutDefaults(parameters))})", reads);
 
 		if (lazy && checks.Count > 0)
 		{
@@ -2378,7 +2378,7 @@ static partial class CSharpEmitter
 			file.Line($"return {LazyIterator}({arguments});");
 			file.Line();
 
-			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{WithoutDefaults(parameters)})");
+			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{Undecorated(WithoutDefaults(parameters))})");
 
 			// The iterator closes before the form does, and so before the form's body is written again as its
 			// limited form's.
@@ -2581,6 +2581,9 @@ static partial class CSharpEmitter
 		// and never names it, is published exactly as it was before the name existed.
 		var state = compiled.Machine.UsesContext ? graph.Context : null;
 		var takes = state is null ? "" : $", {state} context";
+
+		// The text the public forms take, said to be in the grammar's language where it has one (TextInput).
+		var stringInput = TextInput(publication, options);
 		var gives = state is null ? "" : ", context";
 
 		// What the tokenizer is handed to hand on where it measures a terminal over its text: the context and the
@@ -2809,6 +2812,7 @@ static partial class CSharpEmitter
 			Places      = places,
 			PlacesLines = lines,
 			Probes      = probes,
+			Input       = stringInput,
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -2839,7 +2843,7 @@ static partial class CSharpEmitter
 			file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 			file.Line("/// </exception>");
 
-			using (Form(file, publication, value, method, $"string input{takes}", limited, reads: true))
+			using (Form(file, publication, value, method, $"{stringInput}{takes}", limited, reads: true))
 			{
 				file.Line(limitedTries is null ? $"var match = Try{method}(input{gives});" : $"var match = {limitedTries}(limits, input{gives});");
 				file.Line();
@@ -2852,7 +2856,7 @@ static partial class CSharpEmitter
 			file.Line();
 			file.Line($"/// <summary>Parses the whole input as <c>{name}</c>, answering rather than throwing.</summary>");
 
-			Asking("string input", positional: false);
+			Asking(stringInput, positional: false);
 
 			file.Line();
 			Answering(positional: false);
@@ -2894,7 +2898,7 @@ static partial class CSharpEmitter
 			position = begun;
 			extent   = overKinds ? $"over - {begun}" : $"end - {begun}";
 
-			Asking("string input, int at", positional: true);
+			Asking($"{stringInput}, int at", positional: true);
 
 			file.Line();
 			Answering(positional: true);
@@ -2928,7 +2932,7 @@ static partial class CSharpEmitter
 			extent   = overKinds ? $"over - {begun}" : $"end - {begun}";
 			hands    = handing.Replace(LocatingFloor, locating == true ? "at" : "-1");
 
-			Asking("string input, int at, int length", positional: true, windowed: true);
+			Asking($"{stringInput}, int at, int length", positional: true, windowed: true);
 
 			file.Line();
 			Answering(positional: true, windowed: true);
@@ -2947,8 +2951,8 @@ static partial class CSharpEmitter
 			var kept = positional && !windowed && keeps;
 
 			var parameters = positional
-				? windowed ? "string input, ref int at, int length" : "string input, ref int at"
-				: "string input";
+				? windowed ? $"{stringInput}, ref int at, int length" : $"{stringInput}, ref int at"
+				: stringInput;
 
 			file.Line(positional
 				? $"/// <summary>Reads a <c>{name}</c> at <paramref name=\"at\"/>, answering only whether one is there.</summary>"
@@ -2971,7 +2975,7 @@ static partial class CSharpEmitter
 				file.Line(LengthOutside);
 
 			// The value is the type's default where the form answers false, whatever the type says of null.
-			var annotated = options.MaybeNullWhen ? "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] " : "";
+			var annotated = options.MaybeNullWhen ? MaybeNullWhenFalse : "";
 
 			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, {annotated}out {value} value", limitedTries, probes))
 			{
@@ -7244,6 +7248,53 @@ file.Line("return spare;");
 
 		/// <summary>Whether its reader probes the stack, and so reads the limits a call is held to (<c>Machine.Probes</c>).</summary>
 		public bool Probes { get; init; }
+
+		/// <summary>The text its methods take, as they declare it (<see cref="TextInput"/>).</summary>
+		public string Input { get; init; } = "string input";
+	}
+
+	/// <summary>
+	/// The text a public form of a publication takes, as it declares it: <c>string input</c>, said to be in the
+	/// grammar's language (<c>[StringSyntax("id")]</c>) where the host names one with <c>[GramLanguage]</c>, the
+	/// compilation sees the attribute, and the publication is a <c>parse</c>, so that an editor treats a literal passed
+	/// to it as that language. A <c>find</c> looks through text that is not, and says nothing.
+	/// </summary>
+	static string TextInput(Publication publication, GramCompilerOptions options)
+	{
+		if (!options.StringSyntax || options.LanguageId is not { } id || publication.Kind == PublishKind.Find)
+			return "string input";
+
+		return StringSyntaxOpen + "\"" + id.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\")] string input";
+	}
+
+	/// <summary>What <see cref="TextInput"/> opens the attribute with, before the language id's literal.</summary>
+	const string StringSyntaxOpen = "[global::System.Diagnostics.CodeAnalysis.StringSyntax(";
+
+	/// <summary>What the value of a <c>bool TryParse…</c> is annotated with (<c>GramCompilerOptions.MaybeNullWhen</c>).</summary>
+	internal const string MaybeNullWhenFalse = "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] ";
+
+	/// <summary>
+	/// <paramref name="parameters"/> without the attributes a public form declares on them: for the limited form, which
+	/// nobody calls with a literal, and for a lazy form's local iterator, whose parameters take none below C# 9.
+	/// </summary>
+	/// <remarks>
+	/// Taken apart as they were put together, not matched by a pattern: the language id is a string literal, which may
+	/// hold any character an attribute's own syntax does, a bracket included.
+	/// </remarks>
+	static string Undecorated(string parameters)
+	{
+		parameters = parameters.Replace(MaybeNullWhenFalse, "");
+
+		if (!parameters.StartsWith(StringSyntaxOpen, StringComparison.Ordinal))
+			return parameters;
+
+		// Past the literal's closing quote, skipping what it escapes, and past the `)] ` after it.
+		var at = StringSyntaxOpen.Length + 1;
+
+		while (parameters[at] != '"')
+			at += parameters[at] == '\\' ? 2 : 1;
+
+		return parameters.Substring(at + ")] ".Length + 1);
 	}
 
 	/// <summary>
