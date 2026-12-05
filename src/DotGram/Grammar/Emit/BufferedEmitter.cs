@@ -571,10 +571,11 @@ static partial class CSharpEmitter
 				if (publication.YieldRecovery)
 					file.Line("var ordinal = 0;");
 
-				if (publication.YieldMinimum > 0)
-					file.Line("if (!text.Peek(0, out _)) throw new global::System.FormatException(\"Expected at least one element at 0.\");");
-
-				using (file.Block("while (text.Peek(start, out _))"))
+				// A collection that must hold an element reads one even from empty input, and so is
+				// refused there as its parse is, by what the element wanted.
+				using (file.Block(publication.YieldMinimum > 0
+					? "while (text.Peek(start, out _) || start == 0)"
+					: "while (text.Peek(start, out _))"))
 				{
 					file.Line($"var failure = new {FailureType}()" + (probes
 						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
