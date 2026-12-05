@@ -679,13 +679,24 @@ sealed class GramGenerator : IIncrementalGenerator
 	const string StringSyntaxAttribute = "System.Diagnostics.CodeAnalysis.StringSyntaxAttribute";
 
 	/// <summary>
-	/// Whether code in <paramref name="compilation"/> can name the attribute <paramref name="name"/>: one type of
-	/// that name, from the framework or a polyfill, that the compilation's own assembly may use. None where two
-	/// references each declare one, which the compiler could not tell apart either.
+	/// Whether generated code in <paramref name="compilation"/> can name the attribute <paramref name="name"/> by its
+	/// full name and mean one type: exactly one type of that name, from the framework or a polyfill, that the
+	/// compilation's own assembly may use.
 	/// </summary>
+	/// <remarks>
+	/// Two are as good as none. A polyfill a reference makes visible beside the framework's is an ambiguity the
+	/// compiler refuses (CS0433), and one the compilation declares itself beside the framework's is chosen with a
+	/// warning (CS0436), an error where warnings are; the generated signature then carries no attribute at all.
+	/// </remarks>
 	static bool Sees(Compilation compilation, string name)
 	{
-		return compilation.GetTypeByMetadataName(name) is { } type && compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
+		var seen = 0;
+
+		foreach (var type in compilation.GetTypesByMetadataName(name))
+			if (compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
+				seen++;
+
+		return seen == 1;
 	}
 
 	/// <summary>What <c>DotGramPositionalFollow</c> asks for: nothing, <c>true</c> or <c>split</c>.</summary>

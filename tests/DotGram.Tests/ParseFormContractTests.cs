@@ -326,6 +326,44 @@ public sealed class ParseFormContractTests
 		Assert.Contains("LimitedTry_DotGram_ParseWord(ParserLimits? limits, string input, int at)", host, StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// Where the full name of an attribute would mean two types — the framework's and a polyfill another assembly makes
+	/// visible (CS0433), or the framework's and one the compilation declares itself (CS0436) — the signature carries
+	/// none, and the compilation builds without an error or a warning in what was generated.
+	/// </summary>
+	[Theory]
+	[InlineData("internal", true)]
+	[InlineData("public", false)]
+	[InlineData("own", false)]
+	public void Two_attributes_of_one_name_are_as_good_as_none(string polyfill, bool visibleToFriends)
+	{
+		var host = polyfill == "own"
+			? Annotated("net10.0", "[DotGram.GramLanguage(\"words\")]\n", Polyfill)
+			: Annotated("net10.0", "[DotGram.GramLanguage(\"words\")]\n", "", Library(polyfill == "public" ? Polyfill.Replace("internal sealed", "public sealed") : Polyfill, visibleToFriends));
+
+		Assert.DoesNotContain("MaybeNullWhen", host, StringComparison.Ordinal);
+		Assert.DoesNotContain("StringSyntax", host, StringComparison.Ordinal);
+	}
+
+	/// <summary>A netstandard2.0 library declaring <paramref name="source"/>, its internals open to the compilation <see cref="Annotated"/> makes where <paramref name="friends"/> says.</summary>
+	static MetadataReference Library(string source, bool friends)
+	{
+		var text        = (friends ? "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"Annotated\")]\n" : "") + source;
+		var compilation = CSharpCompilation.Create(
+			"Lib",
+			[CSharpSyntaxTree.ParseText(text, cancellationToken: TestContext.Current.CancellationToken)],
+			Basic.Reference.Assemblies.NetStandard20.References.All,
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+		using var image = new MemoryStream();
+
+		var emitted = compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
+
+		Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+
+		return MetadataReference.CreateFromImage(image.ToArray());
+	}
+
 	/// <summary>The two attributes, declared by the consumer's own assembly as a polyfill does.</summary>
 	const string Polyfill = """
 		namespace System.Diagnostics.CodeAnalysis
@@ -350,16 +388,17 @@ public sealed class ParseFormContractTests
 	/// held to building without an error; netstandard2.0 alone lacks the spans a parser reads, which a consumer brings
 	/// with a package, and only what the generator wrote is looked at.
 	/// </summary>
-	static string Annotated(string framework, string attributes, string declared)
+	static string Annotated(string framework, string attributes, string declared, MetadataReference? library = null)
 	{
 		var source = "#nullable enable\n" +
 			"[DotGram.Gram(\"Word : @string = t: ['a'..'z']+ => @(t)\\npositional parse Word\\nfind Word as FindWord\\nparse Word as Lines stream\")]\n" +
 			attributes +
 			"public static partial class Host\n{\n}\n" + declared;
 		var parse       = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.CSharp8);
-		var references  = framework == "net10.0"
+		var references  = (framework == "net10.0"
 			? (IEnumerable<MetadataReference>)Basic.Reference.Assemblies.Net100.References.All
-			: Basic.Reference.Assemblies.NetStandard20.References.All;
+			: Basic.Reference.Assemblies.NetStandard20.References.All)
+			.Concat(library is null ? [] : [library]);
 		var compilation = CSharpCompilation.Create(
 			"Annotated",
 			[CSharpSyntaxTree.ParseText(source, parse, cancellationToken: TestContext.Current.CancellationToken)],
@@ -374,7 +413,14 @@ public sealed class ParseFormContractTests
 
 		Assert.True(framework != "net10.0" || errors.Length == 0, string.Join("\n", errors.Select(static one => one.ToString())));
 
-		return string.Join("\n", output.SyntaxTrees.Skip(1).Select(tree => tree.GetText(TestContext.Current.CancellationToken).ToString()));
+		var generated = output.SyntaxTrees.Skip(1).ToArray();
+		var warned    = output.GetDiagnostics(TestContext.Current.CancellationToken)
+			.Where(one => one.Severity == DiagnosticSeverity.Warning && Array.IndexOf(generated, one.Location.SourceTree) >= 0)
+			.ToArray();
+
+		Assert.True(framework != "net10.0" || warned.Length == 0, string.Join("\n", warned.Select(static one => one.ToString())));
+
+		return string.Join("\n", generated.Select(tree => tree.GetText(TestContext.Current.CancellationToken).ToString()));
 	}
 
 	/// <summary>The public methods' signatures in generated text, one a line.</summary>
