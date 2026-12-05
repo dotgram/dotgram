@@ -108,6 +108,9 @@ public sealed class LiteralSpellingTests
 	[InlineData("U&'\\0000'")]
 	[InlineData("U&'\\D83D'")]
 	[InlineData("U&'\\zzzz'")]
+	[InlineData("E'\\u12'")]
+	[InlineData("e'\\uzz'")]
+	[InlineData("E'\\uD83D\\uzzzz'")]
 	public void What_the_server_refuses_is_no_string(string written)
 	{
 		Assert.Null(QuotedText.String(SqlDialect.PostgreSql, written, null, out _, out _));
