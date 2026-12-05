@@ -5741,8 +5741,9 @@ namespace DotGram.Snapshots
 			static void Step_DotGram(string action, int state, int position, int arena)
 			{
 				global::System.Console.Error.WriteLine(
-					".Gram " + action + " state=" + state.ToString() +
-					" at " + position.ToString() + " arena=" + arena.ToString());
+					".Gram " + action + " state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 			}
 
 			[global::System.Diagnostics.Conditional("DOTGRAM_STEPS")]
@@ -5764,8 +5765,9 @@ namespace DotGram.Snapshots
 
 				global::System.Console.Error.WriteLine(
 					".Gram " + action + (rule.Length > 0 ? " in " + rule : "") +
-					" state=" + state.ToString() + " at " + position.ToString() +
-					" \"" + window + "\" arena=" + arena.ToString());
+					" state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					" \"" + window + "\" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 			}
 
 			// The sets a refusal names, by number: built the first time a refusal asks for one, never in the

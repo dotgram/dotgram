@@ -6337,11 +6337,15 @@ namespace DotGram.Snapshots
 					}
 					else
 					{
-						text.Append(Message);
+						var message = Message ?? "";
 
+						// Where it was, before the sentence's full stop, as a message that throws says it;
+						// nothing where the text the reading read is not known.
 						if (Line > 0)
-							text.Append(" (line ").Append(Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture))
-								.Append(", column ").Append(Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(')');
+							text.Append(message.EndsWith(".", global::System.StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message)
+								.Append(" at ").Append("line " + Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ", column " + Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append('.');
+						else
+							text.Append(message);
 
 						text.Append(global::System.Environment.NewLine).Append(Cause);
 
