@@ -2379,7 +2379,6 @@ static partial class CSharpEmitter
 
 			file.Line();
 			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
-			file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 
 			using (file.Block(header))
 			{
