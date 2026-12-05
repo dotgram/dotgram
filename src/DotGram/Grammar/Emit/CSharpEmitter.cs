@@ -1843,7 +1843,7 @@ static partial class CSharpEmitter
 		string recognitionContract)
 	{
 		return "[global::DotGram.GramLanguageDescriptorAttribute(" +
-		$"3, \"{EscapeString(languageId)}\", \"{Hash(source)}\", " +
+		$"3, {Quoted(languageId)}, \"{Hash(source)}\", " +
 		$"\"{Base64(source)}\", \"{Base64(Entries(graph))}\", \"{Base64(classifications)}\", " +
 		$"\"{Base64(recognitionContract)}\")]";
 	}
@@ -1871,11 +1871,6 @@ static partial class CSharpEmitter
 			text.Append(item.ToString("x2"));
 
 		return text.ToString();
-	}
-
-	static string EscapeString(string value)
-	{
-		return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 	}
 
 	/// <summary>
@@ -7330,7 +7325,7 @@ file.Line("return spare;");
 		if (!options.StringSyntax || options.LanguageId is not { } id || publication.Kind == PublishKind.Find)
 			return "string input";
 
-		return StringSyntaxOpen + "\"" + id.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\")] string input";
+		return StringSyntaxOpen + Quoted(id) + ")] string input";
 	}
 
 	/// <summary>What <see cref="TextInput"/> opens the attribute with, before the language id's literal.</summary>

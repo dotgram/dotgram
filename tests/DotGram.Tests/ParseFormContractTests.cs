@@ -347,6 +347,19 @@ public sealed class ParseFormContractTests
 		Unrefused(host, forms, "input");
 	}
 
+	/// <summary>
+	/// A language id with a line break or another control character in it is written as an escape, in the descriptor
+	/// as on the parameters, and the generated file builds.
+	/// </summary>
+	[Fact]
+	public void A_language_id_with_a_control_character_is_escaped()
+	{
+		var host = Annotated("net10.0", "[DotGram.GramLanguage(\"a\\nb\\tc\")]\n", "");
+
+		Assert.Contains("TryParseWord([global::System.Diagnostics.CodeAnalysis.StringSyntax(\"a\\nb\\tc\")] string input, int at)", host, StringComparison.Ordinal);
+		Assert.Contains("GramLanguageDescriptorAttribute(3, \"a\\nb\\tc\", ", host, StringComparison.Ordinal);
+	}
+
 	/// <summary><paramref name="text"/> as a C# literal.</summary>
 	static string CSharpString(string text)
 	{
