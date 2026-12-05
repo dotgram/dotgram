@@ -63,7 +63,7 @@ static partial class Nodes
 	/// <summary>The character inside a one-character string, <c>'!'</c> or <c>E'!'</c>, or null where no string was written.</summary>
 	static char? EscapeCharacter(string? quoted)
 	{
-		return quoted is null ? null : quoted[quoted.IndexOf('\'') + 1];
+		return quoted is null ? null : QuotedText.String(SqlDialect.PostgreSql, quoted, null, out _, out _)![0];
 	}
 
 	/// <summary>
@@ -72,9 +72,7 @@ static partial class Nodes
 	/// </summary>
 	public static bool IsEscape(string quoted)
 	{
-		var body = quoted.Substring(quoted.IndexOf('\'') + 1, quoted.Length - quoted.IndexOf('\'') - 2);
-
-		return body.Length == 1 && QuotedText.IsUnicodeEscape(body[0]);
+		return QuotedText.String(SqlDialect.PostgreSql, quoted, null, out _, out _) is [var escape] && QuotedText.IsUnicodeEscape(escape);
 	}
 
 	/// <summary>A name and the parts after it, as many as were read.</summary>

@@ -55,6 +55,8 @@ public sealed class PostgreSqlLexicalTests
 	[Theory]
 	[InlineData("U&'d!0061t' UESCAPE '!'")]
 	[InlineData("U&'d!0061t' UESCAPE E'!'")]
+	[InlineData("U&'d!0061t' UESCAPE $$!$$")]
+	[InlineData("U&'d!0061t' UESCAPE E'\\!'")]
 	public void A_unicode_string_keeps_its_escape_character(string input)
 	{
 		var value = Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression(input));
