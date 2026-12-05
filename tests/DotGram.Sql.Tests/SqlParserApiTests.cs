@@ -520,9 +520,9 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	// ── Helpers ─────────────────────────────────────────────────────────────
 
 	/// <summary>A reading's answer, of whichever generated type, as the tests compare it.</summary>
-	sealed record Answer(bool IsSuccess, object? Value, long Position, string? Error, string Outcome);
+	internal sealed record Answer(bool IsSuccess, object? Value, long Position, string? Error, string Outcome);
 
-	static Answer Box(object match)
+	internal static Answer Box(object match)
 	{
 		var type = match.GetType();
 
@@ -537,7 +537,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	}
 
 	/// <summary>Holds the gateway's answer to the static one: the same verdict, tree and spans, or the same refusal.</summary>
-	static bool Same<T>(Answer old, SqlMatch<T> match, bool locate, string what)
+	internal static bool Same<T>(Answer old, SqlMatch<T> match, bool locate, string what)
 	{
 		Assert.True(old.IsSuccess == match.IsSuccess, $"{what}: {old.IsSuccess} against {match.IsSuccess} ({old.Error ?? match.Error})");
 		Assert.Equal(old.Outcome, match.Outcome.ToString());
@@ -562,7 +562,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return true;
 	}
 
-	static List<SqlSpan> Spans(object tree)
+	internal static List<SqlSpan> Spans(object tree)
 	{
 		var spans = new List<SqlSpan>();
 
@@ -582,10 +582,10 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return spans;
 	}
 
-	/// <summary>A public static entry of one string, by name.</summary>
-	static Func<string, Answer> Static(Type door, string name)
+	/// <summary>A static entry of one string, public or internal, by name.</summary>
+	internal static Func<string, Answer> Static(Type door, string name)
 	{
-		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.Static, [typeof(string)])!;
+		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 
 		return text => Box(method.Invoke(null, [text])!);
 	}
@@ -622,7 +622,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return Directory.GetFiles(root, "*.sql", SearchOption.AllDirectories).OrderBy(static file => file, StringComparer.Ordinal);
 	}
 
-	static IEnumerable<string> CorpusBatches()
+	internal static IEnumerable<string> CorpusBatches()
 	{
 		foreach (var file in CorpusFiles())
 		{
