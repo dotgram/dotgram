@@ -170,7 +170,7 @@ public interface ISqlParser
 	/// <remarks>
 	/// <list type="table">
 	/// <listheader><term>Dialect</term><description>Reads</description></listheader>
-	/// <item><term>T-SQL</term><description>A type wherever one stands, at every level alike; not a column's <c>DECIMAL(MAX)</c>, and a type the common tree has no place for yet is refused.</description></item>
+	/// <item><term>T-SQL</term><description>A type wherever one stands, at every level alike; not a column's <c>DECIMAL(MAX)</c>, and a type the common tree has no place for yet is refused. The type carries no span, whatever <see cref="SqlParserOptions.Locations"/> says.</description></item>
 	/// <item><term>SQL:2023, SQL-92</term><description>The standard's data type.</description></item>
 	/// <item><term>PostgreSQL</term><description>A type name, arrays and <c>SETOF</c> included.</description></item>
 	/// </list>
