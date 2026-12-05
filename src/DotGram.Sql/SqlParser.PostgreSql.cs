@@ -202,7 +202,7 @@ sealed class PostgreSqlDialectParser : SqlParserCore, IPostgreSqlParser
 			case PostgreSqlParser.Outcome.Success: return SqlOutcome.Success;
 			case PostgreSqlParser.Outcome.NoMatch: return SqlOutcome.NoMatch;
 			case PostgreSqlParser.Outcome.Starved: return SqlOutcome.Starved;
-			default:                          throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
+			default:                               throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
 		}
 	}
 }

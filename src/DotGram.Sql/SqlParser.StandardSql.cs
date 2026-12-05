@@ -156,7 +156,7 @@ sealed class StandardSqlDialectParser : SqlParserCore, IStandardSqlParser
 			case SqlStandardParser.Outcome.Success: return SqlOutcome.Success;
 			case SqlStandardParser.Outcome.NoMatch: return SqlOutcome.NoMatch;
 			case SqlStandardParser.Outcome.Starved: return SqlOutcome.Starved;
-			default:                           throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
+			default:                                throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null);
 		}
 	}
 }

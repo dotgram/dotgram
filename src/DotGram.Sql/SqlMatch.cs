@@ -22,8 +22,9 @@ public enum SqlOutcome
 /// </summary>
 /// <typeparam name="T">What the entry builds.</typeparam>
 /// <remarks>
-/// A refusal says why only when asked: <see cref="Error"/> is built from what the reading held where it stopped, on
-/// each read of it and never before the first, so a caller that only asks whether the text was read pays for no text.
+/// A refusal says why only when asked: <see cref="Error"/> is built from what the reading held where it stopped, anew
+/// on every read of it and never before the first, so a caller that only asks whether the text was read pays for no
+/// text.
 /// </remarks>
 public readonly struct SqlMatch<T>
 {
@@ -62,7 +63,8 @@ public readonly struct SqlMatch<T>
 	/// Why nothing was read, or null where something was.
 	/// </summary>
 	/// <remarks>
-	/// Built where it is asked for rather than where the reading stopped, and built again on each ask.
+	/// Not built where the reading stopped: built from what the reading held each time this is read, so every read
+	/// builds the text anew; a caller that reads it more than once keeps the first.
 	/// </remarks>
 	public string? Error => IsSuccess ? null : _refusal?.ToString();
 
