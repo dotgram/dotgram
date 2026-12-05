@@ -720,7 +720,8 @@ public sealed class ReentryHarnessTests
 	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
 	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
 	/// what the reference without any check answers wherever the latter ends. Where the checked reference does not end
-	/// (a rule the count leaves as written), nothing of the count is written into the generated parser.
+	/// (a rule the count leaves as written), the generated parser is the one without the check, character for character;
+	/// where a hook names the context, nothing of the count is written into it.
 	/// </summary>
 	[Fact]
 	public void The_count_agrees_with_the_reference_with_it_and_without()
@@ -768,7 +769,8 @@ public sealed class ReentryHarnessTests
 	/// </summary>
 	static (bool Bounded, int Ended, int Rounds) Referenced(string grammar, ConcurrentQueue<string> failures)
 	{
-		// A hook that names the context has no reference semantics; such a rule is not counted.
+		// A hook that names the context has no reference semantics; such a rule is not counted. Its parser is not asserted to
+		// be the one without the check: the check decides which rules a run's end is remembered for there.
 		if (grammar.Contains("context", StringComparison.Ordinal))
 		{
 			foreach (var direct in new[] { true, false })
@@ -824,10 +826,10 @@ public sealed class ReentryHarnessTests
 				break;
 			}
 
-			// Where the reference with the check goes round, the rule is one the count leaves as it was: nothing of the count is
-			// written into its parser, whatever it answers there.
-			if (references.Any(static one => one.Checks == "LOOP") && built.Source.Contains("reentries", StringComparison.Ordinal))
-				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser counts\n{grammar}");
+			// Where the reference with the check goes round, the rule is one the count leaves as it was: the parser is the
+			// one without the check, character for character, whatever it answers there.
+			if (references.Any(static one => one.Checks == "LOOP") && Build(grammar, direct, tape: false, buffered: false, unchecked_: true) is { } without && without.Source != built.Source)
+				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser is not the one without the check\n{grammar}");
 
 			for (var at = 0; at < inputs.Length; at++)
 			{
