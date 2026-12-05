@@ -136,11 +136,11 @@ public sealed partial class RefusalPlaceFormTests
 		var refusing   = Build(Segments, buffered: false);
 		var recovering = Build(Recovering, buffered: false);
 		string[] input = ["a\nb", "a\n", "x"];
-		var said       = new List<(string Form, string Message)>
+		var said       = new List<(string Form, string Message, bool Briefly)>
 		{
-			("parse, list", Thrown(() => Call(refusing, "ParseRows", typeof(IReadOnlyList<string>), input))),
-			("parse, streamed", Thrown(() => Call(refusing, "ParseRows", typeof(IEnumerable<string>), input.Select(static one => one)))),
-			("yield", Thrown(() => Call(refusing, "Lazy", typeof(IReadOnlyList<string>), input))),
+			("parse, list", Thrown(() => Call(refusing, "ParseRows", typeof(IReadOnlyList<string>), input)), false),
+			("parse, streamed", Thrown(() => Call(refusing, "ParseRows", typeof(IEnumerable<string>), input.Select(static one => one))), false),
+			("yield", Thrown(() => Call(refusing, "Lazy", typeof(IReadOnlyList<string>), input)), false),
 		};
 
 		var listed = (string[])Call(recovering, "ParseRows", typeof(IReadOnlyList<string>), input)!;
@@ -151,25 +151,27 @@ public sealed partial class RefusalPlaceFormTests
 		Assert.Equal(3, listed.Length);
 		Assert.Equal(3, told.Length);
 
-		said.Add(("recover, list", listed[2]));
-		said.Add(("recover, streamed", told[2]));
+		said.Add(("recover, list", listed[2], true));
+		said.Add(("recover, streamed", told[2], true));
 
-		foreach (var (form, message) in said)
-		{
-			var at = Place().Match(message);
+		foreach (var (form, message, briefly) in said)
+			Assert.True(message.EndsWith(" at " + Spoken(3, 1, briefly) + ".", StringComparison.Ordinal), $"{form}: {message}");
+	}
 
-			Assert.True(at.Success, $"{form}: {message}");
-			Assert.Equal(("3", "1"), (at.Groups["line"].Value, at.Groups["column"].Value));
-		}
+	/// <summary>
+	/// A line and a column as the generator spells them (<c>CSharpEmitter.SpokenPlace</c>): a recovered
+	/// element's message briefly, every other form in words. The one place here that changes with it.
+	/// </summary>
+	static string Spoken(int line, int column, bool briefly)
+	{
+		return briefly
+			? line.ToString(CultureInfo.InvariantCulture) + ":" + column.ToString(CultureInfo.InvariantCulture)
+			: "line " + line.ToString(CultureInfo.InvariantCulture) + ", column " + column.ToString(CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>An offset, the last thing a message says before its full stop.</summary>
 	[GeneratedRegex(@" at (\d+)\.$")]
 	private static partial Regex Offset();
-
-	/// <summary>A line and a column, the last thing a message says before its full stop, in either spelling.</summary>
-	[GeneratedRegex(@" at (?:line (?<line>\d+), column (?<column>\d+)|(?<line>\d+):(?<column>\d+))\.$")]
-	private static partial Regex Place();
 
 	static Assembly Build(string grammar, bool buffered, bool direct = true, CarrierKind carrier = CarrierKind.Auto)
 	{
