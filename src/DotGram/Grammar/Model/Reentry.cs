@@ -104,15 +104,17 @@ static class Reentry
 	/// character after the call back, a reading that ends with <c>k</c> entries of the rule live at one position has read
 	/// at least <c>k - 1</c> characters from there, so an entry deeper than the input left plus one is on no way to a
 	/// reading that ends: cutting it takes away only ways that fail, or that the search would never have come back from,
-	/// and leaves every other in its order. Whatever a guard on the way reads, the count changes no answer a parse without
-	/// it gives, and ends every parse that went round in this rule.
+	/// and leaves every other in its order. Whatever a guard on the way reads of the values the levels build, the count
+	/// changes no answer a parse without it gives, and ends every parse that went round in this rule.
 	/// </para>
 	/// <para>
 	/// That holds only where what an entry answers reaches nothing but the rest of its own alternative. A call back under a
 	/// lookahead, inside braces or a repetition, is seen by something else as well — a lookahead's sign, the first reading
 	/// a <c>{ }</c> keeps, a turn that ends a repetition where it fails — and an entry cut there could change what the
 	/// parse answers. A way round that may read nothing after the call back is the same: the levels at one position then
-	/// differ, if at all, by something other than the text. Such a rule is not bounded, and is read as it is written.
+	/// differ, if at all, by something other than the text. So is a hook on the way that reads or writes the <c>context</c>:
+	/// what a cut entry would have written is gone for every reading after it. Such a rule is not bounded, and is read as it
+	/// is written.
 	/// </para>
 	/// </remarks>
 	public static bool Bounded(RecognitionGraph graph, RuleSymbol rule)
@@ -389,10 +391,17 @@ static class Reentry
 	/// <summary>
 	/// Whether every way round a component reads something after one of its calls back, and what each call back answers
 	/// is seen by nothing but the rest of its alternative (<see cref="Bounded"/>): no call around the component under a
-	/// lookahead, braces or a repetition, and no cycle among the calls that may be followed by nothing.
+	/// lookahead, braces or a repetition, no cycle among the calls that may be followed by nothing, and no hook that names
+	/// the context in a rule the cycle reaches.
 	/// </summary>
 	static bool ReadsAfter(HashSet<RuleSymbol> around, RecognitionGraph graph)
 	{
+		// A hook that reads or writes the context on the way, or in a rule the cycle reaches, keeps what a cut entry would
+		// have written for the readings after it: the levels at one position differ by more than the text.
+		foreach (var rule in Reaching(around, graph, inward: false))
+			if (graph.Bodies.TryGetValue(rule, out var reached) && NodeWalk.Reading(reached, graph).Any(node => NamesContext(node, graph)))
+				return false;
+
 		// A rule climbed at strengths has its loop of operators in its body, after the call it climbs from: a loop that may
 		// read nothing, which the walk finds as it finds any other.
 		var loose = new Dictionary<RuleSymbol, HashSet<RuleSymbol>>();
