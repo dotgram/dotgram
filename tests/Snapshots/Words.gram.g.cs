@@ -25,6 +25,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static string Limited_DotGram_ParseStatement(ParserLimits? limits, string input)
 		{
 			var match = LimitedTry_DotGram_ParseStatement(limits, input);
@@ -67,6 +68,7 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(input.Substring(0, end), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseStatement(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -118,6 +120,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseStatement(ParserLimits? limits, string input, out string value)
 		{
 			_ = limits;
@@ -158,6 +161,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static string Limited_DotGram_ParseList(ParserLimits? limits, string input)
 		{
 			var match = LimitedTry_DotGram_ParseList(limits, input);
@@ -200,6 +204,7 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(input.Substring(failure.Began, failure.Ended - failure.Began), 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseList(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -251,6 +256,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseList(ParserLimits? limits, string input, out string value)
 		{
 			_ = limits;
