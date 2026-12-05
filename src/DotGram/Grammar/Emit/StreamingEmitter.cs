@@ -123,14 +123,14 @@ static partial class CSharpEmitter
 		// whose body runs at the first MoveNext.
 		if (tracing is not null)
 		{
-			using (Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, reads: true))
+			using (Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, reads: true, wraps: true))
 				file.Line($"return {TracedOf(method)}({limits}input{(takes.Length > 0 ? ", context" : "")}, Tracing_DotGram.Value);");
 
 			file.Line();
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, text.Probes)
+			? Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, text.Probes, wraps: false)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
@@ -237,7 +237,7 @@ static partial class CSharpEmitter
 		if (limited is { } form)
 			called = form.Called;
 
-		using (Form(file, access, returns, method, $"global::System.Collections.Generic.IEnumerable<string> input{takes}", limited?.Name, reads: true))
+		using (Form(file, access, returns, method, $"global::System.Collections.Generic.IEnumerable<string> input{takes}", limited?.Name, reads: true, wraps: true))
 		{
 			// Through the class: this overload's own parameters are called `input` and `context`, and a
 			// publication may be named either.
@@ -348,14 +348,14 @@ static partial class CSharpEmitter
 		// whose body runs at the first MoveNext.
 		if (tracing is not null)
 		{
-			using (Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, reads: true))
+			using (Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, reads: true, wraps: true))
 				file.Line($"return {TracedOf(EmittedNameOf(publication))}({(limited is null ? "" : "limits, ")}input{context}, Tracing_DotGram.Value);");
 
 			file.Line();
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, limiting)
+			? Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, limiting, wraps: false)
 			: file.Block($"static {returns} {TracedOf(EmittedNameOf(publication))}({(limited is null ? "" : "ParserLimits? limits, ")}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");

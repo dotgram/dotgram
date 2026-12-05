@@ -116,9 +116,10 @@ static class EmittedCode
 		string? declarationMembers = null,
 		IEnumerable<string>? sourceParts = null,
 		IEnumerable<string>? symbols = null,
-		bool utf8Literals = false)
+		bool utf8Literals = false,
+		OptimizationLevel optimization = OptimizationLevel.Debug)
 	{
-		var compilation = Create(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals);
+		var compilation = Create(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals, optimization);
 
 		using var stream = new MemoryStream();
 
@@ -197,7 +198,8 @@ static class EmittedCode
 		string? declarationMembers,
 		IEnumerable<string>? sourceParts,
 		IEnumerable<string>? symbols,
-		bool utf8Literals)
+		bool utf8Literals,
+		OptimizationLevel optimization = OptimizationLevel.Debug)
 	{
 		// Preprocessor symbols, for the one thing generated code writes behind a `#if`: the
 		// counters of D144, which no project defines and a counting gate compiles for itself.
@@ -225,7 +227,7 @@ static class EmittedCode
 				.. (sourceParts ?? []).Select(part => CSharpSyntaxTree.ParseText(part, parse)),
 			],
 			References,
-			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: optimization));
 	}
 
 	/// <summary>

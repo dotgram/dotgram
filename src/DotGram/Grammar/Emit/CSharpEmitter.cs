@@ -2335,51 +2335,74 @@ static partial class CSharpEmitter
 	/// another limited form handed them. Said by the caller, which writes the reading, and not looked for in the
 	/// text, where a rule called <c>limits</c> names methods and messages after itself.
 	/// </param>
-	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads)
+	/// <param name="wraps">
+	/// Whether the body only hands the call on — to another form, to the iterator that does the reading, or once to
+	/// the reader's entry over the whole input as it is (no tokens cut, no position checked, no trace told) — and
+	/// maps what comes back (<see cref="Limiting"/>), as against reading itself: cutting tokens, reading twice for
+	/// a message, looping over the input, or reading from a position it checks first.
+	/// </param>
+	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads, bool wraps)
 	{
-		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads);
+		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads, wraps);
 	}
 
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
-	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads)
+	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads, bool wraps)
 	{
 		var block = file.Block($"{access} static {returns} {name}({parameters})");
 
 		if (limited is null)
 			return block;
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads, $"return {limited}(null, {Arguments(parameters)});");
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads, wraps ? null : $"return {limited}(null, {Arguments(parameters)});");
 	}
 
 	/// <summary>
-	/// A public form and its limited form: the body the caller wrote into the public form is moved into the limited
-	/// form, which has the limits for a parameter, and the public form calls it handing it null.
+	/// A public form and its limited form, which has the limits for a parameter. Where the body reads, it is moved
+	/// into the limited form and the public form calls it handing it null; where it wraps, it is written in both, the
+	/// public form's with the limits a local that is null.
 	/// </summary>
 	/// <remarks>
 	/// Where nothing in the body reads the limits — a reading whose reader does not probe the stack, over input it
 	/// does not buffer — the limited form says its parameter is unread where it begins (<c>_ = limits;</c>): the
 	/// parameter is there for the signature, one for every grammar.
 	/// <para>
-	/// The limited form is never inlined. The JIT takes a whole reading into a caller that hands it a limits object
-	/// it knows (a field, a static), or into the public form's call, and the reading then runs 2 to 7 % slower on a
-	/// refusal: either the caller's budget runs out and the reading's own helpers stay calls, or the body lands in
-	/// the caller's frame and its try/finally. Called, it is compiled alone, and every caller runs the same code.
+	/// A limited form that reads is never inlined. The JIT takes a whole reading into a caller that hands it a limits
+	/// object it knows (a field, a static), or into the public form's call, and the reading then runs 2 to 7 % slower:
+	/// either the caller's budget runs out and the reading's own helpers stay calls, or the body lands in the caller's
+	/// frame and its try/finally. Called, it is compiled alone, and every caller runs the same code.
+	/// </para>
+	/// <para>
+	/// A wrapper is the other way round. A short one is taken whole into its caller, and the call it hands on is then
+	/// made from there: compiled alone behind a call of its own, a URL of one character was read 11 % slower and a
+	/// whole one 3 % slower. So a wrapper is written twice and left to the JIT like any method; one too long to be
+	/// inlined costs the same call it cost before, and forwarding to it would add another.
 	/// </para>
 	/// </remarks>
-	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads, string forward) : IDisposable
+	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads, string? forward) : IDisposable
 	{
 		public void Dispose()
 		{
 			var body = Outdented(file.Since(start), file.Depth);
 
-			file.Cut(start);
-			file.Line(forward);
+			if (forward is null)
+			{
+				if (reads)
+					file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
+			}
+			else
+			{
+				file.Cut(start);
+				file.Line(forward);
+			}
 
 			block.Dispose();
 
 			file.Line();
 			file.Line($"/// <summary>The form above held to <paramref name=\"limits\"/>, or to the class's <c>Limits</c> where null.</summary>");
-			file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
+			if (forward is not null)
+				file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 
 			using (file.Block(header))
 			{
@@ -2764,7 +2787,7 @@ static partial class CSharpEmitter
 			file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 			file.Line("/// </exception>");
 
-			using (Form(file, publication, value, method, $"string input{takes}", limited, reads: true))
+			using (Form(file, publication, value, method, $"string input{takes}", limited, reads: true, wraps: true))
 			{
 				file.Line(limitedTries is null ? $"var match = Try{method}(input{gives});" : $"var match = {limitedTries}(limits, input{gives});");
 				file.Line();
@@ -2886,7 +2909,7 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
-			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes, wraps: !overKinds && !positional && tracing is null))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
@@ -3078,7 +3101,7 @@ static partial class CSharpEmitter
 			// whole form is emitted exactly as it always was.
 			var halt = positional ? "halted" : "at";
 
-			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes))
+			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes, wraps: false))
 			{
 				// A window is refused before anything is read where it does not lie in the text.
 				if (windowed)
@@ -4503,7 +4526,7 @@ file.Line("return spare;");
 
 		if (tracing is not null)
 		{
-			using (Form(file, publication, returns, method, $"string input{takes}", limited, reads: true))
+			using (Form(file, publication, returns, method, $"string input{takes}", limited, reads: true, wraps: true))
 			{
 				file.Line($"return {TracedOf(method)}({limits}input{gives}, Tracing_DotGram.Value);");
 			}
@@ -4513,7 +4536,7 @@ file.Line("return spare;");
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes)
+			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes, wraps: false)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))
