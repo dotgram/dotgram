@@ -28,13 +28,25 @@ declare -A PROJECTS=(
 	[Examples]="examples/DotGram.Examples/DotGram.Examples.csproj"
 )
 
+# One target framework at a time, each into a folder of its own: built together, the frameworks
+# write one path at once, and a generated file may differ between them (an attribute only one of
+# them has), so two writers of it leave a file that is neither. The analysis compiles for net10.0
+# and takes that framework's files; the others are built for the analyzer's checks alone.
 for pkg in Sql Web Finance ExpressionLanguage QueryLanguage Examples; do
 	proj="$ROOT/${PROJECTS[$pkg]}"
 	out="$SCRATCH/$pkg/gen"
-	echo "== emit: $pkg ($proj) =="
-	dotnet build "$proj" -c Release -t:Rebuild -warnaserror \
-		-p:EmitCompilerGeneratedFiles=true \
-		-p:CompilerGeneratedFilesOutputPath="$out" \
-		-p:DotGramAnalyzeGenerated=true \
-		-nodeReuse:false
+	frameworks=$(dotnet msbuild "$proj" -getProperty:TargetFrameworks -nodeReuse:false)
+	frameworks=${frameworks:-$(dotnet msbuild "$proj" -getProperty:TargetFramework -nodeReuse:false)}
+	rm -rf "$out" "$SCRATCH/$pkg/frameworks"
+
+	for framework in ${frameworks//;/ }; do
+		echo "== emit: $pkg ($proj, $framework) =="
+		dotnet build "$proj" -c Release -f "$framework" -t:Rebuild -warnaserror \
+			-p:EmitCompilerGeneratedFiles=true \
+			-p:CompilerGeneratedFilesOutputPath="$SCRATCH/$pkg/frameworks/$framework" \
+			-p:DotGramAnalyzeGenerated=true \
+			-nodeReuse:false
+	done
+
+	mv "$SCRATCH/$pkg/frameworks/net10.0" "$out"
 done
