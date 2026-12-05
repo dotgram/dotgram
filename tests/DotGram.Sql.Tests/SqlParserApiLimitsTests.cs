@@ -2,6 +2,7 @@
 using System.Threading;
 
 using DotGram.Sql.PostgreSql;
+using DotGram.Sql.Standard;
 using DotGram.Sql.TransactSql;
 
 using Xunit;
@@ -9,7 +10,7 @@ using Xunit;
 namespace DotGram.Sql.Tests;
 
 /// <summary>
-/// A parser's limits are its own: they go into each of its readings, two parsers with different limits read side by
+/// A parser's limits are its own, in every dialect: they go into each of its readings, two parsers with different limits read side by
 /// side each under its own, and the static entries' class-wide limits reach neither.
 /// </summary>
 /// <remarks>
@@ -35,6 +36,8 @@ public sealed class SqlParserApiLimitsTests
 	[InlineData("PostgreSql", true)]
 	[InlineData("TransactSql", false)]
 	[InlineData("TransactSql", true)]
+	[InlineData("StandardSql", false)]
+	[InlineData("Sql92",       false)]
 	public void Two_parsers_read_side_by_side_each_under_its_own_limits(string dialect, bool locate)
 	{
 		var any = Parser(dialect, new SqlParserOptions { Locations = locate });
@@ -73,15 +76,32 @@ public sealed class SqlParserApiLimitsTests
 
 	static ISqlParser Parser(string dialect, SqlParserOptions options)
 	{
-		return dialect == "PostgreSql" ? SqlParser.PostgreSql(options: options) : SqlParser.TransactSql(options: options);
+		return dialect switch
+		{
+			"PostgreSql"  => SqlParser.PostgreSql(options: options),
+			"StandardSql" => SqlParser.StandardSql(options: options),
+			"Sql92"       => SqlParser.StandardSql(StandardSqlVersion.Sql92, options),
+			_             => SqlParser.TransactSql(options: options),
+		};
 	}
 
 	static void SetClassLimits(string dialect, int stacks)
 	{
-		if (dialect == "PostgreSql")
-			PostgreSqlParser.Limits = stacks == 0 ? PostgreSqlParser.ParserLimits.Default : PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
-		else
-			TransactSqlParser.Limits = stacks == 0 ? TransactSqlParser.ParserLimits.Default : TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+		switch (dialect)
+		{
+			case "PostgreSql":
+				PostgreSqlParser.Limits = stacks == 0 ? PostgreSqlParser.ParserLimits.Default : PostgreSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				break;
+			case "StandardSql":
+				SqlStandardParser.Limits = stacks == 0 ? SqlStandardParser.ParserLimits.Default : SqlStandardParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				break;
+			case "Sql92":
+				Sql92Parser.Limits = stacks == 0 ? Sql92Parser.ParserLimits.Default : Sql92Parser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				break;
+			default:
+				TransactSqlParser.Limits = stacks == 0 ? TransactSqlParser.ParserLimits.Default : TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(stacks);
+				break;
+		}
 	}
 
 	/// <summary>A thread whose stack runs low early, so that a deep reading moves.</summary>
