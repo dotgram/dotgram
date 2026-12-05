@@ -18,7 +18,7 @@ namespace DotGram.Tests;
 /// Where a refusal was, said one way in every form of a publication (docs/syntax.md §7.5): an
 /// offset where the form reads a text whose lines it does not count, a line and a column where it
 /// does, and the same place wherever two forms read the same text. And what a <c>yield</c> says of
-/// an element it could not read: what a parse of that element says, with where it was.
+/// an element it could not read: what the parse of the whole collection says at that place.
 /// </summary>
 public sealed partial class RefusalPlaceFormTests
 {
@@ -28,7 +28,6 @@ public sealed partial class RefusalPlaceFormTests
 		Row  : @int   = ['a'..'z']+ & ';' => @(1)
 		parse Rows
 		parse Rows as Lazy yield : @int
-		parse Row
 		""";
 
 	const string Refused = "ab;c;1";
@@ -70,32 +69,50 @@ public sealed partial class RefusalPlaceFormTests
 	}
 
 	/// <summary>
-	/// A refused element of a <c>yield</c> says what a parse of that element alone says, over a string
-	/// and over a reader, in every rendering: what was expected there, never only that it was
-	/// invalid, and where — in the whole input, the element beginning after what was read before it.
+	/// A refused element of a <c>yield</c> says what was expected there, with the same text the parse
+	/// of the whole collection gives at that place, over a string and over a reader, in every
+	/// rendering: a character no element begins with, a character inside one, the input ending inside
+	/// one, and the end of the input said beside the element where the collection could have ended.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Renderings))]
-	public void A_refused_element_says_what_a_parse_of_it_says(string rendering, bool direct, CarrierKind carrier)
+	public void A_refused_element_says_what_the_parse_of_the_collection_says_there(string rendering, bool direct, CarrierKind carrier)
 	{
-		var overString = Build(Rows, buffered: false, direct, carrier);
-		var overReader = Build(Rows, buffered: true, direct, carrier);
+		var wrong = new List<string>();
 
-		// A character no element begins with, and the input ending inside an element.
-		foreach (var (read, element) in new[] { ("ab;c;", "1"), ("ab;", "cd") })
+		foreach (var (shape, grammar) in ElementShapes)
 		{
-			var alone  = Thrown(() => Call(overString, "ParseRow", typeof(string), element));
-			var at     = Offset().Match(alone);
-			var placed = read.Length + int.Parse(at.Groups[1].Value, CultureInfo.InvariantCulture);
-			var said   = alone[..at.Index] + " at " + placed.ToString(CultureInfo.InvariantCulture) + ".";
+			var overString = Build(grammar, buffered: false, direct, carrier);
+			var overReader = Build(grammar, buffered: true, direct, carrier);
 
-			Assert.True(at.Success && said.StartsWith("Expected ", StringComparison.Ordinal), $"{rendering}: {alone}");
-			Assert.Equal(said, Thrown(() => Call(overString, "Lazy", typeof(string), read + element)));
-			Assert.Equal(said, Thrown(() => Call(overReader, "Lazy", typeof(TextReader), new StringReader(read + element))));
+			foreach (var input in new[] { "ab;1", "ab;;", "ab;cd", "ab;c", "1", ";", "ab;c;-" })
+			{
+				// The buffered parse of the collection says only the end of the input where it refuses at
+				// the very start, which the one over a string does not: both yields say what that one says.
+				var whole    = Thrown(() => Call(overString, "ParseRows", typeof(string), input));
+				var yielded  = Thrown(() => Call(overString, "Lazy", typeof(string), input));
+				var buffered = Thrown(() => Call(overReader, "Lazy", typeof(TextReader), new StringReader(input)));
+
+				if (!whole.StartsWith("Expected ", StringComparison.Ordinal) || yielded != whole || buffered != whole)
+					wrong.Add($"{shape}, {input}: parse {whole} | yield {yielded} | buffered yield {buffered}");
+			}
 		}
 
-		Assert.Equal("Expected ['a'..'z'] at 5.", Thrown(() => Call(overString, "Lazy", typeof(string), Refused)));
+		Assert.True(wrong.Count == 0, rendering + ": " + string.Join("; ", wrong));
 	}
+
+	/// <summary>
+	/// Collections of one element each, published whole and as a <c>yield</c>: an element whose value
+	/// is its text, one built by a <c>=&gt;</c>, one made of another rule, and a collection that must
+	/// hold one, where the end of the input is no answer at the start.
+	/// </summary>
+	static readonly (string Shape, string Grammar)[] ElementShapes =
+	[
+		("text", "Rows : @string[] = Row*\nRow : @string = ['a'..'z']+ & ';'\nparse Rows\nparse Rows as Lazy yield : @string\n"),
+		("value", "Rows : @int[] = Row*\nRow : @int = ['a'..'z']+ & ';' => @(1)\nparse Rows\nparse Rows as Lazy yield : @int\n"),
+		("made of a rule", "Rows : @int[] = Row*\nRow : @int = Word & ';' => @(1)\nWord = ['a'..'z']+\nparse Rows\nparse Rows as Lazy yield : @int\n"),
+		("at least one", "Rows : @string[] = Row+\nRow : @string = ['a'..'z']+ & ';'\nparse Rows\nparse Rows as Lazy yield : @string\n"),
+	];
 
 	/// <summary>A rendering per carrier and reader the element may be read by.</summary>
 	public static TheoryData<string, bool, CarrierKind> Renderings => new()
@@ -156,6 +173,9 @@ public sealed partial class RefusalPlaceFormTests
 
 		foreach (var (form, message, briefly) in said)
 			Assert.True(message.EndsWith(" at " + Spoken(3, 1, briefly) + ".", StringComparison.Ordinal), $"{form}: {message}");
+
+		// The yield's refused element says what the parse of the whole list says there.
+		Assert.Equal(said[0].Message, said[2].Message);
 	}
 
 	/// <summary>
