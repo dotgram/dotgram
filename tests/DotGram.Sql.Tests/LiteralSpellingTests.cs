@@ -222,6 +222,63 @@ public sealed class LiteralSpellingTests
 			Assert.Equal(text, SqlWriter.Write(Sql92Parser.ParseValue(text)));
 	}
 
+	/// <summary>
+	/// A string another dialect wrote — <c>U&amp;'v'</c>, <c>E'v'</c>, <c>$$v$$</c> — or whose value no quote of its own delimits
+	/// (<c>@v'</c>), at every place T-SQL's writer once refused it for its form: written in T-SQL's own form, it reads back
+	/// as the same tree.
+	/// </summary>
+	[Theory]
+	[InlineData("CREATE REMOTE SERVICE BINDING b TO SERVICE 'v' WITH USER = u")]
+	[InlineData("CREATE EXTERNAL DATA SOURCE d WITH (LOCATION = 'v')")]
+	[InlineData("CREATE EXTERNAL LIBRARY l FROM (CONTENT = 'v') WITH (LANGUAGE = 'v')")]
+	[InlineData("ALTER EXTERNAL LIBRARY l SET (CONTENT = 'v') WITH (LANGUAGE = 'v')")]
+	[InlineData("CREATE EXTERNAL LANGUAGE l FROM (CONTENT = 'v', FILE_NAME = 'v')")]
+	[InlineData("CREATE ASYMMETRIC KEY k FROM FILE = 'v'")]
+	[InlineData("CREATE CREDENTIAL c WITH IDENTITY = 'v'")]
+	[InlineData("CREATE CRYPTOGRAPHIC PROVIDER p FROM FILE = 'v'")]
+	[InlineData("ADD SIGNATURE TO p BY PASSWORD = 'v'")]
+	[InlineData("CREATE AVAILABILITY GROUP ag1 FOR REPLICA ON 'v' WITH (ENDPOINT_URL = 'TCP://a:5022', AVAILABILITY_MODE = SYNCHRONOUS_COMMIT, FAILOVER_MODE = AUTOMATIC) LISTENER 'v' (WITH IP (('v', '255.255.255.0')), PORT = 60173)")]
+	[InlineData("ALTER AVAILABILITY GROUP g RESTART LISTENER 'v'")]
+	[InlineData("ALTER AVAILABILITY GROUP g REMOVE LISTENER 'v'")]
+	[InlineData("CREATE JSON INDEX ix ON t (j) FOR ('v')")]
+	[InlineData("SELECT a FROM t WHERE a = 'v'")]
+	public void A_string_in_another_dialects_form_is_written_in_TSql_and_reads_back(string text)
+	{
+		var read     = TransactSqlParser.ParseStatement(text);
+		var spelling = typeof(LiteralValue.String).GetProperty(nameof(LiteralValue.String.Spelling))!;
+		var value    = typeof(LiteralValue.String).GetProperty(nameof(LiteralValue.String.Text))!;
+
+		foreach (var form in new[] { "U&'v'", "E'v'", "$$v$$" })
+		{
+			var foreign = Spellings.With(read, spelling, new LiteralSpelling(form), out var found);
+			var written = TransactSqlWriter.Write(foreign);
+
+			Assert.True(found);
+			Assert.DoesNotContain(form, written, StringComparison.Ordinal);
+			Assert.Equal(read, TransactSqlParser.ParseStatement(written));
+		}
+
+		var unquoted = Spellings.With(read, value, "@v'", out _);
+
+		Assert.Equal(unquoted, TransactSqlParser.ParseStatement(TransactSqlWriter.Write(unquoted)));
+	}
+
+	/// <summary>A binary string the standard wrote and a bit string's digits alone read back from each writer's own form.</summary>
+	[Fact]
+	public void Binary_and_bit_strings_read_back_from_each_writers_form()
+	{
+		var binary = new LiteralValue.Binary("01") { Spelling = new LiteralSpelling("X'01'") };
+
+		Assert.Equal("0x01", TransactSqlWriter.Write(binary));
+		Assert.Equal(binary, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(binary)));
+		Assert.Equal(binary, SqlStandardParser.ParseValue(SqlWriter.Write(binary)));
+
+		var bits = new LiteralValue.BitString("0101");
+
+		Assert.Equal(bits, Sql92Parser.ParseValue(SqlWriter.Write(bits)));
+		Assert.Equal(bits, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(bits)));
+	}
+
 	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
 	[Fact]
 	public void A_stale_spelling_prints_the_value()
@@ -303,6 +360,57 @@ public sealed class LiteralSpellingTests
 
 		Assert.IsType<LiteralValue.Typed>(read);
 		Spellings.Equal(read, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(read)));
+	}
+
+	// ── PostgreSQL's Value ─────────────────────────────────────────────────────
+
+	/// <summary>
+	/// PostgreSQL's <c>Value</c> reads every constant: a number under its sign, a string in any form, a bit string, a truth
+	/// value, NULL, a date or an interval, and a typed constant; PostgreSQL's writer prints each back as the same tree, spelled
+	/// alike.
+	/// </summary>
+	[Theory]
+	[InlineData("1")]
+	[InlineData("-1.5")]
+	[InlineData("+0x1F")]
+	[InlineData("- 1e10")]
+	[InlineData("'a'")]
+	[InlineData("E'a\\n'")]
+	[InlineData("$$a$$")]
+	[InlineData("U&'\\0061'")]
+	[InlineData("N'a'")]
+	[InlineData("B'01'")]
+	[InlineData("X'1F'")]
+	[InlineData("TRUE")]
+	[InlineData("NULL")]
+	[InlineData("DATE '2020-01-01'")]
+	[InlineData("date $$2020-01-01$$")]
+	[InlineData("INTERVAL '1' DAY")]
+	[InlineData("INTERVAL(3) '1'")]
+	[InlineData("int '1'")]
+	[InlineData("numeric(10, 2) '1.5'")]
+	[InlineData("myschema.t 'x'")]
+	[InlineData("timestamptz E'now'")]
+	public void PostgreSQLs_Value_reads_every_constant(string text)
+	{
+		var value = PostgreSqlParser.ParseValue(text);
+
+		Spellings.Equal(value, PostgreSqlParser.ParseValue(PostgreSqlWriter.Write(value)));
+
+		if (text[0] is not ('-' or '+'))
+			Spellings.Equal(PostgreSqlParser.ParseExpression(text), value);
+	}
+
+	/// <summary>A signed number is one literal whose text is both, as the standard's <c>Value</c> reads it; what is no constant is refused.</summary>
+	[Fact]
+	public void PostgreSQLs_Value_reads_a_signed_number_and_nothing_but_a_constant()
+	{
+		Assert.Equal(new LiteralValue.Numeric("-1", NumericLiteralKind.DecimalInteger), PostgreSqlParser.ParseValue("-1"));
+		Assert.Equal(SqlStandardParser.ParseValue("-1.5"), PostgreSqlParser.ParseValue("-1.5"));
+		Assert.Equal(new LiteralValue.Numeric("+0x1F", NumericLiteralKind.HexInteger), PostgreSqlParser.ParseValue("+0x1F"));
+
+		foreach (var text in new[] { "f(1)", "a", "1 + 1", "'1'::int", "-a", "-'1'", "CAST(1 AS int)", "1 x" })
+			Assert.False(PostgreSqlParser.TryParseValue(text).IsSuccess, text);
 	}
 
 	// ── Where it was written ───────────────────────────────────────────────────

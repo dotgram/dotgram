@@ -614,6 +614,16 @@ TypedConstant : @LiteralValue
 	| kind: ("DATE"i | "TIMESTAMP"i | "TIME"i) & t: Sconst => @(Nodes.DateTimeLiteral(kind, t))
 	| type: ConstTypename & t: Sconst => @(Nodes.TypedLiteral(type, t))
 
+// One constant of any kind, as the other dialects' `Value` reads one: a number under its sign, which
+// is the number's own text here, a string in any form, a bit string, a truth value, NULL, and a
+// typed constant — `int '1'`, `numeric(10, 2) '1.5'`, `myschema.t 'x'`. A call is no constant:
+// `f(1)` is read by FuncExpr and refused.
+Value : @LiteralValue
+	= sign: ('+' | '-') & ?!GluedNumber & t: (Real | Decimal | Integer) => @(Nodes.SignedNumber(sign, t))
+	| l: AexprConst => @(l)
+	| l: TypedConstant => @(l)
+	| f: FuncExpr & when @(f is LiteralValue) => @((LiteralValue)f)
+
 // gram.y Sconst: a string in any of its forms, which is what stands after a type's name.
 Sconst : @LiteralValue
 	= t: EscapeString & when @(Nodes.Reads(t)) => @(Nodes.StringLiteral(t))
@@ -1664,6 +1674,8 @@ positional parse StmtTerminated as ParseStatement
 positional parse StmtMulti      as ParseSql
 
 // Read by this assembly alone. gram.y has no condition apart from an expression, so a search condition is
-// the same reading as an expression; a data type is `Typename`, arrays and `SETOF` included.
+// the same reading as an expression; a data type is `Typename`, arrays and `SETOF` included; a constant
+// is `Value`, every constant AexprConst reads.
 internal positional parse AExpr    as ParseSearchCondition
 internal positional parse Typename as ParseDataType
+internal positional parse Value    as ParseValue
