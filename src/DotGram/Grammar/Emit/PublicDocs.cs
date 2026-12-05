@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
 
 namespace DotGram.Grammar.Emit;
@@ -31,6 +32,56 @@ namespace DotGram.Grammar.Emit;
 /// </remarks>
 static class PublicDocs
 {
+	/// <summary>
+	/// Where a section of the published documentation is read, for a generated member's comment to point at:
+	/// <paramref name="document"/> under <c>docs/</c>, at <paramref name="anchor"/>, at the tag of the version
+	/// that generated it, as a diagnostic's help link is, so that the link never shows a later meaning. A
+	/// prerelease has no tag of its own, and links to <c>main</c>.
+	/// </summary>
+	public static string Link(string document, string anchor)
+	{
+		return "https://github.com/dotgram/dotgram/blob/" + Tag + "/docs/" + document + "#" + anchor;
+	}
+
+	/// <summary>
+	/// <paramref name="text"/> with every <c>{{docs:document#anchor}}</c> in it written as the <see cref="Link"/> it
+	/// names: for the generated text the emitter holds as constants, whose links are made once, as it loads.
+	/// </summary>
+	public static string Linked(string text)
+	{
+		const string Open = "{{docs:";
+
+		var output = new StringBuilder(text.Length);
+		var at     = 0;
+
+		for (var start = text.IndexOf(Open, StringComparison.Ordinal); start >= 0; start = text.IndexOf(Open, at, StringComparison.Ordinal))
+		{
+			var end   = text.IndexOf("}}", start, StringComparison.Ordinal);
+			var named = text.Substring(start + Open.Length, end - start - Open.Length);
+			var hash  = named.IndexOf('#');
+
+			output.Append(text, at, start - at).Append(Link(named.Substring(0, hash), named.Substring(hash + 1)));
+			at = end + 2;
+		}
+
+		return output.Append(text, at, text.Length - at).ToString();
+	}
+
+	/// <summary>The tag of the version this generator is, or <c>main</c> for a prerelease.</summary>
+	static readonly string Tag = TagOf(
+		typeof(PublicDocs).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "");
+
+	/// <summary>The tag of <paramref name="version"/>: <c>v</c> and the version without its build metadata.</summary>
+	static string TagOf(string version)
+	{
+		var plus = version.IndexOf('+');
+
+		if (plus >= 0)
+			version = version.Substring(0, plus);
+
+		return version.Length == 0 || version.IndexOf('-') >= 0 ? "main" : "v" + version;
+	}
+
 	/// <summary><paramref name="text"/> without the documentation of members no other assembly sees.</summary>
 	public static string Keep(string text)
 	{

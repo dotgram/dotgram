@@ -73,6 +73,12 @@ static partial class CSharpEmitter
 		public bool Probes { get; init; }
 	}
 
+	/// <summary>A generated comment's link to what the specification says of the input forms, §6.3.</summary>
+	static readonly string Section63 = $"<see href=\"{PublicDocs.Link("syntax.md", "63-the-input-type-picks-the-execution-mode")}\">docs/syntax.md §6.3</see>";
+
+	/// <summary>The same of a repetition that recovers, §8.2.</summary>
+	static readonly string Section82 = $"<see href=\"{PublicDocs.Link("syntax.md", "82-recover--a-repetition-that-survives-a-bad-element")}\">docs/syntax.md §8.2</see>";
+
 	/// <summary>
 	/// <c>find</c> over a reader: the same occurrences, out of input that is never all
 	/// there at once.
@@ -116,7 +122,7 @@ static partial class CSharpEmitter
 		file.Line($"/// <summary>Every occurrence of <c>{name}</c> in a reader, read as it is asked for.</summary>");
 		file.Line("/// <remarks>");
 		file.Line("/// The input is read through a buffer that is reused, so what is held is what the");
-		file.Line($"/// occurrence being read needs and not the input (docs/syntax.md §6.3).");
+		file.Line($"/// occurrence being read needs and not the input ({Section63}).");
 		file.Line("/// </remarks>");
 
 		// Where the build traces, the sink set where the call is made is handed to the iterator,
@@ -216,7 +222,7 @@ static partial class CSharpEmitter
 	{
 		if (segments)
 		{
-			file.Line($"/// <summary>Reads <c>{name}</c> from a sequence of segments, as they are asked for (docs/syntax.md §6.3).</summary>");
+			file.Line($"/// <summary>Reads <c>{name}</c> from a sequence of segments, as they are asked for ({Section63}).</summary>");
 			file.Line("/// <remarks>");
 			file.Line("/// Each segment is read with the end of a segment after it, which <c>eos</c> matches; a");
 			file.Line("/// segment that holds U+0000 throws a <see cref=\"global::System.FormatException\"/> when it is reached.");
@@ -224,7 +230,7 @@ static partial class CSharpEmitter
 		}
 		else
 		{
-			file.Line($"/// <summary>The same, over a sequence of lines (docs/syntax.md §6.3).</summary>");
+			file.Line($"/// <summary>The same, over a sequence of lines ({Section63}).</summary>");
 			file.Line("/// <remarks>");
 			file.Line("/// The lines are read as though they were a file, with a newline put back on the");
 			file.Line($"/// end of each: a sequence of lines has had its terminators taken off, and <c>{name}</c>");
@@ -338,7 +344,7 @@ static partial class CSharpEmitter
 		file.Line("/// <remarks>");
 		file.Line("/// The input is read through a buffer that is reused, so what is held is the part");
 		file.Line("/// being read and not the input. Each element is handed over as it is read, which");
-		file.Line("/// is why the repetition has to be marked 'recover' (docs/syntax.md §6.3, §8.2).");
+		file.Line($"/// is why the repetition has to be marked 'recover' ({Section63}, {Section82}).");
 		file.Line("/// </remarks>");
 
 		// Where the build traces, the sink set where the call is made is handed to the iterator,

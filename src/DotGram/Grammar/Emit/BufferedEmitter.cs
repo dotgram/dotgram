@@ -529,7 +529,7 @@ static partial class CSharpEmitter
 			file.Line("/// <remarks>");
 			file.Line("/// The input is the caller's and is left open. It is read through a buffer of");
 			file.Line("/// <paramref name=\"initialBufferSize\"/>, holding no more than <paramref name=\"maxBufferedInputLength\"/>");
-			file.Line("/// at once, so what is held is what is being read and not the input (§6.3).");
+			file.Line($"/// at once, so what is held is what is being read and not the input ({Section63}).");
 			file.Line("/// Stopping early leaves whatever was read ahead in that buffer.");
 			file.Line("/// </remarks>");
 

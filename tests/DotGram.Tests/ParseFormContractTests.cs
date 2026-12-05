@@ -174,6 +174,44 @@ public sealed class ParseFormContractTests
 		}
 	}
 
+	/// <summary>
+	/// What a generated comment a caller reads points at is the specification on the site, at the tag of the version
+	/// that generated it, and at a heading the specification has: never a path into a repository the caller does not
+	/// hold.
+	/// </summary>
+	[Fact]
+	public void A_generated_comment_points_at_a_heading_of_the_published_specification()
+	{
+		var sources = new[] { "text", "buffered" }.Select(Source).ToArray();
+		var links   = sources
+			.SelectMany(static source => System.Text.RegularExpressions.Regex.Matches(source, "<see href=\"(?<link>[^\"]*)\">").Select(static one => one.Groups["link"].Value))
+			.Distinct()
+			.ToArray();
+		var headings = File.ReadAllLines(Path.Combine(SourceRoot.Directory, "docs", "syntax.md"))
+			.Where(static line => line.StartsWith('#'))
+			.Select(static line => Slug(line.TrimStart('#').Trim()))
+			.ToHashSet();
+
+		Assert.True(links.Length >= 3, string.Join(", ", links));
+
+		foreach (var link in links)
+		{
+			Assert.Matches("^https://github\\.com/dotgram/dotgram/blob/(main|v[0-9.]+)/docs/syntax\\.md#", link);
+			Assert.Contains(link.Substring(link.IndexOf('#') + 1), headings);
+		}
+
+		foreach (var source in sources)
+			Assert.DoesNotMatch("///[^\n]*\\(docs/syntax\\.md §", source);
+	}
+
+	/// <summary>The anchor a heading of a Markdown document has on the site that publishes the repository's files.</summary>
+	static string Slug(string heading)
+	{
+		var kept = heading.ToLowerInvariant().Where(static c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_');
+
+		return new string([.. kept]).Replace(' ', '-');
+	}
+
 	/// <summary>Every public form of <paramref name="host"/> that takes a parameter called <paramref name="name"/> of a type that may be null.</summary>
 	static MethodInfo[] Forms(Type host, string name)
 	{
@@ -277,6 +315,20 @@ public sealed class ParseFormContractTests
 	/// <summary>The class a grammar of each kind compiles into.</summary>
 	static Type Host(string kind)
 	{
+		var (source, members, className) = Generated(kind);
+
+		return EmittedCode.Compile(source, className, declarationMembers: members).GetType(className)!;
+	}
+
+	/// <summary>The source a grammar of each kind generates.</summary>
+	static string Source(string kind)
+	{
+		return Generated(kind).Source;
+	}
+
+	/// <summary>A grammar of each kind, generated: its source, what its class declares beside it, and the class's name.</summary>
+	static (string Source, string? Members, string ClassName) Generated(string kind)
+	{
 		(string Grammar, string? Members, string ClassName, Action<GramCompilerOptions>? Configure) shape = kind switch
 		{
 			"text" => (
@@ -325,6 +377,6 @@ public sealed class ParseFormContractTests
 
 		EmittedCode.Quiet(result.Diagnostics, "GRAM5022", "GRAM5016");
 
-		return EmittedCode.Compile(Assert.Single(result.Sources).Text, className, declarationMembers: members).GetType(className)!;
+		return (Assert.Single(result.Sources).Text, members, className);
 	}
 }

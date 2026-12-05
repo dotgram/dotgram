@@ -494,15 +494,15 @@ static partial class CSharpEmitter
 	/// asking for <c>parserSpan</c>. <c>{{access}}</c> is what the generated part says of who may
 	/// see it (<see cref="SourceSpanOf"/>).
 	/// </summary>
-	const string SourceSpanStruct = """
+	static readonly string SourceSpanStruct = PublicDocs.Linked("""
 		/// <summary>
 		/// Half-open range of the input: [Start, End).
 		/// </summary>
 		/// <remarks>
 		/// <para>
 		/// What a capture of type <c>SourceSpan</c> comes back as, and what a
-		/// <c>recover</c> factory asking for <c>parserSpan</c> is handed (docs/syntax.md
-		/// §8.2). Two integers rather than the text between them: the text is already in the
+		/// <c>recover</c> factory asking for <c>parserSpan</c> is handed (<see href="{{docs:syntax.md#82-recover--a-repetition-that-survives-a-bad-element}}">docs/syntax.md §8.2</see>).
+		/// Two integers rather than the text between them: the text is already in the
 		/// caller's hands, and cutting a string out of it is the one allocation a parse
 		/// cannot avoid on the caller's behalf.
 		/// </para>
@@ -546,7 +546,7 @@ static partial class CSharpEmitter
 			/// <summary>Where it begins and one past where it ends, as <c>[start..end)</c>.</summary>
 			public override string ToString() { return "[" + Start + ".." + End + ")"; }
 		}
-		""";
+		""");
 
 	/// <summary>The name a rule may not take, like <see cref="MatchType"/>.</summary>
 	internal const string OutcomeType = "Outcome";
@@ -672,8 +672,8 @@ static partial class CSharpEmitter
 		}
 		""";
 
-	internal const string OutcomeEnum = """
-		/// <summary>What kind of answer a publication gave (docs/syntax.md §7.5).</summary>
+	internal static readonly string OutcomeEnum = PublicDocs.Linked("""
+		/// <summary>What kind of answer a publication gave (<see href="{{docs:syntax.md#75-recognition-outcomes}}">docs/syntax.md §7.5</see>).</summary>
 		/// <remarks>
 		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 		/// never set — is not a success.
@@ -689,7 +689,7 @@ static partial class CSharpEmitter
 			/// <summary>The input ran out where more was needed.</summary>
 			Starved,
 		}
-		""";
+		""");
 
 	/// <summary>
 	/// <see cref="MatchStruct"/>, and where the grammar decides locations per call
@@ -739,7 +739,7 @@ static partial class CSharpEmitter
 
 		""";
 
-	internal const string MatchStruct = """
+	internal static readonly string MatchStruct = PublicDocs.Linked("""
 		/// <summary>What a publication answers with: the value, or why there is none.</summary>
 		public readonly struct Match<T>
 		{
@@ -774,7 +774,7 @@ static partial class CSharpEmitter
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (docs/syntax.md §7.5).
+			/// that ran out (<see href="{{docs:syntax.md#75-recognition-outcomes}}">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -912,7 +912,7 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (docs/syntax.md §6.3).
+			/// file larger than an <c>int</c> can index (<see href="{{docs:syntax.md#63-the-input-type-picks-the-execution-mode}}">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -1079,7 +1079,7 @@ static partial class CSharpEmitter
 
 			return new[] { said.Append(" said no.").ToString() };
 		}
-		""";
+		""");
 
 	/// <summary>
 	/// What every recognizer carries so that a failure can be described.
