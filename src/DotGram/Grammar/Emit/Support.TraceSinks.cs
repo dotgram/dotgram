@@ -31,8 +31,15 @@ static partial class CSharpEmitter
 	/// bracketed by its own beginning and end; the log shows it nested, the profile counts it,
 	/// and <c>GramWhy</c> explains the outermost.
 	/// </para>
+	/// <para>
+	/// Where a refusal was is said as every message that names a line says it
+	/// (<see cref="SpokenPlace"/>), put into the text here.
+	/// </para>
 	/// </remarks>
-	internal const string TraceSinks = """
+	internal static readonly string TraceSinks =
+		TraceSinksText.Replace("/*PLACE*/", SpokenPlace("Line", "Column", between: "\n\t\t\t\t\t\t"));
+
+	const string TraceSinksText = """
 		/// <summary>
 		/// Why the last call watched was refused: the match's own message, and the rules that were
 		/// open where the input was followed furthest, each with what it wanted there.
@@ -524,11 +531,17 @@ static partial class CSharpEmitter
 				}
 				else
 				{
-					text.Append(Message);
+					var message = Message ?? "";
 
+					// Where it was, before the sentence's full stop, as a message that throws says it;
+					// nothing where the text the reading read is not known.
 					if (Line > 0)
-						text.Append(" (line ").Append(Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture))
-							.Append(", column ").Append(Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture)).Append(')');
+						text.Append(message.EndsWith(".", global::System.StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message)
+							.Append(" at ")
+							.Append(/*PLACE*/)
+							.Append('.');
+					else
+						text.Append(message);
 
 					text.Append(global::System.Environment.NewLine).Append(Cause);
 

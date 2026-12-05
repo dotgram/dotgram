@@ -2897,7 +2897,7 @@ static partial class CSharpEmitter
 
 		if (publication.Kind == PublishKind.Yield)
 		{
-			EmitYield(file, text, hands);
+			EmitYield(file, text, hands, tied: !flat || ties);
 			return;
 		}
 

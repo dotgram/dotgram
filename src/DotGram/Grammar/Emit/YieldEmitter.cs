@@ -12,7 +12,11 @@ static partial class CSharpEmitter
 	/// so that the sink is the one set where the call was made rather than where the first element
 	/// was asked for.
 	/// </param>
-	static void EmitYield(Writer file, PublicationText text, string hands)
+	/// <param name="tied">
+	/// Whether the machine records the sets that tied with the furthest refusal, which a refused
+	/// element's message says beside the rest, as a parse's does; a flat reader without them has none.
+	/// </param>
+	static void EmitYield(Writer file, PublicationText text, string hands, bool tied)
 	{
 		var (publication, takes, gives, tracing, name, machine, built) =
 			(text.Publication, text.Takes, text.Gives, text.Tracing, text.Name, text.Machine, text.Built);
@@ -20,11 +24,16 @@ static partial class CSharpEmitter
 		var type = $"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>";
 
 		// Over segments the text is the segments joined, and a place in it is said as a segment and
-		// an offset in it, as the other forms say it (SegmentEmitter).
-		var failed = publication.Joined
-			? "\"Invalid element at \" + At_DotGram(input, failure.Position) + \".\""
-			: "\"Invalid element at offset \" + failure.Position.ToString() + \".\"";
-		var none   = publication.Joined ? "line 1, column 1" : "offset 0";
+		// an offset in it, as the other forms say it (SegmentEmitter); elsewhere as an offset.
+		var place   = publication.Joined
+			? "At_DotGram(input, failure.Position)"
+			: "failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)";
+		var starved = "failure.OutOfInput == failure.Position + 1 || failure.Position >= input.Length";
+		var ends    = publication.YieldMinimum > 0 ? "start > 0" : null;
+
+		// A collection that must hold an element reads one even from empty input, and so is refused
+		// there as its parse is, by what the element wanted.
+		var more    = publication.YieldMinimum > 0 ? "start < input.Length || start == 0" : "start < input.Length";
 
 		file.Line("/// <summary>Lazily parses consecutive elements; malformed input throws during enumeration.</summary>");
 
@@ -51,15 +60,15 @@ static partial class CSharpEmitter
 			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
-			if (publication.YieldMinimum > 0)
-				file.Line($"if (input.Length == 0) throw new global::System.FormatException(\"Expected at least one element at {none}.\");");
-			using (file.Block("for (var start = 0; start < input.Length; )"))
+			using (file.Block($"for (var start = 0; {more}; )"))
 			{
 				if (tracing is null)
 				{
 					file.Line($"var failure = new {FailureType}()" + fresh);
 					file.Line($"var end = {MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands});");
-					file.Line($"if (end <= start) throw new global::System.FormatException({failed});");
+
+					using (file.Block("if (end <= start)"))
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null);
 				}
 				else
 				{
@@ -68,14 +77,7 @@ static partial class CSharpEmitter
 					TracedRead(file, $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})", built, declare: true, sink: "trace");
 
 					using (file.Block("if (end <= start)"))
-					{
-						file.Line($"var message = {failed};");
-						file.Line();
-						file.Line("if (trace != null && trace.HearsRejections)");
-						file.Then("trace.Rejected(failure.Position, message);");
-						file.Line();
-						file.Line("throw new global::System.FormatException(message);");
-					}
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace");
 				}
 
 				file.Line(publication.YieldBatch ? "foreach (var item in recognized) yield return item;" : "yield return recognized;");

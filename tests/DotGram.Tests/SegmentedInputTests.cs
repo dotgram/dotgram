@@ -777,7 +777,7 @@ public sealed class SegmentedInputTests
 			});
 
 			Assert.Equal([1], seen.Cast<int>());
-			Assert.Equal("Invalid element at line 2, column 1.", said.Message);
+			Assert.Equal("Expected 'a' or end of input at line 2, column 1.", said.Message);
 		}
 	}
 

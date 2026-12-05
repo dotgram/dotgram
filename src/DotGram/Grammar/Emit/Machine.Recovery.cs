@@ -637,12 +637,10 @@ sealed partial class Machine
 			: null;
 	}
 
-	/// <summary>A place the machine names, as a message says it: <c>line:column</c>.</summary>
+	/// <summary>A place the machine names, as a recovered element's message says it (<c>CSharpEmitter.SpokenPlace</c>).</summary>
 	string Place(string position, string located, bool placed = false)
 	{
-		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
-
-		return $"{Line(position, located, placed)}.ToString({Invariant}) + \":\" + {Column(position, located, placed)}.ToString({Invariant})";
+		return CSharpEmitter.SpokenPlace(Line(position, located, placed), Column(position, located, placed), briefly: true);
 	}
 
 	/// <summary>Which line a place the machine names is on, for a person.</summary>

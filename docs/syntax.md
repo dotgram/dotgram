@@ -3629,7 +3629,7 @@ using (Expressions.Traced.Tracing(why))
 }
 
 Console.WriteLine(why);
-// Expected ['(' | '0'..'9']. (line 1, column 6)
+// Expected ['(' | '0'..'9'] at line 1, column 6.
 // The rules below were reading there, each wanting what it names.
 //   wanted ['(' | '0'..'9'] in Sum 1:1 > More 1:2 > Term 1:3 > Sum 1:4 > More 1:5 > Term 1:6
 ```
@@ -4363,7 +4363,13 @@ string is `GRAM2003`.
 Exceptions appear only at the publication boundary, and only in the methods without a
 `Try` prefix — where a .NET developer expects them. What is thrown is
 `FormatException`: the same type as `int.Parse` throws, and one that requires nothing
-shared between assemblies.
+shared between assemblies. Its message is what `Error` says, with where it was before the
+full stop: ` at 5.`, the offset `Position` gives, in invariant digits; over segments (§3.1.1),
+where a line is a segment and a column an offset in it, ` at line 2, column 1.`. A refused
+element of a `yield` says what was expected there, with the same text the parse of the whole
+collection gives at that place: `Expected ';' at 17.`, and `Expected Row or end of input at 3.`
+where the collection could have ended before it; empty input, where the collection must hold an
+element (`Rule+`), is refused by what the element wanted, as the parse refuses it.
 
 **An exception the host's own code throws is not an outcome.** A factory after `=>`, a guard
 after `when`, an external recognizer: what they throw propagates from every publication, with

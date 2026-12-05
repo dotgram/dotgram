@@ -2354,8 +2354,9 @@ static partial class CSharpEmitter
 		static void Step_DotGram(string action, int state, int position, int arena)
 		{
 			global::System.Console.Error.WriteLine(
-				".Gram " + action + " state=" + state.ToString() +
-				" at " + position.ToString() + " arena=" + arena.ToString());
+				".Gram " + action + " state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 		}
 
 		/// <summary>
@@ -2381,8 +2382,9 @@ static partial class CSharpEmitter
 
 			global::System.Console.Error.WriteLine(
 				".Gram " + action + (rule.Length > 0 ? " in " + rule : "") +
-				" state=" + state.ToString() + " at " + position.ToString() +
-				" \"" + window + "\" arena=" + arena.ToString());
+				" state=" + state.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" at " + position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				" \"" + window + "\" arena=" + arena.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 		}
 		""";
 
@@ -3238,6 +3240,95 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			return wanted[0] == '\u0000' ? wanted.Substring(1) : wanted;
 		}
 		""";
+
+	/// <summary>
+	/// A place in a text that counts lines, as a refusal says it: the C# that spells
+	/// <paramref name="line"/> and <paramref name="column"/>, both counted from 1 and each a primary
+	/// expression (a name, a call, or parenthesized), which is what a call on it needs.
+	/// Every message that names a line and a column says it with this, so that how one is said is
+	/// decided here alone.
+	/// </summary>
+	/// <remarks>
+	/// Two spellings stand until one is chosen: <c>line 2, column 1</c>, which a parse over segments,
+	/// a stream over them and <c>GramWhy</c> say, and <c>2:1</c>, which a recovered element's message
+	/// says (<paramref name="briefly"/>). Choosing one is this method and nothing else.
+	/// </remarks>
+	/// <param name="briefly">Whether the place is a recovered element's, said <c>line:column</c>.</param>
+	/// <param name="between">
+	/// What the generated code has between the line and the column where it breaks the expression
+	/// there: a line ending and the indentation of the line after it; nothing where it does not.
+	/// </param>
+	internal static string SpokenPlace(string line, string column, bool briefly = false, string between = " ")
+	{
+		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
+
+		return briefly
+			? $"{line}.ToString({Invariant}) +{between}\":\" + {column}.ToString({Invariant})"
+			: $"\"line \" + {line}.ToString({Invariant}) +{between}\", column \" + {column}.ToString({Invariant})";
+	}
+
+	/// <summary>
+	/// What a <c>yield</c> throws for an element it could not read: what the parse of the whole
+	/// collection says at that place (<see cref="ThrowRefusal"/>), built from what the element's
+	/// reading recorded once it has failed, with where it was said before its full stop.
+	/// </summary>
+	/// <remarks>
+	/// The collection is the element repeated and nothing else, so where the element read nothing
+	/// the collection could also have ended there, once it holds as many elements as it must: the
+	/// end of the input is said beside what the element wanted, as the collection's parse says it.
+	/// </remarks>
+	/// <param name="file">Where the statements go: the block that throws.</param>
+	/// <param name="name">What the author called the publication, which a refusal that names nothing says.</param>
+	/// <param name="starved">The C# test of whether more input could still have fit where the reading stopped.</param>
+	/// <param name="place">The C# of where it stopped, as the publication's other forms say it.</param>
+	/// <param name="ends">
+	/// The C# test of whether the collection holds as many elements as it must where the element
+	/// began, so that it could have ended there; null where it holds them from the start (<c>Rule*</c>).
+	/// </param>
+	/// <param name="ties">
+	/// What hands the sets that tied over to the match: <c>Handed_DotGram</c>, which gives the list
+	/// back to the thread, <c>Tied_DotGram</c> in a trace build, whose sink reads it after; null where
+	/// the machine records none.
+	/// </param>
+	/// <param name="sink">
+	/// The trace sink told of the refusal, which is told what a match's <c>Error</c> says, as the
+	/// other forms tell it; null where none is told.
+	/// </param>
+	internal static void ThrowElementRefusal(
+		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink)
+	{
+		file.Line($"var starved = {starved};");
+		file.Line($"var tied    = {(ties is null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
+		file.Line();
+
+		using (file.Block($"if (failure.Position == start{(ends is null ? "" : " && " + ends)})"))
+		{
+			file.Line("var ended = new string[tied == null ? 1 : tied.Length + 1][];");
+			file.Line();
+			file.Line("if (tied != null)");
+			file.Then("global::System.Array.Copy(tied, ended, tied.Length);");
+			file.Line();
+			file.Line("ended[ended.Length - 1] = new[] { \"end of input\" };");
+			file.Line("tied = ended;");
+		}
+
+		file.Line();
+		file.Line(
+			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, failure.Expected, tied).Error!;");
+		file.Line();
+
+		if (sink is not null)
+		{
+			file.Line($"if ({sink} != null && {sink}.HearsRejections)");
+			file.Then($"{sink}.Rejected(failure.Position, error);");
+			file.Line();
+		}
+
+		file.Line("throw new global::System.FormatException(");
+		file.Then("(error.EndsWith(\".\", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +");
+		file.Then($"\" at \" + {place} + \".\");");
+	}
 
 	/// <summary>
 	/// <c>parserMessage</c> and the hook's <c>message</c>: what would have fit and where, the

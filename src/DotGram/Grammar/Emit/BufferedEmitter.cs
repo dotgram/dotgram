@@ -572,16 +572,29 @@ static partial class CSharpEmitter
 				if (publication.YieldRecovery)
 					file.Line("var ordinal = 0;");
 
-				if (publication.YieldMinimum > 0)
-					file.Line("if (!text.Peek(0, out _)) throw new global::System.FormatException(\"Expected at least one element at offset 0.\");");
-
-				using (file.Block("while (text.Peek(start, out _))"))
+				// A collection that must hold an element reads one even from empty input, and so is
+				// refused there as its parse is, by what the element wanted.
+				using (file.Block(publication.YieldMinimum > 0
+					? "while (text.Peek(start, out _) || start == 0)"
+					: "while (text.Peek(start, out _))"))
 				{
 					file.Line($"var failure = new {FailureType}()" + (probes
 						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
 						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
-					file.Line("if (end <= start) throw new global::System.FormatException(\"Invalid element at offset \" + failure.Position.ToString() + \".\");");
+
+					// What the parse of the whole collection says there, as the forms over a string say it,
+					// starved where the Try form below is: more input could still have fit where it stopped.
+					using (file.Block("if (end <= start)"))
+						ThrowElementRefusal(
+							file, name,
+							machine.ReadsRecovery && !machine.InPlace
+								? "failure.OutOfInput == failure.Position + 1 || failure.Position >= text.End && !text.Peek(failure.Position, out _)"
+								: "failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _)",
+							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
+							publication.YieldMinimum > 0 ? "start > 0" : null,
+							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: null);
+
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
 
