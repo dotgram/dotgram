@@ -300,6 +300,7 @@ sealed partial class GrammarNormalizer
 		// before the left-recursive rules are rewritten, which makes a fold of the construction on each alternative.
 		normalizer.CheckLookaheadCaptures();
 		normalizer.DecideValues();
+		normalizer.RefuseUnfoldedTypedCaptures();
 		normalizer.RealiseBeforeRecursion();
 		normalizer.RewriteLeftRecursion();
 		normalizer.ComputeNullability();
@@ -900,8 +901,9 @@ sealed partial class GrammarNormalizer
 			}
 
 			// And a step that captures, where no alternative builds: there is no fold to hand
-			// the capture to (§4.3).
-			if (!NodeWalk.Descendants(alternatives).Any(static one => one is Node.Construct))
+			// the capture to (§4.3). A rule whose value its type builds was held to this before that
+			// value was written on its alternatives (RefuseUnfoldedTypedCaptures).
+			if (!TypeBuilds(value) && !NodeWalk.Descendants(alternatives).Any(static one => one is Node.Construct))
 				foreach (var alternative in alternatives)
 					if (BoundHead(alternative, rule) is null && Tail(alternative, rule) is var (step, accumulator))
 						RefuseUnbuiltFoldCapture(rule, step, accumulator);
@@ -994,6 +996,44 @@ sealed partial class GrammarNormalizer
 			bases.Count == 1 ? bases[0] : new Node.Choice(bases),
 			new Node.Repeat(tails.Count == 1 ? tails[0] : new Node.Choice(tails), 0, null),
 		]);
+	}
+
+	/// <summary>
+	/// A step that captures, in a left-recursive rule whose value its type builds — the one call of the type, or the
+	/// construction its names fill — and that writes no '=>' (§4.3): refused as in a rule that builds nothing.
+	/// </summary>
+	/// <remarks>
+	/// Asked of the body as the author wrote it, before that value is written on each alternative: the construction written
+	/// there is no fold, and the captures it brings, the leading call's included, are not the author's. Taken for a fold,
+	/// it built the rule and dropped every step's capture without a word.
+	/// </remarks>
+	void RefuseUnfoldedTypedCaptures()
+	{
+		_forwarders = null;
+
+		foreach (var rule in _rules)
+		{
+			if (!_ruleValues.TryGetValue(rule, out var value) || !TypeBuilds(value) || !_bodies.TryGetValue(rule, out var body))
+				continue;
+
+			// Through the rules that only forward, as the rewrite will read it; the body itself is left as it is, for the value
+			// to be written on first.
+			var alternatives = Unfolded(rule, Alternatives(body));
+
+			_bodies[rule] = body;
+
+			foreach (var alternative in alternatives)
+				if (BoundHead(alternative, rule) is null && Tail(alternative, rule) is var (step, accumulator))
+					RefuseUnbuiltFoldCapture(rule, step, accumulator);
+		}
+
+		_forwarders = null;
+	}
+
+	/// <summary>Whether a rule's value is built from its type rather than a '=>' (§4.1): the call of the type, or its names.</summary>
+	static bool TypeBuilds(RuleValue? value)
+	{
+		return value is { Source: ValueSource.Operand or ValueSource.Constructed };
 	}
 
 	/// <summary>The forwarders as the bodies stand, while <see cref="RewriteLeftRecursion"/> leaves them standing.</summary>
