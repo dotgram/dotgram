@@ -116,9 +116,12 @@ static class EmittedCode
 		string? declarationMembers = null,
 		IEnumerable<string>? sourceParts = null,
 		IEnumerable<string>? symbols = null,
-		bool utf8Literals = false)
+		bool utf8Literals = false,
+		OptimizationLevel optimization = OptimizationLevel.Debug)
 	{
 		var compilation = Create(source, className, @namespace, declarationMembers, sourceParts, symbols, utf8Literals);
+
+		compilation = compilation.WithOptions(compilation.Options.WithOptimizationLevel(optimization));
 
 		using var stream = new MemoryStream();
 

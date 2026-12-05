@@ -70,7 +70,7 @@ public sealed class SnapshotTests
 	}
 
 	/// <summary>The symbols a rendering is compiled with: those its options write text behind.</summary>
-	static string[]? Symbols(GramCompilerOptions options)
+	internal static string[]? Symbols(GramCompilerOptions options)
 	{
 		var symbols = new List<string>();
 

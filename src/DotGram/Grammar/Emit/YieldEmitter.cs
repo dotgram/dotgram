@@ -39,7 +39,7 @@ static partial class CSharpEmitter
 
 		if (tracing is not null)
 		{
-			using (Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, reads: true))
+			using (Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, reads: true, wraps: true))
 				file.Line($"return {TracedOf(EmittedNameOf(publication))}({limits}input{gives}, Tracing_DotGram.Value);");
 
 			file.Line();
@@ -47,7 +47,7 @@ static partial class CSharpEmitter
 		}
 
 		using (tracing is null
-			? Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, text.Probes)
+			? Form(file, publication, type, EmittedNameOf(publication), $"string input{takes}", limited, text.Probes, wraps: false)
 			: file.Block($"static {type} {TracedOf(EmittedNameOf(publication))}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			if (publication.YieldRecovery) file.Line("var ordinal = 0;");
