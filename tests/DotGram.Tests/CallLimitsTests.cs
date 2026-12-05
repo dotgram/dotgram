@@ -279,16 +279,18 @@ public sealed class CallLimitsTests
 			"parse Value as Streamed stream\n" +
 			"parse Value as Octets stream bytes\n" +
 			"find Value as Each\n" +
-			"parse Values as All yield",
+			"parse Values as All yield\n" +
+			"Sum : @int = l: Sum & '+' & r: Sum << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))\n" +
+			"positional parse Sum as Summed",
 			new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance });
 
 		EmittedCode.Quiet(result.Diagnostics);
 
-		var lines     = Assert.Single(result.Sources).Text.Split('\n');
-		var attribute = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
-		var limited   = 0;
-		var marked    = 0;
-		var entries   = 0;
+		var lines         = Assert.Single(result.Sources).Text.Split('\n');
+		var attribute     = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
+		var limited       = 0;
+		var limitedMarked = 0;
+		var entries       = 0;
 
 		for (var index = 0; index < lines.Length; index++)
 		{
@@ -296,18 +298,15 @@ public sealed class CallLimitsTests
 
 			if (line == attribute)
 			{
-				marked++;
+				var next = lines[index + 1].Trim();
 
-				if (lines[index - 1].Contains(", read by methods.</summary>", StringComparison.Ordinal))
-				{
+				if (next.StartsWith("static int RecWhole_", StringComparison.Ordinal))
 					entries++;
+				else if (next.Contains("(ParserLimits? limits, ", StringComparison.Ordinal))
+					limitedMarked++;
 
-					Assert.StartsWith("static int ", lines[index + 1].Trim(), StringComparison.Ordinal);
-				}
-				else
-				{
-					Assert.Contains("(ParserLimits? limits, ", lines[index + 1], StringComparison.Ordinal);
-				}
+				// The plain forms, public to the grammar's users, are left to be inlined.
+				Assert.DoesNotContain("public static ", next, StringComparison.Ordinal);
 			}
 			else if (line.Contains("static ", StringComparison.Ordinal) && line.Contains("Limited", StringComparison.Ordinal) && line.Contains("_DotGram_", StringComparison.Ordinal) && line.Contains("(ParserLimits? limits, ", StringComparison.Ordinal))
 			{
@@ -319,7 +318,7 @@ public sealed class CallLimitsTests
 
 		Assert.True(limited >= 4, $"only {limited} limited forms were found");
 		Assert.True(entries >= 1, "no reader entry was found");
-		Assert.Equal(limited + entries, marked);
+		Assert.Equal(limited, limitedMarked);
 	}
 
 	/// <summary>
