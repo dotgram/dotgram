@@ -50,7 +50,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -68,7 +68,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = RecWhole_DotGram_Sum(text, 0, ref failure, out recognized, parserWhole);
@@ -158,7 +158,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, 0, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -235,7 +235,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -253,7 +253,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
@@ -363,7 +363,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -449,7 +449,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
@@ -467,7 +467,7 @@ namespace DotGram.Snapshots
 				if (end < 0)
 				{
 					failure = new Failure { Limits = failure.Limits, Unasked = true };
-					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+					read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 					try
 					{
 						end = Rec_DotGram_Sum(text, at, ref failure, out recognized, parserWhole);
@@ -577,7 +577,7 @@ namespace DotGram.Snapshots
 				var parserWhole = global::System.MemoryExtensions.AsMemory(input, 0, at + length);
 				var failure = new Failure { Quiet = true, Limits = limits };
 
-				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, "methods", input, null, 0, 0, 0);
+				var read = Began_DotGram(ref failure, Tracing_DotGram.Value, "Sum", false, at, GramMachine.Methods, input, null, 0, 0, 0);
 				int recognized;
 				int end;
 
