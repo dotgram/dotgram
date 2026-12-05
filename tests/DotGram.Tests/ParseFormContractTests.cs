@@ -5,9 +5,13 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 
+using DotGram.Generation;
 using DotGram.Grammar;
 using DotGram.Language;
 using DotGram.Tests.Generated;
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 using Xunit;
 
@@ -202,6 +206,140 @@ public sealed class ParseFormContractTests
 
 		foreach (var source in sources)
 			Assert.DoesNotMatch("///[^\n]*\\(docs/syntax\\.md §", source);
+	}
+
+	/// <summary>
+	/// The value a <c>bool TryParse…(…, out T value)</c> hands out is <c>[MaybeNullWhen(false)]</c>: a nullable-enabled
+	/// caller is warned where it reads the value after a refusal, and not where it reads it after a reading.
+	/// </summary>
+	[Fact]
+	public void The_value_of_a_refused_try_is_maybe_null()
+	{
+		const string Source = """
+			#nullable enable
+			[DotGram.Gram("Word : @string = t: ['a'..'z']+ => @(t)\nparse Word")]
+			public static partial class Host
+			{
+			}
+
+			public static class Caller
+			{
+				public static int Refused(string text)
+				{
+					if (!Host.TryParseWord(text, out var value))
+						return value.Length;
+
+					return 0;
+				}
+
+				public static int Read(string text)
+				{
+					if (Host.TryParseWord(text, out var value))
+						return value.Length;
+
+					return 0;
+				}
+			}
+			""";
+
+		GeneratorDriverTests.RunGenerator(Source, out var output);
+
+		var warned = output.GetDiagnostics(TestContext.Current.CancellationToken)
+			.Where(static one => one.Id == "CS8602")
+			.Select(one => one.Location.GetLineSpan().StartLinePosition.Line)
+			.ToArray();
+
+		Assert.Equal([11], warned);
+	}
+
+	/// <summary>
+	/// The annotations a signature carries are written where the compilation sees their attributes, from the framework
+	/// or a polyfill: on netstandard2.0 with none, none. <c>[StringSyntax]</c> names the language of a host that declares
+	/// one, on the text of its <c>parse</c> methods only, not on a reader, bytes or a <c>find</c>.
+	/// </summary>
+	[Theory]
+	[InlineData("net10.0", "", true)]
+	[InlineData("netstandard2.0", "", false)]
+	[InlineData("netstandard2.0", Polyfill, true)]
+	public void The_annotations_are_written_where_the_compilation_sees_them(string framework, string declared, bool seen)
+	{
+		var host = Annotated(framework, "[DotGram.GramLanguage(\"words\")]\n", declared);
+
+		Assert.Equal(seen, host.Contains("[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string value", StringComparison.Ordinal));
+
+		var marked = Signatures(host).Where(static one => one.Contains("StringSyntax", StringComparison.Ordinal)).ToArray();
+
+		if (!seen)
+		{
+			Assert.Empty(marked);
+
+			return;
+		}
+
+		Assert.Contains(marked, static one => one.StartsWith("public static string ParseWord(", StringComparison.Ordinal));
+		Assert.Contains(marked, static one => one.Contains("TryParseWord([global::System.Diagnostics.CodeAnalysis.StringSyntax(\"words\")] string input, int at)", StringComparison.Ordinal));
+		Assert.Contains(marked, static one => one.Contains("out string value", StringComparison.Ordinal));
+		Assert.All(marked, static one => Assert.Contains("[global::System.Diagnostics.CodeAnalysis.StringSyntax(\"words\")] string input", one, StringComparison.Ordinal));
+		Assert.DoesNotContain(marked, static one => one.Contains("FindWord", StringComparison.Ordinal) || one.Contains("TextReader", StringComparison.Ordinal));
+		Assert.Contains(Signatures(host), static one => one.Contains("FindWord(string input)", StringComparison.Ordinal));
+		Assert.DoesNotContain("StringSyntax", Annotated(framework, "", declared), StringComparison.Ordinal);
+	}
+
+	/// <summary>The two attributes, declared by the consumer's own assembly as a polyfill does.</summary>
+	const string Polyfill = """
+		namespace System.Diagnostics.CodeAnalysis
+		{
+			[AttributeUsage(AttributeTargets.Parameter)]
+			internal sealed class MaybeNullWhenAttribute : Attribute
+			{
+				public MaybeNullWhenAttribute(bool returnValue) { }
+			}
+
+			[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Field | AttributeTargets.Property)]
+			internal sealed class StringSyntaxAttribute : Attribute
+			{
+				public StringSyntaxAttribute(string syntax) { }
+			}
+		}
+		""";
+
+	/// <summary>
+	/// What the generator writes for a host over <paramref name="framework"/>'s references, with
+	/// <paramref name="attributes"/> on it and <paramref name="declared"/> beside it. Over net10.0 the compilation is
+	/// held to building without an error; netstandard2.0 alone lacks the spans a parser reads, which a consumer brings
+	/// with a package, and only what the generator wrote is looked at.
+	/// </summary>
+	static string Annotated(string framework, string attributes, string declared)
+	{
+		var source = "#nullable enable\n" +
+			"[DotGram.Gram(\"Word : @string = t: ['a'..'z']+ => @(t)\\npositional parse Word\\nfind Word as FindWord\\nparse Word as Lines stream\")]\n" +
+			attributes +
+			"public static partial class Host\n{\n}\n" + declared;
+		var parse       = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.CSharp8);
+		var references  = framework == "net10.0"
+			? (IEnumerable<MetadataReference>)Basic.Reference.Assemblies.Net100.References.All
+			: Basic.Reference.Assemblies.NetStandard20.References.All;
+		var compilation = CSharpCompilation.Create(
+			"Annotated",
+			[CSharpSyntaxTree.ParseText(source, parse, cancellationToken: TestContext.Current.CancellationToken)],
+			references,
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+		CSharpGeneratorDriver
+			.Create([new GramGenerator().AsSourceGenerator()], parseOptions: parse)
+			.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, TestContext.Current.CancellationToken);
+
+		var errors = output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error).ToArray();
+
+		Assert.True(framework != "net10.0" || errors.Length == 0, string.Join("\n", errors.Select(static one => one.ToString())));
+
+		return string.Join("\n", output.SyntaxTrees.Skip(1).Select(tree => tree.GetText(TestContext.Current.CancellationToken).ToString()));
+	}
+
+	/// <summary>The public methods' signatures in generated text, one a line.</summary>
+	static IEnumerable<string> Signatures(string source)
+	{
+		return source.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("public static ", StringComparison.Ordinal));
 	}
 
 	/// <summary>The anchor a heading of a Markdown document has on the site that publishes the repository's files.</summary>
