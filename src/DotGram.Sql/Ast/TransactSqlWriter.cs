@@ -5,10 +5,12 @@ namespace DotGram.Sql.Ast;
 
 /// <summary>T-SQL's text of the common tree.</summary>
 /// <remarks>
-/// The same text <see cref="SqlWriter.Write(ISqlNode)"/> prints, and in addition a refusal of the trees T-SQL would read as
-/// another tree in three ways: a reserved word written plain where a name stands, a value where a condition stands and
-/// a condition where a value stands, and a signed number where T-SQL reads an expression and the reverse. It promises no
-/// more than that: a tree it writes is one the T-SQL grammar's own checks, beyond those three, may still refuse.
+/// The text <see cref="SqlWriter.Write(ISqlNode)"/> prints, but for T-SQL's own forms of a constant — a binary string
+/// written <c>0x0A</c> where the standard writes <c>X'0A'</c>, a string in one part where a spelling continued it across
+/// parts T-SQL does not read — and in addition a refusal of the trees T-SQL would read as another tree in three ways: a
+/// reserved word written plain where a name stands, a value where a condition stands and a condition where a value
+/// stands, and a signed number where T-SQL reads an expression and the reverse. It promises no more than that: a tree it
+/// writes is one the T-SQL grammar's own checks, beyond those three, may still refuse.
 /// </remarks>
 public static class TransactSqlWriter
 {
