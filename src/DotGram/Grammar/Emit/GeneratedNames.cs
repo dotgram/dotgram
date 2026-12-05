@@ -64,6 +64,9 @@ static partial class CSharpEmitter
 		// The iterator a trace build hands the sink to, of a publication or of one of the forms above.
 		"Traced", "TracedOwn",
 
+		// A publication's form, and the Try beside it, that takes the limits of one call (CSharpEmitter.LimitedOf).
+		"Limited", "LimitedTry",
+
 		// A machine's, named after the rule it was compiled for, or with no name where it is the only one.
 		"Recognize{v}", "RecognizeDispatch{v}", "RecognizePart{v}#", "RecognizeGuard{v}#", "RecognizeGuardKey{v}#",
 		"RecognizeSharpen{v}#", "RecognizeFurther{v}", "RecognizeRanOut{v}", "RecognizeUnrecorded{v}",

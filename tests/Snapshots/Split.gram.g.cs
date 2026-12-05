@@ -11,7 +11,23 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string[] ParseScript(string input)
 		{
-			var match = TryParseScript(input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseScript(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+		}
+
+		internal static string[] Limited_DotGram_ParseScript(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseScript(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -26,6 +42,35 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Script</c>, answering rather than throwing.</summary>
 		public static Match<string[]> TryParseScript(string input)
 		{
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure { Quiet = true };
+
+			var end = RecWhole_DotGram_Script(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				failure = new Failure { Unasked = true, Doors = failure.Position };
+				end     = RecWhole_DotGram_Script(text, 0, ref failure, out recognized);
+			}
+
+			if (end < 0)
+			{
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Script'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, 0, end);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input)
+		{
+			_ = limits;
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -73,6 +118,26 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, out string[] value)
+		{
+			_ = limits;
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure { Quiet = true };
+
+			var end = RecWhole_DotGram_Script(text, 0, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			return true;
+		}
+
 		/// <summary>Reads a <c>Script</c> beginning at <paramref name="at"/>.</summary>
 		/// <remarks>
 		/// The input is not required to end there: what comes back says where the
@@ -81,6 +146,45 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static Match<string[]> TryParseScript(string input, int at)
 		{
+			if (at < 0 || at > input.Length)
+			{
+				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure { Quiet = true };
+
+			var end = Rec_DotGram_Script(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				failure = new Failure { Unasked = true, Doors = failure.Position };
+				end     = Rec_DotGram_Script(text, at, ref failure, out recognized);
+			}
+
+			var began = failure.Began;
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Script'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, began, end - began);
+		}
+
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at)
+		{
+			_ = limits;
+
 			if (at < 0 || at > input.Length)
 			{
 				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
@@ -146,6 +250,32 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, out string[] value)
+		{
+			_ = limits;
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input);
+			var failure = new Failure { Quiet = true };
+
+			var end = Rec_DotGram_Script(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			var began = failure.Began;
+
+			value = recognized;
+			at = end;
+
+			return true;
+		}
+
 		/// <summary>Reads a <c>Script</c> inside a window of the input.</summary>
 		/// <remarks>
 		/// The reading begins at <paramref name="at"/> and sees no character from
@@ -189,6 +319,45 @@ namespace DotGram.Snapshots
 			return Match<string[]>.Success(recognized, began, end - began);
 		}
 
+		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, int at, int length)
+		{
+			_ = limits;
+
+			if (at < 0 || length < 0 || at > input.Length - length)
+			{
+				return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
+			}
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure { Quiet = true };
+
+			var end = Rec_DotGram_Script(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				failure = new Failure { Unasked = true, Doors = failure.Position };
+				end     = Rec_DotGram_Script(text, at, ref failure, out recognized);
+			}
+
+			var began = failure.Began;
+
+			if (end < 0)
+			{
+				if (failure.Position < at)
+					failure.Position = at;
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Script'.";
+
+				return Match<string[]>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, failure.Position, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			return Match<string[]>.Success(recognized, began, end - began);
+		}
+
 		/// <summary>Reads a <c>Script</c> at <paramref name="at"/>, answering only whether one is there.</summary>
 		/// <remarks>
 		/// Nothing is said about a refusal: <c>TryParseScript</c> returning a match says where and why.
@@ -197,6 +366,32 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseScript(string input, ref int at, int length, out string[] value)
 		{
+			if (at < 0 || length < 0 || at > input.Length - length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+
+			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
+			var failure = new Failure { Quiet = true };
+
+			var end = Rec_DotGram_Script(text, at, ref failure, out var recognized);
+
+			if (end < 0)
+			{
+				value = default!;
+				return false;
+			}
+
+			var began = failure.Began;
+
+			value = recognized;
+			at = end;
+
+			return true;
+		}
+
+		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, int length, out string[] value)
+		{
+			_ = limits;
+
 			if (at < 0 || length < 0 || at > input.Length - length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -476,6 +671,123 @@ namespace DotGram.Snapshots
 				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.IO.TextReader input)
+		{
+			_ = limits;
+
+			var window = new Window_DotGram(input, 4096);
+			var start  = 0;
+			var furthest = 0L;
+
+			var triviaFailureLead = new Failure();
+			int triviaEndLead;
+
+			while (true)
+			{
+				triviaFailureLead = new Failure();
+				triviaEndLead = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureLead);
+
+				if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
+				{
+					window.Extend(ref start);
+					continue;
+				}
+
+				break;
+			}
+
+			if (window.Offset + triviaFailureLead.Position > furthest)
+				furthest = window.Offset + triviaFailureLead.Position;
+
+			if (triviaEndLead >= 0)
+				start = triviaEndLead;
+
+			// every Command
+			while (true)
+			{
+				var seamFailure0 = new Failure();
+				int seamEnd0;
+
+				while (true)
+				{
+					seamFailure0 = new Failure();
+					seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+
+					if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
+					{
+						window.Extend(ref start);
+						continue;
+					}
+
+					break;
+				}
+
+				if (window.Offset + seamFailure0.Position > furthest)
+					furthest = window.Offset + seamFailure0.Position;
+
+				if (seamEnd0 >= 0)
+					start = seamEnd0;
+
+				var failure0 = new Failure();
+				string value0 = default!;
+				int end0;
+
+				while (true)
+				{
+					failure0 = new Failure();
+					end0     = Rec_DotGram_Command(window.Span(), start, ref failure0, out value0);
+
+					if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+					{
+						window.Extend(ref start);
+						continue;
+					}
+
+					break;
+				}
+
+				if (window.Offset + failure0.Position > furthest)
+					furthest = window.Offset + failure0.Position;
+
+				if (end0 < 0)
+					break;
+
+				yield return value0;
+				start = end0;
+			}
+
+			var triviaFailureTrail = new Failure();
+			int triviaEndTrail;
+
+			while (true)
+			{
+				triviaFailureTrail = new Failure();
+				triviaEndTrail = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureTrail);
+
+				if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
+				{
+					window.Extend(ref start);
+					continue;
+				}
+
+				break;
+			}
+
+			if (window.Offset + triviaFailureTrail.Position > furthest)
+				furthest = window.Offset + triviaFailureTrail.Position;
+
+			if (triviaEndTrail >= 0)
+				start = triviaEndTrail;
+
+			while (start >= window.Length && !window.Ended)
+			{
+				window.Extend(ref start);
+			}
+
+			if (start < window.Length)
+				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+		}
+
 		/// <summary>The same, over a sequence of lines (docs/syntax.md §6.3).</summary>
 		/// <remarks>
 		/// The lines are read as though they were a file, with a newline put back on the
@@ -484,16 +796,34 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseScript(global::System.Collections.Generic.IEnumerable<string> input)
 		{
+			ParserLimits? limits = null;
+
 			if (input is null)
 				throw new global::System.ArgumentNullException(nameof(input));
 
-			return OverLines_DotGram(input);
+			return OverLines_DotGram(limits, input);
 
-			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
+			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
 				using var lines_DotGram = new Lines_DotGram(input);
 
-				foreach (var item_DotGram in global::DotGram.Snapshots.Split.ParseScript(lines_DotGram))
+				foreach (var item_DotGram in global::DotGram.Snapshots.Split.Limited_DotGram_ParseScript(limits, lines_DotGram))
+					yield return item_DotGram;
+			}
+		}
+
+		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+		{
+			if (input is null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			return OverLines_DotGram(limits, input);
+
+			static global::System.Collections.Generic.IEnumerable<string> OverLines_DotGram(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
+			{
+				using var lines_DotGram = new Lines_DotGram(input);
+
+				foreach (var item_DotGram in global::DotGram.Snapshots.Split.Limited_DotGram_ParseScript(limits, lines_DotGram))
 					yield return item_DotGram;
 			}
 		}
@@ -1113,6 +1443,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

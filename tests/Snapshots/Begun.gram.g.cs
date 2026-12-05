@@ -11,7 +11,23 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string ParseItems(string input)
 		{
-			var match = TryParseItems(input);
+			ParserLimits? limits = null;
+
+			var match = LimitedTry_DotGram_ParseItems(limits, input);
+
+			if (match.IsSuccess)
+				return match.Value;
+
+			var error = match.Error!;
+
+			throw new global::System.FormatException(
+				(error.EndsWith(".", global::System.StringComparison.Ordinal) ? error.Substring(0, error.Length - 1) : error) +
+				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+		}
+
+		internal static string Limited_DotGram_ParseItems(ParserLimits? limits, string input)
+		{
+			var match = LimitedTry_DotGram_ParseItems(limits, input);
 
 			if (match.IsSuccess)
 				return match.Value;
@@ -92,12 +108,121 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(whole, 0, over);
 		}
 
+		internal static Match<string> LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input)
+		{
+			_ = limits;
+
+			var source = input;
+			var tokens = Tokenize_DotGram(source);
+
+			var starts  = tokens.Starts;
+			var lengths = tokens.Lengths;
+			var count   = tokens.Count;
+
+			if (tokens.Stopped >= 0)
+			{
+				var at = tokens.Stopped;
+
+				Recycle_DotGram(tokens);
+
+				var stopped = at < source.Length ? source[at] : '\0';
+
+				return Match<string>.Failed(Outcome.NoMatch, at >= source.Length ? "Expected more input." : "Unexpected character '" + (global::System.Char.IsControl(stopped) || stopped == '\'' || stopped == '\\' ? "\\u" + ((int)stopped).ToString("X4", global::System.Globalization.CultureInfo.InvariantCulture) : stopped.ToString()) + "'.", at, null, null);
+			}
+
+			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
+			var failure = new Failure { Quiet = true };
+
+			var end = RecWhole_DotGram_Items(text, 0, ref failure, out var recognized, source, starts, lengths);
+
+			if (end < 0)
+			{
+				failure = new Failure { Unasked = true, Doors = failure.Position };
+				end     = RecWhole_DotGram_Items(text, 0, ref failure, out recognized, source, starts, lengths);
+			}
+
+			if (end < 0)
+			{
+				if (tokens.Cut && failure.Position >= count - 1)
+				{
+					Recycle_DotGram(tokens);
+
+					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+				}
+
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+
+				var otherwise = starved
+					? "Expected more input."
+					: "Input does not match 'Items'.";
+
+				var at = failure.Position < count ? starts[failure.Position] : source.Length;
+
+				Recycle_DotGram(tokens);
+
+				return Match<string>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, otherwise, at, failure.Expected, Handed_DotGram(failure.ExpectedMore));
+			}
+
+			if (tokens.Cut && end == count)
+			{
+				Recycle_DotGram(tokens);
+
+				return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
+			}
+
+			var whole = recognized;
+			var over  = end == 0 ? 0 : starts[end - 1] + lengths[end - 1];
+
+			Recycle_DotGram(tokens);
+
+			return Match<string>.Success(whole, 0, over);
+		}
+
 		/// <summary>Parses the whole input as <c>Items</c>, answering only whether it is one.</summary>
 		/// <remarks>
 		/// Nothing is said about a refusal: <c>TryParseItems</c> returning a match says where and why.
 		/// </remarks>
 		public static bool TryParseItems(string input, out string value)
 		{
+			var source = input;
+			var tokens = Tokenize_DotGram(source);
+
+			var starts  = tokens.Starts;
+			var lengths = tokens.Lengths;
+			var count   = tokens.Count;
+
+			if (tokens.Stopped >= 0 || tokens.Cut)
+			{
+				Recycle_DotGram(tokens);
+
+				value = default!;
+				return false;
+			}
+
+			var text    = new global::System.ReadOnlySpan<char>(tokens.Kinds, 0, count);
+			var failure = new Failure { Quiet = true };
+
+			var end = RecWhole_DotGram_Items(text, 0, ref failure, out var recognized, source, starts, lengths);
+
+			if (end < 0)
+			{
+				Recycle_DotGram(tokens);
+
+				value = default!;
+				return false;
+			}
+
+			value = recognized;
+
+			Recycle_DotGram(tokens);
+
+			return true;
+		}
+
+		internal static bool LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input, out string value)
+		{
+			_ = limits;
+
 			var source = input;
 			var tokens = Tokenize_DotGram(source);
 
@@ -812,6 +937,43 @@ namespace DotGram.Snapshots
 			internal Match<TOther> Refusal<TOther>(long position, string otherwise)
 			{
 				return Match<TOther>.Failed(Outcome, _otherwise ?? otherwise, position, _expected, _tied);
+			}
+
+			internal Refusal_DotGram? Held_DotGram()
+			{
+				if (IsSuccess)
+					return null;
+
+				return new Refusal_DotGram(_otherwise!, _expected, _tied);
+			}
+		}
+
+		internal sealed class Refusal_DotGram
+		{
+			private readonly string _otherwise;
+
+			private readonly string[]? _expected;
+
+			private readonly string[][]? _tied;
+
+			internal Refusal_DotGram(string said, string[]? expected, string[][]? tied)
+			{
+				_otherwise = said;
+				_expected  = expected;
+				_tied      = tied;
+			}
+
+			public string Error
+			{
+				get
+				{
+					return Match<object?>.Failed(Outcome.NoMatch, _otherwise, 0, _expected, _tied).Error!;
+				}
+			}
+
+			public override string ToString()
+			{
+				return Error;
 			}
 		}
 

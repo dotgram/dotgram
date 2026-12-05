@@ -433,7 +433,13 @@ static partial class CSharpEmitter
 		var bytes      = machine.BufferedBytes;
 		var type       = (bytes ? results.ForBytes() : results).QualifiedOf(publication.Rule);
 		var parameters = buffered ? ", int? bufferSize = null, int? maxRetained = null" : "";
-		var construct  = buffered ? "(input, bufferSize ?? DefaultBufferSize, maxRetained ?? Limits.MaxBufferedInputLength)" : "(input)";
+		// The forms that take the limits of one call (LimitedOf), which the public ones call: what they hold the
+		// input to where the call passes no maxRetained, and what a reader that probes the stack begins with.
+		var limited    = LimitedOf(publication, tries: false);
+		var tries      = LimitedOf(publication, tries: true);
+		var probes     = compiled.Direct && machine.Probes && limited is not null;
+		var limits     = limited is null ? "" : "limits, ";
+		var construct  = buffered ? $"(input, bufferSize ?? DefaultBufferSize, maxRetained ?? {LimitsRead(limited)}.MaxBufferedInputLength)" : "(input)";
 		var forward    = buffered ? ", bufferSize, maxRetained" : "";
 		var value      = publication.ResultType is { } contract ? contract.Element + (contract.IsSequence ? "[]" : "") : type ?? (bytes ? "byte[]" : "string");
 		var match      = $"{MatchType}<{value}>";
@@ -456,20 +462,29 @@ static partial class CSharpEmitter
 				(machine.UsesContext ? ", context" : "");
 
 			// Called through the class: the parameter is `input`, and so may the publication be.
-			void Forward(string returns, string name)
+			void Forward(string returns, string name, string? limitedName)
 			{
 				file.Line("/// <summary>The same, over bytes the caller already holds.</summary>");
-				file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({passed});");
+
+				if (limitedName is null)
+				{
+					file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({passed});");
+
+					return;
+				}
+
+				using (Form(file, publication, returns, name, $"byte[] input{context}", limitedName, reads: true))
+					file.Line($"return {results.MemberOf(limitedName)}(limits, {passed});");
 			}
 
 			if (publication.Kind == PublishKind.Yield)
-				Forward($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>", method);
+				Forward($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>", method, limited);
 			else if (publication.Kind == PublishKind.Find)
-				Forward($"global::System.Collections.Generic.IEnumerable<{match}>", method);
+				Forward($"global::System.Collections.Generic.IEnumerable<{match}>", method, limited);
 			else
 			{
-				Forward(match, "Try" + method);
-				Forward(value, method);
+				Forward(match, "Try" + method, tries);
+				Forward(value, method, limited);
 			}
 		}
 		// A buffered lazy overload is not the iterator itself. An iterator keeps each parameter
@@ -478,27 +493,32 @@ static partial class CSharpEmitter
 		// its arguments at the call, then hands plain ints to a private iterator.
 		var lazyConstruct = buffered ? "(input, bufferSize, maxRetained)" : construct;
 
+		// The iterator is handed the limits only where its reader reads them: a parameter is a field of the
+		// iterator, twice.
+		var iterated  = probes ? "ParserLimits? limits, " : "";
+		var iterating = probes ? "limits, " : "";
+
 		// Where the build traces, the sink set where the call is made, handed to the iterator: its
 		// body runs at the first MoveNext, by when the scope may be gone.
 		var traced         = tracing is null ? "" : ", GramTrace? trace";
 		var tracedArgument = tracing is null ? "" : ", Tracing_DotGram.Value";
 		var machineKind    = compiled.Direct ? "methods" : "engine";
 
-		string Lazily(string returns)
+		IDisposable Lazily(string returns)
 		{
 			var iterator = Named("Iterate", method);
 
 			if (!buffered && tracing is null)
-				return $"{AccessOf(publication)} static {returns} {method}({inputType} input{context})";
+				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes);
 
 			if (!buffered)
 			{
 				file.Line($"/// <summary>Reads <c>{name}</c> from bytes the caller already holds, one at a time as they are asked for.</summary>");
 
-				using (file.Block($"{AccessOf(publication)} static {returns} {method}({inputType} input{context})"))
-					file.Line($"return {iterator}(input{(machine.UsesContext ? ", context" : "")}{tracedArgument});");
+				using (Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes))
+					file.Line($"return {iterator}({iterating}input{(machine.UsesContext ? ", context" : "")}{tracedArgument});");
 
-				return $"private static {returns} {iterator}({inputType} input{context}{traced})";
+				return file.Block($"private static {returns} {iterator}({iterated}{inputType} input{context}{traced})");
 			}
 
 			// The overload the caller sees, in front of the iterator: what it says is what the
@@ -511,17 +531,17 @@ static partial class CSharpEmitter
 			file.Line("/// Stopping early leaves whatever was read ahead in that buffer.");
 			file.Line("/// </remarks>");
 
-			using (file.Block($"{AccessOf(publication)} static {returns} {method}({inputType} input{context}{parameters})"))
+			using (Form(file, publication, returns, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 			{
 				file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
 				file.Line("var capacity = bufferSize ?? DefaultBufferSize;");
-				file.Line("var limit = maxRetained ?? Limits.MaxBufferedInputLength;");
+				file.Line($"var limit = maxRetained ?? {LimitsRead(limited)}.MaxBufferedInputLength;");
 				file.Line("if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(bufferSize));");
 				file.Line("if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxRetained));");
-				file.Line($"return {iterator}(input{(machine.UsesContext ? ", context" : "")}, capacity, limit{tracedArgument});");
+				file.Line($"return {iterator}({iterating}input{(machine.UsesContext ? ", context" : "")}, capacity, limit{tracedArgument});");
 			}
 
-			return $"private static {returns} {iterator}({inputType} input{context}, int bufferSize, int maxRetained{traced})";
+			return file.Block($"private static {returns} {iterator}({iterated}{inputType} input{context}, int bufferSize, int maxRetained{traced})");
 		}
 
 		// One reading of the input, told to the sink where the build traces: `end` declared, and
@@ -543,7 +563,7 @@ static partial class CSharpEmitter
 		{
 			file.Line("/// <summary>Lazily parses consecutive buffered elements; leaves input open.</summary>");
 
-			using (file.Block(Lazily($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>")))
+			using (Lazily($"global::System.Collections.Generic.IEnumerable<{publication.ResultType!.Element}>"))
 			{
 				file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{lazyConstruct};");
 				file.Line("var start = 0;");
@@ -556,7 +576,9 @@ static partial class CSharpEmitter
 
 				using (file.Block("while (text.Peek(start, out _))"))
 				{
-					file.Line($"var failure = new {FailureType}()" + (publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
+					file.Line($"var failure = new {FailureType}()" + (probes
+						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
+						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
 					file.Line("if (end <= start) throw new global::System.FormatException(\"Invalid element at offset \" + failure.Position.ToString() + \".\");");
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
@@ -584,14 +606,14 @@ static partial class CSharpEmitter
 
 			file.Line("/// <summary>Lazily finds occurrences through a reusable buffer; leaves input open.</summary>");
 
-			using (file.Block(Lazily($"global::System.Collections.Generic.IEnumerable<{match}>")))
+			using (Lazily($"global::System.Collections.Generic.IEnumerable<{match}>"))
 			{
 				file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{lazyConstruct};");
 				file.Line("var start = 0;");
 
 				using (file.Block("while (true)"))
 				{
-					file.Line($"var failure = new {FailureType}();");
+					file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", true, "start", "trace");
 
 					using (file.Block("if (end >= 0)"))
@@ -610,10 +632,10 @@ static partial class CSharpEmitter
 		file.Line("/// <summary>Parses buffered input synchronously without retrying at refill boundaries.</summary>");
 		file.Line("/// <remarks>The caller owns input. Pending backtracking and captures may retain the whole input.</remarks>");
 
-		using (file.Block($"{AccessOf(publication)} static {match} Try{method}({inputType} input{context}{parameters})"))
+		using (Form(file, publication, match, $"Try{method}", $"{inputType} input{context}{parameters}", tries, buffered || probes))
 		{
 			file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{construct};");
-			file.Line($"var failure = new {FailureType}();");
+			file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
 
 			Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, 0{hands})", false, "0", null);
 
@@ -646,9 +668,9 @@ static partial class CSharpEmitter
 		file.Line($"/// The input is not <c>{name}</c>. <c>Try{method}</c> answers instead.");
 		file.Line("/// </exception>");
 
-		using (file.Block($"{AccessOf(publication)} static {value} {method}({inputType} input{context}{parameters})"))
+		using (Form(file, publication, value, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 		{
-			file.Line($"var match = Try{method}(input{(machine.UsesContext ? ", context" : "")}{forward});");
+			file.Line($"var match = {(tries is null ? $"Try{method}(" : $"{tries}({limits}")}input{(machine.UsesContext ? ", context" : "")}{forward});");
 			file.Line("if (match.IsSuccess)");
 			file.Then("return match.Value;");
 			file.Line();

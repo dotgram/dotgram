@@ -233,11 +233,12 @@ public sealed class LimitsTests
 		var host  = Deep();
 		var taken = Handed(host, Nest);
 
-		// Deep enough to need two at least, so that a limit of one below it is still a limit.
+		// Deep enough to need two at least, so that half of it is still a limit, and far enough below it that code
+		// compiled hot, with smaller frames than the code that counted, is still stopped by it.
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 		Assert.Equal(Depth, Run(host, Nest));
 
-		Call(host, "SetStacks", taken - 1);
+		Call(host, "SetStacks", taken / 2);
 		Assert.Equal("deep", Run(host, Nest));
 
 		Call(host, "SetStacks", taken);
@@ -451,13 +452,15 @@ public sealed class LimitsTests
 	}
 
 	/// <summary>
-	/// How many extra stacks a parse of the text takes, with nothing limiting them.
+	/// How many extra stacks a parse of the text takes, with nothing limiting them, counted once the code has settled:
+	/// the code the runtime compiles first has larger frames than the code it compiles once the methods are hot.
 	/// </summary>
 	static int Handed(Type host, string text)
 	{
 		var field = host.GetField("Handed")!;
 
 		Call(host, "SetStacks", 0);
+		Assert.Equal(Depth, Run(host, text));
 		field.SetValue(null, 0);
 		Assert.Equal(Depth, Run(host, text));
 
