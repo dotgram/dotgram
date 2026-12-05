@@ -295,6 +295,17 @@ public sealed class ScriptBatch
 	}
 
 	/// <summary>
+	/// A window of a text sent as it is, in one go: one batch, verbatim, with no separator, as a client with no syntax of
+	/// its own sends plain SQL.
+	/// </summary>
+	internal static ScriptBatch Verbatim(string text, int at, int length, string? sourceName)
+	{
+		var origin = new ScriptOrigin(sourceName, text);
+
+		return new ScriptBatch(text, at, length, 1, true, null, [new ScriptPiece(at, length, origin, at, length, false)]);
+	}
+
+	/// <summary>
 	/// The text the batch is a window of.
 	/// </summary>
 	public string Text { get; }

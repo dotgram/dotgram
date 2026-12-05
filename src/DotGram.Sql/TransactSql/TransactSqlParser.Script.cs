@@ -708,10 +708,19 @@ public abstract partial class TransactSqlParser
 		/// </summary>
 		public static Match<Ast.Batch[]> Script(string input, Func<ScriptBatch, Match<Ast.Statement[]>> read)
 		{
+			return Script(input, null, read);
+		}
+
+		/// <summary>
+		/// Reads a script as <see cref="Script(string, Func{ScriptBatch, Match{Ast.Statement[]}})"/> does, given what
+		/// the script is given: its name, variables and the files it may include.
+		/// </summary>
+		public static Match<Ast.Batch[]> Script(string input, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
+		{
 			if (input is null)
 				throw new ArgumentNullException(nameof(input));
 
-			var script  = SqlScript.Read(input);
+			var script  = SqlScript.Read(input, options);
 			var batches = new Ast.Batch[script.Batches.Count];
 			var refusal = default(Match<Ast.Batch[]>?);
 
