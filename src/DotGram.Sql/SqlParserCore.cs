@@ -77,6 +77,15 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 	internal abstract SqlMatch<LiteralValue> WindowValue          (string text, int at, int length);
 	internal abstract SqlMatch<DataType>     WindowDataType       (string text, int at, int length);
 
+	// ── From a position ──────────────────────────────────────────────────────
+
+	internal abstract SqlMatch<Statement[]>  FromSql            (string text, int at);
+	internal abstract SqlMatch<Statement>    FromStatement      (string text, int at);
+	internal abstract SqlMatch<Expression>   FromSearchCondition(string text, int at);
+	internal abstract SqlMatch<Expression>   FromExpression     (string text, int at);
+	internal abstract SqlMatch<LiteralValue> FromValue          (string text, int at);
+	internal abstract SqlMatch<DataType>     FromDataType       (string text, int at);
+
 	// ── The whole text ───────────────────────────────────────────────────────
 
 	internal abstract SqlMatch<Batch[]>      WholeScript         (string text, ScriptOptions? script);

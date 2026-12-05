@@ -8,6 +8,8 @@ using DotGram.Sql.TransactSql;
 
 using Xunit;
 
+using Ast = DotGram.Sql.Ast;
+
 using static DotGram.Sql.Tests.SqlParserApiTests;
 
 namespace DotGram.Sql.Tests;
@@ -134,10 +136,112 @@ public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 		Assert.Equal(1, empty);
 	}
 
-	/// <summary>A static entry of a text and a position, by name.</summary>
+	/// <summary>
+	/// Texts whose positions fall inside words, comments and strings as well as at their starts.
+	/// </summary>
+	static readonly string[] Positioned =
+	[
+		"SELECT 1", "-- c", "/* c */", "DATE '2020-01-01'", "x int", "1e5", "$10.5", "N'ab' + 'c''d'",
+		"SELECT a FROM t WHERE b = 'x y' -- c\n AND c = 1", "CAST(1 AS int) + 2", "a = 1 OR b IN (1, 2)",
+		"SELECT \"a b\" FROM t /* x */ ; SELECT 2", "INSERT INTO t VALUES (1, 'it''s')", "  SELECT  a  ",
+	];
+
+	/// <summary>
+	/// From every position of every text, each entry of each dialect answers as the static positional entry of the same
+	/// rule: a position inside a word, a comment or a string begins at the next word of the whole text, as the static
+	/// one does, plain and located, at T-SQL's oldest and newest level.
+	/// </summary>
+	[Theory]
+	[InlineData("TransactSql100")]
+	[InlineData("TransactSql170")]
+	[InlineData("StandardSql")]
+	[InlineData("Sql92")]
+	[InlineData("PostgreSql")]
+	public void Every_position_answers_as_the_static_positional_entry(string dialect)
+	{
+		var compared = 0;
+
+		foreach (var locate in new[] { false, true })
+		{
+			var (parser, door, names) = dialect switch
+			{
+				"TransactSql100" => ((ISqlParser)SqlParser.TransactSql(TransactSqlVersion.Sql2008, locate ? Located : null), typeof(TransactSqlParser.Located), TransactSqlNames("100")),
+				"TransactSql170" => (SqlParser.TransactSql(TransactSqlVersion.Sql2025, locate ? Located : null), typeof(TransactSqlParser.Located), TransactSqlNames("170")),
+				"StandardSql"    => (SqlParser.StandardSql(options: locate ? Located : null), typeof(SqlStandardParser), ["TryParseSql", "TryParseStatement", "TryParseSearchCondition", "TryParseExpression", "TryParseValue", "TryParseDataType"]),
+				"Sql92"          => (SqlParser.StandardSql(StandardSqlVersion.Sql92, locate ? Located : null), typeof(Sql92Parser), ["TryParseSql", "TryParseSelect", "TryParseSearchCondition", "TryParseValueExpression", "TryParseValue", "TryParseDataType"]),
+				_                => (SqlParser.PostgreSql(options: locate ? Located : null), locate ? typeof(PostgreSqlParser.Located) : typeof(PostgreSqlParser), new[] { "TryParseSql", "TryParseStatement", "TryParseSearchCondition", "TryParseExpression", "", "TryParseDataType" }),
+			};
+
+			var tsql = dialect.StartsWith("TransactSql", StringComparison.Ordinal);
+
+			for (var entry = 0; entry < names.Length; entry++)
+			{
+				if (names[entry].Length == 0)
+					continue;
+
+				var old = Positional(door, names[entry]);
+
+				foreach (var text in Positioned)
+				{
+					for (var at = 0; at <= text.Length; at++)
+					{
+						var reference = tsql ? TransactSqlReading(old, text, at, locate, carry: entry is 2 or 3) : old(text, at);
+						var what      = $"{names[entry]} '{text}' at {at}";
+
+						switch (entry)
+						{
+							case 0:  Same(reference, parser.TryParseSql(text, at), locate, what);             break;
+							case 1:  Same(reference, parser.TryParseStatement(text, at), locate, what);       break;
+							case 2:  Same(reference, parser.TryParseSearchCondition(text, at), locate, what); break;
+							case 3:  Same(reference, parser.TryParseExpression(text, at), locate, what);      break;
+							case 4:  Same(reference, parser.TryParseValue(text, at), locate, what);           break;
+							default: Same(reference, parser.TryParseDataType(text, at), locate, what);        break;
+						}
+
+						compared++;
+					}
+				}
+			}
+		}
+
+		output.WriteLine($"{compared} positional readings compared");
+
+		Assert.True(compared > 2_000, $"{compared} positional readings compared");
+	}
+
+	/// <summary>T-SQL's readings at a level, through the located door's internal entries, as the gateway's are read.</summary>
+	static string[] TransactSqlNames(string level)
+	{
+		return
+		[
+			"TryParseSyntaxSql" + level, "TryParseSyntaxStatement" + level, "TryParseSyntaxSearchCondition" + level,
+			"TryParseSyntaxExpression" + level, "TryParseSyntaxValue", "TryParseSyntaxDataType",
+		];
+	}
+
+	/// <summary>A T-SQL reading from a position, told its text and whether it locates, and its tree carried as the entries carry it.</summary>
+	static Answer TransactSqlReading(Func<string, int, Answer> read, string text, int at, bool locate, bool carry)
+	{
+		using var reading = Build.Over(text, locate);
+
+		var answer = read(text, at);
+
+		if (!answer.IsSuccess)
+			return answer;
+
+		return answer.Value switch
+		{
+			Build.Statement[] many => answer with { Value = Build.Carried(many, locate) },
+			Build.Statement one    => answer with { Value = Build.Carried(one, locate) },
+			Ast.Expression value when carry => answer with { Value = Build.Carried(value, locate) },
+			_ => answer,
+		};
+	}
+
+	/// <summary>A static entry of a text and a position, public or internal, by name.</summary>
 	static Func<string, int, Answer> Positional(Type door, string name)
 	{
-		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.Static, [typeof(string), typeof(int)])!;
+		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string), typeof(int)])!;
 
 		return (text, at) => Box(method.Invoke(null, [text, at])!);
 	}

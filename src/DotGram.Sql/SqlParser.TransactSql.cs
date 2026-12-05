@@ -321,6 +321,98 @@ sealed class TransactSqlDialectParser : SqlParserCore, ITransactSqlParser
 		return TransactSqlParser.Carried(read, old, _locate, out value);
 	}
 
+	// ── From a position, as the static positional entries read: tokens as the whole text has them ──
+
+	internal override SqlMatch<Ast.Statement[]> FromSql(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		var read = _version switch
+		{
+			TransactSqlVersion.Sql2008 => Located.LimitedTry_DotGram_ParseSyntaxSql100(_limits, text, at),
+			TransactSqlVersion.Sql2012 => Located.LimitedTry_DotGram_ParseSyntaxSql110(_limits, text, at),
+			TransactSqlVersion.Sql2014 => Located.LimitedTry_DotGram_ParseSyntaxSql120(_limits, text, at),
+			TransactSqlVersion.Sql2016 => Located.LimitedTry_DotGram_ParseSyntaxSql130(_limits, text, at),
+			TransactSqlVersion.Sql2017 => Located.LimitedTry_DotGram_ParseSyntaxSql140(_limits, text, at),
+			TransactSqlVersion.Sql2019 => Located.LimitedTry_DotGram_ParseSyntaxSql150(_limits, text, at),
+			TransactSqlVersion.Sql2022 => Located.LimitedTry_DotGram_ParseSyntaxSql160(_limits, text, at),
+			_                          => Located.LimitedTry_DotGram_ParseSyntaxSql170(_limits, text, at),
+		};
+
+		return Answer(TransactSqlParser.Carried(read, _locate));
+	}
+
+	internal override SqlMatch<Ast.Statement> FromStatement(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		var read = _version switch
+		{
+			TransactSqlVersion.Sql2008 => Located.LimitedTry_DotGram_ParseSyntaxStatement100(_limits, text, at),
+			TransactSqlVersion.Sql2012 => Located.LimitedTry_DotGram_ParseSyntaxStatement110(_limits, text, at),
+			TransactSqlVersion.Sql2014 => Located.LimitedTry_DotGram_ParseSyntaxStatement120(_limits, text, at),
+			TransactSqlVersion.Sql2016 => Located.LimitedTry_DotGram_ParseSyntaxStatement130(_limits, text, at),
+			TransactSqlVersion.Sql2017 => Located.LimitedTry_DotGram_ParseSyntaxStatement140(_limits, text, at),
+			TransactSqlVersion.Sql2019 => Located.LimitedTry_DotGram_ParseSyntaxStatement150(_limits, text, at),
+			TransactSqlVersion.Sql2022 => Located.LimitedTry_DotGram_ParseSyntaxStatement160(_limits, text, at),
+			_                          => Located.LimitedTry_DotGram_ParseSyntaxStatement170(_limits, text, at),
+		};
+
+		return Answer(TransactSqlParser.Carried(read, _locate));
+	}
+
+	internal override SqlMatch<Ast.Expression> FromSearchCondition(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		var read = _version switch
+		{
+			TransactSqlVersion.Sql2008 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition100(_limits, text, at),
+			TransactSqlVersion.Sql2012 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition110(_limits, text, at),
+			TransactSqlVersion.Sql2014 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition120(_limits, text, at),
+			TransactSqlVersion.Sql2016 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition130(_limits, text, at),
+			TransactSqlVersion.Sql2017 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition140(_limits, text, at),
+			TransactSqlVersion.Sql2019 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition150(_limits, text, at),
+			TransactSqlVersion.Sql2022 => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition160(_limits, text, at),
+			_                          => Located.LimitedTry_DotGram_ParseSyntaxSearchCondition170(_limits, text, at),
+		};
+
+		return Answer(TransactSqlParser.Carried(read, _locate));
+	}
+
+	internal override SqlMatch<Ast.Expression> FromExpression(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		var read = _version switch
+		{
+			TransactSqlVersion.Sql2008 => Located.LimitedTry_DotGram_ParseSyntaxExpression100(_limits, text, at),
+			TransactSqlVersion.Sql2012 => Located.LimitedTry_DotGram_ParseSyntaxExpression110(_limits, text, at),
+			TransactSqlVersion.Sql2014 => Located.LimitedTry_DotGram_ParseSyntaxExpression120(_limits, text, at),
+			TransactSqlVersion.Sql2016 => Located.LimitedTry_DotGram_ParseSyntaxExpression130(_limits, text, at),
+			TransactSqlVersion.Sql2017 => Located.LimitedTry_DotGram_ParseSyntaxExpression140(_limits, text, at),
+			TransactSqlVersion.Sql2019 => Located.LimitedTry_DotGram_ParseSyntaxExpression150(_limits, text, at),
+			TransactSqlVersion.Sql2022 => Located.LimitedTry_DotGram_ParseSyntaxExpression160(_limits, text, at),
+			_                          => Located.LimitedTry_DotGram_ParseSyntaxExpression170(_limits, text, at),
+		};
+
+		return Answer(TransactSqlParser.Carried(read, _locate));
+	}
+
+	internal override SqlMatch<Ast.LiteralValue> FromValue(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		return Answer(Located.LimitedTry_DotGram_ParseSyntaxValue(_limits, text, at));
+	}
+
+	internal override SqlMatch<Ast.DataType> FromDataType(string text, int at)
+	{
+		using var reading = Build.Over(text, _locate);
+
+		return Answer(Located.LimitedTry_DotGram_ParseSyntaxDataType(_limits, text, at));
+	}
+
 	// ── Value, DataType: every level alike ───────────────────────────────────
 
 	internal override SqlMatch<Ast.LiteralValue> WindowValue(string text, int at, int length)

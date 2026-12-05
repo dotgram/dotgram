@@ -12,8 +12,14 @@ namespace DotGram.Sql;
 /// <remarks>
 /// <para>
 /// A whole reading reads the text to its end, spacing and comments after the value included, or refuses it where it
-/// stops. A reading from a position reads from there and stops where the value ends, as a window to the end of the text
-/// does.
+/// stops.
+/// </para>
+/// <para>
+/// A reading from a position reads the text's words as the whole text has them, and begins at the first one that starts
+/// at the position or after it: a position inside a word, a comment or a string begins at the next word of the whole
+/// text, not at a word cut out of the one it stands in. It stops where the value ends, and does not look past it. A
+/// script from a position is the window from there to the end of the text, cut and read as
+/// <see cref="ISqlParser.TryParseScript"/> reads a window.
 /// </para>
 /// <para>
 /// <c>TryParse</c> never throws for what the text says; an exception thrown by code the reading calls passes through.
@@ -22,7 +28,8 @@ namespace DotGram.Sql;
 /// <para>
 /// The whole forms, and the reading of a cut batch, read through the parser's own whole reading, which only the
 /// parsers of DotGram.Sql have: on an implementation of <see cref="ISqlParser"/> outside DotGram.Sql they throw
-/// <see cref="NotSupportedException"/>. The window and positional forms call the parser's window and work on any.
+/// <see cref="NotSupportedException"/>. The window and positional forms work on any; on an implementation outside
+/// DotGram.Sql a position reads as the window from there to the end of the text.
 /// </para>
 /// </remarks>
 public static class SqlParserExtensions
@@ -66,7 +73,7 @@ public static class SqlParserExtensions
 	}
 
 	/// <summary>
-	/// Reads a script, as a client sends it from a position, not looking past what it reads.
+	/// Reads a script, as a client sends it, from a position to the end of the text: the window from there.
 	/// </summary>
 	/// <param name="parser">The parser.</param>
 	/// <param name="text">The text.</param>
@@ -151,7 +158,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseSql(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromSql(text, at) : parser.TryParseSql(text, at, text.Length - at);
 	}
 
 	/// <summary>
@@ -218,7 +228,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseStatement(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromStatement(text, at) : parser.TryParseStatement(text, at, text.Length - at);
 	}
 
 	/// <summary>
@@ -285,7 +298,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseSearchCondition(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromSearchCondition(text, at) : parser.TryParseSearchCondition(text, at, text.Length - at);
 	}
 
 	/// <summary>
@@ -352,7 +368,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseExpression(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromExpression(text, at) : parser.TryParseExpression(text, at, text.Length - at);
 	}
 
 	/// <summary>
@@ -419,7 +438,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseValue(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromValue(text, at) : parser.TryParseValue(text, at, text.Length - at);
 	}
 
 	/// <summary>
@@ -486,7 +508,10 @@ public static class SqlParserExtensions
 	{
 		Check(parser, text);
 
-		return parser.TryParseDataType(text, at, text.Length - at);
+		if (at < 0 || at > text.Length)
+			throw new ArgumentOutOfRangeException(nameof(at), at, "The position is outside the text.");
+
+		return parser is SqlParserCore core ? core.FromDataType(text, at) : parser.TryParseDataType(text, at, text.Length - at);
 	}
 
 	/// <summary>

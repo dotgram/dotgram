@@ -134,6 +134,38 @@ sealed class StandardSqlDialectParser : SqlParserCore, IStandardSqlParser
 		return SqlStandardParser.LimitedTry_DotGram_ParseDataType(_limits, text, out value);
 	}
 
+	// ── From a position, as the static positional entries read ──────────────
+
+	internal override SqlMatch<Statement[]> FromSql(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseSql(_limits, text, at));
+	}
+
+	internal override SqlMatch<Statement> FromStatement(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseStatement(_limits, text, at));
+	}
+
+	internal override SqlMatch<Expression> FromSearchCondition(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseSearchCondition(_limits, text, at));
+	}
+
+	internal override SqlMatch<Expression> FromExpression(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseExpression(_limits, text, at));
+	}
+
+	internal override SqlMatch<LiteralValue> FromValue(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseValue(_limits, text, at));
+	}
+
+	internal override SqlMatch<DataType> FromDataType(string text, int at)
+	{
+		return Answer(SqlStandardParser.LimitedTry_DotGram_ParseDataType(_limits, text, at));
+	}
+
 	// ── The answer ───────────────────────────────────────────────────────────
 
 	/// <summary>
