@@ -941,9 +941,8 @@ DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Outcome.get -> DotGram.Sql.Post
 DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Position.get -> long
 DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Value.get -> T
 DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.NoMatch = 1 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
+DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Starved = 2 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Success = 0 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 abstract DotGram.Sql.Ast.ConflictResolution.<Clone>$() -> DotGram.Sql.Ast.ConflictResolution!
 abstract DotGram.Sql.Ast.ConflictTarget.<Clone>$() -> DotGram.Sql.Ast.ConflictTarget!
 abstract DotGram.Sql.Ast.ObjectReference.<Clone>$() -> DotGram.Sql.Ast.ObjectReference!
@@ -1436,6 +1435,7 @@ static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string!
 static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
 static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
 static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Success = 1 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
 static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
 static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
