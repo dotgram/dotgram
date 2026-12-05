@@ -130,7 +130,7 @@ static partial class CSharpEmitter
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, text.Probes)
+			? Form(file, publication, returns, method, $"global::System.IO.TextReader input{takes}", limited, text.Probes, lazy: true)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
@@ -246,10 +246,7 @@ static partial class CSharpEmitter
 			if (returns.StartsWith("global::System.Collections.Generic.IEnumerable<", StringComparison.Ordinal))
 			{
 				// Lazy: the enumerator is taken at the first MoveNext and let go when the
-				// caller's loop ends, breaks or throws. The null check stays eager.
-				file.Line("if (input is null)");
-				file.Then("throw new global::System.ArgumentNullException(nameof(input));");
-				file.Line();
+				// caller's loop ends, breaks or throws. The form has checked its arguments, at the call.
 				file.Line($"return OverLines_DotGram({limits}input{(takes.Length > 0 ? ", context" : "")});");
 				file.Line();
 
@@ -355,7 +352,7 @@ static partial class CSharpEmitter
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, limiting)
+			? Form(file, publication, returns, EmittedNameOf(publication), $"global::System.IO.TextReader input{takes}", limited, limiting, lazy: true)
 			: file.Block($"static {returns} {TracedOf(EmittedNameOf(publication))}({(limited is null ? "" : "ParserLimits? limits, ")}global::System.IO.TextReader input{takes}, GramTrace? trace)"))
 		{
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
