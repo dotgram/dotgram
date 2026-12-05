@@ -13,8 +13,10 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// A rule read as it is written past a recognizer that may not move, whose entries at one position are counted, refuses in
-/// time that grows with the square of its input, not without end: by methods and in the engine, read whole and searched.
+/// A rule read as it is written past a recognizer that may not move, whose entries at one position are counted, and which
+/// calls itself back once with what follows read one way, refuses in time that grows with the square of its input, not
+/// without end: by methods and in the engine, read whole and searched. (A rule that calls itself back twice, or whose
+/// segment after the call back reads in several ways, refuses in time exponential in its input; that is not held here.)
 /// </summary>
 /// <remarks>
 /// <para>

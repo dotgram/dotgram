@@ -51,9 +51,11 @@ namespace DotGram.Tests;
 /// </remarks>
 public sealed class ReentryHarnessTests
 {
+	// Not thread-static: a reading carried onto a stack of its own goes on on another thread, and has to find the count
+	// and the clock it began with there. Each parser is read by one thread at a time.
 	const string Counter = """
-		[System.ThreadStatic] static int calls;
-		[System.ThreadStatic] static long since;
+		static int calls;
+		static long since;
 		public static int Cap = 1000;
 		public static long Ticks = System.Diagnostics.Stopwatch.Frequency / 2;
 		public static void Reset() { calls = 0; since = System.Diagnostics.Stopwatch.GetTimestamp(); }
@@ -877,6 +879,22 @@ public sealed class ReentryHarnessTests
 			"OnB"   => at < text.Length && text[at] == 'b' ? at : -1,
 			_       => throw new ArgumentException(name, nameof(name)),
 		};
+	}
+
+	/// <summary>
+	/// A counted rule refuses a run forty thousand characters long by methods, where each entry deepens the reading and
+	/// it is carried onto stacks of its own: the refusal, not an exception and not a reading that never ends.
+	/// </summary>
+	[Fact]
+	public void A_deep_refusal_is_carried_across_stacks_and_ends()
+	{
+		var built  = Build("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", direct: true, tape: false, buffered: false, unchecked_: false)!;
+		var parser = built.Assembly.GetType("Probe")!;
+
+		parser.GetField("Cap")!.SetValue(null, int.MaxValue);
+		parser.GetField("Ticks")!.SetValue(null, System.Diagnostics.Stopwatch.Frequency * 60);
+
+		Assert.StartsWith("no@0 NoMatch", Answer(built.Assembly, new string('b', 40_000), typeof(string)), StringComparison.Ordinal);
 	}
 
 	/// <summary>
