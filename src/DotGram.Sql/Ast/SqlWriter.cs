@@ -339,6 +339,10 @@ public static partial class SqlWriter
 					if (!UpperHexits(binary.Text))
 						throw Misplaced(binary, "Text", "that is not hex digits in capitals, which is how a binary string's digits are held");
 
+					// SQL Server reads an odd count of digits with a zero in front: `0x411` is `0x0411`.
+					if (transactSql && binary.Text.Length % 2 == 1)
+						throw Misplaced(binary, "Text", "with an odd count of digits, which T-SQL reads with a zero in front");
+
 					Word(Spelled(binary.Spelling, QuotedText.Binary(dialect, binary.Spelling?.Written ?? "", out _), binary.Text) ?? (transactSql ? "0x" + binary.Text : "X'" + binary.Text + "'"));
 					break;
 

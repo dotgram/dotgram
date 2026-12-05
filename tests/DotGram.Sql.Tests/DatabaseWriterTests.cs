@@ -193,7 +193,7 @@ public sealed class DatabaseWriterTests
 			"CREATE FULLTEXT STOPLIST FROM a stoplist" => new Statement.CreateFullTextStopList(Name("s")) { From = new StopListSource.Named(new QualifiedName([Name("db"), Name("o")])) },
 			"ALTER FULLTEXT STOPLIST ADD"      => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.Add(Text("sw"), Ref("THAI"))),
 			"ALTER FULLTEXT STOPLIST DROP"     => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.Drop(Text("sw"), Number("1033"))),
-			"ALTER FULLTEXT STOPLIST DROP ALL" => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.DropAll(new LiteralValue.Binary("411"))),
+			"ALTER FULLTEXT STOPLIST DROP ALL" => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.DropAll(new LiteralValue.Binary("0411"))),
 			"CREATE SEARCH PROPERTY LIST"      => new Statement.CreateSearchPropertyList(Name("l")) { From = new QualifiedName([Name("db"), Name("q")]), Authorization = Name("o") },
 			"ALTER SEARCH PROPERTY LIST ADD"   => new Statement.AlterSearchPropertyList(Name("l"), new SearchPropertyListAction.Add(Text("Author"), [Set("PROPERTY_SET_GUID", Text("g")), Set("PROPERTY_INT_ID", Number("4")), Set("PROPERTY_DESCRIPTION", Text("d"))])),
 			"ALTER SEARCH PROPERTY LIST DROP"  => new Statement.AlterSearchPropertyList(Name("l"), new SearchPropertyListAction.Drop(Text("Author"))),
@@ -291,7 +291,7 @@ public sealed class DatabaseWriterTests
 	[InlineData("CREATE FULLTEXT STOPLIST FROM a stoplist", "CREATE FULLTEXT STOPLIST s FROM db.o")]
 	[InlineData("ALTER FULLTEXT STOPLIST ADD", "ALTER FULLTEXT STOPLIST s ADD 'sw' LANGUAGE THAI")]
 	[InlineData("ALTER FULLTEXT STOPLIST DROP", "ALTER FULLTEXT STOPLIST s DROP 'sw' LANGUAGE 1033")]
-	[InlineData("ALTER FULLTEXT STOPLIST DROP ALL", "ALTER FULLTEXT STOPLIST s DROP ALL LANGUAGE X'411'")]
+	[InlineData("ALTER FULLTEXT STOPLIST DROP ALL", "ALTER FULLTEXT STOPLIST s DROP ALL LANGUAGE X'0411'")]
 	[InlineData("CREATE SEARCH PROPERTY LIST", "CREATE SEARCH PROPERTY LIST l FROM db.q AUTHORIZATION o")]
 	[InlineData("ALTER SEARCH PROPERTY LIST ADD", "ALTER SEARCH PROPERTY LIST l ADD 'Author' WITH (PROPERTY_SET_GUID = 'g', PROPERTY_INT_ID = 4, PROPERTY_DESCRIPTION = 'd')")]
 	[InlineData("ALTER SEARCH PROPERTY LIST DROP", "ALTER SEARCH PROPERTY LIST l DROP 'Author'")]

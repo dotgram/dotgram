@@ -704,7 +704,8 @@ static class QuotedText
 
 	/// <summary>
 	/// A binary string's hex digits, in capitals, as <paramref name="dialect"/> reads <paramref name="written"/>: T-SQL's
-	/// <c>0x0A</c>, which a backslash and a line break may continue, and the standard's <c>X'0A'</c>, in parts, spaces
+	/// <c>0x0A</c>, which a backslash and a line break may continue and whose odd count of digits is read with a zero in
+	/// front, and the standard's <c>X'0A'</c>, in parts, spaces
 	/// between its digits. Null where the dialect reads no binary string so written. <paramref name="plain"/> says the text
 	/// is what the dialect's writer prints for the digits: <c>0x</c> and capitals, or <c>X'…'</c> and capitals.
 	/// </summary>
@@ -758,8 +759,8 @@ static class QuotedText
 		if (written.Length < 2 || written[0] != '0' || (written[1] | 0x20) != 'x')
 			return null;
 
-		// The common case, `0x` and digits in capitals, is its own text after the introducer.
-		if (written[1] == 'x' && UpperHexits(written, 2))
+		// The common case, `0x` and an even count of digits in capitals, is its own text after the introducer.
+		if (written[1] == 'x' && written.Length % 2 == 0 && UpperHexits(written, 2))
 		{
 			plain = true;
 
@@ -781,13 +782,19 @@ static class QuotedText
 			if (c != '\\')
 				return null;
 
+			// SQL Server continues a binary string after a backslash and a line feed, or a carriage return and a line feed;
+			// a carriage return alone it refuses.
 			if (at + 1 < written.Length && written[at + 1] == '\n')
 				at++;
-			else if (at + 1 < written.Length && written[at + 1] == '\r')
-				at += at + 2 < written.Length && written[at + 2] == '\n' ? 2 : 1;
+			else if (at + 2 < written.Length && written[at + 1] == '\r' && written[at + 2] == '\n')
+				at += 2;
 			else
 				return null;
 		}
+
+		// An odd count of digits is read with a zero in front, `0x123` as `0x0123`.
+		if (digits.Length % 2 == 1)
+			digits.Insert(0, '0');
 
 		var text = digits.ToString();
 

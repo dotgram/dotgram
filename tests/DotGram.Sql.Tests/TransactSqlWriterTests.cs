@@ -368,21 +368,28 @@ public sealed class TransactSqlWriterTests
 	// ── Binary strings ────────────────────────────────────────────────────────────
 
 	/// <summary>
-	/// A binary string goes on past a backslash at the end of a line, whichever end it is: a line feed, a carriage return and a line
-	/// feed, or a carriage return alone (<c>TSql.BinaryLiteral</c>).
+	/// A binary string goes on past a backslash at the end of a line, a line feed or a carriage return and a line feed
+	/// (<c>TSql.BinaryLiteral</c>); a carriage return alone SQL Server 2025 refuses there (Msg 102), and so does the grammar.
 	/// </summary>
 	[Theory]
 	[InlineData("SELECT 0xab\\\ncd")]
 	[InlineData("SELECT 0xab\\\r\ncd")]
-	[InlineData("SELECT 0xab\\\rcd")]
-	[InlineData("SELECT 0xab\\\r")]
-	[InlineData("SELECT 0xab\\\r\\\ncd")]
+	[InlineData("SELECT 0xab\\\r\n")]
+	[InlineData("SELECT 0xab\\\n\\\ncd")]
 	public void A_binary_string_continues_past_a_backslash_and_any_end_of_line(string text)
 	{
 		var tree = Read(text);
 
 		Assert.Equal(text, TransactSqlWriter.Write(tree));
 		Assert.Equal(tree, Read(text));
+	}
+
+	[Theory]
+	[InlineData("SELECT 0xab\\\rcd")]
+	[InlineData("SELECT 0xab\\\r")]
+	public void A_binary_string_does_not_continue_past_a_carriage_return_alone(string text)
+	{
+		Assert.False(TransactSqlParser.TryParseStatement(text).IsSuccess);
 	}
 
 	/// <summary>A backslash that ends no line, or that ends the string, is none of the digits.</summary>
