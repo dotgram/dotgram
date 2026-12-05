@@ -25,6 +25,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::DotGram.Snapshots.Feed.FeedValue Limited_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			var match = LimitedTry_DotGram_ParseFeed(limits, input);
@@ -67,6 +68,7 @@ namespace DotGram.Snapshots
 			return Match<global::DotGram.Snapshots.Feed.FeedValue>.Success(recognized, 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<global::DotGram.Snapshots.Feed.FeedValue> LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -118,6 +120,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseFeed(ParserLimits? limits, string input, out global::DotGram.Snapshots.Feed.FeedValue value)
 		{
 			_ = limits;
@@ -160,6 +163,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -224,6 +228,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;
@@ -286,6 +291,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<string>> Limited_DotGram_FindName(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 		{
 			if (input is null)
@@ -324,6 +330,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -388,6 +395,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;
@@ -450,6 +458,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Feed.Row>> Limited_DotGram_AllRows(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 		{
 			if (input is null)

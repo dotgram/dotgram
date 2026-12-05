@@ -27,6 +27,7 @@ namespace DotGram.Snapshots
 					" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::DotGram.Snapshots.Url.Traced.UrlValue Limited_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
 				var match = LimitedTry_DotGram_ParseUrl(limits, input);
@@ -92,6 +93,7 @@ namespace DotGram.Snapshots
 				return Match<global::DotGram.Snapshots.Url.Traced.UrlValue>.Success(recognized, 0, end);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<global::DotGram.Snapshots.Url.Traced.UrlValue> LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input)
 			{
 				_ = limits;
@@ -179,6 +181,7 @@ namespace DotGram.Snapshots
 				return true;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseUrl(ParserLimits? limits, string input, out global::DotGram.Snapshots.Url.Traced.UrlValue value)
 			{
 				_ = limits;
@@ -220,6 +223,7 @@ namespace DotGram.Snapshots
 				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, string input)
 			{
 				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
@@ -281,6 +285,7 @@ namespace DotGram.Snapshots
 				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.IO.TextReader input)
 			{
 				return Traced_DotGram_AllUrls(limits, input, Tracing_DotGram.Value);
@@ -369,6 +374,7 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static global::System.Collections.Generic.IEnumerable<Match<global::DotGram.Snapshots.Url.Traced.UrlValue>> Limited_DotGram_AllUrls(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 			{
 				if (input is null)
