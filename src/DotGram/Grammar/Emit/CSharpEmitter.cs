@@ -2388,6 +2388,12 @@ static partial class CSharpEmitter
 		return outer;
 	}
 
+	/// <summary>What a form reading from a position says it throws where the position is not in the input.</summary>
+	const string AtOutside = "/// <exception cref=\"global::System.ArgumentOutOfRangeException\"><paramref name=\"at\"/> is negative or past the end of the input.</exception>";
+
+	/// <summary>The same of a window's length.</summary>
+	const string LengthOutside = "/// <exception cref=\"global::System.ArgumentOutOfRangeException\"><paramref name=\"length\"/> is negative or reaches past the end of the input.</exception>";
+
 	/// <summary>What the local iterator of a lazy form is called (<see cref="Form(Writer, string, string, string, string, string?, bool, bool)"/>).</summary>
 	const string LazyIterator = "Lazily_DotGram";
 
@@ -2878,6 +2884,7 @@ static partial class CSharpEmitter
 					? ", and a reading begins at a token, so it begins at the first one at or after it."
 					: "."));
 			file.Line("/// </remarks>");
+			file.Line(AtOutside);
 
 			begins   = overKinds ? "from" : "at";
 			reader   = EntryOf(publication.Rule, false, compiled.Tag);
@@ -2911,6 +2918,8 @@ static partial class CSharpEmitter
 				file.Line("/// reading that reaches it.");
 			}
 			file.Line("/// </remarks>");
+			file.Line(AtOutside);
+			file.Line(LengthOutside);
 
 			// A window is cut into tokens from its own start, so a reading may begin where no
 			// token of the whole text does — and it still begins past the trivia there.
@@ -2955,18 +2964,18 @@ static partial class CSharpEmitter
 
 			file.Line("/// </remarks>");
 
+			if (positional)
+				file.Line(AtOutside);
+
+			if (windowed)
+				file.Line(LengthOutside);
+
 			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
 				if (positional)
-				{
-					file.Line(windowed
-						? "if (at < 0 || length < 0 || at > input.Length - length)"
-						: "if (at < 0 || at > input.Length)");
-					file.Then($"throw new global::System.ArgumentOutOfRangeException(nameof(at));");
-					file.Line();
-				}
+					OutOfRange(windowed);
 
 				if (overKinds)
 				{
@@ -3137,6 +3146,22 @@ static partial class CSharpEmitter
 			return windowed ? ", readTo" : ", over";
 		}
 
+		// The check of a position, and of a window's length, that a form reading from a position makes
+		// first: each named as the parameter that is out of range.
+		void OutOfRange(bool windowed)
+		{
+			file.Line("if (at < 0 || at > input.Length)");
+			file.Then("throw new global::System.ArgumentOutOfRangeException(nameof(at));");
+
+			if (windowed)
+			{
+				file.Line("if (length < 0 || length > input.Length - at)");
+				file.Then("throw new global::System.ArgumentOutOfRangeException(nameof(length));");
+			}
+
+			file.Line();
+		}
+
 		void Asking(string parameters, bool positional, bool windowed = false)
 		{
 			// As in Answering: what the cutting cache holds is not recycled here.
@@ -3149,29 +3174,11 @@ static partial class CSharpEmitter
 
 			using (Form(file, publication, match, $"Try{method}", $"{parameters}{takes}", limitedTries, probes))
 			{
-				// A window is refused before anything is read where it does not lie in the text.
-				if (windowed)
-				{
-					using (file.Block("if (at < 0 || length < 0 || at > input.Length - length)"))
-						Refusing(
-							$"return {match}.Failed({OutcomeType}.NoMatch, " +
-							"\"The window \" + at.ToString() + \"..\" + (at + length).ToString() + " +
-							"\" is outside the input.\", at, null, null);");
-
-					file.Line();
-				}
-
-				// And a position, over kinds as over characters: one the caller made up is
-				// nowhere in the text, and the tokens have no answer for it either (§6.3).
-				if (positional && !windowed)
-				{
-					using (file.Block("if (at < 0 || at > input.Length)"))
-						Refusing(
-							$"return {match}.Failed({OutcomeType}.NoMatch, " +
-							"\"Position \" + at.ToString() + \" is outside the input.\", at, null, null);");
-
-					file.Line();
-				}
+				// A position or a window the caller made up is nowhere in the text, over kinds as over
+				// characters, and the tokens have no answer for it either (§6.3): the caller's mistake,
+				// thrown as the form that answers only whether throws it, and not a refusal of the input.
+				if (positional)
+					OutOfRange(windowed);
 
 				// A split grammar reads its input twice: once into kinds and once as kinds. What
 				// the caller hands over is a string either way — the two halves are the parser's
