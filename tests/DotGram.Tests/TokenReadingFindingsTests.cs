@@ -578,24 +578,24 @@ public sealed class TokenReadingFindingsTests
 	}
 
 	/// <summary>
-	/// A position outside the input is <c>NoMatch</c> in the form that 	/// A position outside the input is <c>NoMatch</c> in the form that answers with a match
-	/// (§6.3), over tokens as over characters — and not a reading begun at the first token.
+	/// A position outside the input is the caller's mistake in the form that answers with a match, over tokens as over
+	/// characters: <c>ArgumentOutOfRangeException</c> naming <c>at</c>, and not a reading begun at the first token.
 	/// </summary>
 	[Theory]
 	[InlineData("a z", -1)]
 	[InlineData("a z", 4)]
 	[InlineData("", 1)]
-	public void A_position_outside_the_input_is_no_match_over_tokens(string input, int at)
+	public void A_position_outside_the_input_is_refused_over_tokens(string input, int at)
 	{
 		const string grammar = "trivia = { ' '* }\nStart = 'a' & ('z' | 'z' & 'q')?\nOther = 'c'\npositional parse Start\npositional parse Other\n";
 
 		foreach (var assembly in OverTokens(grammar))
 		{
 			var type  = assembly.GetType("Grammar")!;
-			var match = type.GetMethod("TryParseStart", [typeof(string), typeof(int)])!.Invoke(null, [input, at])!;
+			var thrown = Assert.Throws<TargetInvocationException>(() =>
+				type.GetMethod("TryParseStart", [typeof(string), typeof(int)])!.Invoke(null, [input, at]));
 
-			Assert.Equal("NoMatch", match.GetType().GetProperty("Outcome")!.GetValue(match)!.ToString());
-			Assert.Equal((long)at, Convert.ToInt64(match.GetType().GetProperty("Position")!.GetValue(match)));
+			Assert.Equal("at", Assert.IsType<ArgumentOutOfRangeException>(thrown.InnerException).ParamName);
 		}
 	}
 
