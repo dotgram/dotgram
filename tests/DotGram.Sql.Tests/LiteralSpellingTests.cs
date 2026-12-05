@@ -324,6 +324,11 @@ public sealed class LiteralSpellingTests
 	[InlineData("typed constant of an array in PostgreSQL")]
 	[InlineData("typed constant of an interval with a qualifier in PostgreSQL")]
 	[InlineData("typed constant of a bare date in PostgreSQL")]
+	[InlineData("typed constant of a type named date in PostgreSQL")]
+	[InlineData("typed constant of a type named TIME in PostgreSQL")]
+	[InlineData("typed constant of a type named timestamp in PostgreSQL")]
+	[InlineData("typed constant of a type named interval in PostgreSQL")]
+	[InlineData("typed constant of a user's type named date in PostgreSQL")]
 	public void A_meaning_a_dialect_cannot_say_is_refused(string which)
 	{
 		var set  = new CharacterSetName(new QualifiedName(new Identifier("latin1")));
@@ -351,6 +356,11 @@ public sealed class LiteralSpellingTests
 			"typed constant of an array in PostgreSQL"        => new LiteralValue.Typed(new DataType.Array(@int) { Brackets = true }, "{1}"),
 			"typed constant of an interval with a qualifier in PostgreSQL" => new LiteralValue.Typed(new DataType.Interval(new IntervalQualifier(DateTimeField.Day)), "1"),
 			"typed constant of a bare date in PostgreSQL"     => new LiteralValue.Typed(new DataType.DateTime(DateTimeTypeKind.Date), "2020-01-01"),
+			"typed constant of a type named date in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("date")), []), "x"),
+			"typed constant of a type named TIME in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("TIME")), []), "x"),
+			"typed constant of a type named timestamp in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("timestamp")), []), "x"),
+			"typed constant of a type named interval in PostgreSQL" => new LiteralValue.Typed(new DataType.Named(new QualifiedName(new Identifier("interval")), []), "x"),
+			"typed constant of a user's type named date in PostgreSQL" => new LiteralValue.Typed(new DataType.UserDefined(new QualifiedName(new Identifier("date"))), "x"),
 			_                                                 => throw new ArgumentOutOfRangeException(nameof(which)),
 		};
 
