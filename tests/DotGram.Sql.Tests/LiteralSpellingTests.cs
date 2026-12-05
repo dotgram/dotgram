@@ -11,8 +11,9 @@ using Xunit;
 
 namespace DotGram.Sql.Tests;
 
-// Inside the namespace, where it is asked before DotGram.Sql's own: the tree T-SQL builds.
+// Inside the namespace, where they are asked before DotGram.Sql's own: the tree T-SQL builds, and the AST's dialect.
 using Expression = DotGram.Sql.Ast.Expression;
+using SqlDialect = DotGram.Sql.Ast.SqlDialect;
 
 /// <summary>
 /// A constant written as quoted text holds its value in <c>Text</c> and how it was written in a

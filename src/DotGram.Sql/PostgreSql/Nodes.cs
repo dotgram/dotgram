@@ -6,9 +6,10 @@ using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.PostgreSql;
 
-// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query and Statement.
+// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query, Statement and SqlDialect.
 using Expression = DotGram.Sql.Ast.Expression;
 using Query = DotGram.Sql.Ast.Query;
+using SqlDialect = DotGram.Sql.Ast.SqlDialect;
 
 /// <summary>
 /// How <c>PostgreSql.gram</c> makes the common tree out of what it read: the words and lists a rule

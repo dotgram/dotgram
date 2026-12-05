@@ -5,11 +5,12 @@ using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.Standard;
 
-// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query and Statement — the
+// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query, Statement and SqlDialect — the
 // tree T-SQL builds, which a using directive above the namespace would lose to.
 using Expression = DotGram.Sql.Ast.Expression;
 using Query = DotGram.Sql.Ast.Query;
 using Statement = DotGram.Sql.Ast.Statement;
+using SqlDialect = DotGram.Sql.Ast.SqlDialect;
 
 /// <summary>
 /// How <c>SqlStandard.gram</c> makes the SQL:2023 tree out of what it read: the words and lists a
