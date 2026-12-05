@@ -631,6 +631,13 @@ static partial class CSharpEmitter
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
 			public static ParserLimits Default { get; } = new ParserLimits({{maxRetained}}, {{stacks}});
 
+			// Null, always: what a public form hands its limited form. Read from a field rather than written as a
+			// literal, so that the JIT sees no constant argument at that call and does not, counting one in the
+			// limited form's favour, take the whole reading into the public form's caller with its small budget.
+		#pragma warning disable CS0649 // never assigned: null on purpose
+			internal static ParserLimits? None_DotGram;
+		#pragma warning restore CS0649
+
 			ParserLimits(int maxBufferedInputLength, int maxExtraStacks)
 			{
 				MaxBufferedInputLength = maxBufferedInputLength;

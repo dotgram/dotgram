@@ -2348,7 +2348,7 @@ static partial class CSharpEmitter
 		if (limited is null)
 			return block;
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads, $"return {limited}(null, {Arguments(parameters)});");
+		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads, $"return {limited}(ParserLimits.None_DotGram, {Arguments(parameters)});");
 	}
 
 	/// <summary>
