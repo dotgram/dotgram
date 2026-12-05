@@ -57,6 +57,24 @@ public sealed class LiteralSpellingTests
 		Assert.Equal(value, Assert.IsType<LiteralValue.String>(PostgreSqlParser.ParseExpression(written)).Text);
 	}
 
+	/// <summary>
+	/// Every character from 1 to 127 after a backslash, but the digits of an octal escape and the u of a Unicode one, as
+	/// PostgreSQL 18 reads it: <c>\b \f \n \r \t \v</c> name their control characters, and every other stands for itself.
+	/// </summary>
+	[Fact]
+	public void Every_single_escape_reads_as_the_server_reads_it()
+	{
+		for (var c = (char)1; c < 128; c++)
+		{
+			if (c is >= '0' and <= '7' or 'u' or 'U')
+				continue;
+
+			var expected = c switch { 'b' => '\b', 'f' => '\f', 'n' => '\n', 'r' => '\r', 't' => '\t', 'v' => '\v', _ => c };
+
+			Assert.Equal(expected.ToString(), QuotedText.String(SqlDialect.PostgreSql, "E'\\" + c + "'", null, out _, out _));
+		}
+	}
+
 	/// <summary>A Unicode string's own escape character applies to every part, and doubled stands for itself.</summary>
 	[Theory]
 	[InlineData("U&'!0061'", '!', "a")]

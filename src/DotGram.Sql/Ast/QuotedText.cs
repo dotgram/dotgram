@@ -340,7 +340,7 @@ static class QuotedText
 	}
 
 	/// <summary>
-	/// An escape string's value: <c>\b \f \n \r \t</c>, octal and hexadecimal byte values, <c>\uXXXX</c> and
+	/// An escape string's value: <c>\b \f \n \r \t \v</c>, octal and hexadecimal byte values, <c>\uXXXX</c> and
 	/// <c>\UXXXXXXXX</c>, and any other character after a backslash for itself, in every part.
 	/// </summary>
 	static string? Escaped(string written, int at)
@@ -419,8 +419,8 @@ static class QuotedText
 
 				switch (e)
 				{
-					case 'b' or 'f' or 'n' or 'r' or 't':
-						if (!Character(value, bytes, ref high, e switch { 'b' => '\b', 'f' => '\f', 'n' => '\n', 'r' => '\r', _ => '\t' }))
+					case 'b' or 'f' or 'n' or 'r' or 't' or 'v':
+						if (!Character(value, bytes, ref high, e switch { 'b' => '\b', 'f' => '\f', 'n' => '\n', 'r' => '\r', 't' => '\t', _ => '\v' }))
 							return null;
 
 						break;
