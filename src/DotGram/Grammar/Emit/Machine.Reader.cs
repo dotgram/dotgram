@@ -1897,6 +1897,14 @@ sealed partial class Machine
 
 		file.Line($"/// <summary>The whole input as <c>{rule.Name}</c>, read by methods.</summary>");
 
+		// Kept out of every caller, so that it is always the method the JIT optimizes on its own,
+		// with the inlining budget of its own body. Inlined into a small caller that the JIT keeps
+		// whole (a limited form, which is not inlined), it shares that caller's smaller budget and
+		// one level of its depth, and the reading's next rules stay calls: the limited copy of a
+		// URL parse read 6% slower than its plain twin, whose short body the JIT had inlined into
+		// its own caller, leaving this entry to be optimized alone.
+		file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
 		// The parameters in the order the wrapper hands them: the strength beside the
 		// position, then the value, the input, the tokens, the context (CSharpEmitter.EmitPublication).
 		using (file.Block(
