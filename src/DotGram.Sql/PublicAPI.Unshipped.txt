@@ -31,3 +31,66 @@ DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxBufferedInputLength.ge
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxExtraStacks.get -> int
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+*REMOVED*DotGram.Sql.Ast.LiteralValue.Binary.ZeroX.get -> bool
+*REMOVED*DotGram.Sql.Ast.LiteralValue.Binary.ZeroX.init -> void
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.Deconstruct(out string! Text, out DotGram.Sql.Ast.StringLiteralKind Kind, out DotGram.Sql.Ast.CharacterSetName? CharacterSet, out char? UnicodeEscape) -> void
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.Kind.get -> DotGram.Sql.Ast.StringLiteralKind
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.Kind.init -> void
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.String(string! Text, DotGram.Sql.Ast.StringLiteralKind Kind, DotGram.Sql.Ast.CharacterSetName? CharacterSet = null, char? UnicodeEscape = null) -> void
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.UnicodeEscape.get -> char?
+*REMOVED*DotGram.Sql.Ast.LiteralValue.String.UnicodeEscape.init -> void
+*REMOVED*DotGram.Sql.Ast.StringLiteralKind
+*REMOVED*DotGram.Sql.Ast.StringLiteralKind.Character = 0 -> DotGram.Sql.Ast.StringLiteralKind
+*REMOVED*DotGram.Sql.Ast.StringLiteralKind.National = 1 -> DotGram.Sql.Ast.StringLiteralKind
+*REMOVED*DotGram.Sql.Ast.StringLiteralKind.Unicode = 2 -> DotGram.Sql.Ast.StringLiteralKind
+DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Dollar = 3 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Escape = 1 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Quoted = 0 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Unicode = 2 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.ZeroX = 4 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralSpelling
+DotGram.Sql.Ast.LiteralSpelling.<Clone>$() -> DotGram.Sql.Ast.LiteralSpelling!
+DotGram.Sql.Ast.LiteralSpelling.Deconstruct(out string! Written, out char? UnicodeEscape) -> void
+DotGram.Sql.Ast.LiteralSpelling.Equals(DotGram.Sql.Ast.LiteralSpelling? other) -> bool
+DotGram.Sql.Ast.LiteralSpelling.Form.get -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralSpelling.LiteralSpelling(string! Written, char? UnicodeEscape = null) -> void
+DotGram.Sql.Ast.LiteralSpelling.UnicodeEscape.get -> char?
+DotGram.Sql.Ast.LiteralSpelling.UnicodeEscape.init -> void
+DotGram.Sql.Ast.LiteralSpelling.Written.get -> string!
+DotGram.Sql.Ast.LiteralSpelling.Written.init -> void
+DotGram.Sql.Ast.LiteralValue.Binary.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Binary.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.BitString.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.BitString.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.DateTime.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.DateTime.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.Interval.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Interval.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.String.Deconstruct(out string! Text, out bool National, out DotGram.Sql.Ast.CharacterSetName? CharacterSet) -> void
+DotGram.Sql.Ast.LiteralValue.String.National.get -> bool
+DotGram.Sql.Ast.LiteralValue.String.National.init -> void
+DotGram.Sql.Ast.LiteralValue.String.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.String.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.String.String(string! Text, bool National = false, DotGram.Sql.Ast.CharacterSetName? CharacterSet = null) -> void
+DotGram.Sql.Ast.LiteralValue.Typed
+DotGram.Sql.Ast.LiteralValue.Typed.Deconstruct(out DotGram.Sql.Ast.DataType! Type, out string! Text) -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Equals(DotGram.Sql.Ast.LiteralValue.Typed? other) -> bool
+DotGram.Sql.Ast.LiteralValue.Typed.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Typed.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Text.get -> string!
+DotGram.Sql.Ast.LiteralValue.Typed.Text.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Type.get -> DotGram.Sql.Ast.DataType!
+DotGram.Sql.Ast.LiteralValue.Typed.Type.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Typed(DotGram.Sql.Ast.DataType! Type, string! Text) -> void
+override DotGram.Sql.Ast.LiteralSpelling.Equals(object? obj) -> bool
+override DotGram.Sql.Ast.LiteralSpelling.GetHashCode() -> int
+override DotGram.Sql.Ast.LiteralSpelling.ToString() -> string!
+override DotGram.Sql.Ast.LiteralValue.Typed.Equals(object? obj) -> bool
+override DotGram.Sql.Ast.LiteralValue.Typed.GetHashCode() -> int
+override DotGram.Sql.Ast.LiteralValue.Typed.ToString() -> string!
+override sealed DotGram.Sql.Ast.LiteralValue.Typed.Equals(DotGram.Sql.Ast.LiteralValue? other) -> bool
+static DotGram.Sql.Ast.LiteralSpelling.operator !=(DotGram.Sql.Ast.LiteralSpelling? left, DotGram.Sql.Ast.LiteralSpelling? right) -> bool
+static DotGram.Sql.Ast.LiteralSpelling.operator ==(DotGram.Sql.Ast.LiteralSpelling? left, DotGram.Sql.Ast.LiteralSpelling? right) -> bool
+static DotGram.Sql.Ast.LiteralValue.Typed.operator !=(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
+static DotGram.Sql.Ast.LiteralValue.Typed.operator ==(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
