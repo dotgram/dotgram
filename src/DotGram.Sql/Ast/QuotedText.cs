@@ -479,6 +479,15 @@ static class QuotedText
 						break;
 					}
 
+					// A character outside the first plane after a backslash stands for itself, both its halves.
+					case var first when char.IsHighSurrogate(first) && at < written.Length && char.IsLowSurrogate(written[at]):
+						if (!Flush(value, bytes) || high >= 0)
+							return null;
+
+						value.Append(first).Append(written[at]);
+						at++;
+						break;
+
 					default:
 						if (!Character(value, bytes, ref high, e))
 							return null;
