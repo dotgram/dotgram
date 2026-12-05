@@ -2432,10 +2432,22 @@ static partial class CSharpEmitter
 		return checks;
 	}
 
-	/// <summary>Whether a parameter's type, as it is written, may be null.</summary>
+	/// <summary>
+	/// Whether a parameter's type, as it is written, may be null: <c>T?</c>, or <c>Nullable&lt;T&gt;</c> however it
+	/// is qualified.
+	/// </summary>
 	static bool Nullable(string type)
 	{
-		return type.EndsWith("?", StringComparison.Ordinal);
+		if (type.EndsWith("?", StringComparison.Ordinal))
+			return true;
+
+		var name = type.Replace(" ", "");
+
+		foreach (var prefix in new[] { "global::", "System." })
+			if (name.StartsWith(prefix, StringComparison.Ordinal))
+				name = name.Substring(prefix.Length);
+
+		return name.StartsWith("Nullable<", StringComparison.Ordinal);
 	}
 
 	/// <summary>Whether <paramref name="parameters"/> take the grammar's context.</summary>

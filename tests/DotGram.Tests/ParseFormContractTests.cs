@@ -164,6 +164,40 @@ public sealed class ParseFormContractTests
 	}
 
 	/// <summary>
+	/// A context of <c>Nullable&lt;T&gt;</c>, however it is spelled, may be null as <c>T?</c> may: no check, and no
+	/// warning in what is generated.
+	/// </summary>
+	[Theory]
+	[InlineData("System.Nullable<int>")]
+	[InlineData("int?")]
+	public void A_context_of_nullable_value_type_may_be_null(string type)
+	{
+		var grammar = $"context : @{type}\n" +
+			"Row : @int = t: ['a'..'z']+ & ';' & when @(context != 0) => @(t.Length)\n" +
+			"Rows : @int[] = Row*\n" +
+			"positional parse Rows\n" +
+			"find Row as Found";
+		var result  = GramCompiler.Compile(grammar, new GramCompilerOptions { CSharpScanner = RoslynCSharpScanner.Instance });
+
+		EmittedCode.Quiet(result.Diagnostics, "GRAM5022");
+
+		var host  = EmittedCode.Compile(Assert.Single(result.Sources).Text).GetType("Grammar")!;
+		var forms = host.GetMethods(BindingFlags.Public | BindingFlags.Static)
+			.Where(static one => one.GetParameters().Any(static parameter => parameter.Name == "context"))
+			.ToArray();
+
+		Assert.True(forms.Length >= 5, $"only {forms.Length} forms take a context");
+
+		foreach (var form in forms)
+		{
+			var answer = form.Invoke(null, [.. form.GetParameters().Select(parameter => parameter.Name == "context" ? null : Good(host, parameter))]);
+
+			if (answer is IEnumerable lazily)
+				Assert.NotEmpty(lazily.Cast<object>());
+		}
+	}
+
+	/// <summary>
 	/// A position outside the input, or a window that does not lie in it, is <c>ArgumentOutOfRangeException</c> naming
 	/// the parameter that is out of range, in the form that answers with a match as in the one that answers yes or no,
 	/// over characters and over tokens alike.
