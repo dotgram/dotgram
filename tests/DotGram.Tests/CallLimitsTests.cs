@@ -265,11 +265,11 @@ public sealed class CallLimitsTests
 	}
 
 	/// <summary>
-	/// Every limited form, over every carrier, is never inlined into its caller, and no other form is: the attribute
-	/// stands directly above each limited form and nowhere else.
+	/// Every limited form, over every carrier, and every entry of a reading by methods is never inlined into its caller,
+	/// and no other form is: the attribute stands directly above each of those and nowhere else.
 	/// </summary>
 	[Fact]
-	public void Only_the_limited_forms_are_marked_not_to_be_inlined()
+	public void Only_the_limited_forms_and_reader_entries_are_marked_not_to_be_inlined()
 	{
 		var result = GramCompiler.Compile(
 			"Value : @int = '(' & v: Value & ')' => @(v + 1) | 'a' => @(0)\n" +
@@ -288,6 +288,7 @@ public sealed class CallLimitsTests
 		var attribute = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]";
 		var limited   = 0;
 		var marked    = 0;
+		var entries   = 0;
 
 		for (var index = 0; index < lines.Length; index++)
 		{
@@ -297,7 +298,16 @@ public sealed class CallLimitsTests
 			{
 				marked++;
 
-				Assert.Contains("(ParserLimits? limits, ", lines[index + 1], StringComparison.Ordinal);
+				if (lines[index - 1].Contains(", read by methods.</summary>", StringComparison.Ordinal))
+				{
+					entries++;
+
+					Assert.StartsWith("static int ", lines[index + 1].Trim(), StringComparison.Ordinal);
+				}
+				else
+				{
+					Assert.Contains("(ParserLimits? limits, ", lines[index + 1], StringComparison.Ordinal);
+				}
 			}
 			else if (line.Contains("static ", StringComparison.Ordinal) && line.Contains("Limited", StringComparison.Ordinal) && line.Contains("_DotGram_", StringComparison.Ordinal) && line.Contains("(ParserLimits? limits, ", StringComparison.Ordinal))
 			{
@@ -308,7 +318,8 @@ public sealed class CallLimitsTests
 		}
 
 		Assert.True(limited >= 4, $"only {limited} limited forms were found");
-		Assert.Equal(limited, marked);
+		Assert.True(entries >= 1, "no reader entry was found");
+		Assert.Equal(limited + entries, marked);
 	}
 
 	/// <summary>
