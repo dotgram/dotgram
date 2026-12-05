@@ -27,6 +27,7 @@ namespace DotGram.Snapshots
 					" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static int Limited_DotGram_ParseSum(ParserLimits? limits, string input)
 			{
 				var match = LimitedTry_DotGram_ParseSum(limits, input);
@@ -95,6 +96,7 @@ namespace DotGram.Snapshots
 				return Match<int>.Success(recognized, 0, end);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input)
 			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
@@ -184,6 +186,7 @@ namespace DotGram.Snapshots
 				return true;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, out int value)
 			{
 				var text    = global::System.MemoryExtensions.AsSpan(input);
@@ -285,6 +288,7 @@ namespace DotGram.Snapshots
 				return Match<int>.Success(recognized, began, end - began);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at)
 			{
 				if (at < 0 || at > input.Length)
@@ -392,6 +396,7 @@ namespace DotGram.Snapshots
 				return true;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, out int value)
 			{
 				if (at < 0 || at > input.Length)
@@ -499,6 +504,7 @@ namespace DotGram.Snapshots
 				return Match<int>.Success(recognized, began, end - began);
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static Match<int> LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, int at, int length)
 			{
 				if (at < 0 || length < 0 || at > input.Length - length)
@@ -606,6 +612,7 @@ namespace DotGram.Snapshots
 				return true;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			internal static bool LimitedTry_DotGram_ParseSum(ParserLimits? limits, string input, ref int at, int length, out int value)
 			{
 				if (at < 0 || length < 0 || at > input.Length - length)
@@ -1562,6 +1569,7 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			static int RecWhole_DotGram_Sum(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value, global::System.ReadOnlyMemory<char> parserWhole)
 			{
 				var ways = Ways_DotGram.Rent();
@@ -1600,6 +1608,7 @@ namespace DotGram.Snapshots
 				}
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 			static int Rec_DotGram_Sum(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int value, global::System.ReadOnlyMemory<char> parserWhole)
 			{
 				var ways = Ways_DotGram.Rent();

@@ -25,6 +25,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Entry[] Limited_DotGram_ParseConfig(ParserLimits? limits, string input)
 		{
 			var match = LimitedTry_DotGram_ParseConfig(limits, input);
@@ -67,6 +68,7 @@ namespace DotGram.Snapshots
 			return Match<Entry[]>.Success(recognized, 0, end);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<Entry[]> LimitedTry_DotGram_ParseConfig(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -118,6 +120,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseConfig(ParserLimits? limits, string input, out Entry[] value)
 		{
 			_ = limits;
@@ -937,6 +940,7 @@ namespace DotGram.Snapshots
 				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Entry> Limited_DotGram_ParseConfig(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;
@@ -1078,6 +1082,7 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static global::System.Collections.Generic.IEnumerable<Entry> Limited_DotGram_ParseConfig(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 		{
 			if (input is null)

@@ -25,6 +25,7 @@ namespace DotGram.Snapshots
 				" at " + match.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static string Limited_DotGram_ParseItems(ParserLimits? limits, string input)
 		{
 			var match = LimitedTry_DotGram_ParseItems(limits, input);
@@ -108,6 +109,7 @@ namespace DotGram.Snapshots
 			return Match<string>.Success(whole, 0, over);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static Match<string> LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input)
 		{
 			_ = limits;
@@ -219,6 +221,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		internal static bool LimitedTry_DotGram_ParseItems(ParserLimits? limits, string input, out string value)
 		{
 			_ = limits;
@@ -557,6 +560,7 @@ namespace DotGram.Snapshots
 
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		static int RecWhole_DotGram_Items(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out string value, string parserSource, int[] parserStarts, int[] parserLengths)
 		{
 			var ways = Ways_DotGram.Rent();
