@@ -1,4 +1,4 @@
-﻿@using System;
+@using System;
 @using DotGram.Sql.Ast;
 @using DotGram.Sql.Standard;
 
