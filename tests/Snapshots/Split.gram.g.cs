@@ -11,6 +11,9 @@ namespace DotGram.Snapshots
 		/// </exception>
 		public static string[] ParseScript(string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			ParserLimits? limits = null;
 
 			var match = LimitedTry_DotGram_ParseScript(limits, input);
@@ -27,6 +30,9 @@ namespace DotGram.Snapshots
 
 		internal static string[] Limited_DotGram_ParseScript(ParserLimits? limits, string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var match = LimitedTry_DotGram_ParseScript(limits, input);
 
 			if (match.IsSuccess)
@@ -42,6 +48,9 @@ namespace DotGram.Snapshots
 		/// <summary>Parses the whole input as <c>Script</c>, answering rather than throwing.</summary>
 		public static Match<string[]> TryParseScript(string input)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -70,6 +79,9 @@ namespace DotGram.Snapshots
 		internal static Match<string[]> LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -102,6 +114,9 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static bool TryParseScript(string input, out string[] value)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
 
@@ -121,6 +136,9 @@ namespace DotGram.Snapshots
 		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, out string[] value)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -144,12 +162,14 @@ namespace DotGram.Snapshots
 		/// reading began and how far it got, so a caller may go on from it. A position
 		/// is an offset into the text.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
 		public static Match<string[]> TryParseScript(string input, int at)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
-			{
-				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-			}
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -185,10 +205,11 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
-			{
-				return Match<string[]>.Failed(Outcome.NoMatch, "Position " + at.ToString() + " is outside the input.", at, null, null);
-			}
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input);
 			var failure = new Failure { Quiet = true };
@@ -226,8 +247,12 @@ namespace DotGram.Snapshots
 		/// On a reading, <paramref name="at"/> moves to the end of what was read; on a
 		/// refusal it stays where it was.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
 		public static bool TryParseScript(string input, ref int at, out string[] value)
 		{
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
 
@@ -253,6 +278,9 @@ namespace DotGram.Snapshots
 		internal static bool LimitedTry_DotGram_ParseScript(ParserLimits? limits, string input, ref int at, out string[] value)
 		{
 			_ = limits;
+
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
 			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
@@ -282,12 +310,17 @@ namespace DotGram.Snapshots
 		/// <c>at + length</c> on; it is not required to reach that far, and what comes back
 		/// says how far it got. Positions are offsets into the whole input.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="length"/> is negative or reaches past the end of the input.</exception>
 		public static Match<string[]> TryParseScript(string input, int at, int length)
 		{
-			if (at < 0 || length < 0 || at > input.Length - length)
-			{
-				return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-			}
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -323,10 +356,13 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
-			if (at < 0 || length < 0 || at > input.Length - length)
-			{
-				return Match<string[]>.Failed(Outcome.NoMatch, "The window " + at.ToString() + ".." + (at + length).ToString() + " is outside the input.", at, null, null);
-			}
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
+				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -364,10 +400,17 @@ namespace DotGram.Snapshots
 		/// On a reading, <paramref name="at"/> moves to the end of what was read; on a
 		/// refusal it stays where it was.
 		/// </remarks>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="at"/> is negative or past the end of the input.</exception>
+		/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="length"/> is negative or reaches past the end of the input.</exception>
 		public static bool TryParseScript(string input, ref int at, int length, out string[] value)
 		{
-			if (at < 0 || length < 0 || at > input.Length - length)
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -392,8 +435,13 @@ namespace DotGram.Snapshots
 		{
 			_ = limits;
 
-			if (at < 0 || length < 0 || at > input.Length - length)
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
+
+			if (at < 0 || at > input.Length)
 				throw new global::System.ArgumentOutOfRangeException(nameof(at));
+			if (length < 0 || length > input.Length - at)
+				throw new global::System.ArgumentOutOfRangeException(nameof(length));
 
 			var text    = global::System.MemoryExtensions.AsSpan(input, 0, at + length);
 			var failure = new Failure { Quiet = true };
@@ -554,49 +602,30 @@ namespace DotGram.Snapshots
 		/// <remarks>
 		/// The input is read through a buffer that is reused, so what is held is the part
 		/// being read and not the input. Each element is handed over as it is read, which
-		/// is why the repetition has to be marked 'recover' (docs/syntax.md §6.3, §8.2).
+		/// is why the repetition has to be marked 'recover' (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>, <see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#82-recover--a-repetition-that-survives-a-bad-element">docs/syntax.md §8.2</see>).
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseScript(global::System.IO.TextReader input)
 		{
-			var window = new Window_DotGram(input, 4096);
-			var start  = 0;
-			var furthest = 0L;
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
-			var triviaFailureLead = new Failure();
-			int triviaEndLead;
+			return Lazily_DotGram(input);
 
-			while (true)
+			static global::System.Collections.Generic.IEnumerable<string> Lazily_DotGram(global::System.IO.TextReader input)
 			{
-				triviaFailureLead = new Failure();
-				triviaEndLead = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureLead);
+				var window = new Window_DotGram(input, 4096);
+				var start  = 0;
+				var furthest = 0L;
 
-				if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
-				{
-					window.Extend(ref start);
-					continue;
-				}
-
-				break;
-			}
-
-			if (window.Offset + triviaFailureLead.Position > furthest)
-				furthest = window.Offset + triviaFailureLead.Position;
-
-			if (triviaEndLead >= 0)
-				start = triviaEndLead;
-
-			// every Command
-			while (true)
-			{
-				var seamFailure0 = new Failure();
-				int seamEnd0;
+				var triviaFailureLead = new Failure();
+				int triviaEndLead;
 
 				while (true)
 				{
-					seamFailure0 = new Failure();
-					seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+					triviaFailureLead = new Failure();
+					triviaEndLead = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureLead);
 
-					if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
+					if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
 					{
 						window.Extend(ref start);
 						continue;
@@ -605,22 +634,75 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + seamFailure0.Position > furthest)
-					furthest = window.Offset + seamFailure0.Position;
+				if (window.Offset + triviaFailureLead.Position > furthest)
+					furthest = window.Offset + triviaFailureLead.Position;
 
-				if (seamEnd0 >= 0)
-					start = seamEnd0;
+				if (triviaEndLead >= 0)
+					start = triviaEndLead;
 
-				var failure0 = new Failure();
-				string value0 = default!;
-				int end0;
+				// every Command
+				while (true)
+				{
+					var seamFailure0 = new Failure();
+					int seamEnd0;
+
+					while (true)
+					{
+						seamFailure0 = new Failure();
+						seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+
+						if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						break;
+					}
+
+					if (window.Offset + seamFailure0.Position > furthest)
+						furthest = window.Offset + seamFailure0.Position;
+
+					if (seamEnd0 >= 0)
+						start = seamEnd0;
+
+					var failure0 = new Failure();
+					string value0 = default!;
+					int end0;
+
+					while (true)
+					{
+						failure0 = new Failure();
+						end0     = Rec_DotGram_Command(window.Span(), start, ref failure0, out value0);
+
+						if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						break;
+					}
+
+					if (window.Offset + failure0.Position > furthest)
+						furthest = window.Offset + failure0.Position;
+
+					if (end0 < 0)
+						break;
+
+					yield return value0;
+					start = end0;
+				}
+
+				var triviaFailureTrail = new Failure();
+				int triviaEndTrail;
 
 				while (true)
 				{
-					failure0 = new Failure();
-					end0     = Rec_DotGram_Command(window.Span(), start, ref failure0, out value0);
+					triviaFailureTrail = new Failure();
+					triviaEndTrail = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureTrail);
 
-					if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+					if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
 					{
 						window.Extend(ref start);
 						continue;
@@ -629,91 +711,46 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + failure0.Position > furthest)
-					furthest = window.Offset + failure0.Position;
+				if (window.Offset + triviaFailureTrail.Position > furthest)
+					furthest = window.Offset + triviaFailureTrail.Position;
 
-				if (end0 < 0)
-					break;
+				if (triviaEndTrail >= 0)
+					start = triviaEndTrail;
 
-				yield return value0;
-				start = end0;
-			}
-
-			var triviaFailureTrail = new Failure();
-			int triviaEndTrail;
-
-			while (true)
-			{
-				triviaFailureTrail = new Failure();
-				triviaEndTrail = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureTrail);
-
-				if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
+				while (start >= window.Length && !window.Ended)
 				{
 					window.Extend(ref start);
-					continue;
 				}
 
-				break;
+				if (start < window.Length)
+					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
-
-			if (window.Offset + triviaFailureTrail.Position > furthest)
-				furthest = window.Offset + triviaFailureTrail.Position;
-
-			if (triviaEndTrail >= 0)
-				start = triviaEndTrail;
-
-			while (start >= window.Length && !window.Ended)
-			{
-				window.Extend(ref start);
-			}
-
-			if (start < window.Length)
-				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
 		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.IO.TextReader input)
 		{
 			_ = limits;
 
-			var window = new Window_DotGram(input, 4096);
-			var start  = 0;
-			var furthest = 0L;
+			if (input == null)
+				throw new global::System.ArgumentNullException(nameof(input));
 
-			var triviaFailureLead = new Failure();
-			int triviaEndLead;
+			return Lazily_DotGram(input);
 
-			while (true)
+			static global::System.Collections.Generic.IEnumerable<string> Lazily_DotGram(global::System.IO.TextReader input)
 			{
-				triviaFailureLead = new Failure();
-				triviaEndLead = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureLead);
+				var window = new Window_DotGram(input, 4096);
+				var start  = 0;
+				var furthest = 0L;
 
-				if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
-				{
-					window.Extend(ref start);
-					continue;
-				}
-
-				break;
-			}
-
-			if (window.Offset + triviaFailureLead.Position > furthest)
-				furthest = window.Offset + triviaFailureLead.Position;
-
-			if (triviaEndLead >= 0)
-				start = triviaEndLead;
-
-			// every Command
-			while (true)
-			{
-				var seamFailure0 = new Failure();
-				int seamEnd0;
+				var triviaFailureLead = new Failure();
+				int triviaEndLead;
 
 				while (true)
 				{
-					seamFailure0 = new Failure();
-					seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+					triviaFailureLead = new Failure();
+					triviaEndLead = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureLead);
 
-					if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
+					if (((triviaEndLead < 0 ? triviaFailureLead.Position : triviaEndLead) >= window.Length || triviaFailureLead.Starved) && !window.Ended)
 					{
 						window.Extend(ref start);
 						continue;
@@ -722,22 +759,75 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + seamFailure0.Position > furthest)
-					furthest = window.Offset + seamFailure0.Position;
+				if (window.Offset + triviaFailureLead.Position > furthest)
+					furthest = window.Offset + triviaFailureLead.Position;
 
-				if (seamEnd0 >= 0)
-					start = seamEnd0;
+				if (triviaEndLead >= 0)
+					start = triviaEndLead;
 
-				var failure0 = new Failure();
-				string value0 = default!;
-				int end0;
+				// every Command
+				while (true)
+				{
+					var seamFailure0 = new Failure();
+					int seamEnd0;
+
+					while (true)
+					{
+						seamFailure0 = new Failure();
+						seamEnd0     = Rec_DotGram_trivia(window.Span(), start, ref seamFailure0);
+
+						if (((seamEnd0 < 0 ? seamFailure0.Position : seamEnd0) >= window.Length || seamFailure0.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						break;
+					}
+
+					if (window.Offset + seamFailure0.Position > furthest)
+						furthest = window.Offset + seamFailure0.Position;
+
+					if (seamEnd0 >= 0)
+						start = seamEnd0;
+
+					var failure0 = new Failure();
+					string value0 = default!;
+					int end0;
+
+					while (true)
+					{
+						failure0 = new Failure();
+						end0     = Rec_DotGram_Command(window.Span(), start, ref failure0, out value0);
+
+						if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+						{
+							window.Extend(ref start);
+							continue;
+						}
+
+						break;
+					}
+
+					if (window.Offset + failure0.Position > furthest)
+						furthest = window.Offset + failure0.Position;
+
+					if (end0 < 0)
+						break;
+
+					yield return value0;
+					start = end0;
+				}
+
+				var triviaFailureTrail = new Failure();
+				int triviaEndTrail;
 
 				while (true)
 				{
-					failure0 = new Failure();
-					end0     = Rec_DotGram_Command(window.Span(), start, ref failure0, out value0);
+					triviaFailureTrail = new Failure();
+					triviaEndTrail = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureTrail);
 
-					if (((end0 < 0 ? failure0.Position : end0) >= window.Length || failure0.Starved) && !window.Ended)
+					if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
 					{
 						window.Extend(ref start);
 						continue;
@@ -746,49 +836,23 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + failure0.Position > furthest)
-					furthest = window.Offset + failure0.Position;
+				if (window.Offset + triviaFailureTrail.Position > furthest)
+					furthest = window.Offset + triviaFailureTrail.Position;
 
-				if (end0 < 0)
-					break;
+				if (triviaEndTrail >= 0)
+					start = triviaEndTrail;
 
-				yield return value0;
-				start = end0;
-			}
-
-			var triviaFailureTrail = new Failure();
-			int triviaEndTrail;
-
-			while (true)
-			{
-				triviaFailureTrail = new Failure();
-				triviaEndTrail = WholeTrivia_DotGram_Script(window.Span(), start, ref triviaFailureTrail);
-
-				if (((triviaEndTrail < 0 ? triviaFailureTrail.Position : triviaEndTrail) >= window.Length || triviaFailureTrail.Starved) && !window.Ended)
+				while (start >= window.Length && !window.Ended)
 				{
 					window.Extend(ref start);
-					continue;
 				}
 
-				break;
+				if (start < window.Length)
+					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
-
-			if (window.Offset + triviaFailureTrail.Position > furthest)
-				furthest = window.Offset + triviaFailureTrail.Position;
-
-			if (triviaEndTrail >= 0)
-				start = triviaEndTrail;
-
-			while (start >= window.Length && !window.Ended)
-			{
-				window.Extend(ref start);
-			}
-
-			if (start < window.Length)
-				throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 		}
 
-		/// <summary>The same, over a sequence of lines (docs/syntax.md §6.3).</summary>
+		/// <summary>The same, over a sequence of lines (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).</summary>
 		/// <remarks>
 		/// The lines are read as though they were a file, with a newline put back on the
 		/// end of each: a sequence of lines has had its terminators taken off, and <c>Script</c>
@@ -796,10 +860,10 @@ namespace DotGram.Snapshots
 		/// </remarks>
 		public static global::System.Collections.Generic.IEnumerable<string> ParseScript(global::System.Collections.Generic.IEnumerable<string> input)
 		{
-			ParserLimits? limits = null;
-
-			if (input is null)
+			if (input == null)
 				throw new global::System.ArgumentNullException(nameof(input));
+
+			ParserLimits? limits = null;
 
 			return OverLines_DotGram(limits, input);
 
@@ -814,7 +878,7 @@ namespace DotGram.Snapshots
 
 		internal static global::System.Collections.Generic.IEnumerable<string> Limited_DotGram_ParseScript(ParserLimits? limits, global::System.Collections.Generic.IEnumerable<string> input)
 		{
-			if (input is null)
+			if (input == null)
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			return OverLines_DotGram(limits, input);
@@ -1239,14 +1303,18 @@ namespace DotGram.Snapshots
 
 		static readonly byte[] RecognizeClass0_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1,1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
-		/// <summary>What kind of answer a publication gave (docs/syntax.md §7.5).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <remarks>
+		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
+		/// never set — is not a success.
+		/// </remarks>
 		public enum Outcome
 		{
-			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
-			Success,
-
 			/// <summary>The input was there and did not fit.</summary>
 			NoMatch,
+
+			/// <summary>The input matched, and <c>Value</c> holds what it built.</summary>
+			Success,
 
 			/// <summary>The input ran out where more was needed.</summary>
 			Starved,
@@ -1280,7 +1348,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (docs/syntax.md §7.5).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -1418,7 +1486,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (docs/syntax.md §6.3).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 
@@ -1427,6 +1495,36 @@ namespace DotGram.Snapshots
 			/// into a buffer rather than an offset into the input, so an <c>int</c>.
 			/// </summary>
 			public int Length { get; }
+
+			/// <summary>
+			/// The outcome, where it was said as <c>at</c> and the <c>Position</c>, then the value or why there
+			/// is none: <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+			/// </summary>
+			/// <remarks>
+			/// The whole of it is written without regard to the culture: the position, an offset into the
+			/// whole input as <c>Position</c> is, and over segments an offset into the segments joined; and
+			/// a value that formats itself, written as the invariant culture formats it. A value's own
+			/// <c>ToString</c> is called as it is, and what it throws is thrown here. A refusal's
+			/// <c>Error</c> is built here, as it is wherever it is asked for.
+			/// </remarks>
+			public override string ToString()
+			{
+				var said = Outcome.ToString() + " at " + Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+
+				if (IsSuccess)
+				{
+					object? value = Value;
+
+					return said + ": " + (
+						value == null ? "null" :
+						value is global::System.IFormattable formattable ? formattable.ToString(null, global::System.Globalization.CultureInfo.InvariantCulture) :
+						value.ToString());
+				}
+
+				var error = Error;
+
+				return error == null ? said : said + ": " + error;
+			}
 
 			internal static Match<T> Success(T value, long position, int length)
 			{
@@ -1720,7 +1818,7 @@ namespace DotGram.Snapshots
 		/// <remarks>
 		/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
 		/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-		/// <c>maxRetained</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
 		/// </remarks>
 		/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 		public static ParserLimits Limits
@@ -1754,7 +1852,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// The most input a buffered parse may hold at once, in characters or bytes, where the call
-			/// passes no <c>maxRetained</c>; past it the parse throws <c>IOException</c>.
+			/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxBufferedInputLength { get; }
