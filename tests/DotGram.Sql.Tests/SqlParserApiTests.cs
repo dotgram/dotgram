@@ -318,6 +318,16 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.IsAssignableFrom<FormatException>(thrown);
 	}
 
+	/// <summary>The static script entries the gateway reads through still say which argument is null.</summary>
+	[Fact]
+	public void The_static_script_entries_check_their_text()
+	{
+		Assert.Throws<ArgumentNullException>(() => TransactSqlParser.TryParseScript(null!));
+		Assert.Throws<ArgumentNullException>(() => TransactSqlParser.TryParseScript170(null!));
+		Assert.Throws<ArgumentNullException>(() => TransactSqlParser.Located.TryParseScript(null!));
+		Assert.Throws<ArgumentNullException>(() => TransactSqlParser.ParseScript(null!));
+	}
+
 	[Fact]
 	public void Arguments_are_checked()
 	{

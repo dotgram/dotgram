@@ -708,6 +708,9 @@ public abstract partial class TransactSqlParser
 		/// </summary>
 		public static Match<Ast.Batch[]> Script(string input, Func<ScriptBatch, Match<Ast.Statement[]>> read)
 		{
+			if (input is null)
+				throw new ArgumentNullException(nameof(input));
+
 			return Script(input, 0, input.Length, null, read);
 		}
 
