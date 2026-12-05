@@ -4937,6 +4937,11 @@ namespace DotGram.Snapshots
 			internal int LookaheadIndex { get; }
 			internal int Value       { get; }
 			internal int RuleIndex   { get; }
+
+			internal bool Linked
+			{
+				get { return Kind == Capture || Kind == RuleCapture || Kind == Construct || Kind == Recovery; }
+			}
 		}
 
 		static partial void RentParser_DotGram(ref Parser_DotGram parser);

@@ -8069,7 +8069,7 @@ namespace DotGram.Snapshots
 			for (var derivationAt = parser.LinkedUpTo; derivationAt < entries.Count; derivationAt++)
 			{
 				var derivation = entries[derivationAt];
-				if (derivation.CallIndex >= 0 && (derivation.Kind == ParserEntry.Capture || derivation.Kind == ParserEntry.RuleCapture || derivation.Kind == ParserEntry.Construct || derivation.Kind == ParserEntry.Recovery))
+				if (derivation.Linked && derivation.CallIndex >= 0)
 				{
 					linkNexts[derivationAt] = linkHeads[derivation.CallIndex];
 					linkHeads[derivation.CallIndex] = derivationAt;
@@ -8255,7 +8255,7 @@ namespace DotGram.Snapshots
 			for (var derivationAt = parser.LinkedUpTo; derivationAt < entries.Count; derivationAt++)
 			{
 				var derivation = entries[derivationAt];
-				if (derivation.CallIndex >= 0 && (derivation.Kind == ParserEntry.Capture || derivation.Kind == ParserEntry.RuleCapture || derivation.Kind == ParserEntry.Construct))
+				if (derivation.Linked && derivation.CallIndex >= 0)
 				{
 					linkNexts[derivationAt] = linkHeads[derivation.CallIndex];
 					linkHeads[derivation.CallIndex] = derivationAt;
@@ -9991,6 +9991,11 @@ namespace DotGram.Snapshots
 			internal int LookaheadIndex { get; }
 			internal int Value       { get; }
 			internal int RuleIndex   { get; }
+
+			internal bool Linked
+			{
+				get { return Kind == Capture || Kind == RuleCapture || Kind == Construct || Kind == Recovery; }
+			}
 			internal int Power       { get; }
 		}
 

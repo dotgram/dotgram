@@ -3644,7 +3644,7 @@ namespace DotGram.Snapshots
 			for (var derivationAt = parser.LinkedUpTo; derivationAt < entries.Count; derivationAt++)
 			{
 				var derivation = entries[derivationAt];
-				if (derivation.CallIndex >= 0 && (derivation.Kind == ParserEntry.Capture || derivation.Kind == ParserEntry.RuleCapture || derivation.Kind == ParserEntry.Construct))
+				if (derivation.Linked && derivation.CallIndex >= 0)
 				{
 					linkNexts[derivationAt] = linkHeads[derivation.CallIndex];
 					linkHeads[derivation.CallIndex] = derivationAt;
@@ -5233,12 +5233,15 @@ namespace DotGram.Snapshots
 					// its call, and popping it here — the same order it was pushed in — is
 					// what stops that call's chain from pointing at a slot the next
 					// derivation through it is about to reuse for something else entirely.
+					// Only an entry the materializer links is looked for in a chain, asked the
+					// way the linking asks it: another kind may hold something other than a
+					// call in its call field, and read as one it points past the table.
 					for (var i = _valuesUsed - 1; i >= count; i--)
 					{
-						var callIndex = entries[i].CallIndex;
+						var entry = entries[i];
 
-						if (callIndex >= 0 && _linkHeads[callIndex] == i)
-							_linkHeads[callIndex] = _linkNexts[i];
+						if (entry.Linked && entry.CallIndex >= 0 && _linkHeads[entry.CallIndex] == i)
+							_linkHeads[entry.CallIndex] = _linkNexts[i];
 
 						_linkHeads[i] = -1;
 						_linkNexts[i] = -1;
@@ -5392,6 +5395,11 @@ namespace DotGram.Snapshots
 			internal int LookaheadIndex { get; }
 			internal int Value       { get; }
 			internal int RuleIndex   { get; }
+
+			internal bool Linked
+			{
+				get { return Kind == Capture || Kind == RuleCapture || Kind == Construct || Kind == Recovery; }
+			}
 		}
 
 		static partial void RentParser_DotGram(ref Parser_DotGram parser);

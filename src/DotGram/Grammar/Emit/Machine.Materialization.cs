@@ -75,14 +75,9 @@ sealed partial class Machine
 		{
 			file.Line("var derivation = entries[derivationAt];");
 
-			var linked =
-				"derivation.Kind == ParserEntry.Capture || derivation.Kind == ParserEntry.RuleCapture || " +
-				"derivation.Kind == ParserEntry.Construct";
-
-			if (_recoveryPlans.Count > 0)
-				linked += " || derivation.Kind == ParserEntry.Recovery";
-
-			using (file.Block($"if (derivation.CallIndex >= 0 && ({linked}))"))
+			// Asked of the entry, as Truncate asks it when it takes a link away again: the
+			// kinds linked and the kinds unlinked are one list.
+			using (file.Block("if (derivation.Linked && derivation.CallIndex >= 0)"))
 			{
 				file.Line("linkNexts[derivationAt] = linkHeads[derivation.CallIndex];");
 				file.Line("linkHeads[derivation.CallIndex] = derivationAt;");

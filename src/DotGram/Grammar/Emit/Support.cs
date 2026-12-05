@@ -2139,6 +2139,20 @@ static partial class CSharpEmitter
 			internal int LookaheadIndex { get; }
 			internal int Value       { get; }
 			internal int RuleIndex   { get; }
+
+			/// <summary>
+			/// Whether the materializer links this entry into the chain of the call it was read
+			/// in.
+			/// </summary>
+			/// <remarks>
+			/// Not every kind keeps a call in <see cref="CallIndex"/> — the record of a repetition's
+			/// turn keeps how many ties stood when the turn began — so the walk that links and the
+			/// truncation that unlinks both ask this, rather than each its own list of kinds.
+			/// </remarks>
+			internal bool Linked
+			{
+				get { return Kind == Capture || Kind == RuleCapture || Kind == Construct || Kind == Recovery; }
+			}
 			/*POWER_PROPERTY*/
 		}
 
@@ -2408,7 +2422,7 @@ static partial class CSharpEmitter
 		runtime = CacheRuntime(runtime, "CACHE_ACCESS",
 			"internal bool[] Materialized() => _built;\n", caches);
 		runtime = CacheRuntime(runtime, "CACHE_TRUNCATE",
-			"internal void Truncate(int count, ParserArena_DotGram entries)\n{\n\tif (count < _valuesUsed)\n\t{\n\t\t// Descending, and checked against the arena rather than assumed: a link\n\t\t// prepended by the derivation being discarded may still be the head for\n\t\t// its call, and popping it here — the same order it was pushed in — is\n\t\t// what stops that call's chain from pointing at a slot the next\n\t\t// derivation through it is about to reuse for something else entirely.\n\t\tfor (var i = _valuesUsed - 1; i >= count; i--)\n\t\t{\n\t\t\tvar callIndex = entries[i].CallIndex;\n\n\t\t\tif (callIndex >= 0 && _linkHeads[callIndex] == i)\n\t\t\t\t_linkHeads[callIndex] = _linkNexts[i];\n\n\t\t\t_linkHeads[i] = -1;\n\t\t\t_linkNexts[i] = -1;\n\t\t}\n\n\t\tglobal::System.Array.Clear(_values, count, _valuesUsed - count);\n\t\tglobal::System.Array.Clear(_built, count, _valuesUsed - count);\n\n\t\t_valuesUsed = count;\n\t}\n\n\tif (count < LinkedUpTo)\n\t\tLinkedUpTo = count;\n}\n" +
+			"internal void Truncate(int count, ParserArena_DotGram entries)\n{\n\tif (count < _valuesUsed)\n\t{\n\t\t// Descending, and checked against the arena rather than assumed: a link\n\t\t// prepended by the derivation being discarded may still be the head for\n\t\t// its call, and popping it here — the same order it was pushed in — is\n\t\t// what stops that call's chain from pointing at a slot the next\n\t\t// derivation through it is about to reuse for something else entirely.\n\t\t// Only an entry the materializer links is looked for in a chain, asked the\n\t\t// way the linking asks it: another kind may hold something other than a\n\t\t// call in its call field, and read as one it points past the table.\n\t\tfor (var i = _valuesUsed - 1; i >= count; i--)\n\t\t{\n\t\t\tvar entry = entries[i];\n\n\t\t\tif (entry.Linked && entry.CallIndex >= 0 && _linkHeads[entry.CallIndex] == i)\n\t\t\t\t_linkHeads[entry.CallIndex] = _linkNexts[i];\n\n\t\t\t_linkHeads[i] = -1;\n\t\t\t_linkNexts[i] = -1;\n\t\t}\n\n\t\tglobal::System.Array.Clear(_values, count, _valuesUsed - count);\n\t\tglobal::System.Array.Clear(_built, count, _valuesUsed - count);\n\n\t\t_valuesUsed = count;\n\t}\n\n\tif (count < LinkedUpTo)\n\t\tLinkedUpTo = count;\n}\n" +
 			"internal void Reopen(int call, ParserArena_DotGram entries)\n{\n\t// A choice resumed inside a call that had returned opens that call again, and every\n\t// call it returned into: a value a guard built for one of them was built for the\n\t// reading being given up. An open call's callers are open too, so the walk stops there.\n\twhile (call >= 0 && entries[call].Kind == ParserEntry.Completed)\n\t{\n\t\tif (call < _built.Length)\n\t\t\t_built[call] = false;\n\n\t\tcall = entries[call].CallIndex;\n\t}\n}\n", caches);
 		runtime = CacheRuntime(runtime, "CACHE_RESET",
 			"global::System.Array.Clear(_built, 0, _valuesUsed);", caches);
