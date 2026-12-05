@@ -1450,16 +1450,16 @@ public sealed class CSharpEmitterTests
 	}
 
 	[Theory]
-	[InlineData(-1, 2)]
-	[InlineData(0, 8)]
-	[InlineData(3, -1)]
-	public void A_window_outside_the_input_is_refused(int at, int length)
+	[InlineData(-1, 2, "at")]
+	[InlineData(0, 8, "length")]
+	[InlineData(3, -1, "length")]
+	public void A_window_outside_the_input_is_refused(int at, int length, string named)
 	{
 		var parser = EmittedCode.Compile(EmitSplit(TwoNames));
-		var window = EmittedCode.Positioned(parser, "Grammar", "TryParseStart", "ab cd", at, length);
+		var thrown = Assert.Throws<TargetInvocationException>(() =>
+			EmittedCode.Positioned(parser, "Grammar", "TryParseStart", "ab cd", at, length));
 
-		Assert.False(window.IsSuccess);
-		Assert.Contains("outside the input", window.Error, StringComparison.Ordinal);
+		Assert.Equal(named, Assert.IsType<ArgumentOutOfRangeException>(thrown.InnerException).ParamName);
 	}
 
 	/// <summary>A guard on the shared engine is handed values of two types, one of them a terminal's.</summary>

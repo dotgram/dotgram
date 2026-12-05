@@ -2943,9 +2943,9 @@ bool TryParseX(string input, ref int at, int length, out T value);
 
 The `bool` forms are §6.1's `bool` form with a position — one quiet reading, no message —
 and on a reading `at` moves to the end of what was read; on `false` it stays where it was
-and nothing is built. A position outside the input is `NoMatch` in the forms that answer
-with a match, and `ArgumentOutOfRangeException` in the two that move one: a position of
-the caller's own making is the caller's mistake, not something the input answers for.
+and nothing is built. A position outside the input, or a window that does not lie in it, is
+`ArgumentOutOfRangeException` naming `at` or `length` in every one of these forms: a position
+of the caller's own making is the caller's mistake, not something the input answers for.
 
 None of them demands the end of the input, and none reads the trivia after the rule: a
 reading that begins where it is told stops where the value ends, which is the extent a
