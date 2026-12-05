@@ -4364,9 +4364,10 @@ Exceptions appear only at the publication boundary, and only in the methods with
 `FormatException`: the same type as `int.Parse` throws, and one that requires nothing
 shared between assemblies. Its message is what `Error` says, with where it was before the
 full stop: ` at 5.`, the offset `Position` gives, in invariant digits; over segments (§3.1.1),
-where a line is a segment and a column an offset in it, ` at line 2, column 1.`. An element a
-`yield` cannot read is refused with the sentence a parse of that element alone gives, placed
-in the whole input: `Expected ';' at 17.`.
+where a line is a segment and a column an offset in it, ` at line 2, column 1.`. A refused
+element of a `yield` says what was expected there, with the same text the parse of the whole
+collection gives at that place: `Expected ';' at 17.`, and `Expected Row or end of input at 3.`
+where the collection could have ended before it.
 
 **An exception the host's own code throws is not an outcome.** A factory after `=>`, a guard
 after `when`, an external recognizer: what they throw propagates from every publication, with
