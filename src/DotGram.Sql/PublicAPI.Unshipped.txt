@@ -68,7 +68,6 @@ DotGram.Sql.SqlOutcome.NoMatch = 0 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlOutcome.Starved = 2 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlOutcome.Success = 1 -> DotGram.Sql.SqlOutcome
 DotGram.Sql.SqlParseException
-DotGram.Sql.SqlParseException.Length.get -> int
 DotGram.Sql.SqlParseException.Position.get -> int
 DotGram.Sql.SqlParser
 DotGram.Sql.SqlParserExtensions
