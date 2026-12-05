@@ -467,6 +467,42 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return spans.Select(span => span.Known ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
 	}
 
+	/// <summary>
+	/// A batch of a window that a variable was substituted in begins at the window too: its text is the caller's from
+	/// there, and positions in it go back to where they were written in the whole text.
+	/// </summary>
+	[Fact]
+	public void A_substituted_batch_of_a_window_begins_at_the_window()
+	{
+		const string before = "-- x\nGO\n";
+		const string script = "SELECT a FROM $(t)\n";
+
+		var parser  = SqlParser.TransactSql(options: Located);
+		var options = new ScriptOptions { Variables = new Dictionary<string, string> { ["t"] = "dbo.t" } };
+		var text    = before + script + "GO\nSELECT 2";
+		var window  = parser.TryParseScript(text, before.Length, script.Length, options);
+
+		Assert.True(window.IsSuccess, window.Error);
+
+		var batch  = Assert.Single(window.Value);
+		var source = batch.Source!;
+
+		Assert.False(source.IsVerbatim);
+		Assert.Equal("SELECT a FROM dbo.t\n", source.ToString());
+		Assert.Equal(0, source.At);
+		Assert.Equal(before.Length, source.Locate(0, 6).Span.At);
+		Assert.Equal(text.IndexOf("$(t)", StringComparison.Ordinal), source.Locate(source.ToString().IndexOf("dbo", StringComparison.Ordinal), 0).Span.At);
+		Assert.Equal(TransactSqlParser.ParseStatement170("SELECT a FROM dbo.t"), Assert.Single(batch.Statements));
+
+		var refused = before + "SELECT FROM $(t)\n";
+		var alone   = parser.TryParseScript("SELECT FROM $(t)\n", options);
+		var inside  = parser.TryParseScript(refused + "GO\n", before.Length, refused.Length - before.Length, options);
+
+		Assert.False(inside.IsSuccess);
+		Assert.Equal(alone.Position + before.Length, inside.Position);
+		Assert.Equal(alone.Error, inside.Error);
+	}
+
 	// ── Plain SQL as a script ───────────────────────────────────────────────
 
 	/// <summary>

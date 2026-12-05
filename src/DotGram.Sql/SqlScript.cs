@@ -306,21 +306,58 @@ public sealed class ScriptBatch
 	}
 
 	/// <summary>
-	/// This verbatim batch, cut from a copy of <paramref name="text"/> whose part before <paramref name="from"/> was
-	/// blanked, as a batch of <paramref name="text"/> itself: from <paramref name="from"/> at the earliest, and null
-	/// where it ends before it.
+	/// This batch, cut from <paramref name="blanked"/>, a copy of <paramref name="text"/> whose part before
+	/// <paramref name="from"/> is line breaks, as a batch of <paramref name="text"/> itself: what it sends from
+	/// <paramref name="from"/> at the earliest, every position where it was, and null where it ends before it.
 	/// </summary>
-	internal ScriptBatch? Over(string text, int from)
-	{
-		var at  = Math.Max(At, from);
-		var end = At + Length;
+	internal ScriptBatch? Over(string text, int from, string blanked)
+{
+		ScriptOrigin? own = null;
 
-		if (end <= from)
+		// The script's own runs read from the text; an included file's stay as they are.
+		ScriptOrigin Placed(ScriptOrigin source)
+		{
+			return ReferenceEquals(source.Text, blanked) ? own ??= new ScriptOrigin(source.Name, text) : source;
+		}
+
+		if (IsVerbatim)
+		{
+			var at  = Math.Max(At, from);
+			var end = At + Length;
+
+			if (end <= from)
+				return null;
+
+			return new ScriptBatch(text, at, end - at, Count, true, Separator, [new ScriptPiece(at, end - at, Placed(_pieces[0].Source), at, end - at, false)]);
+		}
+
+		// Assembled text: the line breaks it begins with, where it begins before the window, are cut from its front.
+		var cut    = 0;
+		var pieces = new List<ScriptPiece>(_pieces.Length);
+
+		foreach (var piece in _pieces)
+		{
+			var kept = piece;
+
+			if (pieces.Count == 0 && !piece.Substituted && ReferenceEquals(piece.Source.Text, blanked) && piece.SourceAt < from)
+			{
+				var drop = Math.Min(piece.Length, from - piece.SourceAt);
+
+				cut += drop;
+
+				if (drop == piece.Length)
+					continue;
+
+				kept = new ScriptPiece(piece.TextAt + drop, piece.Length - drop, piece.Source, piece.SourceAt + drop, piece.SourceLength - drop, false);
+			}
+
+			pieces.Add(new ScriptPiece(kept.TextAt - At - cut, kept.Length, Placed(kept.Source), kept.SourceAt, kept.SourceLength, kept.Substituted));
+		}
+
+		if (pieces.Count == 0)
 			return null;
 
-		var origin = new ScriptOrigin(_pieces[0].Source.Name, text);
-
-		return new ScriptBatch(text, at, end - at, Count, true, Separator, [new ScriptPiece(at, end - at, origin, at, end - at, false)]);
+		return new ScriptBatch(Text.Substring(At + cut, Length - cut), 0, Length - cut, Count, false, Separator, pieces.ToArray());
 	}
 
 	/// <summary>

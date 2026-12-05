@@ -721,7 +721,7 @@ public abstract partial class TransactSqlParser
 		/// <remarks>
 		/// Positions stay the text's. What stands before the window is cut as line breaks, which hold nothing a tool reads,
 		/// so that every position the cutter reports is one in the text; a batch of nothing but them is not the window's
-		/// and is left out, and a verbatim batch that begins among them begins at the window, over the text itself.
+		/// and is left out, and a batch that begins among them begins at the window, over the text itself.
 		/// </remarks>
 		public static Match<Ast.Batch[]> Script(
 			string input, int at, int length, ScriptOptions? options, Func<ScriptBatch, Match<Ast.Statement[]>> read)
@@ -730,7 +730,8 @@ public abstract partial class TransactSqlParser
 				throw new ArgumentNullException(nameof(input));
 
 			var whole   = at == 0 && length == input.Length;
-			var script  = SqlScript.Read(whole ? input : new string('\n', at) + input.Substring(at, length), options);
+			var text    = whole ? input : new string('\n', at) + input.Substring(at, length);
+			var script  = SqlScript.Read(text, options);
 			var batches = new System.Collections.Generic.List<Ast.Batch>(script.Batches.Count);
 			var refusal = default(Match<Ast.Batch[]>?);
 
@@ -745,7 +746,7 @@ public abstract partial class TransactSqlParser
 
 			foreach (var cut in script.Batches)
 			{
-				var batch = whole || !cut.IsVerbatim ? cut : cut.Over(input, at);
+				var batch = whole ? cut : cut.Over(input, at, text);
 
 				if (batch is null)
 					continue;
