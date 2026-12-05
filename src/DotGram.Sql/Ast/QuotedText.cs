@@ -783,11 +783,13 @@ static class QuotedText
 				return null;
 
 			// SQL Server continues a binary string after a backslash and a line feed, or a carriage return and a line feed;
-			// a carriage return alone it refuses.
+			// a backslash and a carriage return alone end it, and are the literal's last characters here.
 			if (at + 1 < written.Length && written[at + 1] == '\n')
 				at++;
 			else if (at + 2 < written.Length && written[at + 1] == '\r' && written[at + 2] == '\n')
 				at += 2;
+			else if (at + 2 == written.Length && written[at + 1] == '\r')
+				at++;
 			else
 				return null;
 		}

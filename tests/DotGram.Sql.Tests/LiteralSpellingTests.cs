@@ -362,7 +362,8 @@ public sealed class LiteralSpellingTests
 
 	/// <summary>
 	/// SQL Server reads an odd count of binary digits with a zero in front (`0x123` is `0x0123`), continues a binary string
-	/// after a backslash and a line feed or a carriage return and a line feed, and refuses a carriage return alone there.
+	/// after a backslash and a line feed or a carriage return and a line feed, and ends it at a backslash before a carriage
+	/// return alone, dropping the backslash: `(0xA\␍)` is `0x0A`, `0xA\␍+0xB` is `0x0A0B`, and `0xA\␍B AS v` is refused.
 	/// </summary>
 	[Fact]
 	public void A_TSql_binary_string_reads_as_SQL_Server_reads_it()
@@ -375,6 +376,10 @@ public sealed class LiteralSpellingTests
 		Assert.Equal("X'0123'", SqlWriter.Write(odd));
 		Assert.Equal("0A0B", Assert.IsType<LiteralValue.Binary>(TransactSqlParser.ParseExpression("0x0A\\\r\n0B")).Text);
 		Assert.False(TransactSqlParser.TryParseExpression("0x0A\\\r0B").IsSuccess);
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), Assert.IsType<Expression.Parenthesized>(TransactSqlParser.ParseExpression("(0xA\\\r)")).Value);
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A + 0x0B"), TransactSqlParser.ParseExpression("0xA\\\r+0xB"));
+		Assert.Equal("0x0A + 0xB", TransactSqlWriter.Write(TransactSqlParser.ParseExpression("0xA\\\r+0xB")));
+		Assert.False(TransactSqlParser.TryParseStatement("SELECT 0xA\\\rB AS v").IsSuccess);
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(new LiteralValue.Binary("123")));
 	}
 

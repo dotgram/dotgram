@@ -343,7 +343,9 @@ public static partial class SqlWriter
 					if (transactSql && binary.Text.Length % 2 == 1)
 						throw Misplaced(binary, "Text", "with an odd count of digits, which T-SQL reads with a zero in front");
 
-					Word(Spelled(binary.Spelling, QuotedText.Binary(dialect, binary.Spelling?.Written ?? "", out _), binary.Text) ?? (transactSql ? "0x" + binary.Text : "X'" + binary.Text + "'"));
+					// A spelling ended by a backslash and a carriage return is not printed: the writer would print a token after it.
+					Word(Spelled(binary.Spelling is { Written: [.., '\\', '\r'] } ? null : binary.Spelling, QuotedText.Binary(dialect, binary.Spelling?.Written ?? "", out _), binary.Text)
+						?? (transactSql ? "0x" + binary.Text : "X'" + binary.Text + "'"));
 					break;
 
 				case LiteralValue.Boolean truth:

@@ -369,7 +369,8 @@ public sealed class TransactSqlWriterTests
 
 	/// <summary>
 	/// A binary string goes on past a backslash at the end of a line, a line feed or a carriage return and a line feed
-	/// (<c>TSql.BinaryLiteral</c>); a carriage return alone SQL Server 2025 refuses there (Msg 102), and so does the grammar.
+	/// (<c>TSql.BinaryLiteral</c>); a backslash before a carriage return alone ends it, so SQL Server 2025 refuses what follows
+	/// as part of it (Msg 102), and so does the grammar.
 	/// </summary>
 	[Theory]
 	[InlineData("SELECT 0xab\\\ncd")]
@@ -385,8 +386,8 @@ public sealed class TransactSqlWriterTests
 	}
 
 	[Theory]
-	[InlineData("SELECT 0xab\\\rcd")]
-	[InlineData("SELECT 0xab\\\r")]
+	[InlineData("SELECT 0xab\\\rcd AS v")]
+	[InlineData("SELECT 0xab\\\r\\\n0B")]
 	public void A_binary_string_does_not_continue_past_a_carriage_return_alone(string text)
 	{
 		Assert.False(TransactSqlParser.TryParseStatement(text).IsSuccess);
