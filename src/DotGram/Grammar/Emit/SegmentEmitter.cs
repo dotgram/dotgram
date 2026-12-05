@@ -548,7 +548,8 @@ static partial class CSharpEmitter
 	/// sequence and over a reader are then the streamed ones (<see cref="EmitOverLines"/>), and only
 	/// the list is read whole here. Null where it does not stream.
 	/// </param>
-	static void EmitOverSegments(Writer file, Publication publication, string value, string takes, string? streamed)
+	/// <param name="annotated">Whether the value of the form that answers only whether is annotated <c>[MaybeNullWhen(false)]</c> (GramCompilerOptions.MaybeNullWhen).</param>
+	static void EmitOverSegments(Writer file, Publication publication, string value, string takes, string? streamed, bool annotated)
 	{
 		var access = PublishedAccess(publication);
 		var method = publication.MethodName;
@@ -644,7 +645,7 @@ static partial class CSharpEmitter
 					file.Line();
 					file.Line($"/// <summary>Parses the segments as <c>{name}</c>, answering only whether they are one.</summary>");
 
-					using (file.Block($"{access} static bool Try{method}({input} input{takes}, out {value} value)"))
+					using (file.Block($"{access} static bool Try{method}({input} input{takes}, {(annotated ? "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] " : "")}out {value} value)"))
 					{
 						// This form says only whether, so what a reader would tell of a refusal is dropped.
 						file.Line($"var text = {refusing.Replace("out var why", "out _")};");

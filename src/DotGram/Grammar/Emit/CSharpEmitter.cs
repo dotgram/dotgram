@@ -1164,7 +1164,7 @@ static partial class CSharpEmitter
 						? $"global::System.Collections.Generic.IEnumerable<{MatchType}<{value}>>"
 					: $"global::System.Collections.Generic.IEnumerable<{graph.Types[publication.Rule].Substring(0, graph.Types[publication.Rule].Length - "[]".Length)}>";
 
-				EmitOverSegments(file, publication, value, context, streamed);
+				EmitOverSegments(file, publication, value, context, streamed, options.MaybeNullWhen);
 			}
 		}
 
@@ -2970,7 +2970,10 @@ static partial class CSharpEmitter
 			if (windowed)
 				file.Line(LengthOutside);
 
-			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, out {value} value", limitedTries, probes))
+			// The value is the type's default where the form answers false, whatever the type says of null.
+			var annotated = options.MaybeNullWhen ? "[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] " : "";
+
+			using (Form(file, publication, "bool", $"Try{method}", $"{parameters}{takes}, {annotated}out {value} value", limitedTries, probes))
 			{
 				// A position of the caller's own making that is nowhere in the input is the
 				// caller's mistake, and not something the input could answer for.
