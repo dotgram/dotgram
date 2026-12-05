@@ -556,7 +556,9 @@ public static class SqlParserExtensions
 	}
 
 	/// <summary>What a whole form says to a parser that is not DotGram.Sql's.</summary>
-	const string Foreign = "Implemented by DotGram.Sql only; members may be added in a minor release.";
+	const string Foreign =
+		"The whole-text forms need a parser from DotGram.Sql (SqlParser): a window cannot say whether the text " +
+		"after the value is only spacing and comments.";
 
 	/// <summary>
 	/// The parser as one of DotGram.Sql's, which reads a whole text itself: a window cannot say whether what follows the

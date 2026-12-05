@@ -51,7 +51,7 @@ public sealed class SqlParserApiForeignTests
 
 		var thrown = Assert.Throws<NotSupportedException>(() => parser.TryParseSql(Text));
 
-		Assert.Equal("Implemented by DotGram.Sql only; members may be added in a minor release.", thrown.Message);
+		Assert.StartsWith("The whole-text forms need a parser from DotGram.Sql", thrown.Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>The window and positional forms pass through to the parser decorated and answer what it answers.</summary>
