@@ -15,6 +15,13 @@ namespace DotGram.Tests;
 /// grammar hands the generated forms where it keeps limits of its own rather than the class's. Each is held against a
 /// class setting it differs from, so that the one the reading obeys is the one it was handed; null is the class's.
 /// </summary>
+/// <remarks>
+/// <b>Run alone.</b> The stacks a nest takes are counted once and the readings after it held to that count, which holds
+/// only while the frames stay the size they were counted at. Beside tests that compile at the same time, the runtime
+/// compiles this one's readings again later than it would alone, so a frame changes size between the count and the
+/// reading held to it: three full runs of the suite failed here, a different reading each time, and none alone.
+/// </remarks>
+[Collection(typeof(GeneratorCostTests.Alone))]
 public sealed class CallLimitsTests
 {
 	/// <summary>
