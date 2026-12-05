@@ -360,6 +360,23 @@ public sealed class LiteralSpellingTests
 		Assert.Equal(read, TransactSqlParser.ParseExpression(written));
 	}
 
+	/// <summary>
+	/// SQL Server reads an odd count of binary digits with a zero in front (`0x123` is `0x0123`), continues a binary string
+	/// after a backslash and a line feed or a carriage return and a line feed, and refuses a carriage return alone there.
+	/// </summary>
+	[Fact]
+	public void A_TSql_binary_string_reads_as_SQL_Server_reads_it()
+	{
+		var odd = Assert.IsType<LiteralValue.Binary>(TransactSqlParser.ParseExpression("0x123"));
+
+		Assert.Equal("0123", odd.Text);
+		Assert.Equal(TransactSqlParser.ParseExpression("0x01"), TransactSqlParser.ParseExpression("0x1"));
+		Assert.Equal("0x123", TransactSqlWriter.Write(odd));
+		Assert.Equal("X'0123'", SqlWriter.Write(odd));
+		Assert.Equal("0A0B", Assert.IsType<LiteralValue.Binary>(TransactSqlParser.ParseExpression("0x0A\\\r\n0B")).Text);
+		Assert.False(TransactSqlParser.TryParseExpression("0x0A\\\r0B").IsSuccess);
+	}
+
 	/// <summary>A spelling left behind by a change to the text is not printed: the value is, in the dialect's form.</summary>
 	[Fact]
 	public void A_stale_spelling_prints_the_value()
