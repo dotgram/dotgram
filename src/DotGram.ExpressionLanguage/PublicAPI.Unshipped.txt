@@ -1,6 +1,11 @@
 #nullable enable
 static DotGram.ExpressionLanguage.ExpressionParser.Limits.get -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 static DotGram.ExpressionLanguage.ExpressionParser.Limits.set -> void
+override DotGram.ExpressionLanguage.ExpressionParser.Match<T>.ToString() -> string!
+DotGram.ExpressionLanguage.ExpressionParser.Outcome.NoMatch = 0 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+*REMOVED*DotGram.ExpressionLanguage.ExpressionParser.Outcome.NoMatch = 1 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+*REMOVED*DotGram.ExpressionLanguage.ExpressionParser.Outcome.Success = 0 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+DotGram.ExpressionLanguage.ExpressionParser.Outcome.Success = 1 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
 DotGram.ExpressionLanguage.ExpressionParser.ParserLimits
 static DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.Default.get -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.MaxBufferedInputLength.get -> int
