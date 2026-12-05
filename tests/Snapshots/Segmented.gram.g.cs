@@ -1023,6 +1023,7 @@ namespace DotGram.Snapshots
 
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 		static int RecWhole_DotGram_Args(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out global::DotGram.Snapshots.Segmented.Args value)
 		{
 			var ways = Ways_DotGram.Rent();
