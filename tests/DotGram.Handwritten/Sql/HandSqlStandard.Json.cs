@@ -141,7 +141,7 @@ partial class HandSqlStandard
 		}
 
 		// The path is a character string literal, a value as any other is.
-		var path = StringLiteral(ref cursor, StringLiteralKind.Character);
+		var path = StringLiteral(ref cursor);
 
 		Identifier? name = null;
 

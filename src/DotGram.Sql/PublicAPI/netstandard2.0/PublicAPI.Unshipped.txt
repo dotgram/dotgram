@@ -6,7 +6,6 @@ DotGram.Sql.Ast.Argument.Variadic.init -> void
 DotGram.Sql.Ast.BinaryOperator.Power = 13 -> DotGram.Sql.Ast.BinaryOperator
 DotGram.Sql.Ast.CastSpelling
 DotGram.Sql.Ast.CastSpelling.DoubleColon = 0 -> DotGram.Sql.Ast.CastSpelling
-DotGram.Sql.Ast.CastSpelling.TypedLiteral = 1 -> DotGram.Sql.Ast.CastSpelling
 DotGram.Sql.Ast.ColumnDefinition.Compression.get -> DotGram.Sql.Ast.Identifier?
 DotGram.Sql.Ast.ColumnDefinition.Compression.init -> void
 DotGram.Sql.Ast.ColumnDefinition.Storage.get -> DotGram.Sql.Ast.Identifier?
@@ -879,8 +878,6 @@ DotGram.Sql.Ast.Statement.Vacuum.Options.init -> void
 DotGram.Sql.Ast.Statement.Vacuum.Relations.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.VacuumRelation!>
 DotGram.Sql.Ast.Statement.Vacuum.Relations.init -> void
 DotGram.Sql.Ast.Statement.Vacuum.Vacuum(DotGram.Sql.SqlList<DotGram.Sql.Ast.Option!> Options, DotGram.Sql.SqlList<DotGram.Sql.Ast.VacuumRelation!> Relations) -> void
-DotGram.Sql.Ast.StringLiteralKind.Dollar = 4 -> DotGram.Sql.Ast.StringLiteralKind
-DotGram.Sql.Ast.StringLiteralKind.Escaped = 3 -> DotGram.Sql.Ast.StringLiteralKind
 DotGram.Sql.Ast.TableCommitAction.Drop = 2 -> DotGram.Sql.Ast.TableCommitAction
 DotGram.Sql.Ast.TableContents.AsQuery.BracketsOmitted.get -> bool
 DotGram.Sql.Ast.TableContents.AsQuery.BracketsOmitted.init -> void
@@ -1537,3 +1534,4 @@ virtual DotGram.Sql.Ast.ReturningClause.PrintMembers(System.Text.StringBuilder! 
 *REMOVED*override DotGram.Sql.Ast.OutputClause.ToString() -> string!
 *REMOVED*static DotGram.Sql.Ast.OutputClause.operator !=(DotGram.Sql.Ast.OutputClause? left, DotGram.Sql.Ast.OutputClause? right) -> bool
 *REMOVED*static DotGram.Sql.Ast.OutputClause.operator ==(DotGram.Sql.Ast.OutputClause? left, DotGram.Sql.Ast.OutputClause? right) -> bool
+override DotGram.Sql.Ast.LiteralValue.Typed.<Clone>$() -> DotGram.Sql.Ast.Expression!

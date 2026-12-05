@@ -130,7 +130,11 @@ namespace TSql
 	// standard's §5.3 wants the digits, so the lexeme is restated here instead of narrowed
 	// there, and the exact form is the one that keeps `ExactNumber` telling the two apart.
 	NumericLiteral = Lexical.ExactNumericLiteral & ('e'i & ['+' | '-']? & Lexical.Digits?)?
-	BinaryLiteral  = '0' & 'x'i & ['0'..'9' | 'a'..'f' | 'A'..'F']* & ('\\' & ('\r' & '\n'? | '\n') & ['0'..'9' | 'a'..'f' | 'A'..'F']*)*
+	// A binary string goes on after a backslash and a line feed, or a carriage return and a line
+	// feed; a backslash and a carriage return alone end it, the backslash dropped (SQL Server reads
+	// `(0xA\<CR>)` as `0x0A`). Read as the longest, a line feed after them continues it instead.
+	BinaryLiteral  = '0' & 'x'i & ['0'..'9' | 'a'..'f' | 'A'..'F']* & ('\\' & '\r'? & '\n' & ['0'..'9' | 'a'..'f' | 'A'..'F']*)*
+	               & ('\\' & '\r')?
 
 	// A name the `$` is part of: `$IDENTITY`, `$ROWGUID`, `$PARTITION`, a graph table's
 	// `$node_id`. One token, since the engine refuses `$ IDENTITY`; a digit after the `$`

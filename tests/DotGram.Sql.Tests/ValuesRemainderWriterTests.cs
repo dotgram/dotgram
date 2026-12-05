@@ -42,7 +42,7 @@ public sealed class ValuesRemainderWriterTests
 
 	static Expression Text(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Option Set(string name, Expression? value = null)
@@ -69,7 +69,7 @@ public sealed class ValuesRemainderWriterTests
 			"a variable's method" => From(new TableSource.Function(new Expression.Invocation(Qualified("f"), [new Argument(Number("1"))]), new Alias(Name("t"), [Name("c")], true)) { Variable = Name("@v") }),
 			"DATEPART of a date part bracketed" => Dated(new Expression.Reference(new QualifiedName([new Identifier("[yy]", IdentifierStyle.Bracketed)]))),
 			"DATEPART of a date part in brackets" => Dated(new Expression.Parenthesized(Ref("year"))),
-			"DATEPART of a string" => Dated(new LiteralValue.String("'year'", StringLiteralKind.National)),
+			"DATEPART of a string" => Dated(new LiteralValue.String("year", National: true)),
 			"a variable's method named as a built-in" => From(new TableSource.Function(new Expression.Invocation(Qualified("DATEPART"), [new Argument(Ref("foo")), new Argument(Ref("x"))])) { Variable = Name("@v") }),
 			"embeddings of a model named PARAMETERS" => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.AiGenerateEmbeddings(Text("x"), Qualified("PARAMETERS")))] } },
 			"FREETEXT of a property with a part left out" => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(Ref("a"))], From = new FromClause([new TableSource.Named(Qualified("t"))]), Where = new Expression.FullTextPredicate(FullTextPredicateKind.FreeText, [new Expression.Invocation(Qualified("PROPERTY"), [new Argument(new Expression.Reference(new QualifiedName([Name("db"), Name(""), Name("t"), Name("c")]))), new Argument(Text("Title"))])], Text("x")) } },

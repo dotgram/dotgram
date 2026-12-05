@@ -127,7 +127,7 @@ public sealed class SpellingEqualityTests
 			(new DataType.Character(CharacterTypeKind.Varchar), new DataType.Character(CharacterTypeKind.Varchar, Max: true), TransactSqlWriter.Write),
 			(new DataType.Binary(BinaryTypeKind.Varbinary), new DataType.Binary(BinaryTypeKind.Varbinary, Max: true), TransactSqlWriter.Write),
 			// The same body read as hexits or as bits: X'10' is eight bits, B'10' two.
-			(new LiteralValue.BitString("'10'"), new LiteralValue.BitString("'10'") { Hexadecimal = true }, PostgreSqlWriter.Write),
+			(new LiteralValue.BitString("10"), new LiteralValue.BitString("10") { Hexadecimal = true }, PostgreSqlWriter.Write),
 		];
 
 		foreach (var (one, other, write) in pairs)
@@ -251,6 +251,9 @@ public sealed class SpellingEqualityTests
 
 		if (bare == typeof(QualifiedName))
 			return (null, new QualifiedName(new Identifier("int")));
+
+		if (bare == typeof(LiteralSpelling))
+			return (null, new LiteralSpelling("E'a'"));
 
 		throw new InvalidOperationException($"{property.DeclaringType!.Name}.{property.Name} is a {type.Name}; give it two values here");
 	}

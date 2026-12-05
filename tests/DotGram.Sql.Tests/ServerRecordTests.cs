@@ -40,8 +40,8 @@ public sealed class ServerRecordTests
 		{
 			"Kill a session" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.Numeric { Text: "53" }, With: null },
 			"Kill a negative session" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.Numeric { Text: "-1" }, With: Ast.KillOption.StatusOnly },
-			"Kill a unit of work" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National }, With: Ast.KillOption.Rollback },
-			"Kill a unit of work, commit" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.Character }, With: Ast.KillOption.Commit },
+			"Kill a unit of work" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.String { National: true }, With: Ast.KillOption.Rollback },
+			"Kill a unit of work, commit" => made is Ast.Statement.Kill { Target: Ast.LiteralValue.String { National: false }, With: Ast.KillOption.Commit },
 			"Kill a statistics job" => made is Ast.Statement.KillStatsJob { Job.Text: "12" },
 			"Kill a negative statistics job" => made is Ast.Statement.KillStatsJob { Job.Text: "-12" },
 			"Kill every subscription" => made is Ast.Statement.KillQueryNotificationSubscription { All: true, Subscription: null },
@@ -86,7 +86,7 @@ public sealed class ServerRecordTests
 				Arguments:
 				[
 					{ Value: Ast.LiteralValue.Numeric { Text: "1" }, Name: null }, { Value: Ast.LiteralValue.Numeric { Text: "-2" } }, { Value: Ast.LiteralValue.Numeric { Kind: Ast.NumericLiteralKind.Money } },
-					{ Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }, { Value: Ast.LiteralValue.Binary { ZeroX: true } }, { Value: Ast.LiteralValue.Null }, { Value: Ast.Expression.Variable },
+					{ Value: Ast.LiteralValue.String { National: true } }, { Value: Ast.LiteralValue.Binary }, { Value: Ast.LiteralValue.Null }, { Value: Ast.Expression.Variable },
 					{ Value: Ast.Expression.Reference { Name.Parts: [{ Text: "NEXT" }] } }, { Value: Ast.Expression.Reference { Name.Parts: [{ Text: "#t" }] } }, { Value: Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }] } },
 				],
 			},
@@ -131,7 +131,7 @@ public sealed class ServerRecordTests
 			"Affinity automatic" => made is Ast.Statement.AlterServerConfiguration { Setting: { Name.Text: "process", Value: Ast.Expression.Reference { Name.Parts: [{ Text: "auto" }] } } },
 			"Affinity of nodes" => made is Ast.Statement.AlterServerConfiguration { Setting: { Words: [{ Text: "AFFINITY" }, { Text: "NUMANODE" }], Value: Ast.Expression.ServerRanges } },
 			"Log on" => made is Ast.Statement.AlterServerConfiguration { Setting: { Name.Text: "DIAGNOSTICS", Words: [{ Text: "LOG" }], Value: Ast.Expression.Reference { Name.Parts: [{ Text: "ON" }] }, EqualsOmitted: false } },
-			"Log path" => made is Ast.Statement.AlterServerConfiguration { Setting: { Words: [{ Text: "LOG" }, { Text: "PATH" }], Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } } },
+			"Log path" => made is Ast.Statement.AlterServerConfiguration { Setting: { Words: [{ Text: "LOG" }, { Text: "PATH" }], Value: Ast.LiteralValue.String { National: true } } },
 			"Log size" => made is Ast.Statement.AlterServerConfiguration { Setting: { Words: [{ Text: "LOG" }, { Text: "MAX_SIZE" }], Value: Ast.Expression.Measured { Unit.Text: "mb" } } },
 			"Log files" => made is Ast.Statement.AlterServerConfiguration { Setting: { Words: [{ Text: "LOG" }, { Text: "MAX_FILES" }], Value: Ast.Expression.Reference } },
 			"Cluster property" => made is Ast.Statement.AlterServerConfiguration { Setting: { Name.Text: "FAILOVER", Words: [{ Text: "CLUSTER" }, { Text: "PROPERTY" }, { Text: "verboselogging" }], Value: Ast.LiteralValue.Numeric } },
@@ -147,7 +147,7 @@ public sealed class ServerRecordTests
 				Setting: { Name.Text: "SUSPEND_FOR_SNAPSHOT_BACKUP", Options: [{ Name.Text: "GROUP", Value: Ast.Expression.Row { RowKeyword: false, Items: [Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }] }, Ast.Expression.Reference] } }, { Name.Text: "MODE", Value: Ast.Expression.Reference }] },
 			},
 			"Snapshot backup off" => made is Ast.Statement.AlterServerConfiguration { Setting: { Value: Ast.Expression.Reference { Name.Parts: [{ Text: "OFF" }] }, Options.Count: 0 } },
-			"Authentication by a credential" => made is Ast.Statement.AlterServerConfiguration { Setting: { Name.Text: "EXTERNAL", Words: [{ Text: "AUTHENTICATION" }], Options: [{ Name.Text: "CREDENTIAL_NAME", Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }] } },
+			"Authentication by a credential" => made is Ast.Statement.AlterServerConfiguration { Setting: { Name.Text: "EXTERNAL", Words: [{ Text: "AUTHENTICATION" }], Options: [{ Name.Text: "CREDENTIAL_NAME", Value: Ast.LiteralValue.String { National: true } }] } },
 			"Authentication by the identity" => made is Ast.Statement.AlterServerConfiguration { Setting: { Options: [{ Name.Text: "USE_IDENTITY", Value: null }] } },
 			_ => false,
 		};
@@ -246,7 +246,7 @@ public sealed class ServerRecordTests
 					Databases.Count: 2,
 					Servers:
 					[
-						{ Options: [_, { Name.Text: "SECONDARY_ROLE", Value: null, Options: [{ Name.Text: "ALLOW_CONNECTIONS" }] }, { Name.Text: "PRIMARY_ROLE", Options: [{ Value: Ast.Expression.Row { RowKeyword: false, Items: [Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.Character }, Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National }] } }] }] },
+						{ Options: [_, { Name.Text: "SECONDARY_ROLE", Value: null, Options: [{ Name.Text: "ALLOW_CONNECTIONS" }] }, { Name.Text: "PRIMARY_ROLE", Options: [{ Value: Ast.Expression.Row { RowKeyword: false, Items: [Ast.LiteralValue.String { National: false }, Ast.LiteralValue.String { National: true }] } }] }] },
 						{ Options: [{ Name.Text: "SEEDING_MODE" }] },
 					],
 				},
@@ -256,7 +256,7 @@ public sealed class ServerRecordTests
 			"Create lower case, a network" => made is Ast.Statement.CreateAvailabilityGroup { Listener: Ast.AvailabilityListener.Dhcp { On: { Mask: not null } } },
 			"Alter by a setting" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.Set { Setting.Name.Text: "DB_FAILOVER" } },
 			"Add a database" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.AddDatabase { Database.Text: "db1" } },
-			"Remove a replica" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.RemoveReplica { Server.Kind: Ast.StringLiteralKind.National } },
+			"Remove a replica" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.RemoveReplica { Server.National: true } },
 			"Modify a replica" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.ModifyReplica },
 			"Join a group" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.JoinAvailabilityGroup { Specs.Count: 1 } },
 			"Join" => made is Ast.Statement.AlterAvailabilityGroup { Action: Ast.AvailabilityAction.Join },
@@ -322,7 +322,7 @@ public sealed class ServerRecordTests
 			},
 			"Alter by an affinity" => made is Ast.Statement.AlterEndpoint { Settings: [{ Name.Text: "AFFINITY" }] },
 			"Addresses" => made is Ast.Statement.CreateEndpoint { Transport: Ast.EndpointTransport.Tcp { Options: [{ Value: Ast.Expression.EndpointAddress { Address: "1.2.3.4", Mask: "255.0.0.0" } }, { Value: Ast.LiteralValue.Numeric { Text: "-1" } }] } },
-			"Address strings" => made is Ast.Statement.CreateEndpoint { Transport: Ast.EndpointTransport.Tcp { Options: [{ Value: Ast.Expression.Row { Items: [Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.Character }, Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National }] } }] } },
+			"Address strings" => made is Ast.Statement.CreateEndpoint { Transport: Ast.EndpointTransport.Tcp { Options: [{ Value: Ast.Expression.Row { Items: [Ast.LiteralValue.String { National: false }, Ast.LiteralValue.String { National: true }] } }] } },
 			"Http" => made is Ast.Statement.CreateEndpoint { Transport: Ast.EndpointTransport.Http { Options: [{ Name.Text: "PATH" }, { Value: Ast.Expression.Row { Items.Count: 2 } }, { Value: Ast.Expression.Row { Items.Count: 1 } }, { Value: Ast.LiteralValue.Numeric }, { Value: Ast.Expression.Reference }, { Value: Ast.Expression.Reference }] } },
 			"Broker" => made is Ast.Statement.CreateEndpoint
 			{
@@ -346,7 +346,7 @@ public sealed class ServerRecordTests
 				{
 					Items:
 					[
-						Ast.SoapItem.WebMethod { Action: null, Namespace.Text: "'n'", Method.Text: "'m'", Options: [{ Name.Text: "NAME", Value: Ast.LiteralValue.String }, { Name.Text: "SCHEMA" }] },
+						Ast.SoapItem.WebMethod { Action: null, Namespace.Text: "n", Method.Text: "m", Options: [{ Name.Text: "NAME", Value: Ast.LiteralValue.String }, { Name.Text: "SCHEMA" }] },
 						Ast.SoapItem.Setting { Value.Name.Text: "WSDL" },
 						Ast.SoapItem.Setting { Value.Name.Text: "SESSION_TIMEOUT" },
 					],

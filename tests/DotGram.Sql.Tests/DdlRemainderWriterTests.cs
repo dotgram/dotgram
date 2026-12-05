@@ -42,7 +42,7 @@ public sealed class DdlRemainderWriterTests
 
 	static Expression Text(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Option Set(string name, Expression? value = null)
@@ -91,7 +91,7 @@ public sealed class DdlRemainderWriterTests
 				Options       = [Set("PAD_INDEX", Ref("ON"))],
 			},
 			"ALTER INDEX paths" => new Statement.AlterIndex(Qualified("t"), new IndexAlteration.Paths([new PathAction.Remove(Name("p2")), new PathAction.Add(new PromotedPath(Name("p1"), Str("/a")))])) { Name = Name("sxi") },
-			"WITH CHANGE_TRACKING_CONTEXT" => new Statement.Select { Query = ((Query.Select)Select()) with { With = new WithClause(false, []) { ChangeTrackingContext = new LiteralValue.Binary("FF") { ZeroX = true } } } },
+			"WITH CHANGE_TRACKING_CONTEXT" => new Statement.Select { Query = ((Query.Select)Select()) with { With = new WithClause(false, []) { ChangeTrackingContext = new LiteralValue.Binary("FF") } } },
 			"CREATE TABLE a column set" => Table(Column(new DataType.Xml()) with { Options = [new ColumnOption.Collation(new CollationName(Qualified("x"))), new ColumnOption.ColumnSet()] }),
 			"ALTER COLUMN a front" => Altered(new AlterColumnAction.SetDataType(new DataType.Xml()) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Collation(new CollationName(Qualified("x"))), new ColumnOption.ColumnSet()], Nullability = ColumnNullability.Null }),
 			"ADD a default WITH VALUES" => new Statement.AlterTable { Name = Qualified("t"), Actions = [new AlterTableAction.Add([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Int)) with { Options = [new ColumnOption.Default(Number("1")) { WithValues = true }] }), new TableElement.TableConstraint(new Constraint.Default(Number("2"), Name("d")) { WithValues = true })])] },
@@ -143,7 +143,7 @@ public sealed class DdlRemainderWriterTests
 
 	static LiteralValue.String Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Statement Restore(params Option[] options)
@@ -300,7 +300,6 @@ public sealed class DdlRemainderWriterTests
 	[InlineData("RESTORE STOPATMARK FROM")]
 	[InlineData("a user's type of a signed number")]
 	[InlineData("ALTER COLUMN a collation after SPARSE")]
-	[InlineData("JSON a path with an escape")]
 	[InlineData("EqualsOmitted with neither a value nor a list")]
 	[InlineData("EqualsOmitted before a list where the place fixes the form")]
 	public void A_tree_with_no_text_is_refused(string which)
@@ -356,9 +355,9 @@ public sealed class DdlRemainderWriterTests
 			// SelectivePaths: FOR (path, …), one at least.
 			"selective with no path" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), []),
 			// PromotedPath: Lexical.CharacterStringLiteral.
-			"selective a national path" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), [new PromotedPath(Name("p"), new LiteralValue.String("'/a'", StringLiteralKind.National))]),
+			"selective a national path" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), [new PromotedPath(Name("p"), new LiteralValue.String("/a", National: true))]),
 			// PathHint: AS XQUERY Lexical.CharacterStringLiteral.
-			"selective a national XQuery type" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), [new PromotedPath(Name("p"), Str("/a")) { Hints = [new PathHint.XQuery(new LiteralValue.String("'x'", StringLiteralKind.National), null)] }]),
+			"selective a national XQuery type" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), [new PromotedPath(Name("p"), Str("/a")) { Hints = [new PathHint.XQuery(new LiteralValue.String("x", National: true), null)] }]),
 			// PathLength: MAXLENGTH (Lexical.UnsignedNumericLiteral).
 			"selective a signed length" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"), [new PromotedPath(Name("p"), Str("/a")) { Hints = [new PathHint.XQuery(null, new LiteralValue.Numeric("-5", NumericLiteralKind.DecimalInteger))] }]),
 			// XmlIndexOption: ONLINE = ON is refused for an XML index.
@@ -420,7 +419,6 @@ public sealed class DdlRemainderWriterTests
 			"EqualsOmitted with neither a value nor a list" => new Statement.CreateMaterializedView(Qualified("v"), Select()) { Options = [new Option(Name("X"), null, []) { EqualsOmitted = true }] },
 			// A place whose own rule fixes the form of a list reads it with no =, and keeps no flag for it.
 			"EqualsOmitted before a list where the place fixes the form" => new Statement.CreateXmlIndex(Qualified("t"), Name("i"), Name("c")) { Options = [new Option(Name("X"), null, [Set("Y", Number("1"))]) { EqualsOmitted = true }] },
-			"JSON a path with an escape" => new Statement.CreateJsonIndex(Qualified("t"), Name("ix"), Name("j")) { Paths = [Str("$.a") with { UnicodeEscape = '!' }] },
 			// SelectivePaths: one at least.
 			"ALTER INDEX no path changed" => new Statement.AlterIndex(Qualified("t"), new IndexAlteration.Paths([])) { Name = Name("sxi") },
 			_ => throw new ArgumentOutOfRangeException(nameof(which), which, null),

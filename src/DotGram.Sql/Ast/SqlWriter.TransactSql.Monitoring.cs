@@ -587,7 +587,7 @@ public static partial class SqlWriter
 					PutSignedNumber(owner, number);
 					break;
 
-				case LiteralValue.Binary { ZeroX: true }:
+				case LiteralValue.Binary:
 				case LiteralValue.String string_ when IsQuoted(string_):
 					PutExpression(value);
 					break;

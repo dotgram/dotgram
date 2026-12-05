@@ -688,7 +688,7 @@ static class Nodes
 	/// <summary>`ON OVERFLOW TRUNCATE`: the filler where one was written, and `WITH COUNT` or `WITHOUT COUNT`.</summary>
 	public static ListaggOverflow Truncated(string? filler, string count)
 	{
-		return new(true, filler is null ? null : StringLiteral(filler, StringLiteralKind.Character), count.Length == 4);
+		return new(true, filler is null ? null : StringLiteral(filler), count.Length == 4);
 	}
 
 	// ── JSON ───────────────────────────────────────────────────────────────────
@@ -1567,13 +1567,7 @@ static class Nodes
 		return new LiteralValue.Numeric(text, kind);
 	}
 
-	/// <summary>
-	/// A character string literal of any kind: its introducer's character set, what was written from
-	/// its first quote to its last, and a Unicode literal's escape character.
-	/// </summary>
-	/// <summary>
-	/// An introduced literal, from the parts the rule read rather than from the token's text.
-	/// </summary>
+	/// <summary>An introduced literal, once its character set has been read in front of it.</summary>
 	/// <remarks>
 	/// The character set and the literal are captured where they were written, so a period or a
 	/// quote inside a delimited name in the introducer is part of that name and nothing else:
@@ -1581,43 +1575,60 @@ static class Nodes
 	/// begins at the quote after the name. Searching the text for the first period or the first
 	/// quote answered otherwise, which is what reading the parts is for.
 	/// </remarks>
-	/// <summary>An introduced literal, once its character set has been read in front of it.</summary>
 	public static LiteralValue IntroducedIn(CharacterSetName characterSet, LiteralValue body)
 	{
 		return body is LiteralValue.String written ? written with { CharacterSet = characterSet } : body;
 	}
 
-	public static LiteralValue IntroducedString(string quoted, StringLiteralKind kind, string? escape)
+	/// <summary>The literal after an introducer, <c>'a'</c> or <c>U&amp;'a'</c>, and a Unicode literal's escape specifier.</summary>
+	public static LiteralValue IntroducedString(string written, string? escape)
 	{
-		return new LiteralValue.String(
-			quoted,
-			kind,
-			null,
-			escape is { Length: > 0 } written ? written[written.IndexOf('\'') + 1] : null);
+		return String(written, escape is { Length: > 0 } specified ? specified[specified.IndexOf('\'') + 1] : null, null);
 	}
 
-	public static LiteralValue StringLiteral(string text, StringLiteralKind kind)
+	/// <summary>
+	/// A character string literal of any kind as its token holds it: SQL-92's introducer, <c>_latin1'a'</c>, read into its
+	/// character set; the parts from the letter or the first quote to the last quote, read into the value; and a Unicode
+	/// literal's escape specifier, which ends the token where one was written.
+	/// </summary>
+	public static LiteralValue StringLiteral(string text)
 	{
-		var quote = text.IndexOf('\'');
-		var start = text[0] == '_' ? 1 : -1;
-
 		CharacterSetName? characterSet = null;
 
-		if (start == 1)
+		var start = 0;
+		var end   = text.Length;
+
+		if (text[0] == '_')
 		{
-			var introduced = text.Substring(1, quote - 1);
-
-			if (kind == StringLiteralKind.Unicode)
-				introduced = introduced.Substring(0, introduced.Length - 2);
-
-			characterSet = CharacterSet(introduced);
+			start        = text.IndexOf('\'');
+			characterSet = CharacterSet(text.Substring(1, start - 1));
 		}
 
-		var escaped = kind == StringLiteralKind.Unicode && text.EndsWith(DefaultEscape, StringComparison.OrdinalIgnoreCase);
-		var end     = escaped ? text.Length - DefaultEscape.Length : text.Length;
-		var literal = text.Substring(quote, end - quote);
+		var escaped = text.Length > DefaultEscape.Length && text.EndsWith(DefaultEscape, StringComparison.OrdinalIgnoreCase) && (text[start] | 0x20) == 'u';
 
-		return new LiteralValue.String(literal, kind, characterSet, escaped ? '\\' : null);
+		if (escaped)
+			end -= DefaultEscape.Length;
+
+		return String(start == 0 && end == text.Length ? text : text.Substring(start, end - start), escaped ? '\\' : null, characterSet);
+	}
+
+	static LiteralValue String(string written, char? escape, CharacterSetName? characterSet)
+	{
+		var value = QuotedText.String(SqlDialect.Standard, written, escape, out var national, out var plain)
+			?? throw new ArgumentException($"`{written}` is no string the standard reads.", nameof(written));
+
+		return new LiteralValue.String(value, national, characterSet) { Spelling = QuotedText.Spelling(written, plain, escape) };
+	}
+
+	/// <summary>
+	/// Whether a Unicode string literal's escapes name characters: none names zero, a surrogate or a code point past the
+	/// last, which no character string holds.
+	/// </summary>
+	public static bool Reads(string text)
+	{
+		var end = text.EndsWith(DefaultEscape, StringComparison.OrdinalIgnoreCase) ? text.Length - DefaultEscape.Length : text.Length;
+
+		return QuotedText.String(SqlDialect.Standard, text.Substring(0, end), null, out _, out _) is not null;
 	}
 
 	/// <summary>
@@ -1626,10 +1637,43 @@ static class Nodes
 	/// </summary>
 	const string DefaultEscape = "UESCAPE'\\'";
 
-	/// <summary>A binary string literal: what was written from its first quote to its last.</summary>
+	/// <summary>A binary string literal: its hex digits in capitals, and how it was written where that is not <c>X'…'</c> and capitals.</summary>
 	public static LiteralValue BinaryLiteral(string text)
 	{
-		return new LiteralValue.Binary(text.Substring(text.IndexOf('\'')));
+		var digits = QuotedText.Binary(SqlDialect.Standard, text, out var plain)
+			?? throw new ArgumentException($"`{text}` is no binary string the standard reads.", nameof(text));
+
+		return new LiteralValue.Binary(digits) { Spelling = QuotedText.Spelling(text, plain) };
+	}
+
+	/// <summary>SQL-92's bit string literal, <c>B'0101'</c>: its bits, and how it was written where the letter is small.</summary>
+	public static LiteralValue BitStringLiteral(string text)
+	{
+		var bits = QuotedText.Bits(SqlDialect.Standard, text, out _, out var plain)
+			?? throw new ArgumentException($"`{text}` is no bit string SQL-92 reads.", nameof(text));
+
+		return new LiteralValue.BitString(bits) { Spelling = QuotedText.Spelling(text, plain) };
+	}
+
+	/// <summary>A date, a time or a timestamp: the value of the string in its token, from its first quote.</summary>
+	public static LiteralValue DateTimeLiteral(DateTimeLiteralKind kind, string token)
+	{
+		return new LiteralValue.DateTime(kind, Constant(token));
+	}
+
+	/// <summary>An interval: the value of the string in its token, from its first quote, its qualifier and its sign.</summary>
+	public static LiteralValue IntervalLiteral(string token, IntervalQualifier qualifier, UnaryOperator? sign)
+	{
+		return new LiteralValue.Interval(Constant(token), qualifier, sign);
+	}
+
+	/// <summary>The value of the string a typed literal's token holds after its key word, from its first quote.</summary>
+	static string Constant(string token)
+	{
+		var quoted = token.Substring(token.IndexOf('\''));
+
+		return QuotedText.Typed(SqlDialect.Standard, quoted, out _)
+			?? throw new ArgumentException($"`{token}` holds no string the standard reads.", nameof(token));
 	}
 
 	public static LiteralValue BooleanLiteral(string word)

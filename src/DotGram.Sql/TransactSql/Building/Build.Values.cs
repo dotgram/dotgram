@@ -171,15 +171,17 @@ static partial class Build
 			return value is Ast.Expression.Variable or Ast.Expression.Parameter or Literal { Kind: "Parameter" };
 		}
 
-		/// <summary>A literal's text as written, quotes and all, or null where the value is no literal with a text.</summary>
+		/// <summary>
+		/// What a literal says, or null where the value is no literal with a text: a string's value, a number and a binary
+		/// string as written.
+		/// </summary>
 		public static string? LiteralText(Ast.Expression? value)
 		{
 			return value switch
 			{
-				Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } national => "N" + national.Text,
 				Ast.LiteralValue.String text      => text.Text,
 				Ast.LiteralValue.Numeric number   => number.Text,
-				Ast.LiteralValue.Binary binary    => "0x" + binary.Text,
+				Ast.LiteralValue.Binary binary    => binary.Spelling?.Written ?? "0x" + binary.Text,
 				Ast.LiteralValue.Null             => "NULL",
 				Ast.Expression.Default            => "DEFAULT",
 				Ast.Expression.Variable(var name) => name.Text,
@@ -713,20 +715,60 @@ static partial class Build
 			return new Ast.LiteralValue.Numeric(text, Numeric(text));
 		}
 
+		/// <summary>
+		/// A string, <c>'a'</c>, and the standard's introduced one, <c>_cs'a'</c>, which the lexicon reads; and a web
+		/// method's name, <c>'namespace'.'method'</c>, which an endpoint's clause holds whole until its builder reads it from
+		/// the text again.
+		/// </summary>
 		public static Ast.Expression Text(string text)
 		{
-			return new Ast.LiteralValue.String(text, Ast.StringLiteralKind.Character);
+			if (text.Contains("'.'") && Ast.QuotedText.String(Ast.SqlDialect.TransactSql, text, null, out _, out _) is null)
+				return new Literal("WebMethodName", text);
+
+			return StringOf(text);
 		}
 
+		/// <summary>A national string, <c>N'a'</c>.</summary>
 		public static Ast.Expression National(string text)
 		{
-			return new Ast.LiteralValue.String(text.Substring(1), Ast.StringLiteralKind.National);
+			return StringOf(text);
 		}
 
-		/// <summary>A binary string, the digits after the introducer, as a string's text leaves its introducer out.</summary>
+		/// <summary>
+		/// A string from its token: the value with its quotes and doubled quotes resolved, whether an <c>N</c> began it, and how
+		/// it was written where that is not how the writer prints the value.
+		/// </summary>
+		static Ast.LiteralValue.String StringOf(string token)
+		{
+			Ast.CharacterSetName? characterSet = null;
+
+			var written = token;
+
+			if (token[0] == '_')
+			{
+				var quote = token.IndexOf('\'');
+
+				characterSet = new Ast.CharacterSetName(new Ast.QualifiedName(new Ast.Identifier(token.Substring(1, quote - 1))));
+				written      = token.Substring(quote);
+			}
+
+			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, written, null, out var national, out var plain)
+				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
+
+			return new Ast.LiteralValue.String(value, national, characterSet) { Spelling = Ast.QuotedText.Spelling(written, plain) };
+		}
+
+		/// <summary>
+		/// A binary string, <c>0x0A</c>, or the standard's <c>X'0A'</c>, which the lexicon reads: its hex digits in capitals,
+		/// and how it was written where that is not <c>0x</c> and capitals — small letters, a line continued, the X.
+		/// </summary>
 		public static Ast.Expression Hex(string text)
 		{
-			return new Ast.LiteralValue.Binary(text[2..]) { ZeroX = true };
+			var dialect = text[0] == '0' ? Ast.SqlDialect.TransactSql : Ast.SqlDialect.Standard;
+			var digits  = Ast.QuotedText.Binary(dialect, text, out var plain)
+				?? throw new ArgumentException($"`{text}` is no binary string T-SQL reads.", nameof(text));
+
+			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == Ast.SqlDialect.TransactSql) };
 		}
 
 		public static Ast.Expression Bit()
@@ -748,12 +790,23 @@ static partial class Build
 				: new Literal("Parameter", text);
 		}
 
+		/// <summary>
+		/// A single-quoted text read as a name, <c>'a'</c> or <c>N'a'</c> — a column's alias, a filegroup, a pool: its value as
+		/// a string literal's is read, the doubled quotes and the backslash continuations undone, held as a string-style
+		/// identifier.
+		/// </summary>
+		public static Ast.Identifier StringName(string token)
+		{
+			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, token, null, out var national, out _)
+				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
+
+			return new Ast.Identifier(value, national ? Ast.IdentifierStyle.NationalString : Ast.IdentifierStyle.String);
+		}
+
 		/// <summary>A string literal as one token of text, <c>'a'</c> or <c>N'a'</c>, where a builder reads one from words.</summary>
 		public static Ast.Expression String(string token)
 		{
-			return token[0] is 'N' or 'n'
-				? new Ast.LiteralValue.String(token[1..], Ast.StringLiteralKind.National)
-				: new Ast.LiteralValue.String(token, Ast.StringLiteralKind.Character);
+			return StringOf(token);
 		}
 
 		/// <summary>

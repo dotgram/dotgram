@@ -25,12 +25,12 @@ public sealed class MonitoringWriterTests
 
 	static Expression Str(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression NStr(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.National);
+		return new LiteralValue.String(text, National: true);
 	}
 
 	static Expression Word(string word)
@@ -244,10 +244,10 @@ public sealed class MonitoringWriterTests
 			new Statement.CreateEventSession(X, EventScope.Server, [Event("e") with { Where = Joined(Joined(new EventPredicate.Like(Dotted("p", "a"), false, Str("x")), EventJoin.Or, new EventPredicate.Like(Dotted("a"), true, NStr("y"))), EventJoin.And, new EventPredicate.Call(Dotted("p", "f"), Dotted("p", "q", "a"), Number("-1.5", NumericLiteralKind.Decimal))) }]),
 			"CREATE EVENT SESSION x ON SERVER ADD EVENT e (WHERE p.a LIKE 'x' OR a NOT LIKE N'y' AND p.f(p.q.a, -1.5))"),
 		["Predicate of values"] = (
-			new Statement.CreateEventSession(X, EventScope.Server, [Event("e") with { Where = Joined(Joined(Equal("a", new Expression.Parenthesized(new Expression.Parenthesized(Digits("1")))), EventJoin.And, Equal("a", new LiteralValue.Binary("10") { ZeroX = true })), EventJoin.And, Equal("a", Number("-2e3", NumericLiteralKind.Approximate))) }]),
+			new Statement.CreateEventSession(X, EventScope.Server, [Event("e") with { Where = Joined(Joined(Equal("a", new Expression.Parenthesized(new Expression.Parenthesized(Digits("1")))), EventJoin.And, Equal("a", new LiteralValue.Binary("10"))), EventJoin.And, Equal("a", Number("-2e3", NumericLiteralKind.Approximate))) }]),
 			"CREATE EVENT SESSION x ON SERVER ADD EVENT e (WHERE a = ((1)) AND a = 0x10 AND a = -2e3)"),
 		["Settings of values"] = (
-			new Statement.CreateEventSession(X, EventScope.Server, [Event("e") with { Settings = [Opt("a", Number("-1", NumericLiteralKind.DecimalInteger)), Opt("b", new Expression.Parenthesized(Digits("2"))), Opt("c", new LiteralValue.Binary("FF") { ZeroX = true }), Opt("d", Number("1.5e3", NumericLiteralKind.Approximate)), Opt("a", Str("again"))] }]),
+			new Statement.CreateEventSession(X, EventScope.Server, [Event("e") with { Settings = [Opt("a", Number("-1", NumericLiteralKind.DecimalInteger)), Opt("b", new Expression.Parenthesized(Digits("2"))), Opt("c", new LiteralValue.Binary("FF")), Opt("d", Number("1.5e3", NumericLiteralKind.Approximate)), Opt("a", Str("again"))] }]),
 			"CREATE EVENT SESSION x ON SERVER ADD EVENT e (SET a = -1, b = (2), c = 0xFF, d = 1.5e3, a = 'again')"),
 	};
 
@@ -425,7 +425,7 @@ public sealed class MonitoringWriterTests
 		["a setting value that is a sum"] = Setting(new Expression.Binary(Digits("1"), BinaryOperator.Add, Digits("2"))),
 		["a setting value that is a standard binary string"] = Setting(new LiteralValue.Binary("'10'")),
 		["a setting value that is a hexadecimal number"] = Setting(Number("0x10", NumericLiteralKind.HexInteger)),
-		["a setting value that is a string with a character set"] = Setting(new LiteralValue.String("'x'", StringLiteralKind.Character) { CharacterSet = new CharacterSetName(Dotted("utf8")) }),
+		["a setting value that is a string with a character set"] = Setting(new LiteralValue.String("x") { CharacterSet = new CharacterSetName(Dotted("utf8")) }),
 		["a setting value of a kind its text is not"] = Setting(Number("1", NumericLiteralKind.Decimal)),
 		["a setting value that is a number and a unit"] = Setting(Measured("1", "KB")),
 		["a setting value that is a call"] = Setting(new Expression.Invocation(new QualifiedName([new Identifier("f")]), [])),

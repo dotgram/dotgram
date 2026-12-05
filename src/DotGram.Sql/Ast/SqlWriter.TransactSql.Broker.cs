@@ -493,7 +493,7 @@ public static partial class SqlWriter
 						Word("EXECUTE AS OWNER");
 						break;
 
-					case ActivationSetting.ExecuteAs { Context: { Kind: ExecutionContextKind.User, Name: LiteralValue.String { Kind: StringLiteralKind.Character } user } } when IsQuoted(user):
+					case ActivationSetting.ExecuteAs { Context: { Kind: ExecutionContextKind.User, Name: LiteralValue.String { National: false } user } } when IsQuoted(user):
 						Word("EXECUTE AS");
 						PutExpression(user);
 						break;
@@ -525,12 +525,8 @@ public static partial class SqlWriter
 
 			switch (placement.Target.Style)
 			{
-				case IdentifierStyle.String when quoted:
-					Word("'" + placement.Target.Text.Replace("'", "''") + "'");
-					break;
-
-				case IdentifierStyle.NationalString when quoted:
-					Word("N'" + placement.Target.Text.Replace("'", "''") + "'");
+				case IdentifierStyle.String or IdentifierStyle.NationalString when quoted:
+					Word(StringName(placement.Target));
 					break;
 
 				default:

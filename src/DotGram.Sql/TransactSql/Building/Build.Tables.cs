@@ -1071,9 +1071,7 @@ static partial class Build
 		/// <summary>A placement's target: a string as the string-style name it is, any other as a name of one part.</summary>
 		internal static Ast.Identifier PlaceTarget(object old, string target)
 		{
-			return target.StartsWith('\'')
-				? new Ast.Identifier(target[1..^1].Replace("''", "'"), Ast.IdentifierStyle.String)
-				: Values.Part(old, target);
+			return target.StartsWith('\'') ? Values.StringName(target) : Values.Part(old, target);
 		}
 
 		/// <summary>

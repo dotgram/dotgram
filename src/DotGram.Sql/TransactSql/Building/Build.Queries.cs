@@ -829,7 +829,7 @@ static partial class Build
 			{
 				// A string alias, 'x' or N'x': its content, the doubled quotes undone.
 				alias = name[0] is '\'' or 'N' or 'n' && name.Length > 1 && name.EndsWith('\'') && name.IndexOf('\'') is 0 or 1
-					? new Ast.Identifier(name[(name.IndexOf('\'') + 1)..^1].Replace("''", "'"), name[0] == '\'' ? Ast.IdentifierStyle.String : Ast.IdentifierStyle.NationalString)
+					? Values.StringName(name)
 					: Values.Part(DerivedColumn, name);
 			}
 			catch (BuildGap gap)

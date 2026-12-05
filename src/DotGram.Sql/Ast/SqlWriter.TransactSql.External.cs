@@ -400,15 +400,12 @@ public static partial class SqlWriter
 		}
 
 		/// <summary>
-		/// A string as the grammar's <c>Quoted</c> reads it: the plain or the national one, closed, its quotes inside doubled; no
-		/// character set, no Unicode escape.
+		/// A string as the grammar's <c>Quoted</c> reads it: the plain or the national one, which T-SQL writes for any value;
+		/// no character set.
 		/// </summary>
 		static bool IsQuoted(LiteralValue.String text)
 		{
-			if (text.Kind is not (StringLiteralKind.Character or StringLiteralKind.National) || text.CharacterSet is not null || text.UnicodeEscape is not null)
-				return false;
-
-			return IsDelimitedName(text.Text, '\'', '\'');
+			return text.CharacterSet is null;
 		}
 
 		// ── Libraries, languages and pools ────────────────────────────────────────
@@ -720,7 +717,7 @@ public static partial class SqlWriter
 					return;
 
 				case LiteralValue.String text when shape.HasFlag(ExternalShape.String) && IsQuoted(text):
-				case LiteralValue.Binary { ZeroX: true } when shape.HasFlag(ExternalShape.Hex):
+				case LiteralValue.Binary when shape.HasFlag(ExternalShape.Hex):
 				case LiteralValue.Numeric numeric when IsNumberOf(numeric, shape):
 					PutExpression(value);
 					return;
@@ -810,7 +807,7 @@ public static partial class SqlWriter
 				LiteralValue.Numeric { Kind: NumericLiteralKind.Money } money => Regex.IsMatch(money.Text, @"^[$¢-¥৲-৳฿៛₠-₱﷼﹩＄￠-￡￥-￦][ ]?[+-]?[0-9]+(?:\.[0-9]*)?\z"),
 				LiteralValue.Numeric numeric => IsNumberOf(numeric, ExternalShape.Number | ExternalShape.OpenExponent),
 				LiteralValue.String text     => IsQuoted(text),
-				LiteralValue.Binary binary   => binary.ZeroX,
+				LiteralValue.Binary          => true,
 				LiteralValue.Null            => true,
 				_                            => false,
 			};

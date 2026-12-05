@@ -131,8 +131,8 @@ public sealed class SecurityRecordTests
 			"Role drop" => made is Ast.Statement.AlterRole { Action: Ast.RoleAction.DropMember },
 			"Role name" => made is Ast.Statement.AlterRole { Action: Ast.RoleAction.WithName { NewName.Text: "n" } },
 			"Application role" => made is Ast.Statement.CreateApplicationRole { Options: [{ Name.Text: "PASSWORD", Value: Ast.LiteralValue.String }, { Name.Text: "DEFAULT_SCHEMA", Value: Ast.Expression.Reference }] },
-			"Application role altered" => made is Ast.Statement.AlterApplicationRole { Options: [{ Name.Text: "NAME" }, { Name.Text: "PASSWORD", Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }] },
-			"Login password hashed first" => made is Ast.Statement.CreateLogin { Source: Ast.LoginSource.Password { Hashed: true, MustChange: true, MustChangeFirst: false }, Options: [{ Name.Text: "SID", Value: Ast.LiteralValue.Binary { ZeroX: true } }] },
+			"Application role altered" => made is Ast.Statement.AlterApplicationRole { Options: [{ Name.Text: "NAME" }, { Name.Text: "PASSWORD", Value: Ast.LiteralValue.String { National: true } }] },
+			"Login password hashed first" => made is Ast.Statement.CreateLogin { Source: Ast.LoginSource.Password { Hashed: true, MustChange: true, MustChangeFirst: false }, Options: [{ Name.Text: "SID", Value: Ast.LiteralValue.Binary }] },
 			"Login password must change first" => made is Ast.Statement.CreateLogin { Source: Ast.LoginSource.Password { Hashed: true, MustChange: true, MustChangeFirst: true } },
 			"Login password must change" => made is Ast.Statement.CreateLogin { Source: Ast.LoginSource.Password { Hashed: false, MustChange: true, MustChangeFirst: false } },
 			"Login hash" => made is Ast.Statement.CreateLogin { Source: Ast.LoginSource.Password { Value: Ast.LiteralValue.Binary, Hashed: true, MustChange: false } },
@@ -261,7 +261,7 @@ public sealed class SecurityRecordTests
 
 		var holds = row switch
 		{
-			0 => made is Ast.Statement.CreateAsymmetricKey { Authorization.Text: "o", Source: null, Options: [{ Name.Text: "ALGORITHM", Value: Ast.Expression.Reference }], EncryptedBy.Value.Text: "'p'" },
+			0 => made is Ast.Statement.CreateAsymmetricKey { Authorization.Text: "o", Source: null, Options: [{ Name.Text: "ALGORITHM", Value: Ast.Expression.Reference }], EncryptedBy.Value.Text: "p" },
 			1 => made is Ast.Statement.CreateAsymmetricKey { Source: Ast.AsymmetricKeySource.Provider { Name.Text: "p" }, Options: [{ Name.Text: "PROVIDER_KEY_NAME" }] },
 			2 => made is Ast.Statement.CreateAsymmetricKey { Source: Ast.AsymmetricKeySource.File { Executable: false } },
 			3 => made is Ast.Statement.CreateAsymmetricKey { Source: Ast.AsymmetricKeySource.File { Executable: true } },
@@ -287,7 +287,7 @@ public sealed class SecurityRecordTests
 			23 => made is Ast.Statement.AlterCertificate { Change: Ast.CertificateChange.AttestedBy },
 			24 => made is Ast.Statement.AlterCertificate { Change: Ast.CertificateChange.RemoveAttestedOption },
 			25 => made is Ast.Statement.CreateMasterKey { EncryptedBy: null },
-			26 => made is Ast.Statement.CreateMasterKey { EncryptedBy.Value.Kind: Ast.StringLiteralKind.National },
+			26 => made is Ast.Statement.CreateMasterKey { EncryptedBy.Value.National: true },
 			27 => made is Ast.Statement.AlterMasterKey { Change: Ast.MasterKeyChange.Regenerate { Force: false } },
 			28 => made is Ast.Statement.AlterMasterKey { Change: Ast.MasterKeyChange.Regenerate { Force: true } },
 			29 => made is Ast.Statement.AlterMasterKey { Change: Ast.MasterKeyChange.AddEncryption { By: Ast.KeyEncryptor.ServiceMasterKey } },
@@ -342,7 +342,7 @@ public sealed class SecurityRecordTests
 			78 => made is Ast.Statement.DropSignature { Counter: false, By: [Ast.SignedBy.Certificate { Proof: Ast.SignatureProof.Password }] },
 			79 => made is Ast.Statement.DropSignature { Counter: true, By: [Ast.SignedBy.AsymmetricKey { Proof: Ast.SignatureProof.Signature { Value.Text: "" } }] },
 			80 => made is Ast.Statement.DropSignature { By: [Ast.SignedBy.SymmetricKey] },
-			81 => made is Ast.Statement.DropSignature { By: [Ast.SignedBy.Password { Value.Kind: Ast.StringLiteralKind.National }] },
+			81 => made is Ast.Statement.DropSignature { By: [Ast.SignedBy.Password { Value.National: true }] },
 			_ => false,
 		};
 

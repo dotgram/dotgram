@@ -60,8 +60,9 @@ namespace Lexical
 
 	// scan.l `xq`, `xqs`: a string with `''` for a quote inside, continued by another part after a
 	// separator that holds a line break — spaces, and line comments each ended by a break, which is
-	// scan.l's `whitespace_with_newline`; a bracketed comment never continues one. The literal is the
-	// whole text, its parts and what divides them included, as the tree keeps every literal.
+	// scan.l's `whitespace_with_newline`; a bracketed comment never continues one. The token is the
+	// whole text, its parts and what divides them included: the tree keeps the value, and the text as
+	// the literal's spelling.
 	String          = '\'' & StringBody & '\'' & Continued(StringBody)*
 	StringBody      = ([^ '\''] | "''")*
 	Continued(body) = Continuation & '\'' & body & '\''
@@ -205,20 +206,19 @@ AttrName  : @Identifier = i: ColLabel => @(i)
 //
 // The literals so far; the typed literals, `int '1'`, arrive with the expressions.
 //
-// A literal keeps what was written. A number's kind is read from its text, as the standard's reading
-// reads it; a string keeps its text from its first quote to its last, the letter that begins it apart,
-// which its kind says, as the standard's reading keeps it — so a text two parsers read is one tree.
+// A literal keeps its value. A number's kind is read from its text, as the standard's reading reads
+// it; a string's text is its value, its quotes, escapes and parts resolved, and how it was written is
+// its spelling, outside equality — so `'a'` here and `'a'` in the standard's reading are one tree, and
+// so are `'a'` and `E'a'`. A string the server refuses — bytes that are no UTF-8, a zero character, a
+// lone surrogate, an escape that is none — is refused here.
 AexprConst : @LiteralValue
 	= ?!GluedNumber & t: Real => @(Nodes.Number(t))
 	| ?!GluedNumber & t: Decimal => @(Nodes.Number(t))
 	| ?!GluedNumber & t: Integer => @(Nodes.Number(t))
-	| t: EscapeString => @(Nodes.StringLiteral(t, StringLiteralKind.Escaped))
-	| t: UnicodeString & u: Uescape? => @(Nodes.UnicodeString(t, u))
-	| t: NationalString => @(Nodes.StringLiteral(t, StringLiteralKind.National))
+	| t: NationalString => @(Nodes.StringLiteral(t))
 	| t: BitString => @(Nodes.BitStringLiteral(t))
 	| t: HexString => @(Nodes.BitStringLiteral(t))
-	| t: DollarQuoted => @(new LiteralValue.String(t, StringLiteralKind.Dollar))
-	| t: String => @(Nodes.StringLiteral(t, StringLiteralKind.Character))
+	| l: Sconst => @(l)
 	| "TRUE"i => @(new LiteralValue.Boolean(BooleanLiteral.True))
 	| "FALSE"i => @(new LiteralValue.Boolean(BooleanLiteral.False))
 	| "NULL"i => @(new LiteralValue.Null())
@@ -235,8 +235,8 @@ GluedNumber = (Real | Decimal | Integer) ~ Identifier
 // `$1` and the label `x`, and the server does not.
 GluedParameter = Parameter ~ Identifier
 
-// gram.y Sconst after UESCAPE: the escape character, in a plain or an escape string.
-Uescape : @string = "UESCAPE"i & e: (String | EscapeString) & when @(Nodes.IsEscape(e)) => @(e)
+// gram.y Sconst after UESCAPE: the escape character, in a string of any form.
+Uescape : @string = "UESCAPE"i & e: (String | EscapeString | DollarQuoted) & when @(Nodes.IsEscape(e)) => @(e)
 
 // ── The expressions: gram.y a_expr, b_expr, c_expr ──────────────────────────
 //
@@ -404,7 +404,7 @@ Primary : @Expression
 	| v: FuncExpr => @(v)
 	| l: AexprConst => @(l)
 	| ?!GluedParameter & t: Parameter & when @(Nodes.FitsParameter(t)) & steps: Indirection* => @(Nodes.Reached(Nodes.Parameter(t), steps))
-	| v: TypedConstant => @(v)
+	| l: TypedConstant => @(l)
 	| c: Columnref & steps: Indirection* => @(Nodes.Reached(c, steps))
 	| b: Bracketed & steps: Indirection* => @(Nodes.Reached(b, steps))
 
@@ -449,8 +449,10 @@ WhenClause : @CaseWhen = "WHEN"i & test: AExpr & "THEN"i & result: AExpr => @(ne
 // gram.y func_application and the three clauses after it; and AexprConst's `func_name '(' … ')'
 // Sconst` and `func_name Sconst`, the typed literals. The name is read once, and what follows it
 // says which: a bracket, whose arguments are read once and whose close may be followed by the
-// clauses or by the string that makes the call a type; or a string alone.
-FuncExpr : @Expression = name: FuncName & tail: FuncTail => @(Nodes.Function(name, tail))
+// clauses or by the string that makes the call a type; or a string alone. `E` glued to a quote is no
+// name: scan.l begins an escape string there, and refuses one whose escapes are none (`E'\u12'`),
+// where the escape string's token did not match.
+FuncExpr : @Expression = ?!("E"i ~ String) & name: FuncName & tail: FuncTail => @(Nodes.Function(name, tail))
 
 FuncTail : @Nodes.FuncTail
 	= '(' & body: CallBody & ')' & rest: CallRest & when @(Nodes.ModifiersFit(body, rest)) => @(new Nodes.FuncTail.Call(body, rest))
@@ -602,20 +604,31 @@ IntervalQualifier : @IntervalQualifier
 
 // ── gram.y AexprConst: the typed constants ──────────────────────────────────
 //
-// A type's name before a string is that type's value; the standard's typed literals keep the
-// standard's records, and the rest are a cast written as a typed literal.
-TypedConstant : @Expression
+// A type's name before a string is a constant of that type, written as quoted text: the standard's
+// date, time, timestamp and interval keep the standard's records, whatever form their string is
+// written in, and every other type is LiteralValue.Typed.
+TypedConstant : @LiteralValue
 	= "INTERVAL"i & t: Sconst & q: IntervalQualifier? => @(Nodes.IntervalLiteral(t, q))
 	| "INTERVAL"i & '(' & p: Integer & when @(Nodes.FitsInteger(p)) & ')' & t: Sconst => @(Nodes.TypedLiteral(new DataType.Interval(null) { Precision = Nodes.Integer(p) }, t))
 	| kind: ("DATE"i | "TIMESTAMP"i | "TIME"i) & t: Sconst => @(Nodes.DateTimeLiteral(kind, t))
 	| type: ConstTypename & t: Sconst => @(Nodes.TypedLiteral(type, t))
 
+// One constant of any kind, as the other dialects' `Value` reads one: a number under its sign, which
+// is the number's own text here, a string in any form, a bit string, a truth value, NULL, and a
+// typed constant — `int '1'`, `numeric(10, 2) '1.5'`, `myschema.t 'x'`. A call is no constant:
+// `f(1)` is read by FuncExpr and refused.
+Value : @LiteralValue
+	= sign: ('+' | '-') & ?!GluedNumber & t: (Real | Decimal | Integer) => @(Nodes.SignedNumber(sign, t))
+	| l: AexprConst => @(l)
+	| l: TypedConstant => @(l)
+	| f: FuncExpr & when @(f is LiteralValue) => @((LiteralValue)f)
+
 // gram.y Sconst: a string in any of its forms, which is what stands after a type's name.
 Sconst : @LiteralValue
-	= t: EscapeString => @(Nodes.StringLiteral(t, StringLiteralKind.Escaped))
-	| t: UnicodeString & u: Uescape? => @(Nodes.UnicodeString(t, u))
-	| t: DollarQuoted => @(new LiteralValue.String(t, StringLiteralKind.Dollar))
-	| t: String => @(Nodes.StringLiteral(t, StringLiteralKind.Character))
+	= t: EscapeString & when @(Nodes.Reads(t)) => @(Nodes.StringLiteral(t))
+	| t: UnicodeString & u: Uescape? & when @(Nodes.Reads(t, u)) => @(Nodes.StringLiteral(t, u))
+	| t: DollarQuoted => @(Nodes.StringLiteral(t))
+	| t: String => @(Nodes.StringLiteral(t))
 
 ConstTypename : @DataType
 	= t: NumericType => @(t)
@@ -1660,6 +1673,8 @@ positional parse StmtTerminated as ParseStatement
 positional parse StmtMulti      as ParseSql
 
 // Read by this assembly alone. gram.y has no condition apart from an expression, so a search condition is
-// the same reading as an expression; a data type is `Typename`, arrays and `SETOF` included.
+// the same reading as an expression; a data type is `Typename`, arrays and `SETOF` included; a constant
+// is `Value`, every constant AexprConst reads.
 internal positional parse AExpr    as ParseSearchCondition
 internal positional parse Typename as ParseDataType
+internal positional parse Value    as ParseValue

@@ -116,7 +116,7 @@ public sealed class PostgreSqlWriterTests
 			"a core operator quantified"         => new Expression.QuantifiedOperation(A, new QuantifiedOperator.Named(new QualifiedName(new Identifier("+"))), Quantifier.Any, new Expression.Array([Number("1")])),
 			"a lone SECOND's fractional precision" => new Expression.Cast(A, new DataType.Interval(new IntervalQualifier(DateTimeField.Second, null, null, 3))) { Spelling = CastSpelling.DoubleColon },
 			"a call under a subscript"           => new Expression.Element(new Expression.Invocation(new QualifiedName(new Identifier("f")), [new Argument(A)]), Number("1")),
-			"a string under a member"            => new Expression.Member(new LiteralValue.String("'x'", StringLiteralKind.Character), MemberAccessKind.Dot, new Identifier("f")),
+			"a string under a member"            => new Expression.Member(new LiteralValue.String("x"), MemberAccessKind.Dot, new Identifier("f")),
 			"a subscript under a member"         => new Expression.Member(new Expression.Element(A, Number("1")), MemberAccessKind.Dot, new Identifier("f")),
 			"a prefix OperatorCall on the right of ||" => Binary(A, BinaryOperator.Concatenate, Called("!!", null, B)),
 			"a prefix OperatorCall on the right of an OperatorCall" => Called("~", A, Called("@", null, B)),
@@ -208,8 +208,7 @@ public sealed class PostgreSqlWriterTests
 	[InlineData("Parameter.Positional")]
 	[InlineData("Argument.Variadic")]
 	[InlineData("Argument.ColonEquals")]
-	[InlineData("String.Escaped")]
-	[InlineData("String.Dollar")]
+	[InlineData("LiteralValue.Typed")]
 	[InlineData("IntervalQualifier.FractionalAlone")]
 	[InlineData("Insert.Alias")]
 	[InlineData("Insert.Conflicts")]
@@ -260,8 +259,7 @@ public sealed class PostgreSqlWriterTests
 			"Parameter.Positional" => new Expression.Parameter(ParameterKind.Positional) { Ordinal = 1 },
 			"Argument.Variadic"    => new Expression.Invocation(new QualifiedName(new Identifier("f")), [new Argument(A) { Variadic = true }]),
 			"Argument.ColonEquals" => new Expression.Invocation(new QualifiedName(new Identifier("f")), [new Argument(A, new Identifier("p"), true) { ColonEquals = true }]),
-			"String.Escaped"       => new LiteralValue.String("'x'", StringLiteralKind.Escaped),
-			"String.Dollar"        => new LiteralValue.String("$$x$$", StringLiteralKind.Dollar),
+			"LiteralValue.Typed"   => new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1"),
 			"IntervalQualifier.FractionalAlone" => new DataType.Interval(new IntervalQualifier(DateTimeField.Second, null, null, 3)),
 			"Insert.Alias"         => new Statement.Insert { Target = T, Alias = new Alias(new Identifier("x"), null, true) },
 			"Insert.Conflicts"     => new Statement.Insert { Target = T, Conflicts = [new ConflictClause(null, new ConflictResolution.Nothing())] },
@@ -279,7 +277,7 @@ public sealed class PostgreSqlWriterTests
 			"SetParameter"         => new Statement.SetParameter(new QualifiedName(new Identifier("p")), [A]),
 			"ShowParameter"        => new Statement.ShowParameter(null),
 			"Explain"              => new Statement.Explain([], new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([T]) } }),
-			"Do"                   => new Statement.Do(new LiteralValue.String("'x'", StringLiteralKind.Character)),
+			"Do"                   => new Statement.Do(new LiteralValue.String("x")),
 			"PreparePlan"          => new Statement.PreparePlan(new Identifier("p"), [], new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([T]) } }),
 			"Listen"               => new Statement.Listen(new Identifier("c")),
 			"LockTable"            => new Statement.LockTable([T]),
@@ -446,7 +444,7 @@ public sealed class PostgreSqlWriterTests
 			"FetchOrientation count past 32 bits" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Forward, Number("2147483648")) },
 			"MoveCursor two-part cursor" => new Statement.MoveCursor { Cursor = new CursorReference(QualifiedName.Of(new Identifier("a"), new Identifier("b"))) },
 			"SetTimeZone key word"       => new Statement.SetTimeZone { Value = new Expression.Reference(new QualifiedName(new Identifier("year"))) },
-			"SetTimeZone.Local with Value" => new Statement.SetTimeZone { Local = true, Value = new LiteralValue.String("'x'", StringLiteralKind.Character) },
+			"SetTimeZone.Local with Value" => new Statement.SetTimeZone { Local = true, Value = new LiteralValue.String("x") },
 			"SetTimeZone empty"          => new Statement.SetTimeZone(),
 			"SetRole.None with Value"    => new Statement.SetRole { None = true, Value = A },
 			"SetRole empty"              => new Statement.SetRole(),
@@ -467,8 +465,7 @@ public sealed class PostgreSqlWriterTests
 	[Theory]
 	[InlineData("SELECT a::int FROM t")]
 	[InlineData("SELECT $1 FROM t")]
-	[InlineData("SELECT E'x' FROM t")]
-	[InlineData("SELECT $$x$$ FROM t")]
+	[InlineData("SELECT int '1' FROM t")]
 	[InlineData("SELECT CAST(a AS int4) FROM t")]
 	[InlineData("SELECT a FROM t WHERE a ILIKE 'x'")]
 	[InlineData("INSERT INTO t VALUES (1) RETURNING a")]

@@ -38,7 +38,7 @@ public sealed class RoutinesWriterTests
 
 	static Expression Text(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression Ref(string word)
@@ -142,14 +142,14 @@ public sealed class RoutinesWriterTests
 		return which switch
 		{
 			"EXEC" => Exec(Arg(One), Arg(Ref("x")), Arg(V) with { Name = Name("@p"), Output = OutputKeyword.Out }),
-			"EXECUTE everything" => new Statement.ExecuteModule(new ModuleReference.Named(new QualifiedName([Name("dbo"), Name("p")])), [Arg(new Expression.Default()), Arg(V) with { Output = OutputKeyword.Output }, Arg(new LiteralValue.Numeric("-1.5", NumericLiteralKind.Decimal)), Arg(new LiteralValue.Numeric("$5", NumericLiteralKind.Money)), Arg(new LiteralValue.Null()), Arg(new LiteralValue.Binary("01") { ZeroX = true }), Arg(new LiteralValue.String("'x'", StringLiteralKind.National))]) { Keyword = ExecuteKeyword.Execute, ReturnStatus = Name("@rc"), Number = new LiteralValue.Numeric("2", NumericLiteralKind.DecimalInteger), At = Name("srv"), Options = [new ExecuteOption.Named(Name("RECOMPILE"))] },
+			"EXECUTE everything" => new Statement.ExecuteModule(new ModuleReference.Named(new QualifiedName([Name("dbo"), Name("p")])), [Arg(new Expression.Default()), Arg(V) with { Output = OutputKeyword.Output }, Arg(new LiteralValue.Numeric("-1.5", NumericLiteralKind.Decimal)), Arg(new LiteralValue.Numeric("$5", NumericLiteralKind.Money)), Arg(new LiteralValue.Null()), Arg(new LiteralValue.Binary("01")), Arg(new LiteralValue.String("x", National: true))]) { Keyword = ExecuteKeyword.Execute, ReturnStatus = Name("@rc"), Number = new LiteralValue.Numeric("2", NumericLiteralKind.DecimalInteger), At = Name("srv"), Options = [new ExecuteOption.Named(Name("RECOMPILE"))] },
 			"EXEC a variable" => new Statement.ExecuteModule(new ModuleReference.Variable(Name("@m")), []) { Keyword = ExecuteKeyword.Exec },
 			"EXEC on OPENDATASOURCE" => new Statement.ExecuteModule(new ModuleReference.Named(new QualifiedName([Name("db"), Name("dbo"), Name("p")])) { DataSource = new OpenDataSource(Text("P"), Text("s")) }, [Arg(One)]) { Keyword = ExecuteKeyword.Exec },
 			"a bare call" => new Statement.ExecuteModule(new ModuleReference.Named(P), [Arg(One)]),
 			"RESULT SETS" => Exec() with { Options = [new ExecuteOption.Named(Name("RECOMPILE")), new ExecuteOption.ResultSets(ResultSetsKind.Described, [new ResultSet.Columns([Column("a", Int), Column("b", Int)]), new ResultSet.AsObject(P), new ResultSet.AsType(P), new ResultSet.AsForXml()])] },
 			"RESULT SETS NONE" => Exec() with { Options = [new ExecuteOption.ResultSets(ResultSetsKind.None, [])] },
 			"RESULT SETS UNDEFINED" => Exec() with { Options = [new ExecuteOption.ResultSets(ResultSetsKind.Undefined, [])] },
-			"a string" => Run() with { Context = new ExecutionContext(ExecutionContextKind.User, new LiteralValue.String("'u'", StringLiteralKind.National)) },
+			"a string" => Run() with { Context = new ExecutionContext(ExecutionContextKind.User, new LiteralValue.String("u", National: true)) },
 			"a string AT" => Run(One, V) with { Exec = true, Context = new ExecutionContext(ExecutionContextKind.Login, Text("l")), At = Name("srv") },
 			"a string AT DATA_SOURCE" => Run(One) with { DataSource = Name("ds"), Options = [new ExecuteOption.ResultSets(ResultSetsKind.None, [])] },
 			"PROCEDURE" => With(Procedure([Parameter() with { AsKeyword = true, Nullable = false, Default = One }, Parameter("@b") with { Mode = ParameterMode.Out, ShortOutput = true }, Parameter("@c", new DataType.UserDefined(new QualifiedName([Name("tt")]))) with { ReadOnly = true }, Parameter("@d", Cursor) with { Mode = ParameterMode.Out, Varying = true }]), Setting("RECOMPILE"), new RoutineOption.ExecuteAs(new ExecutionContext(ExecutionContextKind.Owner, null))),
@@ -170,9 +170,9 @@ public sealed class RoutinesWriterTests
 			"ENABLE TRIGGER" => new Statement.EnableTrigger([G, new QualifiedName([Name("s"), Name("h")])]) { On = new QualifiedName([Name("t")]) },
 			"DISABLE TRIGGER ALL" => new Statement.DisableTrigger([]) { All = true, Scope = TriggerScope.AllServer },
 			"ENABLE TRIGGER ON DATABASE" => new Statement.EnableTrigger([G]) { Scope = TriggerScope.Database },
-			"CREATE ASSEMBLY" => new Statement.CreateAssembly(A, [Text("a.dll"), new LiteralValue.Binary("01") { ZeroX = true }]) { Authorization = Name("o"), PermissionSet = AssemblyPermissionSet.ExternalAccess },
-			"ALTER ASSEMBLY" => new Statement.AlterAssembly(A) { From = V, PermissionSet = AssemblyPermissionSet.Safe, Visibility = false, UncheckedData = true, DropAllFiles = true, AddFiles = [new AssemblyFile(Text("p")), new AssemblyFile(new LiteralValue.Binary("10") { ZeroX = true }) { Name = Text("f") }] },
-			"ALTER ASSEMBLY DROP FILE" => new Statement.AlterAssembly(A) { DropFiles = [Text("x"), new LiteralValue.String("'y'", StringLiteralKind.National)] },
+			"CREATE ASSEMBLY" => new Statement.CreateAssembly(A, [Text("a.dll"), new LiteralValue.Binary("01")]) { Authorization = Name("o"), PermissionSet = AssemblyPermissionSet.ExternalAccess },
+			"ALTER ASSEMBLY" => new Statement.AlterAssembly(A) { From = V, PermissionSet = AssemblyPermissionSet.Safe, Visibility = false, UncheckedData = true, DropAllFiles = true, AddFiles = [new AssemblyFile(Text("p")), new AssemblyFile(new LiteralValue.Binary("10")) { Name = Text("f") }] },
+			"ALTER ASSEMBLY DROP FILE" => new Statement.AlterAssembly(A) { DropFiles = [Text("x"), new LiteralValue.String("y", National: true)] },
 			"CREATE RULE" => new Statement.CreateRule(R, new Expression.Binary(Less, BinaryOperator.And, new Expression.Comparison(V, ComparisonOperator.Greater, One))),
 			"CREATE RULE of a subquery" => new Statement.CreateRule(R, new Expression.Exists(((Statement.Select)Selected).Query)),
 			"CREATE DEFAULT" => new Statement.CreateDefault(R, new LiteralValue.Null()),
@@ -189,7 +189,7 @@ public sealed class RoutinesWriterTests
 	/// <summary>Each record written as its text.</summary>
 	[Theory]
 	[InlineData("EXEC", "EXEC p 1, x, @p = @a OUT")]
-	[InlineData("EXECUTE everything", "EXECUTE @rc = dbo.p;2 DEFAULT, @a OUTPUT, -1.5, $5, NULL, 0x01, N'x' AT srv WITH RECOMPILE")]
+	[InlineData("EXECUTE everything", "EXECUTE @rc = dbo.p;2 DEFAULT, @a OUTPUT, -1.5, $5, NULL, X'01', N'x' AT srv WITH RECOMPILE")]
 	[InlineData("EXEC a variable", "EXEC @m")]
 	[InlineData("EXEC on OPENDATASOURCE", "EXEC OPENDATASOURCE('P', 's').db.dbo.p 1")]
 	[InlineData("a bare call", "p 1")]
@@ -217,8 +217,8 @@ public sealed class RoutinesWriterTests
 	[InlineData("ENABLE TRIGGER", "ENABLE TRIGGER g, s.h ON t")]
 	[InlineData("DISABLE TRIGGER ALL", "DISABLE TRIGGER ALL ON ALL SERVER")]
 	[InlineData("ENABLE TRIGGER ON DATABASE", "ENABLE TRIGGER g ON DATABASE")]
-	[InlineData("CREATE ASSEMBLY", "CREATE ASSEMBLY a AUTHORIZATION o FROM 'a.dll', 0x01 WITH PERMISSION_SET = EXTERNAL_ACCESS")]
-	[InlineData("ALTER ASSEMBLY", "ALTER ASSEMBLY a FROM @a WITH PERMISSION_SET = SAFE, VISIBILITY = OFF, UNCHECKED DATA DROP FILE ALL ADD FILE FROM 'p', 0x10 AS 'f'")]
+	[InlineData("CREATE ASSEMBLY", "CREATE ASSEMBLY a AUTHORIZATION o FROM 'a.dll', X'01' WITH PERMISSION_SET = EXTERNAL_ACCESS")]
+	[InlineData("ALTER ASSEMBLY", "ALTER ASSEMBLY a FROM @a WITH PERMISSION_SET = SAFE, VISIBILITY = OFF, UNCHECKED DATA DROP FILE ALL ADD FILE FROM 'p', X'10' AS 'f'")]
 	[InlineData("ALTER ASSEMBLY DROP FILE", "ALTER ASSEMBLY a DROP FILE 'x', N'y'")]
 	[InlineData("CREATE RULE", "CREATE RULE dbo.r AS @a < 1 AND @a > 1")]
 	[InlineData("CREATE RULE of a subquery", "CREATE RULE dbo.r AS EXISTS (SELECT 1)")]

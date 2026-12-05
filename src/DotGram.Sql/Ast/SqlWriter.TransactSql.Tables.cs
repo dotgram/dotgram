@@ -257,7 +257,7 @@ public static partial class SqlWriter
 
 				// T-SQL: CREATE JSON INDEX (Transact-SQL). One column, the paths it covers, and its five options.
 				case Statement.CreateJsonIndex json:
-					if (json.Paths.Any(static one => one is not { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null }))
+					if (json.Paths.Any(static one => one is not { CharacterSet: null }))
 						throw Misplaced(json, "Paths", "other than plain or national strings (JsonIndexPath)");
 
 					CheckJsonIndexOptions(json);
@@ -852,7 +852,7 @@ public static partial class SqlWriter
 		/// <summary>T-SQL: column_definition (Transact-SQL). <c>WITH (FUNCTION = 'f()')</c>: a mask is a function named in a string.</summary>
 		void PutMask(ISqlNode owner, Expression function)
 		{
-			if (function is not LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null })
+			if (function is not LiteralValue.String { CharacterSet: null })
 				throw Misplaced(owner, "Function", "that is not a string, which is all a mask names its function in");
 
 			Word("WITH");
@@ -1320,7 +1320,7 @@ public static partial class SqlWriter
 		void PutPlacementTarget(Placement placement)
 		{
 			if (placement.Target.Style == IdentifierStyle.String)
-				Word("'" + placement.Target.Text.Replace("'", "''") + "'");
+				Word(StringName(placement.Target));
 			else if (Plain(placement.Target, "DEFAULT"))
 				PutKeyWord(placement.Target);    // PlacementTarget: the DEFAULT filegroup is the word.
 			else
@@ -1589,7 +1589,7 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutPromotedPath(PromotedPath path)
 		{
-			if (path.Path is not { Kind: StringLiteralKind.Character, CharacterSet: null, UnicodeEscape: null })
+			if (path.Path is not { National: false, CharacterSet: null })
 				throw Misplaced(path, "Path", "other than a plain string, which PromotedPath reads (Lexical.CharacterStringLiteral)");
 
 			if (path.Name is { } name)
@@ -1605,7 +1605,7 @@ public static partial class SqlWriter
 				switch (hint)
 				{
 					case PathHint.XQuery xquery:
-						if (xquery.Type is not (null or { Kind: StringLiteralKind.Character, CharacterSet: null, UnicodeEscape: null }))
+						if (xquery.Type is not (null or { National: false, CharacterSet: null }))
 							throw Misplaced(xquery, "Type", "other than a plain string (PathHint: Lexical.CharacterStringLiteral)");
 
 						if (xquery.MaxLength is { } most && !IsOptionNumber(most))
@@ -1927,8 +1927,8 @@ public static partial class SqlWriter
 			{
 				LiteralValue.Numeric { Kind: NumericLiteralKind.DecimalInteger or NumericLiteralKind.Decimal or NumericLiteralKind.Approximate or NumericLiteralKind.Money } => true,
 				LiteralValue.Null => true,
-				LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } => true,
-				LiteralValue.Binary { ZeroX: true } => true,
+				LiteralValue.String { CharacterSet: null } => true,
+				LiteralValue.Binary => true,
 				_ => IsName(value) && !IsWord(value, "NULL"),
 			};
 		}
@@ -2295,7 +2295,7 @@ public static partial class SqlWriter
 					"SAMPLE"                                                    => value is Expression.Measured { Value: var size, Unit: var unit } && IsNumber(size) && Plain(unit, "PERCENT", "ROWS"),
 					"PERSIST_SAMPLE_PERCENT" or "INCREMENTAL" or "AUTO_DROP"    => IsWord(value, "ON", "OFF"),
 					"MAXDOP"                                                    => IsNumber(value),
-					"STATS_STREAM"                                              => value is LiteralValue.Binary { ZeroX: true },
+					"STATS_STREAM"                                              => value is LiteralValue.Binary,
 					"RESAMPLE" or "ALL" or "COLUMNS" or "INDEX"                 => update && value is null,
 					"ROWCOUNT" or "PAGECOUNT"                                   => update && IsNumber(value),
 					_                                                           => false,

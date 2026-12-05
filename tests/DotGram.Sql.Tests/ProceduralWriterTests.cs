@@ -123,11 +123,11 @@ public sealed class ProceduralWriterTests
 
 	static Expression Text(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static readonly AtomicOption Level = new AtomicOption.Isolation(IsolationLevel.Snapshot);
-	static readonly AtomicOption English = Set("LANGUAGE", new LiteralValue.String("'us_english'", StringLiteralKind.National));
+	static readonly AtomicOption English = Set("LANGUAGE", new LiteralValue.String("us_english", National: true));
 
 	/// <summary>A tree for each record of the family, and where it reads: alone, or as a natively compiled body.</summary>
 	static Statement Tree(string which)
@@ -154,12 +154,12 @@ public sealed class ProceduralWriterTests
 			"SET STATISTICS" => Options(new SetOption.Statistics(StatisticsKind.Io, false), new SetOption.Statistics(StatisticsKind.Profile, false), new SetOption.Statistics(StatisticsKind.Time, false), new SetOption.Statistics(StatisticsKind.Xml, false)),
 			"SET OFFSETS" => Options(new SetOption.Offsets(Name("SELECT"), true), new SetOption.Offsets(Name("proc"), true)),
 			"SET IDENTITY_INSERT" => Options(new SetOption.IdentityInsert(new QualifiedName([Name("dbo"), Name("t")]), false)),
-			"SET values" => Options(Val("DATEFIRST", Number("7")), Val("LANGUAGE", Ref("us_english")), Val("DATEFIRST", MinusOne), Val("DEADLOCK_PRIORITY", V), Val("CONTEXT_INFO", new LiteralValue.Binary("01") { ZeroX = true }), Val("FIPS_FLAGGER", new LiteralValue.String("'FULL'", StringLiteralKind.Character)), Val("QUERY_GOVERNOR_COST_LIMIT", new LiteralValue.Numeric("1.5", NumericLiteralKind.Decimal)), Val("LOCK_TIMEOUT", MinusOne), Val("DATEFORMAT", new LiteralValue.String("'dmy'", StringLiteralKind.National))),
+			"SET values" => Options(Val("DATEFIRST", Number("7")), Val("LANGUAGE", Ref("us_english")), Val("DATEFIRST", MinusOne), Val("DEADLOCK_PRIORITY", V), Val("CONTEXT_INFO", new LiteralValue.Binary("01")), Val("FIPS_FLAGGER", new LiteralValue.String("FULL")), Val("QUERY_GOVERNOR_COST_LIMIT", new LiteralValue.Numeric("1.5", NumericLiteralKind.Decimal)), Val("LOCK_TIMEOUT", MinusOne), Val("DATEFORMAT", new LiteralValue.String("dmy", National: true))),
 			"SET ROWCOUNT" => Options(Val("ROWCOUNT", V)),
 			"SET TEXTSIZE" => Options(Val("TEXTSIZE", MinusOne)),
 			"SET ERRLVL" => Options(Val("ERRLVL", Number("5"))),
 			"SET FIPS_FLAGGER OFF" => Options(Val("FIPS_FLAGGER", Ref("OFF"))),
-			"BEGIN TRAN" => new Statement.BeginTransaction(false, true, new TransactionName(Name("t")), new TransactionMark(new LiteralValue.String("'m'", StringLiteralKind.Character))),
+			"BEGIN TRAN" => new Statement.BeginTransaction(false, true, new TransactionName(Name("t")), new TransactionMark(new LiteralValue.String("m"))),
 			"BEGIN DISTRIBUTED" => new Statement.BeginTransaction(true, false, new TransactionName(null, V)),
 			"BEGIN alone" => new Statement.BeginTransaction(),
 			"BEGIN with a bare mark" => new Statement.BeginTransaction(Mark: new TransactionMark()),
@@ -183,7 +183,7 @@ public sealed class ProceduralWriterTests
 			"EXECUTE AS LOGIN" => new Statement.ExecuteAs(new ExecutionContext(ExecutionContextKind.Login, V)),
 			"REVERT" => new Statement.Revert(V),
 			"REVERT alone" => new Statement.Revert(null),
-			"SETUSER" => new Statement.SetUser(new LiteralValue.String("'u'", StringLiteralKind.National)) { NoReset = true },
+			"SETUSER" => new Statement.SetUser(new LiteralValue.String("u", National: true)) { NoReset = true },
 			"SETUSER alone" => new Statement.SetUser(null),
 			"USE" => new Statement.Use(Name("master")),
 			"LINENO" => new Statement.LineNumber(new LiteralValue.Numeric("7", NumericLiteralKind.DecimalInteger)),
@@ -214,7 +214,7 @@ public sealed class ProceduralWriterTests
 	[InlineData("SET STATISTICS", "SET STATISTICS IO, PROFILE, TIME, XML OFF")]
 	[InlineData("SET OFFSETS", "SET OFFSETS SELECT, proc ON")]
 	[InlineData("SET IDENTITY_INSERT", "SET IDENTITY_INSERT dbo.t OFF")]
-	[InlineData("SET values", "SET DATEFIRST 7, LANGUAGE us_english, DATEFIRST -1, DEADLOCK_PRIORITY @a, CONTEXT_INFO 0x01, FIPS_FLAGGER 'FULL', QUERY_GOVERNOR_COST_LIMIT 1.5, LOCK_TIMEOUT -1, DATEFORMAT N'dmy'")]
+	[InlineData("SET values", "SET DATEFIRST 7, LANGUAGE us_english, DATEFIRST -1, DEADLOCK_PRIORITY @a, CONTEXT_INFO X'01', FIPS_FLAGGER 'FULL', QUERY_GOVERNOR_COST_LIMIT 1.5, LOCK_TIMEOUT -1, DATEFORMAT N'dmy'")]
 	[InlineData("SET ROWCOUNT", "SET ROWCOUNT @a")]
 	[InlineData("SET TEXTSIZE", "SET TEXTSIZE -1")]
 	[InlineData("SET ERRLVL", "SET ERRLVL 5")]
@@ -553,7 +553,7 @@ public sealed class ProceduralWriterTests
 			// SetConstant: DATEFIRST 7 + 1 is refused.
 			"DATEFIRST of an expression" => Options(Val("DATEFIRST", new Expression.Binary(One, BinaryOperator.Add, One))),
 			// SetFipsLevel: never a national string.
-			"FIPS_FLAGGER of a national string" => Options(Val("FIPS_FLAGGER", new LiteralValue.String("'FULL'", StringLiteralKind.National))),
+			"FIPS_FLAGGER of a national string" => Options(Val("FIPS_FLAGGER", new LiteralValue.String("FULL", National: true))),
 			// SetExpressions: FIPS_FLAGGER OFF stands alone.
 			"FIPS_FLAGGER OFF in a list" => Options(Val("FIPS_FLAGGER", Ref("OFF")), Val("DATEFIRST", One)),
 			// TranName: a name or a variable.

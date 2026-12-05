@@ -322,45 +322,30 @@ public static partial class SqlWriter
 
 				// The introducer and the letters before the quote are the literal's, and no space may stand in it.
 				case LiteralValue.String text:
-					if (!postgreSql && text.Kind is StringLiteralKind.Escaped or StringLiteralKind.Dollar)
-						throw Misplaced(text, "Kind", "that only PostgreSQL reads: an escape string, `E'…'`, or a dollar-quoted one");
+					if (text.CharacterSet is not null && !standard)
+						throw Misplaced(text, "CharacterSet", transactSql ? "that T-SQL does not read: it has no introducer" : "that PostgreSQL reads as the name of a type, `_latin1'a'` being a constant of the type _latin1");
 
-					if (transactSql && !IsQuoted(text))
-						throw Misplaced(text, "Kind", "or CharacterSet that T-SQL does not read: a Unicode string, or one with an introducer");
+					if (text.National && text.CharacterSet is not null)
+						throw Both(text, "National", "CharacterSet");
 
-					var introducer = text.CharacterSet is { } set ? "_" + Dotted(set.Name) : "";
-
-					// A dollar-quoted string's text is its own delimiters: anything else written as one reads back as another kind.
-					if (text.Kind == StringLiteralKind.Dollar && (!text.Text.StartsWith("$", StringComparison.Ordinal) || text.CharacterSet is not null || text.UnicodeEscape is not null))
-						throw Misplaced(text, "Text", "that no dollar quote delimits, or a CharacterSet or UnicodeEscape, which `$tag$ … $tag$` does not say");
-
-					if (text.Kind == StringLiteralKind.Escaped && (text.CharacterSet is not null || text.UnicodeEscape is not null))
-						throw Misplaced(text, "CharacterSet", "or UnicodeEscape on an escape string, which `E'…'` does not say");
-
-					Word(text.Kind switch
-					{
-						StringLiteralKind.National  => "N" + text.Text,
-						StringLiteralKind.Unicode   => introducer + "U&" + text.Text + (text.UnicodeEscape is { } escape ? "UESCAPE'" + escape + "'" : ""),
-						StringLiteralKind.Character => introducer + text.Text,
-						StringLiteralKind.Escaped   => "E" + text.Text,
-						StringLiteralKind.Dollar    => text.Text,
-						_                           => throw NoText(text.Kind),
-					});
+					Word((text.CharacterSet is { } set ? "_" + Dotted(set.Name) : "") + ConstantText(text, text.Spelling, text.Text, text.National));
 					break;
 
-				// T-SQL's `0x0A` keeps the digits after its introducer; the standard's `X'0A'` the quoted digits. A text
-				// that is not the flag's is refused, rather than written as another literal.
+				// T-SQL writes a binary string `0x0A`, the standard `X'0A'`; the text is the digits either way.
 				case LiteralValue.Binary binary:
-					if (transactSql && !binary.ZeroX)
-						throw Misplaced(binary, "ZeroX", "false, which T-SQL does not read: its binary string is written 0x…");
+					if (postgreSql)
+						throw Misplaced(binary, "Text", "that PostgreSQL does not read as a binary string: X'…' is its string of bits, and 0x… a number");
 
-					if (binary.ZeroX == binary.Text.StartsWith("'", StringComparison.Ordinal))
-						throw Misplaced(binary, "Text", binary.ZeroX ? "in quotes on a 0x literal" : "without quotes on an X literal");
+					if (!UpperHexits(binary.Text))
+						throw Misplaced(binary, "Text", "that is not hex digits in capitals, which is how a binary string's digits are held");
 
-					if (binary.ZeroX && !HexDigits(binary.Text))
-						throw Misplaced(binary, "Text", "that is not hex digits on a 0x literal");
+					// SQL Server reads an odd count of digits with a zero in front: `0x411` is `0x0411`.
+					if (transactSql && binary.Text.Length % 2 == 1)
+						throw Misplaced(binary, "Text", "with an odd count of digits, which T-SQL reads with a zero in front");
 
-					Word(binary.ZeroX ? "0x" + binary.Text : "X" + binary.Text);
+					// A spelling ended by a backslash and a carriage return is not printed: the writer would print a token after it.
+					Word(Spelled(binary.Spelling is { Written: [.., '\\', '\r'] } ? null : binary.Spelling, QuotedText.Binary(dialect, binary.Spelling?.Written ?? "", out _), binary.Text)
+						?? (transactSql ? "0x" + binary.Text : "X'" + binary.Text + "'"));
 					break;
 
 				case LiteralValue.Boolean truth:
@@ -375,7 +360,7 @@ public static partial class SqlWriter
 						throw Misplaced(datetime, "Kind", "that T-SQL does not read: it has no date, time or timestamp literal (an ODBC escape is another node)");
 
 					Word(datetime.Kind switch { DateTimeLiteralKind.Date => "DATE", DateTimeLiteralKind.Time => "TIME", DateTimeLiteralKind.Timestamp => "TIMESTAMP", _ => throw NoText(datetime.Kind) });
-					Word(datetime.Text);
+					Word(ConstantText(datetime, datetime.Spelling, datetime.Text));
 					break;
 
 				case LiteralValue.Interval interval:
@@ -390,7 +375,7 @@ public static partial class SqlWriter
 						Hold();
 					}
 
-					Word(interval.Text);
+					Word(ConstantText(interval, interval.Spelling, interval.Text));
 
 					if (interval.Qualifier is { } qualifier)
 						PutQualifier(qualifier);
@@ -399,6 +384,10 @@ public static partial class SqlWriter
 
 				case LiteralValue.Null:
 					Word("NULL");
+					break;
+
+				case LiteralValue.Typed typed:
+					PutTyped(typed);
 					break;
 
 				default:
@@ -583,31 +572,70 @@ public static partial class SqlWriter
 				Word("VARYING");
 		}
 
-		/// <summary>
-		/// Whether a 0x literal's text is hex digits, perhaps broken by T-SQL's line continuation, a backslash and the
-		/// end of a line.
-		/// </summary>
-		static bool HexDigits(string text)
+		/// <summary>Whether a binary or bit string's text is hex digits, those above nine in capitals.</summary>
+		static bool UpperHexits(string text)
 		{
-			for (var at = 0; at < text.Length; at++)
+			foreach (var c in text)
 			{
-				if (Uri.IsHexDigit(text[at]))
-					continue;
-
-				if (text[at] != '\\')
-					return false;
-
-				if (at + 1 < text.Length && text[at + 1] == '\n')
-					at++;
-				else if (at + 2 < text.Length && text[at + 1] == '\r' && text[at + 2] == '\n')
-					at += 2;
-				else if (at + 1 < text.Length && text[at + 1] == '\r')
-					at++;
-				else
+				if (c is not (>= '0' and <= '9' or >= 'A' and <= 'F'))
 					return false;
 			}
 
 			return true;
+		}
+
+		/// <summary>
+		/// The quoted text of a constant: its spelling where this dialect reads the spelling back as the constant's value —
+		/// <c>E'a'</c> in PostgreSQL's text, <c>'a'</c> written across a line break in PostgreSQL's and the standard's —
+		/// and the value in this dialect's own form otherwise, <c>'…'</c> with a quote inside doubled and <c>N</c> before a
+		/// national string. A spelling another dialect wrote, or one left behind by a change to the text, is not printed; nor
+		/// is any for the string of a date or an interval in the standard's text, which reads that string in one plain part.
+		/// </summary>
+		string ConstantText(LiteralValue literal, LiteralSpelling? spelling, string value, bool national = false)
+		{
+			// PostgreSQL's strings hold no zero character and no half of a surrogate pair, whatever the form.
+			if (postgreSql && value.IndexOf('\0') >= 0)
+				throw Misplaced(literal, "Text", "with a zero character, which PostgreSQL's strings do not hold");
+
+			if (postgreSql && LoneSurrogate(value))
+				throw Misplaced(literal, "Text", "with half of a surrogate pair, which is no character PostgreSQL holds");
+
+			// SQL Server reads `n'a'` as the name n and the alias 'a': only the capital N begins a national string there.
+			if (spelling is { } written && (literal is LiteralValue.String || postgreSql) && !(transactSql && written.Written.StartsWith('n'))
+				&& QuotedText.String(dialect, written.Written, written.UnicodeEscape, out var readNational, out _) is { } read
+				&& readNational == national && string.Equals(read, value, StringComparison.Ordinal))
+				return written.UnicodeEscape is { } escape ? written.Written + "UESCAPE'" + escape + "'" : written.Written;
+
+			return (national ? "N" : "") + (transactSql ? QuotedText.TransactSqlQuote(value) : QuotedText.Quote(value));
+		}
+
+		/// <summary>
+		/// A string-style name, T-SQL's single-quoted text read as a name: its value in quotes as a string literal's is
+		/// written, the backslash before a line break kept, and N before a national one.
+		/// </summary>
+		static string StringName(Identifier name)
+		{
+			return (name.Style == IdentifierStyle.NationalString ? "N" : "") + QuotedText.TransactSqlQuote(name.Text);
+		}
+
+		/// <summary>Whether a text holds half of a surrogate pair without the other half beside it.</summary>
+		static bool LoneSurrogate(string text)
+		{
+			for (var at = 0; at < text.Length; at++)
+			{
+				if (char.IsHighSurrogate(text[at]) && at + 1 < text.Length && char.IsLowSurrogate(text[at + 1]))
+					at++;
+				else if (char.IsSurrogate(text[at]))
+					return true;
+			}
+
+			return false;
+		}
+
+		/// <summary>The spelling of a binary or bit string where this dialect reads it as the text, or null where it does not.</summary>
+		static string? Spelled(LiteralSpelling? spelling, string? read, string value)
+		{
+			return spelling is not null && string.Equals(read, value, StringComparison.Ordinal) ? spelling.Written : null;
 		}
 
 		/// <summary>A name part's text without its delimiters.</summary>
@@ -1698,42 +1726,22 @@ public static partial class SqlWriter
 					if (cast.Try && cast.Format is not null)
 						throw Both(cast, "Try", "Format");
 
-					// PostgreSQL's two spellings besides CAST: `x::t`, and `t 'text'`, which takes a string and nothing else.
+					// PostgreSQL's spelling besides CAST: `x::t`.
 					if (cast.Spelling is { } spelling)
 					{
 						if (cast.Try || cast.Format is not null)
 							throw Both(cast, "Spelling", cast.Try ? "Try" : "Format");
 
-						if (spelling == CastSpelling.DoubleColon)
-						{
-							if (!postgreSql)
-								throw Misplaced(cast, "Spelling", "DoubleColon, which only PostgreSQL reads");
+						if (spelling != CastSpelling.DoubleColon)
+							throw NoText(spelling);
 
-							PutOperand(cast.Value, PostgreSqlTightness.Cast);
-							Tight("::");
-							Hold();
-							PutType(cast.Target);
-							break;
-						}
+						if (!postgreSql)
+							throw Misplaced(cast, "Spelling", "DoubleColon, which only PostgreSQL reads");
 
-						if (cast.Value is not LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.Escaped or StringLiteralKind.Dollar or StringLiteralKind.Unicode, CharacterSet: null } typed)
-							throw Misplaced(cast, "Value", "other than a plain string on a typed literal, which is a type and a string");
-
-						// gram.y ConstTypename, which has no SETOF.
-						if (cast.Target is DataType.SetOf)
-							throw Misplaced(cast, "Target", "that is a SETOF, which a typed literal's type does not take");
-
-						// `INTERVAL E'1' DAY`: the qualifier stands after the string, as the interval literal's does.
-						if (cast.Target is DataType.Interval { Qualifier: { } typedQualifier, Precision: null })
-						{
-							Word("INTERVAL");
-							PutLiteral(typed);
-							PutQualifier(typedQualifier);
-							break;
-						}
-
+						PutOperand(cast.Value, PostgreSqlTightness.Cast);
+						Tight("::");
+						Hold();
 						PutType(cast.Target);
-						PutLiteral(typed);
 						break;
 					}
 
@@ -3092,7 +3100,7 @@ public static partial class SqlWriter
 		void PutCommon(JsonApiCommon common, bool standard = false)
 		{
 			if ((standard || common.PathName is not null || common.Passing.Count > 0 || common.ContextFormat is not null)
-				&& common.Path is not (null or LiteralValue.String { Kind: StringLiteralKind.Character }))
+				&& common.Path is not (null or LiteralValue.String { National: false }))
 				throw Misplaced(common, "Path", "that is not a character string, beside what only the standard's JSON functions write");
 
 			PutExpression(common.Context);

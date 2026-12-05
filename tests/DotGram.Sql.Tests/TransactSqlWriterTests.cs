@@ -368,21 +368,29 @@ public sealed class TransactSqlWriterTests
 	// ── Binary strings ────────────────────────────────────────────────────────────
 
 	/// <summary>
-	/// A binary string goes on past a backslash at the end of a line, whichever end it is: a line feed, a carriage return and a line
-	/// feed, or a carriage return alone (<c>TSql.BinaryLiteral</c>).
+	/// A binary string goes on past a backslash at the end of a line, a line feed or a carriage return and a line feed
+	/// (<c>TSql.BinaryLiteral</c>); a backslash before a carriage return alone ends it, so SQL Server 2025 refuses what follows
+	/// as part of it (Msg 102), and so does the grammar.
 	/// </summary>
 	[Theory]
 	[InlineData("SELECT 0xab\\\ncd")]
 	[InlineData("SELECT 0xab\\\r\ncd")]
-	[InlineData("SELECT 0xab\\\rcd")]
-	[InlineData("SELECT 0xab\\\r")]
-	[InlineData("SELECT 0xab\\\r\\\ncd")]
+	[InlineData("SELECT 0xab\\\r\n")]
+	[InlineData("SELECT 0xab\\\n\\\ncd")]
 	public void A_binary_string_continues_past_a_backslash_and_any_end_of_line(string text)
 	{
 		var tree = Read(text);
 
 		Assert.Equal(text, TransactSqlWriter.Write(tree));
 		Assert.Equal(tree, Read(text));
+	}
+
+	[Theory]
+	[InlineData("SELECT 0xab\\\rcd AS v")]
+	[InlineData("SELECT 0xab\\\r\\\n0B")]
+	public void A_binary_string_does_not_continue_past_a_carriage_return_alone(string text)
+	{
+		Assert.False(TransactSqlParser.TryParseStatement(text).IsSuccess);
 	}
 
 	/// <summary>A backslash that ends no line, or that ends the string, is none of the digits.</summary>
@@ -392,7 +400,7 @@ public sealed class TransactSqlWriterTests
 	[InlineData("ab\\ \ncd")]
 	public void A_backslash_in_a_binary_string_that_ends_no_line_is_refused(string digits)
 	{
-		var tree = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new LiteralValue.Binary(digits) { ZeroX = true })] } };
+		var tree = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new LiteralValue.Binary(digits))] } };
 
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(tree));
 	}
@@ -448,7 +456,7 @@ public sealed class TransactSqlWriterTests
 	[Fact]
 	public void An_odbc_escape_called_on_a_value_or_a_convert_of_the_wrong_shape_is_refused()
 	{
-		var literal = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.OdbcEscape(Plain("d"), new LiteralValue.String("'2020-01-01'", StringLiteralKind.Character), true))] } };
+		var literal = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.OdbcEscape(Plain("d"), new LiteralValue.String("2020-01-01"), true))] } };
 		var other   = (ISqlNode)Swap(Read("SELECT {fn convert(1, sql_integer)}"), Plain("sql_integer"), Plain("foo"));
 
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(literal));
@@ -1164,8 +1172,6 @@ public sealed class TransactSqlWriterTests
 	/// the number 1 stood in `SELECT a FROM t WHERE a = 1`.
 	/// </summary>
 	[Theory]
-	[InlineData("a binary string X'01'")]
-	[InlineData("a Unicode string")]
 	[InlineData("a string with a character set")]
 	[InlineData("a date literal")]
 	[InlineData("a time literal")]
@@ -1188,9 +1194,7 @@ public sealed class TransactSqlWriterTests
 
 		Expression form = which switch
 		{
-			"a binary string X'01'"                => new LiteralValue.Binary("'01'"),
-			"a Unicode string"                     => new LiteralValue.String("'a'", StringLiteralKind.Unicode),
-			"a string with a character set"        => new LiteralValue.String("'a'", StringLiteralKind.Character, new CharacterSetName(Q(Plain("latin1")))),
+			"a string with a character set"        => new LiteralValue.String("a", false, new CharacterSetName(Q(Plain("latin1")))),
 			"a date literal"                       => new LiteralValue.DateTime(DateTimeLiteralKind.Date, "'2020-01-01'"),
 			"a time literal"                       => new LiteralValue.DateTime(DateTimeLiteralKind.Time, "'01:02:03'"),
 			"a boolean literal"                    => new LiteralValue.Boolean(BooleanLiteral.True),

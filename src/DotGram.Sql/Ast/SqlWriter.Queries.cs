@@ -574,12 +574,8 @@ public static partial class SqlWriter
 		{
 			switch (alias.Style)
 			{
-				case IdentifierStyle.String:
-					Word("'" + alias.Text.Replace("'", "''") + "'");
-					break;
-
-				case IdentifierStyle.NationalString:
-					Word("N'" + alias.Text.Replace("'", "''") + "'");
+				case IdentifierStyle.String or IdentifierStyle.NationalString:
+					Word(StringName(alias));
 					break;
 
 				default:

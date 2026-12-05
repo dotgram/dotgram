@@ -88,6 +88,50 @@ public static partial class SqlWriter
 				throw Misplaced(node, "Kind", "that only PostgreSQL reads: " + node.GetType().Name + " has no text in another reading");
 		}
 
+		/// <summary>Whether a plain name is the word of a date, a time, a timestamp or an interval literal.</summary>
+		static bool ReadsAsDateOrInterval(Identifier word)
+		{
+			return word is { Style: IdentifierStyle.Regular, UnicodeEscape: null }
+				&& (word.Text.Equals("date", StringComparison.OrdinalIgnoreCase) || word.Text.Equals("time", StringComparison.OrdinalIgnoreCase)
+					|| word.Text.Equals("timestamp", StringComparison.OrdinalIgnoreCase) || word.Text.Equals("interval", StringComparison.OrdinalIgnoreCase));
+		}
+
+		/// <summary>
+		/// PostgreSQL: Constants of Other Types. A type and its constant's quoted text, <c>INT '1'</c>. A type no constant
+		/// begins with is refused — a set, an array, which the server refuses there — and so is one whose constant reads
+		/// back as another record: a date, a time or a timestamp with no precision and no zone is a
+		/// <see cref="LiteralValue.DateTime"/>, an interval with no precision a <see cref="LiteralValue.Interval"/>.
+		/// </summary>
+		void PutTyped(LiteralValue.Typed typed)
+		{
+			OnlyPostgreSql(typed);
+
+			switch (typed.Type)
+			{
+				case DataType.SetOf:
+					throw Misplaced(typed, "Type", "that is a SETOF, which no constant's type is");
+
+				case DataType.Array:
+					throw Misplaced(typed, "Type", "that is an array, which PostgreSQL does not read before a constant's text");
+
+				case DataType.Interval { Qualifier: not null } or DataType.Interval { Precision: null }:
+					throw Misplaced(typed, "Type", "that is an interval with a qualifier or no precision, which reads back as LiteralValue.Interval");
+
+				case DataType.DateTime { Precision: null, TimeZone: null }:
+					throw Misplaced(typed, "Type", "that is a date, a time or a timestamp with no precision and no zone, which reads back as LiteralValue.DateTime");
+
+				// A type by the plain name of one of those: `date 'x'` is the date literal, whatever node named the type.
+				case DataType.Named { Arguments.Count: 0, Name: [var named] } when ReadsAsDateOrInterval(named):
+					throw Misplaced(typed, "Type", $"named {named.Text}, which before a string reads back as LiteralValue.DateTime or LiteralValue.Interval");
+
+				case DataType.UserDefined { Name: [var named] } when ReadsAsDateOrInterval(named):
+					throw Misplaced(typed, "Type", $"named {named.Text}, which before a string reads back as LiteralValue.DateTime or LiteralValue.Interval");
+			}
+
+			PutType(typed.Type);
+			Word(ConstantText(typed, typed.Spelling, typed.Text));
+		}
+
 		/// <summary>
 		/// An operator by its symbol, or by name in <c>OPERATOR(schema.op)</c>; a bare one may not be qualified, and its symbol
 		/// is one the grammar reads as an operator by name — not a run no operator token holds, and not a symbol the grammar

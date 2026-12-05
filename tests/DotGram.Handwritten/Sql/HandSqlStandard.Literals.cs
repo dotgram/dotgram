@@ -68,26 +68,19 @@ partial class HandSqlStandard
 	{
 		switch (cursor.Kind)
 		{
-			case SqlTokenKind.National:
-				value = StringLiteral(ref cursor, StringLiteralKind.National);
-
-				return true;
-
-			case SqlTokenKind.UnicodeString:
-				value = StringLiteral(ref cursor, StringLiteralKind.Unicode);
-
-				return true;
-
-			case SqlTokenKind.String:
-				value = StringLiteral(ref cursor, StringLiteralKind.Character);
+			case SqlTokenKind.National or SqlTokenKind.UnicodeString or SqlTokenKind.String:
+				value = StringLiteral(ref cursor);
 
 				return true;
 
 			case SqlTokenKind.Binary:
 			{
-				var token = cursor.Token;
+				var token   = cursor.Token;
+				var written = cursor.Text.Substring(token.Start, token.End - token.Start);
+				var digits  = Joined(cursor.Text, token.Quote, token.End).Replace(" ", "").ToUpperInvariant();
+				var plain   = token.Parts == 1 && written[0] == 'X' && written.Length == digits.Length + 3 && string.CompareOrdinal(written, 2, digits, 0, digits.Length) == 0;
 
-				value = new LiteralValue.Binary(cursor.Text.Substring(token.Quote, token.End - token.Quote));
+				value = new LiteralValue.Binary(digits) { Spelling = plain ? null : new LiteralSpelling(written) };
 
 				cursor.Take();
 
@@ -130,10 +123,11 @@ partial class HandSqlStandard
 	}
 
 	/// <summary>
-	/// A string literal of any kind: what was written from its first quote to its last, the
-	/// character set its introducer named, and a Unicode literal's escape character.
+	/// A string literal of any kind: its value, its runs joined and their doubled quotes and a Unicode
+	/// literal's escapes resolved; whether it is national; the character set its introducer named;
+	/// and how it was written, where that is not one run in quotes after no letter or a capital N.
 	/// </summary>
-	static LiteralValue StringLiteral(ref SqlCursor cursor, StringLiteralKind kind)
+	static LiteralValue StringLiteral(ref SqlCursor cursor)
 	{
 		var token = cursor.Token;
 		var text  = cursor.Text;
@@ -141,27 +135,138 @@ partial class HandSqlStandard
 		// Where the literal's own text begins: the quote the lexer stopped at, which is past the
 		// introducer. A quote inside a delimited name in the introducer — `_u&"'s".x'a'` — belongs
 		// to that name, and searching the token for the first one would take it instead.
-		var quote = token.Quote;
+		var quote    = token.Quote;
+		var unicode  = token.Kind == SqlTokenKind.UnicodeString;
+		var national = token.Kind == SqlTokenKind.National;
+		var start    = unicode ? quote - 2 : national ? quote - 1 : quote;
 
 		CharacterSetName? characterSet = null;
 
+		// `_latin1'a'`, and `_latin1U&'a'`, whose introducer ends two characters earlier.
 		if (text[token.Start] == '_')
+			characterSet = CharacterSet(text.AsSpan(token.Start + 1, start - token.Start - 1));
+
+		var value   = Joined(text, quote, token.Body);
+		var escape  = token.End > token.Body ? '\\' : (char?)null;
+		var plain   = token.Parts == 1 && !unicode && (start == quote || text[start] == 'N');
+		var literal = new LiteralValue.String(unicode ? Unescaped(value) : value, national, characterSet)
 		{
-			// `_latin1'a'`, and `_latin1U&'a'`, whose introducer ends two characters earlier.
-			var end = kind == StringLiteralKind.Unicode ? quote - 2 : quote;
-
-			characterSet = CharacterSet(text.AsSpan(token.Start + 1, end - token.Start - 1));
-		}
-
-		var literal = new LiteralValue.String(
-			text.Substring(quote, token.Body - quote),
-			kind,
-			characterSet,
-			token.End > token.Body ? '\\' : null);
+			Spelling = plain && escape is null ? null : new LiteralSpelling(text.Substring(start, token.Body - start), escape),
+		};
 
 		cursor.Take();
 
 		return literal;
+	}
+
+	/// <summary>
+	/// The runs of a literal from its first quote to one past its last, joined, a doubled quote in each made one; a
+	/// comment between two runs is passed over, a quote inside it with it.
+	/// </summary>
+	static string Joined(string text, int quote, int end)
+	{
+		var value  = new System.Text.StringBuilder(end - quote);
+		var inside = false;
+
+		for (var at = quote; at < end; at++)
+		{
+			var c = text[at];
+
+			if (!inside)
+			{
+				if (c == '-' && at + 1 < end && text[at + 1] == '-')
+				{
+					while (at < end && text[at] is not ('\n' or '\r' or '\u0085' or '\u2028' or '\u2029'))
+						at++;
+				}
+				else if (c == '/' && at + 1 < end && text[at + 1] == '*')
+				{
+					var depth = 0;
+
+					do
+					{
+						if (text[at] == '/' && text[at + 1] == '*')
+						{
+							depth++;
+							at++;
+						}
+						else if (text[at] == '*' && text[at + 1] == '/')
+						{
+							depth--;
+							at++;
+						}
+
+						at++;
+					}
+					while (depth > 0 && at + 1 < end);
+
+					at--;
+				}
+				else
+				{
+					inside = c == '\'';
+				}
+
+				continue;
+			}
+
+			if (c != '\'')
+			{
+				value.Append(c);
+				continue;
+			}
+
+			if (at + 1 < end && text[at + 1] == '\'')
+			{
+				value.Append('\'');
+				at++;
+				continue;
+			}
+
+			inside = false;
+		}
+
+		return value.ToString();
+	}
+
+	/// <summary>A Unicode literal's escapes resolved: <c>\XXXX</c>, <c>\+XXXXXX</c>, and the escape doubled for itself.</summary>
+	static string Unescaped(string value)
+	{
+		if (value.IndexOf('\\') < 0)
+			return value;
+
+		var resolved = new System.Text.StringBuilder(value.Length);
+
+		for (var at = 0; at < value.Length; at++)
+		{
+			if (value[at] != '\\')
+			{
+				resolved.Append(value[at]);
+				continue;
+			}
+
+			if (at + 1 < value.Length && value[at + 1] == '\\')
+			{
+				resolved.Append('\\');
+				at++;
+				continue;
+			}
+
+			var six    = at + 1 < value.Length && value[at + 1] == '+';
+			var digits = six ? 6 : 4;
+			var from   = six ? at + 2 : at + 1;
+
+			if (from + digits <= value.Length && int.TryParse(value.AsSpan(from, digits), System.Globalization.NumberStyles.AllowHexSpecifier, null, out var code))
+			{
+				resolved.Append(char.ConvertFromUtf32(code));
+				at = from + digits - 1;
+				continue;
+			}
+
+			resolved.Append(value[at]);
+		}
+
+		return resolved.ToString();
 	}
 
 	/// <summary>
@@ -251,7 +356,7 @@ partial class HandSqlStandard
 
 		if (Quoted(ref cursor, out var body, out var text) && DatetimeString(body, kind))
 		{
-			value = new LiteralValue.DateTime(kind, text);
+			value = new LiteralValue.DateTime(kind, body.ToString());
 
 			cursor.Take();
 
@@ -290,7 +395,7 @@ partial class HandSqlStandard
 
 			if (IntervalQualifier(ref cursor, out var qualifier))
 			{
-				value = new LiteralValue.Interval(text, qualifier, sign);
+				value = new LiteralValue.Interval(body.ToString(), qualifier, sign);
 
 				return true;
 			}

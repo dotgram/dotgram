@@ -1584,7 +1584,7 @@ partial class HandSqlStandard
 
 					if (Character(ref cursor, out var listed) && cursor.Take(SqlTokenKind.Comma) && cursor.Kind == SqlTokenKind.String)
 					{
-						var separator = StringLiteral(ref cursor, StringLiteralKind.Character);
+						var separator = StringLiteral(ref cursor);
 						var overflow  = ListaggOverflowClause(ref cursor);
 
 						if (cursor.Take(SqlTokenKind.RightParen) && WithinGroupSpecification(ref cursor, out var within))
@@ -1708,7 +1708,7 @@ partial class HandSqlStandard
 				LiteralValue? filler = null;
 
 				if (cursor.Kind == SqlTokenKind.String)
-					filler = StringLiteral(ref cursor, StringLiteralKind.Character);
+					filler = StringLiteral(ref cursor);
 
 				var with = cursor.Take(SqlWord.With);
 

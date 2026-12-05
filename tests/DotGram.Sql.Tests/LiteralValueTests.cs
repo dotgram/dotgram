@@ -26,7 +26,7 @@ public sealed class LiteralValueTests
 
 		var sum = Assert.IsType<Expression.Binary>(SqlStandardParser.ParseExpression("a + 'x'"));
 
-		Assert.Equal(new LiteralValue.String("'x'", StringLiteralKind.Character), sum.Right);
+		Assert.Equal(new LiteralValue.String("x"), sum.Right);
 		Assert.Equal(SqlStandardParser.ParseValue("'x'"), sum.Right);
 	}
 

@@ -22,7 +22,7 @@ public sealed class DatabaseWriterTests
 
 	static Expression Text(string text)
 	{
-		return new LiteralValue.String("'" + text + "'", StringLiteralKind.Character);
+		return new LiteralValue.String(text);
 	}
 
 	static Expression Ref(string word)
@@ -146,7 +146,7 @@ public sealed class DatabaseWriterTests
 			"SCOPED LEDGER_DIGEST_STORAGE_ENDPOINT" => Scoped(Set("LEDGER_DIGEST_STORAGE_ENDPOINT", Text("https://a.b"))),
 			"SCOPED DW_COMPATIBILITY_LEVEL"    => Scoped(Set("DW_COMPATIBILITY_LEVEL", Ref("AUTO"))),
 			"CLEAR PROCEDURE_CACHE"            => new Statement.AlterDatabaseScopedConfiguration(new ScopedConfigurationAction.ClearProcedureCache(null)),
-			"CLEAR PROCEDURE_CACHE of a plan"  => new Statement.AlterDatabaseScopedConfiguration(new ScopedConfigurationAction.ClearProcedureCache(new LiteralValue.Binary("0102") { ZeroX = true })),
+			"CLEAR PROCEDURE_CACHE of a plan"  => new Statement.AlterDatabaseScopedConfiguration(new ScopedConfigurationAction.ClearProcedureCache(new LiteralValue.Binary("0102"))),
 			"CREATE DATABASE alone"            => Create(),
 			"CREATE DATABASE whole"            => Create() with { Containment = DatabaseContainment.Partial, Primary = true, Files = [F, File(Set("NAME", Ref("g")), Set("SIZE", Sized("10", "MB")))], FileGroups = [new FileGroup(Name("fs"), [File(Set("NAME", Ref("h")))]) { Contains = FileGroupContents.Filestream, Default = true }, new FileGroup(Name("mo"), [F]) { Contains = FileGroupContents.MemoryOptimizedData }], LogFiles = [File(Set("NAME", Ref("l")), Set("FILEGROWTH", Sized("10", "%")))], Collation = new CollationName(new QualifiedName([Name("Latin1_General_CI_AS")])), Options = [Set("TRUSTWORTHY", Ref("ON")), Set("NESTED_TRIGGERS", Ref("OFF")), Set("DEFAULT_LANGUAGE", Ref("us_english")), Set("TWO_DIGIT_YEAR_CUTOFF", Number("2049")), Set("LEDGER", Ref("ON")), Set("CATALOG_COLLATION", Ref("DATABASE_DEFAULT")), Nested("FILESTREAM", null, Set("NON_TRANSACTED_ACCESS", Ref("FULL"))), Nested("PERSISTENT_LOG_BUFFER", Ref("ON"), Set("DIRECTORY_NAME", Text("x")))] },
 			"CREATE DATABASE log only"         => Create() with { LogFiles = [F], Containment = DatabaseContainment.None },
@@ -193,7 +193,7 @@ public sealed class DatabaseWriterTests
 			"CREATE FULLTEXT STOPLIST FROM a stoplist" => new Statement.CreateFullTextStopList(Name("s")) { From = new StopListSource.Named(new QualifiedName([Name("db"), Name("o")])) },
 			"ALTER FULLTEXT STOPLIST ADD"      => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.Add(Text("sw"), Ref("THAI"))),
 			"ALTER FULLTEXT STOPLIST DROP"     => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.Drop(Text("sw"), Number("1033"))),
-			"ALTER FULLTEXT STOPLIST DROP ALL" => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.DropAll(new LiteralValue.Binary("411") { ZeroX = true })),
+			"ALTER FULLTEXT STOPLIST DROP ALL" => new Statement.AlterFullTextStopList(Name("s"), new StopListAction.DropAll(new LiteralValue.Binary("0411"))),
 			"CREATE SEARCH PROPERTY LIST"      => new Statement.CreateSearchPropertyList(Name("l")) { From = new QualifiedName([Name("db"), Name("q")]), Authorization = Name("o") },
 			"ALTER SEARCH PROPERTY LIST ADD"   => new Statement.AlterSearchPropertyList(Name("l"), new SearchPropertyListAction.Add(Text("Author"), [Set("PROPERTY_SET_GUID", Text("g")), Set("PROPERTY_INT_ID", Number("4")), Set("PROPERTY_DESCRIPTION", Text("d"))])),
 			"ALTER SEARCH PROPERTY LIST DROP"  => new Statement.AlterSearchPropertyList(Name("l"), new SearchPropertyListAction.Drop(Text("Author"))),
@@ -244,7 +244,7 @@ public sealed class DatabaseWriterTests
 	[InlineData("SCOPED LEDGER_DIGEST_STORAGE_ENDPOINT", "ALTER DATABASE SCOPED CONFIGURATION SET LEDGER_DIGEST_STORAGE_ENDPOINT = 'https://a.b'")]
 	[InlineData("SCOPED DW_COMPATIBILITY_LEVEL", "ALTER DATABASE SCOPED CONFIGURATION SET DW_COMPATIBILITY_LEVEL = AUTO")]
 	[InlineData("CLEAR PROCEDURE_CACHE", "ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE")]
-	[InlineData("CLEAR PROCEDURE_CACHE of a plan", "ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE 0x0102")]
+	[InlineData("CLEAR PROCEDURE_CACHE of a plan", "ALTER DATABASE SCOPED CONFIGURATION CLEAR PROCEDURE_CACHE X'0102'")]
 	[InlineData("CREATE DATABASE alone", "CREATE DATABASE d")]
 	[InlineData("CREATE DATABASE whole", "CREATE DATABASE d CONTAINMENT = PARTIAL ON PRIMARY (NAME = f, FILENAME = 'f.mdf'), (NAME = g, SIZE = 10 MB), FILEGROUP fs CONTAINS FILESTREAM DEFAULT (NAME = h), FILEGROUP mo CONTAINS MEMORY_OPTIMIZED_DATA (NAME = f, FILENAME = 'f.mdf') LOG ON (NAME = l, FILEGROWTH = 10 %) COLLATE Latin1_General_CI_AS WITH TRUSTWORTHY ON, NESTED_TRIGGERS = OFF, DEFAULT_LANGUAGE = us_english, TWO_DIGIT_YEAR_CUTOFF = 2049, LEDGER = ON, CATALOG_COLLATION = DATABASE_DEFAULT, FILESTREAM (NON_TRANSACTED_ACCESS = FULL), PERSISTENT_LOG_BUFFER = ON (DIRECTORY_NAME = 'x')")]
 	[InlineData("CREATE DATABASE log only", "CREATE DATABASE d CONTAINMENT = NONE LOG ON (NAME = f, FILENAME = 'f.mdf')")]
@@ -291,7 +291,7 @@ public sealed class DatabaseWriterTests
 	[InlineData("CREATE FULLTEXT STOPLIST FROM a stoplist", "CREATE FULLTEXT STOPLIST s FROM db.o")]
 	[InlineData("ALTER FULLTEXT STOPLIST ADD", "ALTER FULLTEXT STOPLIST s ADD 'sw' LANGUAGE THAI")]
 	[InlineData("ALTER FULLTEXT STOPLIST DROP", "ALTER FULLTEXT STOPLIST s DROP 'sw' LANGUAGE 1033")]
-	[InlineData("ALTER FULLTEXT STOPLIST DROP ALL", "ALTER FULLTEXT STOPLIST s DROP ALL LANGUAGE 0x411")]
+	[InlineData("ALTER FULLTEXT STOPLIST DROP ALL", "ALTER FULLTEXT STOPLIST s DROP ALL LANGUAGE X'0411'")]
 	[InlineData("CREATE SEARCH PROPERTY LIST", "CREATE SEARCH PROPERTY LIST l FROM db.q AUTHORIZATION o")]
 	[InlineData("ALTER SEARCH PROPERTY LIST ADD", "ALTER SEARCH PROPERTY LIST l ADD 'Author' WITH (PROPERTY_SET_GUID = 'g', PROPERTY_INT_ID = 4, PROPERTY_DESCRIPTION = 'd')")]
 	[InlineData("ALTER SEARCH PROPERTY LIST DROP", "ALTER SEARCH PROPERTY LIST l DROP 'Author'")]
@@ -655,7 +655,7 @@ public sealed class DatabaseWriterTests
 			// BackupTarget: BackupBoundary.
 			"BACKUP DATABASE a database named FILE" => new Statement.BackupDatabase(Db("FILE"), [Device("a")]),
 			// BackupName: Sql92.Lexical.CharacterStringLiteral.
-			"BACKUP DATABASE a database of a national string" => new Statement.BackupDatabase(new LiteralValue.String("'d'", StringLiteralKind.National), [Device("a")]),
+			"BACKUP DATABASE a database of a national string" => new Statement.BackupDatabase(new LiteralValue.String("d", National: true), [Device("a")]),
 			// BackupName.
 			"BACKUP DATABASE a database of a number" => new Statement.BackupDatabase(Number("1"), [Device("a")]),
 			// BackupOption: REPLACE is a restore's.

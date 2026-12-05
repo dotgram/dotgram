@@ -325,7 +325,6 @@ public sealed class PostgreSqlTableTests
 	{
 		var setOf = new DataType.SetOf(new DataType.Numeric(NumericTypeKind.Int));
 		var one   = new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger);
-		var text  = new LiteralValue.String("1", StringLiteralKind.Character);
 
 		ISqlNode tree = where switch
 		{
@@ -333,7 +332,7 @@ public sealed class PostgreSqlTableTests
 			"array of arrays"  => new Expression.Cast(one, new DataType.Array(new DataType.Array(setOf) { Brackets = true }) { Brackets = true }),
 			"multiset element" => new Expression.Cast(one, new DataType.Multiset(setOf)),
 			"setof setof"      => new Expression.Cast(one, new DataType.SetOf(setOf)),
-			"typed literal"    => new Expression.Cast(text, setOf) { Spelling = CastSpelling.TypedLiteral },
+			"typed literal"    => new LiteralValue.Typed(setOf, "1"),
 			_                  => Table(Int(null, new ColumnGeneration.Identity(IdentityGeneration.Always, [new SequenceOption.DataTypeOption(setOf)]))),
 		};
 

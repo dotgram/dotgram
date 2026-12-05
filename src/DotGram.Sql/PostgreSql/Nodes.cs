@@ -28,34 +28,42 @@ static partial class Nodes
 		return new Identifier(text, IdentifierStyle.UnicodeDelimited, EscapeCharacter(escape));
 	}
 
-	/// <summary>A Unicode string, <c>U&amp;'a'</c>, and the escape character its <c>UESCAPE 'c'</c> named: the text from its first quote.</summary>
-	public static LiteralValue UnicodeString(string text, string? escape)
+	/// <summary>
+	/// A string in any of PostgreSQL's forms — <c>'a'</c>, <c>N'a'</c>, <c>E'a'</c>, <c>U&amp;'a'</c> with the escape
+	/// character its <c>UESCAPE 'c'</c> named, <c>$$a$$</c> — as its value, whether it is national, and how it was written
+	/// where that is not how the writer prints the value. Asked only where <see cref="Reads"/> said yes.
+	/// </summary>
+	public static LiteralValue StringLiteral(string text, string? escape = null)
 	{
-		return new LiteralValue.String(Quoted(text), StringLiteralKind.Unicode, null, EscapeCharacter(escape));
+		var unicodeEscape = EscapeCharacter(escape);
+		var value         = QuotedText.String(SqlDialect.PostgreSql, text, unicodeEscape, out var national, out var plain)
+			?? throw new ArgumentException($"`{text}` is no string PostgreSQL reads.", nameof(text));
+
+		return new LiteralValue.String(value, national) { Spelling = QuotedText.Spelling(text, plain, unicodeEscape) };
 	}
 
-	/// <summary>A string of a kind its first letter says, <c>E'a'</c> or <c>N'a'</c>: the text from its first quote, as the standard's reading keeps it.</summary>
-	public static LiteralValue StringLiteral(string text, StringLiteralKind kind)
+	/// <summary>
+	/// Whether the server reads a string so written: an escape string whose escapes name UTF-8 and no zero character or
+	/// lone surrogate, a Unicode string whose escapes are escapes. A string it refuses is no string here either.
+	/// </summary>
+	public static bool Reads(string text, string? escape = null)
 	{
-		return new LiteralValue.String(Quoted(text), kind);
+		return QuotedText.String(SqlDialect.PostgreSql, text, EscapeCharacter(escape), out _, out _) is not null;
 	}
 
-	/// <summary>A string of bits, <c>B'0101'</c> or <c>X'1FF'</c>: the text from its first quote, and which letter began it.</summary>
+	/// <summary>A string of bits, <c>B'0101'</c> or <c>X'1FF'</c>: its digits, which letter began it, and how it was written.</summary>
 	public static LiteralValue BitStringLiteral(string text)
 	{
-		return new LiteralValue.BitString(Quoted(text)) { Hexadecimal = (text[0] | 0x20) == 'x' };
-	}
+		var digits = QuotedText.Bits(SqlDialect.PostgreSql, text, out var hexadecimal, out var plain)
+			?? throw new ArgumentException($"`{text}` is no bit string PostgreSQL reads.", nameof(text));
 
-	/// <summary>The text from its first quote on.</summary>
-	public static string Quoted(string text)
-	{
-		return text.Substring(text.IndexOf('\''));
+		return new LiteralValue.BitString(digits) { Hexadecimal = hexadecimal, Spelling = QuotedText.Spelling(text, plain) };
 	}
 
 	/// <summary>The character inside a one-character string, <c>'!'</c> or <c>E'!'</c>, or null where no string was written.</summary>
 	static char? EscapeCharacter(string? quoted)
 	{
-		return quoted is null ? null : quoted[quoted.IndexOf('\'') + 1];
+		return quoted is null ? null : QuotedText.String(SqlDialect.PostgreSql, quoted, null, out _, out _)![0];
 	}
 
 	/// <summary>
@@ -64,14 +72,7 @@ static partial class Nodes
 	/// </summary>
 	public static bool IsEscape(string quoted)
 	{
-		var body = quoted.Substring(quoted.IndexOf('\'') + 1, quoted.Length - quoted.IndexOf('\'') - 2);
-
-		if (body.Length != 1)
-			return false;
-
-		var c = body[0];
-
-		return !Uri.IsHexDigit(c) && c != '+' && c != '\'' && c != '"' && !char.IsWhiteSpace(c);
+		return QuotedText.String(SqlDialect.PostgreSql, quoted, null, out _, out _) is [var escape] && QuotedText.IsUnicodeEscape(escape);
 	}
 
 	/// <summary>A name and the parts after it, as many as were read.</summary>
@@ -101,6 +102,12 @@ static partial class Nodes
 	}
 
 	// ── Literals ───────────────────────────────────────────────────────────────
+
+	/// <summary>A number under its sign, one literal whose text is both, of the kind the digits are.</summary>
+	public static LiteralValue SignedNumber(string sign, string text)
+	{
+		return new LiteralValue.Numeric(sign + text, ((LiteralValue.Numeric)Number(text)).Kind);
+	}
 
 	/// <summary>
 	/// A number as written, its kind read from its text: an integer in one of four radixes, a decimal with a
@@ -191,11 +198,8 @@ static partial class Nodes
 		return true;
 	}
 
-	/// <summary>
-	/// A date, time or timestamp literal: the standard's record where the string is a plain one, which is all the record
-	/// holds; the type and the string, a cast spelled as a typed literal, for a string of any other form.
-	/// </summary>
-	public static Expression DateTimeLiteral(string kind, LiteralValue literal)
+	/// <summary>A date, time or timestamp literal, the standard's record, its string in any of the forms <c>Sconst</c> reads.</summary>
+	public static LiteralValue DateTimeLiteral(string kind, LiteralValue literal)
 	{
 		var which = (kind[0] | 0x20) switch
 		{
@@ -204,35 +208,28 @@ static partial class Nodes
 			_   => DateTimeLiteralKind.Timestamp,
 		};
 
-		if (literal is LiteralValue.String { Kind: StringLiteralKind.Character } plain)
-			return new LiteralValue.DateTime(which, plain.Text);
+		var text = (LiteralValue.String)literal;
 
-		var type = which switch
-		{
-			DateTimeLiteralKind.Date => DateTimeTypeKind.Date,
-			DateTimeLiteralKind.Time => DateTimeTypeKind.Time,
-			_                        => DateTimeTypeKind.Timestamp,
-		};
+		return new LiteralValue.DateTime(which, text.Text) { Spelling = text.Spelling };
+	}
 
-		return TypedLiteral(new DataType.DateTime(type), literal);
+	/// <summary>An interval literal, the standard's record, its string in any of the forms <c>Sconst</c> reads.</summary>
+	public static LiteralValue IntervalLiteral(LiteralValue literal, IntervalQualifier? qualifier)
+	{
+		var text = (LiteralValue.String)literal;
+
+		return new LiteralValue.Interval(text.Text, qualifier) { Spelling = text.Spelling };
 	}
 
 	/// <summary>
-	/// An interval literal: the standard's record where the string is a plain one, which is all the record holds; the
-	/// type and the string, a cast spelled as a typed literal, for a string of any other form.
+	/// A constant of a type, <c>t 'text'</c>: the type and the string's value, never read as the type's, and how the string
+	/// was written.
 	/// </summary>
-	public static Expression IntervalLiteral(LiteralValue literal, IntervalQualifier? qualifier)
+	public static LiteralValue TypedLiteral(DataType type, LiteralValue literal)
 	{
-		if (literal is LiteralValue.String { Kind: StringLiteralKind.Character } plain)
-			return new LiteralValue.Interval(plain.Text, qualifier);
+		var text = (LiteralValue.String)literal;
 
-		return TypedLiteral(new DataType.Interval(qualifier), literal);
-	}
-
-	/// <summary>A typed literal, <c>t 'text'</c>: a cast of the string to the type, spelled as a typed literal.</summary>
-	public static Expression TypedLiteral(DataType type, LiteralValue literal)
-	{
-		return new Expression.Cast(literal, type) { Spelling = CastSpelling.TypedLiteral };
+		return new LiteralValue.Typed(type, text.Text) { Spelling = text.Spelling };
 	}
 
 	/// <summary>

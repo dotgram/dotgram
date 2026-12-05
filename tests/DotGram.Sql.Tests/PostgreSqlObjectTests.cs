@@ -196,11 +196,11 @@ public sealed class PostgreSqlObjectTests
 		var made  = (Statement.Comment)Holds(text);
 		var holds = expected switch
 		{
-			"table"                  => made is { Object: ObjectReference.Named { Kind: ObjectKind.Table, Name.Count: 2 }, Text.Kind: StringLiteralKind.Character },
+			"table"                  => made is { Object: ObjectReference.Named { Kind: ObjectKind.Table, Name.Count: 2 }, Text.National: false },
 			"column"                 => made is { Object: ObjectReference.Named { Kind: ObjectKind.Column, Name.Count: 2 }, Text: null },
 			"column of one part"     => made.Object is ObjectReference.Named { Kind: ObjectKind.Column, Name.Count: 1 },
-			"materialized view"      => made is { Object: ObjectReference.Named { Kind: ObjectKind.MaterializedView }, Text.Kind: StringLiteralKind.Dollar },
-			"index"                  => made is { Object: ObjectReference.Named { Kind: ObjectKind.Index }, Text.Kind: StringLiteralKind.Escaped },
+			"materialized view"      => made is { Object: ObjectReference.Named { Kind: ObjectKind.MaterializedView }, Text.Spelling.Form: LiteralForm.Dollar },
+			"index"                  => made is { Object: ObjectReference.Named { Kind: ObjectKind.Index }, Text.Spelling.Form: LiteralForm.Escape },
 			"schema"                 => made.Object is ObjectReference.Named { Kind: ObjectKind.Schema },
 			"role"                   => made.Object is ObjectReference.Named { Kind: ObjectKind.Role },
 			"database"               => made.Object is ObjectReference.Named { Kind: ObjectKind.Database },
@@ -374,7 +374,7 @@ public sealed class PostgreSqlObjectTests
 				_                         => new ObjectReference.Named(kind, T),
 			};
 
-			var comment = new Statement.Comment(reference, new LiteralValue.String("'x'", StringLiteralKind.Character));
+			var comment = new Statement.Comment(reference, new LiteralValue.String("x"));
 			var written = PostgreSqlWriter.Write(comment);
 			var back    = PostgreSqlParser.TryParseStatement(written);
 

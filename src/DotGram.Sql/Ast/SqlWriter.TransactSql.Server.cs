@@ -253,7 +253,7 @@ public static partial class SqlWriter
 					return;
 
 				case LiteralValue.String text when IsQuoted(text):
-				case LiteralValue.Binary { ZeroX: true }:
+				case LiteralValue.Binary:
 				case LiteralValue.Null:
 					PutExpression(value);
 					return;
@@ -853,7 +853,7 @@ public static partial class SqlWriter
 		void PutPoolName(Identifier name, string place)
 		{
 			if (name.Style == IdentifierStyle.String)
-				Word("'" + name.Text.Replace("'", "''") + "'");
+				Word(StringName(name));
 			else
 				PutOneName(name, place);
 		}

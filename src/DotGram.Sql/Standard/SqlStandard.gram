@@ -160,10 +160,10 @@ namespace Lexical
 	// in front rather than read twice.
 	IntroducedRest : @LiteralValue = s: IntroducedCharacterSet & v: IntroducedBody => @(Nodes.IntroducedIn(s, v))
 	IntroducedBody : @LiteralValue
-		= 'U'i & '&' & t: QuotedParts(UnicodeRepresentation) & e: UnicodeEscapeSpecifier
-			=> @(Nodes.IntroducedString(t, StringLiteralKind.Unicode, e))
+		= u: "U&"i & t: QuotedParts(UnicodeRepresentation) & e: UnicodeEscapeSpecifier & when @(Nodes.Reads(u + t))
+			=> @(Nodes.IntroducedString(u + t, e))
 		| t: QuotedParts(CharacterRepresentation)
-			=> @(Nodes.IntroducedString(t, StringLiteralKind.Character, null))
+			=> @(Nodes.IntroducedString(t, null))
 
 	// <SQL language identifier>: a Latin letter, then Latin letters, digits and underscores.
 	SQLLanguageIdentifier = SimpleLatinLetter & (SimpleLatinLetter | Digit | '_')*
@@ -315,13 +315,14 @@ UnsignedLiteral : @LiteralValue = t: UnsignedNumericLiteral => @(Nodes.NumericLi
 // <general literal>. What begins with a letter is asked before what may begin with the same
 // letter as a name would — none of these is a name, and the typed literals begin with key words.
 //
-// A literal keeps what was written from its first quote to its last, the letter that begins it and
-// its introducer apart: `N'a' 'b'` is a national string whose text is `'a' 'b'`.
+// A literal keeps its value — `N'a' 'b'` is a national string whose text is `ab` — and how it was
+// written is its spelling, outside equality. A Unicode literal whose escapes name no character is
+// refused.
 GeneralLiteral : @LiteralValue
-	= t: NationalCharacterStringLiteral => @(Nodes.StringLiteral(t, StringLiteralKind.National))
-	| t: UnicodeCharacterStringLiteral  => @(Nodes.StringLiteral(t, StringLiteralKind.Unicode))
+	= t: NationalCharacterStringLiteral => @(Nodes.StringLiteral(t))
+	| t: UnicodeCharacterStringLiteral & when @(Nodes.Reads(t)) => @(Nodes.StringLiteral(t))
 	| t: BinaryStringLiteral            => @(Nodes.BinaryLiteral(t))
-	| t: CharacterStringLiteral         => @(Nodes.StringLiteral(t, StringLiteralKind.Character))
+	| t: CharacterStringLiteral         => @(Nodes.StringLiteral(t))
 	| v: IntroducedStringLiteral        => @(v)
 	| v: DatetimeLiteral                => @(v)
 	| v: IntervalLiteral                => @(v)
@@ -331,10 +332,10 @@ GeneralLiteral : @LiteralValue
 SignedNumericLiteral : @LiteralValue = s: Sign? & n: UnsignedNumericLiteral => @(Nodes.NumericLiteral(s + n))
 
 DatetimeLiteral  : @LiteralValue = v: DateLiteral => @(v) | v: TimeLiteral => @(v) | v: TimestampLiteral => @(v)
-DateLiteral      : @LiteralValue = "DATE"i & t: DateString => @(new LiteralValue.DateTime(DateTimeLiteralKind.Date, t))
-TimeLiteral      : @LiteralValue = "TIME"i & t: TimeString => @(new LiteralValue.DateTime(DateTimeLiteralKind.Time, t))
-TimestampLiteral : @LiteralValue = "TIMESTAMP"i & t: TimestampString => @(new LiteralValue.DateTime(DateTimeLiteralKind.Timestamp, t))
-IntervalLiteral  : @LiteralValue = "INTERVAL"i & s: Sign? & t: IntervalString & q: IntervalQualifier => @(new LiteralValue.Interval(t, q, Nodes.SignOf(s)))
+DateLiteral      : @LiteralValue = "DATE"i & t: DateString => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Date, t))
+TimeLiteral      : @LiteralValue = "TIME"i & t: TimeString => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Time, t))
+TimestampLiteral : @LiteralValue = "TIMESTAMP"i & t: TimestampString => @(Nodes.DateTimeLiteral(DateTimeLiteralKind.Timestamp, t))
+IntervalLiteral  : @LiteralValue = "INTERVAL"i & s: Sign? & t: IntervalString & q: IntervalQualifier => @(Nodes.IntervalLiteral(t, q, Nodes.SignOf(s)))
 BooleanLiteral   : @LiteralValue = t: ("TRUE"i | "FALSE"i | "UNKNOWN"i) => @(Nodes.BooleanLiteral(t))
 
 // ── §10.1 Interval qualifier ────────────────────────────────────────────────
@@ -990,7 +991,7 @@ AggregateCall : @Expression
 	| w: ("RANK"i | "DENSE_RANK"i | "PERCENT_RANK"i | "CUME_DIST"i) & '(' & first: ValueNode & (',' & rest: ValueNode)* & ')' & g: WithinGroupSpecification => @(Nodes.Invoked(w, first, rest) with { WithinGroup = g })
 	| w: ("PERCENTILE_CONT"i | "PERCENTILE_DISC"i) & '(' & x: NumericValueExpression & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, x.Node) with { WithinGroup = g })
 	| w: "ARRAY_AGG"i & '(' & v: ValueNode & ("ORDER"i & "BY"i & o: SortSpecificationList)? & ')' => @(Nodes.Call(w, v) with { OrderBy = o })
-	| w: "LISTAGG"i & '(' & q: SetQuantifier? & listed: CharacterValueExpression & ',' & separator: CharacterStringLiteral & l: ListaggOverflowClause? & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, listed.Node, Nodes.StringLiteral(separator, StringLiteralKind.Character)) with { Quantifier = Nodes.Quantifier(q), Overflow = l, WithinGroup = g })
+	| w: "LISTAGG"i & '(' & q: SetQuantifier? & listed: CharacterValueExpression & ',' & separator: CharacterStringLiteral & l: ListaggOverflowClause? & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, listed.Node, Nodes.StringLiteral(separator)) with { Quantifier = Nodes.Quantifier(q), Overflow = l, WithinGroup = g })
 
 ComputationalOperation
 	= "AVG"i | "MAX"i | "MIN"i | "SUM"i | "EVERY"i | "ANY_VALUE"i | "ANY"i | "SOME"i | "COUNT"i
@@ -1044,7 +1045,7 @@ JSONQueryBehavior        = "ERROR"i | "NULL"i | "EMPTY"i & ("ARRAY"i | "OBJECT"i
 
 // <JSON API common syntax>: a context item, a path, the path's name, and what the path is passed.
 JSONAPICommonSyntax : @JsonApiCommon = i: JSONInputExpression & ',' & p: CharacterStringLiteral & ("AS"i & n: Identifier)?
-	  & ("PASSING"i & first: JSONArgument & (',' & rest: JSONArgument)*)? => @(new JsonApiCommon(i.Value, Nodes.StringLiteral(p, StringLiteralKind.Character), n, Nodes.ListOrEmpty(first, rest), i.Format))
+	  & ("PASSING"i & first: JSONArgument & (',' & rest: JSONArgument)*)? => @(new JsonApiCommon(i.Value, Nodes.StringLiteral(p), n, Nodes.ListOrEmpty(first, rest), i.Format))
 JSONArgument        : @JsonArgument = e: JSONInputExpression & "AS"i & n: Identifier => @(new JsonArgument(e.Value, n, e.Format))
 JSONInputExpression : @JsonElement  = v: ValueNode & f: JSONInputClause? => @(new JsonElement(v, f))
 JSONOutputClause    : @JsonOutput   = "RETURNING"i & t: DataType & ("FORMAT"i & r: JSONRepresentation)? => @(new JsonOutput(t, r))

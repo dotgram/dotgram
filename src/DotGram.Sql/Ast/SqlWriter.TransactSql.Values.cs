@@ -134,7 +134,7 @@ public static partial class SqlWriter
 						&& !(converted.Arguments is [_, { Value: Expression.Reference { Name: [{ Style: IdentifierStyle.Regular } odbcType] } }] && OdbcTypes.Contains(odbcType.Text)))
 						throw Misplaced(escape, "Value", "a CONVERT other than a value and one of ODBC's type names");
 
-					if (transactSql && Plain(escape.Kind, "TS", "D", "T", "GUID") && escape.Value is not LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National })
+					if (transactSql && Plain(escape.Kind, "TS", "D", "T", "GUID") && escape.Value is not LiteralValue.String)
 						throw Misplaced(escape, "Value", "that is not a string, which the typed ODBC literals hold");
 
 					Word("{");
@@ -311,7 +311,7 @@ public static partial class SqlWriter
 			return call is
 				{
 					Name: [{ Style: IdentifierStyle.Regular, UnicodeEscape: null } called],
-					Arguments: [{ Name: null, NamedAssignment: false, Value: Expression.Reference { Name: [.., { Text.Length: > 0 }] } }, { Name: null, NamedAssignment: false, Value: LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } }],
+					Arguments: [{ Name: null, NamedAssignment: false, Value: Expression.Reference { Name: [.., { Text.Length: > 0 }] } }, { Name: null, NamedAssignment: false, Value: LiteralValue.String { CharacterSet: null } }],
 					Quantifier: null, OrderBy: null, Overflow: null, From: null, Nulls: null, Semantics: null, Filter: null, Over: null, WithinGroup: null, Copartition: null,
 					WithoutParentheses: false, GraphPath: false,
 				}
@@ -342,10 +342,10 @@ public static partial class SqlWriter
 					throw Misplaced(predicate, "Columns", "with a column other than a name, * or t.* alone, or PROPERTY (…) alone and unbracketed (FullTextColumns)");
 			}
 
-			if (predicate.Search is not (LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } or Expression.Variable))
+			if (predicate.Search is not (LiteralValue.String { CharacterSet: null } or Expression.Variable))
 				throw Misplaced(predicate, "Search", "other than a string or a variable (FullTextSearch)");
 
-			if (predicate.Language is not (null or LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } or Expression.Variable or LiteralValue.Binary { ZeroX: true }
+			if (predicate.Language is not (null or LiteralValue.String { CharacterSet: null } or Expression.Variable or LiteralValue.Binary
 				or LiteralValue.Numeric { Kind: NumericLiteralKind.DecimalInteger, Text: [>= '0' and <= '9', ..] }))
 				throw Misplaced(predicate, "Language", "other than digits, a binary number, a string or a variable (SearchLanguage)");
 

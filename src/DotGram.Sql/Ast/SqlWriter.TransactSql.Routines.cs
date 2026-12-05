@@ -254,7 +254,7 @@ public static partial class SqlWriter
 		/// <summary>The grammar's <c>Quoted</c>: a string, national or not.</summary>
 		static bool Quoted(Expression value)
 		{
-			return value is LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null };
+			return value is LiteralValue.String { CharacterSet: null };
 		}
 
 		/// <summary>TwoPartName: one part or two, neither empty (<c>Msg 166</c>).</summary>
@@ -763,7 +763,7 @@ public static partial class SqlWriter
 								Word("OWNER");
 								break;
 
-							case { Kind: ExecutionContextKind.User, Name: LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } user }:
+							case { Kind: ExecutionContextKind.User, Name: LiteralValue.String { CharacterSet: null } user }:
 								PutExpression(user);
 								break;
 
@@ -968,9 +968,9 @@ public static partial class SqlWriter
 				Expression.Default or LiteralValue.Null or Expression.Variable => true,
 				LiteralValue.Numeric { Kind: NumericLiteralKind.Money } => true,
 				LiteralValue.Numeric number => Unsigned(number.Text.StartsWith("-", StringComparison.Ordinal) ? number.Text.Substring(1) : number.Text, number.Kind),
-				LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null } => true,
-				LiteralValue.Binary { ZeroX: true } => true,
-				Expression.OdbcEscape { Called: false, Kind.Text: var kind, Value: LiteralValue.String { Kind: StringLiteralKind.Character } }
+				LiteralValue.String { CharacterSet: null } => true,
+				LiteralValue.Binary => true,
+				Expression.OdbcEscape { Called: false, Kind.Text: var kind, Value: LiteralValue.String { National: false } }
 					=> kind.ToUpperInvariant() is "TS" or "D" or "T" or "GUID",
 				Expression.Reference { Name: [{ Style: IdentifierStyle.Regular or IdentifierStyle.Bracketed or IdentifierStyle.Delimited, Text.Length: > 0 }] } => true,
 				_ => false,
@@ -1000,7 +1000,7 @@ public static partial class SqlWriter
 			if (execute.Context is { } context)
 			{
 				if (context.Kind is not (ExecutionContextKind.Login or ExecutionContextKind.User)
-					|| context.Name is not LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null })
+					|| context.Name is not LiteralValue.String { CharacterSet: null })
 					throw Misplaced(execute, "Context", "other than LOGIN or USER and a string (ExecContext)");
 
 				Word(context.Kind == ExecutionContextKind.Login ? "AS LOGIN =" : "AS USER =");

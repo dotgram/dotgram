@@ -91,7 +91,7 @@ public sealed class BrokerRecordTests
 					Ast.QueueOption.PoisonMessageHandling { On: false },
 				],
 			},
-			"Activation run as a user" => made is Ast.Statement.CreateQueue { Options: [Ast.QueueOption.Activation { Settings: [_, _, Ast.ActivationSetting.ExecuteAs { Context: { Kind: Ast.ExecutionContextKind.User, Name: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.Character } } }] }] },
+			"Activation run as a user" => made is Ast.Statement.CreateQueue { Options: [Ast.QueueOption.Activation { Settings: [_, _, Ast.ActivationSetting.ExecuteAs { Context: { Kind: Ast.ExecutionContextKind.User, Name: Ast.LiteralValue.String { National: false } } }] }] },
 			"Activation run as the owner" => made is Ast.Statement.CreateQueue { Options: [Ast.QueueOption.Activation { Settings: [_, _, Ast.ActivationSetting.ExecuteAs { Context: { Kind: Ast.ExecutionContextKind.Owner, Name: null } }] }] },
 			"On a name" => made is Ast.Statement.CreateQueue { On: { Kind: Ast.PlacementKind.On, Target: { Text: "fg", Style: Ast.IdentifierStyle.Regular }, Columns: null } },
 			"On a string" => made is Ast.Statement.CreateQueue { On.Target: { Text: "f'g", Style: Ast.IdentifierStyle.String } },
@@ -138,8 +138,8 @@ public sealed class BrokerRecordTests
 			"Alter service lower case" => made is Ast.Statement.AlterService { Queue: not null, Changes: [{ Action: Ast.AddOrDrop.Drop }] },
 			"Create route" => made is Ast.Statement.CreateRoute { Options: [{ Name.Text: "ADDRESS", Value: Ast.LiteralValue.String, EqualsOmitted: false }] },
 			"Alter route" => made is Ast.Statement.AlterRoute { Options: [{ Name.Text: "ADDRESS" }] },
-			"Alter route lower case" => made is Ast.Statement.AlterRoute { Options: [{ Name.Text: "lifetime", Value: Ast.LiteralValue.Numeric }, { Name.Text: "mirror_address", Value: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } }] },
-			"Create binding" => made is Ast.Statement.CreateRemoteServiceBinding { Service.Kind: Ast.StringLiteralKind.Character, Options: [{ Name.Text: "USER", Value: Ast.Expression.Reference { Name.Parts: [{ Text: "u" }] } }] },
+			"Alter route lower case" => made is Ast.Statement.AlterRoute { Options: [{ Name.Text: "lifetime", Value: Ast.LiteralValue.Numeric }, { Name.Text: "mirror_address", Value: Ast.LiteralValue.String { National: true } }] },
+			"Create binding" => made is Ast.Statement.CreateRemoteServiceBinding { Service.National: false, Options: [{ Name.Text: "USER", Value: Ast.Expression.Reference { Name.Parts: [{ Text: "u" }] } }] },
 			"Alter binding" => made is Ast.Statement.AlterRemoteServiceBinding { Options: [{ Name.Text: "USER" }] },
 			"Alter binding lower case" => made is Ast.Statement.AlterRemoteServiceBinding { Options: [{ Name.Text: "anonymous", Value: Ast.Expression.Reference { Name.Parts: [{ Text: "off" }] } }, { Value: Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }] } }] },
 			"Create priority with no SET" => made is Ast.Statement.CreateBrokerPriority { Options.Count: 0 },
@@ -200,7 +200,7 @@ public sealed class BrokerRecordTests
 			"Send a handle in brackets, bracketed" => made is Ast.Statement.Send { Conversations: [Ast.Expression.Parenthesized], Bracketed: true, MessageType: Ast.Expression.Reference, Body: Ast.Expression.Variable },
 			"Send on two, a type in a variable" => made is Ast.Statement.Send { Conversations.Count: 2, Bracketed: true, MessageType: Ast.Expression.Variable },
 			"Send a body with no type" => made is Ast.Statement.Send { Conversations: [Ast.Expression.Variable], MessageType: null, Body: Ast.Expression.Variable },
-			"Send lower case" => made is Ast.Statement.Send { MessageType: Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }] }, Body: Ast.LiteralValue.String { Kind: Ast.StringLiteralKind.National } },
+			"Send lower case" => made is Ast.Statement.Send { MessageType: Ast.Expression.Reference { Name.Parts: [{ Style: Ast.IdentifierStyle.Bracketed }] }, Body: Ast.LiteralValue.String { National: true } },
 			_ => false,
 		};
 

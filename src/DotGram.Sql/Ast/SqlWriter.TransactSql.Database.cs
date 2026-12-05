@@ -709,7 +709,7 @@ public static partial class SqlWriter
 					PutIdentifier(name);
 					break;
 
-				case LiteralValue.Binary { ZeroX: true }:
+				case LiteralValue.Binary:
 					PutExpression(language);
 					break;
 
@@ -738,7 +738,7 @@ public static partial class SqlWriter
 					break;
 
 				case Expression.Variable:
-				case LiteralValue.String { Kind: StringLiteralKind.Character, CharacterSet: null, UnicodeEscape: null }:
+				case LiteralValue.String { National: false, CharacterSet: null }:
 					PutExpression(name);
 					break;
 
@@ -1149,12 +1149,7 @@ public static partial class SqlWriter
 					Word("CLEAR PROCEDURE_CACHE");
 
 					if (clear.PlanHandle is { } handle)
-					{
-						if (!handle.ZeroX)
-							throw Misplaced(clear, "PlanHandle", "written X'…' (PlanHandle: TSql.BinaryLiteral)");
-
 						PutExpression(handle);
-					}
 
 					break;
 
@@ -1634,7 +1629,7 @@ public static partial class SqlWriter
 		/// <summary>The grammar's <c>Quoted</c>: a string, national or not.</summary>
 		static bool StringValue(Expression? value)
 		{
-			return value is LiteralValue.String { Kind: StringLiteralKind.Character or StringLiteralKind.National, CharacterSet: null, UnicodeEscape: null };
+			return value is LiteralValue.String { CharacterSet: null };
 		}
 
 		/// <summary>A name of one part, as a value: <c>NAME = a</c>.</summary>
