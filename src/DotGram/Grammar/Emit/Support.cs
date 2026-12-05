@@ -3219,14 +3219,23 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	}
 
 	/// <summary>
-	/// What a <c>yield</c> throws for an element it could not read: the sentence a parse of that
-	/// element says (<see cref="ThrowRefusal"/>), built from what the element's reading recorded
-	/// once it has failed, with where it was said before its full stop.
+	/// What a <c>yield</c> throws for an element it could not read: what the parse of the whole
+	/// collection says at that place (<see cref="ThrowRefusal"/>), built from what the element's
+	/// reading recorded once it has failed, with where it was said before its full stop.
 	/// </summary>
+	/// <remarks>
+	/// The collection is the element repeated and nothing else, so where the element read nothing
+	/// the collection could also have ended there, once it holds as many elements as it must: the
+	/// end of the input is said beside what the element wanted, as the collection's parse says it.
+	/// </remarks>
 	/// <param name="file">Where the statements go: the block that throws.</param>
 	/// <param name="name">What the author called the publication, which a refusal that names nothing says.</param>
 	/// <param name="starved">The C# test of whether more input could still have fit where the reading stopped.</param>
 	/// <param name="place">The C# of where it stopped, as the publication's other forms say it.</param>
+	/// <param name="ends">
+	/// The C# test of whether the collection holds as many elements as it must where the element
+	/// began, so that it could have ended there; null where it holds them from the start (<c>Rule*</c>).
+	/// </param>
 	/// <param name="ties">
 	/// What hands the sets that tied over to the match: <c>Handed_DotGram</c>, which gives the list
 	/// back to the thread, <c>Tied_DotGram</c> in a trace build, whose sink reads it after; null where
@@ -3237,14 +3246,27 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// other forms tell it; null where none is told.
 	/// </param>
 	internal static void ThrowElementRefusal(
-		Writer file, string name, string starved, string place, string? ties, string? sink)
+		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink)
 	{
 		file.Line($"var starved = {starved};");
+		file.Line($"var tied    = {(ties is null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
+		file.Line();
+
+		using (file.Block($"if (failure.Position == start{(ends is null ? "" : " && " + ends)})"))
+		{
+			file.Line("var ended = new string[tied == null ? 1 : tied.Length + 1][];");
+			file.Line();
+			file.Line("if (tied != null)");
+			file.Then("global::System.Array.Copy(tied, ended, tied.Length);");
+			file.Line();
+			file.Line("ended[ended.Length - 1] = new[] { \"end of input\" };");
+			file.Line("tied = ended;");
+		}
+
 		file.Line();
 		file.Line(
 			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
-			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, failure.Expected, " +
-			(ties is null ? "null" : ties + "(failure.ExpectedMore)") + ").Error!;");
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, failure.Expected, tied).Error!;");
 		file.Line();
 
 		if (sink is not null)

@@ -581,8 +581,8 @@ static partial class CSharpEmitter
 						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
 
-					// What a parse of the element says, as the forms over a string say it, starved where
-					// the Try form below is: more input could still have fit where the reading stopped.
+					// What the parse of the whole collection says there, as the forms over a string say it,
+					// starved where the Try form below is: more input could still have fit where it stopped.
 					using (file.Block("if (end <= start)"))
 						ThrowElementRefusal(
 							file, name,
@@ -590,6 +590,7 @@ static partial class CSharpEmitter
 								? "failure.OutOfInput == failure.Position + 1 || failure.Position >= text.End && !text.Peek(failure.Position, out _)"
 								: "failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _)",
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
+							publication.YieldMinimum > 0 ? "start > 0" : null,
 							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: null);
 
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");

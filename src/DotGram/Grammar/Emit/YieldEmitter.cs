@@ -32,6 +32,7 @@ static partial class CSharpEmitter
 			? "\"Expected at least one element at \" + At_DotGram(input, 0) + \".\""
 			: "\"Expected at least one element at 0.\"";
 		var starved = "failure.OutOfInput == failure.Position + 1 || failure.Position >= input.Length";
+		var ends    = publication.YieldMinimum > 0 ? "start > 0" : null;
 
 		file.Line("/// <summary>Lazily parses consecutive elements; malformed input throws during enumeration.</summary>");
 
@@ -69,7 +70,7 @@ static partial class CSharpEmitter
 					file.Line($"var end = {MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands});");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, tied ? "Handed_DotGram" : null, sink: null);
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null);
 				}
 				else
 				{
@@ -78,7 +79,7 @@ static partial class CSharpEmitter
 					TracedRead(file, $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})", built, declare: true, sink: "trace");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, tied ? "Tied_DotGram" : null, sink: "trace");
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace");
 				}
 
 				file.Line(publication.YieldBatch ? "foreach (var item in recognized) yield return item;" : "yield return recognized;");
