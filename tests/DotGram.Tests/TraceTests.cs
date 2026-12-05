@@ -222,6 +222,15 @@ public sealed class TraceTests(ITestOutputHelper output)
 		return EmittedCode.Compile(result.Sources[0].Text, "Grammar");
 	}
 
+	/// <summary>
+	/// A match's message without its full stop: what <c>GramWhy</c> says before where it was, as a
+	/// message that throws says it.
+	/// </summary>
+	static string Unstopped(string error)
+	{
+		return error.EndsWith('.') ? error[..^1] : error;
+	}
+
 	/// <summary>A static method of the host, by name and argument count.</summary>
 	static object? Invoke(Assembly assembly, string method, params object?[] arguments)
 	{
@@ -294,7 +303,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		output.WriteLine(why);
 
-		Assert.StartsWith(match.Error + " (line 1, column 6)", why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at line 1, column 6.", why, StringComparison.Ordinal);
 		Assert.Contains("in Sum 1:1 > More 1:2 > Term 1:3 > Sum 1:4 > More 1:5 > Term 1:6", why, StringComparison.Ordinal);
 	}
 
@@ -314,7 +323,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 			output.WriteLine(why);
 
-			Assert.Contains($"({said})", why, StringComparison.Ordinal);
+			Assert.Contains($" at {said}.", why, StringComparison.Ordinal);
 		}
 	}
 
@@ -331,7 +340,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		var why = Probe<string>(assembly, "Explained", () => Read(assembly, "TryParseValue", "((1"));
 
 		Assert.Equal(
-			"Expected ')'. (line 1, column 4)" + Environment.NewLine +
+			"Expected ')' at line 1, column 4." + Environment.NewLine +
 			"The rules below were reading there, each wanting what it names." + Environment.NewLine +
 			"  wanted ')' in Value 1:1 > Value 1:2",
 			why);
@@ -484,7 +493,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		Assert.Contains(lines, static line => line.StartsWith("deepened ", StringComparison.Ordinal));
 		Balanced(lines);
-		Assert.StartsWith(match.Error!, why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at ", why, StringComparison.Ordinal);
 		Assert.Matches(@"\.\.\. 9\d{4} more > Value", why);
 	}
 
@@ -562,9 +571,9 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(why);
 		output.WriteLine(stopped);
 
-		Assert.StartsWith($"{match.Error} (line 2, column 13)", why, StringComparison.Ordinal);
+		Assert.StartsWith($"{Unstopped(match.Error!)} at line 2, column 13.", why, StringComparison.Ordinal);
 		Assert.Contains("Statement 2:1", why, StringComparison.Ordinal);
-		Assert.StartsWith("Unexpected character '#'. (line 1, column 9)", stopped, StringComparison.Ordinal);
+		Assert.StartsWith("Unexpected character '#' at line 1, column 9.", stopped, StringComparison.Ordinal);
 		Assert.Contains("No token of the grammar begins at that character. The rules below were reading up to it", stopped, StringComparison.Ordinal);
 		Assert.Contains("in Program 1:1 > Statement 1:1", stopped, StringComparison.Ordinal);
 		Assert.Equal("unlexed 8", lines[0]);
@@ -673,7 +682,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(why);
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 
-		Assert.StartsWith(match.Error + " (line 1, column 8)", why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at line 1, column 8.", why, StringComparison.Ordinal);
 		Assert.DoesNotContain("engine", why, StringComparison.Ordinal);
 		Assert.Contains("in Url 1:1 > Authority 1:8", why, StringComparison.Ordinal);
 		Assert.Contains(lines, static line => line.StartsWith("begin recording Url engine", StringComparison.Ordinal));
@@ -736,7 +745,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(why);
 
 		Assert.False(match.Ok);
-		Assert.StartsWith(match.Error!, why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at ", why, StringComparison.Ordinal);
 		Assert.Contains(" in Pair 1:1", why, StringComparison.Ordinal);
 		Assert.Equal(Read(Untraced(Pairs), "TryParsePair", input), match);
 	}
@@ -830,7 +839,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		if (!match.Ok)
 		{
-			Assert.StartsWith(match.Error!, why, StringComparison.Ordinal);
+			Assert.StartsWith(Unstopped(match.Error!) + " at ", why, StringComparison.Ordinal);
 			Assert.Contains(" in Script 1:1 > Command ", why, StringComparison.Ordinal);
 		}
 	}
@@ -859,7 +868,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		Assert.Contains(lines, static line => line.StartsWith("begin recording Word flat at 0", StringComparison.Ordinal));
 		Assert.Contains("enter Word 0", lines);
 		Assert.Contains("exit Word 0 -1", lines);
-		Assert.StartsWith(match.Error + " (line 1, column 3)", why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at line 1, column 3.", why, StringComparison.Ordinal);
 		Assert.Contains(" in Word 1:1", why, StringComparison.Ordinal);
 		Balanced(lines);
 	}
@@ -892,7 +901,8 @@ public sealed class TraceTests(ITestOutputHelper output)
 		if (ok)
 			return;
 
-		Assert.StartsWith(error!, why, StringComparison.Ordinal);
+		// A buffered reading keeps no text to count lines in: the message alone, with no place.
+		Assert.StartsWith(error! + Environment.NewLine, why, StringComparison.Ordinal);
 		Assert.Contains($" in {rule} 1:1", why, StringComparison.Ordinal);
 	}
 
@@ -1054,7 +1064,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		Assert.Contains(lines, static line => line.StartsWith("begin quiet Word", StringComparison.Ordinal));
 		Assert.Equal("begin quiet Item methods at 0", lines[0]);
-		Assert.StartsWith(match.Error!, why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at ", why, StringComparison.Ordinal);
 		Balanced(lines);
 	}
 
@@ -1176,7 +1186,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 
 		Assert.Contains(lines, static line => line.StartsWith("begin recording Item", StringComparison.Ordinal));
-		Assert.Contains(lines, static line => line.StartsWith("rejected ", StringComparison.Ordinal) && line.Contains("Invalid element at offset", StringComparison.Ordinal));
+		Assert.Contains(lines, static line => line == "rejected 5 Expected ['a'..'z'].");
 		Balanced(lines);
 	}
 
@@ -1242,7 +1252,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 
 		Assert.Equal(lines.Count(static line => line.StartsWith("begin ", StringComparison.Ordinal)), lines.Count(static line => line.StartsWith("end ", StringComparison.Ordinal)));
-		Assert.StartsWith(match.Error!, why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at ", why, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -1540,7 +1550,7 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 		output.WriteLine(why);
 
-		Assert.StartsWith(match.Error + " (line 1, column 6)", why, StringComparison.Ordinal);
+		Assert.StartsWith(Unstopped(match.Error!) + " at line 1, column 6.", why, StringComparison.Ordinal);
 		Assert.Contains("in Sum 1:1 > More 1:2 > Term 1:3 > Sum 1:4 > More 1:5 > Term 1:6", why, StringComparison.Ordinal);
 	}
 
