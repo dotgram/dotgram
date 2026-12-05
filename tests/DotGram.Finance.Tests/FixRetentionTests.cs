@@ -48,7 +48,7 @@ public sealed class FixRetentionTests
 		var error = Assert.Throws<IOException>(() => Read(parser, bytes, bufferSize, Field(Limit + 1)));
 
 		Assert.Contains(Limit.ToString(), error.Message);
-		Assert.Contains("maxRetained", error.Message);
+		Assert.Contains("maxBufferedInputLength", error.Message);
 	}
 
 	/// <summary>

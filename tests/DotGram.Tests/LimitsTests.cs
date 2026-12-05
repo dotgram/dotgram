@@ -190,7 +190,7 @@ public sealed class LimitsTests
 	[Theory]
 	[InlineData(false)]
 	[InlineData(true)]
-	public void A_calls_own_maxRetained_wins_over_the_limits(bool bytes)
+	public void A_calls_own_maxBufferedInputLength_wins_over_the_limits(bool bytes)
 	{
 		var host   = Compiled(new GramCompilerOptions { BufferedInput = true, MaxRetained = 4 });
 		var method = host.GetMethod("All", [bytes ? typeof(Stream) : typeof(TextReader), typeof(int?), typeof(int?)])!;

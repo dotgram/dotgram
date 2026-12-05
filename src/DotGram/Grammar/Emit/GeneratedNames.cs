@@ -193,7 +193,7 @@ static partial class CSharpEmitter
 	public static readonly string[] PublicNames =
 	[
 		MatchType, OutcomeType, "SourceSpan", "ParserInput", RecoveredMethod, "OnHandingOff", "OnTakingOver",
-		"DefaultBufferSize", "DefaultMaxRetained", .. LimitsNames,
+		"DefaultInitialBufferSize", "DefaultMaxBufferedInputLength", .. LimitsNames,
 	];
 
 	/// <summary>

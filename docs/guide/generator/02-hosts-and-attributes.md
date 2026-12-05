@@ -212,7 +212,7 @@ LineReader.TryParseLines(new System.IO.StringReader("one\ntwo\n")).IsSuccess →
 ```
 
 `InitialBufferSize` and `MaxBufferedInputLength` are only defaults: each buffered overload also
-takes its own `bufferSize` and `maxRetained`. A value below 1 is refused where it is written:
+takes its own `initialBufferSize` and `maxBufferedInputLength`. A value below 1 is refused where it is written:
 
 ```csharp example=buffer-zero GRAM0009
 using DotGram;
@@ -254,7 +254,7 @@ Brackets.Limits.WithMaxExtraStacks(2).MaxExtraStacks → 2
 
 `Brackets.Limits = Brackets.Limits.WithMaxExtraStacks(2)` then holds every parse begun after it to
 two extra stacks. A parse reads `Limits` once, as it begins, so one already running keeps what it
-began with. A buffered call's own `maxRetained` still wins over `Limits.MaxBufferedInputLength`
+began with. A buffered call's own `maxBufferedInputLength` still wins over `Limits.MaxBufferedInputLength`
 for that call. The setting is the process's, one for each grammar class; the full rules are in
 [`syntax.md` §6.5](../../syntax.md#limits-at-run-time).
 

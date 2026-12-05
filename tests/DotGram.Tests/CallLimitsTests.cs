@@ -49,8 +49,8 @@ public sealed class CallLimitsTests
 	}
 
 	/// <summary>
-	/// A buffered parse holds no more than the call's limits say where the call passes no <c>maxRetained</c>, whatever
-	/// the class's say; <c>maxRetained</c> still wins over both, and null is the class's.
+	/// A buffered parse holds no more than the call's limits say where the call passes no <c>maxBufferedInputLength</c>, whatever
+	/// the class's say; <c>maxBufferedInputLength</c> still wins over both, and null is the class's.
 	/// </summary>
 	[Theory]
 	[InlineData(false)]
@@ -68,7 +68,7 @@ public sealed class CallLimitsTests
 		Assert.Contains("more than 3 retained", Refused(host, bytes, 3, null), StringComparison.Ordinal);
 		Assert.Equal(10, Call(host, "Rows", bytes, null, null));
 
-		// What the call passes as maxRetained wins over the limits it is handed.
+		// What the call passes as maxBufferedInputLength wins over the limits it is handed.
 		Assert.Equal(10, Call(host, "Rows", bytes, 3, 64));
 		Assert.Contains("more than 5 retained", Refused(host, bytes, 64, 5), StringComparison.Ordinal);
 	}

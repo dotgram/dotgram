@@ -41,7 +41,7 @@ public sealed class PublicationNameTests
 		foreach (var name in new[]
 		{
 			"input", "context", "at", "length", "position", "from", "text", "value", "source", "match",
-			"error", "bufferSize", "maxRetained", "start", "end", "window", "lines",
+			"error", "initialBufferSize", "maxBufferedInputLength", "start", "end", "window", "lines",
 		})
 		{
 			forms.Add(name, "buffered", false);
@@ -122,11 +122,11 @@ public sealed class PublicationNameTests
 			[
 				"Parse(Byte[] input, Names context)",
 				"Parse(ReadOnlyMemory`1 input, Names context)",
-				"Parse(Stream input, Names context, Nullable`1 bufferSize, Nullable`1 maxRetained)",
+				"Parse(Stream input, Names context, Nullable`1 initialBufferSize, Nullable`1 maxBufferedInputLength)",
 				"Parse(String input, Names context)",
 				"TryParse(Byte[] input, Names context)",
 				"TryParse(ReadOnlyMemory`1 input, Names context)",
-				"TryParse(Stream input, Names context, Nullable`1 bufferSize, Nullable`1 maxRetained)",
+				"TryParse(Stream input, Names context, Nullable`1 initialBufferSize, Nullable`1 maxBufferedInputLength)",
 				"TryParse(String input, Int32 at, Int32 length, Names context)",
 				"TryParse(String input, Int32 at, Names context)",
 				"TryParse(String input, Int32& at, Int32 length, Names context, Int32& value)",
