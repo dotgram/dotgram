@@ -205,7 +205,7 @@ public sealed class RefusalTiesTests
 
 		var match   = parser.GetNestedType("Match`1")!.MakeGenericType(typeof(int));
 		var outcome = parser.GetNestedType("Outcome")!;
-		var failed  = match.GetMethod("Failed", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [Enum.GetValues(outcome).GetValue(1), "otherwise", 0L, null, new[] { mark }])!;
+		var failed  = match.GetMethod("Failed", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [Enum.Parse(outcome, "NoMatch"), "otherwise", 0L, null, new[] { mark }])!;
 
 		Assert.Equal("Expected many alternatives, among others.", (string?)match.GetProperty("Error")!.GetValue(failed));
 
