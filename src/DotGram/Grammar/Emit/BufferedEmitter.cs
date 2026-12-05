@@ -456,9 +456,11 @@ static partial class CSharpEmitter
 
 		if (!buffered)
 		{
-			// A byte[] is the same bytes, handed over; checked for null here, because the
-			// conversion to memory would quietly make an empty input of it.
-			var passed = "new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input)))" +
+			// A byte[] is the same bytes, handed over; checked for null first, because the
+			// conversion to memory would quietly make an empty input of it: by the form, and here
+			// where there is no form around it.
+			var passed = "new global::System.ReadOnlyMemory<byte>(input)" + (machine.UsesContext ? ", context" : "");
+			var held   = "new global::System.ReadOnlyMemory<byte>(input ?? throw new global::System.ArgumentNullException(nameof(input)))" +
 				(machine.UsesContext ? ", context" : "");
 
 			// Called through the class: the parameter is `input`, and so may the publication be.
@@ -468,7 +470,7 @@ static partial class CSharpEmitter
 
 				if (limitedName is null)
 				{
-					file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({passed});");
+					file.Line($"{AccessOf(publication)} static {returns} {name}(byte[] input{context}) => {results.MemberOf(name)}({held});");
 
 					return;
 				}
@@ -509,7 +511,7 @@ static partial class CSharpEmitter
 			var iterator = Named("Iterate", method);
 
 			if (!buffered && tracing is null)
-				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes);
+				return Form(file, publication, returns, method, $"{inputType} input{context}", limited, probes, lazy: true);
 
 			if (!buffered)
 			{
@@ -533,7 +535,6 @@ static partial class CSharpEmitter
 
 			using (Form(file, publication, returns, method, $"{inputType} input{context}{parameters}", limited, reads: true))
 			{
-				file.Line("if (input == null) throw new global::System.ArgumentNullException(nameof(input));");
 				file.Line("var capacity = initialBufferSize ?? DefaultInitialBufferSize;");
 				file.Line($"var limit = maxBufferedInputLength ?? {LimitsRead(limited)}.MaxBufferedInputLength;");
 				file.Line("if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(initialBufferSize));");
@@ -886,14 +887,16 @@ static partial class CSharpEmitter
 			// keeps pooled speed; above it a parse pays the table, and the process keeps none of it.
 			private const int KeptLength = 1048576;
 
-			public BufferedText_DotGram(global::System.IO.TextReader input, int capacity, int limit)
+			// Named as the public forms name what they hand on, so that a check failing here names
+			// the caller's own argument.
+			public BufferedText_DotGram(global::System.IO.TextReader input, int initialBufferSize, int maxBufferedInputLength)
 			{
 				if (input == null) throw new global::System.ArgumentNullException(nameof(input));
-				if (capacity <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(capacity));
-				if (limit <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(limit));
+				if (initialBufferSize <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(initialBufferSize));
+				if (maxBufferedInputLength <= 0) throw new global::System.ArgumentOutOfRangeException(nameof(maxBufferedInputLength));
 				_input = input;
-				_limit = limit;
-				_capacity = global::System.Math.Min(capacity, limit);
+				_limit = maxBufferedInputLength;
+				_capacity = global::System.Math.Min(initialBufferSize, maxBufferedInputLength);
 				_buffer = global::System.Buffers.ArrayPool<char>.Shared.Rent(_capacity);
 			}
 

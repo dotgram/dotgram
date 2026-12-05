@@ -2335,20 +2335,128 @@ static partial class CSharpEmitter
 	/// another limited form handed them. Said by the caller, which writes the reading, and not looked for in the
 	/// text, where a rule called <c>limits</c> names methods and messages after itself.
 	/// </param>
-	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads)
+	/// <param name="lazy">
+	/// Whether the body the caller writes is an iterator. Its arguments are then checked at the call and not at the first
+	/// <c>MoveNext</c>: the form checks them and returns what a local iterator of the same parameters enumerates, and the
+	/// caller writes the body into that iterator. Where there is nothing to check, the form is the iterator itself.
+	/// </param>
+	static IDisposable Form(Writer file, Publication publication, string returns, string name, string parameters, string? limited, bool reads, bool lazy = false)
 	{
-		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads);
+		return Form(file, AccessOf(publication), returns, name, parameters, limited, reads, lazy);
 	}
 
 	/// <summary>The same, declared as <paramref name="access"/> says rather than as the publication's directive does.</summary>
-	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads)
+	/// <remarks>
+	/// Every form checks its input, and the grammar's context where its type is not nullable, before anything else: a
+	/// null is the caller's mistake, said as <c>ArgumentNullException</c> naming the parameter, whatever form was called.
+	/// </remarks>
+	static IDisposable Form(Writer file, string access, string returns, string name, string parameters, string? limited, bool reads, bool lazy = false)
 	{
-		var block = file.Block($"{access} static {returns} {name}({parameters})");
+		var block  = file.Block($"{access} static {returns} {name}({parameters})");
+		var start  = file.Length;
+		var checks = NullChecks(parameters);
 
-		if (limited is null)
-			return block;
+		foreach (var check in checks)
+		{
+			file.Line(check.Condition);
+			file.Then(check.Throw);
+		}
 
-		return new Limiting(file, file.Length, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+		if (checks.Count > 0)
+			file.Line();
+
+		var declared = file.Length;
+		var outer    = limited is null
+			? block
+			: new Limiting(file, start, declared, block, $"{(access == "private" ? "private" : "internal")} static {returns} {limited}(ParserLimits? limits, {WithoutDefaults(parameters)})", reads);
+
+		if (lazy && checks.Count > 0)
+		{
+			var handsLimits = limited is not null && reads;
+			var arguments   = (handsLimits ? "limits, " : "") + "input" + (HasContext(parameters) ? ", context" : "");
+
+			file.Line($"return {LazyIterator}({arguments});");
+			file.Line();
+
+			var iterator = file.Block($"static {returns} {LazyIterator}({(handsLimits ? "ParserLimits? limits, " : "")}{WithoutDefaults(parameters)})");
+
+			// The iterator closes before the form does, and so before the form's body is written again as its
+			// limited form's.
+			return new Closing(iterator, outer);
+		}
+
+		return outer;
+	}
+
+	/// <summary>What the local iterator of a lazy form is called (<see cref="Form(Writer, string, string, string, string, string?, bool, bool)"/>).</summary>
+	const string LazyIterator = "Lazily_DotGram";
+
+	/// <summary>Two blocks closed in turn: the inner one, then the outer.</summary>
+	sealed class Closing(IDisposable inner, IDisposable outer) : IDisposable
+	{
+		public void Dispose()
+		{
+			inner.Dispose();
+			outer.Dispose();
+		}
+	}
+
+	/// <summary>A check of one parameter against null: the condition and what it throws.</summary>
+	readonly record struct NullCheck(string Condition, string Throw);
+
+	/// <summary>
+	/// The checks a form with <paramref name="parameters"/> makes first: its <c>input</c>, unless that is a value type
+	/// (memory or a span of it), and its <c>context</c>, unless the grammar wrote that type nullable.
+	/// </summary>
+	/// <remarks>
+	/// The context's type is a name the generator never resolves (§7.7), so it may be a struct: it is compared as an
+	/// object, which is never null for a struct and which an optimising compiler folds away there, and which calls no
+	/// equality operator the type may declare.
+	/// </remarks>
+	static List<NullCheck> NullChecks(string parameters)
+	{
+		var checks = new List<NullCheck>();
+		var input  = parameters.IndexOf(" input", StringComparison.Ordinal);
+
+		if (input > 0)
+		{
+			var type = parameters.Substring(0, input);
+
+			if (!type.EndsWith("?", StringComparison.Ordinal) &&
+				!type.StartsWith("global::System.ReadOnlyMemory<", StringComparison.Ordinal) &&
+				!type.StartsWith("global::System.ReadOnlySpan<", StringComparison.Ordinal))
+				checks.Add(new NullCheck("if (input == null)", "throw new global::System.ArgumentNullException(nameof(input));"));
+		}
+
+		if (HasContext(parameters))
+		{
+			var at = ContextAt(parameters);
+
+			if (parameters[at - 1] != '?')
+				checks.Add(new NullCheck("if ((object)context == null)", "throw new global::System.ArgumentNullException(nameof(context));"));
+		}
+
+		return checks;
+	}
+
+	/// <summary>Whether <paramref name="parameters"/> take the grammar's context.</summary>
+	static bool HasContext(string parameters)
+	{
+		return ContextAt(parameters) > 0;
+	}
+
+	/// <summary>Where the name of the context parameter begins, past the space after its type; -1 where there is none.</summary>
+	static int ContextAt(string parameters)
+	{
+		for (var at = parameters.IndexOf(" context", StringComparison.Ordinal); at > 0; at = parameters.IndexOf(" context", at + 1, StringComparison.Ordinal))
+		{
+			var end = at + " context".Length;
+
+			if (end == parameters.Length || parameters[end] is ',' or ')')
+				return at;
+		}
+
+		return -1;
 	}
 
 	/// <summary>
@@ -2362,14 +2470,15 @@ static partial class CSharpEmitter
 	/// does not buffer — the public form declares no local, and the limited form says its parameter is unread where it
 	/// begins (<c>_ = limits;</c>): the parameter is there for the signature, one for every grammar.
 	/// </remarks>
-	sealed class Limiting(Writer file, int start, IDisposable block, string header, bool reads) : IDisposable
+	/// <param name="declared">Where the public form declares its local limits: past the checks of its arguments.</param>
+	sealed class Limiting(Writer file, int start, int declared, IDisposable block, string header, bool reads) : IDisposable
 	{
 		public void Dispose()
 		{
 			var body = Outdented(file.Since(start), file.Depth);
 
 			if (reads)
-				file.InsertLine(file.InsertLine(start, "ParserLimits? limits = null;"), "");
+				file.InsertLine(file.InsertLine(declared, "ParserLimits? limits = null;"), "");
 
 			block.Dispose();
 
@@ -4473,7 +4582,7 @@ file.Line("return spare;");
 		}
 
 		using (tracing is null
-			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes)
+			? Form(file, publication, returns, method, $"string input{takes}", limited, text.Probes, lazy: true)
 			: file.Block($"static {returns} {TracedOf(method)}({limiting}string input{takes}, GramTrace? trace)"))
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))

@@ -457,7 +457,7 @@ sealed partial class GrammarNormalizer
 			Powers     = normalizer._powers,
 			Ceilings   = normalizer._ceilings,
 			Externals  = normalizer._externals.ToDictionary(pair => pair.Value, pair => pair.Key),
-			Context    = (normalizer._context ?? model.Context)?.Name,
+			Context    = RecognitionGraph.Written(normalizer._context ?? model.Context),
 			State      = (normalizer._state ?? model.State)?.Name,
 			ContextRewinds = normalizer._rewinds,
 			FreeNames  = FreeNames(normalizer._bodies.Values, normalizer._recoveries.Values, language),
