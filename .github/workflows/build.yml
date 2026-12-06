@@ -185,8 +185,24 @@ jobs:
       # that defines the symbol, as this build does; the snapshots are compiled by the test itself
       # with options of their own, so they match here as anywhere — one of them, Tower.Checked, is
       # rendered with the checks on and compiled with the symbol.
+      #
+      # A line of memory every minute beside the tests: the runner has 16 GB, and the suites beside each other come
+      # near it. A run the runner itself ends (a shutdown signal, no test failed) then shows whether memory was at
+      # the ceiling when it stopped.
       - name: Test with the invariant compiled in
-        run: dotnet test DotGram.slnx --no-build --configuration Linux
+        shell: bash
+        run: |
+          (
+            while sleep 60; do
+              echo "memory $(date -u +%H:%M:%S): $(free -m | awk '/^Mem:/ { print "used " $3 " MB, available " $7 " MB of " $2 } /^Swap:/ { print "; swap used " $3 " MB" }' | tr -d '\n');" \
+                "largest: $(ps -eo rss=,comm= --sort=-rss | head -4 | awk '{ printf "%s %d MB, ", $2, $1 / 1024 }')"
+            done
+          ) &
+          monitor=$!
+          status=0
+          dotnet test DotGram.slnx --no-build --configuration Linux || status=$?
+          kill "$monitor" || true
+          exit "$status"
 
   # The generator's own output, analysed permanently for dead or redundant emitted code
   # (docs/internal/development.md, "Analysing the generator's own output"). Two halves:
@@ -257,12 +273,90 @@ jobs:
   # Windows keeps or a character it forbids; and the one above is the only one that can
   # fail on the character Windows forbids and Linux does not. Both directions have
   # caught something, so both run on every push — the runners are free to a public
-  # repository and the two go at once, which costs the wait and nothing else.
-  windows:
+  # repository and the jobs go at once, which costs the wait and nothing else.
+  #
+  # Three jobs, each with six hours of its own: DotGram.Tests.Slow in two halves, and everything else. As one
+  # job the suites shared four cores until the slowest of them ended, and a green run came within minutes of the
+  # six-hour cut-off. Each builds what it runs rather than taking another's build as an artifact: the jobs start
+  # at once, so building twice costs no wait, and the output of a whole build is gigabytes to move.
+  windows-slow:
     runs-on: windows-latest
 
-    # A green run takes up to about five hours and a quarter; past six hours a hung test assembly would end the
-    # job silently, so the test steps dump a hung assembly first (below) and the job is cut off after that.
+    # A hung test assembly is dumped (below) before the job is cut off.
+    timeout-minutes: 360
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The four classes that run longest by far, more than half the suite's time between them: a class's tests
+          # run one after another, so these four on four cores are the shortest this half can be.
+          - part: long
+            filter: >-
+              --filter-class DotGram.Tests.DeepChainMatrixTests --filter-class DotGram.Tests.SqlSuccessMemoTSqlTests
+              --filter-class DotGram.Tests.GiveBackAllocationTests --filter-class DotGram.Tests.DeepChainTests
+          # Every other class: the same four, not, so that no class falls between the halves.
+          - part: other
+            filter: >-
+              --filter-not-class DotGram.Tests.DeepChainMatrixTests --filter-not-class DotGram.Tests.SqlSuccessMemoTSqlTests
+              --filter-not-class DotGram.Tests.GiveBackAllocationTests --filter-not-class DotGram.Tests.DeepChainTests
+
+    name: windows-slow (${{ matrix.part }})
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json's SDK, and the .NET 8 runtime the determinism tests run on (see `build`).
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+
+      - run: dotnet restore tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj
+
+      - name: Build
+        run: dotnet build tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-restore --configuration Release -warnaserror
+
+      # --long-running names every test still running after ten minutes, again every ten minutes, so a slow
+      # run says where its time went; a passing test's time is printed nowhere else.
+      - name: Test
+        run: dotnet test --project tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-build --configuration Release ${{ matrix.filter }} --long-running 600 --hangdump --hangdump-timeout 90m
+
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: hangdumps-windows-slow-${{ matrix.part }}
+          path: |
+            TestResults
+            .build/bin/**/TestResults
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The tests that write these two are in the other half.
+      - name: Show the refusal exponents
+        if: always() && matrix.part == 'other'
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt || echo "no RefusalExponents.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'other'
+        with:
+          name: refusal-exponents-windows
+          path: .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt
+          if-no-files-found: warn
+
+      # How long a block comment takes at every depth it is measured at, passing or not: the test holds
+      # one pair of depths to a ratio, and the whole ladder is what says where a slow runner bends.
+      - name: Show the comment depth times
+        if: always() && matrix.part == 'other'
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/CommentTimes.txt || echo "no CommentTimes.txt"
+
+  # Every other suite on Windows, the extension and the tool package.
+  windows-rest:
+    runs-on: windows-latest
+
+    # A hung test assembly is dumped (below) before the job is cut off.
     timeout-minutes: 360
 
     steps:
@@ -279,13 +373,15 @@ jobs:
       - name: Build
         run: dotnet build DotGram.slnx --no-restore --configuration Release -warnaserror
 
-      # The cost of a trace build is a ratio of two timings, and a hosted Windows runner has too few
-      # cores to time it while other test assemblies run beside it: dotnet test starts the assemblies
-      # in parallel, and the longer, profiled reading suffers the more. So that assembly is left out
-      # of the first run (its tests are filtered out by namespace; the empty assembly then reports
-      # no tests, exit code 8, which is ignored) and run alone, after the rest, in the second.
+      # DotGram.Tests.Slow is windows-slow's, and filtered out here by its assembly: its namespaces are
+      # DotGram.Tests's. The cost of a trace build is a ratio of two timings, and a hosted Windows runner has too
+      # few cores to time it while other test assemblies run beside it: dotnet test starts the assemblies in
+      # parallel, and the longer, profiled reading suffers the more. So that assembly is left out of the first run
+      # by its namespace and run alone, after the rest, in the second. The two assemblies left with no test then
+      # report none, exit code 8, which is ignored. --long-running names every test still running after ten
+      # minutes, again every ten minutes.
       - name: Test
-        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-not-namespace DotGram.Trace.Tests --ignore-exit-code 8 --hangdump --hangdump-timeout 90m
+        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-query "/!DotGram.Tests.Slow/!DotGram.Trace.Tests/*/*" --ignore-exit-code 8 --long-running 600 --hangdump --hangdump-timeout 90m
 
       - name: Test the trace cost alone
         run: dotnet test --project tests/DotGram.Trace.Tests --no-build --configuration Release --hangdump --hangdump-timeout 30m
@@ -309,25 +405,6 @@ jobs:
             .build/bin/**/TestResults
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Show the refusal exponents
-        if: always()
-        shell: bash
-        run: cat .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt || echo "no RefusalExponents.txt"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: refusal-exponents-windows
-          path: .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt
-          if-no-files-found: warn
-
-      # How long a block comment takes at every depth it is measured at, passing or not: the test holds
-      # one pair of depths to a ratio, and the whole ladder is what says where a slow runner bends.
-      - name: Show the comment depth times
-        if: always()
-        shell: bash
-        run: cat .build/bin/DotGram.Tests.Slow/release/CommentTimes.txt || echo "no CommentTimes.txt"
 
       # The third artifact of the tag, and the only one that cannot be built above.
       - name: Check the extension was built

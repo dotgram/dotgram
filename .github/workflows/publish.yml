@@ -10,7 +10,7 @@
 # (`native`), and for a tag attached to the GitHub release of it (`release-native`).
 #
 # It does not build the Visual Studio extension: that is Windows, and the VSIX goes to the
-# Marketplace by hand from the `windows` job's artifact of the same commit.
+# Marketplace by hand from the `windows-rest` job's artifact of the same commit.
 #
 # Nothing here holds a nuget.org key. The `publish` job asks GitHub for a short-lived OIDC token,
 # nuget.org checks it against a trusted publishing policy naming this repository and this file,
