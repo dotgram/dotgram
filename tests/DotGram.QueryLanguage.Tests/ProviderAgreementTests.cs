@@ -192,6 +192,24 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AMemberOfANullIsNullAndATestOfANullIsFalse(string provider)
+	{
+		Assert.Equal(
+			Rows(
+				[1, 3,    3,    "ABC", true],
+				[2, null, null, null,  false],
+				[3, 3,    4,    "XYZ", false]),
+			Run(provider, "from edges order by id select id, text.Length as l, when.Month as m, text.ToUpper() as u, text.Contains('b') as c"));
+
+		Assert.Equal(Rows([2], [3]), Run(provider, "from edges where !text.Contains('b') order by id select id"));
+		Assert.Equal(Rows([2], [3]), Run(provider, "from edges where !text.StartsWith('a') order by id select id"));
+		Assert.Equal(Rows([1]), Run(provider, "from edges where 'abcd'.Contains(text) order by id select id"));
+		Assert.Equal(Rows([2], [3]), Run(provider, "from edges where !'abcd'.Contains(text) order by id select id"));
+		Assert.Equal(Rows([3]), Run(provider, "from edges where when.Month > 3 order by id select id"));
+	}
+
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ListsEmptyAndOfEitherNullability(string provider)
 	{
 		Assert.Empty(Run(provider, "from edges where id in @ids select id", Values("ids", Array.Empty<int>())));

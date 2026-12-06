@@ -513,6 +513,14 @@ public sealed class BinderTests
 		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where status == 'abcd' select id")).Error.Code);
 	}
 
+	/// <summary>A member's argument is a string: a `null` written there is refused, not left to throw in memory.</summary>
+	[Fact]
+	public void ANullArgumentIsRefused()
+	{
+		Fails("from orders where customer.Contains(null) select id",   QlErrorCode.Type, 36);
+		Fails("from orders where customer.StartsWith(null) select id", QlErrorCode.Type, 38);
+	}
+
 	[Fact]
 	public void TimestampsAreWrittenWithTheirType()
 	{
