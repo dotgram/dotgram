@@ -656,10 +656,37 @@ static partial class CSharpEmitter
 					? "while (text.Peek(start, out _) || start == 0)"
 					: "while (text.Peek(start, out _))"))
 				{
+					// An element is read quietly, with the doors shut, and read again recording only where it was refused:
+					// what an element costs is what it cost before any door was written, and a refusal costs the element
+					// read again, from where it began, which the buffer still holds. Not where it recovers, nor in a trace
+					// build, whose readings are told to the sink as they were.
+					var quietly = machine.Quiets && !publication.YieldRecovery && tracing is null;
+
 					file.Line(publication.YieldRecovery
 						? $"var failure = new {FailureType}()" + (probes ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { RecoveryOrdinal = ordinal++ };")
-						: $"var failure = {Fresh(quiet: false)};");
+						: $"var failure = {Fresh(quiet: quietly)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
+
+					if (quietly)
+					{
+						using (file.Block("if (end <= start)"))
+						{
+							var fields = new List<string>();
+
+							if (probes)
+								fields.Add("Limits = failure.Limits");
+
+							if (machine.ReplaysUnasked)
+								fields.Add("Unasked = true");
+
+							fields.Add("Doors = failure.Position");
+
+							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
+							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
+						}
+
+						file.Line();
+					}
 
 					// What the parse of the whole collection says there, as the forms over a string say it,
 					// starved where the Try form below is: more input could still have fit where it stopped.

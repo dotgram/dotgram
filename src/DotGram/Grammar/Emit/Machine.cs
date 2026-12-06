@@ -7301,6 +7301,10 @@ sealed partial class Machine
 
 			using (helper.Block(""))
 			{
+				// No set tied at a place behind this one is said with it, should the method carry any.
+				if (Ties)
+					helper.Line("if (at > failure.Position) failure.ExpectedMore?.Clear();");
+
 				helper.Line("failure.Position = at;");
 				helper.Line();
 				helper.Line("return expected;");

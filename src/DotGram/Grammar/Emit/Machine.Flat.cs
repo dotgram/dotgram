@@ -722,7 +722,9 @@ sealed partial class Machine
 		{
 			// Only where the reading records: the quiet one, which every input pays for, writes over as it always did.
 			file.Line($"if ({(Quiets ? "!failure.Quiet && " : "")}expected != null && p >= failure.Position) failure.Expected = {_joins}(ref failure, p, expected);");
-			file.Line("else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }");
+			file.Line(Ties
+				? "else if (p >= failure.Position) { if (p > failure.Position) failure.ExpectedMore?.Clear(); failure.Position = p; failure.Expected = expected; }"
+				: "else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }");
 
 			if (Tracing is not null)
 				file.Line("failure.Trace?.Refused(p, expected);");
