@@ -8066,9 +8066,9 @@ namespace DotGram.Snapshots
 				var ordinal0 = 0;
 				while (true)
 				{
-					string[]? continued0 = null;
-					global::System.Collections.Generic.List<string[]>? continuedMore0 = null;
-					var continuedAt0 = -1L;
+					string[]? continued0;
+					global::System.Collections.Generic.List<string[]>? continuedMore0;
+					long continuedAt0;
 
 					var continuationFailure0 = new Failure();
 					var continuationEnd0 = -1;
@@ -8252,9 +8252,9 @@ namespace DotGram.Snapshots
 				var ordinal0 = 0;
 				while (true)
 				{
-					string[]? continued0 = null;
-					global::System.Collections.Generic.List<string[]>? continuedMore0 = null;
-					var continuedAt0 = -1L;
+					string[]? continued0;
+					global::System.Collections.Generic.List<string[]>? continuedMore0;
+					long continuedAt0;
 
 					var continuationFailure0 = new Failure();
 					var continuationEnd0 = -1;

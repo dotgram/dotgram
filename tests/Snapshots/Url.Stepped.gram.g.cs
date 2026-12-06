@@ -4766,6 +4766,8 @@ namespace DotGram.Snapshots
 				if (lookahead >= 0 || at < failure.Doors)
 					return;
 
+				global::System.Diagnostics.Debug.Assert(call < entries.Count);
+
 				if (at > failure.Position)
 				{
 					failure.Position = at;
