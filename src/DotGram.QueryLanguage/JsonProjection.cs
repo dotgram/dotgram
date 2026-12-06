@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace DotGram.QueryLanguage;
 
@@ -34,13 +35,24 @@ static class JsonProjection
 		Expression chain = Expression.Call(
 			StartMethod.MakeGenericMethod(anchor.Type),
 			anchor,
-			Expression.Constant(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null, typeof(string[])),
-			Expression.Constant(used.Count > 0 ? used.ToArray() : null, typeof(Delegate[])));
+			Held(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null),
+			Held(used.Count > 0 ? used.ToArray() : null));
 
 		for (var i = 0; i < columns.Length; i++)
 			chain = Write(chain, output[i], columns[i], formats);
 
 		return Expression.Call(EndMethod, chain);
+	}
+
+	/// <summary>
+	/// A value of the call the row's writer reads, as a field of a box, the shape of a captured variable: a provider
+	/// reads it as a value of the query. EF Core refuses an array of delegates written as a constant in a projection it
+	/// runs on the client, and takes the same array from a captured variable.
+	/// </summary>
+	static Expression Held<T>(T? value)
+		where T : class
+	{
+		return Expression.Field(Expression.Constant(new StrongBox<T?>(value)), nameof(StrongBox<T>.Value));
 	}
 
 	static Type Core(Type type)

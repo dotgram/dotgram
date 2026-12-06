@@ -325,6 +325,34 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Empty(Run(provider, "from edges where n == 1.5 select id"));
 	}
 
+	/// <summary>A host's format of a selected column writes it on every provider, in both forms of the JSON.</summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AHostsFormatWritesItsColumn(string provider)
+	{
+		var model = Formatted("yyyy-MM-dd");
+
+		Assert.Equal(["[1,\"2026-03-05\"]", "[2,null]", "[3,\"2026-04-01\"]"], model.QueryJsonRow(databases.Get(provider), "from edges order by id select id, when").ToList());
+		Assert.Equal(["{\"when\":\"2026-03-05\",\"id\":1}"], model.QueryJsonRow(databases.Get(provider), "from edges where id == 1 select when, id", format: QlJsonFormat.Object).ToList());
+
+		// Another model's format over the same text is that model's: a provider that caches the query by its shape
+		// reads each call's formats, not the first call's.
+		Assert.Equal(["[1,\"2026\"]"], Formatted("yyyy").QueryJsonRow(databases.Get(provider), "from edges where id == 1 select id, when").ToList());
+		Assert.Equal(["[1,\"2026-03-05\"]"], model.QueryJsonRow(databases.Get(provider), "from edges where id == 1 select id, when").ToList());
+
+		static QlModel<Edges> Formatted(string pattern)
+		{
+			var builder = new QlModelBuilder<Edges>();
+
+			builder.Format<DateTime>(d => d.ToString(pattern, System.Globalization.CultureInfo.InvariantCulture));
+			builder.Entity("edges", e => e.Rows)
+				.Column("id",   e => e.Id)
+				.Column("when", e => e.When);
+
+			return builder.Build();
+		}
+	}
+
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ListsEmptyAndOfEitherNullability(string provider)
