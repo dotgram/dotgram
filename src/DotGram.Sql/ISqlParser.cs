@@ -10,8 +10,13 @@ namespace DotGram.Sql;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each entry has one form here, a window of a text; the others — the whole text, from a position, answering only
-/// whether it is read, and throwing — are the extension methods of <see cref="SqlParserExtensions"/>.
+/// Each entry has two forms here, the whole text and a window of a text; the others — from a position, answering only
+/// whether it is read, and throwing — are the extension methods of <see cref="SqlParserExtensions"/>, which read
+/// through these two.
+/// </para>
+/// <para>
+/// The whole text is read to its end, spacing and comments after the value included, or refused where the reading
+/// stops.
 /// </para>
 /// <para>
 /// A window is read from its start and need not be read to its end: <see cref="SqlMatch{T}.Length"/> says how much of
@@ -24,8 +29,9 @@ namespace DotGram.Sql;
 /// what it reads where.
 /// </para>
 /// <para>
-/// Implemented by DotGram.Sql only; members may be added in a minor release. The whole forms of
-/// <see cref="SqlParserExtensions"/> throw <see cref="NotSupportedException"/> on an implementation outside it.
+/// A type written outside DotGram.Sql may implement it — a decorator that logs, or a stand-in for a test — and hands
+/// each form to what it wraps: the extension methods then read as they read on the parser wrapped. Members may be added
+/// in a minor release before 1.0, and a member added breaks every such type until it implements it.
 /// </para>
 /// </remarks>
 public interface ISqlParser
@@ -46,6 +52,20 @@ public interface ISqlParser
 	/// </summary>
 	SqlParserOptions Options { get; }
 
+	// Both forms of a script take what it is given last, optional: a call that leaves it out picks the form by the
+	// arguments it does pass, so what the rule guards against, an optional parameter added later to an overload that
+	// shipped, cannot happen between forms declared together.
+#pragma warning disable RS0026
+
+	/// <summary>
+	/// Reads the whole text as a script, as a client sends it.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <param name="script">What the script is given: its name, variables and the files it may include; for T-SQL.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseScript(string, int, int, ScriptOptions)"/>.</remarks>
+	SqlMatch<Batch[]> TryParseScript(string text, ScriptOptions? script = null);
+
 	/// <summary>
 	/// Reads a script, as a client sends it: batches, each a text of statements.
 	/// </summary>
@@ -59,8 +79,8 @@ public interface ISqlParser
 	/// The whole window is read, or a refusal says where it stops.
 	/// <list type="table">
 	/// <listheader><term>Dialect</term><description>Reads</description></listheader>
-	/// <item><term>T-SQL</term><description>A sqlcmd script: <c>GO</c> lines, <c>:setvar</c>, <c>:r</c>, <c>$(name)</c>, cut as <see cref="SqlScript.Read"/> cuts it; each batch read as <see cref="TryParseSql"/> reads it, at this parser's level.</description></item>
-	/// <item><term>Standard, PostgreSQL</term><description>Plain SQL, sent in one go: one batch of what <see cref="TryParseSql"/> reads. An empty text is no batch; spacing or a comment alone is one batch of no statements.</description></item>
+	/// <item><term>T-SQL</term><description>A sqlcmd script: <c>GO</c> lines, <c>:setvar</c>, <c>:r</c>, <c>$(name)</c>, cut as <see cref="SqlScript.Read"/> cuts it; each batch read as <see cref="TryParseSql(string, int, int)"/> reads it, at this parser's level.</description></item>
+	/// <item><term>Standard, PostgreSQL</term><description>Plain SQL, sent in one go: one batch of what <see cref="TryParseSql(string, int, int)"/> reads. An empty text is no batch; spacing or a comment alone is one batch of no statements.</description></item>
 	/// </list>
 	/// Positions are offsets into <paramref name="text"/>; in a T-SQL batch where a variable was substituted, its
 	/// <see cref="Batch.Source"/> maps them back. A window that is not the whole text is cut as a script of its own,
@@ -68,6 +88,16 @@ public interface ISqlParser
 	/// <see cref="Batch.Source"/> are windows of <paramref name="text"/>.
 	/// </remarks>
 	SqlMatch<Batch[]> TryParseScript(string text, int at, int length, ScriptOptions? script = null);
+
+#pragma warning restore RS0026
+
+	/// <summary>
+	/// Reads the whole text as a text of statements.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseSql(string, int, int)"/>.</remarks>
+	SqlMatch<Statement[]> TryParseSql(string text);
 
 	/// <summary>
 	/// Reads a text of statements: what a program sends the server in one call.
@@ -89,6 +119,14 @@ public interface ISqlParser
 	SqlMatch<Statement[]> TryParseSql(string text, int at, int length);
 
 	/// <summary>
+	/// Reads the whole text as one statement.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseStatement(string, int, int)"/>.</remarks>
+	SqlMatch<Statement> TryParseStatement(string text);
+
+	/// <summary>
 	/// Reads one statement.
 	/// </summary>
 	/// <param name="text">The text the window is in.</param>
@@ -108,6 +146,14 @@ public interface ISqlParser
 	SqlMatch<Statement> TryParseStatement(string text, int at, int length);
 
 	/// <summary>
+	/// Reads the whole text as a search condition.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseSearchCondition(string, int, int)"/>.</remarks>
+	SqlMatch<Expression> TryParseSearchCondition(string text);
+
+	/// <summary>
 	/// Reads a search condition: what stands after <c>WHERE</c>.
 	/// </summary>
 	/// <param name="text">The text the window is in.</param>
@@ -120,10 +166,18 @@ public interface ISqlParser
 	/// <listheader><term>Dialect</term><description>Reads</description></listheader>
 	/// <item><term>T-SQL</term><description>A search condition at this parser's level.</description></item>
 	/// <item><term>SQL:2023, SQL-92</term><description>The standard's search condition.</description></item>
-	/// <item><term>PostgreSQL</term><description>An expression, as <see cref="TryParseExpression"/> reads it: PostgreSQL's grammar does not tell a condition from a value.</description></item>
+	/// <item><term>PostgreSQL</term><description>An expression, as <see cref="TryParseExpression(string, int, int)"/> reads it: PostgreSQL's grammar does not tell a condition from a value.</description></item>
 	/// </list>
 	/// </remarks>
 	SqlMatch<Expression> TryParseSearchCondition(string text, int at, int length);
+
+	/// <summary>
+	/// Reads the whole text as a value expression.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseExpression(string, int, int)"/>.</remarks>
+	SqlMatch<Expression> TryParseExpression(string text);
 
 	/// <summary>
 	/// Reads a value expression.
@@ -145,6 +199,14 @@ public interface ISqlParser
 	SqlMatch<Expression> TryParseExpression(string text, int at, int length);
 
 	/// <summary>
+	/// Reads the whole text as one literal.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseValue(string, int, int)"/>.</remarks>
+	SqlMatch<LiteralValue> TryParseValue(string text);
+
+	/// <summary>
 	/// Reads one literal as the dialect writes it, a sign on a number and <c>NULL</c> included; not an expression, so
 	/// <c>1+1</c>, <c>-x</c>, <c>(0)</c> and <c>CAST(…)</c> are refused.
 	/// </summary>
@@ -163,6 +225,14 @@ public interface ISqlParser
 	/// </list>
 	/// </remarks>
 	SqlMatch<LiteralValue> TryParseValue(string text, int at, int length);
+
+	/// <summary>
+	/// Reads the whole text as a data type.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+	/// <remarks>What each dialect reads: <see cref="TryParseDataType(string, int, int)"/>.</remarks>
+	SqlMatch<DataType> TryParseDataType(string text);
 
 	/// <summary>
 	/// Reads a data type, as a cast's target is written.
@@ -186,7 +256,10 @@ public interface ISqlParser
 /// <summary>
 /// A parser of SQL Server's T-SQL at one compatibility level.
 /// </summary>
-/// <remarks>Implemented by DotGram.Sql only; members may be added in a minor release.</remarks>
+/// <remarks>
+/// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
+/// it.
+/// </remarks>
 public interface ITransactSqlParser : ISqlParser
 {
 	/// <summary>
@@ -199,7 +272,8 @@ public interface ITransactSqlParser : ISqlParser
 /// A parser of one edition of the SQL standard.
 /// </summary>
 /// <remarks>
-/// Implemented by DotGram.Sql only; members may be added in a minor release. Its trees carry no span: the
+/// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
+/// it. Its trees carry no span: the
 /// standard's grammars have no located reading yet, so <see cref="SqlParserOptions.Locations"/> changes nothing here.
 /// </remarks>
 public interface IStandardSqlParser : ISqlParser
@@ -213,7 +287,10 @@ public interface IStandardSqlParser : ISqlParser
 /// <summary>
 /// A parser of PostgreSQL's SQL.
 /// </summary>
-/// <remarks>Implemented by DotGram.Sql only; members may be added in a minor release.</remarks>
+/// <remarks>
+/// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
+/// it.
+/// </remarks>
 public interface IPostgreSqlParser : ISqlParser
 {
 	/// <summary>

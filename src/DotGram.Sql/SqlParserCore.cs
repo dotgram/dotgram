@@ -5,8 +5,9 @@ using DotGram.Sql.Ast;
 namespace DotGram.Sql;
 
 // What every dialect's parser shares: the arguments checked once, before a dialect reads, and the forms of each entry
-// the extension methods read through. A dialect's class says only how each form reads; whether a reading locates and
-// the limits it holds the text to are the instance's, handed into each call, so nothing a process shares is read.
+// the extension methods read through: the interface's two, and the faster ones they take on a parser of this package.
+// A dialect's class says only how each form reads; whether a reading locates and the limits it holds the text to are
+// the instance's, handed into each call, so nothing a process shares is read.
 abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 {
 	public abstract SqlDialect Dialect { get; }
@@ -18,11 +19,25 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 	/// <summary>The version as a value of the dialect's enum.</summary>
 	protected abstract Enum VersionValue { get; }
 
+	public SqlMatch<Batch[]> TryParseScript(string text, ScriptOptions? script = null)
+	{
+		CheckText(text);
+
+		return WholeScript(text, script);
+	}
+
 	public SqlMatch<Batch[]> TryParseScript(string text, int at, int length, ScriptOptions? script = null)
 	{
 		CheckWindow(text, at, length);
 
 		return WindowScript(text, at, length, script);
+	}
+
+	public SqlMatch<Statement[]> TryParseSql(string text)
+	{
+		CheckText(text);
+
+		return WholeSql(text);
 	}
 
 	public SqlMatch<Statement[]> TryParseSql(string text, int at, int length)
@@ -32,11 +47,25 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 		return WindowSql(text, at, length);
 	}
 
+	public SqlMatch<Statement> TryParseStatement(string text)
+	{
+		CheckText(text);
+
+		return WholeStatement(text);
+	}
+
 	public SqlMatch<Statement> TryParseStatement(string text, int at, int length)
 	{
 		CheckWindow(text, at, length);
 
 		return WindowStatement(text, at, length);
+	}
+
+	public SqlMatch<Expression> TryParseSearchCondition(string text)
+	{
+		CheckText(text);
+
+		return WholeSearchCondition(text);
 	}
 
 	public SqlMatch<Expression> TryParseSearchCondition(string text, int at, int length)
@@ -46,6 +75,13 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 		return WindowSearchCondition(text, at, length);
 	}
 
+	public SqlMatch<Expression> TryParseExpression(string text)
+	{
+		CheckText(text);
+
+		return WholeExpression(text);
+	}
+
 	public SqlMatch<Expression> TryParseExpression(string text, int at, int length)
 	{
 		CheckWindow(text, at, length);
@@ -53,11 +89,25 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 		return WindowExpression(text, at, length);
 	}
 
+	public SqlMatch<LiteralValue> TryParseValue(string text)
+	{
+		CheckText(text);
+
+		return WholeValue(text);
+	}
+
 	public SqlMatch<LiteralValue> TryParseValue(string text, int at, int length)
 	{
 		CheckWindow(text, at, length);
 
 		return WindowValue(text, at, length);
+	}
+
+	public SqlMatch<DataType> TryParseDataType(string text)
+	{
+		CheckText(text);
+
+		return WholeDataType(text);
 	}
 
 	public SqlMatch<DataType> TryParseDataType(string text, int at, int length)
@@ -111,6 +161,13 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 	/// </summary>
 	internal abstract SqlMatch<Statement[]> ReadBatch(ScriptBatch batch);
 
+	/// <summary>The check every whole form makes before a dialect reads.</summary>
+	internal static void CheckText(string text)
+	{
+		if (text is null)
+			throw new ArgumentNullException(nameof(text));
+	}
+
 	/// <summary>The checks every window form makes before a dialect reads.</summary>
 	internal static void CheckWindow(string text, int at, int length)
 	{
@@ -145,21 +202,22 @@ abstract class SqlParserCore(SqlParserOptions options) : ISqlParser
 	}
 
 	/// <summary>
-	/// One batch of plain SQL read whole, by a dialect whose readings do not say where they ended: the window, and where
-	/// that stops short of the batch's end, the batch's text again as a text of its own, which reads to its end or says
-	/// why not. That refusal is the batch's, moved back into its text.
+	/// One batch of plain SQL read whole, by a dialect whose readings do not say where they ended, or by a parser outside
+	/// this package, which has only the interface's two forms: the window, and where that stops short of the batch's end,
+	/// the batch's text again as a text of its own, which reads to its end or says why not. That refusal is the batch's,
+	/// moved back into its text.
 	/// </summary>
-	internal static SqlMatch<Statement[]> PlainBatch(SqlParserCore parser, ScriptBatch batch)
+	internal static SqlMatch<Statement[]> PlainBatch(ISqlParser parser, ScriptBatch batch)
 	{
 		if (batch.At == 0 && batch.Length == batch.Text.Length)
-			return parser.WholeSql(batch.Text);
+			return parser.TryParseSql(batch.Text);
 
-		var window = parser.WindowSql(batch.Text, batch.At, batch.Length);
+		var window = parser.TryParseSql(batch.Text, batch.At, batch.Length);
 
 		if (window.IsSuccess && window.Position + window.Length == batch.At + batch.Length)
 			return window;
 
-		var alone = parser.WholeSql(batch.ToString());
+		var alone = parser.TryParseSql(batch.ToString());
 
 		if (!alone.IsSuccess)
 			return alone.Moved<Statement[]>(alone.Position + batch.At);

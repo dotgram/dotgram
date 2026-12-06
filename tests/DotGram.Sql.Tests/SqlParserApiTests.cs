@@ -206,7 +206,9 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Throws<ArgumentNullException>(() => parser.TryParseSql((string)null!));
 		Assert.Throws<ArgumentNullException>(() => parser.TryParseSql(null!, 0, 0));
 		Assert.Throws<ArgumentNullException>(() => parser.TryParseStatement((string)null!, out _));
-		Assert.Throws<ArgumentNullException>(() => ((ISqlParser)null!).TryParseSql("SELECT 1"));
+		Assert.Throws<ArgumentNullException>(() => ((ISqlParser)null!).ParseSql("SELECT 1"));
+		Assert.Throws<ArgumentNullException>(() => ((ISqlParser)null!).TryParseSql("SELECT 1", out _));
+		Assert.Throws<ArgumentNullException>(() => ((ISqlParser)null!).TryParseSql("SELECT 1", 0));
 		Assert.Throws<ArgumentNullException>(() => parser.TryParseSql((ScriptBatch)null!));
 		Assert.Throws<ArgumentOutOfRangeException>(() => parser.TryParseSql("SELECT 1", -1, 1));
 		Assert.Throws<ArgumentOutOfRangeException>(() => parser.TryParseSql("SELECT 1", 9, 0));
