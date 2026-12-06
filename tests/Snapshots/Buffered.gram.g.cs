@@ -4956,21 +4956,25 @@ namespace DotGram.Snapshots
 			internal void Reset()
 			{
 				Entries.Clear();
-				global::System.Array.Clear(_values, 0, _valuesUsed);
+				LinkedUpTo = 0;
+
+				// A reading that built no value (a measure) wrote no table.
+				if (_valuesUsed == 0)
+					return;
+
+				var used = _valuesUsed;
+
+				global::System.MemoryExtensions.AsSpan(_values, 0, used).Clear();
 
 				// A rule call that captures nothing this parse never writes its own head, so
 				// whatever a previous parse through the same pooled slot left there has to be
 				// cleared here instead — otherwise a lookup falls through to a stale chain from
 				// an earlier parse, one that can splice into a cycle once enough reuse has
 				// pointed two heads at each other.
-				for (var i = 0; i < _valuesUsed; i++)
-				{
-					_linkHeads[i] = -1;
-					_linkNexts[i] = -1;
-				}
+				global::System.MemoryExtensions.AsSpan(_linkHeads, 0, used).Fill(-1);
+				global::System.MemoryExtensions.AsSpan(_linkNexts, 0, used).Fill(-1);
 
 				_valuesUsed = 0;
-				LinkedUpTo = 0;
 			}
 		}
 
