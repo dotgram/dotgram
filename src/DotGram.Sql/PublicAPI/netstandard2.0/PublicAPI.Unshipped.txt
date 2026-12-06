@@ -268,11 +268,6 @@ DotGram.Sql.Ast.MergeInsertAction.DoNothing.init -> void
 DotGram.Sql.Ast.MergeMatchedAction.DoNothing
 DotGram.Sql.Ast.MergeMatchedAction.DoNothing.DoNothing() -> void
 DotGram.Sql.Ast.MergeMatchedAction.DoNothing.Equals(DotGram.Sql.Ast.MergeMatchedAction.DoNothing? other) -> bool
-DotGram.Sql.Ast.NumericTypeKind.Float4 = 14 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Float8 = 15 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Int2 = 11 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Int4 = 12 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Int8 = 13 -> DotGram.Sql.Ast.NumericTypeKind
 DotGram.Sql.Ast.ObjectKind
 DotGram.Sql.Ast.ObjectKind.AccessMethod = 13 -> DotGram.Sql.Ast.ObjectKind
 DotGram.Sql.Ast.ObjectKind.Aggregate = 32 -> DotGram.Sql.Ast.ObjectKind
