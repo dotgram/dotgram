@@ -136,13 +136,23 @@ sealed partial class Binder
 		}
 	}
 
-	/// <summary>A number: an <c>int</c>, <c>long</c> or <c>decimal</c> as written, a <c>double</c> with an exponent — or the type the other side has, where the number is exactly one of those.</summary>
+	/// <summary>
+	/// A number: the type the other side has, read as C# reads the number with that type's suffix, where it is a value
+	/// of it; otherwise its own type as C# gives it, an <c>int</c> or a <c>long</c>, or a <c>double</c> with a point or
+	/// an exponent. Taking the other side's type is the language's own rule: C# would refuse <c>decimalField == 1.5</c>.
+	/// </summary>
 	BoundExpr Number(string text, int position, ScalarType? expected)
 	{
-		if (expected is { IsNumeric: true } target && Numbers.Convert(text, target.Type) is { } adapted)
-			return new BoundLiteral(adapted, target.WithNullable(false), position);
+		if (expected is { IsNumeric: true } target)
+		{
+			if (Numbers.Convert(text, target.Type) is { } adapted)
+				return new BoundLiteral(adapted, target.WithNullable(false), position);
 
-		var natural = Numbers.Natural(text) ?? throw Error(QlErrorCode.Overflow, $"`{text}` is too large for a number of the language.", position);
+			if (Numbers.TakesAnyNumber(target.Type))
+				throw Error(QlErrorCode.Overflow, $"`{text}` is outside the range of a {target.Name}.", position);
+		}
+
+		var natural = Numbers.Natural(text) ?? throw Error(QlErrorCode.Overflow, $"`{text}` is too large for a number of the language: an integer past a long, or a double past its range.", position);
 
 		return new BoundLiteral(natural, ScalarType.Of(Numbers.TypeOf(natural), false), position);
 	}
@@ -150,6 +160,10 @@ sealed partial class Binder
 	BoundExpr TypedLiteral(TypedLiteralExpr typed)
 	{
 		var text = Unescape(typed.Value);
+
+		// Its text is a string like any other, bounded as one, before anything reads it.
+		if (text.Length > _options.MaxStringLength)
+			throw Error(QlErrorCode.Limit, $"The string is longer than {_options.MaxStringLength} characters.", typed.Value.Position);
 
 		if (Names.Comparer.Equals(typed.Type.Text, "timestamp"))
 		{
@@ -261,7 +275,7 @@ sealed partial class Binder
 			throw Error(QlErrorCode.Type, $"`null` is not a number: `{op}` takes numbers.", binary.Position);
 
 		var common = Numbers.Common(left.Type.Type, right.Type.Type)
-			?? throw Error(QlErrorCode.Type, $"`{op}` does not mix {left.Type.Name} and {right.Type.Name}: they do not convert to each other without loss.", binary.Position);
+			?? throw Error(QlErrorCode.Type, $"`{op}` does not mix {left.Type.Name} and {right.Type.Name}: neither converts to the other implicitly, as in C#.", binary.Position);
 
 		var type     = ScalarType.Of(common, left.Type.Nullable || right.Type.Nullable);
 		var integral = common is QlType.Int or QlType.Long;
@@ -307,7 +321,7 @@ sealed partial class Binder
 		if (left.Type.IsNumeric && right.Type.IsNumeric)
 		{
 			var common = Numbers.Common(left.Type.Type, right.Type.Type)
-				?? throw Error(QlErrorCode.Type, $"`{symbol}` does not compare {left.Type.Name} with {right.Type.Name}: they do not convert to each other without loss.", position);
+				?? throw Error(QlErrorCode.Type, $"`{symbol}` does not compare {left.Type.Name} with {right.Type.Name}: neither converts to the other implicitly, as in C#.", position);
 
 			type = ScalarType.Of(common, left.Type.Nullable || right.Type.Nullable);
 		}
@@ -483,10 +497,12 @@ sealed partial class Binder
 
 	BoundExpr BindMember(MemberExpr member)
 	{
-		if (member.Target is NameExpr target && Find(target.Name.Text) is null && Names.Comparer.Equals(target.Name.Text, _qualifier))
+		if (member.Target is NameExpr alias && _selectAt is { } at && Find(alias.Name.Text) is null && Names.Comparer.Equals(alias.Name.Text, _qualifier))
+			throw Error(QlErrorCode.UnknownName, $"`{alias.Name.Text}` is not available after the `select` at {at}.", alias.Position);
+
+		if (IsQualifier(member))
 		{
-			if (_selectAt is { } at)
-				throw Error(QlErrorCode.UnknownName, $"`{target.Name.Text}` is not available after the `select` at {at}.", target.Position);
+			var target = (NameExpr)member.Target;
 
 			if (member.Arguments is not null)
 				throw Error(QlErrorCode.Type, $"`{target.Name.Text}.{member.Name.Text}` is a field, not a call.", member.Name.Position);

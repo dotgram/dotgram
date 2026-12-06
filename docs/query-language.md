@@ -78,8 +78,12 @@ select id, status, net
 - **The head** comes first, in any of three spellings that mean the same: `from orders`,
   `from orders o` or `from orders as o` (the entity, then an alias), and `from o in orders` (the name,
   then the entity). Every source has a name: its alias or the entity's name; fields are written after it
-  (`o.total`) or alone. Then any number of clauses in any order, each applied where it is written, as a
-  call of its own:
+  (`o.total`) or alone. Names are read as SQL reads them: a name alone is a value — a `let`, a column
+  of a `select` or a field — and the source only where it is none of them; `o.x` is the field `x` where
+  `x` is a field, and otherwise a member of the value `o` names. So the alias may be a field's or a
+  `let`'s name: in `from orders status where status.Length > 3 && status.id > 1`, `status.Length` is the
+  field's length and `status.id` the field `id`. Then any number of clauses in any order, each applied
+  where it is written, as a call of its own:
 
   | Clause | Does |
   | --- | --- |
@@ -100,22 +104,39 @@ select id, status, net
   Sort) is not given by `*` either, and naming it later is refused as a field the model does not have.
   A column that is not a name still needs `as`. `*` stands alone: not `o.*`, not `* as x`.
 - **Values**: the entity's fields, by name or after the alias (`o.total`); names of `let`s and
-  `select` columns; parameters `@name`; numbers, which take the type of what they meet (`total > 1.5`);
+  `select` columns; parameters `@name`; numbers (below);
   strings in `'…'` or `"…"` with the escapes `\\`, `\'`, `\"` and `\uXXXX`; `true`, `false`, `null`;
   `timestamp '2026-01-01 10:00:00'` and `timestamptz '2026-01-01 10:00:00+02:00'`.
+- **Numbers** are typed as C# types them, and computed as the provider translates them. Two typed
+  values meet where C# converts one to the other implicitly: `int` to `long` to `decimal`, and `int`
+  or `long` to `double`, which rounds a `long` past 2^53 as C# does; a `decimal` and a `double` do not
+  meet (`total == score` is refused). A number alone is an `int`, then a `long`, and a `double` with a
+  point or an exponent (`select 1.5` is a `double`). A number that meets a typed value takes its type,
+  read as C# reads the number with that type's suffix: `total > 1.5` is `1.5m`, `1e-29` against a
+  `decimal` is `0m`, `1e-400` against a `double` is 0, `9007199254740993` against a `double` is 2^53,
+  and `qty == 1.0` compares integers. Taking the other side's type is the language's own rule — C#
+  would refuse `decimalField == 1.5` (CS0019) — since the language has no suffixes. Only a number past
+  the range of its type overflows (`QlErrorCode.Overflow`): `1e30` against a `decimal`, `1e400`, and an
+  integer past `long` that meets no `decimal` or `double`, which C# would make a `ulong` and the language
+  refuses.
 - **Operators**, at C#'s precedence: `*` `/` `%`, `+` `-`, the comparisons `==` `!=` `<` `<=` `>`
-  `>=`, `&&`, `||`, and the unary `!` and `-`. `x [not] in (a, b)` (any values of the type of `x`), `x [not] in @list`,
+  `>=`, `&&`, `||`, and the unary `!` and `-`. `x [not] in (a, b)` (any values of the type of `x`, or
+  none: `in ()` is `Contains` over an empty array, which the provider answers), `x [not] in @list`,
   `x [not] between a and b`, `x is [not] null`, `x [not] like p` (below). `!` binds as in C#,
   tighter than any binary operator; where C# and SQL's `NOT` would read a text differently — `!a == b`, `!flag is null` —
   the text is refused and asks for `!(a == b)` or `(!a) == b`.
 - **Members**: `Length`, `Contains(s)`, `StartsWith(s)`, `EndsWith(s)`, `ToUpper()`, `ToLower()`,
   `Trim()` of a string; `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Date` of a timestamp. The
   string may be any string, a literal or a `let` too; what a provider cannot compute it refuses itself.
+  A member is the member itself, and of a null, or with a null, it is what the provider computes: SQL
+  reads `shipped.Month` of a null as null and a test of a null as not true; LINQ to Objects throws, as C#
+  does.
 - **Aggregates**, in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)` (the rows
-  where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once
-  and give one row — with no rows, `Count` is 0 and the others null. `x` is any value, a constant too:
-  `Sum(1)` counts the rows. An integer's average is a
-  `double`. There is no `group by` yet.
+  where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once,
+  as a group by a constant, and what they give is the provider's: over no rows SQL's aggregates give
+  one row, `Count` 0 and the others null, and LINQ to Objects and EF Core give no row; a `Sum` of
+  nulls alone is null in SQL and 0 in LINQ to Objects and EF Core. `x` is any value, a constant too:
+  `Sum(1)` counts the rows. An integer's average is a `double`. There is no `group by` yet.
 - **Null** compares as in C#, not as in SQL: `x == null` tests for null, `x != 1` holds where `x` is
   null.
 - **Words** of the language are words only where a name cannot stand, so a field may be called
@@ -159,16 +180,19 @@ patterns.
 
 ## Values
 
-Parameters are passed by name, without the `@`, in a dictionary. A value is converted to the
-parameter's type — the type of what it is compared with — without loss and without culture, or
-refused with `QlErrorCode.Parameter`:
+Parameters are passed by name, without the `@`, in a dictionary; names ignore case, and two values
+whose names differ only in case are refused with `QlErrorCode.Parameter`. A value is converted to the
+parameter's type — the type of what it is compared with — as C# converts it implicitly, without
+culture, or refused with `QlErrorCode.Parameter`; what C# converts only explicitly, the host converts
+before passing it:
 
 | Parameter | Takes |
 | --- | --- |
 | `bool` | `bool` |
-| `int`, `long` | any integer in range; a `decimal` or a `double` with an integral value in range |
-| `decimal` | any integer; `decimal`; `double`, by its shortest decimal text |
-| `double` | any integer up to 2^53; `decimal`; `double` |
+| `int` | `sbyte`, `byte`, `short`, `ushort`, `int` |
+| `long` | those, `uint`, `long` |
+| `decimal` | any integer, `ulong` too; `decimal` — not a `double` or a `float` |
+| `double` | any integer, rounded past 2^53 as C# rounds it; `float`; a finite `double` — not a `decimal` |
 | `string` | `string` |
 | `DateTime` | `DateTime`; an ISO 8601 string without an offset, or with `Z` |
 | `DateTimeOffset` | `DateTimeOffset`; a UTC `DateTime`; an ISO 8601 string with an offset or `Z` |
@@ -176,8 +200,14 @@ refused with `QlErrorCode.Parameter`:
 | any other type | a value of that type |
 
 A list after `in @list` is any enumerable but a string or a `byte[]`, each item converted the same
-way. `null` is taken where the parameter may be null. `Describe(text).Parameters` gives each
+way. `null` is taken where the parameter may be null, and is passed as null: the provider compares it
+(`id == @p` with a null is a comparison with a null). `Describe(text).Parameters` gives each
 parameter's type, whether it is a list and whether it takes null.
+
+A parameter has the type of the first place that types it, the text read from left to right: in
+`where qty > @n && id < @n` it is an `int`, from `qty`. A later place that wants another type is
+refused — `where qty > @n && total > @n` says that `@n` stands for an `int` and for a `decimal` — and
+so is a parameter no place types, as in `where @a == @b`.
 
 ## Types outside the language
 
@@ -322,7 +352,7 @@ command timeout and cancellation are the host's.
 | `Type` | a value of the wrong type where it stands, an operator its type does not have |
 | `Limit` | a bound of `QlOptions` |
 | `Parameter` | a value missing, of a type that does not convert, or too large |
-| `DivisionByZero`, `Overflow` | arithmetic of literals and parameters, computed before the query runs |
+| `DivisionByZero`, `Overflow` | arithmetic of literals and parameters, computed before the query runs; `Overflow` also for a number past the range of its type |
 
 Anything else — a timeout, a database error, a value the provider cannot read, an exception from
 a format — is the provider's or the host's own exception. `Error.ToJson()` is the refusal as a JSON

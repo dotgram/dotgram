@@ -18,7 +18,7 @@ static class Arguments
 
 		foreach (var parameter in query.Parameters)
 		{
-			if (!TryFind(given, parameter.Name, out var value))
+			if (!TryFind(given, parameter, out var value))
 				throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` has no value.", parameter);
 
 			var type = parameter.Type!.Value;
@@ -56,28 +56,33 @@ static class Arguments
 		return values;
 	}
 
-	static bool TryFind(IReadOnlyDictionary<string, object?>? given, string name, out object? value)
+	/// <summary>
+	/// The value of <paramref name="parameter"/>, its name matched as the text's names are, ignoring case. A host's
+	/// dictionary may tell `p` from `P`; the text cannot, so two values under names that differ only in case are one
+	/// name given twice, and refused, rather than one of them chosen by how the dictionary compares.
+	/// </summary>
+	static bool TryFind(IReadOnlyDictionary<string, object?>? given, Parameter parameter, out object? value)
 	{
 		value = null;
 
 		if (given is null)
 			return false;
 
-		if (given.TryGetValue(name, out value))
-			return true;
+		string? found = null;
 
-		// The text's names ignore case; a host's dictionary may not.
 		foreach (var pair in given)
 		{
-			if (Names.Comparer.Equals(pair.Key, name))
-			{
-				value = pair.Value;
+			if (!Names.Comparer.Equals(pair.Key, parameter.Name))
+				continue;
 
-				return true;
-			}
+			if (found is not null)
+				throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is given twice, as `{found}` and as `{pair.Key}`: names ignore case.", parameter);
+
+			found = pair.Key;
+			value = pair.Value;
 		}
 
-		return false;
+		return found is not null;
 	}
 
 	static object? One(Parameter parameter, ScalarType type, object? value, QlOptions options)
@@ -91,7 +96,7 @@ static class Arguments
 		}
 
 		if (!Coercion.TryConvert(value, type, out var converted))
-			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` takes {(type.Type == QlType.Other ? "a value of type " + type.Name : "a " + type.Name)}, and `{ScalarType.ShortName(value.GetType())}` does not convert to it without loss.", parameter);
+			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is {(type.Type == QlType.Other ? "a value of type " + type.Name : "a " + type.Name)} here, and a `{ScalarType.ShortName(value.GetType())}` is not converted to it implicitly: convert it before passing it.", parameter);
 
 		if (converted is string text && text.Length > options.MaxStringLength)
 			throw Error(QlErrorCode.Limit, $"`@{parameter.Name}` is longer than {options.MaxStringLength} characters.", parameter);

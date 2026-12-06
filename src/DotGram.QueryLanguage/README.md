@@ -58,10 +58,10 @@ text is the client's error, answered with a JSON document of the same kind.
 ```csharp
 app.MapPost("/query", async (QueryRequest request, AppDb db, CancellationToken cancellationToken) =>
 {
-    var values = request.Values?.ToDictionary(v => v.Key, v => Loose(v.Value));
-
     try
     {
+        var values = Values(model.Describe(request.Text), request.Values);
+
         return Results.Text(await model.ToJsonAsync(db, request.Text, values, cancellationToken: cancellationToken), "application/json");
     }
     catch (QlException e)
@@ -73,25 +73,31 @@ app.MapPost("/query", async (QueryRequest request, AppDb db, CancellationToken c
 
 record QueryRequest(string Text, Dictionary<string, JsonElement>? Values);
 
-// A JSON value as the library takes it: it converts to each parameter's type without loss, so read
-// a number as exactly as JSON wrote it — an integer, then a decimal, a double only as a last resort.
-static object? Loose(JsonElement value)
+// The values as the text's parameters take them. A JSON number has no type of its own, and the
+// library converts a value only as C# does implicitly (an int to a long, never a long to an int), so
+// each number is read as its parameter's type; one that is not a value of it is refused by the call.
+static Dictionary<string, object?>? Values(QlQueryInfo info, Dictionary<string, JsonElement>? given)
+{
+    return given?.ToDictionary(v => v.Key, v => Read(v.Value, info.Parameters.FirstOrDefault(p => string.Equals(p.Name, v.Key, StringComparison.OrdinalIgnoreCase))?.Type));
+}
+
+static object? Read(JsonElement value, QlType? type)
 {
     switch (value.ValueKind)
     {
         case JsonValueKind.Number:
-            if (value.TryGetInt64(out var integer))
-                return integer;
-
-            if (value.TryGetDecimal(out var exact))
-                return exact;
-
-            return value.GetDouble();
+            return type switch
+            {
+                QlType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
+                QlType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
+                QlType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
+                _              => value.GetDouble(),
+            };
 
         case JsonValueKind.String: return value.GetString();
         case JsonValueKind.True:   return true;
         case JsonValueKind.False:  return false;
-        case JsonValueKind.Array:  return value.EnumerateArray().Select(Loose).ToList();
+        case JsonValueKind.Array:  return value.EnumerateArray().Select(item => Read(item, type)).ToList();
         default:                   return null;
     }
 }

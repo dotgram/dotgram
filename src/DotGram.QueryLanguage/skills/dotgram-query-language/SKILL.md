@@ -87,11 +87,13 @@ var rows = model.QueryData(db, "from orders where total > @min && status in @sta
 ```
 
 - **Never splice user values into the text.** The value of a parameter is a parameter of the SQL.
-- A value converts to the parameter's type only without loss and without culture: any integer for
-  an `int` in range, any integer, `decimal` or `double` for a `decimal`, an ISO 8601 string for a
-  `DateTime`, a `"D"` string for a `Guid`. Anything else is `QlErrorCode.Parameter`.
-- From JSON, read numbers as `long`, then `decimal`, and `double` only as a last resort (the README's
-  `Loose`), so that nothing is rounded before the library sees it.
+- A value converts to the parameter's type as C# converts it implicitly, without culture: a narrower
+  integer for an `int`, any integer for a `long` (but a `ulong`), a `decimal` or any integer for a
+  `decimal`, a `double`, a `float` or any integer for a `double`; an ISO 8601 string for a `DateTime`,
+  a `"D"` string for a `Guid`. Never a `double` for a `decimal` or back, never a `long` for an `int`.
+  Anything else is `QlErrorCode.Parameter`.
+- From JSON, read each number as its parameter's type, from `Describe(text).Parameters` (the README's
+  `Read`): a JSON number has no type of its own, and the library converts only as C# does implicitly.
 - A list for `in @list` is any enumerable except a string or a `byte[]`, at most `MaxInList` long.
 - `Describe(text).Parameters` says each parameter's type, whether it is a list and whether it
   takes null — for building a form, not needed for a call.
@@ -119,7 +121,8 @@ catch (QlException e)          // the text or a value: the client's error
 ## 5. What the language says
 
 - The head is `from <entity> [[as] alias]` or `from <alias> in <entity>`; the three spellings mean the same, and
-  every source has a name: its alias or the entity's name. `orderby` is `order by`, `ascending` is `asc`,
+  every source has a name: its alias or the entity's name. A name alone is a `let`, a column or a field
+  before it is the source; `o.x` is the field `x` where `x` is a field, else a member of the value `o`. `orderby` is `order by`, `ascending` is `asc`,
   `descending` is `desc`. Then any number of `where`, `let n = …`, `select`, `order by`, `skip`, `take`,
   in any order; each is applied where it is written. `select` replaces the row: after it, only its
   columns can be named. `*` in the list is the projection of the last method (the row's columns, once);
@@ -130,10 +133,11 @@ catch (QlException e)          // the text or a value: the client's error
 - Strings in `'…'` or `"…"`, escapes `\\`, `\'`, `\"`, `\uXXXX`; `timestamp '2026-01-01 10:00'`,
   `timestamptz '…+02:00'`. Comments `--` and `/* */`.
 - Members: `Length`, `Contains`, `StartsWith`, `EndsWith`, `ToUpper()`, `ToLower()`, `Trim()` on
-  strings, which may be literals too; `Year` … `Second`, `Date` on dates.
+  strings, which may be literals too; `Year` … `Second`, `Date` on dates. A member of a null is what
+  the provider computes: null in SQL; LINQ to Objects throws.
 - Aggregates over all rows in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)`,
-  `Sum`, `Avg`, `Min`, `Max` of any value, a constant too; no rows give one row with `Count` 0 and the others null. No `group by`,
-  `join` or `distinct` yet.
+  `Sum`, `Avg`, `Min`, `Max` of any value, a constant too. What no rows give is the provider's: SQL one
+  row with `Count` 0, LINQ to Objects and EF Core none. No `group by`, `join` or `distinct` yet.
 - Null compares as in C#, not as in SQL: `x == null` tests for null, and `x != 1` holds where `x` is null.
 
 ## 6. Types and formats

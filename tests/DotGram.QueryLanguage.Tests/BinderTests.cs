@@ -81,7 +81,6 @@ public sealed class BinderTests
 		Describe("from orders where orders.qty > 1 select orders.id");
 
 		Fails("from o in orders where orders.qty > 1", QlErrorCode.UnknownName, 23);
-		Fails("from total in orders", QlErrorCode.Syntax, 5);
 	}
 
 	[Fact]
@@ -91,10 +90,58 @@ public sealed class BinderTests
 		Fails("from orders o select o", QlErrorCode.Type, 21);
 	}
 
+	/// <summary>
+	/// Names are read by SQL's rule: a name alone is a value — a <c>let</c>, a column or a field — before it is the alias,
+	/// and <c>alias.x</c> is the field <c>x</c> where <c>x</c> is a field, and otherwise a member of the value the alias
+	/// also names.
+	/// </summary>
 	[Fact]
-	public void AnAliasIsNotAField()
+	public void AnAliasMayBeANameOfAFieldOrALet()
 	{
-		Fails("from orders total", QlErrorCode.Syntax, 12);
+		var total = Describe("from orders total where total > 1 && total.qty > 1 select total, total.id");
+
+		Assert.Equal([(QlType.Decimal, "total"), (QlType.Int, "id")], total.Columns.Select(c => (c.Type, c.Name)));
+		Describe("from total in orders where total > 1 select total");
+
+		// The alias and a string field: `.Length` is the field's, `.id` the alias's.
+		var customer = Describe("from orders customer where customer.Length > 1 && customer.id > 1 select customer.Length as n, customer.id, customer");
+
+		Assert.Equal([QlType.Int, QlType.Int, QlType.String], customer.Columns.Select(c => c.Type));
+
+		// A `let` and a column of the alias's name: the name alone is the value, `o.qty` the field.
+		var let = Describe("from orders o let o = qty * 2 where o > 1 && o.qty > 0 select o, o.qty as q");
+
+		Assert.Equal([(QlType.Int, "o"), (QlType.Int, "q")], let.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal(["o"], Describe("from orders o select id as o where o > 1").Columns.Select(c => c.Name));
+
+		// What is neither a field nor a value is reported as before.
+		Fails("from orders customer where customer.nosuch > 1",  QlErrorCode.UnknownName, 36);
+		Fails("from orders o where o.nosuch > 1",                QlErrorCode.UnknownName, 22);
+		Fails("from orders o where o.salary > 1 select o.salary", QlErrorCode.UnknownName, 42);
+	}
+
+	/// <summary>An entity named as one of its fields: the name alone is the field, written twice it is the field after the entity.</summary>
+	[Fact]
+	public void AnEntityMayBeNamedAsItsField()
+	{
+		var builder = new QlModelBuilder<Shop>();
+
+		builder.Entity("total", s => s.AllOrders).Column("total", o => o.Total).Column("id", o => o.Id);
+
+		var model = builder.Build();
+		var info  = model.Describe("from total where total > 1 select total.total as t, total, total.id");
+
+		Assert.Equal([(QlType.Decimal, "t"), (QlType.Decimal, "total"), (QlType.Int, "id")], info.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal(new object?[] { 112.5m, 112.5m, 9 }, model.QueryData(Shop.InMemory(), "from total where total > 100 order by id select total.total as t, total, total.id").ToList()[0]);
+	}
+
+	/// <summary>Columns of one `select` may trade names: each is read from the row before it.</summary>
+	[Fact]
+	public void ColumnsMayTradeNames()
+	{
+		// Order 8 has a quantity of 1.
+		Assert.Equal(new object?[] { 1, 8 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders where id == 8 select qty as id, id as qty").ToList()));
+		Assert.Equal(new object?[] { 8, 1 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders where id == 8 select qty as id, id as qty select qty, id").ToList()));
 	}
 
 	[Fact]
@@ -102,14 +149,13 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders o let qty = 1.5 where qty > 1 && o.qty > 1 select qty, o.qty as real");
 
-		Assert.Equal([QlType.Decimal, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
 	}
 
 	[Fact]
 	public void ALetIsNamedOnce()
 	{
 		Fails("from orders let a = 1 let a = 2", QlErrorCode.Syntax, 26);
-		Fails("from orders o let o = 1",          QlErrorCode.Syntax, 18);
 		Fails("from orders select id let id = 1", QlErrorCode.Syntax, 26);
 		Describe("from orders select id as x let id = x");
 	}
@@ -431,13 +477,37 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders where total > 1 && score > 1 && big > 1 && qty > 1.5 select total + 1 as a, score * 2 as b, big - 1 as c, qty + 1.5 as d, qty / 2 as e");
 
-		Assert.Equal([QlType.Decimal, QlType.Double, QlType.Long, QlType.Decimal, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QlType.Decimal, QlType.Double, QlType.Long, QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
+	}
+
+	/// <summary>
+	/// Two typed numbers meet where C# converts one to the other implicitly: a long and a double meet in a double,
+	/// as C# rounds the long; a decimal and a double do not meet. A number alone with a point is a double, as in C#;
+	/// against a decimal it is read as the decimal (`0.1` as `0.1m`), the language's own rule, where C# would refuse.
+	/// </summary>
+	[Fact]
+	public void NumbersMeetAsCSharpConvertsThem()
+	{
+		Assert.Equal([QlType.Double, QlType.Double], Describe("from orders where big == score select big + score as s, big * 1.5 as t").Columns.Select(c => c.Type));
+		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select 1.5 as x").Columns).Type);
+		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select qty * 0.1 as x").Columns).Type);
+		Assert.Equal(0.1m, Literal("from orders where total == 0.1 select id"));
+
+		Fails("from orders where total == score select id", QlErrorCode.Type, 24);
+		Fails("from orders where total + score > 1",        QlErrorCode.Type, 24);
+	}
+
+	/// <summary>The literal on the right of the first `where`, as it was bound.</summary>
+	static object? Literal(string text)
+	{
+		var where  = (BoundWhere)Model.Bind(text).Clauses[0];
+		var binary = (BoundBinary)where.Condition;
+
+		return ((BoundLiteral)binary.Right).Value;
 	}
 
 	[Theory]
-	[InlineData("from orders where big + score > 1",       22)]
 	[InlineData("from orders where total + score > 1",     24)]
-	[InlineData("from orders where big > score",           22)]
 	[InlineData("from orders where status + 1 == 'x'",     25)]
 	[InlineData("from orders where status > 1",            25)]
 	[InlineData("from orders where active < true",         25)]
@@ -511,6 +581,73 @@ public sealed class BinderTests
 		model.Describe("from orders where status == 'abc' select id");
 
 		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where status == 'abcd' select id")).Error.Code);
+	}
+
+	/// <summary>The text of a typed literal is a string like any other, bounded once its escapes are read.</summary>
+	[Fact]
+	public void ATypedLiteralsTextIsBounded()
+	{
+		var model = Shop.Model(QlOptions.Default with { MaxStringLength = 10 });
+
+		model.Describe("from orders where created > timestamp '2026-01-02' select id");
+
+		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where created > timestamp '2026-01-02 03:04' select id")).Error.Code);
+		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where stamp > timestamptz '2026-01-02T03:04:05+02:00' select id")).Error.Code);
+	}
+
+	/// <summary>A `null` written as a member's argument is bound as C# compiles it: what it gives is the provider's.</summary>
+	[Fact]
+	public void ANullArgumentIsBound()
+	{
+		Assert.Empty(Describe("from orders where customer.Contains(null) select id").Parameters);
+		Assert.Empty(Describe("from orders where customer.StartsWith(null) select id").Parameters);
+	}
+
+	/// <summary>
+	/// A number takes the type of what it meets as C# reads it with that type's suffix, rounded as that literal
+	/// rounds: `1e-29` against a decimal is `0m`, `1e-400` against a double is 0, an integer past 2^53 against a
+	/// double is the double nearest to it. Only a number past the type's range is refused.
+	/// </summary>
+	[Theory]
+	[InlineData("from orders where total == 1e-29 select id",                               "0")]
+	[InlineData("from orders where total == -1e-29 select id",                              "0")]
+	[InlineData("from orders where total == 0.000000000000000000000000000001 select id",    "0")]
+	[InlineData("from orders where total == 1.00000000000000000000000000001 select id",     "1")]
+	[InlineData("from orders where total == 1e-99999999999 select id",                      "0")]
+	[InlineData("from orders where total == 0.1 select id",                                 "0.1")]
+	[InlineData("from orders where total == 1e-28 select id",                               "0.0000000000000000000000000001")]
+	[InlineData("from orders where total == 99999999999999999999 select id",                "99999999999999999999")]
+	[InlineData("from orders where score == 1e-400 select id",                              "0")]
+	[InlineData("from orders where score == 1e-99999999999 select id",                      "0")]
+	[InlineData("from orders where score == 9007199254740993 select id",                    "9007199254740992")]
+	[InlineData("from orders where score == 9007199254740993.0 select id",                  "9007199254740992")]
+	[InlineData("from orders where score == 9.007199254740993e15 select id",                "9007199254740992")]
+	[InlineData("from orders where score == 90071992547409930e-1 select id",                "9007199254740992")]
+	[InlineData("from orders where score == 99999999999999999999 select id",                "1E+20")]
+	[InlineData("from orders where score == 0.1 select id",                                 "0.1")]
+	public void ANumberIsReadAsTheTypeItMeets(string text, string value)
+	{
+		var literal = Literal(text);
+
+		Assert.Equal(value, literal switch
+		{
+			decimal exact => (exact / 1.000000000000000000000000000000000m).ToString(System.Globalization.CultureInfo.InvariantCulture),
+			double real   => real.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+			_             => literal?.ToString(),
+		});
+	}
+
+	/// <summary>A number past the range of the type it meets, or of every type when it meets none, overflows.</summary>
+	[Theory]
+	[InlineData("from orders where total == 1e30 select id",                  27)]
+	[InlineData("from orders where total == 1e400 select id",                 27)]
+	[InlineData("from orders where score == 1e400 select id",                 27)]
+	[InlineData("from orders where qty == 99999999999999999999 select id",    25)]
+	[InlineData("from orders select 99999999999999999999 as x",               19)]
+	[InlineData("from orders select 1e400 as x",                              19)]
+	public void ANumberPastItsRangeOverflows(string text, int position)
+	{
+		Fails(text, QlErrorCode.Overflow, position);
 	}
 
 	[Fact]
@@ -746,10 +883,34 @@ public sealed class BinderTests
 
 	// ── Bounds the binding knows ────────────────────────────────────────────
 
+	/// <summary>A parameter has the type of the first place that types it, left to right; a later place must agree.</summary>
+	[Fact]
+	public void AParameterIsTypedByItsFirstPlace()
+	{
+		Assert.Equal(QlType.Int, Assert.Single(Describe("from orders where qty > @n && id < @n select id").Parameters).Type);
+		Assert.Equal(QlType.Decimal, Assert.Single(Describe("from orders where total > @n select id").Parameters).Type);
+
+		Assert.Equal(QlErrorCode.Type, Refused("from orders where qty > @n && total > @n select id").Code);
+		Assert.Equal(QlErrorCode.Type, Refused("from orders where @a == @b select id").Code);
+	}
+
 	[Fact]
 	public void ACountIsAnInt()
 	{
 		Fails("from orders take 2147483648", QlErrorCode.Limit, 17);
+	}
+
+	/// <summary>A count is a whole number however it is written, as a number against an int field is; a fraction is not one.</summary>
+	[Fact]
+	public void ACountIsAWholeNumberHoweverWritten()
+	{
+		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 1.0 take 2e0 select id").Select(r => (int)r[0]!));
+		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 10e-1 take 2.0e0 select id").Select(r => (int)r[0]!));
+
+		Fails("from orders skip 1.5",          QlErrorCode.Type,  17);
+		Fails("from orders take 2.5e0",        QlErrorCode.Type,  17);
+		Fails("from orders take 2147483648.0", QlErrorCode.Limit, 17);
+		Fails("from orders skip 1e4 skip 1.0", QlErrorCode.Limit, 21);
 	}
 
 	[Fact]

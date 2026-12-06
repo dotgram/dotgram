@@ -226,6 +226,18 @@ public sealed class QueryTests(Databases databases)
 		Assert.Equal(new object?[] { 0, null, null, null }, row);
 	}
 
+	/// <summary>
+	/// In memory the aggregates are LINQ to Objects': a group by a constant makes no group of no rows, so no row,
+	/// where SQL's aggregates give one. The tree is the same on every provider; the answer is the provider's.
+	/// </summary>
+	[Fact]
+	public void AnAggregateOfNoRowsInMemoryIsLinqToObjects()
+	{
+		Assert.Empty(Model.QueryData(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c, Sum(qty) as s").ToList());
+		Assert.Empty(Model.QueryJsonRow(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c").ToList());
+		Assert.Equal(new object?[] { 20 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders select Count(*) as c").ToList()));
+	}
+
 	[Theory]
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
 	public void AnAggregateRowGoesOn(string provider)
@@ -285,12 +297,14 @@ public sealed class QueryTests(Databases databases)
 
 	[Theory]
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
-	public void ValuesOfOtherTypesConvertWithoutLoss(string provider)
+	public void ValuesOfOtherTypesConvertAsCSharpConvertsThem(string provider)
 	{
-		Assert.Equal([2, 3], Run(provider, "from orders where id in (@a, @b) order by id select id", new { a = 2L, b = (byte)3 }).First<int>());
+		Assert.Equal([2, 3], Run(provider, "from orders where id in (@a, @b) order by id select id", new { a = (short)2, b = (byte)3 }).First<int>());
+		Assert.Equal([2], Run(provider, "from orders where big == @b select id", new { b = 2_000_000_000 }).First<int>());
 		Assert.Equal([1],    Run(provider, "from orders where created < @t select id", new { t = "2026-01-02T12:00:00" }).First<int>());
 		Assert.Equal([2],    Run(provider, "from orders where ref == @g select id", new { g = new Guid(2, 0, 0, new byte[8]).ToString("D") }).First<int>());
-		Assert.Equal([5],    Run(provider, "from orders where total == @p select id", new { p = 62.5 }).First<int>());
+		Assert.Equal([5],    Run(provider, "from orders where total == @p select id", new { p = 62.5m }).First<int>());
+		Assert.Equal(QlErrorCode.Parameter, Assert.Throws<QlException>(() => Run(provider, "from orders where id == @p select id", new { p = 2L })).Error.Code);
 	}
 
 	[Theory]
@@ -360,6 +374,102 @@ public sealed class QueryTests(Databases databases)
 		}
 
 		Assert.True(lengths[3] < 4 * lengths[0], string.Join(", ", lengths));
+	}
+
+	/// <summary>One list stands against an `int` and an `int?`: each reads it as a list of its own type.</summary>
+	[Theory]
+	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
+	public void OneListServesFieldsOfEitherNullability(string provider)
+	{
+		var values   = new { ids = new[] { 1, 2 } };
+		var expected = Mine.Where(o => o.Qty is 1 or 2 || o.Priority is 1 or 2).Select(o => o.Id);
+
+		Assert.Equal(expected, Run(provider, "from orders where qty in @ids || priority in @ids order by id select id", values).First<int>());
+		Assert.Equal(expected, Run(provider, "from orders where priority in @ids || qty in @ids order by id select id", values).First<int>());
+		Assert.Equal(expected, Model.QueryData(Shop.InMemory(), "from orders where qty in @ids || priority in @ids order by id select id", Rows.Values(values)).Select(r => (int)r[0]!));
+		Assert.Equal(expected, Model.QueryData(Shop.InMemory(), "from orders where priority in @ids || qty in @ids order by id select id", Rows.Values(values)).Select(r => (int)r[0]!));
+
+		var parameter = Assert.Single(Model.Describe("from orders where priority in @ids || qty in @ids select id").Parameters);
+
+		Assert.Equal((QlType.Int, true, false), (parameter.Type, parameter.IsList, parameter.IsNullable));
+	}
+
+	/// <summary>A struct with no operators of its own: comparable for sorting, equatable for `in`, and nothing more.</summary>
+	public readonly struct Code(int value) : IComparable<Code>, IEquatable<Code>
+	{
+		public int Value { get; } = value;
+
+		public int CompareTo(Code other)
+		{
+			return Value.CompareTo(other.Value);
+		}
+
+		public bool Equals(Code other)
+		{
+			return Value == other.Value;
+		}
+
+		public override bool Equals(object? obj)
+		{
+			return obj is Code other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			return Value;
+		}
+	}
+
+	public sealed class Coded
+	{
+		public int   Id    { get; set; }
+		public Code? Code  { get; set; }
+		public Code  Plain { get; set; }
+	}
+
+	public sealed class Codes(IQueryable<Coded> rows)
+	{
+		public IQueryable<Coded> Rows { get; } = rows;
+	}
+
+	/// <summary>`is null`, `Count(x)` and `nulls first` of a struct without operators test whether it has a value, not `==`.</summary>
+	[Fact]
+	public void ANullOfAStructWithoutOperatorsIsTestedByItsValue()
+	{
+		var builder = new QlModelBuilder<Codes>();
+
+		builder.Entity("rows", c => c.Rows)
+			.Column("id",    r => r.Id)
+			.Column("code",  r => r.Code)
+			.Column("plain", r => r.Plain);
+
+		var model   = builder.Build();
+		var context = new Codes(new[] { new Coded { Id = 1, Code = new Code(2) }, new Coded { Id = 2 }, new Coded { Id = 3, Code = new Code(1) } }.AsQueryable());
+
+		Assert.Equal([2],       Ids("from rows where code is null select id"));
+		Assert.Equal([1, 3],    Ids("from rows where code is not null order by id select id"));
+		Assert.Equal([1, 2, 3], Ids("from rows where plain is not null order by id select id"));
+		Assert.Equal([2, 3, 1], Ids("from rows order by code nulls first select id"));
+		Assert.Equal([3, 1, 2], Ids("from rows order by code nulls last select id"));
+		Assert.Equal([3, 1],    Ids("from rows where code in @codes order by code select id", new Dictionary<string, object?> { ["codes"] = new[] { new Code(1), new Code(2) } }));
+
+		Assert.Equal(new object?[] { 2, 3 }, Assert.Single(model.QueryData(context, "from rows select Count(code) as c, Count(plain) as p").ToList()));
+
+		int[] Ids(string text, IReadOnlyDictionary<string, object?>? values = null)
+		{
+			return [.. model.QueryData(context, text, values).Select(r => (int)r[0]!)];
+		}
+	}
+
+	/// <summary>Each `order by` is a call of its own: a second one is a second `OrderBy`, never a `ThenBy` of the first.</summary>
+	[Fact]
+	public void TwoOrderBysAreTwoOrderByCalls()
+	{
+		var tree = Model.QueryData(Shop.InMemory(), "from orders order by qty order by id desc, total select id").Expression.ToString();
+
+		Assert.Equal(2, tree.Split(".OrderBy").Length - 1);
+		Assert.Equal(1, tree.Split(".ThenBy(").Length - 1);
+		Assert.Equal(Mine.OrderByDescending(o => o.Id).Select(o => o.Id), Model.QueryData(Shop.InMemory(), "from orders order by qty order by id desc select id").Select(r => (int)r[0]!));
 	}
 
 	[Fact]

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Xunit;
@@ -24,6 +25,71 @@ public sealed class JsonWriterTests
 	static string Text(string value)
 	{
 		return Row(s => QlJson.String(s, value));
+	}
+
+	/// <summary>
+	/// A row's formats and names are let go when the row ends, when a format throws, and when the provider fails to
+	/// read a value between two calls, so that no call ends the row: the thread's writer keeps its buffer and nothing
+	/// of the row, so that a model nobody holds is not held by a thread that wrote it.
+	/// </summary>
+	[Fact]
+	public void TheWriterHoldsNothingOfARowAfterIt()
+	{
+		Assert.False(Collected(Written(fail: false)).IsAlive);
+		Assert.False(Collected(Written(fail: true)).IsAlive);
+		Assert.False(Collected(Abandoned()).IsAlive);
+
+		Assert.Equal("[1]", Row(s => QlJson.Int(s, 1)));
+	}
+
+	static WeakReference Collected(WeakReference reference)
+	{
+		for (var i = 0; i < 3; i++)
+		{
+			GC.Collect();
+			GC.WaitForPendingFinalizers();
+		}
+
+		return reference;
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static WeakReference Written(bool fail)
+	{
+		var (format, names, reference) = Format(fail);
+
+		var state = QlJson.Start(1, names, [format]);
+
+		try
+		{
+			Assert.Equal("{\"d\":\"x\"}", QlJson.End(QlJson.Formatted(state, new DateOnly(2026, 1, 1))));
+		}
+		catch (InvalidOperationException) when (fail)
+		{
+		}
+
+		return reference;
+	}
+
+	/// <summary>A row started and never ended, as where the provider's reading of its next value throws.</summary>
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static WeakReference Abandoned()
+	{
+		var (format, names, reference) = Format(fail: false);
+
+		QlJson.Int(QlJson.Start(1, names, [format]), 1);
+
+		return reference;
+	}
+
+	[MethodImpl(MethodImplOptions.NoInlining)]
+	static (Delegate Format, string[] Names, WeakReference Reference) Format(bool fail)
+	{
+		var held = new object();
+
+		Func<DateOnly, string?> format = d => held is null || fail ? throw new InvalidOperationException() : "x";
+
+		return (format, ["\"d\":"], new WeakReference(format));
 	}
 
 	[Fact]

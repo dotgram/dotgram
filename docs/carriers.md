@@ -13,17 +13,17 @@ time is older than the rest was not in the last build, and its rows are that bui
 
 | Read from | Report written |
 | --- | --- |
-| DotGram.Benchmarks | 2026-12-02 13:31 |
-| DotGram.Examples | 2026-12-02 13:27 |
-| DotGram.ExpressionLanguage | 2026-12-02 13:27 |
-| DotGram.ExpressionLanguage.Tape | 2026-12-02 13:27 |
-| DotGram.Finance | 2026-12-02 13:28 |
-| DotGram.Finance.Fix44 | 2026-12-02 13:31 |
-| DotGram.QueryLanguage | 2026-12-02 13:27 |
-| DotGram.Sql | 2026-12-02 13:28 |
-| DotGram.Sql.Productions | 2026-12-02 13:30 |
-| DotGram.Tests | 2026-12-02 13:32 |
-| DotGram.Web | 2026-12-02 13:27 |
+| DotGram.Benchmarks | 2026-12-05 23:59 |
+| DotGram.Examples | 2026-12-05 23:56 |
+| DotGram.ExpressionLanguage | 2026-12-05 23:56 |
+| DotGram.ExpressionLanguage.Tape | 2026-12-05 23:56 |
+| DotGram.Finance | 2026-12-05 23:56 |
+| DotGram.Finance.Fix44 | 2026-12-05 23:57 |
+| DotGram.QueryLanguage | 2026-12-05 23:56 |
+| DotGram.Sql | 2026-12-05 23:56 |
+| DotGram.Sql.Productions | 2026-12-05 23:57 |
+| DotGram.Tests | 2026-12-06 00:00 |
+| DotGram.Web | 2026-12-05 23:56 |
 
 **Carrier** is what a grammar left to the generator is read with — `immediate`, or `deferred` where the
 immediate carrier refused a machine — or the author's own choice. **Gate** is what `Deferred` would
@@ -123,9 +123,9 @@ change: a deferred grammar may have a machine that is not.
 | DotGram.Finance.Fix.Fix44.Fix44Grammar | 0 | 0 | nothing to choose | none | none | none |  |  |  |  |  |  | 1830/1830 |
 | DotGram.Finance.Fix.Fix44.FixFieldGrammar | 0 | 0 | nothing to choose | none | none | none |  |  |  |  |  |  | 0/0 |
 | DotGram.Finance.Fix.FixGrammar |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 14/14 |
-| DotGram.QueryLanguage.QlGrammar |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 145/145 |
-| DotGram.Sql.PostgreSql.PostgreSqlParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1479 |
-| DotGram.Sql.PostgreSql.PostgreSqlParser.Located |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1479 |
+| DotGram.QueryLanguage.QlGrammar |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 146/146 |
+| DotGram.Sql.PostgreSql.PostgreSqlParser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1483 |
+| DotGram.Sql.PostgreSql.PostgreSqlParser.Located |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 4/1483 |
 | DotGram.Sql.Productions.SqlStandardLocated |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 1258/2620 |
 | DotGram.Sql.Productions.SqlStandardProductions |  |  | deferred (author) |  |  |  |  |  |  |  |  |  | 1309/2674 |
 | DotGram.Sql.Standard.Sql92Parser |  |  | immediate (author) |  |  |  |  |  |  |  |  |  | 20/321 |

@@ -103,8 +103,9 @@ Between : @int = "between"i => @(parserSpan.Start)
 Like    : @int = "like"i    => @(parserSpan.Start)
 
 InTarget : @InTarget
-	= '(' & items: ValueList & CloseList => @(new InTarget(items, null))
-	| p: ParameterRef              => @(new InTarget(null, p))
+	= '(' & ')'                          => @(new InTarget(System.Array.Empty<ExprSyntax>(), null))
+	| '(' & items: ValueList & CloseList => @(new InTarget(items, null))
+	| p: ParameterRef                    => @(new InTarget(null, p))
 
 ValueList : Additive[] = Additive & (',' & Additive)*
 

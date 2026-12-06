@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace DotGram.QueryLanguage;
 
@@ -17,9 +18,10 @@ static class JsonProjection
 
 	/// <summary>
 	/// The row of <paramref name="columns"/>, the values of <paramref name="output"/> as the tree reads them.
-	/// <paramref name="formats"/> are the model's, by type.
+	/// <paramref name="formats"/> are the model's, by type; <paramref name="inMemory"/> says whether the provider is
+	/// LINQ to Objects.
 	/// </summary>
-	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
+	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats, bool inMemory)
 	{
 		// The formats the row uses, one a formatted column, in column order: one constant beside the anchor, so the
 		// provider reads one value a row however many columns are formatted.
@@ -35,12 +37,27 @@ static class JsonProjection
 			StartMethod.MakeGenericMethod(anchor.Type),
 			anchor,
 			Expression.Constant(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null, typeof(string[])),
-			Expression.Constant(used.Count > 0 ? used.ToArray() : null, typeof(Delegate[])));
+			Formats(used.Count > 0 ? used.ToArray() : null, inMemory));
 
 		for (var i = 0; i < columns.Length; i++)
 			chain = Write(chain, output[i], columns[i], formats);
 
 		return Expression.Call(EndMethod, chain);
+	}
+
+	/// <summary>
+	/// The formats the row uses: a constant where there are none or the provider is LINQ to Objects, which compiles the
+	/// tree at every call and pays for a captured value in it (about a millisecond a call, measured); a field of a box,
+	/// the shape of a captured variable, on every other provider. EF Core refuses a constant array of delegates in a
+	/// projection it runs on the client and takes the same array from a captured variable; any other provider, which
+	/// may hand the tree to EF Core, gets the same, and linq2db reads either at one cost.
+	/// </summary>
+	static Expression Formats(Delegate[]? used, bool inMemory)
+	{
+		if (used is null || inMemory)
+			return Expression.Constant(used, typeof(Delegate[]));
+
+		return Expression.Field(Expression.Constant(new StrongBox<Delegate[]>(used)), nameof(StrongBox<Delegate[]>.Value));
 	}
 
 	static Type Core(Type type)

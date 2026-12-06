@@ -4,54 +4,131 @@ using System.Linq.Expressions;
 
 namespace DotGram.QueryLanguage;
 
-/// <summary>The numbers of the language: how a literal is read, which types meet without loss, and widening.</summary>
+/// <summary>
+/// The numbers of the language, typed as C# types them: how a literal is read, which types meet, and widening. A
+/// literal takes the type of what it meets, read as C# reads it with that type's suffix — a rule of the language's
+/// own, since it has no suffixes — and two typed values meet only where C# converts one to the other implicitly.
+/// </summary>
 static class Numbers
 {
 	/// <summary>
-	/// A number as written: an <c>int</c> where it fits, then a <c>long</c>, then a <c>decimal</c>; with a point a
-	/// <c>decimal</c>; with an exponent a <c>double</c>. Null where it is too large for any of them.
+	/// A number that meets nothing typed, as C# types it: an integer is an <c>int</c> where it fits, then a
+	/// <c>long</c>; a number with a point or an exponent is a <c>double</c>, rounded as C# rounds it (<c>1e-400</c> is
+	/// 0). Null where it overflows: an integer past <c>long</c>, which C# would make a <c>ulong</c> and the language
+	/// does not have, and a double past its range.
 	/// </summary>
 	public static object? Natural(string text)
 	{
-		if (text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0)
-			return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && !double.IsInfinity(real) ? real : null;
+		if (text.IndexOf('.') >= 0 || text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0)
+			return Double(text);
 
-		if (text.IndexOf('.') < 0)
-		{
-			if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var small))
-				return small;
+		if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var small))
+			return small;
 
-			if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var large))
-				return large;
-		}
+		if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var large))
+			return large;
 
-		return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var exact) ? exact : null;
+		return null;
 	}
 
-	/// <summary>The number as a value of <paramref name="type"/>, where it is exactly one; null where it is not.</summary>
+	/// <summary>
+	/// The number as a value of <paramref name="type"/>, read as C# reads it with that type's suffix: as an integer
+	/// type where it is a whole number in range, however written (<c>1.0</c>, <c>10e-1</c>); as a <c>decimal</c> or a
+	/// <c>double</c> rounded as an <c>m</c> or a <c>d</c> literal rounds (<c>1e-29</c> is <c>0m</c>). Null where it
+	/// is no value of that type: a fraction or an integer out of range against an integer type, and an overflow
+	/// against a <c>decimal</c> or a <c>double</c> (<see cref="TakesAnyNumber"/>).
+	/// </summary>
 	public static object? Convert(string text, QlType type)
 	{
-		var natural = Natural(text);
-
 		switch (type)
 		{
+			// An integer written with a point or an exponent is the integer: `n == 1.0` compares integers, as `n == 1`
+			// does, on every provider, where a decimal would be compared as SQLite compares decimals under EF Core.
 			case QlType.Int:
-				return natural is int ? natural : null;
+				return Integer(text) is { } small and >= int.MinValue and <= int.MaxValue ? (int)small : null;
 
 			case QlType.Long:
-				return natural switch { int small => (long)small, long large => large, _ => null };
+				return Integer(text);
 
 			case QlType.Decimal:
-				if (natural is double)
-					return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null;
-
-				return natural is null ? null : Widen(natural, QlType.Decimal);
+				return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null;
 
 			case QlType.Double:
-				return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && !double.IsInfinity(real) ? real : null;
+				return Double(text);
 
 			default:
 				return null;
+		}
+	}
+
+	/// <summary>Whether <paramref name="type"/> takes every number short of an overflow, so that one it does not take overflows.</summary>
+	public static bool TakesAnyNumber(QlType type)
+	{
+		return type is QlType.Decimal or QlType.Double;
+	}
+
+	/// <summary>The <c>double</c> nearest the number written, 0 where it is smaller than any; null where it is past the range.</summary>
+	static double? Double(string text)
+	{
+		if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) || double.IsInfinity(real))
+			return null;
+
+		return real;
+	}
+
+	/// <summary>Whether the number written is a whole number, however it is written: <c>2</c>, <c>2.0</c>, <c>2e0</c>, <c>1e30</c>.</summary>
+	public static bool IsWhole(string text)
+	{
+		return Written.Of(text).Exponent >= 0;
+	}
+
+	/// <summary>The number written as a <c>long</c>, where it is exactly an integer, however it is written: <c>1.0</c>, <c>10e-1</c>.</summary>
+	static long? Integer(string text)
+	{
+		var written = Written.Of(text);
+
+		if (written.Exponent < 0 || written.Digits.Length + written.Exponent > 19)
+			return null;
+
+		var digits = (written.Negative ? "-" : "") + (written.Digits.Length == 0 ? "0" : written.Digits + new string('0', written.Exponent));
+
+		return long.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
+	}
+
+	/// <summary>
+	/// A number as its digits alone: the sign, the significant digits without leading or trailing zeros, and the power
+	/// of ten of the last of them. Two texts of one value — <c>1.50</c> and <c>15e-1</c> — are equal, and zero has no
+	/// digits and no sign.
+	/// </summary>
+	readonly record struct Written(bool Negative, string Digits, int Exponent)
+	{
+		public static Written Of(string text)
+		{
+			var mark     = text.IndexOfAny(['e', 'E']);
+			var mantissa = mark < 0 ? text : text.Substring(0, mark);
+			var exponent = mark < 0 ? 0 : Power(text.Substring(mark + 1));
+			var negative = mantissa.StartsWith("-", StringComparison.Ordinal);
+			var point    = mantissa.IndexOf('.');
+			var digits   = mantissa.TrimStart('-', '+').Replace(".", "");
+
+			if (point >= 0)
+				exponent -= mantissa.Length - point - 1;
+
+			var significant = digits.TrimStart('0');
+			var trimmed     = significant.TrimEnd('0');
+
+			exponent += significant.Length - trimmed.Length;
+
+			return trimmed.Length == 0 ? new Written(false, "", 0) : new Written(negative, trimmed, exponent);
+		}
+
+		/// <summary>An exponent, held within a range no number of the language reaches either way: `1e-99999999999` is a digit, not an error here.</summary>
+		static int Power(string text)
+		{
+			if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var power))
+				return Math.Max(-1_000_000, Math.Min(1_000_000, power));
+
+			return text.StartsWith("-", StringComparison.Ordinal) ? -1_000_000 : 1_000_000;
 		}
 	}
 
@@ -67,9 +144,9 @@ static class Numbers
 	}
 
 	/// <summary>
-	/// The type two numbers meet in without loss: <c>int</c> to <c>long</c> to <c>decimal</c>, and <c>int</c> to
-	/// <c>double</c>. <c>long</c> and <c>double</c> do not meet (a <c>double</c> holds integers exactly only to
-	/// 2^53), nor do <c>decimal</c> and <c>double</c>.
+	/// The type two numbers meet in, as C# converts them implicitly: <c>int</c> to <c>long</c> to <c>decimal</c>, and
+	/// <c>int</c> or <c>long</c> to <c>double</c>, which rounds a <c>long</c> past 2^53 as C# does. A <c>decimal</c>
+	/// and a <c>double</c> do not meet: C# converts neither to the other implicitly.
 	/// </summary>
 	public static QlType? Common(QlType left, QlType right)
 	{
@@ -82,6 +159,7 @@ static class Numbers
 			(0, 2) or (2, 0) => QlType.Decimal,
 			(1, 2) or (2, 1) => QlType.Decimal,
 			(0, 3) or (3, 0) => QlType.Double,
+			(1, 3) or (3, 1) => QlType.Double,
 			_                => null,
 		};
 

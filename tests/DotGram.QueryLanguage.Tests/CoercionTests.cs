@@ -32,55 +32,55 @@ public sealed class CoercionTests
 		yield return new(1,                       QlType.Bool, refused);
 		yield return new("true",                  QlType.Bool, refused);
 
-		// int: every integer type in range, an integral decimal whatever its scale, an integral double up to 2^53.
+		// The numbers: what C# converts implicitly, rounding where its conversion rounds, and nothing it converts only
+		// explicitly. int: the integer types narrower than it.
 		yield return new((sbyte)-1,               QlType.Int, -1);
 		yield return new((byte)1,                 QlType.Int, 1);
 		yield return new((short)-2,               QlType.Int, -2);
 		yield return new((ushort)2,               QlType.Int, 2);
 		yield return new(3,                       QlType.Int, 3);
-		yield return new(3u,                      QlType.Int, 3);
-		yield return new(4L,                      QlType.Int, 4);
-		yield return new(4UL,                     QlType.Int, 4);
-		yield return new(5.00m,                   QlType.Int, 5);
-		yield return new(6.0,                     QlType.Int, 6);
-		yield return new(5.5m,                    QlType.Int, refused);
-		yield return new(6.5,                     QlType.Int, refused);
-		yield return new(int.MaxValue + 1L,       QlType.Int, refused);
+		yield return new(3u,                      QlType.Int, refused);
+		yield return new(4L,                      QlType.Int, refused);
+		yield return new(4UL,                     QlType.Int, refused);
+		yield return new(5.00m,                   QlType.Int, refused);
+		yield return new(6.0,                     QlType.Int, refused);
+		yield return new(1f,                      QlType.Int, refused);
 		yield return new("1",                     QlType.Int, refused);
 		yield return new(true,                    QlType.Int, refused);
 		yield return new('1',                     QlType.Int, refused);
 		yield return new(Kind.Paid,               QlType.Int, refused);
-		yield return new(1f,                      QlType.Int, refused);
 
-		// long: the same, wider.
+		// long: those, a uint and a long.
+		yield return new(3,                       QlType.Long, 3L);
+		yield return new(3u,                      QlType.Long, 3L);
 		yield return new(long.MaxValue,           QlType.Long, long.MaxValue);
-		yield return new(9007199254740992.0,      QlType.Long, 9007199254740992L);
-		yield return new(1e16,                    QlType.Long, refused);
-		yield return new(ulong.MaxValue,          QlType.Long, refused);
-		yield return new(79228162514264337593543950335m, QlType.Long, refused);
+		yield return new(4UL,                     QlType.Long, refused);
+		yield return new(9007199254740992.0,      QlType.Long, refused);
+		yield return new(5m,                      QlType.Long, refused);
+		yield return new(1f,                      QlType.Long, refused);
 
-		// decimal: any integer, a decimal, a double by its shortest text.
+		// decimal: any integer, a ulong too, and a decimal; never a double or a float.
 		yield return new(7,                       QlType.Decimal, 7m);
+		yield return new(7L,                      QlType.Decimal, 7m);
 		yield return new(ulong.MaxValue,          QlType.Decimal, 18446744073709551615m);
 		yield return new(7.25m,                   QlType.Decimal, 7.25m);
-		yield return new(0.1,                     QlType.Decimal, 0.1m);
-		yield return new(0.3,                     QlType.Decimal, 0.3m);
-		yield return new(1e-7,                    QlType.Decimal, 0.0000001m);
-		yield return new(123456789.123,           QlType.Decimal, 123456789.123m);
-		yield return new(double.NaN,              QlType.Decimal, refused);
-		yield return new(double.PositiveInfinity, QlType.Decimal, refused);
-		yield return new(1e300,                   QlType.Decimal, refused);
+		yield return new(0.1,                     QlType.Decimal, refused);
+		yield return new(1e28,                    QlType.Decimal, refused);
+		yield return new(1e-29,                   QlType.Decimal, refused);
+		yield return new(0.5f,                    QlType.Decimal, refused);
 		yield return new("7",                     QlType.Decimal, refused);
 
-		// double: an integer up to 2^53, a decimal, a finite double.
+		// double: any integer, rounded past 2^53 as C# rounds it; a float; a finite double; never a decimal.
 		yield return new(8,                       QlType.Double, 8.0);
 		yield return new(9007199254740992L,       QlType.Double, 9007199254740992.0);
-		yield return new(9007199254740993L,       QlType.Double, refused);
-		yield return new(ulong.MaxValue,          QlType.Double, refused);
-		yield return new(8.5m,                    QlType.Double, 8.5);
+		yield return new(9007199254740993L,       QlType.Double, 9007199254740992.0);
+		yield return new(ulong.MaxValue,          QlType.Double, 18446744073709551615.0);
+		yield return new(0.5f,                    QlType.Double, 0.5);
 		yield return new(8.25,                    QlType.Double, 8.25);
+		yield return new(8.5m,                    QlType.Double, refused);
 		yield return new(double.NaN,              QlType.Double, refused);
 		yield return new(double.NegativeInfinity, QlType.Double, refused);
+		yield return new(float.NaN,               QlType.Double, refused);
 		yield return new("8",                     QlType.Double, refused);
 
 		// string: a string.
@@ -135,18 +135,17 @@ public sealed class CoercionTests
 			Assert.Equal(wantedZoned.Offset, madeZoned.Offset);
 	}
 
+	/// <summary>A double and a decimal are not converted to each other, as C# converts neither implicitly: the call says so.</summary>
 	[Fact]
-	public void ADoubleBecomesTheDecimalItsShortestTextSays()
+	public void ADoubleIsNotADecimalNorADecimalADouble()
 	{
-		// The netstandard2.0 asset (tested on net8.0) has no shortest "R" to rely on and takes G15 where it reads
-		// back, else G17; net10.0 takes "R". Either way a double written with up to fifteen digits is the decimal
-		// those digits say on both: 0.1 is 0.1m, never 0.1000000000000000055511151231257827m, which would not equal
-		// a column holding 0.1.
-		Assert.Equal(0.1m,           Convert(0.1,           QlType.Decimal));
-		Assert.Equal(0.3m,           Convert(0.3,           QlType.Decimal));
-		Assert.Equal(0.0000001m,     Convert(1e-7,          QlType.Decimal));
-		Assert.Equal(123456789.123m, Convert(123456789.123, QlType.Decimal));
-		Assert.Equal(2.5m,           Convert(2.5,           QlType.Decimal));
+		var total = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), "from orders where total == @p select id", new Dictionary<string, object?> { ["p"] = 62.5 })).Error;
+		var score = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), "from orders where score == @p select id", new Dictionary<string, object?> { ["p"] = 2.5m })).Error;
+
+		Assert.Equal(QlErrorCode.Parameter, total.Code);
+		Assert.Contains("is not converted to it implicitly", total.Message, StringComparison.Ordinal);
+		Assert.Equal(QlErrorCode.Parameter, score.Code);
+		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where total == @p select id", new Dictionary<string, object?> { ["p"] = 62.5m }).ToList());
 	}
 
 	[Fact]
@@ -248,6 +247,22 @@ public sealed class CoercionTests
 		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where qty > @Min select id", new Dictionary<string, object?> { ["min"] = 1 }).ToList());
 	}
 
+	/// <summary>Two values whose names differ only in case are one name given twice: refused, whichever case the text writes.</summary>
+	[Fact]
+	public void ANameGivenTwiceInTwoCasesIsRefused()
+	{
+		var values = new Dictionary<string, object?> { ["p"] = 1, ["P"] = 5 };
+
+		foreach (var text in new[] { "from orders where qty > @p select id", "from orders where qty > @P select id" })
+		{
+			var error = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), text, values)).Error;
+
+			Assert.Equal(QlErrorCode.Parameter, error.Code);
+		}
+
+		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where qty > @p select id", new Dictionary<string, object?> { ["P"] = 1, ["q"] = 2, ["Q"] = 3 }).ToList());
+	}
+
 	[Theory]
 	[InlineData("from orders where qty > @n select id",                     "{}",                                          QlErrorCode.Parameter)]
 	[InlineData("from orders where qty > @n select id",                     "{\"n\":\"1\"}",                               QlErrorCode.Parameter)]
@@ -284,7 +299,7 @@ public sealed class CoercionTests
 		Assert.Equal((QlErrorCode.Limit, (int?)34), (written.Code, written.Position));
 	}
 
-	/// <summary>A small JSON object as the values a web host would pass: numbers as long or double, lists as arrays.</summary>
+	/// <summary>A small JSON object as the values a web host would pass: numbers as int, long or double, lists as arrays.</summary>
 	static Dictionary<string, object?> Json(string json)
 	{
 		using var document = System.Text.Json.JsonDocument.Parse(json);
@@ -296,7 +311,7 @@ public sealed class CoercionTests
 			return element.ValueKind switch
 			{
 				System.Text.Json.JsonValueKind.String => element.GetString(),
-				System.Text.Json.JsonValueKind.Number => element.TryGetInt64(out var l) ? l : element.GetDouble(),
+				System.Text.Json.JsonValueKind.Number => element.TryGetInt32(out var i) ? i : element.TryGetInt64(out var l) ? (object)l : element.GetDouble(),
 				System.Text.Json.JsonValueKind.Array  => element.EnumerateArray().Select(Loose).ToArray(),
 				System.Text.Json.JsonValueKind.True   => true,
 				System.Text.Json.JsonValueKind.False  => false,

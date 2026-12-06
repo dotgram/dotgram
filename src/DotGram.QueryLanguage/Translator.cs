@@ -85,7 +85,7 @@ static class Translator
 		for (var i = 0; i < columns.Length; i++)
 			columns[i] = call.Value(query.Output[i], row, query.Final);
 
-		var projection = Expression.Lambda(JsonProjection.Row(row, query.Output, columns, query.Names, format, formats), row);
+		var projection = Expression.Lambda(JsonProjection.Row(row, query.Output, columns, query.Names, format, formats, source.Provider is EnumerableQuery), row);
 		var final      = Expression.Call(SelectMethod.MakeGenericMethod(row.Type, typeof(string)), chain, Expression.Quote(projection));
 
 		return source.Provider.CreateQuery<string>(final);
@@ -283,22 +283,42 @@ static class Translator
 	{
 		readonly Expression?[] _boxes = new Expression?[parameters.Length];
 
+		/// <summary>The lists that also stand against a value of another nullability than their box's, as arrays of that type.</summary>
+		readonly Expression?[] _relisted = new Expression?[parameters.Length];
+
 		/// <summary>
 		/// A value of the call as the tree reads it: a field of a box of its own, one per parameter, so that the tree
 		/// has one shape for every value and the provider reads it as a parameter of the query.
 		/// </summary>
 		Expression Box(Parameter parameter)
 		{
-			return _boxes[parameter.Index] ??= Holder(parameter.BoxType, Typed(parameter, values[parameter.Index]));
+			var value = values[parameter.Index];
+
+			return _boxes[parameter.Index] ??= Holder(parameter.BoxType, parameter.IsList ? Typed(value, parameter.BoxType.GetElementType()!) : value);
 		}
 
-		static object? Typed(Parameter parameter, object? value)
+		/// <summary>
+		/// A list as an array of <paramref name="item"/>, the type of the value it stands against: one list may stand
+		/// against an <c>int</c> and an <c>int?</c>, and its box holds the type every place takes, an <c>int[]</c>, which
+		/// <c>Contains</c> over an <c>int?</c> does not take. There the list goes in a box of its own of that type.
+		/// </summary>
+		Expression List(Parameter parameter, Type item)
 		{
-			if (!parameter.IsList || value is null)
+			var box = Box(parameter);
+
+			if (box.Type.GetElementType() == item)
+				return box;
+
+			return _relisted[parameter.Index] ??= Holder(item.MakeArrayType(), Typed(values[parameter.Index], item));
+		}
+
+		static object? Typed(object? value, Type item)
+		{
+			if (value is null)
 				return value;
 
 			var items = (List<object?>)value;
-			var array = Array.CreateInstance(parameter.BoxType.GetElementType()!, items.Count);
+			var array = Array.CreateInstance(item, items.Count);
 
 			for (var i = 0; i < items.Count; i++)
 				array.SetValue(items[i], i);
@@ -380,7 +400,7 @@ static class Translator
 				case BoundIn @in:
 				{
 					var operand = Value(@in.Operand, row, shape);
-					var list    = @in.List is { } parameter ? Box(parameter.Parameter) : Expression.NewArrayInit(operand.Type, @in.Items!.Select(i => Value(i, row, shape)));
+					var list    = @in.List is { } parameter ? List(parameter.Parameter, operand.Type) : Expression.NewArrayInit(operand.Type, @in.Items!.Select(i => Value(i, row, shape)));
 
 					return Expression.Call(ContainsMethod.MakeGenericMethod(operand.Type), list, operand);
 				}

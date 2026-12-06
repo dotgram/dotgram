@@ -60,10 +60,7 @@ sealed partial class Binder
 	BoundQuery BindQuery(QuerySyntax query)
 	{
 		_qualifier = query.Alias?.Text ?? _entity.Name;
-		_needs     = RightsPlan.Of(query, _qualifier, _entity.Fields.Where(f => (f.Use & QlUse.Select) != 0).Select(f => f.Name), out _star);
-
-		if (query.Alias is { } alias && _entity.Find(alias.Text) is { } field)
-			throw Error(QlErrorCode.Syntax, $"`{field.Name}` is a field of `{_entity.Name}`: choose another name for the entity.", alias.Position);
+		_needs     = RightsPlan.Of(query, _qualifier, name => _entity.Find(name) is not null, _entity.Fields.Where(f => (f.Use & QlUse.Select) != 0).Select(f => f.Name), out _star);
 
 		var clauses = new List<BoundClause>();
 		var nodes   = 1L;
@@ -193,9 +190,6 @@ sealed partial class Binder
 	BoundClause BindLet(LetClause let)
 	{
 		var name = let.Name.Text;
-
-		if (Names.Comparer.Equals(name, _qualifier) && _selectAt is null)
-			throw Error(QlErrorCode.Syntax, $"`{name}` is the entity's name here: call the `let` something else.", let.Name.Position);
 
 		if (Find(name) is { } existing)
 			throw Error(QlErrorCode.Syntax, $"`{existing.Name}` is already a name here: call the `let` something else.", let.Name.Position);
@@ -381,10 +375,14 @@ sealed partial class Binder
 		{
 			case LiteralExpr literal:
 			{
-				if (!int.TryParse(literal.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
-					throw Error(QlErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
+				// A whole number however written, `2.0` and `2e0` as `2`, as a number takes an int field's type.
+				if (Numbers.Convert(literal.Text, QlType.Int) is int count)
+					return new BoundLiteral(count, ScalarType.Of(QlType.Int, false), literal.Position);
 
-				return new BoundLiteral(count, ScalarType.Of(QlType.Int, false), literal.Position);
+				if (!Numbers.IsWhole(literal.Text))
+					throw Error(QlErrorCode.Type, $"`{word}` takes a whole number of rows, and `{literal.Text}` is not one.", literal.Position);
+
+				throw Error(QlErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
 			}
 
 			case ParameterExpr parameter:
@@ -410,7 +408,7 @@ sealed partial class Binder
 		{
 			if (clause is PageClause { Skip: true, Count: LiteralExpr literal } page)
 			{
-				skipped += int.Parse(literal.Text, CultureInfo.InvariantCulture);
+				skipped += (int)Numbers.Convert(literal.Text, QlType.Int)!;
 
 				if (skipped > _options.MaxSkip)
 					throw Error(QlErrorCode.Limit, $"The query skips more than {_options.MaxSkip} rows.", page.Position);
@@ -432,9 +430,20 @@ sealed partial class Binder
 		return null;
 	}
 
+	/// <summary>
+	/// Whether <paramref name="member"/> is a field written after the alias, by SQL's rule. A name written alone is a
+	/// value first — a <c>let</c>, a column or a field — and the alias only where it is none of them; <c>alias.x</c> is
+	/// the field <c>x</c> where <c>x</c> is a field, and otherwise a member of the value the alias also names, if it
+	/// names one. Before any <c>select</c> only: after it the fields are out of scope.
+	/// </summary>
 	bool IsQualifier(MemberExpr member)
 	{
-		return member.Target is NameExpr target && _selectAt is null && Names.Comparer.Equals(target.Name.Text, _qualifier) && Find(target.Name.Text) is null;
+		if (member.Target is not NameExpr target || _selectAt is not null || !Names.Comparer.Equals(target.Name.Text, _qualifier))
+			return false;
+
+		var value = Find(target.Name.Text) is not null || _entity.Find(target.Name.Text) is not null;
+
+		return !value || member.Arguments is null && _entity.Find(member.Name.Text) is not null;
 	}
 
 	BoundExpr ResolveName(NameSyntax name)
@@ -449,11 +458,15 @@ sealed partial class Binder
 		if (_selectAt is { } at)
 			throw Error(QlErrorCode.UnknownName, $"`{name.Text}` is not in the `select` at {at}.", name.Position);
 
-		if (Names.Comparer.Equals(name.Text, _qualifier))
+		if (_entity.Find(name.Text) is { } field)
+		{
+			if (Allowed(field, name))
+				return new BoundField(field, name.Text, name.Position, null);
+		}
+		else if (Names.Comparer.Equals(name.Text, _qualifier))
+		{
 			throw Error(QlErrorCode.Type, $"`{name.Text}` is the entity: use one of its fields, `{name.Text}.name`.", name.Position);
-
-		if (_entity.Find(name.Text) is { } field && Allowed(field, name))
-			return new BoundField(field, name.Text, name.Position, null);
+		}
 
 		throw Unknown(name.Text, name.Position, null);
 	}
@@ -541,7 +554,9 @@ sealed partial class Binder
 
 		parameter.Nullable &= nullable;
 
-		return new BoundParameter(parameter, type.WithNullable(nullable && type.Nullable), syntax.Position);
+		// A value that may be null is typed as one where it stands, whatever the other side is: `id == @p` with a null
+		// compares as C# compares an `int` with an `int?` that is null, false, rather than failing to read the null.
+		return new BoundParameter(parameter, type.WithNullable(nullable), syntax.Position);
 
 		static string Kind(ScalarType type, bool list)
 		{
