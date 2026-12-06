@@ -38,6 +38,25 @@ public sealed class BuildTests
 		}
 	}
 
+	/// <summary>A description is shared by every call with the same text, and nobody can change it for the next.</summary>
+	[Fact]
+	public void ADescriptionCannotBeChanged()
+	{
+		var model = Shop.Model();
+		var text  = "from orders let x = 1 where qty > @low select id";
+		var info  = model.Describe(text);
+
+		Assert.Throws<NotSupportedException>(() => ((IList<QlColumnInfo>)info.Columns)[0]       = info.Columns[0]);
+		Assert.Throws<NotSupportedException>(() => ((IList<QlParameterInfo>)info.Parameters)[0] = info.Parameters[0]);
+		Assert.Throws<NotSupportedException>(() => ((IList<QlWarning>)info.Warnings)[0]         = info.Warnings[0]);
+
+		Assert.False(info.Columns    is QlColumnInfo[]    or List<QlColumnInfo>);
+		Assert.False(info.Parameters is QlParameterInfo[] or List<QlParameterInfo>);
+		Assert.False(info.Warnings   is QlWarning[]       or List<QlWarning>);
+
+		Assert.Equal(info.ToJson(), model.Describe(text).ToJson());
+	}
+
 	[Fact]
 	public void AnEntityWithoutANameTakesTheMembersName()
 	{

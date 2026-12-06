@@ -33,11 +33,14 @@ sealed class BoundQuery(
 	public Parameter[] Parameters { get; } = parameters;
 	public QlWarning[] Warnings   { get; } = warnings;
 
-	/// <summary>What the text returns and needs, as the host is told it.</summary>
+	/// <summary>
+	/// What the text returns and needs, as the host is told it: one for every call with the text, so its lists are
+	/// read-only wrappers that no cast turns back into something a caller could change for the next.
+	/// </summary>
 	public QlQueryInfo Info { get; } = new(
-		[.. output.Select((value, i) => new QlColumnInfo(names[i], value.Type.Type, value.Type.Nullable))],
-		[.. parameters.Select(p => new QlParameterInfo(p.Name, p.Type!.Value.Type, p.IsList, p.Nullable && !p.IsCount))],
-		warnings);
+		Array.AsReadOnly(output.Select((value, i) => new QlColumnInfo(names[i], value.Type.Type, value.Type.Nullable)).ToArray()),
+		Array.AsReadOnly(parameters.Select(p => new QlParameterInfo(p.Name, p.Type!.Value.Type, p.IsList, p.Nullable && !p.IsCount)).ToArray()),
+		Array.AsReadOnly(warnings));
 }
 
 /// <summary>
