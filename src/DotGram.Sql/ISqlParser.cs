@@ -256,7 +256,10 @@ public interface ISqlParser
 /// <summary>
 /// A parser of SQL Server's T-SQL at one compatibility level.
 /// </summary>
-/// <remarks>Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements it.</remarks>
+/// <remarks>
+/// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
+/// it.
+/// </remarks>
 public interface ITransactSqlParser : ISqlParser
 {
 	/// <summary>
@@ -284,7 +287,10 @@ public interface IStandardSqlParser : ISqlParser
 /// <summary>
 /// A parser of PostgreSQL's SQL.
 /// </summary>
-/// <remarks>Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements it.</remarks>
+/// <remarks>
+/// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
+/// it.
+/// </remarks>
 public interface IPostgreSqlParser : ISqlParser
 {
 	/// <summary>
