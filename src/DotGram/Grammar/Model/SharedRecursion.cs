@@ -57,6 +57,16 @@ namespace DotGram.Grammar.Model;
 /// rule more than <see cref="Recursion"/> times on one stack. A rule marked <c>?</c>, whose answer
 /// can be asked for again by its caller, is asked only within its own body.
 /// </para>
+/// <para>
+/// Those cut-offs bound how deep the search reads, not how wide: rules that can read nothing and
+/// call one another reach a node along as many stacks as there are orders of calls to them, and one
+/// expansion, and the comparisons of what two of them read, grow with the power of the rules of
+/// the cycle. Five such rules took the search past ten gigabytes. So its cost is held as well:
+/// one expansion to <see cref="Spread"/> nodes, and the whole search to <see cref="Effort"/>
+/// steps, past which the pair under way ends where it stands and the pairs not yet asked are not
+/// asked. The grammars of the repository are far inside both; a grammar past them compiles, without
+/// a finding the search did not reach.
+/// </para>
 /// </remarks>
 static class SharedRecursion
 {
@@ -83,6 +93,19 @@ static class SharedRecursion
 
 	/// <summary>How many nodes one expansion may pass through without reading a letter before it is cut.</summary>
 	const int Nested = 400;
+
+	/// <summary>
+	/// How many nodes one expansion may pass through; the rest of it is cut. A cut-off, not a proof.
+	/// The widest expansion of the repository's grammars passes through 1,300 (T-SQL).
+	/// </summary>
+	const int Spread = 20_000;
+
+	/// <summary>
+	/// How many steps (<see cref="Result.Work"/>) one search may take before it stops asking. A
+	/// cut-off, not a proof. The grammars of the repository take at most 5.8 million (T-SQL); this
+	/// many is about a second.
+	/// </summary>
+	public const long Effort = 50_000_000;
 
 	/// <summary>How many ways one joint letter is split by the looks that hold on it.</summary>
 	const int Splits = 16;
@@ -112,10 +135,12 @@ static class SharedRecursion
 	/// <param name="Pairs">The ordered pairs of alternatives asked.</param>
 	/// <param name="PastStates">Pairs whose simulation reached <see cref="States"/> and was cut.</param>
 	/// <param name="PastDepth">Pairs that could still read together after <see cref="Depth"/> letters.</param>
-	/// <param name="CallsCut">Calls not entered because of <see cref="Recursion"/> or <see cref="Stack"/>, and expansions past <see cref="Nested"/>.</param>
+	/// <param name="CallsCut">Calls not entered because of <see cref="Recursion"/> or <see cref="Stack"/>, and expansions past <see cref="Nested"/> or <see cref="Spread"/>.</param>
 	/// <param name="Work">The nodes expansions passed through and the pairs of letters compared: what the search cost, in steps a test can count.</param>
+	/// <param name="PastSpread">Expansions cut at <see cref="Spread"/> nodes.</param>
+	/// <param name="PastEffort">Pairs cut, or not asked, because the search had taken <see cref="Effort"/> steps.</param>
 	public sealed record Result(
-		IReadOnlyList<Pair> Found, int Rules, int Cycles, int Recursive, int Choices, int Pairs, int PastStates, int PastDepth, int CallsCut, long Work);
+		IReadOnlyList<Pair> Found, int Rules, int Cycles, int Recursive, int Choices, int Pairs, int PastStates, int PastDepth, int CallsCut, long Work, int PastSpread, int PastEffort);
 
 	/// <param name="graph">The grammar over characters.</param>
 	/// <param name="lexical">The grammar cut in two, where it is: then its syntax over kinds is asked instead.</param>
@@ -558,6 +583,12 @@ static class SharedRecursion
 		int  _reach;
 		bool _cut;
 
+		/// <summary>The nodes the expansion under way has passed through, against <see cref="Spread"/>.</summary>
+		int _spread;
+
+		/// <summary>The expansions that reached <see cref="Spread"/>.</summary>
+		int _pastSpread;
+
 		readonly List<CharRange>                        _ranges    = [];
 		readonly Dictionary<int, FirstSets.First>       _literals  = [];
 		readonly Dictionary<Node, FirstSets.First>      _elements  = new(NodeIdentity.Instance);
@@ -606,6 +637,7 @@ static class SharedRecursion
 			var pairs      = 0;
 			var pastStates = 0;
 			var pastDepth  = 0;
+			var pastEffort = 0;
 
 			foreach (var rule in rules)
 			{
@@ -629,13 +661,27 @@ static class SharedRecursion
 						{
 							pairs++;
 
+							if (_work > Effort)
+							{
+								pastEffort++;
+
+								continue;
+							}
+
 							var told = Simulate(rule, component, candidate.Alternatives[i], candidate.Alternatives[j], out var cut, out var deep);
 
-							if (cut)
-								pastStates++;
+							// The search runs out of steps in the middle of a pair, which ends there with
+							// what it had told.
+							if (_work > Effort)
+								pastEffort++;
+							else
+							{
+								if (cut)
+									pastStates++;
 
-							if (deep)
-								pastDepth++;
+								if (deep)
+									pastDepth++;
+							}
 
 							// A clone of a rule is walked in the same order, so a choice's place among its
 							// rule's is the same in every clone: one finding for what is written once.
@@ -645,7 +691,7 @@ static class SharedRecursion
 				}
 			}
 
-			return new Result(found, rules.Count, cycles, recursive, choices, pairs, pastStates, pastDepth, _callsCut, _work);
+			return new Result(found, rules.Count, cycles, recursive, choices, pairs, pastStates, pastDepth, _callsCut, _work, _pastSpread, pastEffort);
 		}
 
 		/// <summary>Whether a rule came in with a grammar spliced onto the author's, rather than being written by the author.</summary>
@@ -824,7 +870,8 @@ static class SharedRecursion
 							if (b.Letter is null)
 								continue;
 
-							_work++;
+							if (++_work > Effort)
+								return Told();
 
 							var joint = Meet(a.Letter, b.Letter);
 
@@ -1048,7 +1095,9 @@ static class SharedRecursion
 					if (b.Letter is null)
 						continue;
 
-					_work++;
+					// Out of steps, what is not compared is not told.
+					if (++_work > Effort)
+						return false;
 
 					var joint = Meet(a.Letter, b.Letter);
 
@@ -1136,11 +1185,13 @@ static class SharedRecursion
 			var walking = _walking;
 			var reach   = _reach;
 			var cut     = _cut;
+			var spread  = _spread;
 
 			// Taken while in use: an expansion can ask for another one, through a look's sequences.
 			_steps   = null;
 			_walked  = null;
 			_walking = walked;
+			_spread  = 0;
 
 			Expand(rest.Head, rest.Tail, null, false, null, Forbid.None, steps, 0, null);
 
@@ -1154,6 +1205,7 @@ static class SharedRecursion
 			_walking = walking;
 			_reach   = reach;
 			_cut     = cut;
+			_spread  = spread;
 
 			return _expanded[rest] = known;
 		}
@@ -1172,7 +1224,12 @@ static class SharedRecursion
 		{
 			_work++;
 
-			if (nested > Nested)
+			// Counted at every node, so that an expansion reaches the end of its budget once.
+			if (++_spread == Spread + 1)
+				_pastSpread++;
+
+			// Past what one expansion or the whole search may cost, the rest is cut as a call too deep is.
+			if (nested > Nested || _spread > Spread || _work > Effort)
 			{
 				_callsCut++;
 				_cut = true;
