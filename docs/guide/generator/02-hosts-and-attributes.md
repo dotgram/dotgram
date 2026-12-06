@@ -365,13 +365,13 @@ public static partial class Nested
 ```
 
 ```text run example=traced
-Nested.Why("((1") → "Expected ')' at line 1, column 4."
+Nested.Why("((1") → "Expected ')' at 1:4."
 ```
 
 The whole of what `GramWhy` says for that input:
 
 ```text
-Expected ')' at line 1, column 4.
+Expected ')' at 1:4.
 The rules below were reading there, each wanting what it names.
   wanted ')' in Value 1:1 > Value 1:2
 ```
