@@ -6,6 +6,10 @@
 		     the shims. -->
 		<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
 
+		<!-- Its netstandard2.0 build declares MaybeNullWhenAttribute itself, so that a generated TryParse's value is
+		     annotated there as on net10.0 (Directory.Build.targets). -->
+		<DotGramDeclaresMaybeNullWhen>true</DotGramDeclaresMaybeNullWhen>
+
 		<Description>A C#-style expression language written in .gram, compiled straight into System.Linq.Expressions trees.</Description>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>expressions;expression-tree;linq;linq-expressions;parser;csharp;dsl;dotgram</PackageTags>

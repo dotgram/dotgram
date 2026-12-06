@@ -5,6 +5,11 @@
 		     over a generated one, so netstandard2.0 is what every consumer can read and
 		     net10.0 is what a consumer on the newest runtime gets without the shims. -->
 		<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+
+		<!-- Its netstandard2.0 build declares MaybeNullWhenAttribute itself, so that a generated TryParse's value is
+		     annotated there as on net10.0 (Directory.Build.targets). -->
+		<DotGramDeclaresMaybeNullWhen>true</DotGramDeclaresMaybeNullWhen>
+
 		<RootNamespace>DotGram.Sql</RootNamespace>
 
 		<Description>SQL parsers written in .gram: ISO SQL:2023, SQL-92, Microsoft's T-SQL and PostgreSQL 18, all four building one tree of the standard's own constructs, with each dialect's own beside them.</Description>
@@ -68,11 +73,6 @@
 		<!-- `required` members, which the SQL:2023 tree's records declare, need two more, and
 		     SqlList<T>'s collection expressions need CollectionBuilderAttribute. -->
 		<MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit;T:System.Runtime.CompilerServices.RequiredMemberAttribute;T:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute;T:System.Runtime.CompilerServices.CollectionBuilderAttribute;T:System.Index;T:System.Range;T:System.Diagnostics.CodeAnalysis;M:System.Enum.GetValues;M:System.Collections.Generic.List`1.Slice(System.Int32,System.Int32);M:System.String.StartsWith(System.Char;M:System.String.EndsWith(System.Char;M:System.String.Contains(System.Char);M:System.String.Split(System.Char;M:System.String.Join(System.Char;M:System.String.Join``1(System.Char;M:System.String.Replace(System.String,System.String,System.StringComparison)</MeziantouPolyfill_IncludedPolyfills>
-
-		<!-- Except MaybeNullWhenAttribute, which MaybeNullWhenAttribute.cs declares instead: the DotGram
-		     generator annotates a generated TryParse's value only where it sees that type, and it does not see
-		     another generator's output, so netstandard2.0's parsers would lack what net10.0's have. -->
-		<MeziantouPolyfill_ExcludedPolyfills>T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute</MeziantouPolyfill_ExcludedPolyfills>
 	</PropertyGroup>
 
 	<ItemGroup>

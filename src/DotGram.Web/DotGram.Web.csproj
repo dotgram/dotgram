@@ -5,6 +5,11 @@
 		     over a generated one, so netstandard2.0 is what every consumer can read and
 		     net10.0 is what a consumer on the newest runtime gets without the shims. -->
 		<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+
+		<!-- Its netstandard2.0 build declares MaybeNullWhenAttribute itself, so that a generated TryParse's value is
+		     annotated there as on net10.0 (Directory.Build.targets). -->
+		<DotGramDeclaresMaybeNullWhen>true</DotGramDeclaresMaybeNullWhen>
+
 		<RootNamespace>DotGram.Web</RootNamespace>
 
 		<Description>Parsers for the formats of the web — JSON, JSON Pointer and Patch, HTTP header fields, URIs and URI Templates, email addresses, timestamps and language tags — written against their specifications and held to their test suites.</Description>
