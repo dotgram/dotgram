@@ -348,8 +348,8 @@ public sealed class SegmentReaderTests
 
 					if (throws)
 						throw new FormatException(
-							"A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at line " +
-							_line + ", column " + (_column + 1) + ".");
+							"A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at " +
+							_line + ":" + (_column + 1) + ".");
 
 					break;
 				}
