@@ -33,20 +33,6 @@
 		<ProjectReference Include="..\DotGram.Handwritten\DotGram.Handwritten.csproj" />
 	</ItemGroup>
 
-	<!-- The netstandard2.0 build of the same assembly, which FrameworkTextTests holds the net10.0 one to: the
-	     reference above builds only the framework this project runs on, so this builds the other one too and
-	     writes where it is into the test assembly. Not in a design-time build, which must not build another
-	     project. -->
-	<Target Name="DotGramSqlOtherFramework" BeforeTargets="GetAssemblyAttributes" Condition="'$(DesignTimeBuild)' != 'true'">
-		<MSBuild Projects="..\..\src\DotGram.Sql\DotGram.Sql.csproj" Targets="Build" Properties="TargetFramework=netstandard2.0">
-			<Output TaskParameter="TargetOutputs" PropertyName="_DotGramSqlNetStandard" />
-		</MSBuild>
-
-		<ItemGroup>
-			<AssemblyMetadata Include="DotGramSqlNetStandard" Value="$(_DotGramSqlNetStandard)" />
-		</ItemGroup>
-	</Target>
-
 	<!-- D37's page checker, written once for DotGram.Tests and linked rather than copied: two
 	     answers to "does this page compile" would drift, which is the defect it exists to catch. -->
 	<ItemGroup>

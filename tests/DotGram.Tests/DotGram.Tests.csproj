@@ -82,4 +82,31 @@
 		                  ReferenceOutputAssembly="false" />
 	</ItemGroup>
 
+	<!-- Every package with a netstandard2.0 build, built for both of its frameworks, and where each assembly is
+	     written into this one, for FrameworkTextTests, which holds the two frameworks' generated parsers to one
+	     text. Built here, since a reference builds only the framework this project runs on, and not in a
+	     design-time build, which must not build other projects. -->
+	<ItemGroup>
+		<_DotGramTwoFrameworks Include="..\..\src\DotGram.Sql\DotGram.Sql.csproj" />
+		<_DotGramTwoFrameworks Include="..\..\src\DotGram.Web\DotGram.Web.csproj" />
+		<_DotGramTwoFrameworks Include="..\..\src\DotGram.Finance\DotGram.Finance.csproj" />
+		<_DotGramTwoFrameworks Include="..\..\src\DotGram.ExpressionLanguage\DotGram.ExpressionLanguage.csproj" />
+		<_DotGramTwoFrameworks Include="..\..\src\DotGram.QueryLanguage\DotGram.QueryLanguage.csproj" />
+	</ItemGroup>
+
+	<Target Name="DotGramTwoFrameworks" BeforeTargets="GetAssemblyAttributes" Condition="'$(DesignTimeBuild)' != 'true'">
+		<MSBuild Projects="@(_DotGramTwoFrameworks)" Targets="Build" Properties="TargetFramework=net10.0">
+			<Output TaskParameter="TargetOutputs" ItemName="_DotGramNewest" />
+		</MSBuild>
+
+		<MSBuild Projects="@(_DotGramTwoFrameworks)" Targets="Build" Properties="TargetFramework=netstandard2.0">
+			<Output TaskParameter="TargetOutputs" ItemName="_DotGramFloor" />
+		</MSBuild>
+
+		<ItemGroup>
+			<AssemblyMetadata Include="DotGramNewest" Value="%(_DotGramNewest.FullPath)" />
+			<AssemblyMetadata Include="DotGramFloor" Value="%(_DotGramFloor.FullPath)" />
+		</ItemGroup>
+	</Target>
+
 </Project>

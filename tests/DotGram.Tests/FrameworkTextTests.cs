@@ -10,38 +10,47 @@ using System.Text;
 
 using Xunit;
 
-namespace DotGram.Sql.Tests;
+namespace DotGram.Tests;
 
 /// <summary>
-/// The parsers the generator wrote into DotGram.Sql are one text for both of its target frameworks: what a
-/// netstandard2.0 consumer calls carries the same signatures, annotations included, as what a net10.0 one does,
-/// and the generator's cache holds the text once for the two. The texts are read back from each assembly's
-/// embedded PDB, which keeps every generated source.
+/// The parsers the generator wrote into a package with a netstandard2.0 build are one text for both of its
+/// target frameworks: what a netstandard2.0 consumer calls carries the same signatures, annotations included,
+/// as what a net10.0 one does, and the generator's cache holds the text once for the two. The texts are read
+/// back from each assembly's embedded PDB, which keeps every generated source; the build writes where each
+/// framework's assembly is into this one.
 /// </summary>
 public sealed class FrameworkTextTests
 {
 	/// <summary>The kind of custom debug information that holds a document's embedded source.</summary>
 	static readonly Guid EmbeddedSource = new("0E8A571B-6926-466E-B4AD-8AB04611F5FE");
 
-	[Fact]
-	public void Both_frameworks_have_the_same_generated_parsers()
+	[Theory]
+	[InlineData("DotGram.Sql")]
+	[InlineData("DotGram.Web")]
+	[InlineData("DotGram.Finance")]
+	[InlineData("DotGram.ExpressionLanguage")]
+	[InlineData("DotGram.QueryLanguage")]
+	public void Both_frameworks_have_the_same_generated_parsers(string package)
 	{
-		var newest = GeneratedSources(typeof(SqlParser).Assembly.Location);
-		var floor  = GeneratedSources(NetStandardAssembly());
+		var newest = GeneratedSources(Built("DotGramNewest", package));
+		var floor  = GeneratedSources(Built("DotGramFloor", package));
 
-		Assert.Contains("DotGram.Sql.TransactSql.TransactSqlParser.g.cs", newest.Keys);
+		Assert.Contains(newest.Keys, static name => name != "DotGram.Attributes.g.cs");
 		Assert.Equal(newest.Keys.Order(StringComparer.Ordinal), floor.Keys.Order(StringComparer.Ordinal));
 
 		foreach (var (name, text) in newest)
 			Assert.True(text == floor[name], name + " differs between net10.0 and netstandard2.0");
 	}
 
-	static string NetStandardAssembly()
+	/// <summary>The assembly of <paramref name="package"/> the build wrote under <paramref name="key"/>.</summary>
+	static string Built(string key, string package)
 	{
 		var path = typeof(FrameworkTextTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-			.FirstOrDefault(static one => one.Key == "DotGramSqlNetStandard")?.Value;
+			.Where(one => one.Key == key)
+			.Select(static one => one.Value)
+			.SingleOrDefault(one => Path.GetFileNameWithoutExtension(one) == package);
 
-		Assert.False(string.IsNullOrEmpty(path), "The build wrote no path to DotGram.Sql's netstandard2.0 assembly.");
+		Assert.False(string.IsNullOrEmpty(path), "The build wrote no " + key + " assembly of " + package + ".");
 		Assert.True(File.Exists(path), path);
 
 		return path!;
