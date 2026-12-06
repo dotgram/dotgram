@@ -22,7 +22,7 @@ public sealed class PostgreSqlWriterTests
 	static readonly Expression B = new Expression.Reference(new QualifiedName(new Identifier("b")));
 	static readonly Expression C = new Expression.Reference(new QualifiedName(new Identifier("c")));
 
-	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Int);
+	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 
 	static readonly TableSource T = new TableSource.Named(new QualifiedName(new Identifier("t")));
 
@@ -247,7 +247,7 @@ public sealed class PostgreSqlWriterTests
 			"QuantifiedOperation"  => new Expression.QuantifiedOperation(A, new QuantifiedOperator.Comparison(ComparisonOperator.Equal), Quantifier.Any, B),
 			"IsDocument"           => new Expression.IsDocument(A, false),
 			"Cast.DoubleColon"     => DoubleColon(A),
-			"Numeric.Int4"         => new DataType.Numeric(NumericTypeKind.Int4),
+			"Numeric.Int4"         => new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int4 },
 			"Boolean.Abbreviated"  => new DataType.Boolean { Abbreviated = true },
 			"DateTime.Abbreviated" => new DataType.DateTime(DateTimeTypeKind.Timestamp, null, TimeZoneMode.With) { Abbreviated = true },
 			"Interval.Precision"   => new DataType.Interval(null) { Precision = 3 },
@@ -259,7 +259,7 @@ public sealed class PostgreSqlWriterTests
 			"Parameter.Positional" => new Expression.Parameter(ParameterKind.Positional) { Ordinal = 1 },
 			"Argument.Variadic"    => new Expression.Invocation(new QualifiedName(new Identifier("f")), [new Argument(A) { Variadic = true }]),
 			"Argument.ColonEquals" => new Expression.Invocation(new QualifiedName(new Identifier("f")), [new Argument(A, new Identifier("p"), true) { ColonEquals = true }]),
-			"LiteralValue.Typed"   => new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1"),
+			"LiteralValue.Typed"   => new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, "1"),
 			"IntervalQualifier.FractionalAlone" => new DataType.Interval(new IntervalQualifier(DateTimeField.Second, null, null, 3)),
 			"Insert.Alias"         => new Statement.Insert { Target = T, Alias = new Alias(new Identifier("x"), null, true) },
 			"Insert.Conflicts"     => new Statement.Insert { Target = T, Conflicts = [new ConflictClause(null, new ConflictResolution.Nothing())] },
@@ -282,7 +282,7 @@ public sealed class PostgreSqlWriterTests
 			"Listen"               => new Statement.Listen(new Identifier("c")),
 			"LockTable"            => new Statement.LockTable([T]),
 			"Discard"              => new Statement.Discard(DiscardTarget.All),
-			"FetchOrientationKind.Forward" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Forward) },
+			"FetchOrientationKind.Forward" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), Orientation = new FetchOrientation(FetchOrientationKind.Forward) { All = true } },
 			"FetchCursor.InKeyword" => new Statement.FetchCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))), InKeyword = true },
 			"MoveCursor"           => new Statement.MoveCursor { Cursor = new CursorReference(new QualifiedName(new Identifier("c"))) },
 			"CloseAllCursors"      => new Statement.CloseAllCursors(),

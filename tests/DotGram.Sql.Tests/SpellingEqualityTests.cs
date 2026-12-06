@@ -135,8 +135,8 @@ public sealed class SpellingEqualityTests
 		(ISqlNode One, ISqlNode Other, Func<ISqlNode, string> Write)[] pairs =
 		[
 			// varchar(MAX) is a large object, varchar with no length one character.
-			(new DataType.Character(CharacterTypeKind.Varchar), new DataType.Character(CharacterTypeKind.Varchar, Max: true), TransactSqlWriter.Write),
-			(new DataType.Binary(BinaryTypeKind.Varbinary), new DataType.Binary(BinaryTypeKind.Varbinary, Max: true), TransactSqlWriter.Write),
+			(new DataType.Character(CharacterTypeKind.CharacterVarying) { KindSpelling = CharacterTypeSpelling.Varchar }, new DataType.Character(CharacterTypeKind.CharacterVarying, Max: true) { KindSpelling = CharacterTypeSpelling.Varchar }, TransactSqlWriter.Write),
+			(new DataType.Binary(BinaryTypeKind.BinaryVarying) { KindSpelling = BinaryTypeSpelling.Varbinary }, new DataType.Binary(BinaryTypeKind.BinaryVarying, Max: true) { KindSpelling = BinaryTypeSpelling.Varbinary }, TransactSqlWriter.Write),
 			// The same body read as hexits or as bits: X'10' is eight bits, B'10' two.
 			(new LiteralValue.BitString("10"), new LiteralValue.BitString("10") { Hexadecimal = true }, PostgreSqlWriter.Write),
 		];
@@ -234,12 +234,12 @@ public sealed class SpellingEqualityTests
 
 	/// <summary>
 	/// What the semantic comparer does not normalise, as its documentation lists it: how a name is quoted, a default
-	/// written or left out, two names of one type, and a constant's kind.
+	/// written or left out, and a constant's kind. Two names of one type, <c>INT</c> and <c>INTEGER</c>, are one kind
+	/// spelled two ways, which it leaves out (<see cref="KindSpellingTests"/>).
 	/// </summary>
 	[Theory]
 	[InlineData("SELECT a FROM t", "SELECT [a] FROM t")]
 	[InlineData("SELECT a FROM t ORDER BY a", "SELECT a FROM t ORDER BY a ASC")]
-	[InlineData("SELECT CAST(a AS INT)", "SELECT CAST(a AS INTEGER)")]
 	[InlineData("SELECT 'a'", "SELECT N'a'")]
 	public void The_semantic_comparer_keeps_apart_what_it_does_not_normalise(string one, string other)
 	{

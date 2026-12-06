@@ -353,15 +353,15 @@ static partial class Build
 				if (bang)
 					throw BuildGap.Missing("Expression.Quantified", "QuantifiedComparison has no spelling flag for `!=`");
 
-				var how = quantifier.ToUpperInvariant() switch
+				var (how, spelling) = quantifier.ToUpperInvariant() switch
 				{
-					"ALL"  => Ast.Quantifier.All,
-					"SOME" => Ast.Quantifier.Some,
-					"ANY"  => Ast.Quantifier.Any,
+					"ALL"  => (Ast.Quantifier.All, Ast.QuantifierSpelling.Any),
+					"SOME" => (Ast.Quantifier.Any, Ast.QuantifierSpelling.Some),
+					"ANY"  => (Ast.Quantifier.Any, Ast.QuantifierSpelling.Any),
 					_      => throw BuildGap.Open("Expression.Quantified", $"inventory Expression.Quantified (quantifier `{quantifier}`)"),
 				};
 
-				return new Ast.Expression.QuantifiedComparison(Of(left), op, how, QueryOf(query));
+				return new Ast.Expression.QuantifiedComparison(Of(left), op, how, QueryOf(query)) { QuantifierSpelling = spelling };
 			}
 		}
 
@@ -594,7 +594,8 @@ static partial class Build
 				if (right is Prefixed(var word, Ast.Expression.Subquery or Unbuilt) prefixed && word.ToUpperInvariant() is "ALL" or "ANY" or "SOME")
 					return new Ast.Expression.IsDistinct(Of(left), not, Of(prefixed.Value))
 					{
-						Quantifier = word.ToUpperInvariant() switch { "ALL" => Ast.Quantifier.All, "ANY" => Ast.Quantifier.Any, _ => Ast.Quantifier.Some },
+						Quantifier         = word.ToUpperInvariant() == "ALL" ? Ast.Quantifier.All : Ast.Quantifier.Any,
+						QuantifierSpelling = word.ToUpperInvariant() == "SOME" ? Ast.QuantifierSpelling.Some : Ast.QuantifierSpelling.Any,
 					};
 
 				return new Ast.Expression.IsDistinct(Of(left), not, Of(right));
@@ -2420,48 +2421,48 @@ static partial class Build
 				return valid && upper.Length <= most ? type : null;
 			}
 
-			Ast.DataType? Numeric(Ast.NumericTypeKind kind, int most)
+			Ast.DataType? Numeric(Ast.NumericTypeKind kind, int most, Ast.NumericTypeSpelling spelling = Ast.NumericTypeSpelling.Name)
 			{
-				return Checked(new Ast.DataType.Numeric(kind, Number(0), Number(1)), most);
+				return Checked(new Ast.DataType.Numeric(kind, Number(0), Number(1)) { KindSpelling = spelling }, most);
 			}
 
-			Ast.DataType? Character(Ast.CharacterTypeKind kind)
+			Ast.DataType? Character(Ast.CharacterTypeKind kind, Ast.CharacterTypeSpelling spelling = Ast.CharacterTypeSpelling.Character)
 			{
-				return upper is ["MAX"] ? new Ast.DataType.Character(kind, Max: true) : Checked(new Ast.DataType.Character(kind, Number(0)), 1);
+				return upper is ["MAX"] ? new Ast.DataType.Character(kind, Max: true) { KindSpelling = spelling } : Checked(new Ast.DataType.Character(kind, Number(0)) { KindSpelling = spelling }, 1);
 			}
 
-			Ast.DataType? Binary(Ast.BinaryTypeKind kind)
+			Ast.DataType? Binary(Ast.BinaryTypeKind kind, Ast.BinaryTypeSpelling spelling = Ast.BinaryTypeSpelling.Binary)
 			{
-				return upper is ["MAX"] ? new Ast.DataType.Binary(kind, Max: true) : Checked(new Ast.DataType.Binary(kind, Number(0)), 1);
+				return upper is ["MAX"] ? new Ast.DataType.Binary(kind, Max: true) { KindSpelling = spelling } : Checked(new Ast.DataType.Binary(kind, Number(0)) { KindSpelling = spelling }, 1);
 			}
 
 			return words switch
 			{
-				"INT"                        => Numeric(Ast.NumericTypeKind.Int, 0),
+				"INT"                        => Numeric(Ast.NumericTypeKind.Integer, 0, Ast.NumericTypeSpelling.Int),
 				"INTEGER"                    => Numeric(Ast.NumericTypeKind.Integer, 0),
 				"SMALLINT"                   => Numeric(Ast.NumericTypeKind.SmallInt, 0),
 				"BIGINT"                     => Numeric(Ast.NumericTypeKind.BigInt, 0),
 				"NUMERIC"                    => Numeric(Ast.NumericTypeKind.Numeric, 2),
 				"DECIMAL"                    => Numeric(Ast.NumericTypeKind.Decimal, 2),
-				"DEC"                        => Numeric(Ast.NumericTypeKind.Dec, 2),
+				"DEC"                        => Numeric(Ast.NumericTypeKind.Decimal, 2, Ast.NumericTypeSpelling.Dec),
 				"FLOAT"                      => Numeric(Ast.NumericTypeKind.Float, 1),
 				"REAL"                       => Numeric(Ast.NumericTypeKind.Real, 0),
 				"DOUBLE PRECISION"           => Numeric(Ast.NumericTypeKind.DoublePrecision, 0),
 				"CHARACTER"                  => Character(Ast.CharacterTypeKind.Character),
-				"CHAR"                       => Character(Ast.CharacterTypeKind.Char),
+				"CHAR"                       => Character(Ast.CharacterTypeKind.Character, Ast.CharacterTypeSpelling.Char),
 				"CHARACTER VARYING"          => Character(Ast.CharacterTypeKind.CharacterVarying),
-				"CHAR VARYING"               => Character(Ast.CharacterTypeKind.CharVarying),
-				"NVARCHAR"                   => Character(Ast.CharacterTypeKind.Nvarchar),
-				"VARCHAR"                    => Character(Ast.CharacterTypeKind.Varchar),
+				"CHAR VARYING"               => Character(Ast.CharacterTypeKind.CharacterVarying, Ast.CharacterTypeSpelling.Char),
+				"NVARCHAR"                   => Character(Ast.CharacterTypeKind.NationalCharacterVarying, Ast.CharacterTypeSpelling.Nvarchar),
+				"VARCHAR"                    => Character(Ast.CharacterTypeKind.CharacterVarying, Ast.CharacterTypeSpelling.Varchar),
 				"NATIONAL CHARACTER"         => Character(Ast.CharacterTypeKind.NationalCharacter),
-				"NATIONAL CHAR"              => Character(Ast.CharacterTypeKind.NationalChar),
-				"NCHAR"                      => Character(Ast.CharacterTypeKind.Nchar),
+				"NATIONAL CHAR"              => Character(Ast.CharacterTypeKind.NationalCharacter, Ast.CharacterTypeSpelling.Char),
+				"NCHAR"                      => Character(Ast.CharacterTypeKind.NationalCharacter, Ast.CharacterTypeSpelling.Nchar),
 				"NATIONAL CHARACTER VARYING" => Character(Ast.CharacterTypeKind.NationalCharacterVarying),
-				"NATIONAL CHAR VARYING"      => Character(Ast.CharacterTypeKind.NationalCharVarying),
-				"NCHAR VARYING"              => Character(Ast.CharacterTypeKind.NcharVarying),
+				"NATIONAL CHAR VARYING"      => Character(Ast.CharacterTypeKind.NationalCharacterVarying, Ast.CharacterTypeSpelling.Char),
+				"NCHAR VARYING"              => Character(Ast.CharacterTypeKind.NationalCharacterVarying, Ast.CharacterTypeSpelling.Nchar),
 				"BINARY"                     => Binary(Ast.BinaryTypeKind.Binary),
 				"BINARY VARYING"             => Binary(Ast.BinaryTypeKind.BinaryVarying),
-				"VARBINARY"                  => Binary(Ast.BinaryTypeKind.Varbinary),
+				"VARBINARY"                  => Binary(Ast.BinaryTypeKind.BinaryVarying, Ast.BinaryTypeSpelling.Varbinary),
 				"DATE"                       => Checked(new Ast.DataType.DateTime(Ast.DateTimeTypeKind.Date), 0),
 				"TIME"                       => Checked(new Ast.DataType.DateTime(Ast.DateTimeTypeKind.Time, Number(0)), 1),
 				"JSON"                       => Checked(new Ast.DataType.Json(), 0),

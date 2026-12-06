@@ -1,4 +1,117 @@
 #nullable enable
+DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 2 -> DotGram.Sql.Ast.BinaryTypeKind
+*REMOVED*DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 3 -> DotGram.Sql.Ast.BinaryTypeKind
+*REMOVED*DotGram.Sql.Ast.BinaryTypeKind.Blob = 4 -> DotGram.Sql.Ast.BinaryTypeKind
+*REMOVED*DotGram.Sql.Ast.BinaryTypeKind.Varbinary = 2 -> DotGram.Sql.Ast.BinaryTypeKind
+DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Binary = 0 -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Blob = 2 -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Varbinary = 1 -> DotGram.Sql.Ast.BinaryTypeSpelling
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Char = 1 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.CharLargeObject = 6 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.CharVarying = 3 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.CharacterLargeObject = 2 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.CharacterLargeObject = 5 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.CharacterVarying = 1 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.CharacterVarying = 2 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Clob = 7 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NationalChar = 9 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NationalCharVarying = 12 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacter = 3 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NationalCharacter = 8 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterLargeObject = 14 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterLargeObject = 5 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterVarying = 11 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterVarying = 4 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Nchar = 10 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NcharLargeObject = 15 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.NcharVarying = 13 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Nclob = 16 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Nvarchar = 17 -> DotGram.Sql.Ast.CharacterTypeKind
+*REMOVED*DotGram.Sql.Ast.CharacterTypeKind.Varchar = 4 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Char = 1 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Character = 0 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Clob = 4 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nchar = 2 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nclob = 6 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nvarchar = 5 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Varchar = 3 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.DataType.Binary.KindSpelling.get -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.DataType.Binary.KindSpelling.init -> void
+DotGram.Sql.Ast.DataType.Character.KindSpelling.get -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.DataType.Character.KindSpelling.init -> void
+DotGram.Sql.Ast.DataType.Numeric.KindSpelling.get -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.DataType.Numeric.KindSpelling.init -> void
+DotGram.Sql.Ast.Expression.IsDistinct.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.IsDistinct.QuantifierSpelling.init -> void
+DotGram.Sql.Ast.Expression.JsonObject.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonObject.UniquenessSpelling.init -> void
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.UniquenessSpelling.init -> void
+DotGram.Sql.Ast.Expression.JsonParse.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonParse.UniquenessSpelling.init -> void
+DotGram.Sql.Ast.Expression.JsonPredicate.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonPredicate.UniquenessSpelling.init -> void
+DotGram.Sql.Ast.Expression.JsonQuery.WrapperSpelling.get -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.Expression.JsonQuery.WrapperSpelling.init -> void
+DotGram.Sql.Ast.Expression.Length.FunctionSpelling.get -> DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.Expression.Length.FunctionSpelling.init -> void
+DotGram.Sql.Ast.Expression.QuantifiedComparison.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.QuantifiedComparison.QuantifierSpelling.init -> void
+DotGram.Sql.Ast.Expression.QuantifiedOperation.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.QuantifiedOperation.QuantifierSpelling.init -> void
+DotGram.Sql.Ast.FetchOrientation.KindSpelling.get -> DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientation.KindSpelling.init -> void
+DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientationSpelling.Direction = 1 -> DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientationSpelling.Name = 0 -> DotGram.Sql.Ast.FetchOrientationSpelling
+*REMOVED*DotGram.Sql.Ast.JsonKeyUniqueness.WithUnique = 1 -> DotGram.Sql.Ast.JsonKeyUniqueness
+*REMOVED*DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUnique = 3 -> DotGram.Sql.Ast.JsonKeyUniqueness
+DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUniqueKeys = 1 -> DotGram.Sql.Ast.JsonKeyUniqueness
+*REMOVED*DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUniqueKeys = 2 -> DotGram.Sql.Ast.JsonKeyUniqueness
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling.Keys = 0 -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling.KeysOmitted = 1 -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.JsonPathComparisonOperator.Greater = 3 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+*REMOVED*DotGram.Sql.Ast.JsonPathComparisonOperator.Greater = 4 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.GreaterOrEqual = 5 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+*REMOVED*DotGram.Sql.Ast.JsonPathComparisonOperator.GreaterOrEqual = 6 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.Less = 2 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+*REMOVED*DotGram.Sql.Ast.JsonPathComparisonOperator.Less = 3 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.LessOrEqual = 4 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+*REMOVED*DotGram.Sql.Ast.JsonPathComparisonOperator.LessOrEqual = 5 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+*REMOVED*DotGram.Sql.Ast.JsonPathComparisonOperator.NotEqualBang = 2 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling.Exclamation = 1 -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling.LessGreater = 0 -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathPredicate.Comparison.OperatorSpelling.get -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathPredicate.Comparison.OperatorSpelling.init -> void
+DotGram.Sql.Ast.JsonTableColumn.Formatted.WrapperSpelling.get -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonTableColumn.Formatted.WrapperSpelling.init -> void
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.With = 2 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithArray = 1 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithArray = 5 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithConditional = 3 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithConditionalArray = 2 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithConditionalArray = 6 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditional = 4 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditionalArray = 3 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditionalArray = 7 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.Without = 0 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithoutArray = 0 -> DotGram.Sql.Ast.JsonWrapperBehavior
+*REMOVED*DotGram.Sql.Ast.JsonWrapperBehavior.WithoutArray = 1 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling.Array = 0 -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling.ArrayOmitted = 1 -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+*REMOVED*DotGram.Sql.Ast.LengthFunction.CharLength = 0 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunction.CharacterLength = 0 -> DotGram.Sql.Ast.LengthFunction
+*REMOVED*DotGram.Sql.Ast.LengthFunction.CharacterLength = 1 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunction.OctetLength = 1 -> DotGram.Sql.Ast.LengthFunction
+*REMOVED*DotGram.Sql.Ast.LengthFunction.OctetLength = 2 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.LengthFunctionSpelling.CharLength = 1 -> DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.LengthFunctionSpelling.CharacterLength = 0 -> DotGram.Sql.Ast.LengthFunctionSpelling
 DotGram.Sql.Ast.LiteralForm
 DotGram.Sql.Ast.LiteralForm.Dollar = 3 -> DotGram.Sql.Ast.LiteralForm
 DotGram.Sql.Ast.LiteralForm.Escape = 1 -> DotGram.Sql.Ast.LiteralForm
@@ -57,6 +170,37 @@ DotGram.Sql.Ast.LiteralValue.Typed.Type.init -> void
 DotGram.Sql.Ast.LiteralValue.Typed.Typed(DotGram.Sql.Ast.DataType! Type, string! Text) -> void
 static DotGram.Sql.Ast.LiteralValue.Typed.operator !=(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.Typed.operator ==(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
+DotGram.Sql.Ast.NumericTypeKind.BigInt = 4 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.BigInt = 6 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.Dec = 2 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.DecFloat = 10 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.DecFloat = 8 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.DoublePrecision = 7 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.DoublePrecision = 9 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Float = 5 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.Float = 7 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.Int = 5 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Integer = 3 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.Integer = 4 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Real = 6 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.Real = 8 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.SmallInt = 2 -> DotGram.Sql.Ast.NumericTypeKind
+*REMOVED*DotGram.Sql.Ast.NumericTypeKind.SmallInt = 3 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Dec = 1 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Float4 = 6 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Float8 = 7 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int = 2 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int2 = 3 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int4 = 4 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int8 = 5 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Name = 0 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.Quantifier.Any = 1 -> DotGram.Sql.Ast.Quantifier
+*REMOVED*DotGram.Sql.Ast.Quantifier.Any = 2 -> DotGram.Sql.Ast.Quantifier
+*REMOVED*DotGram.Sql.Ast.Quantifier.Some = 1 -> DotGram.Sql.Ast.Quantifier
+DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.QuantifierSpelling.Any = 0 -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.QuantifierSpelling.Some = 1 -> DotGram.Sql.Ast.QuantifierSpelling
 *REMOVED*DotGram.Sql.Ast.StringLiteralKind
 *REMOVED*DotGram.Sql.Ast.StringLiteralKind.Character = 0 -> DotGram.Sql.Ast.StringLiteralKind
 *REMOVED*DotGram.Sql.Ast.StringLiteralKind.National = 1 -> DotGram.Sql.Ast.StringLiteralKind

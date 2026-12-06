@@ -36,7 +36,12 @@ public abstract partial record Expression
 	/// every dialect; this is every other shape, which PostgreSQL's grammar tells apart from it by the brackets and
 	/// the operator. <see cref="Right"/> is the array expression, or an <see cref="Expression.Subquery"/>.
 	/// </remarks>
-	public sealed record QuantifiedOperation(Expression Left, QuantifiedOperator Operator, Quantifier Quantifier, Expression Right) : Expression;
+	public sealed record QuantifiedOperation(Expression Left, QuantifiedOperator Operator, Quantifier Quantifier, Expression Right) : Expression
+	{
+		/// <summary>Which of the words was written: <c>ANY</c>, the default, or <c>SOME</c>.</summary>
+		[Spelling] public QuantifierSpelling QuantifierSpelling { get => _quantifierSpelling.Value; init => _quantifierSpelling = new(value); }
+		SqlSpelling<QuantifierSpelling> _quantifierSpelling;
+	}
 
 	/// <summary>PostgreSQL: XML Predicates. <c>x IS [NOT] DOCUMENT</c>.</summary>
 	public sealed record IsDocument(Expression Value, bool Not) : Expression;

@@ -169,20 +169,23 @@ partial class HandSqlStandard
 
 		cursor.Take();
 
-		CharacterTypeKind kind;
-		StringLength      length = default;
+		CharacterTypeKind     kind;
+		CharacterTypeSpelling spelling;
+		StringLength          length = default;
 
 		switch (word)
 		{
 			case SqlWord.Varchar:
-				kind = CharacterTypeKind.Varchar;
+				kind     = CharacterTypeKind.CharacterVarying;
+				spelling = CharacterTypeSpelling.Varchar;
 
 				CharacterLength(ref cursor, ref length);
 
 				break;
 
 			case SqlWord.Clob:
-				kind = CharacterTypeKind.Clob;
+				kind     = CharacterTypeKind.CharacterLargeObject;
+				spelling = CharacterTypeSpelling.Clob;
 
 				LargeObjectCharacterLength(ref cursor, ref length);
 
@@ -190,11 +193,11 @@ partial class HandSqlStandard
 
 			default:
 			{
-				var spelled = word == SqlWord.Character;
+				spelling = word == SqlWord.Character ? CharacterTypeSpelling.Character : CharacterTypeSpelling.Char;
 
 				if (cursor.Take(SqlWord.Varying))
 				{
-					kind = spelled ? CharacterTypeKind.CharacterVarying : CharacterTypeKind.CharVarying;
+					kind = CharacterTypeKind.CharacterVarying;
 
 					CharacterLength(ref cursor, ref length);
 
@@ -206,7 +209,7 @@ partial class HandSqlStandard
 
 				if (cursor.Take(SqlWord.Large) && cursor.TakeWord("OBJECT"))
 				{
-					kind = spelled ? CharacterTypeKind.CharacterLargeObject : CharacterTypeKind.CharLargeObject;
+					kind = CharacterTypeKind.CharacterLargeObject;
 
 					LargeObjectCharacterLength(ref cursor, ref length);
 
@@ -214,7 +217,7 @@ partial class HandSqlStandard
 				}
 
 				cursor = large;
-				kind   = spelled ? CharacterTypeKind.Character : CharacterTypeKind.Char;
+				kind   = CharacterTypeKind.Character;
 
 				CharacterLength(ref cursor, ref length);
 
@@ -222,7 +225,7 @@ partial class HandSqlStandard
 			}
 		}
 
-		type = Characters(kind, length, ref cursor, set: true);
+		type = Characters(kind, spelling, length, ref cursor, set: true);
 
 		return true;
 	}
@@ -235,22 +238,26 @@ partial class HandSqlStandard
 
 		cursor.Take();
 
-		CharacterTypeKind kind;
-		StringLength      length = default;
+		CharacterTypeKind     kind;
+		CharacterTypeSpelling spelling;
+		StringLength          length = default;
 
 		switch (word)
 		{
 			case SqlWord.Nclob:
-				kind = CharacterTypeKind.Nclob;
+				kind     = CharacterTypeKind.NationalCharacterLargeObject;
+				spelling = CharacterTypeSpelling.Nclob;
 
 				LargeObjectCharacterLength(ref cursor, ref length);
 
 				break;
 
 			case SqlWord.Nchar:
+				spelling = CharacterTypeSpelling.Nchar;
+
 				if (cursor.Take(SqlWord.Varying))
 				{
-					kind = CharacterTypeKind.NcharVarying;
+					kind = CharacterTypeKind.NationalCharacterVarying;
 
 					CharacterLength(ref cursor, ref length);
 
@@ -261,7 +268,7 @@ partial class HandSqlStandard
 
 				if (cursor.Take(SqlWord.Large) && cursor.TakeWord("OBJECT"))
 				{
-					kind = CharacterTypeKind.NcharLargeObject;
+					kind = CharacterTypeKind.NationalCharacterLargeObject;
 
 					LargeObjectCharacterLength(ref cursor, ref length);
 
@@ -269,7 +276,7 @@ partial class HandSqlStandard
 				}
 
 				cursor = object_;
-				kind   = CharacterTypeKind.Nchar;
+				kind   = CharacterTypeKind.NationalCharacter;
 
 				CharacterLength(ref cursor, ref length);
 
@@ -283,9 +290,11 @@ partial class HandSqlStandard
 				if (!cursor.Take(SqlWord.Character) && !cursor.Take(SqlWord.Char))
 					goto refused;
 
+				spelling = spelled ? CharacterTypeSpelling.Character : CharacterTypeSpelling.Char;
+
 				if (cursor.Take(SqlWord.Varying))
 				{
-					kind = spelled ? CharacterTypeKind.NationalCharacterVarying : CharacterTypeKind.NationalCharVarying;
+					kind = CharacterTypeKind.NationalCharacterVarying;
 
 					CharacterLength(ref cursor, ref length);
 
@@ -305,7 +314,7 @@ partial class HandSqlStandard
 				}
 
 				cursor = large;
-				kind   = spelled ? CharacterTypeKind.NationalCharacter : CharacterTypeKind.NationalChar;
+				kind   = CharacterTypeKind.NationalCharacter;
 
 				CharacterLength(ref cursor, ref length);
 
@@ -313,7 +322,7 @@ partial class HandSqlStandard
 			}
 		}
 
-		type = Characters(kind, length, ref cursor, set: false);
+		type = Characters(kind, spelling, length, ref cursor, set: false);
 
 		return true;
 
@@ -326,7 +335,7 @@ partial class HandSqlStandard
 	}
 
 	/// <summary>A character string type, with the character set and the collation written after it.</summary>
-	static DataType Characters(CharacterTypeKind kind, StringLength length, ref SqlCursor cursor, bool set)
+	static DataType Characters(CharacterTypeKind kind, CharacterTypeSpelling spelling, StringLength length, ref SqlCursor cursor, bool set)
 	{
 		CharacterSetName? characterSet = null;
 
@@ -359,7 +368,7 @@ partial class HandSqlStandard
 				cursor = save;
 		}
 
-		return new DataType.Character(kind, length.Characters, length.Unit, characterSet, collation, length.LargeObject);
+		return new DataType.Character(kind, length.Characters, length.Unit, characterSet, collation, length.LargeObject) { KindSpelling = spelling };
 	}
 
 	/// <summary>
@@ -469,21 +478,24 @@ partial class HandSqlStandard
 
 		cursor.Take();
 
-		BinaryTypeKind   kind;
-		int?             length = null;
-		LargeObjectSize? large  = null;
+		BinaryTypeKind     kind;
+		BinaryTypeSpelling spelling = BinaryTypeSpelling.Binary;
+		int?               length   = null;
+		LargeObjectSize?   large    = null;
 
 		switch (word)
 		{
 			case SqlWord.Varbinary:
-				kind   = BinaryTypeKind.Varbinary;
-				length = Length(ref cursor);
+				kind     = BinaryTypeKind.BinaryVarying;
+				spelling = BinaryTypeSpelling.Varbinary;
+				length   = Length(ref cursor);
 
 				break;
 
 			case SqlWord.Blob:
-				kind  = BinaryTypeKind.Blob;
-				large = Size(ref cursor);
+				kind     = BinaryTypeKind.BinaryLargeObject;
+				spelling = BinaryTypeSpelling.Blob;
+				large    = Size(ref cursor);
 
 				break;
 
@@ -513,7 +525,7 @@ partial class HandSqlStandard
 				break;
 		}
 
-		type = new DataType.Binary(kind, length, large);
+		type = new DataType.Binary(kind, length, large) { KindSpelling = spelling };
 
 		return true;
 	}
@@ -525,15 +537,17 @@ partial class HandSqlStandard
 
 		cursor.Take();
 
-		NumericTypeKind kind;
-		int?            precision = null, scale = null;
+		NumericTypeKind     kind;
+		NumericTypeSpelling spelling  = NumericTypeSpelling.Name;
+		int?                precision = null, scale = null;
 
 		switch (word)
 		{
 			case SqlWord.Numeric:
 			case SqlWord.Decimal:
 			case SqlWord.Dec:
-				kind = word == SqlWord.Numeric ? NumericTypeKind.Numeric : word == SqlWord.Decimal ? NumericTypeKind.Decimal : NumericTypeKind.Dec;
+				kind     = word == SqlWord.Numeric ? NumericTypeKind.Numeric : NumericTypeKind.Decimal;
+				spelling = word == SqlWord.Dec ? NumericTypeSpelling.Dec : NumericTypeSpelling.Name;
 
 				if (cursor.Kind == SqlTokenKind.LeftParen)
 				{
@@ -573,7 +587,7 @@ partial class HandSqlStandard
 				{
 					SqlWord.Smallint => NumericTypeKind.SmallInt,
 					SqlWord.Integer  => NumericTypeKind.Integer,
-					SqlWord.Int      => NumericTypeKind.Int,
+					SqlWord.Int      => NumericTypeKind.Integer,
 					SqlWord.Bigint   => NumericTypeKind.BigInt,
 					_                => NumericTypeKind.Real,
 				};
@@ -581,7 +595,10 @@ partial class HandSqlStandard
 				break;
 		}
 
-		type = new DataType.Numeric(kind, precision, scale);
+		if (word == SqlWord.Int)
+			spelling = NumericTypeSpelling.Int;
+
+		type = new DataType.Numeric(kind, precision, scale) { KindSpelling = spelling };
 
 		return true;
 

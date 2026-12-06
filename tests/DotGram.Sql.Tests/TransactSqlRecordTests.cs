@@ -640,13 +640,13 @@ public sealed class TransactSqlRecordTests
 			"Expression.Cast { Try }" =>
 				value is Ast.Expression.Cast { Try: true },
 			"DataType.Numeric { Int }" =>
-				Target(value) is Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Int },
+				Target(value) is Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Integer, KindSpelling: Ast.NumericTypeSpelling.Int },
 			"DataType.Character { Nvarchar, Max }" =>
-				Target(value) is Ast.DataType.Character { Kind: Ast.CharacterTypeKind.Nvarchar, Max: true },
+				Target(value) is Ast.DataType.Character { Kind: Ast.CharacterTypeKind.NationalCharacterVarying, KindSpelling: Ast.CharacterTypeSpelling.Nvarchar, Max: true },
 			"DataType.Numeric { Int, [int] }" =>
-				Target(value) is Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Int, WrittenName.Parts: [{ Text: "[int]" }] },
+				Target(value) is Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Integer, KindSpelling: Ast.NumericTypeSpelling.Int, WrittenName.Parts: [{ Text: "[int]" }] },
 			"DataType.Character { Nvarchar, Max, [nvarchar] }" =>
-				Target(value) is Ast.DataType.Character { Kind: Ast.CharacterTypeKind.Nvarchar, Max: true, WrittenName.Parts: [{ Text: "[nvarchar]" }] },
+				Target(value) is Ast.DataType.Character { Kind: Ast.CharacterTypeKind.NationalCharacterVarying, KindSpelling: Ast.CharacterTypeSpelling.Nvarchar, Max: true, WrittenName.Parts: [{ Text: "[nvarchar]" }] },
 			"DataType.Named sys.sysname" =>
 				Target(value) is Ast.DataType.Named { Name.Parts: [{ Text: "sys" }, { Text: "sysname" }], Arguments.Count: 0 },
 			"DataType.UserDefined [double precision]" =>
@@ -682,7 +682,7 @@ public sealed class TransactSqlRecordTests
 			"Expression.JsonArrayAggregate" =>
 				value is Ast.Expression.JsonArrayAggregate { OrderBy.Items.Count: 1, Nulls: Ast.JsonNullHandling.AbsentOnNull, Output: not null, Over: null },
 			"Expression.JsonValue" =>
-				value is Ast.Expression.JsonValue { Common.Path: Ast.Expression.Variable, Returning: Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Int } },
+				value is Ast.Expression.JsonValue { Common.Path: Ast.Expression.Variable, Returning: Ast.DataType.Numeric { Kind: Ast.NumericTypeKind.Integer, KindSpelling: Ast.NumericTypeSpelling.Int } },
 			"Expression.Invocation JSON_VALUE" =>
 				value is Ast.Expression.Invocation { Name.Parts: [{ Text: "JSON_VALUE" }], Arguments.Count: 1 },
 			"Expression.JsonQuery { no path }" =>

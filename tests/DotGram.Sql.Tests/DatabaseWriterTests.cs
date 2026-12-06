@@ -178,8 +178,8 @@ public sealed class DatabaseWriterTests
 			"RESTORE MASTER KEY"               => new Statement.RestoreMasterKey(new KeyPlace(KeyPlaceKind.File, Text("f")), Text("d"), Text("e")) { Force = true },
 			"RESTORE SERVICE MASTER KEY"       => new Statement.RestoreServiceMasterKey(Text("f"), Text("d")),
 			"RESTORE SYMMETRIC KEY"            => new Statement.RestoreSymmetricKey(Name("k"), new KeyPlace(KeyPlaceKind.Url, Text("u")), Text("d"), Text("e")),
-			"CREATE PARTITION FUNCTION"        => new Statement.CreatePartitionFunction(Name("f"), new DataType.Character(CharacterTypeKind.Char, 10), [Number("1"), new LiteralValue.Null(), new Expression.Unary(UnaryOperator.Minus, Number("5")), Var("@x")]) { Collation = new CollationName(new QualifiedName([Name("Estonian_CS_AS")])), Range = RangeSide.Right },
-			"CREATE PARTITION FUNCTION of no boundary" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Int), []),
+			"CREATE PARTITION FUNCTION"        => new Statement.CreatePartitionFunction(Name("f"), new DataType.Character(CharacterTypeKind.Character, 10) { KindSpelling = CharacterTypeSpelling.Char }, [Number("1"), new LiteralValue.Null(), new Expression.Unary(UnaryOperator.Minus, Number("5")), Var("@x")]) { Collation = new CollationName(new QualifiedName([Name("Estonian_CS_AS")])), Range = RangeSide.Right },
+			"CREATE PARTITION FUNCTION of no boundary" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, []),
 			"ALTER PARTITION FUNCTION SPLIT"   => new Statement.AlterPartitionFunction(Name("f"), new PartitionFunctionAction.Split(Number("500"))),
 			"ALTER PARTITION FUNCTION MERGE alone" => new Statement.AlterPartitionFunction(Name("f"), new PartitionFunctionAction.Merge(null)),
 			"CREATE PARTITION SCHEME"          => new Statement.CreatePartitionScheme(Name("s"), Name("f"), [Ref("fg1"), Text("fg2"), new Expression.Reference(new QualifiedName([new Identifier("[PRIMARY]", IdentifierStyle.Bracketed)]))]) { All = true },
@@ -699,9 +699,9 @@ public sealed class DatabaseWriterTests
 			// RestoreStatement: FROM FILE = Quoted.
 			"RESTORE SERVICE MASTER KEY from a variable" => new Statement.RestoreServiceMasterKey(Var("@f"), Text("p")),
 			// PartitionBoundary: NULL or ValueExpression, DEFAULT is refused.
-			"CREATE PARTITION FUNCTION a boundary of DEFAULT" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Int), [new Expression.Default()]),
+			"CREATE PARTITION FUNCTION a boundary of DEFAULT" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, [new Expression.Default()]),
 			// PartitionStatement: LEFT or RIGHT.
-			"CREATE PARTITION FUNCTION a side of no word" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Int), []) { Range = (RangeSide)9 },
+			"CREATE PARTITION FUNCTION a side of no word" => new Statement.CreatePartitionFunction(Name("f"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, []) { Range = (RangeSide)9 },
 			// PartitionBoundary: ValueExpression.
 			"ALTER PARTITION FUNCTION SPLIT at a comparison" => new Statement.AlterPartitionFunction(Name("f"), new PartitionFunctionAction.Split(new Expression.Comparison(Number("1"), ComparisonOperator.Equal, Number("1")))),
 			// PartitionStatement: PartitionFileGroup, one at least.

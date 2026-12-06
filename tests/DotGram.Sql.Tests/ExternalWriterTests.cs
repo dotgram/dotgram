@@ -118,32 +118,32 @@ public sealed class ExternalWriterTests
 			new Statement.AlterExternalDataSource(X, [Opt("LOCATION", Str("l")), Opt("CREDENTIAL", Word("c")), Opt("TYPE", Word("HADOOP")), Opt("RESOURCE_MANAGER_LOCATION", Str("r")), Opt("PUSHDOWN", Word("ON")), Opt("CONNECTION_OPTIONS", Str("o"))]),
 			"ALTER EXTERNAL DATA SOURCE x SET LOCATION = 'l', CREDENTIAL = c, TYPE = HADOOP, RESOURCE_MANAGER_LOCATION = 'r', PUSHDOWN = ON, CONNECTION_OPTIONS = 'o'"),
 		["Create external table"] = (
-			new Statement.CreateExternalTable(Dotted("dbo", "t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int)), Column("b", new DataType.Numeric(NumericTypeKind.Int))]))
+			new Statement.CreateExternalTable(Dotted("dbo", "t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }), Column("b", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })]))
 			{
 				Options = [Opt("LOCATION", Str("/f")), Opt("DATA_SOURCE", Word("ds")), Opt("FILE_FORMAT", Named(new Identifier("[ff]", IdentifierStyle.Bracketed))), Opt("REJECT_TYPE", Current()), Opt("REJECT_VALUE", new LiteralValue.Numeric("10.5", NumericLiteralKind.Decimal)), Opt("REJECT_SAMPLE_VALUE", Digits("1000")), Opt("REJECTED_ROW_LOCATION", NStr("/r"))],
 			},
 			"CREATE EXTERNAL TABLE dbo.t (a INT, b INT) WITH (LOCATION = '/f', DATA_SOURCE = ds, FILE_FORMAT = [ff], REJECT_TYPE = VALUE, REJECT_VALUE = 10.5, REJECT_SAMPLE_VALUE = 1000, REJECTED_ROW_LOCATION = N'/r')"),
 		["Create external table with no setting"] = (
-			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))])),
+			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })])),
 			"CREATE EXTERNAL TABLE t (a INT) WITH ()"),
 		["Create external table with a left out part"] = (
-			new Statement.CreateExternalTable(new QualifiedName([new Identifier("db"), new Identifier(""), new Identifier("t")]), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))])),
+			new Statement.CreateExternalTable(new QualifiedName([new Identifier("db"), new Identifier(""), new Identifier("t")]), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })])),
 			"CREATE EXTERNAL TABLE db..t (a INT) WITH ()"),
 		["Create external table of elastic query"] = (
-			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))]))
+			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })]))
 			{
 				Options = [Opt("DATA_SOURCE", Word("ds")), Opt("SCHEMA_NAME", Str("s")), Opt("OBJECT_NAME", Str("o")), Opt("TABLE_OPTIONS", NStr("{}")), Opt("DISTRIBUTION", Call("SHARDED", Word("a")))],
 			},
 			"CREATE EXTERNAL TABLE t (a INT) WITH (DATA_SOURCE = ds, SCHEMA_NAME = 's', OBJECT_NAME = 'o', TABLE_OPTIONS = N'{}', DISTRIBUTION = SHARDED(a))"),
 		["Create external table replicated"] = (
-			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))])) { Options = [Opt("DISTRIBUTION", Word("REPLICATED"))] },
+			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })])) { Options = [Opt("DISTRIBUTION", Word("REPLICATED"))] },
 			"CREATE EXTERNAL TABLE t (a INT) WITH (DISTRIBUTION = REPLICATED)"),
 		["Create external table percentage"] = (
-			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))])) { Options = [Opt("REJECT_TYPE", Word("PERCENTAGE")), Opt("DISTRIBUTION", Word("ROUND_ROBIN"))] },
+			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })])) { Options = [Opt("REJECT_TYPE", Word("PERCENTAGE")), Opt("DISTRIBUTION", Word("ROUND_ROBIN"))] },
 			"CREATE EXTERNAL TABLE t (a INT) WITH (REJECT_TYPE = PERCENTAGE, DISTRIBUTION = ROUND_ROBIN)"),
 		// A data source called VALUE: the expression rule reads the word as the current value, and so does the tree.
 		["Create external table of a data source called VALUE"] = (
-			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))])) { Options = [Opt("DATA_SOURCE", Current()), Opt("DISTRIBUTION", Call("SHARDED", Current()))] },
+			new Statement.CreateExternalTable(Dotted("t"), new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })])) { Options = [Opt("DATA_SOURCE", Current()), Opt("DISTRIBUTION", Call("SHARDED", Current()))] },
 			"CREATE EXTERNAL TABLE t (a INT) WITH (DATA_SOURCE = VALUE, DISTRIBUTION = SHARDED(VALUE))"),
 		["Create external table as select"] = (
 			new Statement.CreateExternalTable(Dotted("dbo", "t"), new TableContents.AsQuery([], Select("SELECT 1 AS a"), null) { BracketsOmitted = true }) { Options = [Opt("LOCATION", Str("/f")), Opt("DATA_SOURCE", Word("ds"))] },
@@ -545,7 +545,7 @@ public sealed class ExternalWriterTests
 
 	static TableContents Elements()
 	{
-		return new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Int))]);
+		return new TableContents.Elements([Column("a", new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })]);
 	}
 
 	public static TheoryData<string> RefusalNames

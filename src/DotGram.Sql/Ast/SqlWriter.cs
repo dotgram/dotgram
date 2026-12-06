@@ -662,32 +662,15 @@ public static partial class SqlWriter
 			switch (type)
 			{
 				case DataType.Character character:
-					// T-SQL has no CLOB or NCLOB: the word reads back as a type of the user's of that name.
-					if (transactSql && character.Kind is CharacterTypeKind.Clob or CharacterTypeKind.Nclob)
-						throw Misplaced(character, "Kind", $"{character.Kind}, which T-SQL reads as a type of the user's");
+					// T-SQL has no CLOB or NCLOB: the word reads back as a type of the user's of that name. NVARCHAR is
+					// T-SQL's alone, and the other readings take it for a type of the user's in turn.
+					if (transactSql && character.KindSpelling is CharacterTypeSpelling.Clob or CharacterTypeSpelling.Nclob)
+						throw Misplaced(character, "KindSpelling", $"{character.KindSpelling}, which T-SQL reads as a type of the user's");
 
-					PutTypeName(character, character.Kind switch
-					{
-						CharacterTypeKind.Character                    => "CHARACTER",
-						CharacterTypeKind.Char                         => "CHAR",
-						CharacterTypeKind.CharacterVarying             => "CHARACTER VARYING",
-						CharacterTypeKind.CharVarying                  => "CHAR VARYING",
-						CharacterTypeKind.Varchar                      => "VARCHAR",
-						CharacterTypeKind.CharacterLargeObject         => "CHARACTER LARGE OBJECT",
-						CharacterTypeKind.CharLargeObject              => "CHAR LARGE OBJECT",
-						CharacterTypeKind.Clob                         => "CLOB",
-						CharacterTypeKind.NationalCharacter            => "NATIONAL CHARACTER",
-						CharacterTypeKind.NationalChar                 => "NATIONAL CHAR",
-						CharacterTypeKind.Nchar                        => "NCHAR",
-						CharacterTypeKind.NationalCharacterVarying     => "NATIONAL CHARACTER VARYING",
-						CharacterTypeKind.NationalCharVarying          => "NATIONAL CHAR VARYING",
-						CharacterTypeKind.NcharVarying                 => "NCHAR VARYING",
-						CharacterTypeKind.NationalCharacterLargeObject => "NATIONAL CHARACTER LARGE OBJECT",
-						CharacterTypeKind.NcharLargeObject             => "NCHAR LARGE OBJECT",
-						CharacterTypeKind.Nclob                        => "NCLOB",
-						CharacterTypeKind.Nvarchar                     => "NVARCHAR",
-						_                                              => throw NoText(character.Kind),
-					});
+					if (!transactSql && character.KindSpelling == CharacterTypeSpelling.Nvarchar)
+						throw Misplaced(character, "KindSpelling", "Nvarchar, which only T-SQL reads as a type: the standard and PostgreSQL read nvarchar as a type of the user's");
+
+					PutTypeName(character, CharacterTypeName(character));
 
 					if (character.Length is not null || character.LargeObject is not null || character.Max)
 					{
@@ -722,17 +705,17 @@ public static partial class SqlWriter
 
 				case DataType.Binary binary:
 					// T-SQL has no BLOB: the word reads back as a type of the user's of that name.
-					if (transactSql && binary.Kind == BinaryTypeKind.Blob)
-						throw Misplaced(binary, "Kind", "Blob, which T-SQL reads as a type of the user's");
+					if (transactSql && binary.KindSpelling == BinaryTypeSpelling.Blob)
+						throw Misplaced(binary, "KindSpelling", "Blob, which T-SQL reads as a type of the user's");
 
-					PutTypeName(binary, binary.Kind switch
+					PutTypeName(binary, (binary.Kind, binary.KindSpelling) switch
 					{
-						BinaryTypeKind.Binary            => "BINARY",
-						BinaryTypeKind.BinaryVarying     => "BINARY VARYING",
-						BinaryTypeKind.Varbinary         => "VARBINARY",
-						BinaryTypeKind.BinaryLargeObject => "BINARY LARGE OBJECT",
-						BinaryTypeKind.Blob              => "BLOB",
-						_                                => throw NoText(binary.Kind),
+						(BinaryTypeKind.Binary,            BinaryTypeSpelling.Binary)    => "BINARY",
+						(BinaryTypeKind.BinaryVarying,     BinaryTypeSpelling.Binary)    => "BINARY VARYING",
+						(BinaryTypeKind.BinaryVarying,     BinaryTypeSpelling.Varbinary) => "VARBINARY",
+						(BinaryTypeKind.BinaryLargeObject, BinaryTypeSpelling.Binary)    => "BINARY LARGE OBJECT",
+						(BinaryTypeKind.BinaryLargeObject, BinaryTypeSpelling.Blob)      => "BLOB",
+						_                                                                => throw Unspelled(binary, "KindSpelling", binary.KindSpelling, binary.Kind),
 					});
 
 					if (binary.Max)
@@ -758,36 +741,36 @@ public static partial class SqlWriter
 
 				case DataType.Numeric numeric:
 					// PostgreSQL's spellings, which the other readings take for types of a user's own.
-					if (!postgreSql && numeric.Kind is NumericTypeKind.Int2 or NumericTypeKind.Int4 or NumericTypeKind.Int8 or NumericTypeKind.Float4 or NumericTypeKind.Float8)
-						throw Misplaced(numeric, "Kind", "that only PostgreSQL spells so; the standard and T-SQL read int4 as a user's type");
+					if (!postgreSql && numeric.KindSpelling is NumericTypeSpelling.Int2 or NumericTypeSpelling.Int4 or NumericTypeSpelling.Int8 or NumericTypeSpelling.Float4 or NumericTypeSpelling.Float8)
+						throw Misplaced(numeric, "KindSpelling", "that only PostgreSQL spells so; the standard and T-SQL read int4 as a user's type");
 
 					// A length is for the types that take one; a scale for the exact numbers alone, after a precision.
-					if (numeric.Precision is not null && numeric.Kind is NumericTypeKind.SmallInt or NumericTypeKind.Integer or NumericTypeKind.Int or NumericTypeKind.BigInt or NumericTypeKind.Real or NumericTypeKind.DoublePrecision
-						|| numeric.Scale is not null && (numeric.Precision is null || numeric.Kind is not (NumericTypeKind.Numeric or NumericTypeKind.Decimal or NumericTypeKind.Dec)))
-						throw Misplaced(numeric, "Precision", "or Scale that the type does not take: a length for the integers, REAL and DOUBLE PRECISION, a scale beyond NUMERIC, DECIMAL and DEC or without a precision");
+					if (numeric.Precision is not null && numeric.Kind is NumericTypeKind.SmallInt or NumericTypeKind.Integer or NumericTypeKind.BigInt or NumericTypeKind.Real or NumericTypeKind.DoublePrecision
+						|| numeric.Scale is not null && (numeric.Precision is null || numeric.Kind is not (NumericTypeKind.Numeric or NumericTypeKind.Decimal)))
+						throw Misplaced(numeric, "Precision", "or Scale that the type does not take: a length for the integers, REAL and DOUBLE PRECISION, a scale beyond NUMERIC and DECIMAL or without a precision");
 
 					if (transactSql && numeric.Kind == NumericTypeKind.DecFloat)
 						throw Misplaced(numeric, "Kind", "DecFloat, which T-SQL does not have: DECFLOAT is the name of another type there");
 
-					PutTypeName(numeric, numeric.Kind switch
+					PutTypeName(numeric, (numeric.Kind, numeric.KindSpelling) switch
 					{
-						NumericTypeKind.Numeric         => "NUMERIC",
-						NumericTypeKind.Decimal         => "DECIMAL",
-						NumericTypeKind.Dec             => "DEC",
-						NumericTypeKind.SmallInt        => "SMALLINT",
-						NumericTypeKind.Integer         => "INTEGER",
-						NumericTypeKind.Int             => "INT",
-						NumericTypeKind.Int2            => "INT2",
-						NumericTypeKind.Int4            => "INT4",
-						NumericTypeKind.Int8            => "INT8",
-						NumericTypeKind.Float4          => "FLOAT4",
-						NumericTypeKind.Float8          => "FLOAT8",
-						NumericTypeKind.BigInt          => "BIGINT",
-						NumericTypeKind.Float           => "FLOAT",
-						NumericTypeKind.Real            => "REAL",
-						NumericTypeKind.DoublePrecision => "DOUBLE PRECISION",
-						NumericTypeKind.DecFloat        => "DECFLOAT",
-						_                               => throw NoText(numeric.Kind),
+						(NumericTypeKind.Numeric,         NumericTypeSpelling.Name)   => "NUMERIC",
+						(NumericTypeKind.Decimal,         NumericTypeSpelling.Name)   => "DECIMAL",
+						(NumericTypeKind.Decimal,         NumericTypeSpelling.Dec)    => "DEC",
+						(NumericTypeKind.SmallInt,        NumericTypeSpelling.Name)   => "SMALLINT",
+						(NumericTypeKind.SmallInt,        NumericTypeSpelling.Int2)   => "INT2",
+						(NumericTypeKind.Integer,         NumericTypeSpelling.Name)   => "INTEGER",
+						(NumericTypeKind.Integer,         NumericTypeSpelling.Int)    => "INT",
+						(NumericTypeKind.Integer,         NumericTypeSpelling.Int4)   => "INT4",
+						(NumericTypeKind.BigInt,          NumericTypeSpelling.Name)   => "BIGINT",
+						(NumericTypeKind.BigInt,          NumericTypeSpelling.Int8)   => "INT8",
+						(NumericTypeKind.Float,           NumericTypeSpelling.Name)   => "FLOAT",
+						(NumericTypeKind.Real,            NumericTypeSpelling.Name)   => "REAL",
+						(NumericTypeKind.Real,            NumericTypeSpelling.Float4) => "FLOAT4",
+						(NumericTypeKind.DoublePrecision, NumericTypeSpelling.Name)   => "DOUBLE PRECISION",
+						(NumericTypeKind.DoublePrecision, NumericTypeSpelling.Float8) => "FLOAT8",
+						(NumericTypeKind.DecFloat,        NumericTypeSpelling.Name)   => "DECFLOAT",
+						_                                                             => throw Unspelled(numeric, "KindSpelling", numeric.KindSpelling, numeric.Kind),
 					});
 
 					if (numeric.Precision is { } precision)
@@ -2002,7 +1985,13 @@ public static partial class SqlWriter
 					break;
 
 				case Expression.Length length:
-					Word(length.Function switch { LengthFunction.CharLength => "CHAR_LENGTH", LengthFunction.CharacterLength => "CHARACTER_LENGTH", LengthFunction.OctetLength => "OCTET_LENGTH", _ => throw NoText(length.Function) });
+					Word((length.Function, length.FunctionSpelling) switch
+					{
+						(LengthFunction.CharacterLength, LengthFunctionSpelling.CharacterLength) => "CHARACTER_LENGTH",
+						(LengthFunction.CharacterLength, LengthFunctionSpelling.CharLength)      => "CHAR_LENGTH",
+						(LengthFunction.OctetLength,     LengthFunctionSpelling.CharacterLength) => "OCTET_LENGTH",
+						_                                                                        => throw Unspelled(length, "FunctionSpelling", length.FunctionSpelling, length.Function),
+					});
 					Call();
 					PutExpression(length.Value);
 					PutUnits(length.Using);
@@ -2197,7 +2186,7 @@ public static partial class SqlWriter
 				case Expression.QuantifiedComparison quantified:
 					PutOperand(quantified.Left, postgreSql ? PostgreSqlTightness.Operator : Tightness.Additive);
 					Word(Comparison(quantified.Operator));
-					Word(quantified.Quantifier switch { Quantifier.All => "ALL", Quantifier.Some => "SOME", Quantifier.Any => "ANY", _ => throw NoText(quantified.Quantifier) });
+					Word(QuantifierWord(quantified, quantified.Quantifier, quantified.QuantifierSpelling));
 					PutSubquery(quantified.Query);
 					break;
 
@@ -2244,9 +2233,12 @@ public static partial class SqlWriter
 					PutNot(distinct.Not);
 					Word("DISTINCT FROM");
 
+					if (distinct.Quantifier is null && distinct.QuantifierSpelling != QuantifierSpelling.Any)
+						throw Misplaced(distinct, "QuantifierSpelling", "with no quantifier to spell");
+
 					if (distinct.Quantifier is { } quantifier)
 					{
-						Word(quantifier switch { Quantifier.All => "ALL", Quantifier.Some => "SOME", Quantifier.Any => "ANY", _ => throw NoText(quantifier) });
+						Word(QuantifierWord(distinct, quantifier, distinct.QuantifierSpelling));
 						PutSubquery(((Expression.Subquery)distinct.Right).Query);
 					}
 					else
@@ -2343,7 +2335,7 @@ public static partial class SqlWriter
 					if (json.Type is { } predicateType)
 						Word(predicateType switch { JsonPredicateType.Value => "VALUE", JsonPredicateType.Array => "ARRAY", JsonPredicateType.Object => "OBJECT", JsonPredicateType.Scalar => "SCALAR", _ => throw NoText(predicateType) });
 
-					PutUniqueness(json.Uniqueness);
+					PutUniqueness(json, json.Uniqueness, json.UniquenessSpelling);
 					break;
 
 				case Expression.JsonExists exists:
@@ -2394,21 +2386,16 @@ public static partial class SqlWriter
 					// text for: the context alone, with nothing of the standard's beside it.
 					if (query.Common.Path is null)
 					{
-						if (query is not { Output: null, Quotes: null, OnEmpty: null, OnError: null, Wrapper: null or JsonWrapperBehavior.WithArray, Common: { PathName: null, Passing.Count: 0, ContextFormat: null } })
+						if (query is not { Output: null, Quotes: null, OnEmpty: null, OnError: null, Wrapper: null or JsonWrapperBehavior.WithArray, WrapperSpelling: JsonWrapperBehaviorSpelling.Array, Common: { PathName: null, Passing.Count: 0, ContextFormat: null } })
 							throw Misplaced(query, "Common.Path", "null beside what only the standard's JSON_QUERY writes");
 
 						PutExpression(query.Common.Context);
 					}
 					else
-						PutCommon(query.Common, standard: query is not { Output: null, Quotes: null, OnEmpty: null, OnError: null, Wrapper: null or JsonWrapperBehavior.WithArray });
+						PutCommon(query.Common, standard: query is not { Output: null, Quotes: null, OnEmpty: null, OnError: null, Wrapper: null or JsonWrapperBehavior.WithArray, WrapperSpelling: JsonWrapperBehaviorSpelling.Array });
 
 					PutOutput(query.Output);
-
-					if (query.Wrapper is { } wrapper)
-					{
-						Word(Wrapper(wrapper));
-						Word("WRAPPER");
-					}
+					PutWrapper(query, query.Wrapper, query.WrapperSpelling);
 
 					PutQuotes(query.Quotes);
 
@@ -2432,7 +2419,7 @@ public static partial class SqlWriter
 					Call();
 					Each(jsonObject.Members, PutMember);
 					PutNullHandling(jsonObject.Nulls);
-					PutUniqueness(jsonObject.Uniqueness);
+					PutUniqueness(jsonObject, jsonObject.Uniqueness, jsonObject.UniquenessSpelling);
 					PutOutput(jsonObject.Output);
 					Close();
 					break;
@@ -2465,7 +2452,7 @@ public static partial class SqlWriter
 					Call();
 					PutMember(objectAggregate.Pair);
 					PutNullHandling(objectAggregate.Nulls);
-					PutUniqueness(objectAggregate.Uniqueness);
+					PutUniqueness(objectAggregate, objectAggregate.Uniqueness, objectAggregate.UniquenessSpelling);
 					PutOutput(objectAggregate.Output);
 					Close();
 					PutFilterAndOver(objectAggregate.Filter, objectAggregate.Over);
@@ -2497,7 +2484,7 @@ public static partial class SqlWriter
 					if (parse.Input is { } parseInput)
 						PutInput(parseInput);
 
-					PutUniqueness(parse.Uniqueness);
+					PutUniqueness(parse, parse.Uniqueness, parse.UniquenessSpelling);
 					Close();
 					break;
 
@@ -2634,6 +2621,60 @@ public static partial class SqlWriter
 			return new ArgumentException(
 				$"{node.GetType().Name} has none of {string.Join(", ", any)}, so there is nothing to write.",
 				nameof(node));
+		}
+
+		// And a spelling beside a kind it is not a word for — VARBINARY on a BINARY, SOME on ALL — has no text either; a
+		// value of neither enum is refused as any value with no arm is.
+		static Exception Unspelled<TSpelling, TKind>(object node, string what, TSpelling spelling, TKind kind)
+			where TSpelling : struct, Enum
+			where TKind     : struct, Enum
+		{
+			if (!Enum.IsDefined(typeof(TKind), kind))
+				return NoText(kind);
+
+			if (!Enum.IsDefined(typeof(TSpelling), spelling))
+				return NoText(spelling);
+
+			return Misplaced(node, what, $"{spelling} beside {typeof(TKind).Name}.{kind}, which is not written so");
+		}
+
+		static string QuantifierWord(object node, Quantifier quantifier, QuantifierSpelling spelling)
+		{
+			return (quantifier, spelling) switch
+			{
+				(Quantifier.All, QuantifierSpelling.Any)  => "ALL",
+				(Quantifier.Any, QuantifierSpelling.Any)  => "ANY",
+				(Quantifier.Any, QuantifierSpelling.Some) => "SOME",
+				_                                         => throw Unspelled(node, "QuantifierSpelling", spelling, quantifier),
+			};
+		}
+
+		// The words of a character string type: the kind's full name, CHAR for CHARACTER in it, NCHAR for NATIONAL
+		// CHARACTER, or one of the one-word names, each of one kind alone.
+		static string CharacterTypeName(DataType.Character character)
+		{
+			var kind     = character.Kind;
+			var spelling = character.KindSpelling;
+			var national = kind is CharacterTypeKind.NationalCharacter or CharacterTypeKind.NationalCharacterVarying or CharacterTypeKind.NationalCharacterLargeObject;
+			var rest     = kind switch
+			{
+				CharacterTypeKind.Character or CharacterTypeKind.NationalCharacter                       => "",
+				CharacterTypeKind.CharacterVarying or CharacterTypeKind.NationalCharacterVarying         => " VARYING",
+				CharacterTypeKind.CharacterLargeObject or CharacterTypeKind.NationalCharacterLargeObject => " LARGE OBJECT",
+				_                                                                                        => throw NoText(kind),
+			};
+
+			return spelling switch
+			{
+				CharacterTypeSpelling.Character                                                       => (national ? "NATIONAL CHARACTER" : "CHARACTER") + rest,
+				CharacterTypeSpelling.Char when kind != CharacterTypeKind.NationalCharacterLargeObject => (national ? "NATIONAL CHAR" : "CHAR") + rest,
+				CharacterTypeSpelling.Nchar when national                                             => "NCHAR" + rest,
+				CharacterTypeSpelling.Varchar when kind == CharacterTypeKind.CharacterVarying          => "VARCHAR",
+				CharacterTypeSpelling.Clob when kind == CharacterTypeKind.CharacterLargeObject         => "CLOB",
+				CharacterTypeSpelling.Nvarchar when kind == CharacterTypeKind.NationalCharacterVarying => "NVARCHAR",
+				CharacterTypeSpelling.Nclob when kind == CharacterTypeKind.NationalCharacterLargeObject => "NCLOB",
+				_                                                                                     => throw Unspelled(character, "KindSpelling", spelling, kind),
+			};
 		}
 
 		static string Comparison(ComparisonOperator op)
@@ -3202,17 +3243,27 @@ public static partial class SqlWriter
 				Word(one switch { JsonNullHandling.NullOnNull => "NULL ON NULL", JsonNullHandling.AbsentOnNull => "ABSENT ON NULL", _ => throw NoText(one) });
 		}
 
-		void PutUniqueness(JsonKeyUniqueness? uniqueness)
+		void PutUniqueness(object node, JsonKeyUniqueness? uniqueness, JsonKeyUniquenessSpelling spelling)
 		{
-			if (uniqueness is { } one)
-				Word(one switch
-				{
-					JsonKeyUniqueness.WithUniqueKeys    => "WITH UNIQUE KEYS",
-					JsonKeyUniqueness.WithUnique        => "WITH UNIQUE",
-					JsonKeyUniqueness.WithoutUniqueKeys => "WITHOUT UNIQUE KEYS",
-					JsonKeyUniqueness.WithoutUnique                                   => "WITHOUT UNIQUE",
-					_                                   => throw NoText(one),
-				});
+			if (uniqueness is not { } one)
+			{
+				if (spelling != JsonKeyUniquenessSpelling.Keys)
+					throw Misplaced(node, "UniquenessSpelling", "with no uniqueness constraint to spell");
+
+				return;
+			}
+
+			Word(one switch
+			{
+				JsonKeyUniqueness.WithUniqueKeys    => "WITH UNIQUE",
+				JsonKeyUniqueness.WithoutUniqueKeys => "WITHOUT UNIQUE",
+				_                                   => throw NoText(one),
+			});
+
+			if (spelling == JsonKeyUniquenessSpelling.Keys)
+				Word("KEYS");
+			else if (spelling != JsonKeyUniquenessSpelling.KeysOmitted)
+				throw NoText(spelling);
 		}
 
 		void PutQuotes(JsonQuotes? quotes)
@@ -3245,20 +3296,31 @@ public static partial class SqlWriter
 			}
 		}
 
-		static string Wrapper(JsonWrapperBehavior wrapper)
+		void PutWrapper(object node, JsonWrapperBehavior? wrapper, JsonWrapperBehaviorSpelling spelling)
 		{
-			return wrapper switch
+			if (wrapper is not { } one)
 			{
-				JsonWrapperBehavior.Without => "WITHOUT",
-				JsonWrapperBehavior.WithoutArray => "WITHOUT ARRAY",
-				JsonWrapperBehavior.With => "WITH",
-				JsonWrapperBehavior.WithConditional => "WITH CONDITIONAL",
-				JsonWrapperBehavior.WithUnconditional => "WITH UNCONDITIONAL",
-				JsonWrapperBehavior.WithArray => "WITH ARRAY",
-				JsonWrapperBehavior.WithConditionalArray => "WITH CONDITIONAL ARRAY",
-				JsonWrapperBehavior.WithUnconditionalArray => "WITH UNCONDITIONAL ARRAY",
-				_ => throw NoText(wrapper),
-			};
+				if (spelling != JsonWrapperBehaviorSpelling.Array)
+					throw Misplaced(node, "WrapperSpelling", "with no wrapper behavior to spell");
+
+				return;
+			}
+
+			Word(one switch
+			{
+				JsonWrapperBehavior.WithoutArray           => "WITHOUT",
+				JsonWrapperBehavior.WithArray              => "WITH",
+				JsonWrapperBehavior.WithConditionalArray   => "WITH CONDITIONAL",
+				JsonWrapperBehavior.WithUnconditionalArray => "WITH UNCONDITIONAL",
+				_                                          => throw NoText(one),
+			});
+
+			if (spelling == JsonWrapperBehaviorSpelling.Array)
+				Word("ARRAY");
+			else if (spelling != JsonWrapperBehaviorSpelling.ArrayOmitted)
+				throw NoText(spelling);
+
+			Word("WRAPPER");
 		}
 
 		static string QueryBehavior(JsonQueryBehavior behavior)
@@ -3439,16 +3501,16 @@ public static partial class SqlWriter
 
 				case JsonPathPredicate.Comparison comparison:
 					PutPath(comparison.Left);
-					Word(comparison.Operator switch
+					Word((comparison.Operator, comparison.OperatorSpelling) switch
 					{
-						JsonPathComparisonOperator.Equal        => "==",
-						JsonPathComparisonOperator.NotEqual     => "<>",
-						JsonPathComparisonOperator.NotEqualBang => "!=",
-						JsonPathComparisonOperator.Less         => "<",
-						JsonPathComparisonOperator.Greater      => ">",
-						JsonPathComparisonOperator.LessOrEqual  => "<=",
-						JsonPathComparisonOperator.GreaterOrEqual                                       => ">=",
-						_                                       => throw NoText(comparison.Operator),
+						(JsonPathComparisonOperator.Equal,          JsonPathComparisonOperatorSpelling.LessGreater) => "==",
+						(JsonPathComparisonOperator.NotEqual,       JsonPathComparisonOperatorSpelling.LessGreater) => "<>",
+						(JsonPathComparisonOperator.NotEqual,       JsonPathComparisonOperatorSpelling.Exclamation) => "!=",
+						(JsonPathComparisonOperator.Less,           JsonPathComparisonOperatorSpelling.LessGreater) => "<",
+						(JsonPathComparisonOperator.Greater,        JsonPathComparisonOperatorSpelling.LessGreater) => ">",
+						(JsonPathComparisonOperator.LessOrEqual,    JsonPathComparisonOperatorSpelling.LessGreater) => "<=",
+						(JsonPathComparisonOperator.GreaterOrEqual, JsonPathComparisonOperatorSpelling.LessGreater) => ">=",
+						_                                                                                           => throw Unspelled(comparison, "OperatorSpelling", comparison.OperatorSpelling, comparison.Operator),
 					});
 					PutPath(comparison.Right);
 					break;

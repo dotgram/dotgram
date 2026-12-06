@@ -43,7 +43,7 @@ enum SqlTokenKind : byte
 	Binary,
 
 	LeftParen, RightParen, Comma, Dot, Semicolon, Colon, DoubleColon,
-	Equal, Less, Greater, LessOrEqual, GreaterOrEqual, NotEqual,
+	Equal, Less, Greater, LessOrEqual, GreaterOrEqual, NotEqual, DoubleEqual, ExclamationEqual,
 	Plus, Minus, Asterisk, Solidus, Percent, Concat, Arrow, DoubleArrow, Ampersand,
 	LeftBracket, RightBracket, LeftBrace, RightBrace, LeftBraceMinus, MinusRightBrace,
 	Question,
@@ -355,9 +355,16 @@ struct SqlCursor
 			case '%': Punctuation(SqlTokenKind.Percent,    at + 1); return;
 			case '+': Punctuation(SqlTokenKind.Plus,       at + 1); return;
 			case '&': Punctuation(SqlTokenKind.Ampersand,  at + 1); return;
+			case '=' when At(at + 1) == '=':
+				// `==` and `!=` are a JSON path's comparisons alone.
+				Punctuation(SqlTokenKind.DoubleEqual, at + 2);
+				return;
 			case '=':
 				//  names an argument;  is the comparison.
 				Punctuation(At(at + 1) == '>' ? SqlTokenKind.DoubleArrow : SqlTokenKind.Equal, At(at + 1) == '>' ? at + 2 : at + 1);
+				return;
+			case '!':
+				Punctuation(At(at + 1) == '=' ? SqlTokenKind.ExclamationEqual : SqlTokenKind.Unknown, At(at + 1) == '=' ? at + 2 : at + 1);
 				return;
 			case '[': Punctuation(SqlTokenKind.LeftBracket,  at + 1); return;
 			case ']': Punctuation(SqlTokenKind.RightBracket, at + 1); return;

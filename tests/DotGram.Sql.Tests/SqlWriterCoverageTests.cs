@@ -111,7 +111,7 @@ public sealed class SqlWriterCoverageTests
 	/// <summary><c>c INT</c>, with the T-SQL options given.</summary>
 	static TableElement.Column IntColumn(params ColumnOption[] options)
 	{
-		return new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), null, [], null) { Options = [.. options] });
+		return new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], null) { Options = [.. options] });
 	}
 
 	static TableElement.Column Optioned(ColumnOption option)
@@ -144,7 +144,7 @@ public sealed class SqlWriterCoverageTests
 		return new Statement.CreateTable
 		{
 			Name     = T,
-			Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Int), new ColumnGeneration.Identity(IdentityGeneration.Always, [option]), [], null))]),
+			Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new ColumnGeneration.Identity(IdentityGeneration.Always, [option]), [], null))]),
 		};
 	}
 	static readonly Identifier C = new("c");
@@ -182,7 +182,7 @@ public sealed class SqlWriterCoverageTests
 
 	static Statement.CreateTable IdentityColumn(params SequenceOption[] options)
 	{
-		return Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), new ColumnGeneration.Identity(IdentityGeneration.Always, [.. options]), [], null)));
+		return Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new ColumnGeneration.Identity(IdentityGeneration.Always, [.. options]), [], null)));
 	}
 
 	static Statement.CreateSequence SequenceWith(params SequenceOption[] options)
@@ -234,7 +234,7 @@ public sealed class SqlWriterCoverageTests
 	/// <summary>An altered column's <c>INT</c>, written alone.</summary>
 	static AlterColumnAction.SetDataType Typed()
 	{
-		return new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Int)) { SetDataTypeOmitted = true };
+		return new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { SetDataTypeOmitted = true };
 	}
 
 	/// <summary><c>MERGE INTO t USING u ON a WHEN MATCHED THEN DELETE</c>.</summary>
@@ -317,7 +317,7 @@ public sealed class SqlWriterCoverageTests
 	{
 		return new Statement.CreateRoutine
 		{
-			Definition = new RoutineDefinition(RoutineKind.Function, T, [], new ReturnsDefinition(new DataType.Numeric(NumericTypeKind.Int), null), [],
+			Definition = new RoutineDefinition(RoutineKind.Function, T, [], new ReturnsDefinition(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null), [],
 				new RoutineBody.Statements([new Statement.Return { Value = new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger) }])) { AsOmitted = asOmitted },
 		};
 	}
@@ -340,7 +340,7 @@ public sealed class SqlWriterCoverageTests
 
 	static ParameterDefinition Parameter()
 	{
-		return new ParameterDefinition(null, new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Int), false, null);
+		return new ParameterDefinition(null, new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, false, null);
 	}
 
 	/// <summary>A cursor's properties with NO SCROLL, written as that or as T-SQL's FORWARD_ONLY.</summary>
@@ -371,9 +371,9 @@ public sealed class SqlWriterCoverageTests
 		[typeof(BinaryOperator)]     = v => new Expression.Binary(A, (BinaryOperator)v, B),
 		[typeof(UnaryOperator)]      = v => new Expression.Unary((UnaryOperator)v, A),
 		[typeof(RoleWord)]           = v => new Statement.DropRole { Names = [new Identifier("r")], Word = (RoleWord)v },
-		[typeof(ParameterMode)]      = v => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition((ParameterMode)v, null, new DataType.Numeric(NumericTypeKind.Int), false, null)])] },
+		[typeof(ParameterMode)]      = v => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition((ParameterMode)v, null, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, false, null)])] },
 		[typeof(LikeKind)]           = v => new Expression.Like(A, false, (LikeKind)v, B),
-		[typeof(CastSpelling)]       = v => new Expression.Cast(new LiteralValue.String("1"), new DataType.Numeric(NumericTypeKind.Int)) { Spelling = (CastSpelling)v },
+		[typeof(CastSpelling)]       = v => new Expression.Cast(new LiteralValue.String("1"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { Spelling = (CastSpelling)v },
 		[typeof(TriggerScope)]       = v => new Statement.DropTrigger { Names = [T], On = (TriggerScope)v },
 		[typeof(NumericLiteralKind)] = v => new LiteralValue.Numeric("1", (NumericLiteralKind)v),
 		[typeof(DateTimeLiteralKind)] = v => new LiteralValue.DateTime((DateTimeLiteralKind)v, "2026-09-26"),
@@ -406,6 +406,16 @@ public sealed class SqlWriterCoverageTests
 		[typeof(DatePartKind)]       = v => new Expression.DatePart((DatePartKind)v),
 		// Year is the kind with all three words, so it is the one every spelling is asked of.
 		[typeof(DatePartSpelling)]   = v => new Expression.DatePart(DatePartKind.Year, (DatePartSpelling)v),
+		// A kind's spelling is asked of a kind it is a word for; the default, of the kind the others share.
+		[typeof(CharacterTypeSpelling)] = v => new DataType.Character(CharacterKindSpelled((CharacterTypeSpelling)v), 5) { KindSpelling = (CharacterTypeSpelling)v },
+		[typeof(BinaryTypeSpelling)] = v => new DataType.Binary((BinaryTypeSpelling)v == BinaryTypeSpelling.Blob ? BinaryTypeKind.BinaryLargeObject : BinaryTypeKind.BinaryVarying) { KindSpelling = (BinaryTypeSpelling)v },
+		[typeof(NumericTypeSpelling)] = v => new DataType.Numeric(NumericKindSpelled((NumericTypeSpelling)v)) { KindSpelling = (NumericTypeSpelling)v },
+		[typeof(QuantifierSpelling)] = v => new Expression.QuantifiedComparison(A, ComparisonOperator.Equal, Quantifier.Any, Selected) { QuantifierSpelling = (QuantifierSpelling)v },
+		[typeof(LengthFunctionSpelling)] = v => new Expression.Length(LengthFunction.CharacterLength, A, null) { FunctionSpelling = (LengthFunctionSpelling)v },
+		[typeof(JsonKeyUniquenessSpelling)] = v => new Expression.JsonParse(A, null, JsonKeyUniqueness.WithUniqueKeys) { UniquenessSpelling = (JsonKeyUniquenessSpelling)v },
+		[typeof(JsonWrapperBehaviorSpelling)] = v => new Expression.JsonQuery(new JsonApiCommon(A, new LiteralValue.String("$"), null, []), null, JsonWrapperBehavior.WithArray, null, null, null) { WrapperSpelling = (JsonWrapperBehaviorSpelling)v },
+		[typeof(JsonPathComparisonOperatorSpelling)] = v => new Expression.JsonAccessor(A, new JsonPathAccessor.Filter(new JsonPathPredicate.Comparison(new JsonPathExpression.Variable(JsonPathVariableKind.Context), JsonPathComparisonOperator.NotEqual, new JsonPathExpression.Variable(JsonPathVariableKind.Last)) { OperatorSpelling = (JsonPathComparisonOperatorSpelling)v })),
+		[typeof(FetchOrientationSpelling)] = v => new Statement.FetchCursor { Cursor = new CursorReference(T), Orientation = new FetchOrientation(FetchOrientationKind.Next) { KindSpelling = (FetchOrientationSpelling)v } },
 		[typeof(JoinKind)]           = v => Joined(new TableSource.Join { Left = new TableSource.Named(T), Right = new TableSource.Named(U), Kind = (JoinKind)v }),
 		[typeof(JoinHint)]           = v => Joined(new TableSource.Join { Left = new TableSource.Named(T), Right = new TableSource.Named(U), Kind = JoinKind.Inner, Hint = (JoinHint)v }),
 		[typeof(GroupByWith)]        = v => Selected with { GroupBy = new GroupByClause(null, [new GroupingElement.Ordinary([A])]) { With = (GroupByWith)v } },
@@ -451,7 +461,7 @@ public sealed class SqlWriterCoverageTests
 		[typeof(AttachKind)]         = v => new Statement.CreateDatabase(new Identifier("d")) { Files = [new DatabaseFile([new Option(new Identifier("FILENAME"), new LiteralValue.String("f"), [])])], Source = new DatabaseSource.ForAttach((AttachKind)v) },
 		[typeof(DeviceKind)]         = v => new Statement.BackupServer([new BackupDevice.Physical((DeviceKind)v, new LiteralValue.String("f"))]),
 		[typeof(KeyPlaceKind)]       = v => new Statement.BackupMasterKey(new KeyPlace((KeyPlaceKind)v, new LiteralValue.String("f")), new LiteralValue.String("p")),
-		[typeof(RangeSide)]          = v => new Statement.CreatePartitionFunction(new Identifier("f"), new DataType.Numeric(NumericTypeKind.Int), []) { Range = (RangeSide)v },
+		[typeof(RangeSide)]          = v => new Statement.CreatePartitionFunction(new Identifier("f"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, []) { Range = (RangeSide)v },
 		// Security: the database encryption key's algorithm, and the change a block predicate blocks.
 		[typeof(DatabaseKeyAlgorithm)] = v => new Statement.AlterDatabaseEncryptionKey(new DatabaseEncryptionKeyChange.Regenerate((DatabaseKeyAlgorithm)v)),
 		[typeof(BlockOperation)]     = v => new Statement.AlterSecurityPolicy(T, new SecurityPolicyChange.Predicates([new PolicyPredicate.DropBlock(T, (BlockOperation)v)])),
@@ -750,8 +760,8 @@ public sealed class SqlWriterCoverageTests
 				new Expression.Substring(A, Number("1"), Number("2"), null),
 				new Expression.Substring(A, Number("1"), Number("2"), null) { ForFirst = true }),
 			["Array.Brackets"] = (
-				new DataType.Array(new DataType.Numeric(NumericTypeKind.Int), 3),
-				new DataType.Array(new DataType.Numeric(NumericTypeKind.Int), 3) { Brackets = true }),
+				new DataType.Array(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, 3),
+				new DataType.Array(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, 3) { Brackets = true }),
 			["DateTime.Abbreviated"] = (
 				new DataType.DateTime(DateTimeTypeKind.Timestamp, null, TimeZoneMode.With),
 				new DataType.DateTime(DateTimeTypeKind.Timestamp, null, TimeZoneMode.With) { Abbreviated = true }),
@@ -863,12 +873,12 @@ public sealed class SqlWriterCoverageTests
 				new LiteralValue.Interval("1", new IntervalQualifier(DateTimeField.Day)),
 				new LiteralValue.Interval("1", new IntervalQualifier(DateTimeField.Day)) { Spelling = new LiteralSpelling("$$1$$") }),
 			["Typed.Spelling"] = (
-				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1"),
-				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Int), "1") { Spelling = new LiteralSpelling("U&'\\0031'") }),
+				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, "1"),
+				new LiteralValue.Typed(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, "1") { Spelling = new LiteralSpelling("U&'\\0031'") }),
 			// T-SQL's type named as an identifier, the same type as its key word.
 			["DataType.WrittenName"] = (
-				new DataType.Numeric(NumericTypeKind.Int),
-				new DataType.Numeric(NumericTypeKind.Int) { WrittenName = new QualifiedName([new Identifier("[int]", IdentifierStyle.Bracketed)]) }),
+				new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int },
+				new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int, WrittenName = new QualifiedName([new Identifier("[int]", IdentifierStyle.Bracketed)]) }),
 			// T-SQL's escape in ODBC's braces.
 			["Like.BracedEscape"] = (
 				new Expression.Like(A, false, LikeKind.Like, B, A),
@@ -911,7 +921,7 @@ public sealed class SqlWriterCoverageTests
 				Altered(new AlterTableAction.DropConstraint(T, null)),
 				Altered(new AlterTableAction.DropConstraint(T, null) { ConstraintKeywordOmitted = true })),
 			["SetDataType.SetDataTypeOmitted"] = (
-				Altered(new AlterTableAction.AlterColumn(new Identifier("c"), new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Int)), true)),
+				Altered(new AlterTableAction.AlterColumn(new Identifier("c"), new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }), true)),
 				Altered(new AlterTableAction.AlterColumn(new Identifier("c"), Typed(), true))),
 			// T-SQL's key with its old options outside brackets, and a column's FOREIGN KEY with no columns.
 			["Unique.OptionsUnbracketed"] = (
@@ -950,11 +960,11 @@ public sealed class SqlWriterCoverageTests
 				new Statement.Compound([new Statement.Break()]) { Atomic = [new AtomicOption.Isolation(IsolationLevel.Snapshot) { Tran = true }, new AtomicOption.Setting(new Option(new Identifier("LANGUAGE"), new Expression.Reference(new QualifiedName([new Identifier("us_english")])), []))] }),
 			// Procedural: AS written between a variable and its type, or its TABLE.
 			["Typed.AsKeyword"] = (
-				new Statement.DeclareVariables([new VariableDeclaration.Typed(new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Int), null)]),
-				new Statement.DeclareVariables([new VariableDeclaration.Typed(new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Int), null) { AsKeyword = true }])),
+				new Statement.DeclareVariables([new VariableDeclaration.Typed(new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null)]),
+				new Statement.DeclareVariables([new VariableDeclaration.Typed(new Identifier("@a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null) { AsKeyword = true }])),
 			["Table.AsKeyword"] = (
-				new Statement.DeclareVariables([new VariableDeclaration.Table(new Identifier("@t"), [new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), null, [], null))])]),
-				new Statement.DeclareVariables([new VariableDeclaration.Table(new Identifier("@t"), [new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), null, [], null))]) { AsKeyword = true }])),
+				new Statement.DeclareVariables([new VariableDeclaration.Table(new Identifier("@t"), [new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], null))])]),
+				new Statement.DeclareVariables([new VariableDeclaration.Table(new Identifier("@t"), [new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], null))]) { AsKeyword = true }])),
 			// Routines: EXEC written for EXECUTE before a string run.
 			["ExecuteString.Exec"] = (
 				new Statement.ExecuteString(new LiteralValue.String("SELECT 1"), []),
@@ -1033,8 +1043,8 @@ public sealed class SqlWriterCoverageTests
 				new Statement.CreateEventSession(new Identifier("s"), EventScope.Server, [new EventSessionPiece.AddEvent(new QualifiedName([new Identifier("e")])) { Where = new EventPredicate.Compare(new QualifiedName([new Identifier("a")]), ComparisonOperator.NotEqual, new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger)) { Exclamation = true } }])),
 			// PostgreSQL's IN OUT in a designator's parameters, against INOUT.
 			["ParameterDefinition.InOutTwoWords"] = (
-				new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition(ParameterMode.InOut, null, new DataType.Numeric(NumericTypeKind.Int), false, null)])] },
-				new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition(ParameterMode.InOut, null, new DataType.Numeric(NumericTypeKind.Int), false, null) { InOutTwoWords = true }])] }),
+				new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition(ParameterMode.InOut, null, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, false, null)])] },
+				new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, new QualifiedName(new Identifier("f")), [new ParameterDefinition(ParameterMode.InOut, null, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, false, null) { InOutTwoWords = true }])] }),
 			// PostgreSQL's CREATE TABLE: TEMP for TEMPORARY, WITHOUT OIDS, WITH OPTIONS left out, and WITH and BY left out of
 			// a sequence's options.
 			["CreateTable.TempWord"] = (
@@ -1257,7 +1267,7 @@ public sealed class SqlWriterCoverageTests
 	[InlineData("a sequence's cache against none")]
 	public void A_flag_changes_what_is_written(string which)
 	{
-		var type = new DataType.Numeric(NumericTypeKind.Int);
+		var type = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 		var s    = new QualifiedName([new Identifier("s")]);
 
 		var (without, with) = which switch
@@ -1377,11 +1387,11 @@ public sealed class SqlWriterCoverageTests
 				SqlWriter.Write(new Statement.CreateSequence { Name = T, Options = [new SequenceOption.Cache(null)] }),
 				SqlWriter.Write(new Statement.CreateSequence { Name = T, Options = [new SequenceOption.NoCache()] })),
 			"Max on a character type" => (
-				SqlWriter.Write(new DataType.Character(CharacterTypeKind.Varchar)),
-				SqlWriter.Write(new DataType.Character(CharacterTypeKind.Varchar, Max: true))),
+				SqlWriter.Write(new DataType.Character(CharacterTypeKind.CharacterVarying) { KindSpelling = CharacterTypeSpelling.Varchar }),
+				SqlWriter.Write(new DataType.Character(CharacterTypeKind.CharacterVarying, Max: true) { KindSpelling = CharacterTypeSpelling.Varchar })),
 			"Max on a binary type" => (
-				SqlWriter.Write(new DataType.Binary(BinaryTypeKind.Varbinary)),
-				SqlWriter.Write(new DataType.Binary(BinaryTypeKind.Varbinary, Max: true))),
+				SqlWriter.Write(new DataType.Binary(BinaryTypeKind.BinaryVarying) { KindSpelling = BinaryTypeSpelling.Varbinary }),
+				SqlWriter.Write(new DataType.Binary(BinaryTypeKind.BinaryVarying, Max: true) { KindSpelling = BinaryTypeSpelling.Varbinary })),
 			_ => (
 				SqlWriter.Write(new Expression.Comparison(A, ComparisonOperator.NotEqual, B)),
 				SqlWriter.Write(new Expression.Comparison(A, ComparisonOperator.NotEqual, B, Exclamation: true))),
@@ -1826,7 +1836,7 @@ public sealed class SqlWriterCoverageTests
 	[InlineData("a union join with a hint")]
 	public void A_value_with_no_text_is_refused(string which)
 	{
-		var type = new DataType.Numeric(NumericTypeKind.Int);
+		var type = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 
 		ISqlNode node = which switch
 		{
@@ -1839,8 +1849,8 @@ public sealed class SqlWriterCoverageTests
 			"an ODBC call without brackets that holds more than its name" =>
 				new Expression.OdbcEscape(new Identifier("fn"), new Expression.Invocation(T, []) { Quantifier = SetQuantifier.Distinct }, false),
 			"a 0x literal in quotes"                => new LiteralValue.Binary("'0A'"),
-			"a written name that is not the key word" => new DataType.Numeric(NumericTypeKind.Int) { WrittenName = new QualifiedName([new Identifier("[integer]", IdentifierStyle.Bracketed)]) },
-			"a written name qualified by other than sys" => new DataType.Numeric(NumericTypeKind.Int) { WrittenName = new QualifiedName([new Identifier("dbo"), new Identifier("int")]) },
+			"a written name that is not the key word" => new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int, WrittenName = new QualifiedName([new Identifier("[integer]", IdentifierStyle.Bracketed)]) },
+			"a written name qualified by other than sys" => new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int, WrittenName = new QualifiedName([new Identifier("dbo"), new Identifier("int")]) },
 			"a written name on a type of several words" => new DataType.Numeric(NumericTypeKind.DoublePrecision) { WrittenName = new QualifiedName([new Identifier("[double precision]", IdentifierStyle.Bracketed)]) },
 			"a written name on a named type"        => new DataType.Named(T, []) { WrittenName = T },
 			"an alias on an INSERT's target"        => new Statement.Insert { Target = new TableSource.Named(T) { Alias = new Alias(new Identifier("x")) } },
@@ -1894,7 +1904,7 @@ public sealed class SqlWriterCoverageTests
 			"JSON_QUERY with no path and a conditional wrapper" =>
 				new Expression.JsonQuery(new JsonApiCommon(A, null, null, []), null, JsonWrapperBehavior.WithConditionalArray, null, null, null),
 			"JSON_QUERY with no path and no wrapper" =>
-				new Expression.JsonQuery(new JsonApiCommon(A, null, null, []), null, JsonWrapperBehavior.Without, null, null, null),
+				new Expression.JsonQuery(new JsonApiCommon(A, null, null, []), null, JsonWrapperBehavior.WithoutArray, null, null, null) { WrapperSpelling = JsonWrapperBehaviorSpelling.ArrayOmitted },
 			"JSON_EXISTS with a path that is a variable" =>
 				new Expression.JsonExists(new JsonApiCommon(A, new Expression.Variable(new Identifier("@p")), null, []), null),
 			"JSON_VALUE with a variable path beside ON ERROR" =>
@@ -1957,7 +1967,7 @@ public sealed class SqlWriterCoverageTests
 			"a bulk string that is a number"        => new Statement.BulkInsert(T, Str, [new Option(new Identifier("FIELDTERMINATOR"), Two, [])]),
 			"a data file type outside the list"     => new Statement.BulkInsert(T, Str, [new Option(new Identifier("DATAFILETYPE"), Str, [])]),
 			"ORDER's rows under another name"       => new Statement.BulkInsert(T, Str, [new Option(new Identifier("TABLOCK"), null, []) { Order = new RowOrder([new SortItem(A)], false) }]),
-			"a T-SQL column with the standard's members" => new Statement.CreateTable { Name = T, Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Int), null, [new Constraint.NotNull()], null) { Options = [new ColumnOption.Sparse()] })]) },
+			"a T-SQL column with the standard's members" => new Statement.CreateTable { Name = T, Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [new Constraint.NotNull()], null) { Options = [new ColumnOption.Sparse()] })]) },
 			"a computed column with a type" => Tabled(null, IntColumn(new ColumnOption.Computed(A))),
 			"a computed column after another option" => Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), null, null, [], null) { Options = [new ColumnOption.Sparse(), new ColumnOption.Computed(A)] })),
 			"a name on a column option other than DEFAULT or NULL" => Tabled(null, IntColumn(new ColumnOption.Sparse { Name = new Identifier("n") })),
@@ -2017,7 +2027,7 @@ public sealed class SqlWriterCoverageTests
 			"NOT FOR REPLICATION not after an identity" => Tabled(null, IntColumn(new ColumnOption.Null(), new ColumnOption.NotForReplication())),
 			"NOT FOR REPLICATION alone" => Tabled(null, IntColumn(new ColumnOption.NotForReplication())),
 			"NOT FOR REPLICATION on a column with no type" => Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), null, null, [], null) { Options = [new ColumnOption.Identity(null, null), new ColumnOption.NotForReplication()] })),
-			"a T-SQL column whose type has a collation" => Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Character(CharacterTypeKind.Varchar, Collation: new CollationName(T)), null, [], null) { Options = [new ColumnOption.Null()] })),
+			"a T-SQL column whose type has a collation" => Tabled(null, new TableElement.Column(new ColumnDefinition(new Identifier("c"), new DataType.Character(CharacterTypeKind.CharacterVarying, Collation: new CollationName(T)) { KindSpelling = CharacterTypeSpelling.Varchar }, null, [], null) { Options = [new ColumnOption.Null()] })),
 			"a name on a computed column" => Tabled(null, IntColumn(), new TableElement.Column(new ColumnDefinition(new Identifier("d"), null, null, [], null) { Options = [new ColumnOption.Computed(A) { Name = new Identifier("n") }] })),
 			"SPARSE after an identity" => Tabled(null, IntColumn(new ColumnOption.Identity(null, null), new ColumnOption.Sparse())),
 			"HIDDEN alone" => Tabled(null, IntColumn(new ColumnOption.Hidden())),
@@ -2035,7 +2045,7 @@ public sealed class SqlWriterCoverageTests
 			"an unbracketed FILLFACTOR with no value" => Tabled(null, new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(A)], Options = [Flag("FILLFACTOR")], OptionsUnbracketed = true })),
 			"an unbracketed option twice" => Tabled(null, new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(A)], Options = [Flag("SORTED_DATA"), Flag("sorted_data")], OptionsUnbracketed = true })),
 			"ON DEFAULT with columns" => new Statement.CreateTable { Name = T, Contents = new TableContents.Elements([IntColumn()]), Placements = [new Placement(PlacementKind.On, new Identifier("DEFAULT"), [new Identifier("a")])] },
-			"a collation beside SET DATA TYPE" => Altered(new AlterTableAction.AlterColumn(new Identifier("c"), new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Int)) { ColumnOptions = [new ColumnOption.Collation(new CollationName(T))] }, true)),
+			"a collation beside SET DATA TYPE" => Altered(new AlterTableAction.AlterColumn(new Identifier("c"), new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { ColumnOptions = [new ColumnOption.Collation(new CollationName(T))] }, true)),
 			"ONLY on an INSERT's target"            => new Statement.Insert { Target = new TableSource.Named(T) { Only = true } },
 			"a relational index with no column" => new Statement.CreateIndex(T, new IndexDefinition(I)),
 			"an ORDER on a relational index" => Created(new IndexDefinition(I) { Order = [C] }),
@@ -2090,7 +2100,7 @@ public sealed class SqlWriterCoverageTests
 			"a spatial option set to the name NULL" => SpatialWith(new Option(new Identifier("CELLS_PER_OBJECT"), new Expression.Reference(new QualifiedName([new Identifier("NULL")])), [])),
 			"a table type key with IGNORE_DUP_KEY set to a number" => new Statement.CreateTableType(T, [IntColumn(), new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(A)], Options = [new Option(new Identifier("IGNORE_DUP_KEY"), Two, [])] })]),
 			"a table type key with BUCKET_COUNT set to a name" => new Statement.CreateTableType(T, [IntColumn(), new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(A)], Options = [new Option(new Identifier("BUCKET_COUNT"), A, [])] })]),
-			"a type named with no part" => new Statement.CreateAliasType(default, new DataType.Numeric(NumericTypeKind.Int)),
+			"a type named with no part" => new Statement.CreateAliasType(default, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }),
 			"partitions on an option other than a compression" => Altered(new AlterTableAction.Rebuild(null, false, [Set("PAD_INDEX", "ON") with { Partitions = [new PartitionRange(Two, null)] }])),
 			"partitions on an option with no value" => Altered(new AlterTableAction.Rebuild(null, false, [Flag("DATA_COMPRESSION") with { Partitions = [new PartitionRange(Two, null)] }])),
 			"partitions on a BULK INSERT option" => new Statement.BulkInsert(T, Str, [Flag("TABLOCK") with { Partitions = [new PartitionRange(Two, null)] }]),
@@ -2116,7 +2126,7 @@ public sealed class SqlWriterCoverageTests
 			"a table type with a computed column alone" => new Statement.CreateTableType(T, [new TableElement.Column(new ColumnDefinition(new Identifier("c"), null, null, [], null) { Options = [new ColumnOption.Computed(A)] })]),
 			"a table type with a key told FILLFACTOR" => new Statement.CreateTableType(T, [IntColumn(), new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(A)], Options = [Flag("FILLFACTOR")] })]),
 			"a table type named with an empty part" => new Statement.CreateTableType(new QualifiedName([new Identifier(""), new Identifier("t")]), [IntColumn()]),
-			"an alias type named with an empty part" => new Statement.CreateAliasType(new QualifiedName([new Identifier(""), new Identifier("t")]), new DataType.Numeric(NumericTypeKind.Int)),
+			"an alias type named with an empty part" => new Statement.CreateAliasType(new QualifiedName([new Identifier(""), new Identifier("t")]), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }),
 			"a full-text option outside the list" => TextWith(Set("X", "ON")),
 			"a full-text option with no value" => TextWith(Flag("CHANGE_TRACKING")),
 			"a full-text option written twice" => TextWith(Set("CHANGE_TRACKING", "AUTO"), Set("change_tracking", "OFF")),
@@ -2252,7 +2262,7 @@ public sealed class SqlWriterCoverageTests
 	static RowsetColumn Column(string? path = null, int? ordinal = null, bool typed = true)
 
 	{
-		return new RowsetColumn(new Identifier("c"), typed ? new DataType.Numeric(NumericTypeKind.Int) : null, path, false, ordinal);
+		return new RowsetColumn(new Identifier("c"), typed ? new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int } : null, path, false, ordinal);
 	}
 
 	/// <summary>That a T-SQL part of a query the writer has no text for is refused, rather than written as another.</summary>
@@ -2407,8 +2417,8 @@ public sealed class SqlWriterCoverageTests
 			"a schema column's qualified collation"              => json([Column() with { Collation = Collation("a", "b") }]),
 			"a schema column's bracketed collation"              => json([Column() with { Collation = Collation(new Identifier("[a]", IdentifierStyle.Bracketed)) }]),
 			"a schema column's collation left out"               => json([Column() with { Collation = Collation("") }]),
-			"an INSERT BULK column's qualified collation"        => new Statement.InsertBulk(T, [new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Int), null, [], Collation("a", "b"))], []),
-			"an INSERT BULK column's bracketed collation"        => new Statement.InsertBulk(T, [new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Int), null, [], null) { Options = [new ColumnOption.Collation(Collation(new Identifier("[a]", IdentifierStyle.Bracketed)))] }], []),
+			"an INSERT BULK column's qualified collation"        => new Statement.InsertBulk(T, [new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], Collation("a", "b"))], []),
+			"an INSERT BULK column's bracketed collation"        => new Statement.InsertBulk(T, [new ColumnDefinition(new Identifier("a"), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], null) { Options = [new ColumnOption.Collation(Collation(new Identifier("[a]", IdentifierStyle.Bracketed)))] }], []),
 			"CONTAINSTABLE with a column left out"               => Joined(new TableSource.ContainsTable(T, [Searched("")], A, null, null)),
 			"CONTAINSTABLE with * among other columns"           => Joined(
 new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, null, null) { ColumnsBracketed = true }),
@@ -2585,6 +2595,32 @@ new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, nul
 	/// The standard's text for the node, or PostgreSQL's where the standard refuses the node as one only PostgreSQL reads
 	/// (marked as such, so that it is never the same text as the standard's for another value), or "(refused)".
 	/// </summary>
+	/// <summary>The kind a character type's spelling is a word for: the varying kinds where the spelling has one.</summary>
+	static CharacterTypeKind CharacterKindSpelled(CharacterTypeSpelling spelling)
+	{
+		return spelling switch
+		{
+			CharacterTypeSpelling.Nchar or CharacterTypeSpelling.Nvarchar => CharacterTypeKind.NationalCharacterVarying,
+			CharacterTypeSpelling.Clob                                    => CharacterTypeKind.CharacterLargeObject,
+			CharacterTypeSpelling.Nclob                                   => CharacterTypeKind.NationalCharacterLargeObject,
+			_                                                             => CharacterTypeKind.CharacterVarying,
+		};
+	}
+
+	/// <summary>The kind a numeric type's spelling is a word for.</summary>
+	static NumericTypeKind NumericKindSpelled(NumericTypeSpelling spelling)
+	{
+		return spelling switch
+		{
+			NumericTypeSpelling.Dec    => NumericTypeKind.Decimal,
+			NumericTypeSpelling.Int2   => NumericTypeKind.SmallInt,
+			NumericTypeSpelling.Int8   => NumericTypeKind.BigInt,
+			NumericTypeSpelling.Float4 => NumericTypeKind.Real,
+			NumericTypeSpelling.Float8 => NumericTypeKind.DoublePrecision,
+			_                          => NumericTypeKind.Integer,
+		};
+	}
+
 	static string? Write(Func<object, ISqlNode> build, object value)
 	{
 		try
@@ -2596,6 +2632,17 @@ new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, nul
 			try
 			{
 				return "PostgreSQL: " + PostgreSqlWriter.Write(build(value));
+			}
+			catch (ArgumentException)
+			{
+				try
+				{
+					return "T-SQL: " + TransactSqlWriter.Write(build(value));
+				}
+				catch (Exception)
+				{
+					return "(refused)";
+				}
 			}
 			catch (Exception)
 			{

@@ -264,8 +264,8 @@ SetQuantifier   = "DISTINCT"i | "ALL"i
 ValueFunction : @Expression
     = "POSITION"i               & '(' & a: ValueExpression & "IN"i & b: ValueExpression & ')'    => @(new Expression.Position(a, b, null))
     | "EXTRACT"i                & '(' & field: ExtractField & "FROM"i & v: ValueExpression & ')' => @(new Expression.Extract(Nodes.ExtractFieldOf(field), v))
-    | name: "CHAR_LENGTH"i      & '(' & v: ValueExpression & ')'                                 => @(new Expression.Length(Nodes.LengthFunctionOf(name), v, null))
-    | name: "CHARACTER_LENGTH"i & '(' & v: ValueExpression & ')'                                 => @(new Expression.Length(Nodes.LengthFunctionOf(name), v, null))
+    | name: "CHAR_LENGTH"i      & '(' & v: ValueExpression & ')'                                 => @(Nodes.CharacterLength(name, v, null))
+    | name: "CHARACTER_LENGTH"i & '(' & v: ValueExpression & ')'                                 => @(Nodes.CharacterLength(name, v, null))
     | "OCTET_LENGTH"i           & '(' & v: ValueExpression & ')'                                 => @(new Expression.Length(LengthFunction.OctetLength, v, null))
     | name: "BIT_LENGTH"i       & '(' & v: ValueExpression & ')'                                 => @(Nodes.Call(name, v))
     | "SUBSTRING"i              & '(' & v: ValueExpression & "FROM"i & from: ValueExpression & ("FOR"i & length: ValueExpression)? & ')'

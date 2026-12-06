@@ -36,9 +36,6 @@ public static class SqlComparer
 	/// whether the word was there;
 	/// </description></item>
 	/// <item><description>
-	/// synonyms within one kind, such as <c>INT</c> and <c>INTEGER</c>, which the tree holds as two names;
-	/// </description></item>
-	/// <item><description>
 	/// a constant's kind: <c>'a'</c> and <c>N'a'</c> are two constants, under this comparer as under equality.
 	/// </description></item>
 	/// </list>

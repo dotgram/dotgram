@@ -73,11 +73,13 @@ partial class HandSqlStandard
 		null;
 	}
 
-	/// <summary><c>WITH UNIQUE [KEYS]</c> and its three fellows.</summary>
-	static JsonKeyUniqueness? JSONKeyUniquenessConstraint(ref SqlCursor cursor)
+	/// <summary><c>WITH UNIQUE [KEYS]</c> and <c>WITHOUT UNIQUE [KEYS]</c>, and whether KEYS was written.</summary>
+	static JsonKeyUniqueness? JSONKeyUniquenessConstraint(ref SqlCursor cursor, out JsonKeyUniquenessSpelling spelling)
 	{
 		var save = cursor;
 		var with = cursor.Take(SqlWord.With);
+
+		spelling = JsonKeyUniquenessSpelling.Keys;
 
 		if (!with && !cursor.Take(SqlWord.Without))
 			return null;
@@ -89,11 +91,10 @@ partial class HandSqlStandard
 			return null;
 		}
 
-		var keys = cursor.TakeWord("KEYS");
+		if (!cursor.TakeWord("KEYS"))
+			spelling = JsonKeyUniquenessSpelling.KeysOmitted;
 
-		return with
-			? keys ? JsonKeyUniqueness.WithUniqueKeys : JsonKeyUniqueness.WithUnique
-			: keys ? JsonKeyUniqueness.WithoutUniqueKeys : JsonKeyUniqueness.WithoutUnique;
+		return with ? JsonKeyUniqueness.WithUniqueKeys : JsonKeyUniqueness.WithoutUniqueKeys;
 	}
 
 	static JsonNullHandling? JSONConstructorNullClause(ref SqlCursor cursor)
@@ -306,14 +307,14 @@ partial class HandSqlStandard
 		}
 
 		var output  = JSONOutputClause(ref cursor);
-		var wrapper = JSONQueryWrapperBehavior(ref cursor);
+		var wrapper = JSONQueryWrapperBehavior(ref cursor, out var wrapperSpelling);
 		var quotes  = JSONQueryQuotes(ref cursor);
 		var empty   = JSONQueryBehavior(ref cursor, true);
 		var error   = JSONQueryBehavior(ref cursor, false);
 
 		if (cursor.Take(SqlTokenKind.RightParen))
 		{
-			value = new Expression.JsonQuery(common, output, wrapper, quotes, empty, error);
+			value = new Expression.JsonQuery(common, output, wrapper, quotes, empty, error) { WrapperSpelling = wrapperSpelling };
 
 			return true;
 		}
@@ -324,16 +325,22 @@ partial class HandSqlStandard
 	}
 
 	/// <summary><c>WITHOUT [ARRAY] WRAPPER</c>, <c>WITH [CONDITIONAL | UNCONDITIONAL] [ARRAY] WRAPPER</c>.</summary>
-	static JsonWrapperBehavior? JSONQueryWrapperBehavior(ref SqlCursor cursor)
+	static JsonWrapperBehavior? JSONQueryWrapperBehavior(ref SqlCursor cursor, out JsonWrapperBehaviorSpelling spelling)
 	{
 		var save = cursor;
+
+		spelling = JsonWrapperBehaviorSpelling.Array;
 
 		if (cursor.Take(SqlWord.Without))
 		{
 			var array = cursor.Take(SqlWord.Array);
 
 			if (cursor.TakeWord("WRAPPER"))
-				return array ? JsonWrapperBehavior.WithoutArray : JsonWrapperBehavior.Without;
+			{
+				spelling = array ? JsonWrapperBehaviorSpelling.Array : JsonWrapperBehaviorSpelling.ArrayOmitted;
+
+				return JsonWrapperBehavior.WithoutArray;
+			}
 
 			cursor = save;
 
@@ -347,11 +354,11 @@ partial class HandSqlStandard
 			var array         = cursor.Take(SqlWord.Array);
 
 			if (cursor.TakeWord("WRAPPER"))
-				return unconditional
-					? array ? JsonWrapperBehavior.WithUnconditionalArray : JsonWrapperBehavior.WithUnconditional
-					: conditional
-						? array ? JsonWrapperBehavior.WithConditionalArray : JsonWrapperBehavior.WithConditional
-						: array ? JsonWrapperBehavior.WithArray : JsonWrapperBehavior.With;
+			{
+				spelling = array ? JsonWrapperBehaviorSpelling.Array : JsonWrapperBehaviorSpelling.ArrayOmitted;
+
+				return unconditional ? JsonWrapperBehavior.WithUnconditionalArray : conditional ? JsonWrapperBehavior.WithConditionalArray : JsonWrapperBehavior.WithArray;
+			}
 
 			cursor = save;
 		}
@@ -425,8 +432,9 @@ partial class HandSqlStandard
 
 		var members = new List<JsonMember>();
 
-		JsonNullHandling? nulls = null;
-		JsonKeyUniqueness? unique = null;
+		JsonNullHandling?         nulls          = null;
+		JsonKeyUniqueness?        unique         = null;
+		JsonKeyUniquenessSpelling uniqueSpelling = JsonKeyUniquenessSpelling.Keys;
 
 		if (JSONNameAndValue(ref cursor, out var first))
 		{
@@ -445,14 +453,14 @@ partial class HandSqlStandard
 			}
 
 			nulls  = JSONConstructorNullClause(ref cursor);
-			unique = JSONKeyUniquenessConstraint(ref cursor);
+			unique = JSONKeyUniquenessConstraint(ref cursor, out uniqueSpelling);
 		}
 
 		var output = JSONOutputClause(ref cursor);
 
 		if (cursor.Take(SqlTokenKind.RightParen))
 		{
-			value = new Expression.JsonObject(Sql.SqlList.From(members), nulls, unique, output);
+			value = new Expression.JsonObject(Sql.SqlList.From(members), nulls, unique, output) { UniquenessSpelling = uniqueSpelling };
 
 			return true;
 		}
@@ -642,11 +650,11 @@ partial class HandSqlStandard
 			if (cursor.Take(SqlTokenKind.LeftParen) && Node(ref cursor, SqlTowers.String, out var text))
 			{
 				var format = Format(ref cursor);
-				var unique = JSONKeyUniquenessConstraint(ref cursor);
+				var unique = JSONKeyUniquenessConstraint(ref cursor, out var uniqueSpelling);
 
 				if (cursor.Take(SqlTokenKind.RightParen))
 				{
-					value = new Expression.JsonParse(text, format, unique);
+					value = new Expression.JsonParse(text, format, unique) { UniquenessSpelling = uniqueSpelling };
 
 					return true;
 				}
@@ -732,12 +740,12 @@ partial class HandSqlStandard
 		else if (JSONNameAndValue(ref cursor, out var member))
 		{
 			var nulls  = JSONConstructorNullClause(ref cursor);
-			var unique = JSONKeyUniquenessConstraint(ref cursor);
+			var unique = JSONKeyUniquenessConstraint(ref cursor, out var uniqueSpelling);
 			var output = JSONOutputClause(ref cursor);
 
 			if (cursor.Take(SqlTokenKind.RightParen))
 			{
-				value = new Expression.JsonObjectAggregate(member, nulls, unique, output);
+				value = new Expression.JsonObjectAggregate(member, nulls, unique, output) { UniquenessSpelling = uniqueSpelling };
 
 				return true;
 			}
@@ -1217,13 +1225,17 @@ partial class HandSqlStandard
 		{
 			var op = cursor.Kind switch
 			{
-				SqlTokenKind.NotEqual       => JsonPathComparisonOperator.NotEqual,
-				SqlTokenKind.LessOrEqual    => JsonPathComparisonOperator.LessOrEqual,
-				SqlTokenKind.GreaterOrEqual => JsonPathComparisonOperator.GreaterOrEqual,
-				SqlTokenKind.Less           => JsonPathComparisonOperator.Less,
-				SqlTokenKind.Greater        => JsonPathComparisonOperator.Greater,
-				_                           => (JsonPathComparisonOperator?)null,
+				SqlTokenKind.DoubleEqual      => JsonPathComparisonOperator.Equal,
+				SqlTokenKind.NotEqual         => JsonPathComparisonOperator.NotEqual,
+				SqlTokenKind.ExclamationEqual => JsonPathComparisonOperator.NotEqual,
+				SqlTokenKind.LessOrEqual      => JsonPathComparisonOperator.LessOrEqual,
+				SqlTokenKind.GreaterOrEqual   => JsonPathComparisonOperator.GreaterOrEqual,
+				SqlTokenKind.Less             => JsonPathComparisonOperator.Less,
+				SqlTokenKind.Greater          => JsonPathComparisonOperator.Greater,
+				_                             => (JsonPathComparisonOperator?)null,
 			};
+
+			var spelling = cursor.Kind == SqlTokenKind.ExclamationEqual ? JsonPathComparisonOperatorSpelling.Exclamation : JsonPathComparisonOperatorSpelling.LessGreater;
 
 			if (op is not null)
 			{
@@ -1231,7 +1243,7 @@ partial class HandSqlStandard
 
 				if (JSONPathWff(ref cursor, out var right))
 				{
-					value = new JsonPathPredicate.Comparison(left, op.Value, right);
+					value = new JsonPathPredicate.Comparison(left, op.Value, right) { OperatorSpelling = spelling };
 
 					return true;
 				}
@@ -1476,7 +1488,7 @@ partial class HandSqlStandard
 			return false;
 		}
 
-		var wrapper = JSONQueryWrapperBehavior(ref cursor);
+		var wrapper = JSONQueryWrapperBehavior(ref cursor, out var wrapperSpelling);
 
 		if (wrapper is not null)
 			kinds |= 2;
@@ -1497,7 +1509,7 @@ partial class HandSqlStandard
 		}
 
 		column = kinds == 2
-			? new JsonTableColumn.Formatted(name, type, format?.Representation, path, wrapper, quotes, empty.Query, error.Query)
+			? new JsonTableColumn.Formatted(name, type, format?.Representation, path, wrapper, quotes, empty.Query, error.Query) { WrapperSpelling = wrapperSpelling }
 			: new JsonTableColumn.Regular(name, type, path, empty.Value, error.Value);
 
 		return true;

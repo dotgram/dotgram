@@ -232,7 +232,7 @@ static class Towers
 	/// <c>Nodes.Predicated</c> builds the node once. Every other predicate is built with its left side
 	/// empty, and `NOT`, where it was written, goes in with the left side.
 	/// </summary>
-	public readonly record struct Tail(int Roles, Expression? Node, int Kind = Built, ComparisonOperator Operator = default, Ast.Quantifier Quantifier = default, Query? Subquery = null, bool Not = false);
+	public readonly record struct Tail(int Roles, Expression? Node, int Kind = Built, ComparisonOperator Operator = default, (Ast.Quantifier Kind, Ast.QuantifierSpelling Spelling) Quantifier = default, Query? Subquery = null, bool Not = false);
 
 	public static Expression Apply(Expression primary, Step[]? steps)
 	{

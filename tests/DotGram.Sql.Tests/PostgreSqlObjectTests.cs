@@ -307,9 +307,9 @@ public sealed class PostgreSqlObjectTests
 			"user"                => new Statement.DropRole { Names = [new Identifier("u")], Word = RoleWord.User },
 			"trigger on a table"  => new Statement.DropTrigger { Names = [T], Table = T },
 			"aggregate"           => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Aggregate, T, [])] },
-			"a designator's mode" => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, T, [new ParameterDefinition(ParameterMode.In, null, new DataType.Numeric(NumericTypeKind.Int), false, null)])] },
-			"a cast if it exists" => new Statement.DropCast { SourceType = new DataType.Numeric(NumericTypeKind.Int), TargetType = new DataType.Numeric(NumericTypeKind.BigInt), IfExists = true, Behavior = DropBehavior.Cascade },
-			"a cast with no behavior" => new Statement.DropCast { SourceType = new DataType.Numeric(NumericTypeKind.Int), TargetType = new DataType.Numeric(NumericTypeKind.BigInt) },
+			"a designator's mode" => new Statement.DropRoutine { Routines = [new RoutineDesignator(RoutineKind.Function, T, [new ParameterDefinition(ParameterMode.In, null, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, false, null)])] },
+			"a cast if it exists" => new Statement.DropCast { SourceType = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, TargetType = new DataType.Numeric(NumericTypeKind.BigInt), IfExists = true, Behavior = DropBehavior.Cascade },
+			"a cast with no behavior" => new Statement.DropCast { SourceType = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, TargetType = new DataType.Numeric(NumericTypeKind.BigInt) },
 			"a collation list"    => new Statement.DropCollation { Names = [new CollationName(T), new CollationName(T)], Behavior = DropBehavior.Cascade },
 			"a collation with no behavior" => new Statement.DropCollation { Names = [new CollationName(T)] },
 			_                     => new Statement.DropDomain { Names = [T, T], Behavior = DropBehavior.Cascade },
@@ -336,7 +336,7 @@ public sealed class PostgreSqlObjectTests
 	[InlineData("a large object that is a name")]
 	public void The_PostgreSQL_writer_refuses_what_it_cannot_read_back(string kind)
 	{
-		var cast = new ObjectReference.Cast(new DataType.Numeric(NumericTypeKind.Int), new DataType.Numeric(NumericTypeKind.Int));
+		var cast = new ObjectReference.Cast(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int });
 		Statement tree = kind switch
 		{
 			"a table through the generic drop" => new Statement.DropObject(ObjectKind.Table, [new ObjectReference.Named(ObjectKind.Table, T)]),
@@ -365,10 +365,10 @@ public sealed class PostgreSqlObjectTests
 				ObjectKind.Function or ObjectKind.Procedure or ObjectKind.Routine or ObjectKind.Aggregate
 					=> new ObjectReference.Routine(new RoutineDesignator(PostgreSql.Nodes.RoutineKindOf(kind.ToString()), T, [])),
 				ObjectKind.Policy or ObjectKind.Rule or ObjectKind.Trigger or ObjectKind.Constraint => new ObjectReference.OnTable(kind, new Identifier("n"), T),
-				ObjectKind.Operator       => new ObjectReference.Operator(new QualifiedName(new Identifier("+")), new DataType.Numeric(NumericTypeKind.Int), new DataType.Numeric(NumericTypeKind.Int)),
+				ObjectKind.Operator       => new ObjectReference.Operator(new QualifiedName(new Identifier("+")), new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }),
 				ObjectKind.OperatorClass or ObjectKind.OperatorFamily => new ObjectReference.OperatorClass(kind, T, new Identifier("btree")),
-				ObjectKind.Cast           => new ObjectReference.Cast(new DataType.Numeric(NumericTypeKind.Int), new DataType.Numeric(NumericTypeKind.BigInt)),
-				ObjectKind.Transform      => new ObjectReference.Transform(new DataType.Numeric(NumericTypeKind.Int), new Identifier("sql")),
+				ObjectKind.Cast           => new ObjectReference.Cast(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new DataType.Numeric(NumericTypeKind.BigInt)),
+				ObjectKind.Transform      => new ObjectReference.Transform(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, new Identifier("sql")),
 				ObjectKind.LargeObject    => new ObjectReference.LargeObject(new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger)),
 				ObjectKind.Column         => new ObjectReference.Named(kind, new QualifiedName([new Identifier("t"), new Identifier("c")])),
 				_                         => new ObjectReference.Named(kind, T),

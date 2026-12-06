@@ -1828,11 +1828,7 @@ public static partial class SqlWriter
 
 					PutColumnPath(formatted.Path);
 
-					if (formatted.Wrapper is { } wrapper)
-					{
-						Word(Wrapper(wrapper));
-						Word("WRAPPER");
-					}
+					PutWrapper(formatted, formatted.Wrapper, formatted.WrapperSpelling);
 
 					PutQuotes(formatted.Quotes);
 

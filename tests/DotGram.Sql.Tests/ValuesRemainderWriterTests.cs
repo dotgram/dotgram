@@ -61,11 +61,11 @@ public sealed class ValuesRemainderWriterTests
 		{
 			"SAVE TRANSACTION numbered" => new Statement.SaveTransaction(new TransactionName(null) { Number = new LiteralValue.Numeric("-5", NumericLiteralKind.DecimalInteger), Qualified = new QualifiedName([Name("a"), Name("b")]) }),
 			"COMMIT numbered" => new Statement.Commit { Keyword = TransactionKeyword.Tran, Name = new TransactionName(null) { Number = (LiteralValue.Numeric)Number("1"), Qualified = new QualifiedName([Name("x"), Name("y")]) } },
-			"IS DISTINCT FROM SOME" => Where(new Expression.IsDistinct(Ref("a"), false, new Expression.Subquery(new Query.Select { Columns = [new SelectColumn.ExpressionItem(Ref("b"))], From = new FromClause([new TableSource.Named(Qualified("u"))]) })) { Quantifier = Quantifier.Some }),
+			"IS DISTINCT FROM SOME" => Where(new Expression.IsDistinct(Ref("a"), false, new Expression.Subquery(new Query.Select { Columns = [new SelectColumn.ExpressionItem(Ref("b"))], From = new FromClause([new TableSource.Named(Qualified("u"))]) })) { Quantifier = Quantifier.Any, QuantifierSpelling = QuantifierSpelling.Some }),
 			"AI_GENERATE_EMBEDDINGS" => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(new Expression.AiGenerateEmbeddings(Text("x"), new QualifiedName([Name("dbo"), Name("m")])) { Parameters = Ref("p") })] } },
 			"AI_GENERATE_CHUNKS" => new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([new TableSource.AiGenerateChunks(Text("x"), Name("fixed"), Number("5")) { Overlap = Number("1"), Alias = new Alias(Name("c"), null, true) }]) } },
 			"IDENTITY" => Into(new SelectColumn.ExpressionItem(Identity(Number("1"), new LiteralValue.Numeric("-1.5", NumericLiteralKind.Decimal)), Name("id"), true)),
-			"IDENTITY named first" => Into(new SelectColumn.ExpressionItem(new Expression.Identity(new DataType.Numeric(NumericTypeKind.Int)), Name("id")) { AliasFirst = true }),
+			"IDENTITY named first" => Into(new SelectColumn.ExpressionItem(new Expression.Identity(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }), Name("id")) { AliasFirst = true }),
 			"a variable's method" => From(new TableSource.Function(new Expression.Invocation(Qualified("f"), [new Argument(Number("1"))]), new Alias(Name("t"), [Name("c")], true)) { Variable = Name("@v") }),
 			"DATEPART of a date part bracketed" => Dated(new Expression.Reference(new QualifiedName([new Identifier("[yy]", IdentifierStyle.Bracketed)]))),
 			"DATEPART of a date part in brackets" => Dated(new Expression.Parenthesized(Ref("year"))),
@@ -81,7 +81,7 @@ public sealed class ValuesRemainderWriterTests
 
 	static Expression.Identity Identity(Expression seed, LiteralValue.Numeric increment)
 	{
-		return new Expression.Identity(new DataType.Numeric(NumericTypeKind.Int)) { Seed = (LiteralValue.Numeric)seed, Increment = increment };
+		return new Expression.Identity(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { Seed = (LiteralValue.Numeric)seed, Increment = increment };
 	}
 
 	static Statement Into(SelectColumn column, bool into = true)
@@ -239,7 +239,7 @@ public sealed class ValuesRemainderWriterTests
 			"IDENTITY inside a value" => Into(new SelectColumn.ExpressionItem(new Expression.Binary(Identity(Number("1"), Num("1")), BinaryOperator.Add, Number("1")), Name("id"), true)),
 			"IDENTITY in a WHERE" => Where(new Expression.Comparison(Identity(Number("1"), Num("1")), ComparisonOperator.Equal, Number("1"))),
 			// IdentityFunction: a seed and a step, both or neither.
-			"IDENTITY with a seed and no increment" => Into(new SelectColumn.ExpressionItem(new Expression.Identity(new DataType.Numeric(NumericTypeKind.Int)) { Seed = Num("1") }, Name("id"), true)),
+			"IDENTITY with a seed and no increment" => Into(new SelectColumn.ExpressionItem(new Expression.Identity(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { Seed = Num("1") }, Name("id"), true)),
 			// IdentityNumber: Lexical.UnsignedNumericLiteral, which reads no hexadecimal number.
 			"IDENTITY seeded by a hex number" => Into(new SelectColumn.ExpressionItem(Identity(new LiteralValue.Numeric("0x1", NumericLiteralKind.HexInteger), Num("1")), Name("id"), true)),
 			// VariableSource: '.' & TSqlIdentifier, a method's name of one part.

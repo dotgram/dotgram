@@ -2849,12 +2849,28 @@ public static partial class SqlWriter
 				if (direction.Kind is FetchOrientationKind.Absolute or FetchOrientationKind.Relative && direction.Offset is null)
 					throw Empty(direction, nameof(direction.Offset));
 
+				// A bare FORWARD is NEXT spelled so, and a bare BACKWARD PRIOR: one tree for each, the one with the spelling.
+				if (directed && !direction.All && direction.Offset is null)
+					throw Misplaced(direction, nameof(direction.Kind), $"{direction.Kind} with neither a count nor ALL, which is {(direction.Kind == FetchOrientationKind.Forward ? "Next" : "Prior")} with KindSpelling Direction");
+
+				if (direction.KindSpelling == FetchOrientationSpelling.Direction)
+				{
+					if (direction.Kind is not (FetchOrientationKind.Next or FetchOrientationKind.Prior))
+						throw Unspelled(direction, nameof(direction.KindSpelling), direction.KindSpelling, direction.Kind);
+
+					OnlyPostgreSql(direction);
+				}
+				else if (direction.KindSpelling != FetchOrientationSpelling.Name)
+					throw NoText(direction.KindSpelling);
+
 				// PostgreSQL: FETCH. A count is a whole number under its sign, one token, within 32 bits (SignedIconst) — in
 				// any of the integer spellings, hexadecimal, octal and binary among them.
 				if (postgreSql && direction.Offset is { } count && !(count is LiteralValue.Numeric { Kind: NumericLiteralKind.DecimalInteger or NumericLiteralKind.HexInteger or NumericLiteralKind.OctalInteger or NumericLiteralKind.BinaryInteger, Text: var digits } && PostgreSql.Nodes.FitsInteger(digits.TrimStart('+', '-')) && digits.Length - digits.TrimStart('+', '-').Length <= 1))
 					throw Misplaced(direction, nameof(direction.Offset), "other than a whole number within 32 bits, which alone PostgreSQL's FETCH counts by");
 
-				if (!direction.WordOmitted)
+				if (direction.KindSpelling == FetchOrientationSpelling.Direction)
+					Word(direction.Kind == FetchOrientationKind.Next ? "FORWARD" : "BACKWARD");
+				else if (!direction.WordOmitted)
 					Word(direction.Kind switch
 					{
 						FetchOrientationKind.Next     => "NEXT",

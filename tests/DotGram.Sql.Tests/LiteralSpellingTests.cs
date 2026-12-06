@@ -470,7 +470,7 @@ public sealed class LiteralSpellingTests
 	public void A_meaning_a_dialect_cannot_say_is_refused(string which)
 	{
 		var set  = new CharacterSetName(new QualifiedName(new Identifier("latin1")));
-		var @int = new DataType.Numeric(NumericTypeKind.Int);
+		var @int = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 
 		Func<ISqlNode, string> writer = which.EndsWith("T-SQL", StringComparison.Ordinal) ? TransactSqlWriter.Write
 			: which.EndsWith("standard", StringComparison.Ordinal) ? SqlWriter.Write
