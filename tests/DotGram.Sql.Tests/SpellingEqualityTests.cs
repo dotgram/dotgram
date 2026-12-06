@@ -290,6 +290,11 @@ public sealed class SpellingEqualityTests
 	/// A semantic comparison ended by an exception — a tree too deep to compare on this stack — leaves the thread
 	/// comparing spellings again.
 	/// </summary>
+	/// <remarks>
+	/// The chain goes through <c>Left</c> of an operation, which a record compares before what follows it: a chain
+	/// through the last member a record compares, a <c>Unary</c>'s operand, may be compared in a tail call once the
+	/// JIT has optimized its Equals, and then it answers in constant stack instead of throwing (TreeEqualityTests).
+	/// </remarks>
 	[Fact]
 	public void A_semantic_comparison_that_throws_leaves_the_thread_as_it_was()
 	{
@@ -300,8 +305,8 @@ public sealed class SpellingEqualityTests
 
 		for (var depth = 0; depth < 200_000; depth++)
 		{
-			deep  = new Expression.Unary(UnaryOperator.Minus, deep);
-			other = new Expression.Unary(UnaryOperator.Minus, other);
+			deep  = new Expression.Binary(deep, BinaryOperator.Add, One);
+			other = new Expression.Binary(other, BinaryOperator.Add, One);
 		}
 
 		Exception? byEquals  = null;
