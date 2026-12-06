@@ -456,8 +456,9 @@ sealed partial class GrammarNormalizer
 	/// Each alternative of a rule built by a constructor (§7.3), held to the parameters it fills: a
 	/// capture the alternative does not make, or makes on some of its paths only, where the parameter
 	/// admits nothing; and a capture whose value the parameter cannot hold, as far as the grammar can
-	/// tell (<see cref="CannotHold"/>). And each alternative of a rule built by its properties, held to
-	/// the <c>required</c> ones.
+	/// tell (<see cref="CannotTake"/>). And each alternative of a rule built by its properties, held to
+	/// the <c>required</c> ones, and each capture it writes into one held to the property's type by the
+	/// same test.
 	/// </summary>
 	/// <remarks>
 	/// The constructor is chosen by the rule's captures, so one alternative that makes them all was
@@ -468,6 +469,8 @@ sealed partial class GrammarNormalizer
 	/// </remarks>
 	void CheckConstructorArguments()
 	{
+		HashSet<RuleSymbol>? kept = null;
+
 		foreach (var rule in _rules)
 		{
 			if (rule.Declaration is not { } declaration || !_types.TryGetValue(rule, out var type) ||
@@ -484,14 +487,35 @@ sealed partial class GrammarNormalizer
 						continue;
 
 					foreach (var binding in bindings)
-						if (!Captures(filled, binding.Capture) &&
-							properties.Any(property => property.Name == binding.Property && property.IsRequired))
+					{
+						if (!Captures(filled, binding.Capture))
+						{
+							if (properties.Any(property => property.Name == binding.Property && property.IsRequired))
+								Report(
+									UnbuiltConstruction,
+									$"An alternative of '{declaration.Name}' does not capture '{binding.Capture}', and '{type}' " +
+									$"requires '{binding.Property}'. Capture '{binding.Capture}' in this alternative too, or build " +
+									"the value with '=>' (§7.3).",
+									WithoutCapture(declaration, binding.Capture));
+
+							continue;
+						}
+
+						// Only in a rule that is generated: one nothing reaches is pruned (Prune), its initializer is never
+						// written, and the C# compiler never saw what it fills. The host spells a property's type with a
+						// '?' exactly where the property may be nothing.
+						if ((kept ??= Kept()).Contains(rule) &&
+							properties.FirstOrDefault(property => property.Name == binding.Property) is { Name: not null } written &&
+							members.FirstOrDefault(member => member.Name == binding.Capture) is { Element: null } held &&
+							CannotTake(written.Type, _language.OptionalElementOf(written.Type) is not null, false, TypeOf(held)))
+						{
 							Report(
-								UnbuiltConstruction,
-								$"An alternative of '{declaration.Name}' does not capture '{binding.Capture}', and '{type}' " +
-								$"requires '{binding.Property}'. Capture '{binding.Capture}' in this alternative too, or build " +
-								"the value with '=>' (§7.3).",
-								WithoutCapture(declaration, binding.Capture));
+								ConstructionTypeMismatch,
+								$"'{binding.Capture}' holds {TypeOf(held)}, and '{type}', which '{declaration.Name}' is built by, takes it " +
+								$"as its property '{binding.Property}', which holds {written.Type}.",
+								CaptureAt(declaration, binding.Capture));
+						}
+					}
 
 					continue;
 				}
@@ -553,13 +577,8 @@ sealed partial class GrammarNormalizer
 						continue;
 					}
 
-					// A params array takes one element as well as the array (CS1503 only where neither fits).
-					var to = parameter.AdmitsNull ? _language.OptionalElementOf(parameter.Type) ?? parameter.Type : parameter.Type;
-
-					if (to.Length > 0 &&
-						members.FirstOrDefault(member => member.Name == name) is { Element: null } held &&
-						CannotHold(to, TypeOf(held)) &&
-						!(parameter.IsParams && _language.ElementOf(to) is { } element && !CannotHold(element, TypeOf(held))))
+					if (members.FirstOrDefault(member => member.Name == name) is { Element: null } held &&
+						CannotTake(parameter.Type, parameter.AdmitsNull, parameter.IsParams, TypeOf(held)))
 					{
 						Report(
 							ConstructionTypeMismatch,
@@ -570,6 +589,25 @@ sealed partial class GrammarNormalizer
 				}
 			}
 		}
+	}
+
+	/// <summary>
+	/// Whether a capture that holds <paramref name="holds"/> cannot be handed to a member of a host's type declared
+	/// <paramref name="declared"/> — a parameter of the constructor a rule is built by, or a property it is built by
+	/// (§7.3) — as far as the grammar can tell (<see cref="CannotHold"/>).
+	/// </summary>
+	/// <remarks>
+	/// A member that may be nothing takes what its type without the '?' takes: an <c>int?</c> takes an <c>int</c>, and
+	/// refuses a <c>long</c> as an <c>int</c> does. A params array takes one element as well as the array (CS1503 only
+	/// where neither fits). A type the host could not say is left to the C# compiler.
+	/// </remarks>
+	bool CannotTake(string declared, bool admitsNull, bool isParams, string holds)
+	{
+		var to = admitsNull ? _language.OptionalElementOf(declared) ?? declared : declared;
+
+		return to.Length > 0 &&
+			CannotHold(to, holds) &&
+			!(isParams && _language.ElementOf(to) is { } element && !CannotHold(element, holds));
 	}
 
 	/// <summary>The first alternative a rule's declaration writes without a capture of this name, or the rule.</summary>

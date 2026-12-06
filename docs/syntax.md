@@ -4106,7 +4106,7 @@ one — the call then names its arguments — handed no element where it is a `p
 otherwise refused on that alternative (`GRAM4008`). A type with `required` members is built by a
 constructor only where the constructor says it sets them (`[SetsRequiredMembers]`). A capture an alternative makes on some of its
 paths only is held to the same: its parameter has to take `null`. A capture whose value the
-parameter cannot hold, text where an `int` is taken, is `GRAM4056` at the capture; and a `required`
+parameter, or the property it fills, cannot hold, text where an `int` is taken, is `GRAM4056` at the capture; and a `required`
 property an alternative does not capture is `GRAM4008` on that alternative. In
 `Other : @Pair = right: W | left: W & ';' & right: W`, the first alternative builds a `Pair` with
 `Left` null where the record is `Pair(string? Left, string Right)`, and is refused where it is
