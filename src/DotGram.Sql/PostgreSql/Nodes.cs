@@ -933,6 +933,7 @@ static partial class Nodes
 	public static DataType Characters(string words, string? length)
 	{
 		var normalized = string.Join(" ", words.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
 		var (kind, spelling) = normalized switch
 		{
 			"CHARACTER VARYING"          => (CharacterTypeKind.CharacterVarying,         CharacterTypeSpelling.Character),

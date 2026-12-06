@@ -114,9 +114,10 @@ public sealed class KindSpellingTests
 	public void A_spelling_writes_back_as_written_and_reads_back_equal(string dialect, string text)
 	{
 		var (read, write) = Dialects[dialect];
-		var made          = read(text);
-		var written       = write(made);
-		var back          = read(written);
+
+		var made    = read(text);
+		var written = write(made);
+		var back    = read(written);
 
 		Assert.Equal(text, written);
 		Assert.True(made.Equals(back), $"{text}: written as {written}, which reads back as {back}");

@@ -77,9 +77,9 @@ partial class HandSqlStandard
 	static JsonKeyUniqueness? JSONKeyUniquenessConstraint(ref SqlCursor cursor, out JsonKeyUniquenessSpelling spelling)
 	{
 		var save = cursor;
+		var with = cursor.Take(SqlWord.With);
 
 		spelling = JsonKeyUniquenessSpelling.Keys;
-		var with = cursor.Take(SqlWord.With);
 
 		if (!with && !cursor.Take(SqlWord.Without))
 			return null;
