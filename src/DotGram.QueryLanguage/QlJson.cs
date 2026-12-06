@@ -12,8 +12,34 @@ namespace DotGram.QueryLanguage;
 // None of the calls may be something a provider translates into SQL (string.Concat, string.Format and interpolation
 // are), which is why the text is put together here and not in the tree.
 
-/// <summary>What one call of the chain hands the next: nothing but the order of the calls; the text is in the thread's writer.</summary>
-readonly struct QlJsonState;
+/// <summary>
+/// What one call of the chain hands the next: the row's names and formats and how far it has come through them. The
+/// text is in the thread's writer, which holds nothing else, so that a row that ends — or fails, in a format or in the
+/// provider's reading of a value — leaves nothing of the model's or the host's on the thread.
+/// </summary>
+readonly struct QlJsonState(string[]? names, Delegate[]? formats, int name, int format)
+{
+	/// <summary>The object format's <c>"name":</c> prefixes, in column order; null in the array format.</summary>
+	public readonly string[]? Names = names;
+
+	/// <summary>The host's formats of the formatted columns, in column order.</summary>
+	public readonly Delegate[]? Formats = formats;
+
+	public readonly int Name   = name;
+	public readonly int Format = format;
+
+	/// <summary>The state after a value: past its name.</summary>
+	public QlJsonState Named()
+	{
+		return Names is null ? this : new QlJsonState(Names, Formats, Name + 1, Format);
+	}
+
+	/// <summary>The state after a formatted value: past its format.</summary>
+	public QlJsonState Formatted()
+	{
+		return new QlJsonState(Names, Formats, Name, Format + 1);
+	}
+}
 
 /// <summary>Writes the rows of <c>QueryJsonRow</c>: the calls the final projection of its tree is made of.</summary>
 static class QlJson
@@ -26,14 +52,6 @@ static class QlJson
 	{
 		public char[] Buffer = new char[256];
 		public int    Length;
-
-		/// <summary>The object format's <c>"name":</c> prefixes, in column order; null in the array format.</summary>
-		public string[]? Names;
-		public int       Name;
-
-		/// <summary>The host's formats of the formatted columns, in column order.</summary>
-		public Delegate[]? Formats;
-		public int         Format;
 
 		public void Ensure(int more)
 		{
@@ -64,13 +82,15 @@ static class QlJson
 		}
 
 		/// <summary>The comma before every value but the first, and the value's name in the object format.</summary>
-		public void Next()
+		public QlJsonState Next(QlJsonState state)
 		{
 			if (Length > 1)
 				Append(',');
 
-			if (Names is not null)
-				Append(Names[Name++]);
+			if (state.Names is not null)
+				Append(state.Names[state.Name]);
+
+			return state.Named();
 		}
 	}
 
@@ -96,15 +116,11 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Length  = 0;
-		writer.Names   = names;
-		writer.Name    = 0;
-		writer.Formats = formats;
-		writer.Format  = 0;
+		writer.Length = 0;
 
 		writer.Append(names is null ? '[' : '{');
 
-		return default;
+		return new QlJsonState(names, formats, 0, 0);
 	}
 
 	/// <summary>Ends the row and returns its text.</summary>
@@ -112,7 +128,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Append(writer.Names is null ? ']' : '}');
+		writer.Append(state.Names is null ? ']' : '}');
 
 		var text = new string(writer.Buffer, 0, writer.Length);
 
@@ -128,7 +144,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		writer.Append(value ? "true" : "false");
 
 		return state;
@@ -143,7 +159,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		Number(writer, value, null);
 
 		return state;
@@ -158,7 +174,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		Number(writer, value, null);
 
 		return state;
@@ -174,7 +190,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		Number(writer, value, null);
 
 		return state;
@@ -193,7 +209,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 
 		if (double.IsNaN(value) || double.IsInfinity(value))
 		{
@@ -218,7 +234,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 
 		if (value is null)
 			writer.Append("null");
@@ -232,7 +248,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		writer.Append('"');
 		Number(writer, value, "O");
 		writer.Append('"');
@@ -249,7 +265,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		writer.Append('"');
 		Number(writer, value, "O");
 		writer.Append('"');
@@ -266,7 +282,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		writer.Append('"');
 		Number(writer, value, "D");
 		writer.Append('"');
@@ -283,7 +299,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 		writer.Append("null");
 
 		return state;
@@ -297,9 +313,11 @@ static class QlJson
 		var writer = Current;
 
 		// Taken whether or not the value is null: the formats are in column order.
-		var format = (Func<T, string?>)writer.Formats![writer.Format++];
+		var format = (Func<T, string?>)state.Formats![state.Format];
 
-		writer.Next();
+		state = state.Formatted();
+
+		state = writer.Next(state);
 
 		if (value is null)
 		{
@@ -318,11 +336,7 @@ static class QlJson
 		if (value is { } v)
 			return Formatted(state, v);
 
-		var writer = Current;
-
-		writer.Format++;
-
-		return Null(state);
+		return Null(state.Formatted());
 	}
 
 	/// <summary>A value of a type outside the language that prints itself with a format: <c>ToString(null, InvariantCulture)</c>, as a JSON string.</summary>
@@ -330,7 +344,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 
 		if (value is null)
 		{
@@ -354,7 +368,7 @@ static class QlJson
 	{
 		var writer = Current;
 
-		writer.Next();
+		state = writer.Next(state);
 
 		if (value is null)
 		{
