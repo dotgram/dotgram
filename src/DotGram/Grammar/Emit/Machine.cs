@@ -9025,6 +9025,12 @@ sealed partial class Machine
 				helper.Then($"expected = {Tag.Named("Lexeme")}(entries[call].Value);");
 				helper.Line();
 			}
+			else
+			{
+				// No call of a lexeme is said by its name in this machine: the call is only the reading's own.
+				helper.Line("global::System.Diagnostics.Debug.Assert(call < entries.Count);");
+				helper.Line();
+			}
 
 			helper.Line("if (at > failure.Position)");
 

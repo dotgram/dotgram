@@ -1437,7 +1437,9 @@ static partial class CSharpEmitter
 		// a recovery says it: the sets, the words a factory asks for, and the message.
 		if (Explaining(graph))
 		{
-			file.Write(ExpectingHelper);
+			// What the continuation wanted beside what the element wanted, where a stream or a yield's step says it.
+			file.Write(Region(ExpectingHelper, "continued",
+				graph.Publications.Any(static one => one.YieldRecovery) || Streaming(graph, overKinds)));
 			file.Line();
 
 			// Kept by the place it stopped where the element is built after the parse: by the

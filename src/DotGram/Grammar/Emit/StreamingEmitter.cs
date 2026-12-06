@@ -460,11 +460,15 @@ static partial class CSharpEmitter
 				{
 					// What the continuation wanted where this turn begins, for a bad element told what
 					// would have fit there (§8.2): the continuation tried first, where it got as far.
+					// Assigned before they are read where the continuation is asked at every turn; where it waits
+					// for the fewest elements, what stands until then is nothing.
 					if (marked && recovery is not null && recovery.Explains)
 					{
-						file.Line($"string[]? continued{i} = null;");
-						file.Line($"global::System.Collections.Generic.List<string[]>? continuedMore{i} = null;");
-						file.Line($"var continuedAt{i} = -1L;");
+						var unset = least > 0;
+
+						file.Line($"string[]? continued{i}{(unset ? " = null" : "")};");
+						file.Line($"global::System.Collections.Generic.List<string[]>? continuedMore{i}{(unset ? " = null" : "")};");
+						file.Line($"long continuedAt{i}{(unset ? " = -1L" : "")};");
 						file.Line();
 					}
 

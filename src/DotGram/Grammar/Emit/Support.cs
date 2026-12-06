@@ -3217,6 +3217,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			return Merged_DotGram(failure.Expected, more, 0);
 		}
 
+		// <continued>
 		/// <summary>
 		/// What would have fit where a streamed element stopped: what the continuation tried first wanted
 		/// there, then what the element wanted (§8.2) — the continuation's null where it stopped elsewhere.
@@ -3236,6 +3237,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 
 			return Merged_DotGram(first, sets, 0);
 		}
+		// </continued>
 
 		/// <summary>Whether the list still holds the mark of a cut: removals below the cap may leave it with fewer sets than the cap.</summary>
 		static bool Cut_DotGram(global::System.Collections.Generic.List<string[]> more)

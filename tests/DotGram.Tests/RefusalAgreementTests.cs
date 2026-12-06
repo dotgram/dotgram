@@ -239,6 +239,8 @@ public sealed class RefusalAgreementTests
 			}
 		}
 
+		TestContext.Current.TestOutputHelper?.WriteLine($"{name}: {asked} answers held to one another.");
+
 		Assert.True(asked > 0);
 		Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
 	}
