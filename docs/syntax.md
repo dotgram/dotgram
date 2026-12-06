@@ -4257,13 +4257,17 @@ more input could have finished the trivia. So with `trivia = { ('#' & 'y'+)* }` 
 `R = 'z' & 'q'`, a comment left open at the end, `z /* x`, is `Starved` at 6. Over tokens the
 trivia is the lexer's, and a comment it leaves open is read as §6.3 says.
 
-**What `Error` names is sound, not complete.** An alternative it names would have been
-accepted where it says; the set of them may be narrower in one form of the input than in
-another. A reading over a buffer or a stream cannot read its input twice, so it records
-while it reads, and a repetition whose next turn cannot begin here is left untried in one
-form and tried in another — a turn not tried says nothing about what would have ended it.
-The outcome, the position and the value do not vary this way: those are the same in every
-form, and what a host branches on.
+**What `Error` names is sound, and one sentence in every form of the input.** An alternative it
+names would have been accepted where it says, and the same alternatives are named whatever the
+input is read from — a string, a reader, a stream, bytes, a list of segments or a sequence of
+them — and whether a collection is parsed whole or its elements are yielded. A reading over a
+buffer reads as one over a string does: quietly first, and again recording where the input was
+refused. A streamed reading says its refusal from the furthest place any of its parts was
+refused at and what was wanted there, with the end of the input beside it where the input could
+have ended there, as the reading of the whole input records it. One reading still records the
+first time it reads, and may leave a turn untried that the others try: a buffered reading that
+lets its buffer go as it reads, which cannot read the input again — a turn not tried says nothing
+about what would have ended it. The outcome, the position and the value do not vary even there.
 
 **What `Error` names is said by one rule, however the parser reads.** Each thing it names is one
 of three, and the reader, the engine and a flat method name the same things for the same refusal,

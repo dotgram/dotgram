@@ -55,7 +55,7 @@ public sealed class RefusalTiesCostTests
 	/// </summary>
 	[Theory]
 	[InlineData(Starved, false, "Expected 'd', among others.")]
-	[InlineData(TakingTurns, true, "Expected \"cx\", \"ey\" or 'd', among others.")]
+	[InlineData(TakingTurns, true, "Expected C, E or 'd', among others.")]
 	public void A_full_list_of_ties_is_not_searched_again(string grammar, bool direct, string said)
 	{
 		var parser  = Counted(grammar, direct);
@@ -78,7 +78,7 @@ public sealed class RefusalTiesCostTests
 	/// searches gave.
 	/// </summary>
 	[Theory]
-	[InlineData(CalledOver, true, "?", "Expected \"cx\", \"ey\", W or '!', among others.")]
+	[InlineData(CalledOver, true, "?", "Expected C, E, W or '!', among others.")]
 	[InlineData(Guarded, false, "", "Expected 'd', among others.")]
 	public void What_is_asked_of_a_long_list_of_ties_is_not_searched_for(string grammar, bool direct, string after, string said)
 	{

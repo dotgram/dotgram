@@ -846,7 +846,7 @@ sealed partial class Machine
 			// call's entry says what it is said by, and Fail: says it (LexemeCalled); a lowered method
 			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
 			// the top, which nothing called.
-			var body = _lowering && !_graph.Publications.Any(one => one.Rule.Equals(rule)) && NamesAtItsDoor(new Node.Call(rule, []), rule)
+			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
 				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
 				: Compile(graph.Bodies[rule], Return, Follows(rule));
 
@@ -1006,6 +1006,9 @@ sealed partial class Machine
 		// The sets the engine's calls of lexemes are said by, where Fail: asks for them.
 		if (_arenaRendered && LexemeHelper() is { Length: > 0 } lexemes)
 			kept.Add(lexemes);
+
+		if (_arenaRendered && _tied is not null)
+			kept.Add(TiedHelperText());
 
 		// The one thing a machine over kinds needs that a machine over characters does
 		// not: a way from two token positions to the text between them. Emitted here
@@ -1496,7 +1499,11 @@ sealed partial class Machine
 		_saying[door] = outward;
 		_fail         = door;
 
+		_namingDoors.Add((start, named));
+
 		var read = compile();
+
+		_namingDoors.RemoveAt(_namingDoors.Count - 1);
 
 		_fail = outward;
 
@@ -1515,6 +1522,12 @@ sealed partial class Machine
 
 	/// <summary>How many looks the states being compiled are inside, entered on the arena (<see cref="CompileNaming"/>).</summary>
 	int _lookNaming;
+
+	/// <summary>
+	/// The doors of the lexemes read in place that the states being compiled are inside, outermost first: where each
+	/// began, and what it says there (<see cref="CompileNaming"/>, <see cref="TiedCall"/>).
+	/// </summary>
+	readonly List<(string Start, string Named)> _namingDoors = [];
 
 	/// <summary>The call being compiled as the reading in place a scan falls back to (<see cref="ScansFirst"/>), or null.</summary>
 	Node? _readInPlace;
@@ -1559,7 +1572,7 @@ sealed partial class Machine
 	/// </remarks>
 	int LexemeCalled(Node call, RuleSymbol rule)
 	{
-		if (_lowering || !NamesAtItsDoor(call, rule) || _graph.Publications.Any(one => one.Rule.Equals(rule)))
+		if (_lowering || !NamesAtItsDoor(call, rule) || ReadFromTheTop(rule))
 			return 0;
 
 		var said = DeclareExpected(LexemeSaid(call, rule));
@@ -1593,6 +1606,17 @@ sealed partial class Machine
 		}
 
 		return helper.ToString();
+	}
+
+	/// <summary>
+	/// Whether a publication reads <paramref name="rule"/> from the top, where nothing called it, so that it is said
+	/// by what its body wanted and not by its name (docs/syntax.md §7.5). Not the element of a <c>yield</c>: the
+	/// collection calls it, and the collection's parse names it; it is said as the collection says it, whether or not
+	/// the grammar also yields its elements.
+	/// </summary>
+	internal bool ReadFromTheTop(RuleSymbol rule)
+	{
+		return _graph.Publications.Any(one => one.Kind != Parsing.PublishKind.Yield && one.Rule.Equals(rule));
 	}
 
 	/// <summary>Whether a call is read through <see cref="CompileNaming"/>: of a rule that reads one lexeme, outside the trivia, saying no words of its own.</summary>
@@ -6154,7 +6178,10 @@ sealed partial class Machine
 				if (Final(fail))
 					ShortOf(writer, shared, false, fail);
 				else
+				{
 					FurtherSeamed(writer, $"{RanOut()}(text, p, {Quoted(shared)}, false, true, {Marks}, ref failure)", arrayName);
+					Tied(writer, "p", arrayName);
+				}
 
 				EmitTerminalFailure(writer, fail, arrayName);
 			}
@@ -6175,7 +6202,10 @@ sealed partial class Machine
 				if (Final(fail))
 					Sharpen(writer, shared);
 				else
+				{
 					FurtherSeamed(writer, $"{Agreeing()}(text, p, {Quoted(shared)}, false)", arrayName);
+					Tied(writer, "p", arrayName);
+				}
 
 				EmitTerminalFailure(writer, fail, arrayName);
 			}
@@ -6192,13 +6222,21 @@ sealed partial class Machine
 				writer.Line($"if ({Short(1)})");
 
 				using (writer.Block(""))
+				{
+					if (!Final(fail))
+						Tied(writer, "p", arrayName);
+
 					EmitTerminalFailure(writer, fail, arrayName);
+				}
 			}
 
 			writer.Line($"if ({(room is not null ? room + " || " : "")}{At(0)} != {CSharpEmitter.Char(shared[0])})");
 
 			using (writer.Block(""))
 			{
+				if (!Final(fail))
+					Tied(writer, "p", arrayName);
+
 				EmitTerminalFailure(writer, fail, arrayName);
 			}
 		}
@@ -6357,6 +6395,7 @@ sealed partial class Machine
 					FurtherSeamed(writer, $"{Sharpening(texts, displays)}(text, p, ref expected)", "expected");
 				}
 
+				Tied(writer, "p", arrayName);
 				EmitTerminalFailure(writer, fail, arrayName);
 			}
 		}
@@ -6561,7 +6600,24 @@ sealed partial class Machine
 					// though what is accepted would not. Left, with the trap named
 					// (docs/internal/next.md).
 					if (asked is { } begins)
-						writer.Line($"if (!({RangesTest(begins.Ranges, Tabulate)})) goto {Label(writer, Skipped(begins, target))};");
+					{
+						var skipped = Skipped(begins, target);
+
+						// A reading that records says what it passed over, as entering would have:
+						// this alternative, and every one after it the jump goes past.
+						if (SkipRecord(alternatives[i], target, skipped) is { } said)
+						{
+							writer.Line($"if (!({RangesTest(begins.Ranges, Tabulate)}))");
+
+							using (writer.Block(""))
+							{
+								writer.Line(TiedCall("p", said, null));
+								writer.Line($"goto {Label(writer, skipped)};");
+							}
+						}
+						else
+							writer.Line($"if (!({RangesTest(begins.Ranges, Tabulate)})) goto {Label(writer, skipped)};");
+					}
 
 					// The second is read knowing the first did not fire, where there
 					// was a first: `c` is in this alternative's own set by then, so
@@ -6589,7 +6645,10 @@ sealed partial class Machine
 			writer.Line($"goto {Label(writer, first)};");
 
 			if (asked is not null)
+			{
 				_dispatchers[state] = (asked, target);
+				_dispatcherSaid[state] = alternatives[i];
+			}
 
 			target = state;
 			rest   = mine is null || rest is null ? null : mine.Or(rest);
@@ -7173,14 +7232,20 @@ sealed partial class Machine
 	/// </para>
 	/// <para>
 	/// Only a turn that read past where it began: one that refused where it began refused at the
-	/// place the parse goes on from, which is already where everything after it is said. Never in a
-	/// look around, a quiet reading or the seam, which record nothing either way. Only a further
-	/// place, never a tie: what ties at the place is said by whatever refuses there next.
+	/// place the parse goes on from, where what it wanted ties with whatever refuses there next: an
+	/// optional lexeme that could not begin is named beside what follows it, as the reader names it
+	/// (<c>C? &amp; E? &amp; 'd'</c> on <c>cx!</c> is <c>Expected E or 'd'</c>, not <c>Expected 'd'</c>).
+	/// Never in a look around, a quiet reading or the seam, which record nothing either way.
 	/// </para>
 	/// </remarks>
 	void RecordGivenBack(Writer writer, string start)
 	{
 		RecordFurther(writer, $"p > {start}", "p", "expected");
+
+		if (_lowering || _seamRule && Sentinel is not null)
+			return;
+
+		writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null"));
 	}
 
 	/// <summary>
@@ -8233,6 +8298,38 @@ sealed partial class Machine
 	/// <summary>Each choice link's own first set, and where it goes when that set says no.</summary>
 	readonly Dictionary<int, (FirstSets.First Mine, int Target)> _dispatchers = [];
 
+	/// <summary>Each choice link's own alternative, said where a jump passes over it (<see cref="SkipRecord"/>).</summary>
+	readonly Dictionary<int, Node> _dispatcherSaid = [];
+
+	/// <summary>
+	/// What a choice link's test says an alternative was passed over for, where the reading records:
+	/// the alternative and every link the jump to <paramref name="skipped"/> goes past, as each would
+	/// have said it had it been entered. Null where nothing is recorded there: a machine with no quiet
+	/// reading, a lowered method, a look kept in locals, and the seam, whose refusals neither records.
+	/// </summary>
+	/// <remarks>
+	/// The test is a quiet reading's saving: it keeps the parse out of an alternative that cannot begin
+	/// on the character standing there. A reading that records passes over it all the same, and what it
+	/// passed over was never said — an input refused there named only the alternatives the jump landed
+	/// on, where the string's reading by methods named all of them.
+	/// </remarks>
+	string? SkipRecord(Node alternative, int target, int skipped)
+	{
+		if (!Quiets || _lowering || _doorLooking > 0 || _seamRule)
+			return null;
+
+		var said = new List<string>(Displays(alternative));
+
+		for (var at = target; at != skipped && _dispatcherSaid.TryGetValue(at, out var passed) && _dispatchers.TryGetValue(at, out var link); at = link.Target)
+			said.AddRange(Displays(passed));
+
+		var declared = DeclareExpected([.. said.Distinct()]);
+
+		_expectedUsed.Add(declared);
+
+		return declared;
+	}
+
 	/// <summary>Whether any state's body jumps to this one.</summary>
 	/// <remarks>
 	/// Asked of the first state written and of nothing else, so what
@@ -8838,6 +8935,110 @@ sealed partial class Machine
 		_extra.Add(helper.ToString());
 
 		return _furthered;
+	}
+
+	/// <summary>
+	/// Where a run of literals gives way to the alternative after it without a way back, what the
+	/// run wanted recorded at <paramref name="at"/> as <c>Fail:</c> records a refusal: the furthest
+	/// place moved to it, or the set tied there.
+	/// </summary>
+	/// <remarks>
+	/// The run is entered through no entry, so <c>Fail:</c> never sees it refused: what it set in
+	/// <c>expected</c> was written over by the alternative after it, and where that one refused at
+	/// the same place the message named it alone, while the reader that walks the same choice named
+	/// both. Recorded only where the reading records and outside a look, as <c>Fail:</c> records.
+	/// </remarks>
+	void Tied(Writer writer, string at, string said)
+	{
+		if (_lowering || _doorLooking > 0 || _seamRule && Sentinel is not null)
+			return;
+
+		writer.Line(TiedCall(at, said, null));
+	}
+
+	/// <summary>
+	/// The call that records <paramref name="said"/> at <paramref name="at"/> as <c>Fail:</c> would, where
+	/// <paramref name="asked"/> (C#, or null for always) holds: one call and one test on the line, since a line
+	/// of the engine is counted against the size its method may grow to (<see cref="Branches(string)"/>).
+	/// </summary>
+	/// <remarks>
+	/// Not in the quiet reading, which every input pays for and which says nothing. The doors of the lexemes read
+	/// in place that the line is inside say what was wanted on the way out, as their doors say it to <c>Fail:</c>
+	/// (<see cref="CompileNaming"/>), the outermost last; the helper says a lexeme's call where it began, as
+	/// <c>Fail:</c> does (<see cref="LexemeCalled"/>).
+	/// </remarks>
+	string TiedCall(string at, string said, string? asked)
+	{
+		_expectedUsed.Add(said);
+
+		_tied ??= Tag.Named("RecognizeTied");
+
+		var named = said;
+
+		for (var door = _namingDoors.Count - 1; door >= 0; door--)
+			named = $"{at} == {_namingDoors[door].Start} ? {_namingDoors[door].Named} : {named}";
+
+		var tests = new List<string>();
+
+		if (Quiets)
+			tests.Add("!failure.Quiet");
+
+		if (asked is not null)
+			tests.Add(asked);
+
+		return (tests.Count == 0 ? "" : $"if ({string.Join(" && ", tests)}) ") +
+			$"{_tied}(ref failure, {at}, lookahead, entries, call, {named});";
+	}
+
+	string? _tied;
+
+	/// <summary>What <see cref="TiedCall"/> calls: written only where the arena that calls it was rendered, and once every lexeme's call is known.</summary>
+	string TiedHelperText()
+	{
+		var helper = new Writer(0);
+
+		helper.Line($"static void {_tied}(ref {CSharpEmitter.FailureType} failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)");
+
+		using (helper.Block(""))
+		{
+			// A look records nothing, and neither does a quiet reading (TiedCall asks before the call). Nor below
+			// where the quiet reading got (Failure.Doors): what is recorded there is wiped when the furthest
+			// refusal moves on, which the reading that records gets at least as far as.
+			helper.Line(KeepsDoors ? "if (lookahead >= 0 || at < failure.Doors)" : "if (lookahead >= 0)");
+			helper.Then("return;");
+			helper.Line();
+
+			if (_lexemeCalls.Count > 0)
+			{
+				helper.Line("if (call >= 0 && entries[call].Value > 0 && at == entries[call].Position)");
+				helper.Then($"expected = {Tag.Named("Lexeme")}(entries[call].Value);");
+				helper.Line();
+			}
+
+			helper.Line("if (at > failure.Position)");
+
+			using (helper.Block(""))
+			{
+				helper.Line("failure.Position = at;");
+				helper.Line("failure.Expected = expected;");
+				helper.Line("failure.ExpectedMore?.Clear();");
+
+				if (Tracing is not null)
+					helper.Line("failure.Trace?.Refused(at, expected);");
+			}
+
+			helper.Line("else if (at == failure.Position)");
+
+			using (helper.Block(""))
+			{
+				helper.Line("Tie_DotGram(ref failure, expected);");
+
+				if (Tracing is not null)
+					helper.Line("failure.Trace?.Refused(at, expected);");
+			}
+		}
+
+		return helper.ToString();
 	}
 
 	/// <summary>

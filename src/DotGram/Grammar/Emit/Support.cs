@@ -323,6 +323,103 @@ static partial class CSharpEmitter
 			{
 				get { return _offset; }
 			}
+
+			/// <summary>
+			/// The furthest place in the whole input a reading of a part was refused at, which is where a
+			/// streamed refusal is said, as a string's is: a part that fell short of it is not what went wrong.
+			/// </summary>
+			public long Furthest;
+
+			/// <summary>What was wanted there (Failure.Expected), or null.</summary>
+			public string[]? Said;
+
+			/// <summary>The sets that tied there (Failure.ExpectedMore), or null.</summary>
+			public global::System.Collections.Generic.List<string[]>? Tied;
+
+			/// <summary>Whether <c>Tied</c> is the window's own, and not the list of the reading that was refused there.</summary>
+			private bool _ownsTied;
+
+			/// <summary>A refusal held back until the next one is heard (Defer), or -1 where none is.</summary>
+			private long _deferredAt = -1;
+
+			private string[]? _deferredSaid;
+
+			private global::System.Collections.Generic.List<string[]>? _deferredTied;
+
+			/// <summary>
+			/// A refusal heard after the next one, which a string reads before it: what follows a repetition,
+			/// asked before its element is read.
+			/// </summary>
+			public void Defer(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				_deferredAt   = at;
+				_deferredSaid = expected;
+				_deferredTied = more;
+			}
+
+			/// <summary>
+			/// A reading's refusal, at a place in the whole input: kept where it is further than any so far,
+			/// and where it is as far, what it wanted kept beside what was wanted there before — so that the
+			/// refusal a stream says is the one the reading of the whole input records.
+			/// </summary>
+			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				Heard(at, expected, more, true);
+			}
+
+			private void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more, bool deferred)
+			{
+				if (deferred && _deferredAt >= 0)
+				{
+					var held = _deferredAt;
+
+					_deferredAt = -1;
+
+					Heard(at, expected, more, false);
+					Heard(held, _deferredSaid, _deferredTied, false);
+
+					return;
+				}
+
+				if (at > Furthest)
+				{
+					// The reading's own list, which nothing touches once the reading is over: a reading that
+					// goes on past it hands no copy over.
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				if (at < Furthest)
+					return;
+
+				// Said first, then what tied: a set heard here later goes after all of them.
+				if (Said == null && (Tied == null || Tied.Count == 0))
+				{
+					Said = expected;
+					expected = null;
+				}
+
+				if (expected == null && (more == null || more.Count == 0))
+					return;
+
+				// The window's own list, never a reading's: the sets of the readings refused here, one after another.
+				var kept = _ownsTied && Tied != null
+					? Tied
+					: Tied == null ? new global::System.Collections.Generic.List<string[]>() : new global::System.Collections.Generic.List<string[]>(Tied);
+
+				if (expected != null)
+					kept.Add(expected);
+
+				if (more != null)
+					kept.AddRange(more);
+
+				Tied      = kept;
+				_ownsTied = true;
+			}
 			// <origin>
 
 			/// <summary>
@@ -3120,6 +3217,26 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			return Merged_DotGram(failure.Expected, more, 0);
 		}
 
+		/// <summary>
+		/// What would have fit where a streamed element stopped: what the continuation tried first wanted
+		/// there, then what the element wanted (§8.2) — the continuation's null where it stopped elsewhere.
+		/// </summary>
+		static string[]? Continued_DotGram(string[]? first, global::System.Collections.Generic.List<string[]>? more, string[]? element)
+		{
+			if (first == null && (more == null || more.Count == 0))
+				return element;
+
+			var sets = new global::System.Collections.Generic.List<string[]>();
+
+			if (more != null)
+				sets.AddRange(more);
+
+			if (element != null)
+				sets.Add(element);
+
+			return Merged_DotGram(first, sets, 0);
+		}
+
 		/// <summary>Whether the list still holds the mark of a cut: removals below the cap may leave it with fewer sets than the cap.</summary>
 		static bool Cut_DotGram(global::System.Collections.Generic.List<string[]> more)
 		{
@@ -3294,11 +3411,24 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// The trace sink told of the refusal, which is told what a match's <c>Error</c> says, as the
 	/// other forms tell it; null where none is told.
 	/// </param>
+	/// <param name="named">
+	/// What the element's rule is said by where it read nothing, as the collection's parse says a call of it
+	/// (<c>CSharpEmitter.ElementNamed</c>); null where it is said by what it wanted.
+	/// </param>
 	internal static void ThrowElementRefusal(
-		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink)
+		Writer file, string name, string starved, string place, string? ends, string? ties, string? sink, string? named = null)
 	{
 		file.Line($"var starved = {starved};");
 		file.Line($"var tied    = {(ties is null ? "(string[][]?)null" : ties + "(failure.ExpectedMore)")};");
+
+		if (named is not null)
+		{
+			file.Line($"var wanted  = failure.Position == start ? {named} : failure.Expected;");
+			file.Line();
+			file.Line("if (failure.Position == start)");
+			file.Then("tied = null;");
+		}
+
 		file.Line();
 
 		using (file.Block($"if (failure.Position == start{(ends is null ? "" : " && " + ends)})"))
@@ -3315,7 +3445,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 		file.Line();
 		file.Line(
 			$"var error = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
-			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, failure.Expected, tied).Error!;");
+			$"starved ? \"Expected more input.\" : \"Input does not match '{name}'.\", failure.Position, {(named is null ? "failure.Expected" : "wanted")}, tied).Error!;");
 		file.Line();
 
 		if (sink is not null)

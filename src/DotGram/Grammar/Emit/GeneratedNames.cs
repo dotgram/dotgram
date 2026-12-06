@@ -69,7 +69,7 @@ static partial class CSharpEmitter
 
 		// A machine's, named after the rule it was compiled for, or with no name where it is the only one.
 		"Recognize{v}", "RecognizeDispatch{v}", "RecognizePart{v}#", "RecognizeGuard{v}#", "RecognizeGuardKey{v}#",
-		"RecognizeSharpen{v}#", "RecognizeFurther{v}", "RecognizeRanOut{v}", "RecognizeUnrecorded{v}",
+		"RecognizeSharpen{v}#", "RecognizeFurther{v}", "RecognizeTied{v}", "RecognizeRanOut{v}", "RecognizeUnrecorded{v}",
 		"RecognizeAgreeing{v}", "RecognizeClass{v}#", "RecognizeBits{v}#", "RecognizeBit{v}", "RecognizeGroups{v}#",
 		"RecognizeSet{v}#", "RecognizeIn{v}", "RecognizeFoldSoFar{v}#", "RecognizeReenters{v}",
 		"RecognizeWord{v}", "Words{v}#",

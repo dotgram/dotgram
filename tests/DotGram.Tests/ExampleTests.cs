@@ -718,7 +718,7 @@ public sealed class ExampleTests
 				new Delivery("Monday, before 8"),
 				new Ordered(12, "milk 1l"),
 				new Remark("ask about the croissants"),
-				new Unclear(5, "x2 sugar", "Expected Digit or '#' at 5:1."),
+				new Unclear(5, "x2 sugar", "Expected end of input, Digit or '#' at 5:1."),
 				new Ordered(4, "butter"),
 			],
 			OrderSheet.ParseSheet(new StringReader(Text)));

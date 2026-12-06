@@ -223,9 +223,10 @@ static partial class CSharpEmitter
 	/// <param name="read">The local the reading is held in.</param>
 	/// <param name="failure">The local the reading's failure is held in.</param>
 	/// <param name="end">The local the end is put in.</param>
+	/// <param name="asked">The local the sink set where the step is asked for is held in, while the step's own is set.</param>
 	static void TracedRead(
 		Writer file, string call, string? value, bool declare, string? sink = null,
-		string read = "read", string failure = "failure", string end = "end")
+		string read = "read", string failure = "failure", string end = "end", string asked = "asked")
 	{
 		// What the call hands out through `out var`, declared ahead of the guard rather than in it.
 		var handed = System.Text.RegularExpressions.Regex.Match(call, @"out var (\w+)");
@@ -241,9 +242,9 @@ static partial class CSharpEmitter
 
 		if (sink is not null)
 		{
-			file.Line("var asked = Tracing_DotGram.Value;");
+			file.Line($"var {asked} = Tracing_DotGram.Value;");
 			file.Line();
-			file.Line($"if (!object.ReferenceEquals(asked, {sink}))");
+			file.Line($"if (!object.ReferenceEquals({asked}, {sink}))");
 			file.Then($"Tracing_DotGram.Value = {sink};");
 			file.Line();
 		}
@@ -260,8 +261,8 @@ static partial class CSharpEmitter
 		{
 			using (file.Block("finally"))
 			{
-				file.Line($"if (!object.ReferenceEquals(asked, {sink}))");
-				file.Then("Tracing_DotGram.Value = asked;");
+				file.Line($"if (!object.ReferenceEquals({asked}, {sink}))");
+				file.Then($"Tracing_DotGram.Value = {asked};");
 			}
 		}
 

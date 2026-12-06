@@ -164,7 +164,7 @@ sealed partial class Machine
 
 			foreach (var site in sites)
 				if (!records.Contains(site.Key) &&
-					!_graph.Publications.Any(one => one.Rule.Equals(site.Key)) &&
+					!ReadFromTheTop(site.Key) &&
 					site.Value.All(one => elements.Contains(one.Call) || records.Contains(one.In)))
 				{
 					records.Add(site.Key);

@@ -875,7 +875,8 @@ public sealed class TraceTests(ITestOutputHelper output)
 
 	/// <summary>
 	/// A reading over a reader is traced as the reading over a string is, by methods and on the
-	/// engine alike, and explained in the words of its message.
+	/// engine alike, and explained in the words of its message: read quietly, and read again
+	/// recording where it was refused.
 	/// </summary>
 	[Theory]
 	[InlineData("Twice", "Sum", "1+(2+")]
@@ -894,12 +895,18 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 		output.WriteLine(why);
 
-		Assert.Contains(lines, line => line.StartsWith($"begin recording {rule} ", StringComparison.Ordinal));
+		Assert.Contains(lines, line => line.StartsWith($"begin quiet {rule} ", StringComparison.Ordinal));
 		Assert.Contains($"enter {rule} 0", lines);
 		Balanced(lines);
 
 		if (ok)
+		{
+			Assert.DoesNotContain(lines, line => line.StartsWith("begin recording ", StringComparison.Ordinal));
+
 			return;
+		}
+
+		Assert.Contains(lines, line => line.StartsWith($"begin recording {rule} ", StringComparison.Ordinal));
 
 		// A buffered reading keeps no text to count lines in: the message alone, with no place.
 		Assert.StartsWith(error! + Environment.NewLine, why, StringComparison.Ordinal);
@@ -1186,7 +1193,8 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 
 		Assert.Contains(lines, static line => line.StartsWith("begin recording Item", StringComparison.Ordinal));
-		Assert.Contains(lines, static line => line == "rejected 5 Expected ['a'..'z'] or end of input.");
+		// The element is named as the collection's parse names a call of it, a lexeme that read nothing.
+		Assert.Contains(lines, static line => line == "rejected 5 Expected Item or end of input.");
 		Balanced(lines);
 	}
 

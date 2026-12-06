@@ -1128,6 +1128,8 @@ static partial class CSharpEmitter
 					Takes        = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "",
 					Locates      = compiled is { Machine.UsesLocating: true },
 					Probes       = machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes),
+					Ties         = machines.Exists(static compiled => !compiled.Flat || compiled.Machine.Ties),
+					Named        = rule => compiled is { } reading ? Named(reading.Machine, rule) : null,
 				});
 				file.Line();
 			}
@@ -1264,7 +1266,7 @@ static partial class CSharpEmitter
 
 		// Two of the failure's fields exist only where something writes them, and the trace's helpers
 		// read them only where they exist.
-		var quietField = quiets || valuing is not null;
+		var quietField = quiets || valuing is not null || machines.Exists(static compiled => compiled.Machine.Quiets);
 		var moreField  = valuing is not null || machines.Exists(static compiled => !compiled.Flat || compiled.Machine.Ties);
 
 		// Whether some entry reads a refused input again asking nothing of its value, and says so
@@ -1498,7 +1500,7 @@ static partial class CSharpEmitter
 
 			// A reading that is quiet writes down how far it got where the reading after it tries the
 			// turns behind shut doors from there (Machine.KeepsDoors); a trace build keeps every reading as it was.
-			var furthest = quiets && tracing is null;
+			var furthest = (quiets || machines.Exists(static compiled => compiled.Machine.Quiets)) && tracing is null;
 
 			// Where a way's reading stood, where some reader replays a run or a repetition's turns in
 			// one move (Machine.KeepsPlaces), and counted in the tape's bound with the rest.
@@ -2893,6 +2895,7 @@ static partial class CSharpEmitter
 			PlacesLines = lines,
 			Probes      = probes,
 			Input       = stringInput,
+			Named       = ElementNamed(compiled.Machine, publication),
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -7331,6 +7334,29 @@ file.Line("return spare;");
 
 		/// <summary>The text its methods take, as they declare it (<see cref="TextInput"/>).</summary>
 		public string Input { get; init; } = "string input";
+
+		/// <summary>What a yield's element is said by where it read nothing (<see cref="ElementNamed"/>), or null.</summary>
+		public string? Named { get; init; }
+	}
+
+	/// <summary>
+	/// What the element of a <c>yield</c> is said by where it was refused having read nothing: the name of a rule that
+	/// reads one lexeme, as the collection's parse says a call of it (docs/syntax.md §7.5) — the C# of the set, or
+	/// null where it is said by what it wanted. The yield reads the element from the top, where nothing called it,
+	/// but the collection calls it.
+	/// </summary>
+	internal static string? ElementNamed(Machine machine, Publication publication)
+	{
+		return publication.Kind == PublishKind.Yield && !publication.YieldRecovery ? Named(machine, publication.Rule) : null;
+	}
+
+	/// <summary>A call of <paramref name="rule"/> said by its name where it read nothing (docs/syntax.md §7.5): the C# of the set, or null.</summary>
+	internal static string? Named(Machine machine, RuleSymbol rule)
+	{
+		if (!machine.ReadsOneLexeme(rule) || machine.SaysOf(rule) is not null || machine.ReadFromTheTop(rule))
+			return null;
+
+		return "new string[] { " + string.Join(", ", machine.LexemeSaid(new Node.Call(rule, []), rule).Select(static one => Quoted(one))) + " }";
 	}
 
 	/// <summary>

@@ -207,6 +207,13 @@ static partial class CSharpEmitter
 
 		var added = new List<Candidate>();
 
+		// A buffered reading is read as the string is: quietly first where a parse of text may be, and
+		// read again recording only where it was refused, with what the quiet reading shut its doors on
+		// opened (Machine.KeepsDoors). Read once and recording, a reading of a buffer that shut a door
+		// said less than the string said of the same input: a repetition that could not begin where it
+		// stood was passed over in silence, and an input refused there named only the end of the input.
+		var quietly = ReadsQuietlyFirst(graph);
+
 		foreach (var publication in graph.Publications)
 		for (var form = 0; form < 2; form++)
 		{
@@ -238,7 +245,7 @@ static partial class CSharpEmitter
 			// an apparently usable public entry point in the generated file.
 			if (why is null)
 			{
-				machine = new Machine(graph, results, basis with
+				var settings = basis with
 				{
 					Only             = rules,
 					Tag              = tag,
@@ -246,7 +253,15 @@ static partial class CSharpEmitter
 					BufferedBytes    = bytes,
 					BufferedFind     = publication.Kind != PublishKind.Parse,
 					DeferCompilation = true,
-				});
+					Quiets           = quietly,
+				};
+
+				machine = new Machine(graph, results, settings);
+
+				// A reading that lets the buffer go as it reads cannot read it again: it records the
+				// first time.
+				if (quietly && machine.CanReleaseBuffered)
+					machine = new Machine(graph, results, settings with { Quiets = false });
 
 				if (machine.UsesInput)
 					why = "parserInput requires the complete input string";
@@ -317,6 +332,7 @@ static partial class CSharpEmitter
 					BufferedBytes    = true,
 					InPlace          = true,
 					DeferCompilation = true,
+					Quiets           = quietly,
 				});
 
 				if (memory.CanDirect([publication]) && !memory.Probes)
@@ -369,6 +385,7 @@ static partial class CSharpEmitter
 				BufferedBytes    = owner.Machine.BufferedBytes,
 				BufferedFind     = publications.Any(one => one.Kind != PublishKind.Parse),
 				DeferCompilation = true,
+				Quiets           = owner.Machine.Quiets && guests.TrueForAll(guest => added[guest].Machine.Quiets),
 			});
 
 			added[host] = owner with { Machine = shared, Publications = publications };
@@ -560,6 +577,55 @@ static partial class CSharpEmitter
 			TracedRead(file, call, type, declare: true, sink);
 		}
 
+		// What a reading's failure starts as: quiet where the machine reads quietly first, with the
+		// call's limits where the reader probes the stack.
+		string Fresh(bool quiet)
+		{
+			var limits = probes ? "Limits = limits" : "";
+
+			if (quiet && machine.Quiets)
+				return $"new {FailureType} {{ Quiet = true{(probes ? ", " : "")}{limits} }}";
+
+			return probes ? $"new {FailureType} {{ {limits} }}" : $"new {FailureType}()";
+		}
+
+		// A reading refused quietly, read again recording from where it began, as a string is: told how
+		// far the quiet one got, below which it tries no turn behind a shut door (Failure.Doors), and
+		// that nothing reads what it would build. In a trace build the reading is kept as it was, and
+		// told to the sink as the first one was.
+		void Again(string call, string refused, string start, string? sink)
+		{
+			if (!machine.Quiets)
+				return;
+
+			using (file.Block($"if ({refused})"))
+			{
+				var kept = probes ? "Limits = failure.Limits" : "";
+				var fields = new List<string>();
+
+				if (kept.Length > 0)
+					fields.Add(kept);
+
+				if (machine.ReplaysUnasked)
+					fields.Add("Unasked = true");
+
+				if (tracing is null)
+					fields.Add("Doors = failure.Position");
+
+				file.Line(fields.Count == 0 ? $"failure = new {FailureType}();" : $"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
+
+				if (tracing is null)
+				{
+					file.Line($"end = {call.Replace("out var ", "out ")};");
+
+					return;
+				}
+
+				file.Line(TraceBegin("read", name, start, machineKind, "null", null, false, sink ?? "Tracing_DotGram.Value", declare: false));
+				TracedRead(file, call, type, declare: false, sink, asked: "askedAgain");
+			}
+		}
+
 		if (publication.Kind == PublishKind.Yield)
 		{
 			file.Line("/// <summary>Lazily parses consecutive buffered elements; leaves input open.</summary>");
@@ -578,10 +644,11 @@ static partial class CSharpEmitter
 					? "while (text.Peek(start, out _) || start == 0)"
 					: "while (text.Peek(start, out _))"))
 				{
-					file.Line($"var failure = new {FailureType}()" + (probes
-						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
-						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
+					file.Line(publication.YieldRecovery
+						? $"var failure = new {FailureType}()" + (probes ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { RecoveryOrdinal = ordinal++ };")
+						: $"var failure = {Fresh(quiet: true)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
+					Again($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", "end <= start", "start", "trace");
 
 					// What the parse of the whole collection says there, as the forms over a string say it,
 					// starved where the Try form below is: more input could still have fit where it stopped.
@@ -593,7 +660,8 @@ static partial class CSharpEmitter
 								: "failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _)",
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
 							publication.YieldMinimum > 0 ? "start > 0" : null,
-							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: null);
+							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: tracing is null ? null : "trace",
+							ElementNamed(machine, publication));
 
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
@@ -627,7 +695,7 @@ static partial class CSharpEmitter
 
 				using (file.Block("while (true)"))
 				{
-					file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
+					file.Line($"var failure = {Fresh(quiet: true)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", true, "start", "trace");
 
 					using (file.Block("if (end >= 0)"))
@@ -649,9 +717,10 @@ static partial class CSharpEmitter
 		using (Form(file, publication, match, $"Try{method}", $"{inputType} input{context}{parameters}", tries, buffered || probes))
 		{
 			file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{construct};");
-			file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
+			file.Line($"var failure = {Fresh(quiet: true)};");
 
 			Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, 0{hands})", false, "0", null);
+			Again($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, 0{hands})", "end < 0", "0", null);
 
 			using (file.Block("if (end < 0)"))
 			{

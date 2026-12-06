@@ -19,6 +19,25 @@ namespace DotGram.Grammar.Emit;
 /// </remarks>
 sealed partial class Machine
 {
+	/// <summary>
+	/// Where a step of a <c>yield</c> recovers, the end of the input said before what its element wanted:
+	/// the collection's parse tries what follows the repetition first, and a yield's collection is the
+	/// whole input, so where the element was refused where its turn began, the end of the input would have
+	/// fit there too (§8.2) — once the repetition holds as many elements as it must. Null for any other.
+	/// </summary>
+	/// <param name="began">The C# of where the element's turn began.</param>
+	string? YieldEnded(RecoveryPlan recovery, string began, string expecting)
+	{
+		if (!recovery.Recovery.YieldStep)
+			return null;
+
+		// The step reads one element and must; the collection's own fewest is the publication's.
+		var least = _graph.Publications.FirstOrDefault(one => one.Kind == Parsing.PublishKind.Yield && one.Rule.Equals(recovery.Rule))?.YieldMinimum ?? 0;
+
+		return $"if (failure.Position == {began}{(least > 0 ? $" && failure.RecoveryOrdinal >= {least}" : "")}) " +
+			$"{expecting} = Continued_DotGram(new string[] {{ \"{EndOfInputSaid}\" }}, null, {expecting});";
+	}
+
 	int CompileRecoveringRepeat(
 		Node.Repeat repeatNode, RecoveryPlan recovery, int next, FollowSets.Continuation following)
 	{
@@ -142,6 +161,10 @@ sealed partial class Machine
 			}
 			else
 				atAsked.Line($"expecting{id} = Expecting_DotGram(ref failure, reach{id}, stood{id}, tied{id});");
+
+			// Asked where the turn began: the way back to here put the position back there.
+			if (YieldEnded(recovery, "p", $"expecting{id}") is { } ended)
+				atAsked.Line(ended);
 		}
 
 		atAsked.Line(
