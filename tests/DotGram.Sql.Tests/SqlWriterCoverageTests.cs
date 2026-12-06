@@ -1159,12 +1159,13 @@ public sealed class SqlWriterCoverageTests
 				(off is null && on is null) || off != on,
 				name + ": the writer takes the node and writes the same text either way, so the spelling is lost");
 
-			// Written apart, and equal all the same: a spelling takes no part in a node's equality or its hash.
+			// Written apart, and unequal, but equal all the same under the comparison that leaves spellings out.
 			if (MoreThanTheSpelling.Contains(name))
 				continue;
 
-			Assert.True(pair.Off.Equals(pair.On), name + ": two nodes that differ only in this spelling are unequal");
-			Assert.Equal(pair.Off.GetHashCode(), pair.On.GetHashCode());
+			Assert.False(pair.Off.Equals(pair.On), name + ": two nodes that differ only in this spelling are equal");
+			Assert.True(SqlComparer.Semantic.Equals(pair.Off, pair.On), name + ": two nodes that differ only in this spelling are unequal under SqlComparer.Semantic");
+			Assert.Equal(SqlComparer.Semantic.GetHashCode(pair.Off), SqlComparer.Semantic.GetHashCode(pair.On));
 		}
 	}
 
