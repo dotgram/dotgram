@@ -7779,10 +7779,10 @@ file.Line("return spare;");
 
 		foreach (var compiled in machines)
 			if (!compiled.Flat && !compiled.Direct)
-				types.UnionWith(compiled.Machine.OwnValueTypes);
+				types.UnionWith(compiled.Machine.MaterializationTypes);
 
 		if (valuing is not null)
-			types.UnionWith(valuing.OwnValueTypes);
+			types.UnionWith(valuing.MaterializationTypes);
 
 		return types;
 	}
