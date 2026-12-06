@@ -14,8 +14,9 @@ parser it compiled before. They are MSBuild properties, set in the project, in a
 | `DotGramNoCache` | `true` | off | compiles every grammar afresh, never taking a parser kept from an earlier build |
 | `DotGramPositionalFollow` | `true`, `split` | off | experimental: compiles every `parse` knowing it is also read from a position |
 
-Values are compared without regard to case. A value the table does not list means off: a typo in a
-property is not reported, and a build with the property unset is the build it would have been.
+Values are compared without regard to case. A value the table does not list means off, and a typo in a
+property is not reported, except in `DotGramReportGeneration`, whose unknown value is warning
+[GRAM0013](../../diagnostics.md#gram0013). A build with the property unset is the build it would have been.
 
 They reach the generator through `build/DotGram.targets`, which the package brings into every project
 that references it. Nothing has to be imported by hand.
