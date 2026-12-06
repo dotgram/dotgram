@@ -1426,8 +1426,10 @@ sealed partial class Machine
 				head.Line();
 			}
 
+			// A body that never moves the furthest mark (a scan of `eof` reads nothing) declares none,
+			// and then the place it ended is the furthest it reached.
 			if (reports)
-				head.Line("reachedAt = furthest;");
+				head.Line(written.Contains("furthest", StringComparison.Ordinal) ? "reachedAt = furthest;" : "reachedAt = p;");
 
 			head.Line("return p;");
 
