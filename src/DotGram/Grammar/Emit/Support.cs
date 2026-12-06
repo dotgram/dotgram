@@ -1912,6 +1912,12 @@ static partial class CSharpEmitter
 		""";
 
 	/// <summary>The reusable state owned by the automaton.</summary>
+	/// <remarks>
+	/// <c>Reset</c> runs after every reading, and a lexical grammar reads every token that builds a
+	/// value twice (once measured, once for the value). Only a materialization writes the value and
+	/// link tables, so a reading that built nothing returns before clearing them: the clear was a
+	/// call per value table, a cost that grew with the grammar's types rather than with the token.
+	/// </remarks>
 	const string ParserRuntimeTemplate = """
 		private sealed class Parser_DotGram
 		{
@@ -2004,10 +2010,7 @@ static partial class CSharpEmitter
 				/*EXPECTED_RESET*/
 				LinkedUpTo = 0;
 
-				// Only what a materialization wrote is past nought: a reading that built no
-				// value — every measure, and every value reading of a lexical token's length —
-				// leaves the tables as it found them, and clearing a table per value type for
-				// it was a cost that grew with the grammar's types, not with the token.
+				// A reading that built no value (a measure) wrote no table.
 				if (_valuesUsed == 0)
 					return;
 
