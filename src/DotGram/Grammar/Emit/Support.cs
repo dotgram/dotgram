@@ -3248,23 +3248,15 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 	/// Every message that names a line and a column says it with this, so that how one is said is
 	/// decided here alone.
 	/// </summary>
-	/// <remarks>
-	/// Two spellings stand until one is chosen: <c>line 2, column 1</c>, which a parse over segments,
-	/// a stream over them and <c>GramWhy</c> say, and <c>2:1</c>, which a recovered element's message
-	/// says (<paramref name="briefly"/>). Choosing one is this method and nothing else.
-	/// </remarks>
-	/// <param name="briefly">Whether the place is a recovered element's, said <c>line:column</c>.</param>
 	/// <param name="between">
 	/// What the generated code has between the line and the column where it breaks the expression
 	/// there: a line ending and the indentation of the line after it; nothing where it does not.
 	/// </param>
-	internal static string SpokenPlace(string line, string column, bool briefly = false, string between = " ")
+	internal static string SpokenPlace(string line, string column, string between = " ")
 	{
 		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
 
-		return briefly
-			? $"{line}.ToString({Invariant}) +{between}\":\" + {column}.ToString({Invariant})"
-			: $"\"line \" + {line}.ToString({Invariant}) +{between}\", column \" + {column}.ToString({Invariant})";
+		return $"{line}.ToString({Invariant}) +{between}\":\" + {column}.ToString({Invariant})";
 	}
 
 	/// <summary>

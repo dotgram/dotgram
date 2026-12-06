@@ -640,7 +640,7 @@ sealed partial class Machine
 	/// <summary>A place the machine names, as a recovered element's message says it (<c>CSharpEmitter.SpokenPlace</c>).</summary>
 	string Place(string position, string located, bool placed = false)
 	{
-		return CSharpEmitter.SpokenPlace(Line(position, located, placed), Column(position, located, placed), briefly: true);
+		return CSharpEmitter.SpokenPlace(Line(position, located, placed), Column(position, located, placed));
 	}
 
 	/// <summary>Which line a place the machine names is on, for a person.</summary>
