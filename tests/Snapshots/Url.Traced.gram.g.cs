@@ -6516,6 +6516,24 @@ namespace DotGram.Snapshots
 							if (ReferenceEquals(more[i], set))
 								return true;
 
+					// A method lowered flat keeps no list of ties: what was refused at one place is joined into one set,
+					// which holds each set refused there whole, in order.
+					return expected != null && set.Length > 0 && Within(expected, set);
+				}
+
+				static bool Within(string[] joined, string[] set)
+				{
+					for (var from = 0; from + set.Length <= joined.Length; from++)
+					{
+						var all = true;
+
+						for (var i = 0; i < set.Length && all; i++)
+							all = ReferenceEquals(joined[from + i], set[i]) || string.Equals(joined[from + i], set[i], global::System.StringComparison.Ordinal);
+
+						if (all)
+							return true;
+					}
+
 					return false;
 				}
 
@@ -7425,8 +7443,20 @@ namespace DotGram.Snapshots
 					_deferredTied = more;
 				}
 
+				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 				public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
 				{
+					// What every element read in turn meets: a refusal further than any before, nothing held back.
+					if (at > Furthest && _deferredAt < 0)
+					{
+						Furthest  = at;
+						Said      = expected;
+						Tied      = more;
+						_ownsTied = false;
+
+						return;
+					}
+
 					Heard(at, expected, more, true);
 				}
 

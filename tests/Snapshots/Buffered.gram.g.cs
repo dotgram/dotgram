@@ -231,13 +231,8 @@ namespace DotGram.Snapshots
 			ParserLimits? limits = null;
 
 			using var text = new BufferedText_DotGram(input, initialBufferSize ?? DefaultInitialBufferSize, maxBufferedInputLength ?? (limits ?? Limits).MaxBufferedInputLength);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = Buf_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = Buf_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -253,13 +248,8 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			using var text = new BufferedText_DotGram(input, initialBufferSize ?? DefaultInitialBufferSize, maxBufferedInputLength ?? (limits ?? Limits).MaxBufferedInputLength);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = Buf_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = Buf_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -315,13 +305,8 @@ namespace DotGram.Snapshots
 			ParserLimits? limits = null;
 
 			using var text = new BufferedBytes_DotGram(input, initialBufferSize ?? DefaultInitialBufferSize, maxBufferedInputLength ?? (limits ?? Limits).MaxBufferedInputLength);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -337,13 +322,8 @@ namespace DotGram.Snapshots
 				throw new global::System.ArgumentNullException(nameof(input));
 
 			using var text = new BufferedBytes_DotGram(input, initialBufferSize ?? DefaultInitialBufferSize, maxBufferedInputLength ?? (limits ?? Limits).MaxBufferedInputLength);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -432,13 +412,8 @@ namespace DotGram.Snapshots
 		public static Match<byte[]> TryParseFeed(global::System.ReadOnlyMemory<byte> input)
 		{
 			using var text = new BufferedBytes_DotGram(input);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -453,13 +428,8 @@ namespace DotGram.Snapshots
 			_ = limits;
 
 			using var text = new BufferedBytes_DotGram(input);
-			var failure = new Failure { Quiet = true };
+			var failure = new Failure();
 			var end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			if (end < 0)
-			{
-				failure = new Failure { Doors = failure.Position };
-				end = BufBytes_DotGram_ParseFeed(text, 0, ref failure);
-			}
 			if (end < 0)
 			{
 				var starved = failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _);
@@ -4420,8 +4390,20 @@ namespace DotGram.Snapshots
 				_deferredTied = more;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
 			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
 				Heard(at, expected, more, true);
 			}
 

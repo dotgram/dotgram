@@ -4607,8 +4607,20 @@ namespace DotGram.Snapshots
 				_deferredTied = more;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
 			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
 				Heard(at, expected, more, true);
 			}
 

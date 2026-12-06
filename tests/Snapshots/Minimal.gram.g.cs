@@ -5280,6 +5280,7 @@ namespace DotGram.Snapshots
 					if (!failure.Quiet)
 						failure.Expected = expected;
 				}
+				if (!failure.Quiet && p == turn0 && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_List(ref failure, p, expected);
 				p = turn0;
 			}
 
@@ -5296,11 +5297,8 @@ namespace DotGram.Snapshots
 
 			Fail:
 			value = default!;
-			if (p >= failure.Position)
-			{
-				failure.Position = p;
-				failure.Expected = expected;
-			}
+			if (!failure.Quiet && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_List(ref failure, p, expected);
+			else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }
 			return -1;
 		}
 
@@ -5711,6 +5709,7 @@ namespace DotGram.Snapshots
 					if (!failure.Quiet)
 						failure.Expected = expected;
 				}
+				if (!failure.Quiet && p == turn0 && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_Committed(ref failure, p, expected);
 				p = turn0;
 			}
 
@@ -5738,11 +5737,8 @@ namespace DotGram.Snapshots
 
 			Fail:
 			value = default!;
-			if (p >= failure.Position)
-			{
-				failure.Position = p;
-				failure.Expected = expected;
-			}
+			if (!failure.Quiet && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_Committed(ref failure, p, expected);
+			else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }
 			return -1;
 		}
 
@@ -6803,7 +6799,7 @@ namespace DotGram.Snapshots
 				{
 					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 					var repeating = entries[repeat];
-					stood0 = failure.Position; tied0 = failure.ExpectedMore?.Count ?? 0;
+					stood0 = failure.Position; tied0 = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
 					if (repeating.Value >= 0)
 						entries.Add(new ParserEntry(ParserEntry.Choice, 5, p, call, atomic, repeat, lookahead, 0));
 					if (repeating.Value >= 0) goto S21;
@@ -8674,6 +8670,28 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
+		static string[] RecognizeBeside_DotGram_List(ref Failure failure, int at, string[] expected)
+		{
+			var before = failure.Expected;
+
+			if (at > failure.Position || before == null)
+			{
+				failure.Position = at;
+
+				return expected;
+			}
+
+			if (global::System.Object.ReferenceEquals(before, expected))
+				return before;
+
+			var joined = new string[before.Length + expected.Length];
+
+			before.CopyTo(joined, 0);
+			expected.CopyTo(joined, before.Length);
+
+			return joined;
+		}
+
 		static int RecognizeAgreeing_DotGram_Ahead(global::System.ReadOnlySpan<char> text, int p, string value, bool fold)
 		{
 			var i = 0;
@@ -8738,6 +8756,28 @@ namespace DotGram.Snapshots
 			}
 
 			return moves ? reach : p;
+		}
+
+		static string[] RecognizeBeside_DotGram_Committed(ref Failure failure, int at, string[] expected)
+		{
+			var before = failure.Expected;
+
+			if (at > failure.Position || before == null)
+			{
+				failure.Position = at;
+
+				return expected;
+			}
+
+			if (global::System.Object.ReferenceEquals(before, expected))
+				return before;
+
+			var joined = new string[before.Length + expected.Length];
+
+			before.CopyTo(joined, 0);
+			expected.CopyTo(joined, before.Length);
+
+			return joined;
 		}
 
 		static void Materialize_DotGram_Sheet(global::System.ReadOnlySpan<char> text, Parser_DotGram parser, ParserArena_DotGram entries)
@@ -9736,8 +9776,20 @@ namespace DotGram.Snapshots
 				_deferredTied = more;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
 			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
 				Heard(at, expected, more, true);
 			}
 
@@ -10036,7 +10088,8 @@ namespace DotGram.Snapshots
 
 			var more = failure.ExpectedMore;
 
-			if (stood == at)
+			// A count of -1 is nothing said there when the turn began: all of it is the turn's.
+			if (stood == at && tied >= 0)
 			{
 				if (more == null || more.Count <= tied)
 					return more != null && Cut_DotGram(more) ? Truncated_DotGram : null;
