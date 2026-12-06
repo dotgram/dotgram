@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.IO;
 using System.Linq;
@@ -104,6 +104,47 @@ public sealed class PublicationContractTests
 		Assert.Equal(new byte[] { 97 }, (byte[])host.GetMethod("ParseItem", [typeof(Stream), typeof(int?), typeof(int?)])!.Invoke(null, [bytes, 1, 16])!);
 		Assert.Contains(Compile("Item = 'a'\nparse Item : @string stream bytes").Diagnostics,
 			d => d.Id == GrammarNormalizer.PublicationTypeMismatch);
+	}
+
+	/// <summary>A rule whose value is its text, and a collection of it.</summary>
+	const string Texts = "Text : @string = ['a'..'z']+ & ';'\nTexts : @string[] = Text*\n";
+
+	/// <summary>The rule alone.</summary>
+	const string Text = "Text : @string = ['a'..'z']+\n";
+
+	/// <summary>A rule that builds its string, and a collection of it.</summary>
+	const string Names = "Name : @string = ['a'..'z']+ & ';' => @(\"n\")\nNames : @string[] = Name*\n";
+
+	/// <summary>
+	/// Every input form of a publication hands over what its contract holds, or the grammar is refused where the
+	/// contract is written: a rule whose value is the text it matched is the bytes it matched over bytes, so a
+	/// yield of its strings has no byte form, and is told so rather than written as code that does not build.
+	/// </summary>
+	[Theory]
+	[InlineData(Texts, "parse Texts as Each stream bytes yield", true)]
+	[InlineData(Texts, "parse Texts as Each stream bytes yield : @string", true)]
+	[InlineData(Text, "parse Text as One : @string stream bytes", true)]
+	[InlineData(Texts, "parse Texts as Each stream bytes yield : @object", false)]
+	[InlineData(Texts, "parse Texts as Each stream yield", false)]
+	[InlineData(Texts, "parse Texts as All stream bytes", false)]
+	[InlineData(Names, "parse Names as Each stream bytes yield", false)]
+	public void A_byte_form_hands_over_what_its_contract_holds_or_is_refused(string grammar, string publication, bool refused)
+	{
+		var result = Compile(grammar + publication);
+
+		if (refused)
+		{
+			Assert.Contains(result.Diagnostics, static one => one.Id == GrammarNormalizer.PublicationTypeMismatch);
+
+			return;
+		}
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var host  = EmittedCode.Compile(result.Sources.Single().Text).GetType("Grammar")!;
+		var forms = host.GetMethods().Where(static one => one.Name is "Each" or "All").ToArray();
+
+		Assert.NotEmpty(forms);
 	}
 
 	[Fact]

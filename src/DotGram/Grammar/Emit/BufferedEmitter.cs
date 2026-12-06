@@ -183,6 +183,42 @@ static partial class CSharpEmitter
 			""");
 	}
 
+	/// <summary>
+	/// Why the byte form of a publication cannot hand over what its contract says, or null where it can.
+	/// </summary>
+	/// <remarks>
+	/// A rule whose value is the text it matched is that text as bytes over bytes (<see cref="ByteValues"/>):
+	/// <c>byte[]</c> where the string forms hand over a <c>string</c>. A contract the string forms fit — a
+	/// <c>yield</c>'s element type above all, which the collection's <c>@string[]</c> makes <c>string</c> —
+	/// may not hold that, and the byte form was written all the same, as an assignment the host's build
+	/// refused (CS0029) with nothing said where the publication is. The bytes are not decoded into text:
+	/// they are not known to be text.
+	/// </remarks>
+	static string? ByteContractRefusal(RecognitionGraph graph, Publication publication)
+	{
+		if (publication.ResultType is not { } contract)
+			return null;
+
+		// A yield hands over the element, which a recovering one reads through the step it is made into.
+		var rule = publication.Kind == PublishKind.Yield && publication.YieldRecovery
+			? NodeWalk.Descendants(graph.Bodies[publication.Rule]).OfType<Node.Call>().Select(static call => call.Rule).FirstOrDefault()
+			: publication.Rule;
+
+		if (rule is null || !ByteValues.Of(graph).TryGetValue(rule, out var held))
+			return null;
+
+		var wanted = publication.Kind == PublishKind.Yield || !contract.IsSequence ? contract.Element : contract.Element + "[]";
+
+		if (GrammarNormalizer.PublicationFits(graph.Language, held, wanted, publication.DeclaredIn))
+			return null;
+
+		return publication.Kind == PublishKind.Yield
+			? $"The byte input form of '{publication.MethodName}' yields each '{rule.Name}' as the bytes it matched ({held}), " +
+				$"which is not assignable to the element type '{wanted}'. Yield a type both forms fit, or build the element with '=>'."
+			: $"The byte input form of '{publication.MethodName}' returns '{rule.Name}' as the bytes it matched ({held}), " +
+				$"which is not assignable to the publication type '{wanted}'. Use a type both forms fit, or build the value with '=>'.";
+	}
+
 	static string BufferedMethod(Publication publication, bool bytes = false, bool inPlace = false)
 	{
 		return Named("Buf" + (bytes ? "Bytes" : "") + (inPlace ? "Memory" : ""), publication.MethodName);
@@ -235,6 +271,16 @@ static partial class CSharpEmitter
 
 			if (why is null && bytes)
 				why = ByteRefusal(graph, rules, publication.Rule);
+
+			// What the byte form hands over that its contract, written over characters, cannot hold: refused
+			// where it is published, rather than written as code the host's build refuses.
+			if (why is null && bytes && ByteContractRefusal(graph, publication) is { } contradicted)
+			{
+				diagnostics?.Add(new GramDiagnostic(GrammarNormalizer.PublicationTypeMismatch, contradicted,
+					publication.ResultType!.At.Position, publication.ResultType.At.Length, GramSeverity.Error));
+
+				continue;
+			}
 
 			// Named after the publication, which no other has the name of, and told from a group's machine
 			// by its variant.
