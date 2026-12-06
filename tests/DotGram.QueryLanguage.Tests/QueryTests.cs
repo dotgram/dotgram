@@ -439,6 +439,73 @@ public sealed class QueryTests(Databases databases)
 		Assert.Equal(Mine.Where(o => o.Shipped is not { } d || d.Day != 6).Select(o => o.Id), Run(provider, "from orders where shipped.Day != 6 order by id select id").First<int>());
 	}
 
+	/// <summary>A struct with no operators of its own: comparable for sorting, equatable for `in`, and nothing more.</summary>
+	public readonly struct Code(int value) : IComparable<Code>, IEquatable<Code>
+	{
+		public int Value { get; } = value;
+
+		public int CompareTo(Code other)
+		{
+			return Value.CompareTo(other.Value);
+		}
+
+		public bool Equals(Code other)
+		{
+			return Value == other.Value;
+		}
+
+		public override bool Equals(object? obj)
+		{
+			return obj is Code other && Equals(other);
+		}
+
+		public override int GetHashCode()
+		{
+			return Value;
+		}
+	}
+
+	public sealed class Coded
+	{
+		public int   Id    { get; set; }
+		public Code? Code  { get; set; }
+		public Code  Plain { get; set; }
+	}
+
+	public sealed class Codes(IQueryable<Coded> rows)
+	{
+		public IQueryable<Coded> Rows { get; } = rows;
+	}
+
+	/// <summary>`is null`, `Count(x)` and `nulls first` of a struct without operators test whether it has a value, not `==`.</summary>
+	[Fact]
+	public void ANullOfAStructWithoutOperatorsIsTestedByItsValue()
+	{
+		var builder = new QlModelBuilder<Codes>();
+
+		builder.Entity("rows", c => c.Rows)
+			.Column("id",    r => r.Id)
+			.Column("code",  r => r.Code)
+			.Column("plain", r => r.Plain);
+
+		var model   = builder.Build();
+		var context = new Codes(new[] { new Coded { Id = 1, Code = new Code(2) }, new Coded { Id = 2 }, new Coded { Id = 3, Code = new Code(1) } }.AsQueryable());
+
+		Assert.Equal([2],       Ids("from rows where code is null select id"));
+		Assert.Equal([1, 3],    Ids("from rows where code is not null order by id select id"));
+		Assert.Equal([1, 2, 3], Ids("from rows where plain is not null order by id select id"));
+		Assert.Equal([2, 3, 1], Ids("from rows order by code nulls first select id"));
+		Assert.Equal([3, 1, 2], Ids("from rows order by code nulls last select id"));
+		Assert.Equal([3, 1],    Ids("from rows where code in @codes order by code select id", new Dictionary<string, object?> { ["codes"] = new[] { new Code(1), new Code(2) } }));
+
+		Assert.Equal(new object?[] { 2, 3 }, Assert.Single(model.QueryData(context, "from rows select Count(code) as c, Count(plain) as p").ToList()));
+
+		int[] Ids(string text, IReadOnlyDictionary<string, object?>? values = null)
+		{
+			return [.. model.QueryData(context, text, values).Select(r => (int)r[0]!)];
+		}
+	}
+
 	[Fact]
 	public void TheTreeRunsInMemoryToo()
 	{
