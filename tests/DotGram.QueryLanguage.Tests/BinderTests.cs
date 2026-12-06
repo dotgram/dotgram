@@ -81,7 +81,6 @@ public sealed class BinderTests
 		Describe("from orders where orders.qty > 1 select orders.id");
 
 		Fails("from o in orders where orders.qty > 1", QlErrorCode.UnknownName, 23);
-		Fails("from total in orders", QlErrorCode.Syntax, 5);
 	}
 
 	[Fact]
@@ -91,10 +90,58 @@ public sealed class BinderTests
 		Fails("from orders o select o", QlErrorCode.Type, 21);
 	}
 
+	/// <summary>
+	/// Names are read by SQL's rule: a name alone is a value — a <c>let</c>, a column or a field — before it is the alias,
+	/// and <c>alias.x</c> is the field <c>x</c> where <c>x</c> is a field, and otherwise a member of the value the alias
+	/// also names.
+	/// </summary>
 	[Fact]
-	public void AnAliasIsNotAField()
+	public void AnAliasMayBeANameOfAFieldOrALet()
 	{
-		Fails("from orders total", QlErrorCode.Syntax, 12);
+		var total = Describe("from orders total where total > 1 && total.qty > 1 select total, total.id");
+
+		Assert.Equal([(QlType.Decimal, "total"), (QlType.Int, "id")], total.Columns.Select(c => (c.Type, c.Name)));
+		Describe("from total in orders where total > 1 select total");
+
+		// The alias and a string field: `.Length` is the field's, `.id` the alias's.
+		var customer = Describe("from orders customer where customer.Length > 1 && customer.id > 1 select customer.Length as n, customer.id, customer");
+
+		Assert.Equal([QlType.Int, QlType.Int, QlType.String], customer.Columns.Select(c => c.Type));
+
+		// A `let` and a column of the alias's name: the name alone is the value, `o.qty` the field.
+		var let = Describe("from orders o let o = qty * 2 where o > 1 && o.qty > 0 select o, o.qty as q");
+
+		Assert.Equal([(QlType.Int, "o"), (QlType.Int, "q")], let.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal(["o"], Describe("from orders o select id as o where o > 1").Columns.Select(c => c.Name));
+
+		// What is neither a field nor a value is reported as before.
+		Fails("from orders customer where customer.nosuch > 1",  QlErrorCode.UnknownName, 36);
+		Fails("from orders o where o.nosuch > 1",                QlErrorCode.UnknownName, 22);
+		Fails("from orders o where o.salary > 1 select o.salary", QlErrorCode.UnknownName, 42);
+	}
+
+	/// <summary>An entity named as one of its fields: the name alone is the field, written twice it is the field after the entity.</summary>
+	[Fact]
+	public void AnEntityMayBeNamedAsItsField()
+	{
+		var builder = new QlModelBuilder<Shop>();
+
+		builder.Entity("total", s => s.AllOrders).Column("total", o => o.Total).Column("id", o => o.Id);
+
+		var model = builder.Build();
+		var info  = model.Describe("from total where total > 1 select total.total as t, total, total.id");
+
+		Assert.Equal([(QlType.Decimal, "t"), (QlType.Decimal, "total"), (QlType.Int, "id")], info.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal(new object?[] { 112.5m, 112.5m, 9 }, model.QueryData(Shop.InMemory(), "from total where total > 100 order by id select total.total as t, total, total.id").ToList()[0]);
+	}
+
+	/// <summary>Columns of one `select` may trade names: each is read from the row before it.</summary>
+	[Fact]
+	public void ColumnsMayTradeNames()
+	{
+		// Order 8 has a quantity of 1.
+		Assert.Equal(new object?[] { 1, 8 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders where id == 8 select qty as id, id as qty").ToList()));
+		Assert.Equal(new object?[] { 8, 1 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders where id == 8 select qty as id, id as qty select qty, id").ToList()));
 	}
 
 	[Fact]
@@ -109,7 +156,6 @@ public sealed class BinderTests
 	public void ALetIsNamedOnce()
 	{
 		Fails("from orders let a = 1 let a = 2", QlErrorCode.Syntax, 26);
-		Fails("from orders o let o = 1",          QlErrorCode.Syntax, 18);
 		Fails("from orders select id let id = 1", QlErrorCode.Syntax, 26);
 		Describe("from orders select id as x let id = x");
 	}

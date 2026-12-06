@@ -78,8 +78,12 @@ select id, status, net
 - **The head** comes first, in any of three spellings that mean the same: `from orders`,
   `from orders o` or `from orders as o` (the entity, then an alias), and `from o in orders` (the name,
   then the entity). Every source has a name: its alias or the entity's name; fields are written after it
-  (`o.total`) or alone. Then any number of clauses in any order, each applied where it is written, as a
-  call of its own:
+  (`o.total`) or alone. Names are read as SQL reads them: a name alone is a value — a `let`, a column
+  of a `select` or a field — and the source only where it is none of them; `o.x` is the field `x` where
+  `x` is a field, and otherwise a member of the value `o` names. So the alias may be a field's or a
+  `let`'s name: in `from orders status where status.Length > 3 && status.id > 1`, `status.Length` is the
+  field's length and `status.id` the field `id`. Then any number of clauses in any order, each applied
+  where it is written, as a call of its own:
 
   | Clause | Does |
   | --- | --- |

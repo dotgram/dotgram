@@ -487,10 +487,12 @@ sealed partial class Binder
 
 	BoundExpr BindMember(MemberExpr member)
 	{
-		if (member.Target is NameExpr target && Find(target.Name.Text) is null && Names.Comparer.Equals(target.Name.Text, _qualifier))
+		if (member.Target is NameExpr alias && _selectAt is { } at && Find(alias.Name.Text) is null && Names.Comparer.Equals(alias.Name.Text, _qualifier))
+			throw Error(QlErrorCode.UnknownName, $"`{alias.Name.Text}` is not available after the `select` at {at}.", alias.Position);
+
+		if (IsQualifier(member))
 		{
-			if (_selectAt is { } at)
-				throw Error(QlErrorCode.UnknownName, $"`{target.Name.Text}` is not available after the `select` at {at}.", target.Position);
+			var target = (NameExpr)member.Target;
 
 			if (member.Arguments is not null)
 				throw Error(QlErrorCode.Type, $"`{target.Name.Text}.{member.Name.Text}` is a field, not a call.", member.Name.Position);

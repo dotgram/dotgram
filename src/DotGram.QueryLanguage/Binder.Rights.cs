@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 
 using DotGram.QueryLanguage.Syntax;
 
@@ -37,7 +38,7 @@ static class RightsPlan
 	/// the field's name. <paramref name="selectable"/> are the names of the entity's fields with Select, which that
 	/// <c>*</c> takes.
 	/// </summary>
-	public static Dictionary<NameSyntax, QlUse> Of(QuerySyntax query, string qualifier, IEnumerable<string> selectable, out Dictionary<(SelectClause, string), QlUse> star)
+	public static Dictionary<NameSyntax, QlUse> Of(QuerySyntax query, string qualifier, Func<string, bool> isField, IEnumerable<string> selectable, out Dictionary<(SelectClause, string), QlUse> star)
 	{
 		var stars    = new List<(SelectClause Select, string Field, Declared Column)>();
 		var fields   = new List<(NameSyntax Name, Place Place)>();
@@ -62,13 +63,15 @@ static class RightsPlan
 						else
 							column.Needs |= place.Right;
 					}
-					else if (!selected && !Names.Comparer.Equals(name.Name.Text, qualifier))
+					else if (!selected && (isField(name.Name.Text) || !Names.Comparer.Equals(name.Name.Text, qualifier)))
 						fields.Add((name.Name, place));
 
 					return;
 
-				case MemberExpr { Target: NameExpr target, Arguments: null } member when !selected && Names.Comparer.Equals(target.Name.Text, qualifier) && !scope.ContainsKey(target.Name.Text):
-					fields.Add((member.Name, place));
+				case MemberExpr { Target: NameExpr } member when Qualified(member, qualifier, selected, scope, isField):
+					if (member.Arguments is null)
+						fields.Add((member.Name, place));
+
 					return;
 
 				case MemberExpr member:
@@ -193,7 +196,7 @@ static class RightsPlan
 
 						last.Add(column);
 
-						if ((item.Alias?.Text ?? DefaultName(item.Value, qualifier, selected, scope)) is { } name && !columns.ContainsKey(name))
+						if ((item.Alias?.Text ?? DefaultName(item.Value, qualifier, selected, scope, isField)) is { } name && !columns.ContainsKey(name))
 							columns[name] = column;
 					}
 
@@ -270,13 +273,24 @@ static class RightsPlan
 		return needs;
 	}
 
+	/// <summary>Whether <paramref name="member"/> is a field written after the alias, as the binder reads it (<c>Binder.IsQualifier</c>).</summary>
+	static bool Qualified(MemberExpr member, string qualifier, bool selected, Dictionary<string, Declared> scope, Func<string, bool> isField)
+	{
+		if (member.Target is not NameExpr target || selected || !Names.Comparer.Equals(target.Name.Text, qualifier))
+			return false;
+
+		var value = scope.ContainsKey(target.Name.Text) || isField(target.Name.Text);
+
+		return !value || member.Arguments is null && isField(member.Name.Text);
+	}
+
 	/// <summary>The name a <c>select</c> gives a column the text does not name, as the binder gives it.</summary>
-	static string? DefaultName(ExprSyntax value, string qualifier, bool selected, Dictionary<string, Declared> scope)
+	static string? DefaultName(ExprSyntax value, string qualifier, bool selected, Dictionary<string, Declared> scope, Func<string, bool> isField)
 	{
 		return value switch
 		{
 			NameExpr name => name.Name.Text,
-			MemberExpr { Target: NameExpr target, Arguments: null } member when !selected && Names.Comparer.Equals(target.Name.Text, qualifier) && !scope.ContainsKey(target.Name.Text) => member.Name.Text,
+			MemberExpr { Target: NameExpr, Arguments: null } member when Qualified(member, qualifier, selected, scope, isField) => member.Name.Text,
 			CallExpr call when Aggregates.Is(call.Name.Text) => Aggregates.Name(call.Name.Text),
 			_ => null,
 		};

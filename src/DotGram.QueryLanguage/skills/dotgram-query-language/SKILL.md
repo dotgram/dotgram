@@ -119,7 +119,8 @@ catch (QlException e)          // the text or a value: the client's error
 ## 5. What the language says
 
 - The head is `from <entity> [[as] alias]` or `from <alias> in <entity>`; the three spellings mean the same, and
-  every source has a name: its alias or the entity's name. `orderby` is `order by`, `ascending` is `asc`,
+  every source has a name: its alias or the entity's name. A name alone is a `let`, a column or a field
+  before it is the source; `o.x` is the field `x` where `x` is a field, else a member of the value `o`. `orderby` is `order by`, `ascending` is `asc`,
   `descending` is `desc`. Then any number of `where`, `let n = …`, `select`, `order by`, `skip`, `take`,
   in any order; each is applied where it is written. `select` replaces the row: after it, only its
   columns can be named. `*` in the list is the projection of the last method (the row's columns, once);
