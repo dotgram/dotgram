@@ -1912,6 +1912,12 @@ static partial class CSharpEmitter
 		""";
 
 	/// <summary>The reusable state owned by the automaton.</summary>
+	/// <remarks>
+	/// <c>Reset</c> runs after every reading, and a lexical grammar reads every token that builds a
+	/// value twice (once measured, once for the value). Only a materialization writes the value and
+	/// link tables, so a reading that built nothing returns before clearing them: the clear was a
+	/// call per value table, a cost that grew with the grammar's types rather than with the token.
+	/// </remarks>
 	const string ParserRuntimeTemplate = """
 		private sealed class Parser_DotGram
 		{
@@ -1998,27 +2004,31 @@ static partial class CSharpEmitter
 			internal void Reset()
 			{
 				Entries.Clear();
-				global::System.Array.Clear(_values, 0, _valuesUsed);
-				/*TYPED_RESET*/
-				/*CACHE_RESET*/
 				/*LOCATED_RESET*/
 				/*ORIGIN_RESET*/
 				/*ORIGIN_LINES_RESET*/
 				/*EXPECTED_RESET*/
+				LinkedUpTo = 0;
+
+				// A reading that built no value (a measure) wrote no table.
+				if (_valuesUsed == 0)
+					return;
+
+				var used = _valuesUsed;
+
+				global::System.MemoryExtensions.AsSpan(_values, 0, used).Clear();
+				/*TYPED_RESET*/
+				/*CACHE_RESET*/
 
 				// A rule call that captures nothing this parse never writes its own head, so
 				// whatever a previous parse through the same pooled slot left there has to be
 				// cleared here instead — otherwise a lookup falls through to a stale chain from
 				// an earlier parse, one that can splice into a cycle once enough reuse has
 				// pointed two heads at each other.
-				for (var i = 0; i < _valuesUsed; i++)
-				{
-					_linkHeads[i] = -1;
-					_linkNexts[i] = -1;
-				}
+				global::System.MemoryExtensions.AsSpan(_linkHeads, 0, used).Fill(-1);
+				global::System.MemoryExtensions.AsSpan(_linkNexts, 0, used).Fill(-1);
 
 				_valuesUsed = 0;
-				LinkedUpTo = 0;
 			}
 		}
 
@@ -2408,15 +2418,30 @@ static partial class CSharpEmitter
 	/// </remarks>
 	internal static string ParserRuntime(
 		bool powers, bool caches, bool marks, IReadOnlyList<string> valueTypes, bool locating = false,
-		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false)
+		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false,
+		IReadOnlyCollection<string>? engineTypes = null)
 	{
 		var fields = new StringBuilder();
 		var resize = new StringBuilder();
 		var access = new StringBuilder();
 		var reset  = new StringBuilder();
+		var held   = 0;
 
 		for (var i = 0; i < valueTypes.Count; i++)
 		{
+			// The file numbers every type of every machine, but only a machine that runs on this
+			// parser reads a table of it: a type only methods carry gets no field here, and no
+			// clear in Reset, which every reading of a lexical token's value pays for.
+			if (engineTypes != null && !engineTypes.Contains(valueTypes[i]))
+				continue;
+
+			if (held++ > 0)
+			{
+				fields.Append('\n');
+				resize.Append('\n');
+				reset.Append('\n');
+			}
+
 			fields.Append(valueTypes[i]).Append("[] _values").Append(i)
 				.Append(" = global::System.Array.Empty<").Append(valueTypes[i]).Append(">();");
 			resize.Append("if (_values").Append(i).Append(".Length < count)\n\tglobal::System.Array.Resize(ref _values")
@@ -2427,15 +2452,8 @@ static partial class CSharpEmitter
 			// Cleared with the parser, not merely overwritten by the next parse: a pooled
 			// parser that kept a typed table full of the previous document's values was
 			// holding that document's whole tree alive from a thread-static field.
-			reset.Append("global::System.Array.Clear(_values").Append(i)
-				.Append(", 0, global::System.Math.Min(_valuesUsed, _values").Append(i).Append(".Length));");
-
-			if (i + 1 >= valueTypes.Count)
-				continue;
-
-			fields.Append('\n');
-			resize.Append('\n');
-			reset.Append('\n');
+			reset.Append("global::System.MemoryExtensions.AsSpan(_values").Append(i)
+				.Append(", 0, global::System.Math.Min(used, _values").Append(i).Append(".Length)).Clear();");
 		}
 
 		var runtime = ParserRuntimeTemplate
@@ -2446,10 +2464,10 @@ static partial class CSharpEmitter
 			.Replace("\t/*POWER_PROPERTY*/\r\n", powers ? "\tinternal int Power       { get; }\r\n" : "")
 			.Replace("\t/*POWER_PROPERTY*/\n", powers ? "\tinternal int Power       { get; }\n" : "");
 
-		runtime = CacheRuntime(runtime, "TYPED_FIELDS", fields.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_RESIZE", resize.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_ACCESS", access.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_RESET", reset.ToString(), valueTypes.Count > 0);
+		runtime = CacheRuntime(runtime, "TYPED_FIELDS", fields.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_RESIZE", resize.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_ACCESS", access.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_RESET", reset.ToString(), held > 0);
 
 		runtime = CacheRuntime(runtime, "CACHE_FIELD",
 			"bool[] _built = global::System.Array.Empty<bool>();", caches);
@@ -2461,7 +2479,7 @@ static partial class CSharpEmitter
 			"internal void Truncate(int count, ParserArena_DotGram entries)\n{\n\tif (count < _valuesUsed)\n\t{\n\t\t// Descending, and checked against the arena rather than assumed: a link\n\t\t// prepended by the derivation being discarded may still be the head for\n\t\t// its call, and popping it here — the same order it was pushed in — is\n\t\t// what stops that call's chain from pointing at a slot the next\n\t\t// derivation through it is about to reuse for something else entirely.\n\t\t// Only an entry the materializer links is looked for in a chain, asked the\n\t\t// way the linking asks it: another kind may hold something other than a\n\t\t// call in its call field, and read as one it points past the table.\n\t\tfor (var i = _valuesUsed - 1; i >= count; i--)\n\t\t{\n\t\t\tvar entry = entries[i];\n\n\t\t\tif (entry.Linked && entry.CallIndex >= 0 && _linkHeads[entry.CallIndex] == i)\n\t\t\t\t_linkHeads[entry.CallIndex] = _linkNexts[i];\n\n\t\t\t_linkHeads[i] = -1;\n\t\t\t_linkNexts[i] = -1;\n\t\t}\n\n\t\tglobal::System.Array.Clear(_values, count, _valuesUsed - count);\n\t\tglobal::System.Array.Clear(_built, count, _valuesUsed - count);\n\n\t\t_valuesUsed = count;\n\t}\n\n\tif (count < LinkedUpTo)\n\t\tLinkedUpTo = count;\n}\n" +
 			"internal void Reopen(int call, ParserArena_DotGram entries)\n{\n\t// A choice resumed inside a call that had returned opens that call again, and every\n\t// call it returned into: a value a guard built for one of them was built for the\n\t// reading being given up. An open call's callers are open too, so the walk stops there.\n\twhile (call >= 0 && entries[call].Kind == ParserEntry.Completed)\n\t{\n\t\tif (call < _built.Length)\n\t\t\t_built[call] = false;\n\n\t\tcall = entries[call].CallIndex;\n\t}\n}\n", caches);
 		runtime = CacheRuntime(runtime, "CACHE_RESET",
-			"global::System.Array.Clear(_built, 0, _valuesUsed);", caches);
+			"global::System.MemoryExtensions.AsSpan(_built, 0, used).Clear();", caches);
 
 		// Where the recovered elements of this parse are: counted on from one to the next.
 		runtime = CacheRuntime(runtime, "LOCATED_FIELD", "internal Located_DotGram Located;", locating);

@@ -1589,7 +1589,8 @@ static partial class CSharpEmitter
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.KeepsExpectations),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.KeepsTurns),
 				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.Places),
-				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.PlacesLines)));
+				machines.Exists(static compiled => !compiled.Flat && !compiled.Direct && compiled.Machine.PlacesLines),
+				EngineTypes(machines, valuing)));
 
 		// What is said about the carrier, said here: which carrier a machine took is settled by what
 		// it turned out to hold, and nothing before the readers are written knows.
@@ -7760,6 +7761,30 @@ file.Line("return spare;");
 					tables.Add(type);
 
 		return tables;
+	}
+
+	/// <summary>
+	/// The value types the pooled parser holds a table for: those of the machines that run on it.
+	/// </summary>
+	/// <remarks>
+	/// Every machine numbers against the file's one list (<see cref="ValueTables"/>), but a machine
+	/// rendered as methods keeps its values in a store of its own and never touches the parser's
+	/// tables. A lexical grammar whose syntax is all methods runs only the valuing machine on the
+	/// parser, which names the few types its terminals build; a table per type of the whole file
+	/// was a field, a resize and a clear on every reading of a token's value, for nothing.
+	/// </remarks>
+	static HashSet<string> EngineTypes(List<Compiled> machines, Machine? valuing)
+	{
+		var types = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var compiled in machines)
+			if (!compiled.Flat && !compiled.Direct)
+				types.UnionWith(compiled.Machine.OwnValueTypes);
+
+		if (valuing is not null)
+			types.UnionWith(valuing.OwnValueTypes);
+
+		return types;
 	}
 
 	/// <summary>
