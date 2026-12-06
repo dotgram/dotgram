@@ -362,6 +362,24 @@ public sealed class QueryTests(Databases databases)
 		Assert.True(lengths[3] < 4 * lengths[0], string.Join(", ", lengths));
 	}
 
+	/// <summary>One list stands against an `int` and an `int?`: each reads it as a list of its own type.</summary>
+	[Theory]
+	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
+	public void OneListServesFieldsOfEitherNullability(string provider)
+	{
+		var values   = new { ids = new[] { 1, 2 } };
+		var expected = Mine.Where(o => o.Qty is 1 or 2 || o.Priority is 1 or 2).Select(o => o.Id);
+
+		Assert.Equal(expected, Run(provider, "from orders where qty in @ids || priority in @ids order by id select id", values).First<int>());
+		Assert.Equal(expected, Run(provider, "from orders where priority in @ids || qty in @ids order by id select id", values).First<int>());
+		Assert.Equal(expected, Model.QueryData(Shop.InMemory(), "from orders where qty in @ids || priority in @ids order by id select id", Rows.Values(values)).Select(r => (int)r[0]!));
+		Assert.Equal(expected, Model.QueryData(Shop.InMemory(), "from orders where priority in @ids || qty in @ids order by id select id", Rows.Values(values)).Select(r => (int)r[0]!));
+
+		var parameter = Assert.Single(Model.Describe("from orders where priority in @ids || qty in @ids select id").Parameters);
+
+		Assert.Equal((QlType.Int, true, false), (parameter.Type, parameter.IsList, parameter.IsNullable));
+	}
+
 	[Fact]
 	public void TheTreeRunsInMemoryToo()
 	{
