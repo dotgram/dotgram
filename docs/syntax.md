@@ -107,7 +107,10 @@ Header = "H" & '|' & date: Date & '|' & source: Text & eol
 
 `@using X.Y;` imports a C# namespace, `using X.Y;` a grammar namespace (§2). The syntax
 is C#'s own directive, semicolon and all; there is no module system of our own for
-C# — project references already are one.
+C# — project references already are one. A name that begins with `System` or `Microsoft` is
+the framework's: the generated file writes it from `global::`, so a host whose namespace
+declares a type or a namespace of that name still builds, and `@using System.Text;` in
+`namespace MyApp` is `global::System.Text`, never a `MyApp.System.Text` of the host's.
 
 A C# type may be given a name of its own, as C#'s alias does, and then written `@R`
 wherever the type is:
@@ -4261,13 +4264,15 @@ trivia is the lexer's, and a comment it leaves open is read as §6.3 says.
 names would have been accepted where it says, and the same alternatives are named whatever the
 input is read from — a string, a reader, a stream, bytes, a list of segments or a sequence of
 them — and whether a collection is parsed whole or its elements are yielded. A reading over a
-buffer reads as one over a string does: quietly first, and again recording where the input was
-refused. A streamed reading says its refusal from the furthest place any of its parts was
-refused at and what was wanted there, with the end of the input beside it where the input could
-have ended there, as the reading of the whole input records it. One reading still records the
-first time it reads, and may leave a turn untried that the others try: a buffered reading that
-lets its buffer go as it reads, which cannot read the input again — a turn not tried says nothing
-about what would have ended it. The outcome, the position and the value do not vary even there.
+buffer is read once, recording, and tries every turn the string's reading that records tries; a
+refused input costs it no second reading. A streamed reading says its refusal from the furthest
+place any of its parts was refused at and what was wanted there, with the end of the input beside
+it where the input could have ended there, as the reading of the whole input records it. Two
+readings still word some refusals apart: a buffered reading that lets its buffer go as it reads,
+which leaves untried a turn that cannot begin where it stands — a turn not tried says nothing about
+what would have ended it — and a buffer read by methods where a repetition kept from a character by
+a look ends a lexeme (`(?!"end" & ['a'..'z'])+` refused at the end of the input), which names the
+class beside what follows. The outcome, the position and the value do not vary even there.
 
 **What `Error` names is said by one rule, however the parser reads.** Each thing it names is one
 of three, and the reader, the engine and a flat method name the same things for the same refusal,

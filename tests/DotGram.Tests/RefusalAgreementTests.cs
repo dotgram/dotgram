@@ -54,11 +54,33 @@ public sealed class RefusalAgreementTests
 
 	/// <summary>
 	/// A grammar, what publishes it, and the inputs it is read from; segments joined by '|'. Every publication
-	/// reads one collection, but for those <c>Apart</c> names, each of which reads a rule of its own.
+	/// reads one collection, but for those <c>Apart</c> names, each of which reads a rule of its own. Beside the
+	/// inputs given, every input over <c>Alphabet</c> up to <c>Max</c> characters long.
 	/// </summary>
-	sealed record Shape(string Grammar, bool Segmented, params string[] Inputs)
+	sealed record Shape(string Grammar, bool Segmented, params string[] Given)
 	{
 		public string[] Apart { get; init; } = [];
+
+		public string Alphabet { get; init; } = "";
+
+		public int Max { get; init; }
+
+		public IEnumerable<string> Inputs
+		{
+			get
+			{
+				var all   = new List<string>(Given);
+				var layer = new List<string> { "" };
+
+				for (var n = 0; n <= Max && Alphabet.Length > 0; n++)
+				{
+					all.AddRange(layer);
+					layer = [.. layer.SelectMany(one => Alphabet.Select(c => one + c))];
+				}
+
+				return all.Distinct();
+			}
+		}
 	}
 
 	static readonly Dictionary<string, Shape> Shapes = new()
@@ -74,7 +96,7 @@ public sealed class RefusalAgreementTests
 			parse Rows as Each yield
 			parse Rows as EachBytes stream bytes yield
 			""",
-			false, "1", "ab;1", "ab;a", "", "ab;ab;", "b") { Apart = ["Row"] },
+			false, "1", "ab;1", "ab;a", "", "ab;ab;", "b") { Apart = ["Row"], Alphabet = "abcx;", Max = 4 },
 
 		// A choice that passes its first alternative over on the character standing there.
 		["skipped"] = new(
@@ -104,7 +126,7 @@ public sealed class RefusalAgreementTests
 			W : @int = t: ['g'..'z']+ => @(1)
 			parse T
 			""",
-			false, "q", "cq", "cx!", "cxeyd"),
+			false, "q", "cq", "cx!", "cxeyd") { Alphabet = "cxeydg", Max = 4 },
 
 		// The fewest elements, at offset 0 and after one.
 		["fewest"] = new(
@@ -116,7 +138,7 @@ public sealed class RefusalAgreementTests
 			parse Rows as Each yield
 			parse Rows as EachBytes stream bytes yield
 			""",
-			false, "x", "", "ab;x", "ab;", "a"),
+			false, "x", "", "ab;x", "ab;", "a") { Alphabet = "ab;x", Max = 4 },
 
 		// A lexeme of a value type as the element a yield hands over.
 		["valued"] = new(
@@ -147,8 +169,100 @@ public sealed class RefusalAgreementTests
 			parse Start
 			parse Start as Each yield
 			""",
-			false, "ab;x;ac", "ax;ab", "ab"),
+			false, "ab;x;ac", "ax;ab", "ab") { Alphabet = "abcx;", Max = 4 },
 
+		// Shapes a review found the forms worded apart, each read over every short input of its alphabet: a look either
+		// way before a repetition's turn, a repetition inside another, lexemes that tie, a guard, an optional run
+		// before a repetition, a back-reference, and empty segments. A negative look inside a repetition that ends
+		// a lexeme (`(?!"end" & ['a'..'z'])+`) is still worded apart over a buffer read by methods: docs/syntax.md §7.5.
+		["lookNeg"] = new(
+			"""
+			Row  = ?!"ab" & ['a'..'z'] & 'x' | "ab" & 'y'
+			Rows = Row*
+			parse Rows
+			parse Rows as Bytes stream bytes
+			""",
+			false, "abz", "q", "ax", "abyq", "zxab", "aby", "abx", "a") { Alphabet = "abxyz", Max = 4 },
+		["lookPos"] = new(
+			"""
+			Row  = ?=('a' & 'b') & ['a'..'z']+ & ';' | 'c' & ';'
+			Rows = Row*
+			parse Rows
+			parse Rows as Bytes stream bytes
+			""",
+			false, "ab;", "ac;", "c", "abc;x") { Alphabet = "abc;", Max = 4 },
+		["nested"] = new(
+			"""
+			Item  = ('a' | 'b')+ & (',' & ('a' | 'b')+)* & ';'
+			Items = (Item & ' '*)*
+			parse Items
+			parse Items as Bytes stream bytes
+			""",
+			false, "ab,a;", "ab,;", "ab,a; a", "a,b,c;", "  ") { Alphabet = "ab,; ", Max = 4 },
+		["tieLexemes"] = new(
+			"""
+			A    = "ab"
+			B    = "ac"
+			C    = 'a' & ['0'..'9']
+			Row  = (A | B | C) & ';'
+			Rows = Row*
+			parse Rows
+			parse Rows as Bytes stream bytes
+			""",
+			false, "a", "ax", "ab;a", "a1;ad") { Alphabet = "abc1;", Max = 4 },
+		["tieLexemesYield"] = new(
+			"""
+			A    = "ab"
+			B    = "ac"
+			Row  : @int   = (A | B | 'a' & ['0'..'9']) & ';' => @(1)
+			Rows : @int[] = Row*
+			parse Rows
+			parse Rows as Each yield
+			parse Rows as EachBytes stream bytes yield
+			""",
+			false, "a", "ab;a") { Alphabet = "abc1;", Max = 4 },
+		["guard"] = new(
+			"""
+			Num  : @int   = d: ['0'..'9']+ => @(d.Length)
+			Row  : @int   = n: Num & when @(n < 3) & ';' => @(n) | 'x' & ';' => @(0)
+			Rows : @int[] = Row*
+			parse Rows
+			parse Rows as Each yield
+			""",
+			false, "1;", "123;", "12;x", "x;1234;") { Alphabet = "1x;", Max = 5 },
+		["optionalRun"] = new(
+			"""
+			K    = 'k' & ['0'..'9']
+			V    = 'v' & ['0'..'9']
+			Row  = K? & V+ & (',' & K? & V+)* & ';'
+			Rows = Row*
+			parse Rows
+			parse Rows as Bytes stream bytes
+			""",
+			false, "k1v1;", "k1;", "v1,", "v1,k1;", "k") { Alphabet = "kv1,;", Max = 5 },
+		["backref"] = new(
+			"""
+			Q    = $q: '"'+ & ['a'..'z']* & $q
+			Rows = (Q & ';')*
+			parse Rows
+			""",
+			false, "\"a\";", "\"\"a\";", "\"a\"\";") { Alphabet = "\"a;", Max = 5 },
+		["emptySegments"] = new(
+			"""
+			Row  : @int   = 'a' & ['a'..'z']* & eos => @(1)
+			Rows : @int[] = Row*
+			parse Rows
+			parse Rows as Each yield
+			""",
+			true, "a||ab", "|a", "a|", "", "||") { Alphabet = "ab|", Max = 4 },
+		["emptySegmentsOk"] = new(
+			"""
+			Row  : @int   = ['a'..'z']* & eos => @(1)
+			Rows : @int[] = Row+
+			parse Rows
+			parse Rows as Each yield
+			""",
+			true, "a||ab", "|1", "1|", "", "||") { Alphabet = "a1|", Max = 4 },
 		// Segments: the end of the input beside the element, at the first segment and the third.
 		["segments"] = new(
 			"""
@@ -187,7 +301,7 @@ public sealed class RefusalAgreementTests
 			Tail = 'z' & eos
 			parse Feed
 			""",
-			true, "a", "a|b", "a|z|a", "a|z"),
+			true, "a", "a|b", "a|z|a", "a|z") { Alphabet = "azb|", Max = 4 },
 
 		// Segments, a recovered element's message.
 		["segmentsRecovered"] = new(
@@ -197,7 +311,7 @@ public sealed class RefusalAgreementTests
 			parse Rows
 			parse Rows as Each yield
 			""",
-			true, "a|1|a", "a|ab|1", "1"),
+			true, "a|1|a", "a|ab|1", "1") { Alphabet = "a1|", Max = 4 },
 	};
 
 	public static TheoryData<string> Names()
@@ -382,6 +496,9 @@ public sealed class RefusalAgreementTests
 			object? argument = over switch
 			{
 				_ when over == typeof(string)                             => segmented ? null : text,
+				// Lines read from a reader end where its text ends: an empty segment at the end, or no segment at all, is
+				// no line there, so the reader is not read the same input as the list.
+				_ when over == typeof(TextReader) && segmented && segments!.Any(static one => one.Length == 0) => null,
 				_ when over == typeof(TextReader)                         => new StringReader(text),
 				_ when over == typeof(Stream)                             => new MemoryStream(Encoding.UTF8.GetBytes(text)),
 				_ when over == typeof(byte[])                             => Encoding.UTF8.GetBytes(text),
