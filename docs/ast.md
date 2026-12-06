@@ -61,8 +61,12 @@ identifier. A name keeps no span of its own: it spans its parts.
 **The tree keeps the spelling beside the meaning.** One node stands for one meaning, and where
 the language has two ways of writing it — `!=` and `<>`, `PROC` and `PROCEDURE`, `a AS x` and
 `x = a`, `AS` written or left out — a flag beside it says which was written, so that a writer
-gives the text back as it came. The writers print key words in capitals: the tree holds what a
-key word means, not its case.
+gives the text back as it came. A kind is one member of its enum whatever words name it, and
+the words are a property beside it: `VARCHAR`, `CHAR VARYING` and `CHARACTER VARYING` are one
+`CharacterTypeKind.CharacterVarying` with its `KindSpelling`, `INT`, `INTEGER` and PostgreSQL's
+`INT4` one `NumericTypeKind.Integer`, `SOME` and `ANY` one `Quantifier.Any`, and a bare `FORWARD`
+`FetchOrientationKind.Next`. A spelling left unset is the kind's full name, the standard's. The
+writers print key words in capitals: the tree holds what a key word means, not its case.
 
 **Equality compares every detail; `SqlComparer.Semantic` compares the meaning.** A node's
 equality and its hash compare the spelling flags as they compare everything else but the span:
@@ -79,9 +83,9 @@ written in its `Spelling`, a `LiteralSpelling`, which is such a flag: `'a'`, Pos
 one tree under `SqlComparer.Semantic`. T-SQL's `0x0A` and the standard's `X'0A'` are each their
 dialect's own form, which holds no spelling, and are one tree under either comparison. What a
 constant is stays in both: `'a'` against `N'a'`, `'1'` against `int '1'` and against `'1'::int`.
-Not every written form is such a flag: identifier quoting (`[a]`, `"a"`, `a`), a default written
-against left out (`ORDER BY a` and `ORDER BY a ASC`), and synonyms inside one kind (`INT` and
-`INTEGER`) make different trees under `SqlComparer.Semantic` too.
+Not every written form is such a flag: identifier quoting (`[a]`, `"a"`, `a`) and a default
+written against left out (`ORDER BY a` and `ORDER BY a ASC`, `WITH WRAPPER` and `WITH
+UNCONDITIONAL WRAPPER`) make different trees under `SqlComparer.Semantic` too.
 
 **What the tree has no place for yet is said, not dropped.** A construct a dialect reads and the
 tree cannot hold yet comes back as an `Extension` — of a statement, an expression, a table source,
