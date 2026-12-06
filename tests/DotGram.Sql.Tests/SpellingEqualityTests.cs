@@ -234,12 +234,12 @@ public sealed class SpellingEqualityTests
 
 	/// <summary>
 	/// What the semantic comparer does not normalise, as its documentation lists it: how a name is quoted, a default
-	/// written or left out, two names of one type, and a constant's kind.
+	/// written or left out, and a constant's kind. Two names of one type, <c>INT</c> and <c>INTEGER</c>, are one kind
+	/// spelled two ways, which it leaves out (<see cref="KindSpellingTests"/>).
 	/// </summary>
 	[Theory]
 	[InlineData("SELECT a FROM t", "SELECT [a] FROM t")]
 	[InlineData("SELECT a FROM t ORDER BY a", "SELECT a FROM t ORDER BY a ASC")]
-	[InlineData("SELECT CAST(a AS INT)", "SELECT CAST(a AS INTEGER)")]
 	[InlineData("SELECT 'a'", "SELECT N'a'")]
 	public void The_semantic_comparer_keeps_apart_what_it_does_not_normalise(string one, string other)
 	{

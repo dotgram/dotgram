@@ -406,6 +406,16 @@ public sealed class SqlWriterCoverageTests
 		[typeof(DatePartKind)]       = v => new Expression.DatePart((DatePartKind)v),
 		// Year is the kind with all three words, so it is the one every spelling is asked of.
 		[typeof(DatePartSpelling)]   = v => new Expression.DatePart(DatePartKind.Year, (DatePartSpelling)v),
+		// A kind's spelling is asked of a kind it is a word for; the default, of the kind the others share.
+		[typeof(CharacterTypeSpelling)] = v => new DataType.Character(CharacterKindSpelled((CharacterTypeSpelling)v), 5) { KindSpelling = (CharacterTypeSpelling)v },
+		[typeof(BinaryTypeSpelling)] = v => new DataType.Binary((BinaryTypeSpelling)v == BinaryTypeSpelling.Blob ? BinaryTypeKind.BinaryLargeObject : BinaryTypeKind.BinaryVarying) { KindSpelling = (BinaryTypeSpelling)v },
+		[typeof(NumericTypeSpelling)] = v => new DataType.Numeric(NumericKindSpelled((NumericTypeSpelling)v)) { KindSpelling = (NumericTypeSpelling)v },
+		[typeof(QuantifierSpelling)] = v => new Expression.QuantifiedComparison(A, ComparisonOperator.Equal, Quantifier.Any, Selected) { QuantifierSpelling = (QuantifierSpelling)v },
+		[typeof(LengthFunctionSpelling)] = v => new Expression.Length(LengthFunction.CharacterLength, A, null) { FunctionSpelling = (LengthFunctionSpelling)v },
+		[typeof(JsonKeyUniquenessSpelling)] = v => new Expression.JsonParse(A, null, JsonKeyUniqueness.WithUniqueKeys) { UniquenessSpelling = (JsonKeyUniquenessSpelling)v },
+		[typeof(JsonWrapperBehaviorSpelling)] = v => new Expression.JsonQuery(new JsonApiCommon(A, new LiteralValue.String("$"), null, []), null, JsonWrapperBehavior.WithArray, null, null, null) { WrapperSpelling = (JsonWrapperBehaviorSpelling)v },
+		[typeof(JsonPathComparisonOperatorSpelling)] = v => new Expression.JsonAccessor(A, new JsonPathAccessor.Filter(new JsonPathPredicate.Comparison(new JsonPathExpression.Variable(JsonPathVariableKind.Context), JsonPathComparisonOperator.NotEqual, new JsonPathExpression.Variable(JsonPathVariableKind.Last)) { OperatorSpelling = (JsonPathComparisonOperatorSpelling)v })),
+		[typeof(FetchOrientationSpelling)] = v => new Statement.FetchCursor { Cursor = new CursorReference(T), Orientation = new FetchOrientation(FetchOrientationKind.Next) { KindSpelling = (FetchOrientationSpelling)v } },
 		[typeof(JoinKind)]           = v => Joined(new TableSource.Join { Left = new TableSource.Named(T), Right = new TableSource.Named(U), Kind = (JoinKind)v }),
 		[typeof(JoinHint)]           = v => Joined(new TableSource.Join { Left = new TableSource.Named(T), Right = new TableSource.Named(U), Kind = JoinKind.Inner, Hint = (JoinHint)v }),
 		[typeof(GroupByWith)]        = v => Selected with { GroupBy = new GroupByClause(null, [new GroupingElement.Ordinary([A])]) { With = (GroupByWith)v } },
@@ -2585,6 +2595,32 @@ new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, nul
 	/// The standard's text for the node, or PostgreSQL's where the standard refuses the node as one only PostgreSQL reads
 	/// (marked as such, so that it is never the same text as the standard's for another value), or "(refused)".
 	/// </summary>
+	/// <summary>The kind a character type's spelling is a word for: the varying kinds where the spelling has one.</summary>
+	static CharacterTypeKind CharacterKindSpelled(CharacterTypeSpelling spelling)
+	{
+		return spelling switch
+		{
+			CharacterTypeSpelling.Nchar or CharacterTypeSpelling.Nvarchar => CharacterTypeKind.NationalCharacterVarying,
+			CharacterTypeSpelling.Clob                                    => CharacterTypeKind.CharacterLargeObject,
+			CharacterTypeSpelling.Nclob                                   => CharacterTypeKind.NationalCharacterLargeObject,
+			_                                                             => CharacterTypeKind.CharacterVarying,
+		};
+	}
+
+	/// <summary>The kind a numeric type's spelling is a word for.</summary>
+	static NumericTypeKind NumericKindSpelled(NumericTypeSpelling spelling)
+	{
+		return spelling switch
+		{
+			NumericTypeSpelling.Dec    => NumericTypeKind.Decimal,
+			NumericTypeSpelling.Int2   => NumericTypeKind.SmallInt,
+			NumericTypeSpelling.Int8   => NumericTypeKind.BigInt,
+			NumericTypeSpelling.Float4 => NumericTypeKind.Real,
+			NumericTypeSpelling.Float8 => NumericTypeKind.DoublePrecision,
+			_                          => NumericTypeKind.Integer,
+		};
+	}
+
 	static string? Write(Func<object, ISqlNode> build, object value)
 	{
 		try
@@ -2596,6 +2632,17 @@ new TableSource.ContainsTable(T, [Searched(), new Expression.Asterisk()], A, nul
 			try
 			{
 				return "PostgreSQL: " + PostgreSqlWriter.Write(build(value));
+			}
+			catch (ArgumentException)
+			{
+				try
+				{
+					return "T-SQL: " + TransactSqlWriter.Write(build(value));
+				}
+				catch (Exception)
+				{
+					return "(refused)";
+				}
 			}
 			catch (Exception)
 			{
