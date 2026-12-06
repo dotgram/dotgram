@@ -900,15 +900,18 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// that compile is most of the generator's time: seconds for a grammar of a thousand rules. The
 	/// compiler server keeps this assembly loaded, so the parser kept here is found again.
 	/// <para>
-	/// The budget is forty million characters, 80 MB as .NET holds them: what the three SQL parsers
+	/// The budget is sixty-four million characters, 128 MB as .NET holds them: what the SQL parsers
 	/// of DotGram.Sql hold for both of its target frameworks, the largest this repository has, with
-	/// room for them to grow. Counted, those are 29 million, most of it the parsers' text — T-SQL's
-	/// alone is sixteen million — which the two frameworks share; their questions and answers are
-	/// ten thousand between the three grammars. A smaller budget keeps them apart, and each build
-	/// compiles a grammar again for one framework or the other. No larger, though: a long-lived server is
-	/// shared by every project and every checkout on the machine, and each build of the generator it
-	/// loads has a cache of its own. Two target frameworks of one project mostly compile the same
-	/// text, and hold it once (Shared). The large strings are counted exactly and the rest — the
+	/// room for them to grow. Counted, those are 46 million in ten entries, most of it the parsers'
+	/// text — T-SQL's alone is eleven million a framework — and the two frameworks do not share it:
+	/// netstandard2.0 sees no MaybeNullWhenAttribute (the polyfill that has one is another
+	/// generator's output, which this one does not see), so its text lacks the annotation net10.0's
+	/// has. Their questions and answers are ten thousand between the grammars. A smaller budget
+	/// keeps them apart, and each build compiles a grammar again for one framework or the other. No
+	/// larger, though: a long-lived server is shared by every project and every checkout on the
+	/// machine, and each build of the generator it loads has a cache of its own. Two target
+	/// frameworks of one project whose texts are the same hold them once (Shared). The large strings
+	/// are counted exactly and the rest — the
 	/// questions and answers, the diagnostics — by an estimate (WeightOf), so that a grammar whose
 	/// C# types have thousands of members weighs what it holds; and no more than 64 entries are
 	/// kept, whatever they weigh. A generator built again in the same place does not add a second
@@ -917,7 +920,7 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// </para>
 	/// </remarks>
 	static readonly CompileCache<CompileKey, Parser> Compiled = new(
-		budget:   40_000_000,
+		budget:   64_000_000,
 		capacity: 64,
 		strings:  static (key,    parser) => StringsOf(key, parser),
 		weight:   static (key,    parser) => WeightOf(key, parser),
