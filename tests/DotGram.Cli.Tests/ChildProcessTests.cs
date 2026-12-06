@@ -37,26 +37,33 @@ public sealed class ChildProcessTests
 			  </PropertyGroup>
 			  <Target Name="Hang" BeforeTargets="CoreCompile">
 			    <MakeDir Directories="$(MSBuildProjectDirectory)/obj" />
-			    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="echo %24%24 &gt; '$(MSBuildProjectDirectory)/obj/pid'; sleep 120" />
-			    <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))" Command="ping -n 120 127.0.0.1 &gt; nul" />
+			    <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="echo %24%24 &gt; '$(MSBuildProjectDirectory)/obj/started'; sleep 120" />
+			    <Exec Condition="$([MSBuild]::IsOSPlatform('Windows'))" Command="type nul &gt; &quot;$(MSBuildProjectDirectory)\obj\started&quot; &amp; ping -n 120 127.0.0.1 &gt; nul" />
 			  </Target>
 			</Project>
 			""");
 
 		Dotnet.Restore(project);
 
-		var pidFile = scratch.Path("p", "obj", "pid");
+		// The target writes this file as it starts: off Windows, with the process id of the shell that then sleeps.
+		var started = scratch.Path("p", "obj", "started");
 		var run     = Task.Run(() => Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out")), TestContext.Current.CancellationToken);
 
-		// The target is running once it has written its process id; where there is no such file, once MSBuild has had a while.
-		Assert.True(SpinWait.SpinUntil(() => OperatingSystem.IsWindows() ? MSBuild.RunningCount > 0 : File.Exists(pidFile), TimeSpan.FromSeconds(120)), "the target did not start");
+		Assert.True(SpinWait.SpinUntil(() => File.Exists(started), TimeSpan.FromSeconds(120)), "the target did not start");
 
-		if (OperatingSystem.IsWindows())
-			await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+		ToolRun result;
 
-		MSBuild.StopRunning();
+		try
+		{
+			MSBuild.StopRunning();
 
-		var result = await run.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+			result = await run.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+		}
+		finally
+		{
+			// The tool's process is this one, and the tests after this one run the tool again.
+			MSBuild.ResumeRunning();
+		}
 
 		Assert.Equal(ExitCode.Failure, result.Exit);
 		Assert.Equal(0, MSBuild.RunningCount);
@@ -64,7 +71,7 @@ public sealed class ChildProcessTests
 
 		if (!OperatingSystem.IsWindows())
 		{
-			var pid = int.Parse(File.ReadAllText(pidFile).Trim(), System.Globalization.CultureInfo.InvariantCulture);
+			var pid = int.Parse(File.ReadAllText(started).Trim(), System.Globalization.CultureInfo.InvariantCulture);
 
 			Assert.True(SpinWait.SpinUntil(() => !Exists(pid), TimeSpan.FromSeconds(20)), $"process {pid} started by the build is still running");
 		}
@@ -82,5 +89,45 @@ public sealed class ChildProcessTests
 				return false;
 			}
 		}
+	}
+
+	/// <summary>
+	/// After a stop the tool starts no MSBuild: the tool asks MSBuild several things one after another, and a stop that
+	/// lands between two of them, finding nothing running, still ends the run rather than only the call it would have found.
+	/// </summary>
+	[Fact]
+	public void A_stopped_tool_starts_no_build()
+	{
+		Tool.RequireProjects();
+
+		using var scratch = new Scratch();
+
+		scratch.Write("p/A.cs", "class A { }");
+
+		var project = scratch.Write("p/p.csproj", """
+			<Project Sdk="Microsoft.NET.Sdk">
+			  <PropertyGroup>
+			    <TargetFramework>net10.0</TargetFramework>
+			  </PropertyGroup>
+			</Project>
+			""");
+
+		ToolRun result;
+
+		MSBuild.StopRunning();
+
+		try
+		{
+			result = Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out"));
+		}
+		finally
+		{
+			MSBuild.ResumeRunning();
+		}
+
+		Assert.Equal(ExitCode.Failure, result.Exit);
+		Assert.Contains("the tool was stopped", result.Error, StringComparison.Ordinal);
+		Assert.Equal(0, MSBuild.RunningCount);
+		Assert.False(Directory.Exists(scratch.Path("out")));
 	}
 }

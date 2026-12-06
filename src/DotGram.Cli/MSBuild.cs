@@ -381,6 +381,11 @@ static class MSBuild
 		start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
 		start.Environment["DOTNET_NOLOGO"]               = "1";
 
+		// The tool asks MSBuild several things one after another, and a stop that lands between two of them finds
+		// nothing running to end: the next one must not start.
+		if (Volatile.Read(ref _stopping) != 0)
+			throw ToolException.Failure($"the tool was stopped, so MSBuild is not run again for the project in {directory}.");
+
 		Process process;
 
 		try
@@ -394,8 +399,15 @@ static class MSBuild
 
 		Running.TryAdd(process, 0);
 
+		// A stop between the check above and the line before did not see this process, and this line sees the stop:
+		// StopRunning sets the flag before it reads Running, and the fence keeps this read after the add.
+		Interlocked.MemoryBarrier();
+
 		try
 		{
+			if (Volatile.Read(ref _stopping) != 0)
+				Stop(process);
+
 			var output = process.StandardOutput.ReadToEndAsync();
 			var error  = process.StandardError.ReadToEndAsync();
 
@@ -422,14 +434,30 @@ static class MSBuild
 		get { return Running.Count; }
 	}
 
+	/// <summary>Not zero once <see cref="StopRunning"/> was called: no <c>dotnet msbuild</c> starts after that.</summary>
+	static int _stopping;
+
 	/// <summary>
 	/// Ends every <c>dotnet msbuild</c> the tool started, and what they started: for Ctrl+C and any
 	/// other end of the tool. A build has no timeout, so this is the only thing that ends one early.
+	/// None starts after it, until <see cref="ResumeRunning"/>.
 	/// </summary>
 	public static void StopRunning()
 	{
+		// Set, with a full fence, before Running is read: a process that Run adds after this read sees the flag.
+		Interlocked.Exchange(ref _stopping, 1);
+
 		foreach (var process in Running.Keys)
 			Stop(process);
+	}
+
+	/// <summary>
+	/// Lets <c>dotnet msbuild</c> start again after <see cref="StopRunning"/>: for a host that runs the tool again in the
+	/// same process, as the tests do. The tool itself never does; it ends after a stop.
+	/// </summary>
+	public static void ResumeRunning()
+	{
+		Interlocked.Exchange(ref _stopping, 0);
 	}
 
 	static void Stop(Process process)
