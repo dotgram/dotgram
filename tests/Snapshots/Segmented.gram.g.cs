@@ -356,14 +356,14 @@ namespace DotGram.Snapshots
 				var b3 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 16);
+					RefusedSet_DotGram(ref failure, p, 18);
 					return -1;
 				}
 				c = text[p];
 
 				if (!((c >= '\0' && c <= '\uFFFF')))
 				{
-					RefusedSet_DotGram(ref failure, p, 16);
+					RefusedSet_DotGram(ref failure, p, 18);
 					return -1;
 				}
 
@@ -449,14 +449,14 @@ namespace DotGram.Snapshots
 				var c = '\0';
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 13);
+					RefusedSet_DotGram(ref failure, p, 14);
 					return -1;
 				}
 				c = text[p];
 
 				if (!(c == '-'))
 				{
-					RefusedSet_DotGram(ref failure, p, 13);
+					RefusedSet_DotGram(ref failure, p, 14);
 					return -1;
 				}
 
@@ -465,7 +465,7 @@ namespace DotGram.Snapshots
 				{
 					if ((uint)(p + 2) > (uint)text.Length || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("-o")))
 					{
-						string[]? narrowed1 = ExpectedSet_DotGram(13);
+						string[]? narrowed1 = ExpectedSet_DotGram(14);
 						if (!failure.Quiet)
 							p = RecognizeSharpen0_DotGram(text, p, ref narrowed1);
 						Refused_DotGram(ref failure, p, narrowed1);
@@ -1197,7 +1197,7 @@ namespace DotGram.Snapshots
 				if ((uint)p < (uint)text.Length && text[p] == '-')
 				{
 					p += 1;
-					expected = ExpectedSet_DotGram(14);
+					expected = ExpectedSet_DotGram(15);
 					if ((uint)p < (uint)text.Length && text[p] == 'o')
 					{
 						p += 1;
@@ -1226,7 +1226,7 @@ namespace DotGram.Snapshots
 				else if ((uint)p < (uint)text.Length && text[p] == 'o')
 				{
 					p += 1;
-					expected = ExpectedSet_DotGram(15);
+					expected = ExpectedSet_DotGram(16);
 				}
 			}
 			return p;
@@ -2786,8 +2786,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQSUWY\u005B\u005Ea@aBBABBBCBDBEBFBGBHBIBJBKBLBMCNOBNBOGNOMHEB";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[17], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQSUWY\u005B\u005EaAaCaEaJBABBBCBDBEBFBGBHBIBJBKBLBMCMHCNOBNBOENOMHGNOMHEB";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[19], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"end of input",
@@ -2812,7 +2812,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[17];
+				starts = new int[19];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

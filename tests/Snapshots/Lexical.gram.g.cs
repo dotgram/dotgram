@@ -977,7 +977,7 @@ namespace DotGram.Snapshots
 				var b2 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 9);
+					RefusedSet_DotGram(ref failure, p, 10);
 					return -1;
 				}
 				c = text[p];
@@ -1006,7 +1006,7 @@ namespace DotGram.Snapshots
 							break;
 						}
 					default:
-						RefusedSet_DotGram(ref failure, p, 9);
+						RefusedSet_DotGram(ref failure, p, 10);
 						return -1;
 				}
 				return p;
@@ -2978,8 +2978,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACIKMOQSUWZ\u005C\u005EBAFBCDEFBEBGBDBBBHBCBFCBCBIBJCIJ";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[13], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACIKMOQSUWY\u005C\u005Ea@BAFBCDEFBEBGBDBBBHBCBFBICBCBJBKCJK";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[14], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"end of input",
@@ -2990,6 +2990,7 @@ namespace DotGram.Snapshots
 					"'+'",
 					"Expression",
 					"\"let\"",
+					"'\\u0006' & right: '\\u0003' => (left + \"+\" + right)",
 					"['\\t'..'\\n' | '\\r' | ' ']",
 					"\"--\"",
 				}, null) ?? ExpectedItems_DotGram!;
@@ -2999,7 +3000,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[13];
+				starts = new int[14];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

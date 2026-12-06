@@ -1059,7 +1059,7 @@ namespace DotGram.Snapshots
 				var b2 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 7);
+					RefusedSet_DotGram(ref failure, p, 9);
 					goto Failed;
 				}
 				c = text[p];
@@ -1089,7 +1089,7 @@ namespace DotGram.Snapshots
 							break;
 						}
 					default:
-						RefusedSet_DotGram(ref failure, p, 7);
+						RefusedSet_DotGram(ref failure, p, 9);
 						goto Failed;
 				}
 				goto Kept;
@@ -1110,7 +1110,7 @@ namespace DotGram.Snapshots
 				string r0 = default!;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
-					RefusedSet_DotGram(ref failure, p, 5);
+					RefusedSet_DotGram(ref failure, p, 7);
 					return -1;
 				}
 				p += 1;
@@ -1120,13 +1120,13 @@ namespace DotGram.Snapshots
 				r0 = last0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0002')
 				{
-					RefusedSet_DotGram(ref failure, p, 4);
+					RefusedSet_DotGram(ref failure, p, 6);
 					return -1;
 				}
 				p += 1;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0003')
 				{
-					RefusedSet_DotGram(ref failure, p, 3);
+					RefusedSet_DotGram(ref failure, p, 5);
 					return -1;
 				}
 				p += 1;
@@ -1140,7 +1140,7 @@ namespace DotGram.Snapshots
 				string r0 = default!;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
-					RefusedSet_DotGram(ref failure, p, 5);
+					RefusedSet_DotGram(ref failure, p, 7);
 					return -1;
 				}
 				p += 1;
@@ -1150,13 +1150,13 @@ namespace DotGram.Snapshots
 				r0 = last0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0002')
 				{
-					RefusedSet_DotGram(ref failure, p, 4);
+					RefusedSet_DotGram(ref failure, p, 6);
 					return -1;
 				}
 				p += 1;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0004')
 				{
-					RefusedSet_DotGram(ref failure, p, 6);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				p += 1;
@@ -3185,8 +3185,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACIKMOQSVBAFBCDEFBBBEBDBCBFCBCBG";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[9], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACIKMPRTVX\u005BBAFBCDEFBBBGCHGBEBDBCBFCBCBI";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[11], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"end of input",
@@ -3195,6 +3195,8 @@ namespace DotGram.Snapshots
 					"')'",
 					"'+'",
 					"'-'",
+					"c: C => (c)",
+					"b: B => (b)",
 					"' '",
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;
@@ -3203,7 +3205,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[9];
+				starts = new int[11];
 
 				for (var i = 0; i < starts.Length; i++)
 				{
