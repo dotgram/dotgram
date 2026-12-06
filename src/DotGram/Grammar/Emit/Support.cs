@@ -2415,15 +2415,30 @@ static partial class CSharpEmitter
 	/// </remarks>
 	internal static string ParserRuntime(
 		bool powers, bool caches, bool marks, IReadOnlyList<string> valueTypes, bool locating = false,
-		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false)
+		bool explaining = false, bool turns = false, bool origin = false, bool originLines = false,
+		IReadOnlyCollection<string>? engineTypes = null)
 	{
 		var fields = new StringBuilder();
 		var resize = new StringBuilder();
 		var access = new StringBuilder();
 		var reset  = new StringBuilder();
+		var held   = 0;
 
 		for (var i = 0; i < valueTypes.Count; i++)
 		{
+			// The file numbers every type of every machine, but only a machine that runs on this
+			// parser reads a table of it: a type only methods carry gets no field here, and no
+			// clear in Reset, which every reading of a lexical token's value pays for.
+			if (engineTypes != null && !engineTypes.Contains(valueTypes[i]))
+				continue;
+
+			if (held++ > 0)
+			{
+				fields.Append('\n');
+				resize.Append('\n');
+				reset.Append('\n');
+			}
+
 			fields.Append(valueTypes[i]).Append("[] _values").Append(i)
 				.Append(" = global::System.Array.Empty<").Append(valueTypes[i]).Append(">();");
 			resize.Append("if (_values").Append(i).Append(".Length < count)\n\tglobal::System.Array.Resize(ref _values")
@@ -2436,13 +2451,6 @@ static partial class CSharpEmitter
 			// holding that document's whole tree alive from a thread-static field.
 			reset.Append("global::System.MemoryExtensions.AsSpan(_values").Append(i)
 				.Append(", 0, global::System.Math.Min(used, _values").Append(i).Append(".Length)).Clear();");
-
-			if (i + 1 >= valueTypes.Count)
-				continue;
-
-			fields.Append('\n');
-			resize.Append('\n');
-			reset.Append('\n');
 		}
 
 		var runtime = ParserRuntimeTemplate
@@ -2453,10 +2461,10 @@ static partial class CSharpEmitter
 			.Replace("\t/*POWER_PROPERTY*/\r\n", powers ? "\tinternal int Power       { get; }\r\n" : "")
 			.Replace("\t/*POWER_PROPERTY*/\n", powers ? "\tinternal int Power       { get; }\n" : "");
 
-		runtime = CacheRuntime(runtime, "TYPED_FIELDS", fields.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_RESIZE", resize.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_ACCESS", access.ToString(), valueTypes.Count > 0);
-		runtime = CacheRuntime(runtime, "TYPED_RESET", reset.ToString(), valueTypes.Count > 0);
+		runtime = CacheRuntime(runtime, "TYPED_FIELDS", fields.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_RESIZE", resize.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_ACCESS", access.ToString(), held > 0);
+		runtime = CacheRuntime(runtime, "TYPED_RESET", reset.ToString(), held > 0);
 
 		runtime = CacheRuntime(runtime, "CACHE_FIELD",
 			"bool[] _built = global::System.Array.Empty<bool>();", caches);

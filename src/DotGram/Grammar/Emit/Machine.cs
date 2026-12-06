@@ -1072,6 +1072,13 @@ sealed partial class Machine
 	string[]? _materializationTypes;
 	IReadOnlyList<string> MaterializationTypes => _materializationTypes ?? (IReadOnlyList<string>)_valueTypes;
 
+	/// <summary>The value tables this machine's own code reads and writes, by type.</summary>
+	/// <remarks>
+	/// A subset of <see cref="ValueTypes"/> once the file's order is shared: the parser holds a
+	/// table only for a type some machine running on it names, not for every type of the file.
+	/// </remarks>
+	internal IReadOnlyList<string> OwnValueTypes => MaterializationTypes;
+
 	/// <summary>
 	/// Every type that will be stored, gathered before anything is written.
 	/// </summary>
