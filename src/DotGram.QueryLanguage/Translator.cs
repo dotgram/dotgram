@@ -566,8 +566,17 @@ static class Translator
 					var type     = aggregate.Type.Clr;
 					var selector = Expression.Lambda(argument.Type == type ? argument : Expression.Convert(argument, type), row);
 					var method   = Enumerables.Numeric(aggregate.Kind == AggregateKind.Sum ? nameof(Enumerable.Sum) : nameof(Enumerable.Average), type);
+					var made     = Expression.Call(method.MakeGenericMethod(element), group, selector);
 
-					return Expression.Call(method.MakeGenericMethod(element), group, selector);
+					if (aggregate.Kind == AggregateKind.Average || !argument.Type.IsValueType || Nullable.GetUnderlyingType(argument.Type) is null)
+						return made;
+
+					// A sum of nulls alone is null, as SQL's is and as the language says for no rows; LINQ to Objects and
+					// EF Core make it 0. Where no value is there to sum, the sum is null on every provider.
+					var present = Expression.Lambda(Expression.NotEqual(argument, Expression.Constant(null, argument.Type)), row);
+					var none    = Expression.Equal(Expression.Call(Enumerables.CountWhere.MakeGenericMethod(element), group, present), Expression.Constant(0));
+
+					return Expression.Condition(none, Expression.Constant(null, type), made);
 				}
 
 				default:

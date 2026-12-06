@@ -210,6 +210,25 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AggregatesOfNoRowsAndOfNullsAreCountsAndNulls(string provider)
+	{
+		Assert.Equal(Rows([0, null]), Run(provider, "from edges where id > 100 select Count(*) as c, Sum(id) as s"));
+		Assert.Equal(Rows([0, 0, null, null, null, null]), Run(provider, "from edges where id > 100 select Count(*) as c, Count(num) as k, Sum(num) as s, Avg(num) as a, Min(text) as t, Max(when) as w"));
+		Assert.Equal(Rows([2, 0, null, null, null]), Run(provider, "from edges where num is null select Count(*) as c, Count(num) as k, Sum(num) as s, Avg(num) as a, Max(num) as m"));
+		Assert.Equal(Rows([3, 5, 6]), Run(provider, "from edges select Count(*) as c, Sum(num) as s, Sum(n) as t"));
+	}
+
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void TheQueryGoesOnAfterItsAggregates(string provider)
+	{
+		Assert.Equal(Rows([1]), Run(provider, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d"));
+		Assert.Empty(Run(provider, "from edges where id > 100 select Count(*) as c where c > 0"));
+		Assert.Equal(Rows([3]), Run(provider, "from edges select Count(*) as c, Max(n) as m order by c take 1 select m"));
+	}
+
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ListsEmptyAndOfEitherNullability(string provider)
 	{
 		Assert.Empty(Run(provider, "from edges where id in @ids select id", Values("ids", Array.Empty<int>())));
