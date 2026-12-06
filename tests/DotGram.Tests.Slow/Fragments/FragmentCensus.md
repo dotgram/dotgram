@@ -7,11 +7,11 @@
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
 | FIX | 5 | 5 (100.0 %) | 0 | 0 |
 | Expression language | 358 | 308 (86.0 %) | 98 | 50 |
-| Query language | 66 | 61 (92.4 %) | 15 | 5 |
+| Query language | 67 | 61 (91.0 %) | 15 | 6 |
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4641 | 3900 (84.0 %) | 1052 | 741 |
+| All | 4642 | 3900 (84.0 %) | 1052 | 742 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -23,7 +23,7 @@
 | NamedArgument | 42 | 36 | T-SQL 21, SQL standard 7, Web 2, Expression language 12 |
 | BitwiseAndExpression | 33 | 25 | SQL standard 33 |
 | CastExpression | 29 | 20 | T-SQL 11, SQL standard 2, PostgreSQL 13, Expression language 2, Examples 1 |
-| GenericName | 27 | 26 | T-SQL 8, SQL standard 9, SQL-92 1, PostgreSQL 1, Web 7, Query language 1 |
+| GenericName | 28 | 27 | T-SQL 8, SQL standard 9, SQL-92 1, PostgreSQL 1, Web 7, Query language 2 |
 | ConditionalAccessExpression | 23 | 12 | T-SQL 19, SQL standard 4 |
 | ArrayCreationExpression | 22 | 20 | T-SQL 22 |
 | TypeOfExpression | 22 | 22 | Expression language 22 |
@@ -46,4 +46,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: f4aab7441d99ba33
+Verdicts: bd28bf8d5a3c6ea5
