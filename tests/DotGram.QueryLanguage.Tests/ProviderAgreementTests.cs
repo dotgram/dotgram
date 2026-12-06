@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 
 using LinqToDB;
 using LinqToDB.Data;
@@ -9,6 +11,9 @@ using LinqToDB.Mapping;
 #if NET10_0_OR_GREATER
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Query.Internal;
 #endif
 
 using Xunit;
@@ -61,7 +66,35 @@ public sealed class EdgeDatabases : IDisposable
 	readonly SqliteConnection        _connection;
 	readonly DbContextOptions<Store> _options;
 	readonly List<Store>             _stores = [];
+
+	// EF1001: EntityQueryProvider and IQueryCompiler are EF Core's internal API. A provider derived from it is what a
+	// library over EF Core may ship, and the subclass is the point of the test.
+#pragma warning disable EF1001
+	/// <summary>A provider of its own over EF Core's, as a library over EF Core may make one.</summary>
+	sealed class DerivedProvider(IQueryCompiler compiler) : EntityQueryProvider(compiler);
+
+	/// <summary>The EF Core rows read through a provider derived from EF Core's.</summary>
+	public Edges Derived()
+	{
+		var store = new Store(_options);
+
+		lock (_stores)
+			_stores.Add(store);
+
+		var compiler = store.GetService<IQueryCompiler>();
+
+		return new Edges(new DerivedProvider(compiler).CreateQuery<Edge>(store.Edges.AsNoTracking().Expression));
+	}
+#pragma warning restore EF1001
 #endif
+
+	/// <summary>The rows of <paramref name="provider"/> read through a provider that wraps its provider, as LinqKit's does.</summary>
+	public Edges Wrapped(string provider)
+	{
+		var rows = Get(provider).Rows;
+
+		return new Edges(new Wrapper<Edge>(rows, new WrappingProvider(rows.Provider)));
+	}
 
 	public EdgeDatabases()
 	{
@@ -218,6 +251,59 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Equal(Rows([3, 5, 6]), Run(provider, "from edges select Count(*) as c, Sum(num) as s, Sum(n) as t"));
 	}
 
+	/// <summary>Which trees each provider is given for a group of no rows: told apart in one place, by the provider alone.</summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void EachProviderIsToldApartByItsProviderAlone(string provider)
+	{
+		var expected = provider switch
+		{
+			"Memory"  => Translator.NoRowsGroup.InMemory,
+			"linq2db" => Translator.NoRowsGroup.Row,
+			_         => Translator.NoRowsGroup.NullRow,
+		};
+
+		Assert.Equal(expected, Translator.NoRows(databases.Get(provider).Rows.Provider));
+
+		// A provider that wraps another is not the provider it wraps: it is read as SQL reads a group of no rows.
+		Assert.Equal(Translator.NoRowsGroup.Row, Translator.NoRows(databases.Wrapped(provider).Rows.Provider));
+	}
+
+#if NET10_0_OR_GREATER
+	/// <summary>A provider derived from EF Core's is EF Core: its aggregates of no rows are one row, and the query goes on.</summary>
+	[Fact]
+	public void AProviderDerivedFromEntityFrameworksIsEntityFrameworks()
+	{
+		var edges = databases.Derived();
+
+		Assert.Equal("DerivedProvider", edges.Rows.Provider.GetType().Name);
+		Assert.Equal(Translator.NoRowsGroup.NullRow, Translator.NoRows(edges.Rows.Provider));
+		Assert.Equal(Rows([0, null]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c, Sum(id) as s").ToList());
+		Assert.Equal(Rows([1]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d").ToList());
+	}
+#endif
+
+	/// <summary>
+	/// What a wrapping provider gets: the tree SQL reads, without a row made for no group. Over linq2db that is the
+	/// row; over LINQ to Objects and EF Core, which make no group of no rows, it is no row at all. Rows there are
+	/// read as everywhere.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AWrappingProviderGetsTheTreeSqlReads(string provider)
+	{
+		var edges = databases.Wrapped(provider);
+		var none  = Model.QueryData(edges, "from edges where id > 100 select Count(*) as c, Sum(id) as s").ToList();
+
+		if (provider == "linq2db")
+			Assert.Equal(Rows([0, null]), none);
+		else
+			Assert.Empty(none);
+
+		Assert.Equal(Rows([3, 6]), Model.QueryData(edges, "from edges select Count(*) as c, Sum(id) as s").ToList());
+		Assert.Equal(Rows([2], [3]), Model.QueryData(edges, "from edges where !text.Contains('b') order by id select id").ToList());
+	}
+
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void TheQueryGoesOnAfterItsAggregates(string provider)
@@ -235,5 +321,47 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Equal(Rows([1], [2], [3]), Run(provider, "from edges where id not in @ids order by id select id", Values("ids", Array.Empty<int>())));
 		Assert.Equal(Rows([1]), Run(provider, "from edges where n in @ids || num in @ids order by id select id", Values("ids", new[] { 1, 5 })));
 		Assert.Equal(Rows([1], [3]), Run(provider, "from edges where num in @ids || n in @ids order by id select id", Values("ids", new[] { 5, 3 })));
+	}
+}
+
+/// <summary>A provider that hands every query to the one it wraps, as an expanding or logging wrapper does.</summary>
+sealed class WrappingProvider(IQueryProvider inner) : IQueryProvider
+{
+	public IQueryable CreateQuery(Expression expression)
+	{
+		return inner.CreateQuery(expression);
+	}
+
+	public IQueryable<TElement> CreateQuery<TElement>(Expression expression)
+	{
+		return inner.CreateQuery<TElement>(expression);
+	}
+
+	public object? Execute(Expression expression)
+	{
+		return inner.Execute(expression);
+	}
+
+	public TResult Execute<TResult>(Expression expression)
+	{
+		return inner.Execute<TResult>(expression);
+	}
+}
+
+/// <summary>The rows of a query, under the provider that wraps its own.</summary>
+sealed class Wrapper<T>(IQueryable<T> inner, IQueryProvider provider) : IQueryable<T>
+{
+	public Type           ElementType => inner.ElementType;
+	public Expression     Expression  => inner.Expression;
+	public IQueryProvider Provider    => provider;
+
+	public IEnumerator<T> GetEnumerator()
+	{
+		return inner.GetEnumerator();
+	}
+
+	IEnumerator IEnumerable.GetEnumerator()
+	{
+		return GetEnumerator();
 	}
 }

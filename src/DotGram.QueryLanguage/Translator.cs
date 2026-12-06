@@ -121,7 +121,7 @@ static class Translator
 	}
 
 	/// <summary>What a provider makes of a group by a constant over no rows: see <see cref="Aggregate"/>.</summary>
-	enum NoRowsGroup
+	internal enum NoRowsGroup
 	{
 		/// <summary>A row of aggregates of no rows, as SQL's aggregates without a <c>GROUP BY</c> give: linq2db.</summary>
 		Row,
@@ -134,19 +134,26 @@ static class Translator
 	}
 
 	/// <summary>
-	/// What <paramref name="provider"/> makes of a group over no rows. Asked of the provider, because no one tree gives
-	/// the row on all of them: LINQ to Objects cannot read a null row, EF Core translates no default row, and linq2db,
-	/// which gives the row itself, no longer types a value outside the language once it is read through a null row.
+	/// What <paramref name="provider"/> makes of a group over no rows: the one place a provider is told from another.
+	/// Asked of the provider, because no one tree gives the row on all of them: LINQ to Objects cannot read a null
+	/// row, EF Core translates no default row, and linq2db, which gives the row itself, no longer types a value
+	/// outside the language once it is read through a null row. EF Core is known by its provider's type or any type
+	/// that type derives from, so that a provider of its own over EF Core's is read as EF Core. Any other provider —
+	/// one that wraps another's included — is read as SQL reads a group of no rows: as giving the row itself.
 	/// </summary>
-	static NoRowsGroup NoRows(IQueryProvider provider)
+	internal static NoRowsGroup NoRows(IQueryProvider provider)
 	{
 		if (provider is EnumerableQuery)
 			return NoRowsGroup.InMemory;
 
-		var space = provider.GetType().Namespace ?? "";
+		for (var type = provider.GetType(); type is not null; type = type.BaseType)
+			if (type.Namespace is { } space && (space == EntityFramework || space.StartsWith(EntityFramework + ".", StringComparison.Ordinal)))
+				return NoRowsGroup.NullRow;
 
-		return space.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ? NoRowsGroup.NullRow : NoRowsGroup.Row;
+		return NoRowsGroup.Row;
 	}
+
+	const string EntityFramework = "Microsoft.EntityFrameworkCore";
 
 	/// <summary>One clause over <paramref name="chain"/>; <paramref name="empty"/> says how its provider groups no rows.</summary>
 	static Expression Clause(ModelEntity entity, Expression chain, BoundClause clause, Call call, NoRowsGroup empty)
