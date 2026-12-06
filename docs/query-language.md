@@ -111,6 +111,8 @@ select id, status, net
 - **Members**: `Length`, `Contains(s)`, `StartsWith(s)`, `EndsWith(s)`, `ToUpper()`, `ToLower()`,
   `Trim()` of a string; `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Date` of a timestamp. The
   string may be any string, a literal or a `let` too; what a provider cannot compute it refuses itself.
+  A member of a null is null (`shipped.Month` where `shipped` is null), and `Contains`, `StartsWith` and
+  `EndsWith` of a null, or with a null, are false, so `!status.StartsWith('p')` holds where `status` is null.
 - **Aggregates**, in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)` (the rows
   where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once
   and give one row — with no rows, `Count` is 0 and the others null. `x` is any value, a constant too:
