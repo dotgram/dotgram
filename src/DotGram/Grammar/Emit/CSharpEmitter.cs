@@ -766,10 +766,10 @@ static partial class CSharpEmitter
 		if (graph.HostImports.Count > 0 || graph.HostAliases.Count > 0 || options.StaticImports.Count > 0)
 		{
 			foreach (var import in graph.HostImports)
-				file.Line($"using {import};");
+				file.Line($"using {Rooted(import)};");
 
 			foreach (var alias in graph.HostAliases)
-				file.Line($"using {alias.Directive};");
+				file.Line($"using {alias.Name} = {Rooted(alias.Target)};");
 
 			// The host of every grammar this one is built on, so that a rule which came from
 			// there goes on calling the helpers its author wrote. Two of them offering the
@@ -1750,6 +1750,27 @@ static partial class CSharpEmitter
 		// Last, so that every offset taken in the text above is an offset in the text it was taken in.
 		return Finished(written, options.Checks, options.Steps);
 	}
+
+	/// <summary>
+	/// A namespace or a type the grammar imports, as the generated file writes it inside the host's
+	/// namespace: the framework's from <c>global::</c>.
+	/// </summary>
+	/// <remarks>
+	/// A directive inside a namespace reads a name from that namespace outward, so <c>System.Text</c>
+	/// found a type <c>System</c> the host declared there before the framework's namespace, and the
+	/// file did not build (CS0426) — where the same directive at the head of the host's own file reads
+	/// it from the root. The framework's roots, <c>System</c> and <c>Microsoft</c>, are written from
+	/// <c>global::</c> wherever they begin a name — <c>@using System;</c> itself, and the arguments of a
+	/// generic one; any other
+	/// name is written as the grammar wrote it, which may mean a namespace of the host's own.
+	/// </remarks>
+	internal static string Rooted(string name)
+	{
+		return FrameworkRoot.Replace(name, "global::$1");
+	}
+
+	static readonly System.Text.RegularExpressions.Regex FrameworkRoot =
+		new(@"(?<![\w.:@])((?:System|Microsoft)(?![\w]))", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// The import of an included grammar's host, by its name under the root it is reached from
