@@ -1775,6 +1775,7 @@ namespace DotGram.Snapshots
 			return tied;
 		}
 
+
 		/// <summary>
 		/// The limits every parse of this grammar holds its input to; <see cref="ParserLimits.Default"/>
 		/// until set.
@@ -1863,8 +1864,8 @@ namespace DotGram.Snapshots
 
 				throw new global::System.FormatException(
 					Holds_DotGram.Substring(0, Holds_DotGram.Length - 1) + " at " +
-					"line " + (line + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
-					", column " + (input[line].IndexOf('\0') + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+					(line + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					":" + (input[line].IndexOf('\0') + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
 			}
 
 			return text;
@@ -1918,8 +1919,8 @@ namespace DotGram.Snapshots
 					start = at + 1;
 				}
 
-			return "line " + line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
-				", column " + (position - start + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+			return line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+				":" + (position - start + 1).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
 		}
 
 		private static global::System.Collections.Generic.IReadOnlyList<string> Listed_DotGram(global::System.Collections.Generic.IEnumerable<string> input)
@@ -1976,8 +1977,8 @@ namespace DotGram.Snapshots
 			public static string Holds(int line, int column)
 			{
 				return "A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at " +
-					"line " + line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
-					", column " + column.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".";
+					line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+					":" + column.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".";
 			}
 
 			public override int Read(char[] buffer, int index, int count)
