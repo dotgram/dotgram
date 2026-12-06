@@ -3,12 +3,13 @@
 	     asked: a consumer who sets nothing gets a silent build.
 
 	     MSBuild compares strings without regard to case, so these conditions accept `Full` and
-	     `FULL` as well. Anything else is `none` here, and the generator, which is handed the
+	     `FULL` as well, and the value is trimmed as the generator trims it. Anything else is `none` here, and the generator, which is handed the
 	     property as it was set, says so once (GRAM0013). -->
 	<PropertyGroup>
+		<_DotGramAsked>$([System.String]::Copy('$(DotGramReportGeneration)').Trim())</_DotGramAsked>
 		<_DotGramReport>none</_DotGramReport>
-		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'summary'">summary</_DotGramReport>
-		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'full' or '$(DotGramReportGeneration)' == 'true'">full</_DotGramReport>
+		<_DotGramReport Condition="'$(_DotGramAsked)' == 'summary'">summary</_DotGramReport>
+		<_DotGramReport Condition="'$(_DotGramAsked)' == 'full' or '$(_DotGramAsked)' == 'true'">full</_DotGramReport>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(_DotGramReport)' != 'none'">
@@ -33,26 +34,46 @@
 	</ItemGroup>
 
 	<!-- Only reports from this compiler invocation may be printed. A skipped compile
-	     therefore prints nothing, and removed hosts cannot leave stale messages. -->
+	     therefore prints nothing and leaves the files of the last compile where they are;
+	     when the compile runs, the files it did not write (removed hosts) are deleted, so that
+	     they cannot leave stale messages. The printing target is run by the compile itself, which
+	     is what tells the two cases apart. -->
+	<PropertyGroup>
+		<TargetsTriggeredByCompilation>$(TargetsTriggeredByCompilation);DotGramPrintGenerationReports</TargetsTriggeredByCompilation>
+	</PropertyGroup>
 	<Target Name="DotGramPrepareGenerationReports" BeforeTargets="CoreCompile"
 	        Condition="'$(_DotGramReport)' != 'none' and '$(DesignTimeBuild)' != 'true'">
+		<PropertyGroup>
+			<_DotGramCompileStart>$([System.DateTime]::Now.Ticks)</_DotGramCompileStart>
+		</PropertyGroup>
+	</Target>
+
+	<!-- Kept in the build's list of its own files whether or not the compile ran, or the incremental
+	     clean would delete them after a build that skipped it. -->
+	<Target Name="DotGramKeepGenerationReports" AfterTargets="CoreCompile"
+	        Condition="'$(_DotGramReport)' != 'none' and '$(DesignTimeBuild)' != 'true'">
 		<ItemGroup>
-			<_DotGramOldReports Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReport.g.cs" />
-			<_DotGramOldReports Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReportDetail.g.cs" />
+			<FileWrites Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReport.g.cs" />
+			<FileWrites Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReportDetail.g.cs" />
 		</ItemGroup>
-		<Delete Files="@(_DotGramOldReports)" />
 	</Target>
 
 	<!-- One line a parser at high importance, which is what a minimal build shows,
 	     and everything else at normal, which `-v:n` and above show. The line says the
 	     generator ran and what it produced; what it decided on the way is detail, and detail
 	     in a build nobody asked a question of is noise. -->
-	<Target Name="DotGramPrintGenerationReports" AfterTargets="CoreCompile"
+	<Target Name="DotGramPrintGenerationReports"
 	        Condition="'$(_DotGramReport)' != 'none' and '$(DesignTimeBuild)' != 'true'">
+		<ItemGroup>
+			<_DotGramAllReports Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReport.g.cs" />
+			<_DotGramAllReports Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReportDetail.g.cs" />
+			<_DotGramStale Include="@(_DotGramAllReports)"
+			               Condition="'%(ModifiedTime)' != '' and $([System.DateTime]::Parse('%(ModifiedTime)').Ticks) &lt; $(_DotGramCompileStart)" />
+		</ItemGroup>
+		<Delete Files="@(_DotGramStale)" />
 		<ItemGroup>
 			<_DotGramReports Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReport.g.cs" />
 			<_DotGramDetails Include="$(CompilerGeneratedFilesOutputPath)/DotGram/DotGram.Generation.GramGenerator/*.DotGramReportDetail.g.cs" />
-			<FileWrites Include="@(_DotGramReports);@(_DotGramDetails)" />
 		</ItemGroup>
 		<ReadLinesFromFile File="%(_DotGramReports.Identity)" Condition="'@(_DotGramReports)' != ''">
 			<Output TaskParameter="Lines" ItemName="_DotGramReportLines" />

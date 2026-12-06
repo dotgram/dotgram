@@ -51,6 +51,40 @@ public sealed class ProjectTests
 	}
 
 	/// <summary>
+	/// The package's targets read the level as the generator does, trimmed: a padded value gives the
+	/// report, once per compile, and a build that skips the compile leaves the report files where they are.
+	/// </summary>
+	[Theory]
+	[InlineData(" full ", false)]
+	[InlineData(" True ", false)]
+	[InlineData("full", true)]
+	public void The_targets_trim_the_level_and_keep_the_report_files_of_a_skipped_compile(string level, bool onCommandLine)
+	{
+		using var scratch = new Scratch();
+
+		var targets = Path.Combine(Repository.Root, "src", "DotGram", "build", "DotGram.targets");
+		var project = Project(
+			scratch, "net10.0", Url, onCommandLine ? "" : $"<DotGramReportGeneration>{level}</DotGramReportGeneration>");
+
+		project = scratch.Write("p/p.csproj", File.ReadAllText(project).Replace("</Project>", $"<Import Project=\"{targets}\" />\n</Project>", StringComparison.Ordinal));
+
+		var properties = onCommandLine ? new[] { $"-p:DotGramReportGeneration={level}" } : [];
+		var reports    = Path.Combine(scratch.Root, "p", "DotGramGenerated", "DotGram", typeof(DotGram.Generation.GramGenerator).FullName!);
+		string[] build = ["build", project, "-c", "Release", "-nologo", "-nodeReuse:false", "-v:m", .. properties];
+
+		var first = Dotnet.Run(Path.GetDirectoryName(project)!, build);
+
+		Assert.True(first.Exit == 0 && first.Output.Contains("DotGram: ", StringComparison.Ordinal), first.Output);
+		Assert.DoesNotContain("GRAM0013", first.Output, StringComparison.Ordinal);
+		Assert.NotEmpty(Directory.GetFiles(reports, "*.DotGramReport.g.cs"));
+
+		var second = Dotnet.Run(Path.GetDirectoryName(project)!, build);
+
+		Assert.Equal(0, second.Exit);
+		Assert.NotEmpty(Directory.GetFiles(reports, "*.DotGramReport.g.cs"));
+	}
+
+	/// <summary>
 	/// The language version, a symbol the generator writes text behind, and the trace build property,
 	/// set in the project: the evaluation carries all three to the generator.
 	/// </summary>
