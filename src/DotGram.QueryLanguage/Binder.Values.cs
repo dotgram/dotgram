@@ -523,10 +523,6 @@ sealed partial class Binder
 
 			if (bound[i].Type.Type != entry.Parameters[i])
 				throw Error(QlErrorCode.Type, $"`{entry.Name}` takes a {ScalarType.Of(entry.Parameters[i], false).Name}, and this is a {bound[i].Type.Name}.", arguments[i].Position);
-
-			// A null written as the argument is never a string to look for: refused here, as C# would not run it.
-			if (bound[i] is BoundLiteral { Value: null })
-				throw Error(QlErrorCode.Type, $"`{entry.Name}` takes a {ScalarType.Of(entry.Parameters[i], false).Name}, and `null` is not one.", arguments[i].Position);
 		}
 
 		var type = ScalarType.Of(entry.Result, receiver.Type.Nullable && entry.Lifted);

@@ -525,12 +525,12 @@ public sealed class BinderTests
 		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where stamp > timestamptz '2026-01-02T03:04:05+02:00' select id")).Error.Code);
 	}
 
-	/// <summary>A member's argument is a string: a `null` written there is refused, not left to throw in memory.</summary>
+	/// <summary>A `null` written as a member's argument is bound as C# compiles it: what it gives is the provider's.</summary>
 	[Fact]
-	public void ANullArgumentIsRefused()
+	public void ANullArgumentIsBound()
 	{
-		Fails("from orders where customer.Contains(null) select id",   QlErrorCode.Type, 36);
-		Fails("from orders where customer.StartsWith(null) select id", QlErrorCode.Type, 38);
+		Assert.Empty(Describe("from orders where customer.Contains(null) select id").Parameters);
+		Assert.Empty(Describe("from orders where customer.StartsWith(null) select id").Parameters);
 	}
 
 	/// <summary>

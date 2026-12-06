@@ -430,47 +430,19 @@ static class Translator
 			return new Replacer(lambda.Parameters[0], first, lambda.Parameters[1], second).Visit(lambda.Body);
 		}
 
-		/// <summary>
-		/// A member of the closed table, null-safe as the binder typed it: a member of a null is null, and a test of a
-		/// null — <c>Contains</c>, <c>StartsWith</c>, <c>EndsWith</c> of a null string or with a null argument — is false.
-		/// The tree says so itself, so that the rows read in memory as a database reads them: a database reads a
-		/// member of a null as null and a test with a null as not true, and LINQ to Objects would throw.
-		/// </summary>
 		Expression Member(BoundMember member, ParameterExpression row, Shape shape)
 		{
-			var target    = Value(member.Target, row, shape);
-			var arguments = member.Arguments.Select(a => Value(a, row, shape)).ToArray();
-			var receiver  = Nullable.GetUnderlyingType(target.Type) is null ? target : Expression.Property(target, nameof(Nullable<int>.Value));
+			var target = Value(member.Target, row, shape);
+
+			// A part of a date that may be null is the part of its value, lifted: `(int?)created.Value.Year`.
+			if (Nullable.GetUnderlyingType(target.Type) is not null)
+				target = Expression.Property(target, nameof(Nullable<int>.Value));
 
 			Expression made = member.Member is PropertyInfo property
-				? Expression.Property(receiver, property)
-				: Expression.Call(receiver, (MethodInfo)member.Member, arguments);
+				? Expression.Property(target, property)
+				: Expression.Call(target, (MethodInfo)member.Member, member.Arguments.Select(a => Value(a, row, shape)));
 
-			if (made.Type != member.Type.Clr)
-				made = Expression.Convert(made, member.Type.Clr);
-
-			Expression? present = null;
-
-			if (member.Target.Type.Nullable)
-				present = Present(target);
-
-			for (var i = 0; i < arguments.Length; i++)
-				if (member.Arguments[i].Type.Nullable)
-					present = present is null ? Present(arguments[i]) : Expression.AndAlso(present, Present(arguments[i]));
-
-			if (present is null)
-				return made;
-
-			// A test is false where a value is missing; any other member is null, as its type, lifted, says.
-			if (made.Type == typeof(bool))
-				return Expression.AndAlso(present, made);
-
-			return Expression.Condition(present, made, Expression.Constant(null, made.Type));
-
-			static Expression Present(Expression value)
-			{
-				return Expression.NotEqual(value, Expression.Constant(null, value.Type));
-			}
+			return made.Type == member.Type.Clr ? made : Expression.Convert(made, member.Type.Clr);
 		}
 
 		/// <summary>An aggregate over the group <paramref name="group"/> of rows of <paramref name="shape"/>.</summary>

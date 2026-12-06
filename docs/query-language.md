@@ -113,8 +113,9 @@ select id, status, net
 - **Members**: `Length`, `Contains(s)`, `StartsWith(s)`, `EndsWith(s)`, `ToUpper()`, `ToLower()`,
   `Trim()` of a string; `Year`, `Month`, `Day`, `Hour`, `Minute`, `Second`, `Date` of a timestamp. The
   string may be any string, a literal or a `let` too; what a provider cannot compute it refuses itself.
-  A member of a null is null (`shipped.Month` where `shipped` is null), and `Contains`, `StartsWith` and
-  `EndsWith` of a null, or with a null, are false, so `!status.StartsWith('p')` holds where `status` is null.
+  A member is the member itself, and of a null, or with a null, it is what the provider computes: SQL
+  reads `shipped.Month` of a null as null and a test of a null as not true; LINQ to Objects throws, as C#
+  does.
 - **Aggregates**, in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)` (the rows
   where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once,
   as a group by a constant, and what they give is the provider's: over no rows SQL's aggregates give

@@ -392,50 +392,6 @@ public sealed class QueryTests(Databases databases)
 		Assert.Equal((QlType.Int, true, false), (parameter.Type, parameter.IsList, parameter.IsNullable));
 	}
 
-	/// <summary>
-	/// A member of a null is null, in memory as on a database, and `Contains`, `StartsWith` and `EndsWith` of a null
-	/// are false: neither a projection nor a `where` reads a member of a value that is not there.
-	/// </summary>
-	[Theory]
-	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
-	public void AMemberOfANullIsNull(string provider)
-	{
-		const string projection = "from orders order by id select id, shipped.Month as m, shipped.Date as d, status.Length as n, status.ToUpper() as u, status.Contains('a') as c";
-
-		var expected = Mine.Select(o => new object?[] { o.Id, o.Shipped?.Month, o.Shipped?.Date, o.Status?.Length, o.Status?.ToUpperInvariant(), o.Status is { } s && s.Contains('a') }).ToList();
-
-		databases.Get(provider);
-
-		Assert.Contains(expected, r => r[1] is null);
-		Assert.Contains(expected, r => r[3] is null);
-		Assert.Equal(expected, Model.QueryData(Shop.InMemory(), projection).ToList());
-		Assert.Equal(expected, Run(provider, projection));
-
-		string[] filters =
-		[
-			"shipped.Day == 6",
-			"shipped.Day != 6",
-			"status.Length > 3",
-			"status.Length != 4",
-			"status.Contains('a')",
-			"!status.StartsWith('p')",
-			"!status.EndsWith('w')",
-			"status.Trim() == 'paid'",
-		];
-
-		foreach (var filter in filters)
-		{
-			var text   = "from orders where " + filter + " order by id select id";
-			var memory = Model.QueryData(Shop.InMemory(), text).Select(r => (int)r[0]!).ToList();
-
-			Assert.NotEmpty(memory);
-			Assert.Equal(memory, Run(provider, text).First<int>());
-		}
-
-		Assert.Equal(Mine.Where(o => o.Status is not { } s || !s.StartsWith('p')).Select(o => o.Id), Run(provider, "from orders where !status.StartsWith('p') order by id select id").First<int>());
-		Assert.Equal(Mine.Where(o => o.Shipped is not { } d || d.Day != 6).Select(o => o.Id), Run(provider, "from orders where shipped.Day != 6 order by id select id").First<int>());
-	}
-
 	/// <summary>A struct with no operators of its own: comparable for sorting, equatable for `in`, and nothing more.</summary>
 	public readonly struct Code(int value) : IComparable<Code>, IEquatable<Code>
 	{
