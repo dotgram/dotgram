@@ -26,14 +26,16 @@ public sealed class Edge
 	[Column, Nullable]            public DateTime? When { get; set; }
 	[Column, Nullable]            public int?      Num  { get; set; }
 	[Column, NotNull]             public int       N    { get; set; }
+	[Column, NotNull]             public long      Big  { get; set; }
+	[Column, NotNull]             public double    Rate { get; set; }
 
 	public static Edge[] Rows()
 	{
 		return
 		[
-			new Edge { Id = 1, Text = "abc", When = new DateTime(2026, 3, 5), Num = 5,    N = 1 },
-			new Edge { Id = 2, Text = null,  When = null,                     Num = null, N = 2 },
-			new Edge { Id = 3, Text = "xyz", When = new DateTime(2026, 4, 1), Num = null, N = 3 },
+			new Edge { Id = 1, Text = "abc", When = new DateTime(2026, 3, 5), Num = 5,    N = 1, Big = 1,                Rate = 1.0 },
+			new Edge { Id = 2, Text = null,  When = null,                     Num = null, N = 2, Big = 2,                Rate = 2.5 },
+			new Edge { Id = 3, Text = "xyz", When = new DateTime(2026, 4, 1), Num = null, N = 3, Big = 9007199254740993, Rate = 9007199254740992.0 },
 		];
 	}
 }
@@ -162,7 +164,9 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 			.Column("text", e => e.Text)
 			.Column("when", e => e.When)
 			.Column("num",  e => e.Num)
-			.Column("n",    e => e.N);
+			.Column("n",    e => e.N)
+			.Column("big",  e => e.Big)
+			.Column("rate", e => e.Rate);
 
 		return builder.Build();
 	}
@@ -353,6 +357,19 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Equal("[[1],[2],[3]]",   Answer(provider, "from edges where num not in () order by id select id"));
 		Assert.Equal("[]",              Answer(provider, "from edges where text in () order by id select id"));
 		Assert.Equal("[[1],[2],[3]]",   Answer(provider, "from edges where text not in () order by id select id"));
+	}
+
+	/// <summary>
+	/// A long and a double meet in a double, as C# converts the long implicitly: the tree converts the long, and the
+	/// provider computes it. Recorded here: every provider rounds 2^53 + 1 to the double 2^53 alike.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void ALongMeetsADoubleInADouble(string provider)
+	{
+		Assert.Equal(QlType.Double, Assert.Single(Model.Describe("from edges select big + rate as s").Columns).Type);
+		Assert.Equal("[[1],[3]]", Answer(provider, "from edges where big == rate order by id select id"));
+		Assert.Equal("[[1,2],[2,4.5],[3,18014398509481984]]", Answer(provider, "from edges order by id select id, big + rate as s"));
 	}
 
 	[Theory]

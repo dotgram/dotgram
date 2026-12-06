@@ -96,7 +96,7 @@ static class Arguments
 		}
 
 		if (!Coercion.TryConvert(value, type, out var converted))
-			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` takes {(type.Type == QlType.Other ? "a value of type " + type.Name : "a " + type.Name)}, and `{ScalarType.ShortName(value.GetType())}` does not convert to it without loss.", parameter);
+			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is {(type.Type == QlType.Other ? "a value of type " + type.Name : "a " + type.Name)} here, and a `{ScalarType.ShortName(value.GetType())}` is not converted to it implicitly: convert it before passing it.", parameter);
 
 		if (converted is string text && text.Length > options.MaxStringLength)
 			throw Error(QlErrorCode.Limit, $"`@{parameter.Name}` is longer than {options.MaxStringLength} characters.", parameter);

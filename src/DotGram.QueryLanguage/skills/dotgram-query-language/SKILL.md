@@ -87,11 +87,13 @@ var rows = model.QueryData(db, "from orders where total > @min && status in @sta
 ```
 
 - **Never splice user values into the text.** The value of a parameter is a parameter of the SQL.
-- A value converts to the parameter's type only without loss and without culture: any integer for
-  an `int` in range, any integer, `decimal` or `double` for a `decimal`, an ISO 8601 string for a
-  `DateTime`, a `"D"` string for a `Guid`. Anything else is `QlErrorCode.Parameter`.
-- From JSON, read numbers as `long`, then `decimal`, and `double` only as a last resort (the README's
-  `Loose`), so that nothing is rounded before the library sees it.
+- A value converts to the parameter's type as C# converts it implicitly, without culture: a narrower
+  integer for an `int`, any integer for a `long` (but a `ulong`), a `decimal` or any integer for a
+  `decimal`, a `double`, a `float` or any integer for a `double`; an ISO 8601 string for a `DateTime`,
+  a `"D"` string for a `Guid`. Never a `double` for a `decimal` or back, never a `long` for an `int`.
+  Anything else is `QlErrorCode.Parameter`.
+- From JSON, read each number as its parameter's type, from `Describe(text).Parameters` (the README's
+  `Read`): a JSON number has no type of its own, and the library converts only as C# does implicitly.
 - A list for `in @list` is any enumerable except a string or a `byte[]`, at most `MaxInList` long.
 - `Describe(text).Parameters` says each parameter's type, whether it is a list and whether it
   takes null — for building a form, not needed for a call.

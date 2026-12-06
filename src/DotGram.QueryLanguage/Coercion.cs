@@ -6,9 +6,11 @@ using System.Globalization;
 namespace DotGram.QueryLanguage;
 
 /// <summary>
-/// What a value passed with a text may be, for the type its parameter has: a value of that type, or one that
-/// converts to it without loss beyond the target type's own precision and without a culture. A string is never
-/// a number, a number never a string, a <c>bool</c> never a number; an enum and a <c>char</c> are neither.
+/// What a value passed with a text may be, for the type its parameter has: a value of that type, or, for a number,
+/// one C# converts to it implicitly — rounding where C#'s conversion rounds, a <c>long</c> to a <c>double</c> past
+/// 2^53 — and nothing C# would only convert explicitly: no narrowing, no <c>decimal</c> to <c>double</c> or back.
+/// Without a culture: a string is never a number, a number never a string, a <c>bool</c> never a number; an enum
+/// and a <c>char</c> are neither, though C# converts a <c>char</c> to a number.
 /// </summary>
 /// <remarks>
 /// Strict now is loose later without breaking anyone; the other way round breaks every caller who relied on it.
@@ -26,10 +28,18 @@ static class Coercion
 				return value is bool;
 
 			case QlType.Int:
-				return Integer(value, int.MinValue, int.MaxValue, out var small) && Set(out result, (int)small);
+				return value switch
+				{
+					sbyte or byte or short or ushort or int => Set(out result, System.Convert.ToInt32(value, CultureInfo.InvariantCulture)),
+					_                                       => false,
+				};
 
 			case QlType.Long:
-				return Integer(value, long.MinValue, long.MaxValue, out var large) && Set(out result, large);
+				return value switch
+				{
+					sbyte or byte or short or ushort or int or uint or long => Set(out result, System.Convert.ToInt64(value, CultureInfo.InvariantCulture)),
+					_                                                       => false,
+				};
 
 			case QlType.Decimal:
 				return ToDecimal(value, out var exact) && Set(out result, exact);
@@ -75,50 +85,6 @@ static class Coercion
 		return true;
 	}
 
-	/// <summary>An integer of any CLR integer type, a <c>decimal</c> with an integer value, or a <c>double</c> that is an integer up to 2^53.</summary>
-	static bool Integer(object value, long min, long max, out long result)
-	{
-		result = 0;
-
-		switch (value)
-		{
-			case sbyte or byte or short or ushort or int or uint or long:
-				result = System.Convert.ToInt64(value, CultureInfo.InvariantCulture);
-				break;
-
-			case ulong unsigned:
-				if (unsigned > long.MaxValue)
-					return false;
-
-				result = (long)unsigned;
-				break;
-
-			case decimal exact:
-				if (exact != decimal.Truncate(exact) || exact < long.MinValue || exact > long.MaxValue)
-					return false;
-
-				result = (long)exact;
-				break;
-
-			case double real:
-				if (real != Math.Truncate(real) || Math.Abs(real) > TwoTo53)
-					return false;
-
-				result = (long)real;
-				break;
-
-			default:
-				return false;
-		}
-
-		return result >= min && result <= max;
-	}
-
-	const double TwoTo53 = 9007199254740992d;
-
-	/// <summary>The largest integer every integer below which a double holds exactly: 2^53.</summary>
-	const long Exact = 9007199254740992L;
-
 	static bool ToDecimal(object value, out decimal result)
 	{
 		result = 0;
@@ -129,47 +95,20 @@ static class Coercion
 				result = exact;
 				return true;
 
-			case double real:
-			{
-				if (double.IsNaN(real) || double.IsInfinity(real))
-					return false;
-
-				// The shortest text that reads back as the same double, and the decimal that text says: 0.1 is 0.1m,
-				// not 0.1000000000000000055511151231257827m, so that `where price == @p` finds the row on every runtime.
-				if (!decimal.TryParse(Shortest(real), NumberStyles.Float, CultureInfo.InvariantCulture, out result))
-					return false;
-
-				// And that decimal reads back as the same double: one finer than a decimal holds, 1e-29, would be
-				// rounded to another number, 0, and is refused instead. Read back through its text, which is exact,
-				// not by a cast, which divides by a power of ten that a double does not hold past 1e22.
-				return double.Parse(result.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture) == real;
-			}
+			case sbyte or byte or short or ushort or int or uint or long:
+				result = System.Convert.ToInt64(value, CultureInfo.InvariantCulture);
+				return true;
 
 			case ulong unsigned:
 				result = unsigned;
 				return true;
 
 			default:
-				if (!Integer(value, long.MinValue, long.MaxValue, out var integer))
-					return false;
-
-				result = integer;
-				return true;
+				return false;
 		}
 	}
 
-	/// <summary>The shortest round-trip text of a double: "R" where the runtime gives the shortest, G15 or else G17 where it does not.</summary>
-	static string Shortest(double value)
-	{
-#if NET
-		return value.ToString("R", CultureInfo.InvariantCulture);
-#else
-		var text = value.ToString("G15", CultureInfo.InvariantCulture);
-
-		return double.Parse(text, CultureInfo.InvariantCulture) == value ? text : value.ToString("G17", CultureInfo.InvariantCulture);
-#endif
-	}
-
+	/// <summary>Any integer, rounded past 2^53 as C# rounds it; a <c>float</c>; a finite <c>double</c>. Not a <c>decimal</c>.</summary>
 	static bool ToDouble(object value, out double result)
 	{
 		result = 0;
@@ -181,24 +120,21 @@ static class Coercion
 
 				return !double.IsNaN(real) && !double.IsInfinity(real);
 
-			case decimal exact:
-				result = (double)exact;
+			case float single:
+				result = single;
+
+				return !float.IsNaN(single) && !float.IsInfinity(single);
+
+			case sbyte or byte or short or ushort or int or uint or long:
+				result = System.Convert.ToInt64(value, CultureInfo.InvariantCulture);
 				return true;
 
 			case ulong unsigned:
-				if (unsigned > TwoTo53)
-					return false;
-
 				result = unsigned;
 				return true;
 
 			default:
-				// An integer beyond 2^53 is refused: two different ids would become one value.
-				if (!Integer(value, long.MinValue, long.MaxValue, out var integer) || integer > Exact || integer < -Exact)
-					return false;
-
-				result = integer;
-				return true;
+				return false;
 		}
 	}
 

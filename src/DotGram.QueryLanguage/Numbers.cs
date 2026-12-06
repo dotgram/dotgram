@@ -4,36 +4,42 @@ using System.Linq.Expressions;
 
 namespace DotGram.QueryLanguage;
 
-/// <summary>The numbers of the language: how a literal is read, which types meet without loss, and widening.</summary>
+/// <summary>
+/// The numbers of the language, typed as C# types them: how a literal is read, which types meet, and widening. A
+/// literal takes the type of what it meets, read as C# reads it with that type's suffix — a rule of the language's
+/// own, since it has no suffixes — and two typed values meet only where C# converts one to the other implicitly.
+/// </summary>
 static class Numbers
 {
 	/// <summary>
-	/// A number as written: an <c>int</c> where it fits, then a <c>long</c>, then a <c>decimal</c>; with a point a
-	/// <c>decimal</c>; with an exponent a <c>double</c>. Null where none of them holds it: too large, a <c>decimal</c>
-	/// with more digits than it keeps, or a <c>double</c> so small that it would be 0.
+	/// A number that meets nothing typed, as C# types it: an integer is an <c>int</c> where it fits, then a
+	/// <c>long</c>; a number with a point or an exponent is a <c>double</c>, rounded as C# rounds it (<c>1e-400</c> is
+	/// 0). Null where it overflows: an integer past <c>long</c>, which C# would make a <c>ulong</c> and the language
+	/// does not have, and a double past its range.
 	/// </summary>
 	public static object? Natural(string text)
 	{
-		if (text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0)
-			return Double(text) is { } real ? real : null;
+		if (text.IndexOf('.') >= 0 || text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0)
+			return Double(text);
 
-		if (text.IndexOf('.') < 0)
-		{
-			if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var small))
-				return small;
+		if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var small))
+			return small;
 
-			if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var large))
-				return large;
-		}
+		if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var large))
+			return large;
 
-		return Decimal(text) is { } exact ? exact : null;
+		return null;
 	}
 
-	/// <summary>The number as a value of <paramref name="type"/>, where it is exactly one; null where it is not.</summary>
+	/// <summary>
+	/// The number as a value of <paramref name="type"/>, read as C# reads it with that type's suffix: as an integer
+	/// type where it is a whole number in range, however written (<c>1.0</c>, <c>10e-1</c>); as a <c>decimal</c> or a
+	/// <c>double</c> rounded as an <c>m</c> or a <c>d</c> literal rounds (<c>1e-29</c> is <c>0m</c>). Null where it
+	/// is no value of that type: a fraction or an integer out of range against an integer type, and an overflow
+	/// against a <c>decimal</c> or a <c>double</c> (<see cref="TakesAnyNumber"/>).
+	/// </summary>
 	public static object? Convert(string text, QlType type)
 	{
-		var natural = Natural(text);
-
 		switch (type)
 		{
 			// An integer written with a point or an exponent is the integer: `n == 1.0` compares integers, as `n == 1`
@@ -45,55 +51,26 @@ static class Numbers
 				return Integer(text);
 
 			case QlType.Decimal:
-				if (natural is double)
-					return Decimal(text);
-
-				return natural is null ? null : Widen(natural, QlType.Decimal);
+				return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null;
 
 			case QlType.Double:
-			{
-				// A double holds an integer exactly only up to 2^53, as a parameter's value is taken; a fraction
-				// is the double nearest to it, as `0.1` is.
-				if (Double(text) is not { } real)
-					return null;
-
-				if (Written.Of(text) is { Exponent: >= 0 } integer && (Math.Abs(real) > TwoTo53 || integer != Written.Of(real.ToString("R", CultureInfo.InvariantCulture))))
-					return null;
-
-				return real;
-			}
+				return Double(text);
 
 			default:
 				return null;
 		}
 	}
 
-	const double TwoTo53 = 9007199254740992d;
-
-	/// <summary>A <c>decimal</c> that is exactly the number written; null where a <c>decimal</c> would round it.</summary>
-	static decimal? Decimal(string text)
+	/// <summary>Whether <paramref name="type"/> takes every number short of an overflow, so that one it does not take overflows.</summary>
+	public static bool TakesAnyNumber(QlType type)
 	{
-		if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
-			return null;
-
-		return Written.Of(text) == Written.Of(exact.ToString(CultureInfo.InvariantCulture)) ? exact : null;
+		return type is QlType.Decimal or QlType.Double;
 	}
 
-	/// <summary>
-	/// The <c>double</c> nearest the number written; null where it is infinite, 0 for a number that is not, or, for an
-	/// integer however it is written (<c>9.007199254740993e15</c> too), a double whose own shortest text is another.
-	/// </summary>
+	/// <summary>The <c>double</c> nearest the number written, 0 where it is smaller than any; null where it is past the range.</summary>
 	static double? Double(string text)
 	{
 		if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) || double.IsInfinity(real))
-			return null;
-
-		var written = Written.Of(text);
-
-		if (real == 0 && written.Digits.Length > 0)
-			return null;
-
-		if (written.Exponent >= 0 && written != Written.Of(real.ToString("R", CultureInfo.InvariantCulture)))
 			return null;
 
 		return real;
@@ -167,9 +144,9 @@ static class Numbers
 	}
 
 	/// <summary>
-	/// The type two numbers meet in without loss: <c>int</c> to <c>long</c> to <c>decimal</c>, and <c>int</c> to
-	/// <c>double</c>. <c>long</c> and <c>double</c> do not meet (a <c>double</c> holds integers exactly only to
-	/// 2^53), nor do <c>decimal</c> and <c>double</c>.
+	/// The type two numbers meet in, as C# converts them implicitly: <c>int</c> to <c>long</c> to <c>decimal</c>, and
+	/// <c>int</c> or <c>long</c> to <c>double</c>, which rounds a <c>long</c> past 2^53 as C# does. A <c>decimal</c>
+	/// and a <c>double</c> do not meet: C# converts neither to the other implicitly.
 	/// </summary>
 	public static QlType? Common(QlType left, QlType right)
 	{
@@ -182,6 +159,7 @@ static class Numbers
 			(0, 2) or (2, 0) => QlType.Decimal,
 			(1, 2) or (2, 1) => QlType.Decimal,
 			(0, 3) or (3, 0) => QlType.Double,
+			(1, 3) or (3, 1) => QlType.Double,
 			_                => null,
 		};
 

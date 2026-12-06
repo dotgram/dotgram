@@ -104,11 +104,21 @@ select id, status, net
   Sort) is not given by `*` either, and naming it later is refused as a field the model does not have.
   A column that is not a name still needs `as`. `*` stands alone: not `o.*`, not `* as x`.
 - **Values**: the entity's fields, by name or after the alias (`o.total`); names of `let`s and
-  `select` columns; parameters `@name`; numbers, which take the type of what they meet (`total > 1.5`)
-  where they are exactly a value of it — a number a `decimal` would round (`1e-29`), or an integer
-  past 2^53 against a `double`, is refused;
+  `select` columns; parameters `@name`; numbers (below);
   strings in `'…'` or `"…"` with the escapes `\\`, `\'`, `\"` and `\uXXXX`; `true`, `false`, `null`;
   `timestamp '2026-01-01 10:00:00'` and `timestamptz '2026-01-01 10:00:00+02:00'`.
+- **Numbers** are typed as C# types them, and computed as the provider translates them. Two typed
+  values meet where C# converts one to the other implicitly: `int` to `long` to `decimal`, and `int`
+  or `long` to `double`, which rounds a `long` past 2^53 as C# does; a `decimal` and a `double` do not
+  meet (`total == score` is refused). A number alone is an `int`, then a `long`, and a `double` with a
+  point or an exponent (`select 1.5` is a `double`). A number that meets a typed value takes its type,
+  read as C# reads the number with that type's suffix: `total > 1.5` is `1.5m`, `1e-29` against a
+  `decimal` is `0m`, `1e-400` against a `double` is 0, `9007199254740993` against a `double` is 2^53,
+  and `qty == 1.0` compares integers. Taking the other side's type is the language's own rule — C#
+  would refuse `decimalField == 1.5` (CS0019) — since the language has no suffixes. Only a number past
+  the range of its type overflows (`QlErrorCode.Overflow`): `1e30` against a `decimal`, `1e400`, and an
+  integer past `long` that meets no `decimal` or `double`, which C# would make a `ulong` and the language
+  refuses.
 - **Operators**, at C#'s precedence: `*` `/` `%`, `+` `-`, the comparisons `==` `!=` `<` `<=` `>`
   `>=`, `&&`, `||`, and the unary `!` and `-`. `x [not] in (a, b)` (any values of the type of `x`, or
   none: `in ()` is `Contains` over an empty array, which the provider answers), `x [not] in @list`,
@@ -172,15 +182,17 @@ patterns.
 
 Parameters are passed by name, without the `@`, in a dictionary; names ignore case, and two values
 whose names differ only in case are refused with `QlErrorCode.Parameter`. A value is converted to the
-parameter's type — the type of what it is compared with — without loss and without culture, or
-refused with `QlErrorCode.Parameter`:
+parameter's type — the type of what it is compared with — as C# converts it implicitly, without
+culture, or refused with `QlErrorCode.Parameter`; what C# converts only explicitly, the host converts
+before passing it:
 
 | Parameter | Takes |
 | --- | --- |
 | `bool` | `bool` |
-| `int`, `long` | any integer in range; a `decimal` or a `double` with an integral value in range |
-| `decimal` | any integer; `decimal`; `double`, by its shortest decimal text where that decimal reads back as the same `double` (not `1e-29`, which a `decimal` rounds to 0) |
-| `double` | any integer up to 2^53; `decimal`; `double` |
+| `int` | `sbyte`, `byte`, `short`, `ushort`, `int` |
+| `long` | those, `uint`, `long` |
+| `decimal` | any integer, `ulong` too; `decimal` — not a `double` or a `float` |
+| `double` | any integer, rounded past 2^53 as C# rounds it; `float`; a finite `double` — not a `decimal` |
 | `string` | `string` |
 | `DateTime` | `DateTime`; an ISO 8601 string without an offset, or with `Z` |
 | `DateTimeOffset` | `DateTimeOffset`; a UTC `DateTime`; an ISO 8601 string with an offset or `Z` |
@@ -340,7 +352,7 @@ command timeout and cancellation are the host's.
 | `Type` | a value of the wrong type where it stands, an operator its type does not have |
 | `Limit` | a bound of `QlOptions` |
 | `Parameter` | a value missing, of a type that does not convert, or too large |
-| `DivisionByZero`, `Overflow` | arithmetic of literals and parameters, computed before the query runs |
+| `DivisionByZero`, `Overflow` | arithmetic of literals and parameters, computed before the query runs; `Overflow` also for a number past the range of its type |
 
 Anything else — a timeout, a database error, a value the provider cannot read, an exception from
 a format — is the provider's or the host's own exception. `Error.ToJson()` is the refusal as a JSON

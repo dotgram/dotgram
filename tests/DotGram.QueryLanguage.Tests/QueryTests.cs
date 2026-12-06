@@ -297,12 +297,14 @@ public sealed class QueryTests(Databases databases)
 
 	[Theory]
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
-	public void ValuesOfOtherTypesConvertWithoutLoss(string provider)
+	public void ValuesOfOtherTypesConvertAsCSharpConvertsThem(string provider)
 	{
-		Assert.Equal([2, 3], Run(provider, "from orders where id in (@a, @b) order by id select id", new { a = 2L, b = (byte)3 }).First<int>());
+		Assert.Equal([2, 3], Run(provider, "from orders where id in (@a, @b) order by id select id", new { a = (short)2, b = (byte)3 }).First<int>());
+		Assert.Equal([2], Run(provider, "from orders where big == @b select id", new { b = 2_000_000_000 }).First<int>());
 		Assert.Equal([1],    Run(provider, "from orders where created < @t select id", new { t = "2026-01-02T12:00:00" }).First<int>());
 		Assert.Equal([2],    Run(provider, "from orders where ref == @g select id", new { g = new Guid(2, 0, 0, new byte[8]).ToString("D") }).First<int>());
-		Assert.Equal([5],    Run(provider, "from orders where total == @p select id", new { p = 62.5 }).First<int>());
+		Assert.Equal([5],    Run(provider, "from orders where total == @p select id", new { p = 62.5m }).First<int>());
+		Assert.Equal(QlErrorCode.Parameter, Assert.Throws<QlException>(() => Run(provider, "from orders where id == @p select id", new { p = 2L })).Error.Code);
 	}
 
 	[Theory]

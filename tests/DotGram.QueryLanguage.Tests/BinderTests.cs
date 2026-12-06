@@ -149,7 +149,7 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders o let qty = 1.5 where qty > 1 && o.qty > 1 select qty, o.qty as real");
 
-		Assert.Equal([QlType.Decimal, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
 	}
 
 	[Fact]
@@ -477,13 +477,37 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders where total > 1 && score > 1 && big > 1 && qty > 1.5 select total + 1 as a, score * 2 as b, big - 1 as c, qty + 1.5 as d, qty / 2 as e");
 
-		Assert.Equal([QlType.Decimal, QlType.Double, QlType.Long, QlType.Decimal, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QlType.Decimal, QlType.Double, QlType.Long, QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
+	}
+
+	/// <summary>
+	/// Two typed numbers meet where C# converts one to the other implicitly: a long and a double meet in a double,
+	/// as C# rounds the long; a decimal and a double do not meet. A number alone with a point is a double, as in C#;
+	/// against a decimal it is read as the decimal (`0.1` as `0.1m`), the language's own rule, where C# would refuse.
+	/// </summary>
+	[Fact]
+	public void NumbersMeetAsCSharpConvertsThem()
+	{
+		Assert.Equal([QlType.Double, QlType.Double], Describe("from orders where big == score select big + score as s, big * 1.5 as t").Columns.Select(c => c.Type));
+		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select 1.5 as x").Columns).Type);
+		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select qty * 0.1 as x").Columns).Type);
+		Assert.Equal(0.1m, Literal("from orders where total == 0.1 select id"));
+
+		Fails("from orders where total == score select id", QlErrorCode.Type, 24);
+		Fails("from orders where total + score > 1",        QlErrorCode.Type, 24);
+	}
+
+	/// <summary>The literal on the right of the first `where`, as it was bound.</summary>
+	static object? Literal(string text)
+	{
+		var where  = (BoundWhere)Model.Bind(text).Clauses[0];
+		var binary = (BoundBinary)where.Condition;
+
+		return ((BoundLiteral)binary.Right).Value;
 	}
 
 	[Theory]
-	[InlineData("from orders where big + score > 1",       22)]
 	[InlineData("from orders where total + score > 1",     24)]
-	[InlineData("from orders where big > score",           22)]
 	[InlineData("from orders where status + 1 == 'x'",     25)]
 	[InlineData("from orders where status > 1",            25)]
 	[InlineData("from orders where active < true",         25)]
@@ -580,41 +604,50 @@ public sealed class BinderTests
 	}
 
 	/// <summary>
-	/// A number takes the type of what it meets only where it is exactly a value of that type: a decimal or a double
-	/// that would be rounded, toward zero or past the digits the type holds, is not one, and is refused.
+	/// A number takes the type of what it meets as C# reads it with that type's suffix, rounded as that literal
+	/// rounds: `1e-29` against a decimal is `0m`, `1e-400` against a double is 0, an integer past 2^53 against a
+	/// double is the double nearest to it. Only a number past the type's range is refused.
 	/// </summary>
 	[Theory]
-	[InlineData("from orders where total == 1e-29 select id")]
-	[InlineData("from orders where total == -1e-29 select id")]
-	[InlineData("from orders where total == 0.000000000000000000000000000001 select id")]
-	[InlineData("from orders where total == 1.00000000000000000000000000001 select id")]
-	[InlineData("from orders where score == 1e-400 select id")]
-	[InlineData("from orders where score == 1e-99999999999 select id")]
-	[InlineData("from orders where total == 1e-99999999999 select id")]
-	[InlineData("from orders where score == 9007199254740993 select id")]
-	[InlineData("from orders where score == 9007199254740993.0 select id")]
-	[InlineData("from orders where score == 9.007199254740993e15 select id")]
-	[InlineData("from orders where score == 90071992547409930e-1 select id")]
-	public void ANumberThatWouldBeRoundedIsRefused(string text)
+	[InlineData("from orders where total == 1e-29 select id",                               "0")]
+	[InlineData("from orders where total == -1e-29 select id",                              "0")]
+	[InlineData("from orders where total == 0.000000000000000000000000000001 select id",    "0")]
+	[InlineData("from orders where total == 1.00000000000000000000000000001 select id",     "1")]
+	[InlineData("from orders where total == 1e-99999999999 select id",                      "0")]
+	[InlineData("from orders where total == 0.1 select id",                                 "0.1")]
+	[InlineData("from orders where total == 1e-28 select id",                               "0.0000000000000000000000000001")]
+	[InlineData("from orders where total == 99999999999999999999 select id",                "99999999999999999999")]
+	[InlineData("from orders where score == 1e-400 select id",                              "0")]
+	[InlineData("from orders where score == 1e-99999999999 select id",                      "0")]
+	[InlineData("from orders where score == 9007199254740993 select id",                    "9007199254740992")]
+	[InlineData("from orders where score == 9007199254740993.0 select id",                  "9007199254740992")]
+	[InlineData("from orders where score == 9.007199254740993e15 select id",                "9007199254740992")]
+	[InlineData("from orders where score == 90071992547409930e-1 select id",                "9007199254740992")]
+	[InlineData("from orders where score == 99999999999999999999 select id",                "1E+20")]
+	[InlineData("from orders where score == 0.1 select id",                                 "0.1")]
+	public void ANumberIsReadAsTheTypeItMeets(string text, string value)
 	{
-		var error = Refused(text);
+		var literal = Literal(text);
 
-		Assert.Contains(error.Code, new[] { QlErrorCode.Type, QlErrorCode.Overflow });
+		Assert.Equal(value, literal switch
+		{
+			decimal exact => (exact / 1.000000000000000000000000000000000m).ToString(System.Globalization.CultureInfo.InvariantCulture),
+			double real   => real.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+			_             => literal?.ToString(),
+		});
 	}
 
+	/// <summary>A number past the range of the type it meets, or of every type when it meets none, overflows.</summary>
 	[Theory]
-	[InlineData("from orders where total == 1e-28 select id")]
-	[InlineData("from orders where total == 0.1 select id")]
-	[InlineData("from orders where total == 1.2500 select id")]
-	[InlineData("from orders where total == 1e3 select id")]
-	[InlineData("from orders where score == 0.1 select id")]
-	[InlineData("from orders where score == 9007199254740992 select id")]
-	[InlineData("from orders where score == 1e-300 select id")]
-	[InlineData("from orders where score == 0 select id")]
-	[InlineData("from orders where total == 0.0e5 select id")]
-	public void ANumberThatIsExactlyAValueOfTheTypeIsTaken(string text)
+	[InlineData("from orders where total == 1e30 select id",                  27)]
+	[InlineData("from orders where total == 1e400 select id",                 27)]
+	[InlineData("from orders where score == 1e400 select id",                 27)]
+	[InlineData("from orders where qty == 99999999999999999999 select id",    25)]
+	[InlineData("from orders select 99999999999999999999 as x",               19)]
+	[InlineData("from orders select 1e400 as x",                              19)]
+	public void ANumberPastItsRangeOverflows(string text, int position)
 	{
-		Assert.Empty(Describe(text).Parameters);
+		Fails(text, QlErrorCode.Overflow, position);
 	}
 
 	[Fact]

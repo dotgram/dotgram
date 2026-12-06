@@ -117,24 +117,29 @@ public sealed class ShippedExampleTests
 
 	sealed record QueryRequest(string Text, Dictionary<string, JsonElement>? Values);
 
-	/// <summary>The README's <c>Loose</c>, as it is written there.</summary>
-	static object? Loose(JsonElement value)
+	/// <summary>The README's <c>Values</c> and <c>Read</c>, as they are written there.</summary>
+	static Dictionary<string, object?>? Values(QlQueryInfo info, Dictionary<string, JsonElement>? given)
+	{
+		return given?.ToDictionary(v => v.Key, v => Read(v.Value, info.Parameters.FirstOrDefault(p => string.Equals(p.Name, v.Key, StringComparison.OrdinalIgnoreCase))?.Type));
+	}
+
+	static object? Read(JsonElement value, QlType? type)
 	{
 		switch (value.ValueKind)
 		{
 			case JsonValueKind.Number:
-				if (value.TryGetInt64(out var integer))
-					return integer;
-
-				if (value.TryGetDecimal(out var exact))
-					return exact;
-
-				return value.GetDouble();
+				return type switch
+				{
+					QlType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
+					QlType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
+					QlType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
+					_              => (object)value.GetDouble(),
+				};
 
 			case JsonValueKind.String: return value.GetString();
 			case JsonValueKind.True:   return true;
 			case JsonValueKind.False:  return false;
-			case JsonValueKind.Array:  return value.EnumerateArray().Select(Loose).ToList();
+			case JsonValueKind.Array:  return value.EnumerateArray().Select(item => Read(item, type)).ToList();
 			default:                   return null;
 		}
 	}
@@ -143,11 +148,13 @@ public sealed class ShippedExampleTests
 	static async Task<string> Endpoint(string body)
 	{
 		var request = JsonSerializer.Deserialize<QueryRequest>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
-		var values  = request.Values?.ToDictionary(v => v.Key, v => Loose(v.Value));
+		var model   = Model();
 
 		try
 		{
-			return await Model().ToJsonAsync(new AppDb(1), request.Text, values);
+			var values = Values(model.Describe(request.Text), request.Values);
+
+			return await model.ToJsonAsync(new AppDb(1), request.Text, values);
 		}
 		catch (QlException e)
 		{
@@ -161,6 +168,10 @@ public sealed class ShippedExampleTests
 		var json = await Endpoint("""{"text":"from orders where status in @statuses && total >= @min order by id select id","values":{"statuses":["paid","new"],"min":100.5}}""");
 
 		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[1],[3]],"count":2,"truncated":false,"result":"completed"}""", json);
+
+		// A JSON integer is read as the int its parameter is; a fraction stays a double, which an int does not take.
+		Assert.Equal("""{"status":"started","columns":["id"],"rows":[[3]],"count":1,"truncated":false,"result":"completed"}""", await Endpoint("""{"text":"from orders where id == @id select id","values":{"id":3}}"""));
+		Assert.Contains("\"code\":\"Parameter\"", await Endpoint("""{"text":"from orders where id == @id select id","values":{"id":3.5}}"""), StringComparison.Ordinal);
 
 		var refused = await Endpoint("""{"text":"from orders where price > 1"}""");
 
