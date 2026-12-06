@@ -2444,6 +2444,7 @@ namespace DotGram.Snapshots
 				return ties == null || ties.Count == 0 ? null : ties.ToArray();
 			}
 
+
 			/// <summary>
 			/// What a traced reading of this grammar does, told one call a thing it does (docs/syntax.md, §6.9).
 			/// </summary>
@@ -3666,8 +3667,8 @@ namespace DotGram.Snapshots
 						if (Line > 0)
 							text.Append(message.EndsWith(".", global::System.StringComparison.Ordinal) ? message.Substring(0, message.Length - 1) : message)
 								.Append(" at ")
-								.Append("line " + Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
-									", column " + Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture))
+								.Append(Line.ToString(global::System.Globalization.CultureInfo.InvariantCulture) +
+									":" + Column.ToString(global::System.Globalization.CultureInfo.InvariantCulture))
 								.Append('.');
 						else
 							text.Append(message);
