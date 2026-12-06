@@ -900,14 +900,14 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// that compile is most of the generator's time: seconds for a grammar of a thousand rules. The
 	/// compiler server keeps this assembly loaded, so the parser kept here is found again.
 	/// <para>
-	/// The budget is sixty-four million characters, 128 MB as .NET holds them: what the SQL parsers
-	/// of DotGram.Sql hold for both of its target frameworks, the largest this repository has, with
-	/// room for them to grow. Counted, those are 46 million in ten entries, most of it the parsers'
-	/// text — T-SQL's alone is eleven million a framework — and the two frameworks do not share it:
-	/// netstandard2.0 sees no MaybeNullWhenAttribute (the polyfill that has one is another
-	/// generator's output, which this one does not see), so its text lacks the annotation net10.0's
-	/// has. Their questions and answers are ten thousand between the grammars. A smaller budget
-	/// keeps them apart, and each build compiles a grammar again for one framework or the other. No
+	/// The budget is forty million characters, 80 MB as .NET holds them: what the SQL parsers of
+	/// DotGram.Sql hold, the largest this repository has, with room for them to grow. Counted, those
+	/// are 23 million in five entries, most of it the parsers' text — T-SQL's alone is eleven million
+	/// — and its two target frameworks hold them once: their parsers are one text (both see a
+	/// MaybeNullWhenAttribute: net10.0 the framework's, netstandard2.0 the one DotGram.Sql declares
+	/// itself, since a polyfill generator's is out of this one's sight), so the two compilations ask
+	/// the same question and keep one answer. Their questions and answers are ten thousand between the
+	/// grammars. A smaller budget keeps them apart, and each build compiles a grammar again. No
 	/// larger, though: a long-lived server is shared by every project and every checkout on the
 	/// machine, and each build of the generator it loads has a cache of its own. Two target
 	/// frameworks of one project whose texts are the same hold them once (Shared). The large strings
@@ -920,7 +920,7 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// </para>
 	/// </remarks>
 	static readonly CompileCache<CompileKey, Parser> Compiled = new(
-		budget:   64_000_000,
+		budget:   40_000_000,
 		capacity: 64,
 		strings:  static (key,    parser) => StringsOf(key, parser),
 		weight:   static (key,    parser) => WeightOf(key, parser),

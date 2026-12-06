@@ -13,6 +13,17 @@
 	<ItemGroup Condition="'$(_DotGramAnalyzerReferences)' != ''">
 		<CompilerVisibleProperty Include="DotGramVerifyCache" />
 	</ItemGroup>
+	<!-- A package that sets DotGramDeclaresMaybeNullWhen declares MaybeNullWhenAttribute in its netstandard2.0
+	     build from the one source in src/Shared, and takes it out of the polyfill. The generator annotates a
+	     generated TryParse's value with [MaybeNullWhen(false)] only where the compilation declares that type
+	     exactly once, and the polyfill is another generator, whose output this one does not see: without this,
+	     a netstandard2.0 consumer got parsers without the annotation a net10.0 one gets. -->
+	<PropertyGroup Condition="'$(DotGramDeclaresMaybeNullWhen)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
+		<MeziantouPolyfill_ExcludedPolyfills>T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute</MeziantouPolyfill_ExcludedPolyfills>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(DotGramDeclaresMaybeNullWhen)' == 'true' And '$(TargetFramework)' == 'netstandard2.0'">
+		<Compile Include="$(MSBuildThisFileDirectory)src/Shared/MaybeNullWhenAttribute.cs" Link="Shared/MaybeNullWhenAttribute.cs" />
+	</ItemGroup>
 	<!-- A page that ships in a package links to the repository as it was when the package was made:
 	     /blob/main/ and /tree/main/ become the version's tag, v$(Version), in the copy that is packed.
 	     The source keeps main, which is right for someone reading the repository; a reader of an

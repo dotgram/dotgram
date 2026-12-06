@@ -114,6 +114,8 @@ src/
 	                      ships on NuGet. Written against whole specifications, not as
 	                      teaching material — and, being an ordinary project the generator
 	                      runs over, it is where a real symbol resolver is exercised
+	Shared/               sources compiled into several packages rather than copied:
+	                      MaybeNullWhenAttribute.cs, for netstandard2.0 (Directory.Build.targets)
 examples/
 	DotGram.Examples/     whole parsers meant to be copied: a grammar, the class it
 	                      attaches to, and the code written against it. No test
