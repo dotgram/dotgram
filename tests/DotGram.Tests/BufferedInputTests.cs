@@ -335,9 +335,9 @@ public sealed partial class BufferedInputTests
 	/// A repetition whose turn begins with a known character is read through a door: the character
 	/// is looked at, and where it cannot begin a turn the turn is not read at all, which says nothing
 	/// about what would have ended it. The door is shut on a quiet reading alone, and a refused input
-	/// is read again recording, with the door open. A buffered reading once read its input once,
-	/// recording, with the door shut, and so named less than the string; it now reads as the string
-	/// does — quietly, and again where it was refused, the buffer holding the whole input a parse reads.
+	/// is read again recording, with the door open. A buffered reading reads its input once, recording,
+	/// and once read it with the door shut, so it named less than the string; its door now stands open
+	/// from the start of the reading, as the string's reading that records has it.
 	/// </remarks>
 	[Fact]
 	public void A_buffered_reading_expects_what_the_string_one_does()
