@@ -337,6 +337,24 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		}
 	}
 
+	/// <summary>
+	/// `in ()` is `Contains` over an empty array of the left side's type, and what that gives is the provider's.
+	/// Recorded here: every provider finds no row for it, and every row for `not in ()`, a null included.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AnEmptyInListIsContainsOverAnEmptyArray(string provider)
+	{
+		Assert.True(EmptyArray.In(Model.QueryData(databases.Get(provider), "from edges where id in () select id").Expression));
+
+		Assert.Equal("[]",              Answer(provider, "from edges where id in () order by id select id"));
+		Assert.Equal("[[1],[2],[3]]",   Answer(provider, "from edges where id not in () order by id select id"));
+		Assert.Equal("[]",              Answer(provider, "from edges where num in () order by id select id"));
+		Assert.Equal("[[1],[2],[3]]",   Answer(provider, "from edges where num not in () order by id select id"));
+		Assert.Equal("[]",              Answer(provider, "from edges where text in () order by id select id"));
+		Assert.Equal("[[1],[2],[3]]",   Answer(provider, "from edges where text not in () order by id select id"));
+	}
+
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ListsEmptyAndOfEitherNullability(string provider)
@@ -387,5 +405,27 @@ sealed class Wrapper<T>(IQueryable<T> inner, IQueryProvider provider) : IQueryab
 	IEnumerator IEnumerable.GetEnumerator()
 	{
 		return GetEnumerator();
+	}
+}
+
+/// <summary>Whether a tree holds an array written with no items.</summary>
+sealed class EmptyArray : ExpressionVisitor
+{
+	bool _found;
+
+	public static bool In(Expression tree)
+	{
+		var visitor = new EmptyArray();
+
+		visitor.Visit(tree);
+
+		return visitor._found;
+	}
+
+	protected override Expression VisitNewArray(NewArrayExpression node)
+	{
+		_found |= node.NodeType == ExpressionType.NewArrayInit && node.Expressions.Count == 0;
+
+		return base.VisitNewArray(node);
 	}
 }

@@ -332,7 +332,6 @@ public sealed class ParseTests
 	[InlineData("from t select",                      13)]
 	[InlineData("from t order a",                     13)]
 	[InlineData("from t where (a > 1",                19)]
-	[InlineData("from t where a in ()",               19)]
 	[InlineData("from t where a.b(",                  17)]
 	public void ASyntaxErrorSaysWhere(string text, int position)
 	{

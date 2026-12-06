@@ -106,7 +106,8 @@ select id, status, net
   strings in `'…'` or `"…"` with the escapes `\\`, `\'`, `\"` and `\uXXXX`; `true`, `false`, `null`;
   `timestamp '2026-01-01 10:00:00'` and `timestamptz '2026-01-01 10:00:00+02:00'`.
 - **Operators**, at C#'s precedence: `*` `/` `%`, `+` `-`, the comparisons `==` `!=` `<` `<=` `>`
-  `>=`, `&&`, `||`, and the unary `!` and `-`. `x [not] in (a, b)` (any values of the type of `x`), `x [not] in @list`,
+  `>=`, `&&`, `||`, and the unary `!` and `-`. `x [not] in (a, b)` (any values of the type of `x`, or
+  none: `in ()` is `Contains` over an empty array, which the provider answers), `x [not] in @list`,
   `x [not] between a and b`, `x is [not] null`, `x [not] like p` (below). `!` binds as in C#,
   tighter than any binary operator; where C# and SQL's `NOT` would read a text differently — `!a == b`, `!flag is null` —
   the text is refused and asks for `!(a == b)` or `(!a) == b`.
