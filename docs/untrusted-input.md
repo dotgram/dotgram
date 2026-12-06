@@ -37,7 +37,14 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   the nesting depth), `GRAM5016` (memory quadratic in a list's length), `GRAM5022` and `GRAM5023`
   (time quadratic in the length of a run refused at its end, in a file where a publication is not read
   by methods, or that names `eos`; nothing is said where the author's own options — `Direct = false`,
-  `Lexical = true`, the buffered options, a grammar that recovers — leave no copies to drop). Silence
+  `Lexical = true`, the buffered options, a grammar that recovers — leave no copies to drop), and
+  `GRAM5021` (a rule read as it is written past a recognizer that may not move: a refusal costs time
+  up to the square of the input where the rule comes back to itself once and what follows the call
+  back reads one way, a `find` over a text of refused starts up to the cube, and time exponential in
+  the input where it comes back twice or what follows reads in several ways — bound such input by
+  length and time, or write the rule so that the recognizer moves). Read from a string, such a
+  refusal goes as deep as the input is long: with `MaxExtraStacks` set, a long refused input ends in
+  `InsufficientExecutionStackException` once those stacks are used. Silence
   is not a proof, as those messages say themselves ([diagnostics](diagnostics.md)): no option or check promises linear
   time for a grammar of yours, so test it on the refused inputs you expect.
 - **The packages.** `DotGram.Finance` reads a FIX stream a message at a time, each at most the

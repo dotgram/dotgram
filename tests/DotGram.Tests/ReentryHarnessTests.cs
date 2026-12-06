@@ -193,9 +193,9 @@ public sealed class ReentryHarnessTests
 	];
 
 	/// <summary>
-	/// Grammars a check on the rule and the position would answer otherwise than the parser without it, each with why:
-	/// what reads on the cycle is not only the text and the position. They are not checked, and are generated as the
-	/// parser without the check is.
+	/// Grammars the count answers otherwise than the parser without it, each with why: what reads on the cycle is not only
+	/// the text and the position. They are counted all the same — every parse ends — and a reading that needed the rule
+	/// entered at one position more often than the input left plus one is refused.
 	/// </summary>
 	static readonly (string Grammar, string Why)[] Known =
 	[
@@ -687,8 +687,9 @@ public sealed class ReentryHarnessTests
 	/// <summary>
 	/// The shapes held to the reference: a rule read as it is written (a guard on the way keeps it so), with a call back
 	/// that something reads after — once or in a way that may read nothing — or that a lookahead sees, a base that may
-	/// read nothing, a binding, the rule reached through another, a hook that writes the context on the way, and a top that
-	/// calls it twice at one position.
+	/// read nothing, a binding, the rule reached through another, a hook that writes the context on the way, calls back
+	/// inside braces and under a negative lookahead, nothing read after the call back, and a top that calls it twice at one
+	/// position.
 	/// </summary>
 	static readonly string[] Written =
 	[
@@ -699,6 +700,11 @@ public sealed class ReentryHarnessTests
 		"A = {B} | {R} & A & $q: ({S}) & when @(true)",
 		"A = {B} | ?=({R} & A) & 'b' & {S} & when @(true)",
 		"A = {B} | {R} & when @(context.Bump() > 0) & A & {S}",
+		"A = {B} | { {R} & A } & {S} & when @(true)",
+		"A = {B} | {R} & { A & {S} } & when @(true)",
+		"A = ?!({R} & A & 'b' & 'b') & {B} & when @(true) | {R} & A & {S} & when @(true)",
+		"A = {B} | {R} & ?!(A & 'c') & A & {S} & when @(true)",
+		"A = {B} & when @(true) | {R} & A",
 	];
 
 	/// <summary>The grammars of <see cref="Written"/>: a short grid on every run, the whole one where the harness is asked for.</summary>
@@ -721,9 +727,8 @@ public sealed class ReentryHarnessTests
 	/// Two layers, input by input up to four items over each grammar's alphabet (three on an ordinary run), by methods and in the engine: the
 	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
 	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
-	/// what the reference without any check answers wherever the latter ends. Where the checked reference does not end
-	/// (a rule the count leaves as written), the generated parser is the one without the check, character for character;
-	/// where a hook names the context, nothing of the count is written into it.
+	/// what the reference without any check answers wherever the latter ends. Where the checked reference passes its budget,
+	/// nothing is compared; where a hook names the context, the parser is held to being counted.
 	/// </summary>
 	[Fact]
 	public void The_count_agrees_with_the_reference_with_it_and_without()
@@ -771,8 +776,7 @@ public sealed class ReentryHarnessTests
 	/// </summary>
 	static (bool Bounded, int Ended, int Rounds) Referenced(string grammar, ConcurrentQueue<string> failures)
 	{
-		// A hook that names the context has no reference semantics; such a rule is not counted. Its parser is not asserted to
-		// be the one without the check: the check decides which rules a run's end is remembered for there.
+		// A hook that names the context has no reference semantics: such a rule is held to being counted only.
 		if (grammar.Contains("context", StringComparison.Ordinal))
 		{
 			foreach (var direct in new[] { true, false })
@@ -786,8 +790,8 @@ public sealed class ReentryHarnessTests
 					break;
 				}
 
-				if (built.Source.Contains("reentries", StringComparison.Ordinal))
-					failures.Enqueue($"{(direct ? "direct" : "engine")}: a cycle with a hook on the context is counted\n{grammar}");
+				if (!built.Source.Contains("reentries", StringComparison.Ordinal))
+					failures.Enqueue($"{(direct ? "direct" : "engine")}: a cycle with a hook on the context is not counted\n{grammar}");
 			}
 
 			return (false, 0, 0);
@@ -827,11 +831,6 @@ public sealed class ReentryHarnessTests
 
 				break;
 			}
-
-			// Where the reference with the check goes round, the rule is one the count leaves as it was: the parser is the
-			// one without the check, character for character, whatever it answers there.
-			if (references.Any(static one => one.Checks == "LOOP") && Build(grammar, direct, tape: false, buffered: false, unchecked_: true) is { } without && without.Source != built.Source)
-				failures.Enqueue($"{(direct ? "direct" : "engine")}: the reference with the check goes round, and the parser is not the one without the check\n{grammar}");
 
 			for (var at = 0; at < inputs.Length; at++)
 			{
@@ -1034,11 +1033,18 @@ public sealed class ReentryHarnessTests
 			Assert.True(tally.Resplit > 0, "no valued fixture was split differently from the oracle: the classifier saw nothing");
 	}
 
-	/// <summary>The grammars a check on the position would answer otherwise: found, told and generated as without the check, in every reading.</summary>
+	/// <summary>
+	/// The grammars a check on the position answers otherwise: found, told and counted in every reading; every input up to
+	/// four items ends; and some input the parser without the check accepted is refused, so each is a change and not a
+	/// grammar that merely looks like one.
+	/// </summary>
 	[Fact]
-	public void Known_disagreements_are_not_checked()
+	public void Known_disagreements_are_counted()
 	{
 		foreach (var (grammar, why) in Known)
+		{
+			var changed = 0;
+
 			foreach (var direct in new[] { true, false })
 				foreach (var tape in new[] { false, true })
 					foreach (var buffered in new[] { false, true })
@@ -1047,8 +1053,48 @@ public sealed class ReentryHarnessTests
 						var oracle     = Build(grammar, direct, tape, buffered, unchecked_: true)!;
 
 						Assert.True(checkedOne.Marked, why);
-						Assert.Equal(oracle.Source, checkedOne.Source);
+						Assert.Contains("reentries", checkedOne.Source, StringComparison.Ordinal);
+
+						if (buffered)
+							continue;
+
+						foreach (var input in Inputs(Alphabet(grammar), 4))
+						{
+							var got      = Answer(Patient(checkedOne.Assembly), input, typeof(string));
+							var expected = Answer(oracle.Assembly, input, typeof(string));
+
+							Assert.True(got != "LOOP" && !got.StartsWith("EXC", StringComparison.Ordinal), $"\"{input}\": {got}\n{grammar}");
+
+							if (expected.StartsWith("ok@", StringComparison.Ordinal) && !got.StartsWith("ok@", StringComparison.Ordinal))
+								changed++;
+						}
 					}
+
+			Assert.True(changed > 0, $"no input the parser without the check accepted is refused: {why}\n{grammar}");
+		}
+	}
+
+	/// <summary>
+	/// The changes the release notes name, answer by answer, by methods and in the engine: what the parser without the count
+	/// answered, and what the counted one answers.
+	/// </summary>
+	[Theory]
+	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "", "ok@0 5", "no@0")]
+	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "a", "ok@1 5", "no@")]
+	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "a", "ok@1", "no@")]
+	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "ab", "ok@2", "no@")]
+	[InlineData("context : @Ctx\nT = A & 'x' | when @(context.Depth >= 5) & 'a'\nA = 'a' | @Still & when @(context.Bump() < 10) & A & 'b'", "a", "ok@1", "no@")]
+	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "x", "ok@1", "no@")]
+	public void The_changed_answers_are_the_ones_the_notes_name(string grammar, string input, string before, string after)
+	{
+		foreach (var direct in new[] { true, false })
+		{
+			var oracle     = Build(grammar, direct, tape: false, buffered: false, unchecked_: true)!;
+			var checkedOne = Build(grammar, direct, tape: false, buffered: false, unchecked_: false)!;
+
+			Assert.StartsWith(before, Answer(Patient(oracle.Assembly), input, typeof(string)), StringComparison.Ordinal);
+			Assert.StartsWith(after, Answer(Patient(checkedOne.Assembly), input, typeof(string)), StringComparison.Ordinal);
+		}
 	}
 
 	[Fact]

@@ -392,8 +392,9 @@ sealed partial class GrammarNormalizer
 			Reentry.Reenters,
 			$"'{rule.Name}' comes back to itself past {shown}, which may succeed without moving (docs/syntax.md §7.2). " +
 			$"Where it does not move, this is {StandingRefusedMarker}: {why}. The rule is read as it is " +
-			"written there, and a parse that has to give up on that alternative goes round until the stack or memory " +
-			$"runs out. Make the rule without {shown} one §4.3 accepts, or {Moving(prefixes, shown)}.",
+			"written there, and an entry of it deeper than the input left from that position, plus one, fails as an " +
+			"alternative does, so every parse ends, in time that may grow fast with the input a refusal has to give up. " +
+			$"Make the rule without {shown} one §4.3 accepts, or {Moving(prefixes, shown)}.",
 			declaration.At.Position,
 			declaration.At.Length,
 			GramSeverity.Info));

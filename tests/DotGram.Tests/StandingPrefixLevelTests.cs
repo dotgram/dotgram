@@ -86,7 +86,7 @@ public sealed class StandingPrefixLevelTests
 
 		Assert.Equal("GRAM5021", told.Id);
 		Assert.Equal(GramSeverity.Info, told.Severity);
-		Assert.Contains("goes round until the stack or memory runs out", told.Message, StringComparison.Ordinal);
+		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
 
 		Assert.Equal("1", Run(result, "1"));
 		Assert.Equal("no", Run(result, "x"));

@@ -283,11 +283,11 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A recursion that ends only because a construction wrote the context and the recognizer read it on the next
-	/// entry at the same position is not checked: what the context says is not the position's. It is written as the
-	/// parser without the check is.
+	/// entry at the same position is not cut at once — what the context says is not the position's — but counted, as
+	/// every rule that comes back to itself where it stands is: every parse of it ends.
 	/// </summary>
 	[Fact]
-	public void A_recursion_that_moves_only_through_the_context_is_not_checked()
+	public void A_recursion_that_moves_only_through_the_context_is_counted()
 	{
 		const string Grammar = "context : @Ctx\nA : @int = \"\" => @(context.Bump())\nT : @int = @Stand & a: A & n: T => @(n) | 'x' => @(0)\nparse T";
 
@@ -321,7 +321,9 @@ public sealed class ReentryTests
 				}
 			}).ToArray();
 
-			Assert.Equal(sources[1], sources[0]);
+			Assert.NotEqual(sources[1], sources[0]);
+			Assert.Contains("reentries", sources[0], StringComparison.Ordinal);
+			Assert.DoesNotContain("reentries", sources[1], StringComparison.Ordinal);
 		}
 	}
 
@@ -580,7 +582,7 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A cycle through a rule made out of a nested recovery is found on the rule as made, and told once; cut at once
-	/// where nothing is read after the call back.
+	/// where nothing is read after the call back, counted where something is.
 	/// </summary>
 	[Fact]
 	public void A_cycle_through_a_lifted_rule_is_told()
@@ -591,7 +593,8 @@ public sealed class ReentryTests
 		var graph = ExponentialRepetitionTests.Graph(Counted + "\nparse T", lexical: false, out _);
 
 		Assert.Contains(graph.Rules, rule => graph.Lifted.ContainsKey(rule) && Reentry.Found(graph, rule));
-		Assert.False(Reentry.Any(graph));
+		Assert.Empty(Reentry.MarkedRules(graph));
+		Assert.Contains(graph.Rules, rule => graph.Lifted.ContainsKey(rule) && Reentry.Bounded(graph, rule));
 		Assert.Single(Reported(Counted), static one => one.Id == Reentry.Reenters);
 		Assert.Single(Reported(Cut), static one => one.Id == Reentry.Reenters);
 
@@ -620,7 +623,7 @@ public sealed class ReentryTests
 		Assert.Equal(GramSeverity.Info, Assert.Single(said).Severity);
 		Assert.Contains(told, said[0].Message, StringComparison.Ordinal);
 		Assert.Equal(cut, said[0].Message.Contains("fails as an alternative does instead of going round for ever", StringComparison.Ordinal));
-		Assert.Equal(!cut, said[0].Message.Contains("goes round until the stack or memory runs out", StringComparison.Ordinal));
+		Assert.Equal(!cut, said[0].Message.Contains("so every parse ends", StringComparison.Ordinal));
 	}
 
 	[Theory]
