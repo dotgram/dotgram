@@ -2045,7 +2045,7 @@ public sealed class ExampleTests
 	public void And_that_is_what_a_message_needs()
 	{
 		Assert.Equal(
-			["unknown key 'port' at line 3, column 1"],
+			["unknown key 'port' at 3:1"],
 			Config.Unknown(Settings, "host"));
 	}
 
