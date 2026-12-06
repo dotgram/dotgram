@@ -136,7 +136,13 @@ static class Coercion
 
 				// The shortest text that reads back as the same double, and the decimal that text says: 0.1 is 0.1m,
 				// not 0.1000000000000000055511151231257827m, so that `where price == @p` finds the row on every runtime.
-				return decimal.TryParse(Shortest(real), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+				if (!decimal.TryParse(Shortest(real), NumberStyles.Float, CultureInfo.InvariantCulture, out result))
+					return false;
+
+				// And that decimal reads back as the same double: one finer than a decimal holds, 1e-29, would be
+				// rounded to another number, 0, and is refused instead. Read back through its text, which is exact,
+				// not by a cast, which divides by a power of ten that a double does not hold past 1e22.
+				return double.Parse(result.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture) == real;
 			}
 
 			case ulong unsigned:

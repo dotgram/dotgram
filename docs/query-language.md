@@ -169,7 +169,7 @@ refused with `QlErrorCode.Parameter`:
 | --- | --- |
 | `bool` | `bool` |
 | `int`, `long` | any integer in range; a `decimal` or a `double` with an integral value in range |
-| `decimal` | any integer; `decimal`; `double`, by its shortest decimal text |
+| `decimal` | any integer; `decimal`; `double`, by its shortest decimal text where that decimal reads back as the same `double` (not `1e-29`, which a `decimal` rounds to 0) |
 | `double` | any integer up to 2^53; `decimal`; `double` |
 | `string` | `string` |
 | `DateTime` | `DateTime`; an ISO 8601 string without an offset, or with `Z` |

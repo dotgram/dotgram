@@ -72,6 +72,18 @@ public sealed class CoercionTests
 		yield return new(1e300,                   QlType.Decimal, refused);
 		yield return new("7",                     QlType.Decimal, refused);
 
+		// A double the decimal does not hold, its shortest text read back as another value, is refused, not rounded.
+		yield return new(1e-28,                   QlType.Decimal, 0.0000000000000000000000000001m);
+		yield return new(1e-29,                   QlType.Decimal, refused);
+		yield return new(-1e-29,                  QlType.Decimal, refused);
+		yield return new(1.5e-28,                 QlType.Decimal, refused);
+		yield return new(1.2345678901234567e-20,  QlType.Decimal, refused);
+		yield return new(0.30000000000000004,     QlType.Decimal, 0.30000000000000004m);
+		yield return new(1e28,                    QlType.Decimal, 10000000000000000000000000000m);
+		yield return new(-0.0,                    QlType.Decimal, 0m);
+		yield return new(123456.78901234567,      QlType.Decimal, 123456.78901234567m);
+		yield return new(1.7976931348623157e308,  QlType.Decimal, refused);
+
 		// double: an integer up to 2^53, a decimal, a finite double.
 		yield return new(8,                       QlType.Double, 8.0);
 		yield return new(9007199254740992L,       QlType.Double, 9007199254740992.0);
