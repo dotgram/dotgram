@@ -159,6 +159,84 @@ public sealed class ConstructorAlternativesTests
 	}
 
 	/// <summary>
+	/// A rule built by its type's properties (§7.3's second way) is held to the same test as one built by a
+	/// constructor: a capture the property it fills cannot hold is said on the capture, where the initializer
+	/// the generator wrote did not compile (CS0029). A property that may be nothing takes what its type
+	/// without the '?' takes.
+	/// </summary>
+	[Theory]
+	[InlineData(
+		"public sealed class Pair { public int Left { get; set; } public string Right { get; set; } = \"\"; }",
+		"Other : @Pair = left: W & ';' & right: W", "left: W & ';' &")]
+	[InlineData(
+		"public sealed class Pair { public int Left { get; set; } public string Right { get; set; } = \"\"; }",
+		"Num : long = ['0'..'9']+ => @long.Parse(parserText)\nOther : @Pair = left: Num & ';' & right: W", "left: Num")]
+	[InlineData(
+		"public sealed class Pair { public int? Left { get; set; } public string Right { get; set; } = \"\"; }",
+		"Other : @Pair = left: W & ';' & right: W", "left: W & ';' &")]
+	[InlineData(
+		"public sealed class Pair { public int? Left { get; set; } public string Right { get; set; } = \"\"; }",
+		"Num : long = ['0'..'9']+ => @long.Parse(parserText)\nOther : @Pair = left: Num & ';' & right: W", "left: Num")]
+	[InlineData(
+		"public sealed class Many { public string Head { get; set; } = \"\"; public string[] Rest { get; set; } = []; }",
+		"Other : @Many = head: W & (',' & rest: W)+", "rest: W")]
+	[InlineData(
+		"public sealed class Pair { public string Left { get; set; } = \"\"; public int Right { get; set; } }",
+		"Other : @Pair = left: W | left: W & ';' & right: W", "right: W")]
+	public void What_a_property_cannot_hold_is_said_on_the_grammar(string type, string rule, string at)
+	{
+		var source = Hosted(Words + rule + "\nparse Other", type);
+		var run    = GeneratorDriverTests.RunGenerator(source);
+		var said   = Assert.Single(run.Diagnostics, static one => one.Severity == DiagnosticSeverity.Error);
+
+		Assert.Equal(GrammarNormalizer.ConstructionTypeMismatch, said.Id);
+		Assert.StartsWith(at, source.Substring(said.Location.SourceSpan.Start), StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// What C# converts on its own is left alone, as for a constructor: an <c>int</c> into an <c>int?</c> or a
+	/// <c>long</c>, text into a <c>string?</c> or an <c>object</c>, and anything into a type of the host's, which may
+	/// declare a conversion of its own.
+	/// </summary>
+	[Theory]
+	[InlineData("public int? Value { get; set; }",    "Num : int = ['0'..'9']+ => @int.Parse(parserText)",  "42")]
+	[InlineData("public long Value { get; set; }",    "Num : int = ['0'..'9']+ => @int.Parse(parserText)",  "42")]
+	[InlineData("public long? Value { get; set; }",   "Num : int = ['0'..'9']+ => @int.Parse(parserText)",  "42")]
+	[InlineData("public double? Value { get; set; }", "Num : long = ['0'..'9']+ => @long.Parse(parserText)", "42")]
+	[InlineData("public string? Value { get; set; }", "Num = ['0'..'9']+",                                 "42")]
+	[InlineData("public object? Value { get; set; }", "Num = ['0'..'9']+",                                 "42")]
+	[InlineData("public Digits? Value { get; set; }", "Num = ['0'..'9']+",                                 "<42>")]
+	public void What_a_property_can_hold_builds(string property, string number, string expected)
+	{
+		const string digits =
+			"public sealed class Digits { public Digits(string text) { Text = text; } public string Text { get; } " +
+			"public static implicit operator Digits(string text) { return new Digits(text); } public override string ToString() { return \"<\" + Text + \">\"; } }\n";
+
+		var assembly = GeneratorDriverTests.Build(Hosted(
+			number + "\nOther : @Box = value: Num\nparse Other",
+			"public sealed class Box { " + property + " }\n" + digits), permittedWarning: "GRAM5007");
+		var value    = EmittedCode.Match(assembly, "Probe", "TryParseOther", "42").Value!;
+
+		Assert.Equal(expected, value.GetType().GetProperty("Value")!.GetValue(value)!.ToString());
+	}
+
+	/// <summary>
+	/// A rule nothing reaches is not generated, so whatever it builds never reaches the C# compiler: a
+	/// grammar with one that fills a property with what it cannot hold built before, and still builds.
+	/// </summary>
+	[Fact]
+	public void A_rule_nothing_reaches_is_not_held_to_its_properties()
+	{
+		var source = Hosted(
+			Words + "Lost : @Box = value: W\nOther = W\nparse Other",
+			"public sealed class Box { public int Value { get; set; } }");
+		var run    = GeneratorDriverTests.RunGenerator(source, out var output);
+
+		Assert.Empty(run.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error));
+		Assert.Empty(output.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity == DiagnosticSeverity.Error));
+	}
+
+	/// <summary>
 	/// An alternative that makes fewer captures is built by the largest constructor they cover, where
 	/// the author wrote one: the rule's own constructor, handed nothing, is for an alternative no other
 	/// constructor fits.
