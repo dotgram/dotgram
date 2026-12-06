@@ -572,7 +572,8 @@ sealed class GramGenerator : IIncrementalGenerator
 	const string ReportProperty = "build_property.DotGramReportGeneration";
 
 	/// <summary>
-	/// What `DotGramReportGeneration` asked for: <c>none</c>, <c>summary</c> or <c>full</c>, in any case.
+	/// What `DotGramReportGeneration` asked for: <c>none</c>, <c>summary</c> or <c>full</c>, in any case;
+	/// <c>true</c> is <c>full</c> and <c>false</c> is <c>none</c>.
 	/// </summary>
 	/// <remarks>
 	/// Anything else is <see cref="Reporting.None"/>, which is also what an unset property means, and is
@@ -582,19 +583,19 @@ sealed class GramGenerator : IIncrementalGenerator
 	{
 		return asked.Trim().ToLowerInvariant() switch
 		{
-			"full"    => Reporting.Full,
-			"summary" => Reporting.Summary,
-			_         => Reporting.None,
+			"full" or "true" => Reporting.Full,
+			"summary"        => Reporting.Summary,
+			_                => Reporting.None,
 		};
 	}
 
 	/// <summary>
-	/// Whether the property's value is one it takes: <c>none</c>, <c>summary</c> or <c>full</c> in any case,
-	/// or nothing, which is what a project that does not set it hands on.
+	/// Whether the property's value is one it takes: <c>none</c>, <c>summary</c>, <c>full</c>, <c>true</c> or
+	/// <c>false</c> in any case, or nothing, which is what a project that does not set it hands on.
 	/// </summary>
 	internal static bool IsReportLevel(string asked)
 	{
-		return asked.Trim().ToLowerInvariant() is "" or "none" or "summary" or "full";
+		return asked.Trim().ToLowerInvariant() is "" or "none" or "summary" or "full" or "true" or "false";
 	}
 
 	/// <summary>

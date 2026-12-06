@@ -3557,7 +3557,7 @@ it compiles afresh. What is kept is bounded — up to about 80 MB for each versi
 the server has loaded, and at most 64 parsers — and a parser the compile failed inside of
 (`GRAM0001`) is not kept. Builds inside an editor keep nothing. A generation report says `cached` where its time would
 be. That report is asked for with the property `DotGramReportGeneration`, which takes `none` (the default), `summary`
-or `full`; any other value is read as `none` and said once (`GRAM0013`).
+or `full` (`true` and `false` are also accepted, as `full` and `none`); any other value is read as `none` and said once (`GRAM0013`).
 
 ```xml
 <PropertyGroup>

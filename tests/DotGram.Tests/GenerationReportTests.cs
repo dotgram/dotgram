@@ -78,14 +78,38 @@ public sealed class GenerationReportTests
 		Assert.DoesNotContain(run.Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
 	}
 
-	/// <summary>
-	/// Any other value is read as <c>none</c> and said once: <c>true</c> and <c>false</c>, which the
-	/// property once took for <c>full</c> and <c>none</c>, and a level misspelt.
-	/// </summary>
+	/// <summary><c>true</c> is <c>full</c>, in any case, and says nothing about it.</summary>
 	[Theory]
 	[InlineData("true")]
-	[InlineData("false")]
 	[InlineData("TRUE")]
+	[InlineData(" True ")]
+	public void True_asks_for_the_full_report_and_is_no_warning(string level)
+	{
+		var run = Run(Source, level);
+
+		Assert.Contains("DotGram: Parser,", Report(run), StringComparison.Ordinal);
+		Assert.Contains("mode=characters", Detail(run), StringComparison.Ordinal);
+		Assert.DoesNotContain(run.Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
+	}
+
+	/// <summary><c>false</c> is <c>none</c>: no report and no warning.</summary>
+	[Theory]
+	[InlineData("false")]
+	[InlineData("FALSE")]
+	public void False_asks_for_no_report_and_is_no_warning(string level)
+	{
+		var run = Run(Source, level);
+
+		Assert.DoesNotContain(run.Diagnostics, static diagnostic => diagnostic.Id == "GRAM0013");
+		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReport.g.cs", StringComparison.Ordinal));
+		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReportDetail.g.cs", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// Any other value is read as <c>none</c> and said once: a level misspelt, or a word that is not one.
+	/// </summary>
+	[Theory]
+	[InlineData("yes")]
 	[InlineData("sumary")]
 	public void A_value_the_property_does_not_take_is_a_warning_and_no_report(string level)
 	{
@@ -95,7 +119,7 @@ public sealed class GenerationReportTests
 		Assert.Equal(DiagnosticSeverity.Warning, refused.Severity);
 		Assert.Equal(Location.None, refused.Location);
 		Assert.Contains($"'{level}'", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
-		Assert.Contains("none, summary or full", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+		Assert.Contains("none, summary, full, true or false", refused.GetMessage(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
 		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReport.g.cs", StringComparison.Ordinal));
 		Assert.DoesNotContain(run.GeneratedTrees, static tree => tree.FilePath.EndsWith(".DotGramReportDetail.g.cs", StringComparison.Ordinal));
 	}
