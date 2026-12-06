@@ -171,7 +171,7 @@ public static partial class Config
 
 			var (line, column) = PlaceOf(text, entry.Where.Offset);
 
-			said.Add($"unknown key '{entry.Key}' at line {line}, column {column}");
+			said.Add($"unknown key '{entry.Key}' at {line}:{column}");
 		}
 
 		return [.. said];

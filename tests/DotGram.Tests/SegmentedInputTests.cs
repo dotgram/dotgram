@@ -800,13 +800,13 @@ public sealed class SegmentedInputTests
 			var listed = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParseFeed", typeof(IReadOnlyList<string>), segments));
 			var said   = Assert.IsType<FormatException>(listed.InnerException).Message;
 
-			Assert.Matches(@" at line \d+, column \d+\.$", said);
+			Assert.Matches(@" at \d+:\d+\.$", said);
 
 			var streamed = Assert.Throws<FormatException>(() =>
 				((System.Collections.IEnumerable)Invoke(parser, "ParseFeed", typeof(IEnumerable<string>), segments.Select(one => one))!)
 					.Cast<object>().ToList());
 
-			Assert.Matches(@" at line \d+, column \d+\.$", streamed.Message);
+			Assert.Matches(@" at \d+:\d+\.$", streamed.Message);
 		}
 
 		Assert.Equal(

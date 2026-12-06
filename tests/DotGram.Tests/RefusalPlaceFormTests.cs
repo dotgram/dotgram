@@ -186,11 +186,11 @@ public sealed partial class RefusalPlaceFormTests
 		var refusing   = Build(Segments, buffered: false);
 		var recovering = Build(Recovering, buffered: false);
 		string[] input = ["a\nb", "a\n", "x"];
-		var said       = new List<(string Form, string Message, bool Briefly)>
+		var said       = new List<(string Form, string Message)>
 		{
-			("parse, list", Thrown(() => Call(refusing, "ParseRows", typeof(IReadOnlyList<string>), input)), false),
-			("parse, streamed", Thrown(() => Call(refusing, "ParseRows", typeof(IEnumerable<string>), input.Select(static one => one))), false),
-			("yield", Thrown(() => Call(refusing, "Lazy", typeof(IReadOnlyList<string>), input)), false),
+			("parse, list", Thrown(() => Call(refusing, "ParseRows", typeof(IReadOnlyList<string>), input))),
+			("parse, streamed", Thrown(() => Call(refusing, "ParseRows", typeof(IEnumerable<string>), input.Select(static one => one)))),
+			("yield", Thrown(() => Call(refusing, "Lazy", typeof(IReadOnlyList<string>), input))),
 		};
 
 		var listed = (string[])Call(recovering, "ParseRows", typeof(IReadOnlyList<string>), input)!;
@@ -201,25 +201,23 @@ public sealed partial class RefusalPlaceFormTests
 		Assert.Equal(3, listed.Length);
 		Assert.Equal(3, told.Length);
 
-		said.Add(("recover, list", listed[2], true));
-		said.Add(("recover, streamed", told[2], true));
+		said.Add(("recover, list", listed[2]));
+		said.Add(("recover, streamed", told[2]));
 
-		foreach (var (form, message, briefly) in said)
-			Assert.True(message.EndsWith(" at " + Spoken(3, 1, briefly) + ".", StringComparison.Ordinal), $"{form}: {message}");
+		foreach (var (form, message) in said)
+			Assert.True(message.EndsWith(" at " + Spoken(3, 1) + ".", StringComparison.Ordinal), $"{form}: {message}");
 
 		// The yield's refused element says what the parse of the whole list says there.
 		Assert.Equal(said[0].Message, said[2].Message);
 	}
 
 	/// <summary>
-	/// A line and a column as the generator spells them (<c>CSharpEmitter.SpokenPlace</c>): a recovered
-	/// element's message briefly, every other form in words. The one place here that changes with it.
+	/// A line and a column as the generator spells them (<c>CSharpEmitter.SpokenPlace</c>): <c>line:column</c>,
+	/// the one place here that changes with it.
 	/// </summary>
-	static string Spoken(int line, int column, bool briefly)
+	static string Spoken(int line, int column)
 	{
-		return briefly
-			? line.ToString(CultureInfo.InvariantCulture) + ":" + column.ToString(CultureInfo.InvariantCulture)
-			: "line " + line.ToString(CultureInfo.InvariantCulture) + ", column " + column.ToString(CultureInfo.InvariantCulture);
+		return line.ToString(CultureInfo.InvariantCulture) + ":" + column.ToString(CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>An offset, the last thing a message says before its full stop.</summary>
