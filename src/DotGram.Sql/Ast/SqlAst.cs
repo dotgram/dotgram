@@ -17,14 +17,10 @@ namespace DotGram.Sql.Ast;
 /// tree equals its own reparse, located or not.
 /// </para>
 /// <para>
-/// Nor does it compare how a construct was spelled where the reference gives two spellings one meaning:
-/// <c>a != b</c> equals <c>a &lt;&gt; b</c> and <c>DROP PROC p</c> equals <c>DROP PROCEDURE p</c>, and both hash
-/// alike, while each node still holds its spelling and the writer prints it. Whoever needs the written
-/// form compares those properties as well.
-/// </para>
-/// <para>
-/// Nor by which of a constant's forms was written: a literal written as quoted text holds its value, and how it was
-/// written is its <see cref="LiteralSpelling"/>, so <c>'a'</c>, PostgreSQL's <c>E'a'</c> and <c>$$a$$</c> are equal.
+/// Everything else it compares, how a construct was spelled included: <c>a != b</c> and <c>a &lt;&gt; b</c>,
+/// <c>DROP PROC p</c> and <c>DROP PROCEDURE p</c>, and a constant written as <c>'a'</c>, PostgreSQL's <c>E'a'</c> or
+/// <c>$$a$$</c> are unequal trees. <see cref="SqlComparer.Semantic"/> compares them leaving the spelling out, and
+/// finds those equal.
 /// </para>
 /// </remarks>
 public interface ISqlNode : ISqlSpan;
@@ -41,12 +37,13 @@ public interface ISqlNode : ISqlSpan;
 /// two spellings are one tree and the writer has to pick one, which loses the other.
 /// </para>
 /// <para>
-/// Equality and the hash leave such a property out, as they leave out the span: it is held in a
-/// <see cref="SqlSpelling{T}"/>, whose values are all equal, so two trees that differ only in how
-/// something was spelled are equal and hash alike. A flag that says what a construct is rather than how it
-/// was written — <c>MAX</c> on a character type with no length, hexits against bits — is not marked, and
-/// stays in equality. A literal's <see cref="LiteralSpelling"/>, how a constant written as quoted text was written, is
-/// marked and held the same way.
+/// Equality and the hash compare such a property as they compare every other, so two trees that differ only
+/// in how something was spelled are unequal. <see cref="SqlComparer.Semantic"/> leaves the marked properties out,
+/// and nothing else: the property is held in a <see cref="SqlSpelling{T}"/>, which answers equal and hashes as
+/// nothing inside that comparer. A flag that says what a construct is rather than how it was written — <c>MAX</c>
+/// on a character type with no length, hexits against bits — is not marked, and that comparer compares it too. A
+/// literal's <see cref="LiteralSpelling"/>, how a constant written as quoted text was written, is marked and held
+/// the same way.
 /// </para>
 /// <para>
 /// It is here so that the check can find them. <c>SqlWriterCoverageTests</c> asks of every property
@@ -1498,8 +1495,9 @@ public sealed record ListaggOverflow(bool Truncate, Expression? Filler = null, b
 /// <remarks>
 /// A constant written as quoted text — a string, a date, an interval, a binary or bit string, a typed constant — holds
 /// its value in <c>Text</c>: the quotes, the doubled quotes, the escapes, the parts it was continued in and what stood
-/// between them resolved. How it was written is its <c>Spelling</c>, a <see cref="LiteralSpelling"/> that takes no part
-/// in equality or the hash, so <c>'a'</c> and PostgreSQL's <c>E'a'</c> are one tree and each prints back as written.
+/// between them resolved. How it was written is its <c>Spelling</c>, a <see cref="LiteralSpelling"/>, so <c>'a'</c> and
+/// PostgreSQL's <c>E'a'</c> are unequal under equality, equal under <see cref="SqlComparer.Semantic"/>, and each prints
+/// back as written.
 /// <c>Spelling</c> is null where the text is what the dialect's writer prints for the value anyway.
 /// </remarks>
 public abstract partial record LiteralValue : Expression
@@ -1517,7 +1515,7 @@ public abstract partial record LiteralValue : Expression
 	/// <remarks>
 	/// <see cref="Text"/> is the string's value: <c>'it''s'</c> has the text <c>it's</c>. <see cref="National"/> and
 	/// <see cref="CharacterSet"/> are what the string is; whether it was written <c>E'…'</c>, <c>U&amp;'…'</c>,
-	/// <c>$$…$$</c> or in continued parts is <see cref="Spelling"/>, outside equality.
+	/// <c>$$…$$</c> or in continued parts is <see cref="Spelling"/>, which <see cref="SqlComparer.Semantic"/> leaves out.
 	/// </remarks>
 	public sealed record String(string Text, bool National = false, CharacterSetName? CharacterSet = null) : LiteralValue
 	{

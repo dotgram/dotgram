@@ -137,9 +137,12 @@ public sealed class LiteralSpellingTests
 
 	// ── Equality ───────────────────────────────────────────────────────────────
 
-	/// <summary>One value in every form PostgreSQL reads is one tree, with one hash.</summary>
+	/// <summary>
+	/// One value in every form PostgreSQL reads is one tree, with one hash, under the semantic comparer; each form is a tree
+	/// of its own under equality.
+	/// </summary>
 	[Fact]
-	public void The_forms_of_one_string_are_equal()
+	public void The_forms_of_one_string_are_equal_under_the_semantic_comparer()
 	{
 		string[] forms = ["'a'", "E'a'", "e'a'", "$$a$$", "$t$a$t$", "U&'\\0061'", "U&'!0061' UESCAPE '!'", "''\n'a'", "E'\\x61'"];
 
@@ -147,33 +150,42 @@ public sealed class LiteralSpellingTests
 
 		foreach (var tree in trees)
 		{
-			Assert.Equal(trees[0], tree);
-			Assert.Equal(trees[0].GetHashCode(), tree.GetHashCode());
+			Assert.Equal(trees[0], tree, SqlComparer.Semantic);
+			Assert.Equal(SqlComparer.Semantic.GetHashCode(trees[0]), SqlComparer.Semantic.GetHashCode(tree));
 		}
 
-		Assert.NotEqual(PostgreSqlParser.ParseExpression("E'\\n'"), PostgreSqlParser.ParseExpression("'\\n'"));
-		Assert.Equal(TransactSqlParser.ParseExpression("'a'"), PostgreSqlParser.ParseExpression("E'a'"));
-		Assert.Equal(SqlStandardParser.ParseExpression("'ab'"), SqlStandardParser.ParseExpression("'a' -- c\n'b'"));
+		Assert.Equal(forms.Length, trees.Distinct().Count());
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("E'\\n'"), PostgreSqlParser.ParseExpression("'\\n'"), SqlComparer.Semantic);
+		Assert.NotEqual(TransactSqlParser.ParseExpression("'a'"), PostgreSqlParser.ParseExpression("E'a'"));
+		Assert.Equal(TransactSqlParser.ParseExpression("'a'"), PostgreSqlParser.ParseExpression("E'a'"), SqlComparer.Semantic);
+		Assert.NotEqual(TransactSqlParser.ParseExpression("'a'"), TransactSqlParser.ParseExpression("N'a'"));
+		Assert.NotEqual(TransactSqlParser.ParseExpression("'a'"), TransactSqlParser.ParseExpression("N'a'"), SqlComparer.Semantic);
+		Assert.Equal(SqlStandardParser.ParseExpression("'ab'"), SqlStandardParser.ParseExpression("'a' -- c\n'b'"), SqlComparer.Semantic);
 	}
 
 	/// <summary>A binary string is its digits in either form; a date its string in any form; a typed constant is neither a string nor a cast.</summary>
 	[Fact]
 	public void Constants_compare_by_their_value()
 	{
+		// Each is its dialect's own form, which a literal holds no spelling for: one tree under either comparison.
 		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), SqlStandardParser.ParseExpression("X'0A'"));
-		Assert.Equal(TransactSqlParser.ParseExpression("0x0a"), SqlStandardParser.ParseExpression("x'0 A'"));
-		Assert.Equal(SqlStandardParser.ParseExpression("DATE '2020-01-01'"), PostgreSqlParser.ParseExpression("DATE E'2020-01-01'"));
-		Assert.Equal(SqlStandardParser.ParseExpression("INTERVAL '1' DAY"), PostgreSqlParser.ParseExpression("INTERVAL $$1$$ DAY"));
+		Assert.NotEqual(TransactSqlParser.ParseExpression("0x0A"), TransactSqlParser.ParseExpression("0x0a"));
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), TransactSqlParser.ParseExpression("0x0a"), SqlComparer.Semantic);
+		Assert.NotEqual(TransactSqlParser.ParseExpression("0x0a"), SqlStandardParser.ParseExpression("x'0 A'"));
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0a"), SqlStandardParser.ParseExpression("x'0 A'"), SqlComparer.Semantic);
+		Assert.Equal(SqlStandardParser.ParseExpression("DATE '2020-01-01'"), PostgreSqlParser.ParseExpression("DATE E'2020-01-01'"), SqlComparer.Semantic);
+		Assert.Equal(SqlStandardParser.ParseExpression("INTERVAL '1' DAY"), PostgreSqlParser.ParseExpression("INTERVAL $$1$$ DAY"), SqlComparer.Semantic);
 
 		var typed = PostgreSqlParser.ParseExpression("int '1'");
 
 		Assert.IsType<LiteralValue.Typed>(typed);
 		Assert.NotEqual(PostgreSqlParser.ParseExpression("'1'"), typed);
 		Assert.NotEqual(PostgreSqlParser.ParseExpression("'1'::int"), typed);
-		Assert.Equal(PostgreSqlParser.ParseExpression("int E'1'"), typed);
-		Assert.Equal(typed.GetHashCode(), PostgreSqlParser.ParseExpression("int E'1'").GetHashCode());
-		Assert.NotEqual(PostgreSqlParser.ParseExpression("B'1111'"), PostgreSqlParser.ParseExpression("X'F'"));
-		Assert.Equal(PostgreSqlParser.ParseExpression("X'1f'"), PostgreSqlParser.ParseExpression("X'1F'"));
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("int E'1'"), typed);
+		Assert.Equal(PostgreSqlParser.ParseExpression("int E'1'"), typed, SqlComparer.Semantic);
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(typed), SqlComparer.Semantic.GetHashCode(PostgreSqlParser.ParseExpression("int E'1'")));
+		Assert.NotEqual(PostgreSqlParser.ParseExpression("B'1111'"), PostgreSqlParser.ParseExpression("X'F'"), SqlComparer.Semantic);
+		Assert.Equal(PostgreSqlParser.ParseExpression("X'1f'"), PostgreSqlParser.ParseExpression("X'1F'"), SqlComparer.Semantic);
 	}
 
 	/// <summary><c>N'a'</c> is a national string in every dialect, unequal to <c>'a'</c>, and each writer prints it so.</summary>
@@ -295,8 +307,8 @@ public sealed class LiteralSpellingTests
 		var binary = new LiteralValue.Binary("01") { Spelling = new LiteralSpelling("X'01'") };
 
 		Assert.Equal("0x01", TransactSqlWriter.Write(binary));
-		Assert.Equal(binary, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(binary)));
-		Assert.Equal(binary, SqlStandardParser.ParseValue(SqlWriter.Write(binary)));
+		Assert.Equal(binary, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(binary)), SqlComparer.Semantic);
+		Assert.Equal(binary, SqlStandardParser.ParseValue(SqlWriter.Write(binary)), SqlComparer.Semantic);
 
 		var bits = new LiteralValue.BitString("0101");
 
@@ -312,7 +324,7 @@ public sealed class LiteralSpellingTests
 		var written = PostgreSqlWriter.Write(literal);
 
 		Assert.Equal("'$a'", written);
-		Assert.Equal(literal, PostgreSqlParser.ParseExpression(written));
+		Assert.Equal(literal, PostgreSqlParser.ParseExpression(written), SqlComparer.Semantic);
 	}
 
 	/// <summary>
@@ -346,7 +358,7 @@ public sealed class LiteralSpellingTests
 
 		Assert.Equal(value, read.Text);
 		Assert.Equal(input, TransactSqlWriter.Write(read));
-		Assert.Equal(read, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(read with { Spelling = null })));
+		Assert.Equal(read, TransactSqlParser.ParseExpression(TransactSqlWriter.Write(read with { Spelling = null })), SqlComparer.Semantic);
 	}
 
 	/// <summary>
@@ -390,7 +402,7 @@ public sealed class LiteralSpellingTests
 
 		Assert.Equal("a\\\nb", ((LiteralValue.String)read).Text);
 		Assert.Equal("'a\\\\\n\nb'", written);
-		Assert.Equal(read, TransactSqlParser.ParseExpression(written));
+		Assert.Equal(read, TransactSqlParser.ParseExpression(written), SqlComparer.Semantic);
 	}
 
 	/// <summary>
@@ -404,13 +416,13 @@ public sealed class LiteralSpellingTests
 		var odd = Assert.IsType<LiteralValue.Binary>(TransactSqlParser.ParseExpression("0x123"));
 
 		Assert.Equal("0123", odd.Text);
-		Assert.Equal(TransactSqlParser.ParseExpression("0x01"), TransactSqlParser.ParseExpression("0x1"));
+		Assert.Equal(TransactSqlParser.ParseExpression("0x01"), TransactSqlParser.ParseExpression("0x1"), SqlComparer.Semantic);
 		Assert.Equal("0x123", TransactSqlWriter.Write(odd));
 		Assert.Equal("X'0123'", SqlWriter.Write(odd));
 		Assert.Equal("0A0B", Assert.IsType<LiteralValue.Binary>(TransactSqlParser.ParseExpression("0x0A\\\r\n0B")).Text);
 		Assert.False(TransactSqlParser.TryParseExpression("0x0A\\\r0B").IsSuccess);
-		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), Assert.IsType<Expression.Parenthesized>(TransactSqlParser.ParseExpression("(0xA\\\r)")).Value);
-		Assert.Equal(TransactSqlParser.ParseExpression("0x0A + 0x0B"), TransactSqlParser.ParseExpression("0xA\\\r+0xB"));
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A"), Assert.IsType<Expression.Parenthesized>(TransactSqlParser.ParseExpression("(0xA\\\r)")).Value, SqlComparer.Semantic);
+		Assert.Equal(TransactSqlParser.ParseExpression("0x0A + 0x0B"), TransactSqlParser.ParseExpression("0xA\\\r+0xB"), SqlComparer.Semantic);
 		Assert.Equal("0x0A + 0xB", TransactSqlWriter.Write(TransactSqlParser.ParseExpression("0xA\\\r+0xB")));
 		Assert.False(TransactSqlParser.TryParseStatement("SELECT 0xA\\\rB AS v").IsSuccess);
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(new LiteralValue.Binary("123")));
@@ -510,7 +522,7 @@ public sealed class LiteralSpellingTests
 		var read = PostgreSqlParser.ParseExpression(input);
 
 		Assert.IsType<LiteralValue.Typed>(read);
-		Spellings.Equal(read, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(read)));
+		Assert.Equal(read, PostgreSqlParser.ParseExpression(PostgreSqlWriter.Write(read)));
 	}
 
 	// ── PostgreSQL's Value ─────────────────────────────────────────────────────
@@ -546,10 +558,10 @@ public sealed class LiteralSpellingTests
 	{
 		var value = PostgreSqlParser.ParseValue(text);
 
-		Spellings.Equal(value, PostgreSqlParser.ParseValue(PostgreSqlWriter.Write(value)));
+		Assert.Equal(value, PostgreSqlParser.ParseValue(PostgreSqlWriter.Write(value)));
 
 		if (text[0] is not ('-' or '+'))
-			Spellings.Equal(PostgreSqlParser.ParseExpression(text), value);
+			Assert.Equal(PostgreSqlParser.ParseExpression(text), value);
 	}
 
 	/// <summary>A signed number is one literal whose text is both, as the standard's <c>Value</c> reads it; what is no constant is refused.</summary>

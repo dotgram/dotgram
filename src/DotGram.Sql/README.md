@@ -156,13 +156,15 @@ element by element, so two readings of the same text are equal and hash alike, a
 nodes that should tell two equal subtrees apart is keyed by reference. A list is made with a
 collection expression, `[a, b]` or `[.. items]`, or with `SqlList.From(items)`.
 
-What equality compares is the meaning, not the spelling. Where the reference gives two spellings
-one meaning — `!=` and `<>`, `PROC` and `PROCEDURE`, `READ_ONLY` and `READONLY`, `TEMP` and
-`TEMPORARY` — the node keeps which was written in a property of its own, and the writer prints it,
-but equality and the hash leave it out: the two trees are equal, and a set of nodes holds them
-once. Compare those properties yourself where the written form matters. Identifier quoting, a
-default written against left out (`ORDER BY a ASC`) and synonyms inside one kind (`INT` and
-`INTEGER`) are not such properties yet, and still make different trees.
+Equality compares every detail, spelling included; `SqlComparer.Semantic` compares the meaning.
+Where the reference gives two spellings one meaning — `!=` and `<>`, `PROC` and `PROCEDURE`,
+`READ_ONLY` and `READONLY`, `TEMP` and `TEMPORARY`, a string written `'a'` or `E'a'` — the node
+keeps which was written in a property of its own, and the writer prints it. The two trees are
+unequal, as their text is; `SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`, leaves those
+properties out, so under it they are equal and hash alike, and
+`new HashSet<Statement>(SqlComparer.Semantic)` holds them once. Identifier quoting, a default
+written against left out (`ORDER BY a ASC`) and synonyms inside one kind (`INT` and `INTEGER`) are
+not such properties, and make different trees under either comparison.
 
 The tree they build is laid out in [`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) and the files
 beside it, each record with the production of the standard or the page of Microsoft's reference it comes from.

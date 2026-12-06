@@ -21,9 +21,10 @@ namespace DotGram.Tests;
 /// introducer and <c>UESCAPE</c> aside.
 /// </summary>
 /// <remarks>
-/// A literal keeps its value in <c>Text</c> and how it was written in <c>Spelling</c>, outside equality, so the corpus
-/// round trips, which compare trees, cannot see a form the writer lost. This does. <c>DOTGRAM_LITERAL_REPORT</c>, a
-/// path, appends each corpus's counts to that file.
+/// A literal keeps its value in <c>Text</c> and how it was written in <c>Spelling</c>. The corpus round trips compare a
+/// tree with the reparse of what the writer printed, so they see a spelling the writer changed, but not whether what it
+/// printed is the text the literal was read from. This does. <c>DOTGRAM_LITERAL_REPORT</c>, a path, appends each
+/// corpus's counts to that file.
 /// </remarks>
 public sealed class CorpusLiteralTests
 {

@@ -48,7 +48,8 @@ public sealed class EntrySetTests
 	[InlineData("n'a'",     "a",    true)]
 	public void A_TSql_string_is_a_literal(string input, string text, bool national)
 	{
-		Assert.Equal(new Ast.LiteralValue.String(text, national), TSqlValue(input));
+		// A small n is held as a spelling: the writer prints it as N, which SQL Server reads as the national string.
+		Assert.Equal(new Ast.LiteralValue.String(text, national), TSqlValue(input), SqlComparer.Semantic);
 	}
 
 	[Fact]

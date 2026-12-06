@@ -61,8 +61,9 @@ is what to decide before using one, the contract they share, and what is easy to
 - **`bool TryParseX(string input, out T value)`** answers only whether the text reads, and says
   nothing about what was expected where it does not. Where the message is not wanted, ask this
   one: a refusal costs it less, since nothing is read a second time to record what failed.
-- **A node is a record.** Two that mean the same are equal: a tree equals its own reparse,
-  located or not. Every list a node holds is a `SqlList<T>`, read only and compared element by
+- **A node is a record.** Two written alike are equal: a tree equals its own reparse, located
+  or not. Equality compares how a construct was spelled too (`!=` and `<>` are unequal);
+  `SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`, leaves the spelling out. Every list a node holds is a `SqlList<T>`, read only and compared element by
   element; make one with `[a, b]`, `[.. items]` or `SqlList.From(items)` — an array does not
   convert. A list a record may leave out is a `SqlList<T>?`. Equality and the hash throw
   `InsufficientExecutionStackException` on a tree deeper than the stack. `SqlWriter.Write`

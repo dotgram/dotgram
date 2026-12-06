@@ -64,20 +64,24 @@ the language has two ways of writing it — `!=` and `<>`, `PROC` and `PROCEDURE
 gives the text back as it came. The writers print key words in capitals: the tree holds what a
 key word means, not its case.
 
-**What equality compares is the meaning.** A spelling flag takes no part in a node's equality or
-its hash, as the span does not: `a != b` equals `a <> b`, `DROP PROC p` equals `DROP PROCEDURE p`,
-and a set of nodes holds the two once, while each tree keeps its flag and is written as it was
-read. A flag that changes what the construct is stays in equality: `varchar(MAX)` against
-`varchar`, `X'10'` against `B'10'`, and whether a `FETCH` was written at all, since `FETCH FIRST
-ROW ONLY` returns one row. Whoever needs the written form compares the spelling properties too.
-A constant written as quoted text holds its value in `Text` — quotes, doubled quotes, escapes and
-continued parts resolved — and how it was written in its `Spelling`, a `LiteralSpelling` that takes
-no part in equality either: `'a'`, PostgreSQL's `E'a'`, `$$a$$` and `U&'\0061'`, and `'a'` continued
-across a line break, are one tree, and so are T-SQL's `0x0A` and the standard's `X'0A'`. What a
-constant is stays in equality: `'a'` against `N'a'`, `'1'` against `int '1'` and against `'1'::int`.
-Not every written form is such a flag yet: identifier quoting (`[a]`, `"a"`, `a`), a default
-written against left out (`ORDER BY a` and `ORDER BY a ASC`), and synonyms inside one kind
-(`INT` and `INTEGER`) still make different trees.
+**Equality compares every detail; `SqlComparer.Semantic` compares the meaning.** A node's
+equality and its hash compare the spelling flags as they compare everything else but the span:
+`a != b` and `a <> b`, `DROP PROC p` and `DROP PROCEDURE p`, are unequal trees, as their text is.
+`SqlComparer.Semantic`, an `IEqualityComparer<ISqlNode>`, compares the same trees leaving the
+spelling flags out: under it those pairs are equal and hash alike, and a
+`new HashSet<Statement>(SqlComparer.Semantic)` holds each pair once, while each tree keeps its
+flag and is written as it was read. A flag that changes what the construct is stays in both:
+`varchar(MAX)` against `varchar`, `X'10'` against `B'10'`, and whether a `FETCH` was written at
+all, since `FETCH FIRST ROW ONLY` returns one row. A constant written as quoted text holds its
+value in `Text` — quotes, doubled quotes, escapes and continued parts resolved — and how it was
+written in its `Spelling`, a `LiteralSpelling`, which is such a flag: `'a'`, PostgreSQL's `E'a'`,
+`$$a$$` and `U&'\0061'`, and `'a'` continued across a line break, are unequal under equality and
+one tree under `SqlComparer.Semantic`. T-SQL's `0x0A` and the standard's `X'0A'` are each their
+dialect's own form, which holds no spelling, and are one tree under either comparison. What a
+constant is stays in both: `'a'` against `N'a'`, `'1'` against `int '1'` and against `'1'::int`.
+Not every written form is such a flag: identifier quoting (`[a]`, `"a"`, `a`), a default written
+against left out (`ORDER BY a` and `ORDER BY a ASC`), and synonyms inside one kind (`INT` and
+`INTEGER`) make different trees under `SqlComparer.Semantic` too.
 
 **What the tree has no place for yet is said, not dropped.** A construct a dialect reads and the
 tree cannot hold yet comes back as an `Extension` — of a statement, an expression, a table source,
@@ -965,7 +969,7 @@ it. The families stand in alphabetical order, each family's records in the order
 | `ListenerChange.AddIp` | T-SQL | ADD IP ('address' [, 'mask']) — under ALTER AVAILABILITY GROUP (Transact-SQL) |
 | `ListenerChange.Port` | T-SQL | PORT = n, whole digits — under ALTER AVAILABILITY GROUP (Transact-SQL) |
 | `LiteralValue.Numeric` | SQL:2023 | under &lt;literal value&gt; |
-| `LiteralValue.String` | SQL:2023 | Text is the string's value; how it was written is its Spelling, outside equality — under &lt;literal value&gt; |
+| `LiteralValue.String` | SQL:2023 | Text is the string's value; how it was written is its Spelling, which SqlComparer.Semantic leaves out — under &lt;literal value&gt; |
 | `LiteralValue.Binary` | T-SQL | Text is the hex digits alone, in capitals, of `0x0A` and `X'0A'` alike — Constants (Transact-SQL) |
 | `LiteralValue.Boolean` | SQL:2023 | under &lt;literal value&gt; |
 | `LiteralValue.DateTime` | SQL:2023 | &lt;date literal&gt; |

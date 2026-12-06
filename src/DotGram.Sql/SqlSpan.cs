@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
@@ -327,13 +328,21 @@ internal readonly struct SqlUncompared<T> : IEquatable<SqlUncompared<T>>
 
 /// <summary>
 /// What a record holds a spelling in: a property marked <c>[Spelling]</c>, which says which of the words the reference
-/// gives one meaning was written, kept out of the record's equality and hash as <see cref="SqlLocation"/> keeps the span.
+/// gives one meaning was written. It takes part in the record's equality and hash, as every other detail does, except
+/// inside <see cref="SqlComparer.Semantic"/>, which leaves it out.
 /// </summary>
 /// <remarks>
-/// Two trees that differ only in how a construct was spelled — <c>!=</c> and <c>&lt;&gt;</c>, <c>PROC</c> and
-/// <c>PROCEDURE</c> — are then equal and hash alike, and the writer still prints the spelling each holds. A property is
-/// <c>get =&gt; _x.Value; init =&gt; _x = new(value);</c> over a field of this type, which every record compares as equal
-/// and hashes as nothing, without boxing the value.
+/// <para>
+/// A property is <c>get =&gt; _x.Value; init =&gt; _x = new(value);</c> over a field of this type, so the record the
+/// compiler writes compares and hashes the slot rather than the value: the slot compares its value with the type's
+/// default comparer and hashes it, without boxing it, and inside <see cref="SqlComparer.Semantic"/> answers equal and
+/// hashes as nothing. So <c>!=</c> and <c>&lt;&gt;</c>, <c>PROC</c> and <c>PROCEDURE</c>, are unequal trees, and equal
+/// ones to that comparer.
+/// </para>
+/// <para>
+/// Equal values are equal without asking which comparison runs, which is what two equal trees ask at every slot; only a
+/// pair that differs, and the hash, read whether a semantic comparison is under way on this thread.
+/// </para>
 /// </remarks>
 internal readonly struct SqlSpelling<T> : IEquatable<SqlSpelling<T>>
 {
@@ -344,19 +353,24 @@ internal readonly struct SqlSpelling<T> : IEquatable<SqlSpelling<T>>
 
 	public T Value { get; }
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public bool Equals(SqlSpelling<T> other)
 	{
-		return true;
+		return EqualityComparer<T>.Default.Equals(Value, other.Value) || SqlComparer.LeavesOutSpellings;
 	}
 
 	public override bool Equals(object? obj)
 	{
-		return obj is SqlSpelling<T>;
+		return obj is SqlSpelling<T> other && Equals(other);
 	}
 
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
 	public override int GetHashCode()
 	{
-		return 0;
+		if (Value is null || SqlComparer.LeavesOutSpellings)
+			return 0;
+
+		return EqualityComparer<T>.Default.GetHashCode(Value);
 	}
 }
 

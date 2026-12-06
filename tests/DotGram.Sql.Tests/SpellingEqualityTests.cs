@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 using DotGram.Sql.Ast;
 using DotGram.Sql.PostgreSql;
@@ -12,12 +13,13 @@ using Xunit;
 namespace DotGram.Sql.Tests;
 
 /// <summary>
-/// A node's equality and hash compare what a construct means and leave out how it was spelled: a property marked
-/// <c>[Spelling]</c> takes no part, as the span does not, and the writer still prints the spelling each node holds.
+/// A node's equality and hash compare every detail but the span, how a construct was spelled included: a property marked
+/// <c>[Spelling]</c> takes part. <see cref="SqlComparer.Semantic"/> compares what a construct means and leaves those
+/// properties out, and the writer prints the spelling each node holds either way.
 /// </summary>
 /// <remarks>
 /// The flags are found by the attribute, so a spelling added later is held to the rule by being marked, and a flag that
-/// says what a construct means is not marked and stays in equality.
+/// says what a construct means is not marked and stays in both comparisons.
 /// </remarks>
 public sealed class SpellingEqualityTests
 {
@@ -26,11 +28,11 @@ public sealed class SpellingEqualityTests
 	static readonly Expression One = new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger);
 
 	/// <summary>
-	/// Every property marked <c>[Spelling]</c>, on every record that has it: two nodes that differ in it alone are equal
-	/// and hash alike, and each still holds its own value.
+	/// Every property marked <c>[Spelling]</c>, on every record that has it: two nodes that differ in it alone are unequal,
+	/// equal under the semantic comparer and hashing alike there, and each still holds its own value.
 	/// </summary>
 	[Fact]
-	public void Every_spelling_is_left_out_of_equality_and_the_hash()
+	public void Every_spelling_takes_part_in_equality_and_the_semantic_comparer_leaves_it_out()
 	{
 		var marked = Marked();
 
@@ -46,8 +48,9 @@ public sealed class SpellingEqualityTests
 
 			Assert.Equal(one, property.GetValue(first));
 			Assert.Equal(other, property.GetValue(second));
-			Assert.True(first.Equals(second), name + " takes part in equality: hold it in a SqlSpelling slot");
-			Assert.Equal(first.GetHashCode(), second.GetHashCode());
+			Assert.False(first.Equals(second), name + " is left out of equality");
+			Assert.True(SqlComparer.Semantic.Equals(first, second), name + " takes part in the semantic comparison: hold it in a SqlSpelling slot");
+			Assert.Equal(SqlComparer.Semantic.GetHashCode(first), SqlComparer.Semantic.GetHashCode(second));
 		}
 	}
 
@@ -63,9 +66,11 @@ public sealed class SpellingEqualityTests
 		var rows = new Limit { Offset = A, FetchRowWord = RowWord.Rows };
 
 		Assert.NotEqual(none, row);
-		Assert.Equal(row, rows);
-		Assert.Equal(new Limit { Count = One, LimitKeyword = true }, new Limit { Count = One, FetchRowWord = RowWord.Rows });
-		Assert.Equal(row.GetHashCode(), rows.GetHashCode());
+		Assert.NotEqual(row, rows);
+		Assert.False(SqlComparer.Semantic.Equals(none, row));
+		Assert.True(SqlComparer.Semantic.Equals(row, rows));
+		Assert.True(SqlComparer.Semantic.Equals(new Limit { Count = One, LimitKeyword = true }, new Limit { Count = One, FetchRowWord = RowWord.Rows }));
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(row), SqlComparer.Semantic.GetHashCode(rows));
 		Assert.NotEqual(SqlWriter.Write(Selected(row)), SqlWriter.Write(Selected(rows)));
 	}
 
@@ -82,8 +87,10 @@ public sealed class SpellingEqualityTests
 		var output = new ExecuteArgument(value) { Output = OutputKeyword.Output };
 
 		Assert.NotEqual(none, @out);
-		Assert.Equal(@out, output);
-		Assert.Equal(@out.GetHashCode(), output.GetHashCode());
+		Assert.NotEqual(@out, output);
+		Assert.False(SqlComparer.Semantic.Equals(none, @out));
+		Assert.True(SqlComparer.Semantic.Equals(@out, output));
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(@out), SqlComparer.Semantic.GetHashCode(output));
 	}
 
 	/// <summary>
@@ -110,8 +117,12 @@ public sealed class SpellingEqualityTests
 	{
 		var property = type.GetProperty(name)!;
 
+		var off = Made(type, property, property.PropertyType == typeof(bool?) ? null : false);
+		var on  = Made(type, property, true);
+
 		Assert.False(property.IsDefined(typeof(SpellingAttribute), true));
-		Assert.NotEqual(Made(type, property, property.PropertyType == typeof(bool?) ? null : false), Made(type, property, true));
+		Assert.NotEqual(off, on);
+		Assert.False(SqlComparer.Semantic.Equals(off, on));
 	}
 
 	/// <summary>
@@ -133,6 +144,7 @@ public sealed class SpellingEqualityTests
 		foreach (var (one, other, write) in pairs)
 		{
 			Assert.NotEqual(one, other);
+			Assert.False(SqlComparer.Semantic.Equals(one, other));
 			Assert.NotEqual(write(one), write(other));
 		}
 
@@ -160,7 +172,10 @@ public sealed class SpellingEqualityTests
 				+ "nothing else is set, which a spelling would pass. Change that check before marking the property.");
 	}
 
-	/// <summary>Two readings of one meaning written two ways are equal trees, and the writers give each its own text back.</summary>
+	/// <summary>
+	/// Two readings of one meaning written two ways are unequal trees, equal under the semantic comparer, and the writers
+	/// give each its own text back.
+	/// </summary>
 	[Theory]
 	[InlineData("SELECT a FROM t WHERE a != b", "SELECT a FROM t WHERE a <> b")]
 	[InlineData("DROP PROC p", "DROP PROCEDURE p")]
@@ -175,10 +190,11 @@ public sealed class SpellingEqualityTests
 		var first  = TransactSql.TransactSqlParser.ParseStatement(one);
 		var second = TransactSql.TransactSqlParser.ParseStatement(other);
 
-		Assert.Equal(first, second);
-		Assert.Equal(first.GetHashCode(), second.GetHashCode());
-		Assert.False(Spellings.Same(first, second));
-		Assert.Single(new HashSet<Statement> { first, second });
+		Assert.NotEqual(first, second);
+		Assert.True(SqlComparer.Semantic.Equals(first, second));
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(first), SqlComparer.Semantic.GetHashCode(second));
+		Assert.Single(new HashSet<Statement>(SqlComparer.Semantic) { first, second });
+		Assert.Equal(2, new HashSet<Statement> { first, second }.Count);
 		Assert.NotEqual(TransactSqlWriter.Write(first), TransactSqlWriter.Write(second));
 	}
 
@@ -197,22 +213,175 @@ public sealed class SpellingEqualityTests
 		var first  = PostgreSqlParser.ParseStatement(one);
 		var second = PostgreSqlParser.ParseStatement(other);
 
-		Assert.Equal(first, second);
-		Assert.Equal(first.GetHashCode(), second.GetHashCode());
-		Assert.False(Spellings.Same(first, second));
+		Assert.NotEqual(first, second);
+		Assert.True(SqlComparer.Semantic.Equals(first, second));
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(first), SqlComparer.Semantic.GetHashCode(second));
 		Assert.NotEqual(PostgreSqlWriter.Write(first), PostgreSqlWriter.Write(second));
 	}
 
-	/// <summary>The spelling-aware comparison a round trip is held to passes a tree and its own reparse.</summary>
+	/// <summary>A tree equals its own reparse, spelled alike, located or not.</summary>
 	[Fact]
-	public void The_spelling_aware_comparison_passes_a_tree_and_its_reparse()
+	public void A_tree_equals_its_reparse()
 	{
 		const string text = "SELECT a FROM t WHERE a != b AND DATEADD(dd, 1, a) > 0";
 
 		var first  = TransactSql.TransactSqlParser.ParseStatement(text);
 		var second = TransactSql.TransactSqlParser.Located.ParseStatement(TransactSqlWriter.Write(first));
 
-		Spellings.Equal(first, second);
+		Assert.Equal(first, second);
+		Assert.Equal(first.GetHashCode(), second.GetHashCode());
+	}
+
+	/// <summary>
+	/// What the semantic comparer does not normalise, as its documentation lists it: how a name is quoted, a default
+	/// written or left out, two names of one type, and a constant's kind.
+	/// </summary>
+	[Theory]
+	[InlineData("SELECT a FROM t", "SELECT [a] FROM t")]
+	[InlineData("SELECT a FROM t ORDER BY a", "SELECT a FROM t ORDER BY a ASC")]
+	[InlineData("SELECT CAST(a AS INT)", "SELECT CAST(a AS INTEGER)")]
+	[InlineData("SELECT 'a'", "SELECT N'a'")]
+	public void The_semantic_comparer_keeps_apart_what_it_does_not_normalise(string one, string other)
+	{
+		var first  = TransactSql.TransactSqlParser.ParseStatement(one);
+		var second = TransactSql.TransactSqlParser.ParseStatement(other);
+
+		Assert.NotEqual(first, second);
+		Assert.False(SqlComparer.Semantic.Equals(first, second));
+	}
+
+	/// <summary>The semantic comparer takes null as the default comparer does.</summary>
+	[Fact]
+	public void The_semantic_comparer_takes_null_as_the_default_comparer_does()
+	{
+		Assert.True(SqlComparer.Semantic.Equals(null, null));
+		Assert.False(SqlComparer.Semantic.Equals(A, null));
+		Assert.False(SqlComparer.Semantic.Equals(null, A));
+		Assert.Equal(EqualityComparer<ISqlNode>.Default.GetHashCode(null!), SqlComparer.Semantic.GetHashCode(null!));
+		Assert.True(SqlComparer.Semantic.Equals(A, A));
+		Assert.False(SqlComparer.Semantic.Equals(A, B));
+	}
+
+	/// <summary>
+	/// No node keeps a hash it worked out once: the same two nodes, hashed by turns under each comparison, give each
+	/// comparison's own answer every time. A node that cached its hash would give the first answer to both.
+	/// </summary>
+	[Fact]
+	public void A_node_does_not_keep_its_hash()
+	{
+		var plain   = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a <> b");
+		var spelled = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a != b");
+
+		for (var round = 0; round < 3; round++)
+		{
+			Assert.Equal(SqlComparer.Semantic.GetHashCode(plain), SqlComparer.Semantic.GetHashCode(spelled));
+			Assert.NotEqual(plain.GetHashCode(), spelled.GetHashCode());
+			Assert.False(plain.Equals(spelled));
+			Assert.True(SqlComparer.Semantic.Equals(plain, spelled));
+		}
+
+		var fresh = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a != b");
+
+		Assert.Equal(fresh.GetHashCode(), spelled.GetHashCode());
+		Assert.Equal(SqlComparer.Semantic.GetHashCode(fresh), SqlComparer.Semantic.GetHashCode(spelled));
+	}
+
+	/// <summary>
+	/// A semantic comparison ended by an exception — a tree too deep to compare on this stack — leaves the thread
+	/// comparing spellings again.
+	/// </summary>
+	[Fact]
+	public void A_semantic_comparison_that_throws_leaves_the_thread_as_it_was()
+	{
+		var plain   = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a <> b");
+		var spelled = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a != b");
+		var deep    = One;
+		var other   = One;
+
+		for (var depth = 0; depth < 200_000; depth++)
+		{
+			deep  = new Expression.Unary(UnaryOperator.Minus, deep);
+			other = new Expression.Unary(UnaryOperator.Minus, other);
+		}
+
+		Exception? byEquals  = null;
+		Exception? byHash    = null;
+		var        afterward = (Equal: true, SameHash: true);
+
+		// The thread the comparison runs on: small enough that the chain runs out of it on every platform.
+		var thread = new Thread(() =>
+		{
+			try
+			{
+				SqlComparer.Semantic.Equals(deep, other);
+			}
+			catch (Exception exception)
+			{
+				byEquals = exception;
+			}
+
+			try
+			{
+				SqlComparer.Semantic.GetHashCode(deep);
+			}
+			catch (Exception exception)
+			{
+				byHash = exception;
+			}
+
+			afterward = (plain.Equals(spelled), plain.GetHashCode() == spelled.GetHashCode());
+		}, 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		Assert.IsType<InsufficientExecutionStackException>(byEquals);
+		Assert.IsType<InsufficientExecutionStackException>(byHash);
+		Assert.Equal((false, false), afterward);
+	}
+
+	/// <summary>
+	/// Two threads on the same trees, one comparing semantically and one by equality, each get their own answer every
+	/// time: the comparison a thread is in is that thread's alone.
+	/// </summary>
+	[Fact]
+	public void Two_threads_comparing_the_same_trees_each_way_do_not_cross()
+	{
+		const int rounds = 100_000;
+
+		var plain   = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a <> b");
+		var spelled = TransactSql.TransactSqlParser.ParseStatement("SELECT a FROM t WHERE a != b");
+		var start   = new Barrier(2);
+		var wrong   = new int[2];
+
+		var semantic = new Thread(() =>
+		{
+			start.SignalAndWait();
+
+			for (var round = 0; round < rounds; round++)
+			{
+				if (!SqlComparer.Semantic.Equals(plain, spelled) || SqlComparer.Semantic.GetHashCode(plain) != SqlComparer.Semantic.GetHashCode(spelled))
+					wrong[0]++;
+			}
+		});
+
+		var byEquality = new Thread(() =>
+		{
+			start.SignalAndWait();
+
+			for (var round = 0; round < rounds; round++)
+			{
+				if (plain.Equals(spelled) || plain.GetHashCode() == spelled.GetHashCode())
+					wrong[1]++;
+			}
+		});
+
+		semantic.Start();
+		byEquality.Start();
+		semantic.Join();
+		byEquality.Join();
+
+		Assert.Equal([0, 0], wrong);
 	}
 
 	/// <summary>
@@ -259,9 +428,9 @@ public sealed class SpellingEqualityTests
 	}
 
 	/// <summary>A node of the type with nothing set but the spelling: equality reads its fields, not its meaning.</summary>
-	static object Made(Type type, PropertyInfo property, object? value)
+	static ISqlNode Made(Type type, PropertyInfo property, object? value)
 	{
-		var node = RuntimeHelpers.GetUninitializedObject(type);
+		var node = (ISqlNode)RuntimeHelpers.GetUninitializedObject(type);
 
 		property.SetValue(node, value);
 
