@@ -1611,7 +1611,7 @@ public sealed class CSharpEmitterTests
 			parse Start
 			""");
 
-		Assert.Contains("using System.Globalization;", source);
+		Assert.Contains("using global::System.Globalization;", source);
 		Assert.Contains(
 			"static int New_DotGram_Start(string digits) =>",
 			source);
