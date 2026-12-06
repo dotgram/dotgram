@@ -810,6 +810,19 @@ public sealed class BinderTests
 		Fails("from orders take 2147483648", QlErrorCode.Limit, 17);
 	}
 
+	/// <summary>A count is a whole number however it is written, as a number against an int field is; a fraction is not one.</summary>
+	[Fact]
+	public void ACountIsAWholeNumberHoweverWritten()
+	{
+		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 1.0 take 2e0 select id").Select(r => (int)r[0]!));
+		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 10e-1 take 2.0e0 select id").Select(r => (int)r[0]!));
+
+		Fails("from orders skip 1.5",          QlErrorCode.Type,  17);
+		Fails("from orders take 2.5e0",        QlErrorCode.Type,  17);
+		Fails("from orders take 2147483648.0", QlErrorCode.Limit, 17);
+		Fails("from orders skip 1e4 skip 1.0", QlErrorCode.Limit, 21);
+	}
+
 	[Fact]
 	public void ARowHoldsAtMostThirtyTwoValuesOfAKind()
 	{

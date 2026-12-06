@@ -381,10 +381,14 @@ sealed partial class Binder
 		{
 			case LiteralExpr literal:
 			{
-				if (!int.TryParse(literal.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var count))
-					throw Error(QlErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
+				// A whole number however written, `2.0` and `2e0` as `2`, as a number takes an int field's type.
+				if (Numbers.Convert(literal.Text, QlType.Int) is int count)
+					return new BoundLiteral(count, ScalarType.Of(QlType.Int, false), literal.Position);
 
-				return new BoundLiteral(count, ScalarType.Of(QlType.Int, false), literal.Position);
+				if (!Numbers.IsWhole(literal.Text))
+					throw Error(QlErrorCode.Type, $"`{word}` takes a whole number of rows, and `{literal.Text}` is not one.", literal.Position);
+
+				throw Error(QlErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
 			}
 
 			case ParameterExpr parameter:
@@ -410,7 +414,7 @@ sealed partial class Binder
 		{
 			if (clause is PageClause { Skip: true, Count: LiteralExpr literal } page)
 			{
-				skipped += int.Parse(literal.Text, CultureInfo.InvariantCulture);
+				skipped += (int)Numbers.Convert(literal.Text, QlType.Int)!;
 
 				if (skipped > _options.MaxSkip)
 					throw Error(QlErrorCode.Limit, $"The query skips more than {_options.MaxSkip} rows.", page.Position);

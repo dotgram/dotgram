@@ -99,6 +99,12 @@ static class Numbers
 		return real;
 	}
 
+	/// <summary>Whether the number written is a whole number, however it is written: <c>2</c>, <c>2.0</c>, <c>2e0</c>, <c>1e30</c>.</summary>
+	public static bool IsWhole(string text)
+	{
+		return Written.Of(text).Exponent >= 0;
+	}
+
 	/// <summary>The number written as a <c>long</c>, where it is exactly an integer, however it is written: <c>1.0</c>, <c>10e-1</c>.</summary>
 	static long? Integer(string text)
 	{
