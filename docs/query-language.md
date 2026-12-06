@@ -178,7 +178,8 @@ refused with `QlErrorCode.Parameter`:
 | any other type | a value of that type |
 
 A list after `in @list` is any enumerable but a string or a `byte[]`, each item converted the same
-way. `null` is taken where the parameter may be null. `Describe(text).Parameters` gives each
+way. `null` is taken where the parameter may be null, and compares as a null does: `id == @p` with a null
+holds for no row, and `id != @p` for every row. `Describe(text).Parameters` gives each
 parameter's type, whether it is a list and whether it takes null.
 
 ## Types outside the language

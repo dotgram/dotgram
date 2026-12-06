@@ -541,7 +541,9 @@ sealed partial class Binder
 
 		parameter.Nullable &= nullable;
 
-		return new BoundParameter(parameter, type.WithNullable(nullable && type.Nullable), syntax.Position);
+		// A value that may be null is typed as one where it stands, whatever the other side is: `id == @p` with a null
+		// compares as C# compares an `int` with an `int?` that is null, false, rather than failing to read the null.
+		return new BoundParameter(parameter, type.WithNullable(nullable), syntax.Position);
 
 		static string Kind(ScalarType type, bool list)
 		{
