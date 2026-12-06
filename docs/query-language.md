@@ -116,10 +116,11 @@ select id, status, net
   A member of a null is null (`shipped.Month` where `shipped` is null), and `Contains`, `StartsWith` and
   `EndsWith` of a null, or with a null, are false, so `!status.StartsWith('p')` holds where `status` is null.
 - **Aggregates**, in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)` (the rows
-  where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once
-  and give one row — with no rows, `Count` is 0 and the others null, and a `Sum` of nulls alone is null. `x` is any value, a constant too:
-  `Sum(1)` counts the rows. An integer's average is a
-  `double`. There is no `group by` yet.
+  where `x` is not null), `Sum(x)`, `Avg(x)`, `Min(x)`, `Max(x)`. They aggregate every row at once,
+  as a group by a constant, and what they give is the provider's: over no rows SQL's aggregates give
+  one row, `Count` 0 and the others null, and LINQ to Objects and EF Core give no row; a `Sum` of
+  nulls alone is null in SQL and 0 in LINQ to Objects and EF Core. `x` is any value, a constant too:
+  `Sum(1)` counts the rows. An integer's average is a `double`. There is no `group by` yet.
 - **Null** compares as in C#, not as in SQL: `x == null` tests for null, `x != 1` holds where `x` is
   null.
 - **Words** of the language are words only where a name cannot stand, so a field may be called

@@ -11,9 +11,6 @@ using LinqToDB.Mapping;
 #if NET10_0_OR_GREATER
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Query;
-using Microsoft.EntityFrameworkCore.Query.Internal;
 #endif
 
 using Xunit;
@@ -66,26 +63,6 @@ public sealed class EdgeDatabases : IDisposable
 	readonly SqliteConnection        _connection;
 	readonly DbContextOptions<Store> _options;
 	readonly List<Store>             _stores = [];
-
-	// EF1001: EntityQueryProvider and IQueryCompiler are EF Core's internal API. A provider derived from it is what a
-	// library over EF Core may ship, and the subclass is the point of the test.
-#pragma warning disable EF1001
-	/// <summary>A provider of its own over EF Core's, as a library over EF Core may make one.</summary>
-	sealed class DerivedProvider(IQueryCompiler compiler) : EntityQueryProvider(compiler);
-
-	/// <summary>The EF Core rows read through a provider derived from EF Core's.</summary>
-	public Edges Derived()
-	{
-		var store = new Store(_options);
-
-		lock (_stores)
-			_stores.Add(store);
-
-		var compiler = store.GetService<IQueryCompiler>();
-
-		return new Edges(new DerivedProvider(compiler).CreateQuery<Edge>(store.Edges.AsNoTracking().Expression));
-	}
-#pragma warning restore EF1001
 #endif
 
 	/// <summary>The rows of <paramref name="provider"/> read through a provider that wraps its provider, as LinqKit's does.</summary>
@@ -204,6 +181,26 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		return [.. rows];
 	}
 
+	/// <summary>What <paramref name="provider"/> answers to a text: its rows, or the exception it throws.</summary>
+	string Answer(string provider, string text, Dictionary<string, object?>? values = null)
+	{
+		return Answer(databases.Get(provider), text, values);
+	}
+
+	static string Answer(Edges edges, string text, Dictionary<string, object?>? values = null)
+	{
+		try
+		{
+			var rows = Model.QueryData(edges, text, values).ToList();
+
+			return "[" + string.Join(",", rows.Select(r => "[" + string.Join(",", r.Select(v => v switch { null => "null", bool b => b ? "true" : "false", _ => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture) })) + "]")) + "]";
+		}
+		catch (Exception e)
+		{
+			return "throws " + e.GetType().Name;
+		}
+	}
+
 	static Dictionary<string, object?> Values(string name, object? value)
 	{
 		return new Dictionary<string, object?> { [name] = value };
@@ -241,74 +238,49 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Equal(Rows([3]), Run(provider, "from edges where when.Month > 3 order by id select id"));
 	}
 
-	[Theory]
-	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
-	public void AggregatesOfNoRowsAndOfNullsAreCountsAndNulls(string provider)
-	{
-		Assert.Equal(Rows([0, null]), Run(provider, "from edges where id > 100 select Count(*) as c, Sum(id) as s"));
-		Assert.Equal(Rows([0, 0, null, null, null, null]), Run(provider, "from edges where id > 100 select Count(*) as c, Count(num) as k, Sum(num) as s, Avg(num) as a, Min(text) as t, Max(when) as w"));
-		Assert.Equal(Rows([2, 0, null, null, null]), Run(provider, "from edges where num is null select Count(*) as c, Count(num) as k, Sum(num) as s, Avg(num) as a, Max(num) as m"));
-		Assert.Equal(Rows([3, 5, 6]), Run(provider, "from edges select Count(*) as c, Sum(num) as s, Sum(n) as t"));
-	}
-
-	/// <summary>Which trees each provider is given for a group of no rows: told apart in one place, by the provider alone.</summary>
-	[Theory]
-	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
-	public void EachProviderIsToldApartByItsProviderAlone(string provider)
-	{
-		var expected = provider switch
-		{
-			"Memory"  => Translator.ProviderFamily.InMemory,
-			"linq2db" => Translator.ProviderFamily.Sql,
-			_         => Translator.ProviderFamily.EntityFramework,
-		};
-
-		Assert.Equal(expected, Translator.FamilyOf(databases.Get(provider).Rows.Provider));
-
-		// A provider that wraps another is not the provider it wraps: it is read as SQL reads a group of no rows.
-		Assert.Equal(Translator.ProviderFamily.Sql, Translator.FamilyOf(databases.Wrapped(provider).Rows.Provider));
-	}
-
-#if NET10_0_OR_GREATER
-	/// <summary>A provider derived from EF Core's is EF Core: its aggregates of no rows are one row, and the query goes on.</summary>
-	[Fact]
-	public void AProviderDerivedFromEntityFrameworksIsEntityFrameworks()
-	{
-		var edges = databases.Derived();
-
-		Assert.Equal("DerivedProvider", edges.Rows.Provider.GetType().Name);
-		Assert.Equal(Translator.ProviderFamily.EntityFramework, Translator.FamilyOf(edges.Rows.Provider));
-		Assert.Equal(Rows([0, null]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c, Sum(id) as s").ToList());
-		Assert.Equal(Rows([1]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d").ToList());
-	}
-#endif
-
 	/// <summary>
-	/// What a wrapping provider gets: the tree SQL reads, without a row made for no group. Over linq2db that is the
-	/// row; over LINQ to Objects and EF Core, which make no group of no rows, it is no row at all. Rows there are
-	/// read as everywhere.
+	/// Aggregates are the plain translation, a group by a constant and its one row of values, and what that gives is
+	/// the provider's: linq2db gives the row of SQL's aggregates of no rows, LINQ to Objects and EF Core no row, and
+	/// EF Core and LINQ to Objects sum nulls alone to 0 where linq2db sums them to null. Recorded here, not decided.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
-	public void AWrappingProviderGetsTheTreeSqlReads(string provider)
+	public void AggregatesAreThePlainTreeAndTheProviderAnswers(string provider)
 	{
-		var edges = databases.Wrapped(provider);
-		var none  = Model.QueryData(edges, "from edges where id > 100 select Count(*) as c, Sum(id) as s").ToList();
+		const string none  = "from edges where id > 100 select Count(*) as c, Sum(id) as s";
+		const string nulls = "from edges where num is null select Count(*) as c, Count(num) as k, Sum(num) as s, Avg(num) as a, Max(num) as m";
 
-		if (provider == "linq2db")
-			Assert.Equal(Rows([0, null]), none);
-		else
-			Assert.Empty(none);
+		Assert.DoesNotContain("DefaultIfEmpty", Model.QueryData(databases.Get(provider), none).Expression.ToString(), StringComparison.Ordinal);
 
-		Assert.Equal(Rows([3, 6]), Model.QueryData(edges, "from edges select Count(*) as c, Sum(id) as s").ToList());
-		Assert.Equal(Rows([2], [3]), Model.QueryData(edges, "from edges where !text.Contains('b') order by id select id").ToList());
+		var sql = provider == "linq2db";
+
+		Assert.Equal(sql ? "[[0,null]]" : "[]",                                Answer(provider, none));
+		Assert.Equal(sql ? "[[2,0,null,null,null]]" : "[[2,0,0,null,null]]", Answer(provider, nulls));
+		Assert.Equal("[[3,5,6]]",                                              Answer(provider, "from edges select Count(*) as c, Sum(num) as s, Sum(n) as t"));
 	}
 
+	/// <summary>A provider that wraps another gets the same tree, and answers as the provider it wraps.</summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AWrappingProviderAnswersAsTheOneItWraps(string provider)
+	{
+		string[] texts =
+		[
+			"from edges where id > 100 select Count(*) as c, Sum(id) as s",
+			"from edges select Count(*) as c, Sum(id) as s",
+			"from edges where !text.Contains('b') order by id select id",
+		];
+
+		foreach (var text in texts)
+			Assert.Equal(Answer(provider, text), Answer(databases.Wrapped(provider), text));
+	}
+
+	/// <summary>A query goes on after its aggregates, over the row the provider gives, or none.</summary>
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void TheQueryGoesOnAfterItsAggregates(string provider)
 	{
-		Assert.Equal(Rows([1]), Run(provider, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d"));
+		Assert.Equal(provider == "linq2db" ? "[[1]]" : "[]", Answer(provider, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d"));
 		Assert.Empty(Run(provider, "from edges where id > 100 select Count(*) as c where c > 0"));
 		Assert.Equal(Rows([3]), Run(provider, "from edges select Count(*) as c, Max(n) as m order by c take 1 select m"));
 	}

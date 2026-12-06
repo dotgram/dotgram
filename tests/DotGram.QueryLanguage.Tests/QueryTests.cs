@@ -226,18 +226,15 @@ public sealed class QueryTests(Databases databases)
 		Assert.Equal(new object?[] { 0, null, null, null }, row);
 	}
 
-	/// <summary>In memory, as on a database: no group of no rows, yet one row of aggregates, and the query goes on after it.</summary>
+	/// <summary>
+	/// In memory the aggregates are LINQ to Objects': a group by a constant makes no group of no rows, so no row,
+	/// where SQL's aggregates give one. The tree is the same on every provider; the answer is the provider's.
+	/// </summary>
 	[Fact]
-	public void AnAggregateOfNoRowsIsOneRowInMemory()
+	public void AnAggregateOfNoRowsInMemoryIsLinqToObjects()
 	{
-		var row = Assert.Single(Model.QueryData(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c, Count(priority) as p, Sum(qty) as s, Avg(qty) as a, Max(day) as d").ToList());
-
-		Assert.Equal(new object?[] { 0, 0, null, null, null }, row);
-
-		var after = Model.QueryData(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c, Sum(total) as s where c == 0 order by c select c, s").ToList();
-
-		Assert.Equal(new object?[] { 0, null }, Assert.Single(after));
-		Assert.Equal(["[0]"], Model.QueryJsonRow(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c").ToList());
+		Assert.Empty(Model.QueryData(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c, Sum(qty) as s").ToList());
+		Assert.Empty(Model.QueryJsonRow(Shop.InMemory(), "from orders where id > 1000 select Count(*) as c").ToList());
 		Assert.Equal(new object?[] { 20 }, Assert.Single(Model.QueryData(Shop.InMemory(), "from orders select Count(*) as c").ToList()));
 	}
 

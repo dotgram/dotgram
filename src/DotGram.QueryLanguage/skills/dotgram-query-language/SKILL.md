@@ -133,8 +133,8 @@ catch (QlException e)          // the text or a value: the client's error
   strings, which may be literals too; `Year` … `Second`, `Date` on dates. A member of a null is null;
   `Contains`, `StartsWith`, `EndsWith` of a null are false.
 - Aggregates over all rows in a `select` whose columns are all aggregates: `Count(*)`, `Count(x)`,
-  `Sum`, `Avg`, `Min`, `Max` of any value, a constant too; no rows give one row with `Count` 0 and the others null. No `group by`,
-  `join` or `distinct` yet.
+  `Sum`, `Avg`, `Min`, `Max` of any value, a constant too. What no rows give is the provider's: SQL one
+  row with `Count` 0, LINQ to Objects and EF Core none. No `group by`, `join` or `distinct` yet.
 - Null compares as in C#, not as in SQL: `x == null` tests for null, and `x != 1` holds where `x` is null.
 
 ## 6. Types and formats

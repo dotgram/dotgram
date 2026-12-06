@@ -24,9 +24,6 @@ static class Translator
 	static readonly MethodInfo SkipMethod              = Queryable(nameof(System.Linq.Queryable.Skip),              IsCount);
 	static readonly MethodInfo TakeMethod              = Queryable(nameof(System.Linq.Queryable.Take),              IsCount);
 
-	static readonly MethodInfo DefaultIfEmptyMethod      = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(System.Linq.Queryable.DefaultIfEmpty) && m.GetParameters().Length == 1);
-	static readonly MethodInfo DefaultIfEmptyValueMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(System.Linq.Queryable.DefaultIfEmpty) && m.GetParameters().Length == 2);
-
 	static readonly MethodInfo ContainsMethod = typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
 	static readonly MethodInfo CompareMethod  = typeof(string).GetMethod(nameof(string.Compare), [typeof(string), typeof(string)])!;
 
@@ -55,7 +52,7 @@ static class Translator
 	public static IQueryable<object?[]> QueryData(BoundQuery query, IQueryable source, object?[] values, int? maxRows)
 	{
 		var call  = new Call(values, query.Parameters);
-		var chain = Chain(query, source, call, maxRows);
+		var chain = Chain(query, source.Expression, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
 		var columns = new Expression[query.Output.Length];
@@ -80,7 +77,7 @@ static class Translator
 	public static IQueryable<string> QueryJsonRow(BoundQuery query, IQueryable source, object?[] values, int? maxRows, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
 	{
 		var call  = new Call(values, query.Parameters);
-		var chain = Chain(query, source, call, maxRows);
+		var chain = Chain(query, source.Expression, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
 		var columns = new Expression[query.Output.Length];
@@ -88,20 +85,19 @@ static class Translator
 		for (var i = 0; i < columns.Length; i++)
 			columns[i] = call.Value(query.Output[i], row, query.Final);
 
-		var projection = Expression.Lambda(JsonProjection.Row(row, query.Output, columns, query.Names, format, formats, FamilyOf(source.Provider)), row);
+		var projection = Expression.Lambda(JsonProjection.Row(row, query.Output, columns, query.Names, format, formats, source.Provider is EnumerableQuery), row);
 		var final      = Expression.Call(SelectMethod.MakeGenericMethod(row.Type, typeof(string)), chain, Expression.Quote(projection));
 
 		return source.Provider.CreateQuery<string>(final);
 	}
 
 	/// <summary>The source, each clause as written, and <paramref name="maxRows"/> last, where there is one.</summary>
-	static Expression Chain(BoundQuery query, IQueryable source, Call call, int? maxRows)
+	static Expression Chain(BoundQuery query, Expression source, Call call, int? maxRows)
 	{
-		var chain  = source.Expression;
-		var family = FamilyOf(source.Provider);
+		var chain = source;
 
 		foreach (var clause in query.Clauses)
-			chain = Clause(query.Entity, chain, clause, call, family);
+			chain = Clause(query.Entity, chain, clause, call);
 
 		if (maxRows is { } rows)
 			chain = Expression.Call(TakeMethod.MakeGenericMethod(RowType(query.Final, query.Entity)), chain, Expression.Constant(rows));
@@ -120,47 +116,7 @@ static class Translator
 		};
 	}
 
-	/// <summary>The families of providers the tree is built differently for: see <see cref="FamilyOf"/>.</summary>
-	internal enum ProviderFamily
-	{
-		/// <summary>
-		/// A provider that translates to SQL and gives a row of aggregates of no rows itself, as SQL's aggregates
-		/// without a <c>GROUP BY</c> do: linq2db, and every provider not known as one of the others.
-		/// </summary>
-		Sql,
-
-		/// <summary>LINQ to Objects: no group and no row of no rows, and every tree compiled at every call.</summary>
-		InMemory,
-
-		/// <summary>EF Core: no group and no row of no rows, and no constant delegates in a projection run on the client.</summary>
-		EntityFramework,
-	}
-
-	/// <summary>
-	/// The family of <paramref name="provider"/>: the one place a provider is told from another. Asked of the provider
-	/// because no one tree serves all of them. LINQ to Objects cannot read a null row, and pays for a captured value
-	/// in a projection it compiles at every call; EF Core translates no default row, and refuses a constant array of
-	/// delegates in a projection it runs on the client; linq2db, which gives the row of no rows itself, no longer types
-	/// a value outside the language once it is read through a null row. EF Core is known by its provider's type or any
-	/// type that type derives from, so that a provider of its own over EF Core's is read as EF Core. Any other provider
-	/// — one that wraps another's included — is read as SQL.
-	/// </summary>
-	internal static ProviderFamily FamilyOf(IQueryProvider provider)
-	{
-		if (provider is EnumerableQuery)
-			return ProviderFamily.InMemory;
-
-		for (var type = provider.GetType(); type is not null; type = type.BaseType)
-			if (type.Namespace is { } space && (space == EntityFramework || space.StartsWith(EntityFramework + ".", StringComparison.Ordinal)))
-				return ProviderFamily.EntityFramework;
-
-		return ProviderFamily.Sql;
-	}
-
-	const string EntityFramework = "Microsoft.EntityFrameworkCore";
-
-	/// <summary>One clause over <paramref name="chain"/>, for a provider of <paramref name="family"/>.</summary>
-	static Expression Clause(ModelEntity entity, Expression chain, BoundClause clause, Call call, ProviderFamily family)
+	static Expression Clause(ModelEntity entity, Expression chain, BoundClause clause, Call call)
 	{
 		var before = RowType(clause.Before, entity);
 		var row    = Expression.Parameter(before, "r");
@@ -190,7 +146,7 @@ static class Translator
 			}
 
 			case BoundSelect:
-				return Aggregate(entity, chain, clause, call, family);
+				return Aggregate(entity, chain, clause, call);
 
 			case BoundOrder order:
 			{
@@ -285,14 +241,8 @@ static class Translator
 		return Expression.Bind(slot, value.Type == slot.FieldType ? value : Expression.Convert(value, slot.FieldType));
 	}
 
-	/// <summary>
-	/// A <c>select</c> of aggregates: every row at once, grouped by a constant, into one row of values. No rows make no
-	/// group, and the aggregates of no rows are one row all the same — <c>Count</c> 0 and the others null. Where the
-	/// provider gives no row for no group, there is one all the same: in memory the row of no values, whose counts are 0
-	/// and whose other slots are null; on EF Core a null row, which it reads as nulls in every slot, and whose counts
-	/// every read takes as 0.
-	/// </summary>
-	static Expression Aggregate(ModelEntity entity, Expression chain, BoundClause clause, Call call, ProviderFamily family)
+	/// <summary>A <c>select</c> of aggregates: every row at once, grouped by a constant, into one row of values.</summary>
+	static Expression Aggregate(ModelEntity entity, Expression chain, BoundClause clause, Call call)
 	{
 		var element = RowType(clause.Before, entity);
 		var row     = Expression.Parameter(element, "r");
@@ -305,22 +255,9 @@ static class Translator
 			if (column.Used)
 				bindings.Add(Bind(clause.After, column, call.Aggregate((BoundAggregate)column.Value, group, element, clause.Before)));
 
-		var made   = Expression.MemberInit(Expression.New(typeof(QlScalars)), bindings);
-		var values = Expression.Call(SelectMethod.MakeGenericMethod(group.Type, typeof(QlScalars)), grouped, Expression.Quote(Expression.Lambda(made, group)));
+		var made = Expression.MemberInit(Expression.New(typeof(QlScalars)), bindings);
 
-		switch (family)
-		{
-			case ProviderFamily.InMemory:
-				return Expression.Call(DefaultIfEmptyValueMethod.MakeGenericMethod(typeof(QlScalars)), values, Expression.Constant(new QlScalars()));
-
-			case ProviderFamily.EntityFramework:
-				call.MayBeNull(clause.After);
-
-				return Expression.Call(DefaultIfEmptyMethod.MakeGenericMethod(typeof(QlScalars)), values);
-
-			default:
-				return values;
-		}
+		return Expression.Call(SelectMethod.MakeGenericMethod(group.Type, typeof(QlScalars)), grouped, Expression.Quote(Expression.Lambda(made, group)));
 	}
 
 	/// <summary>Where each column of a row of <paramref name="shape"/> is: its kind's slots in column order, among the columns read.</summary>
@@ -396,23 +333,11 @@ static class Translator
 			return Expression.Field(Expression.Constant(box), nameof(StrongBox<object>.Value));
 		}
 
-		/// <summary>The rows of aggregates that may be the null row of no rows: see <see cref="Translator.Aggregate"/>.</summary>
-		readonly HashSet<Shape> _mayBeNull = [];
-
-		public void MayBeNull(Shape shape)
-		{
-			_mayBeNull.Add(shape);
-		}
-
 		/// <summary>A column of a row of <paramref name="shape"/>, from its slot.</summary>
 		public Expression Read(Column column, ParameterExpression row, Shape shape)
 		{
 			var scalars = shape.Kind == ShapeKind.EntityRow ? Expression.Field(row, nameof(QlRow<object>.S)) : (Expression)row;
-			var slot    = (Expression)Expression.Field(scalars, Slot(shape, column));
-
-			// A count of the null row that stands for no rows is 0; the other aggregates are null there as they are typed.
-			if (_mayBeNull.Contains(shape) && slot.Type.IsValueType && Nullable.GetUnderlyingType(slot.Type) is null)
-				slot = Expression.Coalesce(Expression.Convert(slot, typeof(Nullable<>).MakeGenericType(slot.Type)), Expression.Default(slot.Type));
+			var slot    = Expression.Field(scalars, Slot(shape, column));
 
 			return slot.Type == column.Type.Clr ? slot : Expression.Convert(slot, column.Type.Clr);
 		}
@@ -577,17 +502,8 @@ static class Translator
 					var type     = aggregate.Type.Clr;
 					var selector = Expression.Lambda(argument.Type == type ? argument : Expression.Convert(argument, type), row);
 					var method   = Enumerables.Numeric(aggregate.Kind == AggregateKind.Sum ? nameof(Enumerable.Sum) : nameof(Enumerable.Average), type);
-					var made     = Expression.Call(method.MakeGenericMethod(element), group, selector);
 
-					if (aggregate.Kind == AggregateKind.Average || !argument.Type.IsValueType || Nullable.GetUnderlyingType(argument.Type) is null)
-						return made;
-
-					// A sum of nulls alone is null, as SQL's is and as the language says for no rows; LINQ to Objects and
-					// EF Core make it 0. Where no value is there to sum, the sum is null on every provider.
-					var present = Expression.Lambda(Expression.NotEqual(argument, Expression.Constant(null, argument.Type)), row);
-					var none    = Expression.Equal(Expression.Call(Enumerables.CountWhere.MakeGenericMethod(element), group, present), Expression.Constant(0));
-
-					return Expression.Condition(none, Expression.Constant(null, type), made);
+					return Expression.Call(method.MakeGenericMethod(element), group, selector);
 				}
 
 				default:
