@@ -21,8 +21,15 @@ namespace DotGram.Sql.Tests;
 /// answers, the same tree and spans, or a refusal at the same place saying the same; and a script is one batch of what
 /// the static <c>Sql</c> reads.
 /// </summary>
-public sealed class SqlParserApiPlainTests(ITestOutputHelper output)
+/// <remarks>
+/// Cut into <see cref="Parts"/> parts of the texts, a class each, below: a class's tests run one after another and a
+/// whole walk took a minute, so xUnit runs the parts beside each other. The parts together read every text.
+/// </remarks>
+public abstract class SqlParserApiPlainTests(ITestOutputHelper output, int part)
 {
+	/// <summary>How many parts the texts are cut into.</summary>
+	const int Parts = 8;
+
 	static readonly SqlParserOptions Located = new() { Locations = true };
 
 	/// <summary>The entries of a dialect: the gateway's name and the static entry it reads through.</summary>
@@ -46,19 +53,20 @@ public sealed class SqlParserApiPlainTests(ITestOutputHelper output)
 	[InlineData(StandardSqlVersion.Sql92)]
 	public void Standard_entries_answer_as_the_static_entries_do(StandardSqlVersion version)
 	{
-		var texts = TestStrings(typeof(SqlStandardParserTests), typeof(SqlStandardTreeTests), typeof(SqlStandardEntryTests), typeof(Sql92ParserTests), typeof(Sql92TreeTests))
+		var all   = TestStrings(typeof(SqlStandardParserTests), typeof(SqlStandardTreeTests), typeof(SqlStandardEntryTests), typeof(Sql92ParserTests), typeof(Sql92TreeTests))
 			.Concat(CorpusBatches().SelectMany(static batch => batch.Split(';')).Select(static piece => piece.Trim()).Where(static piece => piece.Length > 0))
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
+		var texts = InPart(all, part, Parts).ToList();
 		var door  = version == StandardSqlVersion.Sql92 ? typeof(Sql92Parser) : typeof(SqlStandardParser);
 
 		var (compared, accepted) = Compare(texts, locate => SqlParser.StandardSql(version, locate ? Located : null), locate => door,
 			entry => version == StandardSqlVersion.Sql92 ? entry.Sql92 : entry.Standard);
 
-		output.WriteLine($"{texts.Count} texts; {compared} readings compared, {accepted} accepted");
+		output.WriteLine($"part {part} of {Parts}: {texts.Count} of {all.Count} texts; {compared} readings compared, {accepted} accepted");
 
-		Assert.True(texts.Count > 8_000, $"{texts.Count} texts");
-		Assert.True(accepted > (version == StandardSqlVersion.Sql92 ? 1_000 : 5_000), $"{accepted} readings accepted");
+		Assert.True(all.Count > 8_000, $"{all.Count} texts");
+		Assert.True(accepted > (version == StandardSqlVersion.Sql92 ? 1_000 : 5_000) / Parts, $"{accepted} readings accepted");
 
 		foreach (var text in texts)
 			Assert.DoesNotContain(Spans(SqlParser.StandardSql(version, Located).TryParseSql(text).Value ?? []), static span => span.Known);
@@ -72,21 +80,22 @@ public sealed class SqlParserApiPlainTests(ITestOutputHelper output)
 	public void PostgreSql_entries_answer_as_the_static_entries_do()
 	{
 		var root  = Path.GetFullPath(Path.Combine(Here(), "..", "Corpus", "PostgreSql", "sql"));
-		var texts = TestStrings(typeof(PostgreSqlExpressionTests), typeof(PostgreSqlObjectTests), typeof(PostgreSqlTableTests), typeof(PostgreSqlLexicalTests))
+		var all   = TestStrings(typeof(PostgreSqlExpressionTests), typeof(PostgreSqlObjectTests), typeof(PostgreSqlTableTests), typeof(PostgreSqlLexicalTests))
 			.Concat(Directory.GetFiles(root, "*.sql").OrderBy(static file => file, StringComparer.Ordinal)
 				.SelectMany(static file => File.ReadAllText(file).Split(';'))
 				.Select(static piece => piece.Trim())
 				.Where(static piece => piece.Length > 0 && piece.Length < 4_000))
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
+		var texts = InPart(all, part, Parts).ToList();
 
 		var (compared, accepted) = Compare(texts, locate => SqlParser.PostgreSql(options: locate ? Located : null),
 			locate => locate ? typeof(PostgreSqlParser.Located) : typeof(PostgreSqlParser), entry => entry.PostgreSql);
 
-		output.WriteLine($"{texts.Count} texts; {compared} readings compared, {accepted} accepted");
+		output.WriteLine($"part {part} of {Parts}: {texts.Count} of {all.Count} texts; {compared} readings compared, {accepted} accepted");
 
-		Assert.True(texts.Count > 10_000, $"{texts.Count} texts");
-		Assert.True(accepted > 10_000, $"{accepted} readings accepted");
+		Assert.True(all.Count > 10_000, $"{all.Count} texts");
+		Assert.True(accepted > 10_000 / Parts, $"{accepted} readings accepted");
 	}
 
 	/// <summary>Every text through every entry the dialect has, plain and located, and as a script.</summary>
@@ -155,3 +164,27 @@ public sealed class SqlParserApiPlainTests(ITestOutputHelper output)
 		return Path.GetDirectoryName(here)!;
 	}
 }
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests0(ITestOutputHelper output) : SqlParserApiPlainTests(output, 0);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests1(ITestOutputHelper output) : SqlParserApiPlainTests(output, 1);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests2(ITestOutputHelper output) : SqlParserApiPlainTests(output, 2);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests3(ITestOutputHelper output) : SqlParserApiPlainTests(output, 3);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests4(ITestOutputHelper output) : SqlParserApiPlainTests(output, 4);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests5(ITestOutputHelper output) : SqlParserApiPlainTests(output, 5);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests6(ITestOutputHelper output) : SqlParserApiPlainTests(output, 6);
+
+/// <inheritdoc cref="SqlParserApiPlainTests"/>
+public sealed class SqlParserApiPlainTests7(ITestOutputHelper output) : SqlParserApiPlainTests(output, 7);

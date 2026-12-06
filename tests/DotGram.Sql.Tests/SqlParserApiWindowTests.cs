@@ -11,6 +11,7 @@ using Xunit;
 using Ast = DotGram.Sql.Ast;
 
 using static DotGram.Sql.Tests.SqlParserApiTests;
+using static DotGram.Sql.Tests.SqlParserApiWindowTests;
 
 namespace DotGram.Sql.Tests;
 
@@ -21,55 +22,6 @@ namespace DotGram.Sql.Tests;
 public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 {
 	static readonly SqlParserOptions Located = new() { Locations = true };
-
-	const string Lead = "/* lead */ ";
-
-	const string Tail = " ; )";
-
-	/// <summary>
-	/// Every batch of the ScriptDom corpus between a comment and a stray tail, read from where it begins through
-	/// <c>Sql</c> and <c>Statement</c> at the oldest and the newest level, plain and located: from a position as the
-	/// static positional entry reads it, and in a window of the batch as the static window entry reads it.
-	/// </summary>
-	[Fact]
-	public void TSql_windows_and_positions_answer_as_the_static_forms_do()
-	{
-		var batches  = CorpusBatches().ToList();
-		var compared = 0;
-		var accepted = 0;
-
-		foreach (var level in new[] { TransactSqlVersion.Sql2008, TransactSqlVersion.Sql2025 })
-		{
-			var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-			foreach (var locate in new[] { false, true })
-			{
-				var parser          = SqlParser.TransactSql(level, locate ? Located : null);
-				var door            = locate ? typeof(TransactSqlParser.Located) : typeof(TransactSqlParser);
-				var sqlFrom         = Positional(door, "TryParseSql" + number);
-				var statementFrom   = Positional(door, "TryParseStatement" + number);
-				var sqlWindow       = Windowed(door, "TryParseSql" + number);
-				var statementWindow = Windowed(door, "TryParseStatement" + number);
-
-				foreach (var batch in batches)
-				{
-					var text = Lead + batch + Tail;
-					var at   = Lead.Length;
-
-					accepted += Same(sqlFrom(text, at), parser.TryParseSql(text, at), locate, batch) ? 1 : 0;
-					accepted += Same(statementFrom(text, at), parser.TryParseStatement(text, at), locate, batch) ? 1 : 0;
-					accepted += Same(sqlWindow(text, at, batch.Length), parser.TryParseSql(text, at, batch.Length), locate, batch) ? 1 : 0;
-					accepted += Same(statementWindow(text, at, batch.Length), parser.TryParseStatement(text, at, batch.Length), locate, batch) ? 1 : 0;
-					compared += 4;
-				}
-			}
-		}
-
-		output.WriteLine($"{batches.Count} batches; {compared} readings compared, {accepted} accepted");
-
-		Assert.True(compared > 40_000, $"{compared} readings compared");
-		Assert.True(accepted > 40_000, $"{accepted} readings accepted");
-	}
 
 	/// <summary>
 	/// Batches cut from a larger script — statements with a comment after them, a batch of nothing but a comment, one
@@ -239,7 +191,7 @@ public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 	}
 
 	/// <summary>A static entry of a text and a position, public or internal, by name.</summary>
-	static Func<string, int, Answer> Positional(Type door, string name)
+	internal static Func<string, int, Answer> Positional(Type door, string name)
 	{
 		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string), typeof(int)])!;
 
@@ -247,10 +199,84 @@ public sealed class SqlParserApiWindowTests(ITestOutputHelper output)
 	}
 
 	/// <summary>A static entry of a window of a text, by name.</summary>
-	static Func<string, int, int, Answer> Windowed(Type door, string name)
+	internal static Func<string, int, int, Answer> Windowed(Type door, string name)
 	{
 		var method = door.GetMethod(name, BindingFlags.Public | BindingFlags.Static, [typeof(string), typeof(int), typeof(int)])!;
 
 		return (text, at, length) => Box(method.Invoke(null, [text, at, length])!);
 	}
 }
+
+/// <summary>
+/// The gateway's windows and positions against the static forms over the whole ScriptDom corpus, cut into
+/// <see cref="Parts"/> parts of its batches, a class each, below, which xUnit runs beside each other; the parts together
+/// read every batch.
+/// </summary>
+public abstract class SqlParserApiWindowCorpusTests(ITestOutputHelper output, int part)
+{
+	/// <summary>How many parts the corpus is cut into.</summary>
+	const int Parts = 4;
+
+	static readonly SqlParserOptions Located = new() { Locations = true };
+
+	const string Lead = "/* lead */ ";
+
+	const string Tail = " ; )";
+
+	/// <summary>
+	/// Every batch of the ScriptDom corpus between a comment and a stray tail, read from where it begins through
+	/// <c>Sql</c> and <c>Statement</c> at the oldest and the newest level, plain and located: from a position as the
+	/// static positional entry reads it, and in a window of the batch as the static window entry reads it.
+	/// </summary>
+	[Fact]
+	public void TSql_windows_and_positions_answer_as_the_static_forms_do()
+	{
+		var batches  = InPart(CorpusBatches(), part, Parts).ToList();
+		var compared = 0;
+		var accepted = 0;
+
+		foreach (var level in new[] { TransactSqlVersion.Sql2008, TransactSqlVersion.Sql2025 })
+		{
+			var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+			foreach (var locate in new[] { false, true })
+			{
+				var parser          = SqlParser.TransactSql(level, locate ? Located : null);
+				var door            = locate ? typeof(TransactSqlParser.Located) : typeof(TransactSqlParser);
+				var sqlFrom         = Positional(door, "TryParseSql" + number);
+				var statementFrom   = Positional(door, "TryParseStatement" + number);
+				var sqlWindow       = Windowed(door, "TryParseSql" + number);
+				var statementWindow = Windowed(door, "TryParseStatement" + number);
+
+				foreach (var batch in batches)
+				{
+					var text = Lead + batch + Tail;
+					var at   = Lead.Length;
+
+					accepted += Same(sqlFrom(text, at), parser.TryParseSql(text, at), locate, batch) ? 1 : 0;
+					accepted += Same(statementFrom(text, at), parser.TryParseStatement(text, at), locate, batch) ? 1 : 0;
+					accepted += Same(sqlWindow(text, at, batch.Length), parser.TryParseSql(text, at, batch.Length), locate, batch) ? 1 : 0;
+					accepted += Same(statementWindow(text, at, batch.Length), parser.TryParseStatement(text, at, batch.Length), locate, batch) ? 1 : 0;
+					compared += 4;
+				}
+			}
+		}
+
+		output.WriteLine($"part {part} of {Parts}: {batches.Count} batches; {compared} readings compared, {accepted} accepted");
+
+		Assert.True(compared > 40_000 / Parts, $"{compared} readings compared");
+		Assert.True(accepted > 40_000 / Parts, $"{accepted} readings accepted");
+	}
+}
+
+/// <inheritdoc cref="SqlParserApiWindowCorpusTests"/>
+public sealed class SqlParserApiWindowCorpusTests0(ITestOutputHelper output) : SqlParserApiWindowCorpusTests(output, 0);
+
+/// <inheritdoc cref="SqlParserApiWindowCorpusTests"/>
+public sealed class SqlParserApiWindowCorpusTests1(ITestOutputHelper output) : SqlParserApiWindowCorpusTests(output, 1);
+
+/// <inheritdoc cref="SqlParserApiWindowCorpusTests"/>
+public sealed class SqlParserApiWindowCorpusTests2(ITestOutputHelper output) : SqlParserApiWindowCorpusTests(output, 2);
+
+/// <inheritdoc cref="SqlParserApiWindowCorpusTests"/>
+public sealed class SqlParserApiWindowCorpusTests3(ITestOutputHelper output) : SqlParserApiWindowCorpusTests(output, 3);

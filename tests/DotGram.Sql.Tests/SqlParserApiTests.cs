@@ -13,6 +13,8 @@ using Xunit;
 
 using Ast = DotGram.Sql.Ast;
 
+using static DotGram.Sql.Tests.SqlParserApiTests;
+
 namespace DotGram.Sql.Tests;
 
 /// <summary>
@@ -22,60 +24,12 @@ namespace DotGram.Sql.Tests;
 /// </summary>
 public sealed class SqlParserApiTests(ITestOutputHelper output)
 {
-	static readonly TransactSqlVersion[] Levels =
-	[
-		TransactSqlVersion.Sql2008, TransactSqlVersion.Sql2012, TransactSqlVersion.Sql2014, TransactSqlVersion.Sql2016,
-		TransactSqlVersion.Sql2017, TransactSqlVersion.Sql2019, TransactSqlVersion.Sql2022, TransactSqlVersion.Sql2025,
-	];
-
 	static readonly SqlParserOptions Located = new() { Locations = true };
-
-	/// <summary>Types the corpus writes rarely or never, and some that are no type: a column's, one the tree has no place for.</summary>
-	static readonly string[] Written =
-	[
-		"INT", "VARCHAR(10)", "nvarchar(max)", "DECIMAL(18,2)", "national character varying(5)", "[int]", "sys.int", "dbo.MyType",
-		"xml", "xml(CONTENT dbo.schemas)", "VECTOR(3, float32)", "geography", "double precision", "DECIMAL(MAX)", "char(max)",
-		"INT INT", "VECTOR(3, foo)", "1", "",
-	];
 
 	// ── T-SQL against the readings it wraps ─────────────────────────────────
 
-	/// <summary>
-	/// Every batch of the ScriptDom corpus, whole and cut short, through <c>Sql</c> and <c>Statement</c> at every level,
-	/// plain and located, answers what the level's static entry answers; every file through <c>Script</c> as well.
-	/// </summary>
-	[Fact]
-	public void TSql_statements_answer_as_the_static_entries_do()
-	{
-		var texts    = CorpusBatches().SelectMany(static text => new[] { text, text.Substring(0, text.Length * 3 / 5) }).ToList();
-		var compared = 0;
-		var accepted = 0;
-
-		foreach (var level in Levels)
-		{
-			var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-			foreach (var locate in new[] { false, true })
-			{
-				var parser    = SqlParser.TransactSql(level, locate ? Located : null);
-				var door      = locate ? typeof(TransactSqlParser.Located) : typeof(TransactSqlParser);
-				var sql       = Static(door, "TryParseSql" + number);
-				var statement = Static(door, "TryParseStatement" + number);
-
-				foreach (var text in texts)
-				{
-					accepted += Same(sql(text), parser.TryParseSql(text), locate, text) ? 1 : 0;
-					accepted += Same(statement(text), parser.TryParseStatement(text), locate, text) ? 1 : 0;
-					compared += 2;
-				}
-			}
-		}
-
-		output.WriteLine($"{compared} readings compared, {accepted} accepted");
-
-		Assert.True(compared > 150_000, $"{compared} readings compared");
-		Assert.True(accepted > 40_000, $"{accepted} readings accepted");
-	}
+	// The walks of the corpus through every level are SqlParserApiCorpusTests, below, cut into parts that run beside
+	// each other.
 
 	/// <summary>Every file of the corpus read as a script, at the newest and the oldest level, plain and located.</summary>
 	[Fact]
@@ -105,89 +59,6 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		output.WriteLine($"{compared} scripts compared");
 
 		Assert.True(compared > 4_000, $"{compared} scripts compared");
-	}
-
-	/// <summary>
-	/// The expressions, search conditions, literals and types the corpus is written with, through their entries at
-	/// every level, plain and located, against the internal readings of the same rules.
-	/// </summary>
-	[Fact]
-	public void TSql_expressions_values_and_types_answer_as_their_readings_do()
-	{
-		var expressions = new SortedSet<string>(StringComparer.Ordinal);
-		var literals    = new SortedSet<string>(StringComparer.Ordinal);
-		var types       = new SortedSet<string>(Written, StringComparer.Ordinal);
-
-		foreach (var text in CorpusBatches())
-		{
-			var read = TransactSqlParser.Located.TryParseSql170(text);
-
-			if (!read.IsSuccess)
-				continue;
-
-			foreach (var statement in read.Value)
-			{
-				SqlWalker.Walk(statement, node =>
-				{
-					if (node.Span is { Known: true } span)
-					{
-						var written = text.Substring(span.At, span.Length);
-
-						if (node is Ast.LiteralValue)
-							literals.Add(written);
-						else if (node is Ast.Expression)
-							expressions.Add(written);
-
-						// A cast's target, the one place the corpus writes a type that a span can find.
-						if (node is Ast.Expression.Cast && written.LastIndexOf(" AS ", StringComparison.OrdinalIgnoreCase) is var at and > 0 && written.EndsWith(")", StringComparison.Ordinal))
-							types.Add(written.Substring(at + 4, written.Length - at - 5).Trim());
-					}
-
-					return true;
-				});
-			}
-		}
-
-		var sample   = expressions.ToList();
-		var compared = 0;
-
-		Assert.True(sample.Count > 1_500, $"{sample.Count} expressions");
-		Assert.True(literals.Count > 400, $"{literals.Count} literals");
-		Assert.True(types.Count > 40, $"{types.Count} types");
-
-		foreach (var locate in new[] { false, true })
-		{
-			foreach (var level in Levels)
-			{
-				var parser = SqlParser.TransactSql(level, locate ? Located : null);
-				var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-				foreach (var text in sample)
-				{
-					Same(Reading(text, locate, "TryParseSyntaxExpression" + number, carry: true), parser.TryParseExpression(text), locate, text);
-					Same(Reading(text, locate, "TryParseSyntaxSearchCondition" + number, carry: true), parser.TryParseSearchCondition(text), locate, text);
-					compared += 2;
-				}
-			}
-
-			var latest = SqlParser.TransactSql(TransactSqlVersion.Latest, locate ? Located : null);
-
-			foreach (var text in literals.Concat(sample.Take(500)))
-			{
-				Same(Reading(text, locate, "TryParseSyntaxValue", carry: false), latest.TryParseValue(text), locate, text);
-				compared++;
-			}
-
-			foreach (var text in types.Concat(sample.Take(500)))
-			{
-				Same(Reading(text, locate, "TryParseSyntaxDataType", carry: false), latest.TryParseDataType(text), locate, text);
-				compared++;
-			}
-		}
-
-		output.WriteLine($"{sample.Count} expressions, {literals.Count} literals, {types.Count} types; {compared} readings compared");
-
-		Assert.True(compared > 50_000, $"{compared} readings compared");
 	}
 
 	/// <summary>A level refuses what its static entry refuses: <c>WITHIN GROUP</c> arrived at 110.</summary>
@@ -680,6 +551,12 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return spans;
 	}
 
+	/// <summary>The items of a sequence that fall to one of so many parts: every item to exactly one part, by its index.</summary>
+	internal static IEnumerable<T> InPart<T>(IEnumerable<T> items, int part, int parts)
+	{
+		return items.Where((_, index) => index % parts == part);
+	}
+
 	/// <summary>A static entry of one string, public or internal, by name.</summary>
 	internal static Func<string, Answer> Static(Type door, string name)
 	{
@@ -689,7 +566,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	}
 
 	/// <summary>An internal reading of T-SQL's located door, as its public entries read it.</summary>
-	static Answer Reading(string text, bool locate, string name, bool carry)
+	internal static Answer Reading(string text, bool locate, string name, bool carry)
 	{
 		var method = typeof(TransactSqlParser.Located).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
 
@@ -734,3 +611,184 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		return Path.GetDirectoryName(here)!;
 	}
 }
+/// <summary>
+/// The T-SQL gateway against the readings it wraps over the whole ScriptDom corpus, cut into <see cref="Parts"/> parts.
+/// A class's tests run one after another and a whole walk took over a minute, so each part is a class of its own, which
+/// xUnit runs beside the others; the parts together read every text a whole walk reads.
+/// </summary>
+public abstract class SqlParserApiCorpusTests(ITestOutputHelper output, int part)
+{
+	/// <summary>How many parts the corpus is cut into: one class each, below.</summary>
+	const int Parts = 8;
+
+	static readonly TransactSqlVersion[] Levels =
+	[
+		TransactSqlVersion.Sql2008, TransactSqlVersion.Sql2012, TransactSqlVersion.Sql2014, TransactSqlVersion.Sql2016,
+		TransactSqlVersion.Sql2017, TransactSqlVersion.Sql2019, TransactSqlVersion.Sql2022, TransactSqlVersion.Sql2025,
+	];
+
+	static readonly SqlParserOptions Located = new() { Locations = true };
+
+	/// <summary>Types the corpus writes rarely or never, and some that are no type: a column's, one the tree has no place for.</summary>
+	static readonly string[] Written =
+	[
+		"INT", "VARCHAR(10)", "nvarchar(max)", "DECIMAL(18,2)", "national character varying(5)", "[int]", "sys.int", "dbo.MyType",
+		"xml", "xml(CONTENT dbo.schemas)", "VECTOR(3, float32)", "geography", "double precision", "DECIMAL(MAX)", "char(max)",
+		"INT INT", "VECTOR(3, foo)", "1", "",
+	];
+
+	/// <summary>The expressions, literals and types the corpus is written with: gathered once, and cut by every part.</summary>
+	static readonly Lazy<(List<string> Expressions, List<string> Literals, List<string> Types)> Harvest = new(Gather);
+
+	/// <summary>
+	/// Every batch of the ScriptDom corpus, whole and cut short, through <c>Sql</c> and <c>Statement</c> at every level,
+	/// plain and located, answers what the level's static entry answers.
+	/// </summary>
+	[Fact]
+	public void TSql_statements_answer_as_the_static_entries_do()
+	{
+		var texts    = InPart(CorpusBatches(), part, Parts).SelectMany(static text => new[] { text, text.Substring(0, text.Length * 3 / 5) }).ToList();
+		var compared = 0;
+		var accepted = 0;
+
+		foreach (var level in Levels)
+		{
+			var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+			foreach (var locate in new[] { false, true })
+			{
+				var parser    = SqlParser.TransactSql(level, locate ? Located : null);
+				var door      = locate ? typeof(TransactSqlParser.Located) : typeof(TransactSqlParser);
+				var sql       = Static(door, "TryParseSql" + number);
+				var statement = Static(door, "TryParseStatement" + number);
+
+				foreach (var text in texts)
+				{
+					accepted += Same(sql(text), parser.TryParseSql(text), locate, text) ? 1 : 0;
+					accepted += Same(statement(text), parser.TryParseStatement(text), locate, text) ? 1 : 0;
+					compared += 2;
+				}
+			}
+		}
+
+		output.WriteLine($"part {part} of {Parts}: {compared} readings compared, {accepted} accepted");
+
+		Assert.True(compared > 150_000 / Parts, $"{compared} readings compared");
+		Assert.True(accepted > 40_000 / Parts, $"{accepted} readings accepted");
+	}
+
+	/// <summary>
+	/// The expressions, search conditions, literals and types the corpus is written with, through their entries at
+	/// every level, plain and located, against the internal readings of the same rules.
+	/// </summary>
+	[Fact]
+	public void TSql_expressions_values_and_types_answer_as_their_readings_do()
+	{
+		var (expressions, literals, types) = Harvest.Value;
+
+		Assert.True(expressions.Count > 1_500, $"{expressions.Count} expressions");
+		Assert.True(literals.Count > 400, $"{literals.Count} literals");
+		Assert.True(types.Count > 40, $"{types.Count} types");
+
+		var sample   = InPart(expressions, part, Parts).ToList();
+		var compared = 0;
+
+		foreach (var locate in new[] { false, true })
+		{
+			foreach (var level in Levels)
+			{
+				var parser = SqlParser.TransactSql(level, locate ? Located : null);
+				var number = ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+				foreach (var text in sample)
+				{
+					Same(Reading(text, locate, "TryParseSyntaxExpression" + number, carry: true), parser.TryParseExpression(text), locate, text);
+					Same(Reading(text, locate, "TryParseSyntaxSearchCondition" + number, carry: true), parser.TryParseSearchCondition(text), locate, text);
+					compared += 2;
+				}
+			}
+
+			var latest = SqlParser.TransactSql(TransactSqlVersion.Latest, locate ? Located : null);
+
+			foreach (var text in InPart(literals.Concat(expressions.Take(500)), part, Parts))
+			{
+				Same(Reading(text, locate, "TryParseSyntaxValue", carry: false), latest.TryParseValue(text), locate, text);
+				compared++;
+			}
+
+			foreach (var text in InPart(types.Concat(expressions.Take(500)), part, Parts))
+			{
+				Same(Reading(text, locate, "TryParseSyntaxDataType", carry: false), latest.TryParseDataType(text), locate, text);
+				compared++;
+			}
+		}
+
+		output.WriteLine($"part {part} of {Parts}: {expressions.Count} expressions, {literals.Count} literals, {types.Count} types; {compared} readings compared");
+
+		Assert.True(compared > 50_000 / Parts, $"{compared} readings compared");
+	}
+
+	/// <summary>What the corpus writes as an expression, a literal and the target of a cast, each once and in order.</summary>
+	static (List<string> Expressions, List<string> Literals, List<string> Types) Gather()
+	{
+		var expressions = new SortedSet<string>(StringComparer.Ordinal);
+		var literals    = new SortedSet<string>(StringComparer.Ordinal);
+		var types       = new SortedSet<string>(Written, StringComparer.Ordinal);
+
+		foreach (var text in CorpusBatches())
+		{
+			var read = TransactSqlParser.Located.TryParseSql170(text);
+
+			if (!read.IsSuccess)
+				continue;
+
+			foreach (var statement in read.Value)
+			{
+				SqlWalker.Walk(statement, node =>
+				{
+					if (node.Span is { Known: true } span)
+					{
+						var written = text.Substring(span.At, span.Length);
+
+						if (node is Ast.LiteralValue)
+							literals.Add(written);
+						else if (node is Ast.Expression)
+							expressions.Add(written);
+
+						// A cast's target, the one place the corpus writes a type that a span can find.
+						if (node is Ast.Expression.Cast && written.LastIndexOf(" AS ", StringComparison.OrdinalIgnoreCase) is var at and > 0 && written.EndsWith(")", StringComparison.Ordinal))
+							types.Add(written.Substring(at + 4, written.Length - at - 5).Trim());
+					}
+
+					return true;
+				});
+			}
+		}
+
+		return (expressions.ToList(), literals.ToList(), types.ToList());
+	}
+}
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests0(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 0);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests1(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 1);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests2(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 2);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests3(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 3);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests4(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 4);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests5(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 5);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests6(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 6);
+
+/// <inheritdoc cref="SqlParserApiCorpusTests"/>
+public sealed class SqlParserApiCorpusTests7(ITestOutputHelper output) : SqlParserApiCorpusTests(output, 7);
