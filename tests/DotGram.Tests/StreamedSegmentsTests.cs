@@ -381,7 +381,7 @@ public sealed class StreamedSegmentsTests
 
 		static string Where(string outcome)
 		{
-			return outcome.Substring(outcome.LastIndexOf(" at line ", StringComparison.Ordinal));
+			return outcome.Substring(outcome.LastIndexOf(" at ", StringComparison.Ordinal));
 		}
 	}
 
