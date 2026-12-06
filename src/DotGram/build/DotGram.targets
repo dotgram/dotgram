@@ -1,5 +1,5 @@
 ﻿<Project>
-	<!-- What the generator says about itself: `none`, `summary` or `full`. Nothing is said unless
+	<!-- What the generator says about itself: `none`, `summary` or `full`, and `true` for `full` and `false` for `none`. Nothing is said unless
 	     asked: a consumer who sets nothing gets a silent build.
 
 	     MSBuild compares strings without regard to case, so these conditions accept `Full` and
@@ -8,7 +8,7 @@
 	<PropertyGroup>
 		<_DotGramReport>none</_DotGramReport>
 		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'summary'">summary</_DotGramReport>
-		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'full'">full</_DotGramReport>
+		<_DotGramReport Condition="'$(DotGramReportGeneration)' == 'full' or '$(DotGramReportGeneration)' == 'true'">full</_DotGramReport>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(_DotGramReport)' != 'none'">

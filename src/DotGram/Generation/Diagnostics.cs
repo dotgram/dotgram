@@ -142,12 +142,12 @@ static class Diagnostics
 	public static readonly DiagnosticDescriptor ReportLevelUnknown = new(
 		id:                 "GRAM0013",
 		title:              "DotGramReportGeneration has a value it does not take",
-		messageFormat:      "DotGramReportGeneration is '{0}', which is not none, summary or full; no generation report is written",
+		messageFormat:      "DotGramReportGeneration is '{0}', which is not none, summary, full, true or false; no generation report is written",
 		category:           Category,
 		defaultSeverity:    DiagnosticSeverity.Warning,
 		isEnabledByDefault: true,
 		helpLinkUri:        HelpLink("GRAM0013"),
-		description:        "The property takes none (the default), summary or full, in any case. Any other value is read as none. true and false, which 0.3 took for full and none, are among the values it no longer takes.");
+		description:        "The property takes none (the default), summary or full, in any case, and true and false for full and none. Any other value is read as none.");
 
 	/// <summary>
 	/// A grammar a referenced assembly carries is the grammar it was compiled from; a local file of

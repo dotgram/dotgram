@@ -9,7 +9,7 @@ parser it compiled before. They are MSBuild properties, set in the project, in a
 
 | Property | Values | Default | What it does |
 | --- | --- | --- | --- |
-| `DotGramReportGeneration` | `none`, `summary`, `full` | `none` | prints a line per parser in the build output, and with `full` what the generator decided for it |
+| `DotGramReportGeneration` | `none`, `summary`, `full` (`true` and `false` also work, as `full` and `none`) | `none` | prints a line per parser in the build output, and with `full` what the generator decided for it |
 | `DotGramTrace` | `true` | off | compiles every grammar of the project as a trace build, as if each said `Trace = true` |
 | `DotGramNoCache` | `true` | off | compiles every grammar afresh, never taking a parser kept from an earlier build |
 | `DotGramPositionalFollow` | `true`, `split` | off | experimental: compiles every `parse` knowing it is also read from a position |

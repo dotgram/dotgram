@@ -77,24 +77,29 @@ public sealed class ProjectTests
 
 	/// <summary>
 	/// A generation report level the property does not take is told by the tool as by the build, and
-	/// the files are the build's all the same.
+	/// the files are the build's all the same; <c>true</c>, which it takes, is told by neither.
 	/// </summary>
-	[Fact]
-	public void A_report_level_the_property_does_not_take_is_told_as_by_the_build()
+	[Theory]
+	[InlineData("yes", true)]
+	[InlineData("true", false)]
+	public void A_report_level_the_property_does_not_take_is_told_as_by_the_build(string level, bool told)
 	{
 		using var scratch = new Scratch();
 
 		var project = Project(
-			scratch, "net10.0", Url, "<DotGramReportGeneration>true</DotGramReportGeneration>",
+			scratch, "net10.0", Url, $"<DotGramReportGeneration>{level}</DotGramReportGeneration>",
 			"<CompilerVisibleProperty Include=\"DotGramReportGeneration\" />");
 
 		var (exit, text, built) = Build.TryGenerated(project);
 
 		var run = Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out"), "--line-paths", "absolute");
 
-		Assert.True(exit == 0 && text.Contains("GRAM0013", StringComparison.Ordinal), text);
-		Assert.True(run.Exit == 0 && run.ToString().Contains("GRAM0013", StringComparison.Ordinal), run.ToString());
-		Equality.Same(built, scratch.Path("out"));
+		Assert.True(exit == 0 && text.Contains("GRAM0013", StringComparison.Ordinal) == told, text);
+		Assert.True(run.Exit == 0 && run.ToString().Contains("GRAM0013", StringComparison.Ordinal) == told, run.ToString());
+
+		// A build that takes the property writes the report files too; the tool never does.
+		if (told)
+			Equality.Same(built, scratch.Path("out"));
 	}
 
 	/// <summary>
