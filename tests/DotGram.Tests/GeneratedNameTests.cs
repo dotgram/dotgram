@@ -320,6 +320,43 @@ public sealed class GeneratedNameTests
 	}
 
 	/// <summary>
+	/// Every kind the emitter writes a name with is in its table. The table is checked only by an assertion,
+	/// which a release build compiles out, and a name holding the mark with no kind of the table passes the
+	/// snapshots' rule as one of the generator's own; so a kind missing from the table fails here instead, read
+	/// off the literal each call is written with: a machine's word, its variant and numbers written after it.
+	/// </summary>
+	[Fact]
+	public void Every_kind_the_emitter_names_with_is_in_its_table()
+	{
+		var emit   = Path.Combine(SourceRoot.Directory, "src", "DotGram", "Grammar", "Emit");
+		var host   = new SortedSet<string>(StringComparer.Ordinal);
+		var nested = new SortedSet<string>(StringComparer.Ordinal);
+
+		foreach (var file in Directory.GetFiles(emit, "*.cs", SearchOption.AllDirectories))
+		{
+			var text = File.ReadAllText(file);
+
+			foreach (Match call in Regex.Matches(text, @"\bNamed\(""(?<kind>[A-Za-z]+)"""))
+				host.Add(call.Groups["kind"].Value);
+
+			foreach (Match call in Regex.Matches(text, @"\bInner\(""(?<kind>[A-Za-z]+)"""))
+				nested.Add(call.Groups["kind"].Value);
+		}
+
+		Assert.True(host.Count > 40, $"{host.Count} kinds named");
+		Assert.True(nested.Count > 5, $"{nested.Count} nested kinds named");
+
+		Assert.All(host, static kind => Assert.True(Begins(CSharpEmitter.HostKinds, kind), $"'{kind}' is named with and is no kind of HostKinds"));
+		Assert.All(nested, static kind => Assert.True(Begins(CSharpEmitter.NestedKinds, kind), $"'{kind}' is named with and is no kind of NestedKinds"));
+
+		// The word of an entry, followed by nothing, by its variant or by a number.
+		static bool Begins(string[] table, string kind)
+		{
+			return table.Any(entry => entry == kind || entry.StartsWith(kind + "{v}", StringComparison.Ordinal) || entry.StartsWith(kind + "#", StringComparison.Ordinal));
+		}
+	}
+
+	/// <summary>
 	/// Every name the generator declares in a snapshot is the author's, one it keeps whatever the grammar
 	/// says, or made from the grammar's own names by the one rule (<see cref="GeneratedNameRule"/>) — so that
 	/// a family written outside it fails here rather than in a review — and no scope declares one name
