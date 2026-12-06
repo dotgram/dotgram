@@ -2039,14 +2039,19 @@ static partial class CSharpEmitter
 			internal int Count { get; private set; }
 
 			/// <summary>
-			/// How many entries the arena held when it was last cleared: the use a reading made of it.
+			/// The most entries the arena held during the reading before the last clear: the use that
+			/// reading made of its room.
 			/// </summary>
 			/// <remarks>
 			/// A parser is reset before it goes back to the pool, so by the time the pool asks whether
-			/// the room was wanted <see cref="Count"/> is nought for every reading, and every reading
-			/// looks like one that left the room unused.
+			/// the room was wanted <see cref="Count"/> is nought for every reading; and a refused reading
+			/// unwinds every entry before that, so even the count at the clear says nothing of how far
+			/// the reading grew. The peak is kept where entries are taken off, which is off the path
+			/// that adds them.
 			/// </remarks>
 			internal int Used;
+
+			int _peak;
 
 			internal int Capacity { get { return _items.Length; } }
 
@@ -2071,6 +2076,9 @@ static partial class CSharpEmitter
 				if (after > 0)
 					global::System.Array.Copy(_items, index + 1, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count--;
 			}
 
@@ -2084,13 +2092,17 @@ static partial class CSharpEmitter
 				if (after > 0)
 					global::System.Array.Copy(_items, index + count, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count -= count;
 			}
 
 			internal void Clear()
 			{
-				Used  = Count;
+				Used  = Count > _peak ? Count : _peak;
 				Count = 0;
+				_peak = 0;
 			}
 		}
 

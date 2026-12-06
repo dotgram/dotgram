@@ -600,6 +600,52 @@ public sealed class PoolRetentionTests
 		Assert.NotNull(letGo.GetValue(null));
 	}
 
+	/// <summary>
+	/// The engine's spare sees how far a reading grew, not where it ended: a refused reading unwinds
+	/// its arena to nothing before it is reset, and the same refusal read over and over still wants
+	/// all the room it grew.
+	/// </summary>
+	/// <remarks>
+	/// Read through the engine (not by methods), over three thousand items with the end the start rule
+	/// asks for missing or present. Until the arena kept the most entries it held, a refused reading
+	/// left a use of nought at the reset and was let go to the weak slot every eighth time.
+	/// </remarks>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void The_engine_spare_sees_how_far_a_refused_reading_grew(bool refused)
+	{
+		const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+
+		var compiled = GramCompiler.Compile("""
+			trivia = { ' '* }
+			Item  : @int = "a" => @(1) | "a" & "b" => @(2)
+			Start : @int = items: Item+ & '.' => @(items.Length)
+			parse Start
+			""", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Direct = false, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.DoesNotContain(compiled.Diagnostics, one => one.Severity != GramSeverity.Info);
+
+		var owner = EmittedCode.Compile(Assert.Single(compiled.Sources).Text).GetType("Grammar")!;
+		var parse = owner.GetMethod("TryParseStart", [typeof(string)])!;
+		var idle  = owner.GetField("_spareParserIdle", Flags)!;
+		var letGo = owner.GetField("_spareParserLetGo", Flags)!;
+		var text  = string.Concat(Enumerable.Repeat("a ", 3000)) + (refused ? "" : ".");
+
+		for (var document = 0; document < 20; document++)
+		{
+			var match = parse.Invoke(null, [text])!;
+
+			Assert.Equal(!refused, (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
+			Assert.Equal(0, idle.GetValue(null));
+		}
+
+		Assert.Null(letGo.GetValue(null));
+	}
+
 	/// <summary>The method that gives a parser or a set of tokens back: one name, an overload for each.</summary>
 	static System.Reflection.MethodInfo? Recycler(Type owner, string kept)
 	{
