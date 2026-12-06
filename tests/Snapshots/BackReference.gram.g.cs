@@ -4788,7 +4788,6 @@ namespace DotGram.Snapshots
 		{
 			internal readonly ParserArena_DotGram Entries = new ParserArena_DotGram();
 			object?[] _values = global::System.Array.Empty<object?>();
-			string[] _values0 = global::System.Array.Empty<string>();
 			int[] _linkHeads = global::System.Array.Empty<int>();
 			int[] _linkNexts = global::System.Array.Empty<int>();
 
@@ -4805,8 +4804,6 @@ namespace DotGram.Snapshots
 				// avoid.
 				if (_values.Length < count)
 					global::System.Array.Resize(ref _values, global::System.Math.Max(count, _values.Length * 2));
-				if (_values0.Length < count)
-					global::System.Array.Resize(ref _values0, global::System.Math.Max(count, _values0.Length * 2));
 
 				// Grown here, alongside the value table, rather than where the links are
 				// read — a guard that finds everything it needs already built calls this
@@ -4825,8 +4822,6 @@ namespace DotGram.Snapshots
 
 				return _values;
 			}
-
-			internal string[] Materialization0() { return _values0; }
 
 			internal int[] MaterializationHeads() => _linkHeads;
 			internal int[] MaterializationNexts() => _linkNexts;
@@ -4851,22 +4846,25 @@ namespace DotGram.Snapshots
 			internal void Reset()
 			{
 				Entries.Clear();
-				global::System.Array.Clear(_values, 0, _valuesUsed);
-				global::System.Array.Clear(_values0, 0, global::System.Math.Min(_valuesUsed, _values0.Length));
+				LinkedUpTo = 0;
+
+				// A reading that built no value (a measure) wrote no table.
+				if (_valuesUsed == 0)
+					return;
+
+				var used = _valuesUsed;
+
+				global::System.MemoryExtensions.AsSpan(_values, 0, used).Clear();
 
 				// A rule call that captures nothing this parse never writes its own head, so
 				// whatever a previous parse through the same pooled slot left there has to be
 				// cleared here instead — otherwise a lookup falls through to a stale chain from
 				// an earlier parse, one that can splice into a cycle once enough reuse has
 				// pointed two heads at each other.
-				for (var i = 0; i < _valuesUsed; i++)
-				{
-					_linkHeads[i] = -1;
-					_linkNexts[i] = -1;
-				}
+				global::System.MemoryExtensions.AsSpan(_linkHeads, 0, used).Fill(-1);
+				global::System.MemoryExtensions.AsSpan(_linkNexts, 0, used).Fill(-1);
 
 				_valuesUsed = 0;
-				LinkedUpTo = 0;
 			}
 		}
 
