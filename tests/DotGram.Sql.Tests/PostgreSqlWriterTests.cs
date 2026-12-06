@@ -187,7 +187,7 @@ public sealed class PostgreSqlWriterTests
 		if (written.Contains('(', StringComparison.Ordinal))
 			Assert.Equal(written, PostgreSqlWriter.Write(back));
 		else
-			Assert.True(Spellings.Same(tree, back), $"{which}: written as {written}, which reads back as {back}");
+			Assert.True(Equals(tree, back), $"{which}: written as {written}, which reads back as {back}");
 	}
 
 	/// <summary>What only PostgreSQL reads has no text in the standard's reading or T-SQL's, and both writers refuse it.</summary>

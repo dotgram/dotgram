@@ -32,7 +32,7 @@ public sealed class PostgreSqlExpressionTests
 		var back    = PostgreSqlParser.TryParseStatement(written);
 
 		Assert.True(back.IsSuccess, $"{text}: written as {written}, which does not read back");
-		Assert.True(Spellings.Same(made, back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
+		Assert.True(Equals(made, back.Value), $"{text}: written as {written}, which reads back as {back.Value}");
 		Assert.Equal(written, PostgreSqlWriter.Write(back.Value!));
 
 		return made;

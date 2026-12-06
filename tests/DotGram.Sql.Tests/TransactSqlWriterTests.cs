@@ -1104,7 +1104,7 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal("SELECT a FROM t WHERE a = " + text, written);
-		Spellings.Equal(tree, Read(written));
+		Assert.Equal(tree, Read(written));
 	}
 
 	/// <summary>A number the standard reads is written by the standard's writer, one that is none is refused there too.</summary>
@@ -1164,7 +1164,7 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal("SELECT a FROM " + name + " WHERE c = 1", written);
-		Spellings.Equal(tree, Read(written));
+		Assert.Equal(tree, Read(written));
 	}
 
 	/// <summary>
@@ -1341,8 +1341,8 @@ public sealed class TransactSqlWriterTests
 			var keyword = (ISqlNode)Swap(plain, listed, listed with { RowKeyword = true });
 
 			Assert.Equal(plain, Read(TransactSqlWriter.Write(plain)));
-			// ROW is a spelling, so the two are equal trees, and the swap shows only in the spelling.
-			Assert.False(Spellings.Same(plain, keyword));
+			// ROW is a spelling: the two trees differ in it alone.
+			Assert.False(Equals(plain, keyword));
 			Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(keyword));
 
 			return;
@@ -1377,6 +1377,6 @@ public sealed class TransactSqlWriterTests
 		var written = TransactSqlWriter.Write(tree);
 
 		Assert.Equal(text, written);
-		Spellings.Equal(tree, TransactSqlParser.ParseStatement(written));
+		Assert.Equal(tree, TransactSqlParser.ParseStatement(written));
 	}
 }
