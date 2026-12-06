@@ -9762,7 +9762,7 @@ sealed partial class Machine
 	{
 		var items = new List<string>();
 
-		Lead(node, items);
+		Lead(node, items, []);
 
 		return items;
 	}
@@ -9770,15 +9770,23 @@ sealed partial class Machine
 	/// <summary>The rules <see cref="Lead"/> is saying by what begins them, whose calls inside say nothing more.</summary>
 	readonly HashSet<RuleSymbol> _leading = [];
 
-	/// <summary>Adds what can begin <paramref name="node"/> to <paramref name="items"/>, each once.</summary>
-	void Lead(Node node, List<string> items)
+	/// <summary>
+	/// Adds what can begin <paramref name="node"/> to <paramref name="items"/>, each once. <paramref name="said"/> holds
+	/// the rules already said by what begins them into these items.
+	/// </summary>
+	/// <remarks>
+	/// A rule said once into the items is not said again: everything it can add is there already, or is left out
+	/// because a rule being said still stands above it, as it would be a second time. Without that a diamond of rules —
+	/// each a choice of two that call the next — is walked down every path, twice as many for each level.
+	/// </remarks>
+	void Lead(Node node, List<string> items, HashSet<RuleSymbol> said)
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
 		{
 			DeepStack.Run(() =>
 			{
-				Lead(node, items);
+				Lead(node, items, said);
 
 				return true;
 			});
@@ -9825,29 +9833,30 @@ sealed partial class Machine
 					foreach (var one in LexemeSaid(node, rule))
 						Add(one);
 				}
-				else if (_leading.Add(rule))
+				else if (!said.Contains(rule) && _leading.Add(rule))
 				{
-					Lead(called, items);
+					said.Add(rule);
+					Lead(called, items, said);
 					_leading.Remove(rule);
 				}
 
 				break;
 
-			case Node.Capture  (_, var body):    Lead(body, items); break;
-			case Node.Construct(var body, _):    Lead(body, items); break;
-			case Node.Atomic   (var body):       Lead(body, items); break;
-			case Node.Marked   (var body, _):    Lead(body, items); break;
-			case Node.Repeat   (var body, _, _): Lead(body, items); break;
+			case Node.Capture  (_, var body):    Lead(body, items, said); break;
+			case Node.Construct(var body, _):    Lead(body, items, said); break;
+			case Node.Atomic   (var body):       Lead(body, items, said); break;
+			case Node.Marked   (var body, _):    Lead(body, items, said); break;
+			case Node.Repeat   (var body, _, _): Lead(body, items, said); break;
 
 			// A binding is said by what it binds, a count by what it repeats, and a reference
 			// as written: what it matches is known only while parsing.
-			case Node.Bind   (_, var body, _): Lead(body, items);    break;
-			case Node.Counted(var body, _, _): Lead(body, items);    break;
+			case Node.Bind   (_, var body, _): Lead(body, items, said); break;
+			case Node.Counted(var body, _, _): Lead(body, items, said); break;
 			case Node.Same:                    Add(node.ToString()); break;
 
 			case Node.Choice(var alternatives):
 				foreach (var alternative in alternatives)
-					Lead(alternative, items);
+					Lead(alternative, items, said);
 				break;
 
 			// Said as a refusal of it alone says it, whatever follows the character (`?!q & any & ""`).
@@ -9861,7 +9870,7 @@ sealed partial class Machine
 					if (Seam(part))
 						continue;
 
-					Lead(part, items);
+					Lead(part, items, said);
 
 					if (!FirstSets.Nullable(part, _graph))
 						break;

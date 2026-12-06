@@ -77,7 +77,7 @@ sealed partial class Machine
 
 			foreach (var alternative in WrittenAlternatives(rule.Declaration!.Body))
 				if (Unwrapped(alternative) is Parsing.Expr.Literal(_, var text) { IgnoreCase: var ignoring })
-					Lead(new Node.Literal(text) { IgnoreCase = ignoring }, literals);
+					Lead(new Node.Literal(text) { IgnoreCase = ignoring }, literals, []);
 
 			return literals;
 		}
