@@ -716,6 +716,20 @@ sealed partial class Machine
 	/// </remarks>
 	void RecordFlatFailure(Writer file)
 	{
+		// A turn given back where it began recorded what it wanted here (RecordGivenBack): what refuses at the same
+		// place is said beside it, as the engine's Fail: says it.
+		if (_joins is not null)
+		{
+			// Only where the reading records: the quiet one, which every input pays for, writes over as it always did.
+			file.Line($"if ({(Quiets ? "!failure.Quiet && " : "")}expected != null && p >= failure.Position) failure.Expected = {_joins}(ref failure, p, expected);");
+			file.Line("else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }");
+
+			if (Tracing is not null)
+				file.Line("failure.Trace?.Refused(p, expected);");
+
+			return;
+		}
+
 		using (_recordsBeforeFail ? file.Block("if (p >= failure.Position)") : null)
 		{
 			file.Line("failure.Position = p;");

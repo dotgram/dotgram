@@ -1014,6 +1014,9 @@ sealed partial class Machine
 		if (_arenaRendered && _tied is not null)
 			kept.Add(TiedHelperText());
 
+		if (_joins is not null)
+			kept.Add(JoinsHelperText());
+
 		// The one thing a machine over kinds needs that a machine over characters does
 		// not: a way from two token positions to the text between them. Emitted here
 		// rather than beside the support types because it is tagged like everything else
@@ -7253,10 +7256,69 @@ sealed partial class Machine
 
 		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
 		// ended (docs/syntax.md §7.5), `Digit+` its next digit.
-		if (_lowering || _seamRule && Sentinel is not null || _withinLexeme || _namingDoors.Count > 0)
+		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0 || _withinLexeme && !_lowering)
 			return;
 
-		writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null"));
+		if (!_lowering)
+		{
+			writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null"));
+
+			return;
+		}
+
+		// A lowered method has no helper of the engine's, no list of ties and no look but those kept in locals, which
+		// the caller has answered for: what was wanted here is joined to what was wanted here before, and its own
+		// Fail: joins to it rather than writing over it (RecordFlatFailure).
+		_recordsBeforeFail = true;
+		_joins           ??= Tag.Named("RecognizeBeside");
+
+		writer.Line(
+			$"if ({(Quiets ? "!failure.Quiet && " : "")}p == {start} && expected != null && p >= failure.Position) " +
+			$"failure.Expected = {_joins}(ref failure, p, expected);");
+
+		if (Tracing is not null)
+		{
+			writer.Line($"if (p == {start} && expected != null)");
+			writer.Then("failure.Trace?.Refused(p, expected);");
+		}
+	}
+
+	/// <summary>The helper a lowered method joins what was wanted at one place with (<see cref="RecordGivenBack"/>), or null where none does.</summary>
+	string? _joins;
+
+	/// <summary>What <see cref="_joins"/> names: what was wanted at <c>at</c>, joined to what was wanted there before.</summary>
+	string JoinsHelperText()
+	{
+		var helper = new Writer(0);
+
+		helper.Line($"static string[] {_joins}(ref {CSharpEmitter.FailureType} failure, int at, string[] expected)");
+
+		using (helper.Block(""))
+		{
+			helper.Line("var before = failure.Expected;");
+			helper.Line();
+			helper.Line("if (at > failure.Position || before == null)");
+
+			using (helper.Block(""))
+			{
+				helper.Line("failure.Position = at;");
+				helper.Line();
+				helper.Line("return expected;");
+			}
+
+			helper.Line();
+			helper.Line("if (global::System.Object.ReferenceEquals(before, expected))");
+			helper.Then("return before;");
+			helper.Line();
+			helper.Line("var joined = new string[before.Length + expected.Length];");
+			helper.Line();
+			helper.Line("before.CopyTo(joined, 0);");
+			helper.Line("expected.CopyTo(joined, before.Length);");
+			helper.Line();
+			helper.Line("return joined;");
+		}
+
+		return helper.ToString();
 	}
 
 	/// <summary>
