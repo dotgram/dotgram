@@ -447,6 +447,10 @@ public abstract partial record Expression
 		/// (SELECT …)</c>: the quantifier, which the grammar reads before a subquery, <see cref="Right"/> that subquery.
 		/// </summary>
 		public Quantifier? Quantifier { get; init; }
+
+		/// <summary>Which of the words was written for <see cref="Ast.Quantifier.Any"/>: <c>ANY</c>, the default, or <c>SOME</c>.</summary>
+		[Spelling] public QuantifierSpelling QuantifierSpelling { get => _quantifierSpelling.Value; init => _quantifierSpelling = new(value); }
+		SqlSpelling<QuantifierSpelling> _quantifierSpelling;
 	}
 
 	/// <summary>T-SQL: the WITH clause of the CREATE and ALTER statements. A value and the unit it is written in, as in <c>10 MINUTES</c>, <c>50 PERCENT</c> or <c>4 GB</c>.</summary>

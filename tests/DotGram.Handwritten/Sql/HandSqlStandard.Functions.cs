@@ -224,7 +224,7 @@ partial class HandSqlStandard
 
 					if (cursor.Take(SqlTokenKind.RightParen))
 					{
-						value = new Expression.Length(spelled ? LengthFunction.CharacterLength : LengthFunction.CharLength, text, units);
+						value = new Expression.Length(LengthFunction.CharacterLength, text, units) { FunctionSpelling = spelled ? LengthFunctionSpelling.CharacterLength : LengthFunctionSpelling.CharLength };
 
 						return true;
 					}

@@ -488,13 +488,14 @@ static partial class Nodes
 				return new Expression.Like(value, not, LikeOf(kind), pattern, escape);
 
 			case Tail.Quantified(var op, var word, var right):
-				var quantifier = (word[1] | 0x20) switch { 'l' => Quantifier.All, 'o' => Quantifier.Some, _ => Quantifier.Any };
+				var quantifier = (word[1] | 0x20) == 'l' ? Quantifier.All : Quantifier.Any;
+				var spelling   = (word[1] | 0x20) == 'o' ? QuantifierSpelling.Some : QuantifierSpelling.Any;
 
 				// The standard's shape — a comparison over a subquery — is the standard's record, in every dialect.
 				if (op is QuantifiedOperator.Comparison comparison && right is Expression.Subquery subquery)
-					return new Expression.QuantifiedComparison(value, comparison.Operator, quantifier, subquery.Query);
+					return new Expression.QuantifiedComparison(value, comparison.Operator, quantifier, subquery.Query) { QuantifierSpelling = spelling };
 
-				return new Expression.QuantifiedOperation(value, op, quantifier, right);
+				return new Expression.QuantifiedOperation(value, op, quantifier, right) { QuantifierSpelling = spelling };
 
 			case Tail.Overlaps(var other):
 				// gram.y: `row OVERLAPS row`, both rows in brackets; the left one was read as the operand.
@@ -876,26 +877,26 @@ static partial class Nodes
 
 	public static DataType Numeric(string kind, string? precision, string? scale)
 	{
-		var which = kind.ToUpperInvariant() switch
+		var (which, spelling) = kind.ToUpperInvariant() switch
 		{
-			"INT"              => NumericTypeKind.Int,
-			"INTEGER"          => NumericTypeKind.Integer,
-			"SMALLINT"         => NumericTypeKind.SmallInt,
-			"BIGINT"           => NumericTypeKind.BigInt,
-			"REAL"             => NumericTypeKind.Real,
-			"INT2"             => NumericTypeKind.Int2,
-			"INT4"             => NumericTypeKind.Int4,
-			"INT8"             => NumericTypeKind.Int8,
-			"FLOAT4"           => NumericTypeKind.Float4,
-			"FLOAT8"           => NumericTypeKind.Float8,
-			"FLOAT"            => NumericTypeKind.Float,
-			"DOUBLE PRECISION" => NumericTypeKind.DoublePrecision,
-			"DECIMAL"          => NumericTypeKind.Decimal,
-			"DEC"              => NumericTypeKind.Dec,
-			_                  => NumericTypeKind.Numeric,
+			"INT"              => (NumericTypeKind.Integer,         NumericTypeSpelling.Int),
+			"INTEGER"          => (NumericTypeKind.Integer,         NumericTypeSpelling.Name),
+			"SMALLINT"         => (NumericTypeKind.SmallInt,        NumericTypeSpelling.Name),
+			"BIGINT"           => (NumericTypeKind.BigInt,          NumericTypeSpelling.Name),
+			"REAL"             => (NumericTypeKind.Real,            NumericTypeSpelling.Name),
+			"INT2"             => (NumericTypeKind.SmallInt,        NumericTypeSpelling.Int2),
+			"INT4"             => (NumericTypeKind.Integer,         NumericTypeSpelling.Int4),
+			"INT8"             => (NumericTypeKind.BigInt,          NumericTypeSpelling.Int8),
+			"FLOAT4"           => (NumericTypeKind.Real,            NumericTypeSpelling.Float4),
+			"FLOAT8"           => (NumericTypeKind.DoublePrecision, NumericTypeSpelling.Float8),
+			"FLOAT"            => (NumericTypeKind.Float,           NumericTypeSpelling.Name),
+			"DOUBLE PRECISION" => (NumericTypeKind.DoublePrecision, NumericTypeSpelling.Name),
+			"DECIMAL"          => (NumericTypeKind.Decimal,         NumericTypeSpelling.Name),
+			"DEC"              => (NumericTypeKind.Decimal,         NumericTypeSpelling.Dec),
+			_                  => (NumericTypeKind.Numeric,         NumericTypeSpelling.Name),
 		};
 
-		return new DataType.Numeric(which, Integer(precision), Integer(scale));
+		return new DataType.Numeric(which, Integer(precision), Integer(scale)) { KindSpelling = spelling };
 	}
 
 	/// <summary>
@@ -932,22 +933,22 @@ static partial class Nodes
 	public static DataType Characters(string words, string? length)
 	{
 		var normalized = string.Join(" ", words.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-		var kind = normalized switch
+		var (kind, spelling) = normalized switch
 		{
-			"CHARACTER VARYING"          => CharacterTypeKind.CharacterVarying,
-			"CHAR VARYING"               => CharacterTypeKind.CharVarying,
-			"VARCHAR"                    => CharacterTypeKind.Varchar,
-			"NATIONAL CHARACTER VARYING" => CharacterTypeKind.NationalCharacterVarying,
-			"NATIONAL CHAR VARYING"      => CharacterTypeKind.NationalCharVarying,
-			"NCHAR VARYING"              => CharacterTypeKind.NcharVarying,
-			"NATIONAL CHARACTER"         => CharacterTypeKind.NationalCharacter,
-			"NATIONAL CHAR"              => CharacterTypeKind.NationalChar,
-			"CHARACTER"                  => CharacterTypeKind.Character,
-			"CHAR"                       => CharacterTypeKind.Char,
-			_                            => CharacterTypeKind.Nchar,
+			"CHARACTER VARYING"          => (CharacterTypeKind.CharacterVarying,         CharacterTypeSpelling.Character),
+			"CHAR VARYING"               => (CharacterTypeKind.CharacterVarying,         CharacterTypeSpelling.Char),
+			"VARCHAR"                    => (CharacterTypeKind.CharacterVarying,         CharacterTypeSpelling.Varchar),
+			"NATIONAL CHARACTER VARYING" => (CharacterTypeKind.NationalCharacterVarying, CharacterTypeSpelling.Character),
+			"NATIONAL CHAR VARYING"      => (CharacterTypeKind.NationalCharacterVarying, CharacterTypeSpelling.Char),
+			"NCHAR VARYING"              => (CharacterTypeKind.NationalCharacterVarying, CharacterTypeSpelling.Nchar),
+			"NATIONAL CHARACTER"         => (CharacterTypeKind.NationalCharacter,        CharacterTypeSpelling.Character),
+			"NATIONAL CHAR"              => (CharacterTypeKind.NationalCharacter,        CharacterTypeSpelling.Char),
+			"CHARACTER"                  => (CharacterTypeKind.Character,                CharacterTypeSpelling.Character),
+			"CHAR"                       => (CharacterTypeKind.Character,                CharacterTypeSpelling.Char),
+			_                            => (CharacterTypeKind.NationalCharacter,        CharacterTypeSpelling.Nchar),
 		};
 
-		return new DataType.Character(kind, Integer(length));
+		return new DataType.Character(kind, Integer(length)) { KindSpelling = spelling };
 	}
 
 	/// <summary>A time or a timestamp, its precision, and its time zone; the one-word spellings say WITH.</summary>
@@ -2032,9 +2033,13 @@ static partial class Nodes
 	/// <summary>FORWARD or BACKWARD with ALL, a count, or nothing after it; the bare count and the bare ALL are FORWARD with its word left out.</summary>
 	public static FetchOrientation Directed(string? word, string? all, Expression? count)
 	{
-		var kind = word is not null && (word[0] | 0x20) == 'b' ? FetchOrientationKind.Backward : FetchOrientationKind.Forward;
+		var backward = word is not null && (word[0] | 0x20) == 'b';
 
-		return new FetchOrientation(kind, count) { All = all is not null, WordOmitted = word is null };
+		// The bare word is NEXT or PRIOR spelled so; with a count or ALL it is a direction of its own.
+		if (word is not null && all is null && count is null)
+			return new FetchOrientation(backward ? FetchOrientationKind.Prior : FetchOrientationKind.Next) { KindSpelling = FetchOrientationSpelling.Direction };
+
+		return new FetchOrientation(backward ? FetchOrientationKind.Backward : FetchOrientationKind.Forward, count) { All = all is not null, WordOmitted = word is null };
 	}
 
 	/// <summary>A signed whole number as one token, as the server's SignedIconst has it.</summary>

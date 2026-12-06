@@ -309,7 +309,7 @@ static class Nodes
 		switch (tail.Kind)
 		{
 			case Towers.Comparing:   return new Expression.Comparison(left, tail.Operator, tail.Node!);
-			case Towers.Quantifying: return new Expression.QuantifiedComparison(left, tail.Operator, tail.Quantifier, tail.Subquery!);
+			case Towers.Quantifying: return new Expression.QuantifiedComparison(left, tail.Operator, tail.Quantifier.Kind, tail.Subquery!) { QuantifierSpelling = tail.Quantifier.Spelling };
 		}
 
 		var not = tail.Not;
@@ -349,9 +349,12 @@ static class Nodes
 	{
 		var compared = ComparisonOf(op);
 
-		return some is null
-			? new Expression.Comparison(left, compared, right!)
-			: new Expression.QuantifiedComparison(left, compared, Quantified(some), sub!);
+		if (some is null)
+			return new Expression.Comparison(left, compared, right!);
+
+		var (quantifier, spelling) = Quantified(some);
+
+		return new Expression.QuantifiedComparison(left, compared, quantifier, sub!) { QuantifierSpelling = spelling };
 	}
 
 	/// <summary>The operator of a comparison, from the longer spellings to the single characters.</summary>
@@ -368,13 +371,14 @@ static class Nodes
 		};
 	}
 
-	public static Ast.Quantifier Quantified(string word)
+	/// <summary>A quantifier and the word it was written by: ALL, ANY, or SOME, which is ANY.</summary>
+	public static (Ast.Quantifier Kind, QuantifierSpelling Spelling) Quantified(string word)
 	{
 		return (word[0] | 0x20) switch
 		{
-			's' => Ast.Quantifier.Some,
-			'a' when (word[1] | 0x20) == 'l' => Ast.Quantifier.All,
-			_ => Ast.Quantifier.Any,
+			's'                              => (Ast.Quantifier.Any, QuantifierSpelling.Some),
+			'a' when (word[1] | 0x20) == 'l' => (Ast.Quantifier.All, QuantifierSpelling.Any),
+			_                                => (Ast.Quantifier.Any, QuantifierSpelling.Any),
 		};
 	}
 
@@ -430,18 +434,19 @@ static class Nodes
 		};
 	}
 
-	/// <summary>`WITH UNIQUE KEYS` and its three fellows, from the words written: null where none were.</summary>
+	/// <summary>`WITH UNIQUE KEYS` or `WITHOUT UNIQUE KEYS`, from the words written: null where none were.</summary>
 	public static JsonKeyUniqueness? Uniqueness(string? words)
 	{
 		if (words is null)
 			return null;
 
-		var without = words.TrimStart().StartsWith("WITHOUT", StringComparison.OrdinalIgnoreCase);
-		var keys    = words.TrimEnd().EndsWith("KEYS", StringComparison.OrdinalIgnoreCase);
+		return words.TrimStart().StartsWith("WITHOUT", StringComparison.OrdinalIgnoreCase) ? JsonKeyUniqueness.WithoutUniqueKeys : JsonKeyUniqueness.WithUniqueKeys;
+	}
 
-		return without
-			? keys ? JsonKeyUniqueness.WithoutUniqueKeys : JsonKeyUniqueness.WithoutUnique
-			: keys ? JsonKeyUniqueness.WithUniqueKeys : JsonKeyUniqueness.WithUnique;
+	/// <summary>Whether a key uniqueness constraint's words end in its noise word KEYS: the default where none were written.</summary>
+	public static JsonKeyUniquenessSpelling UniquenessSpelling(string? words)
+	{
+		return words is null || words.TrimEnd().EndsWith("KEYS", StringComparison.OrdinalIgnoreCase) ? JsonKeyUniquenessSpelling.Keys : JsonKeyUniquenessSpelling.KeysOmitted;
 	}
 
 	public static JsonEncoding? Encoding(string? word)
@@ -503,7 +508,15 @@ static class Nodes
 
 	public static LengthFunction LengthFunctionOf(string word)
 	{
-		return word.Length > "CHAR_LENGTH".Length ? LengthFunction.CharacterLength : LengthFunction.CharLength;
+		return LengthFunction.CharacterLength;
+	}
+
+	/// <summary>CHAR_LENGTH or CHARACTER_LENGTH, the one function, and the name it was written by.</summary>
+	public static Expression CharacterLength(string word, Expression value, CharacterLengthUnits? units)
+	{
+		var spelling = word.Length > "CHAR_LENGTH".Length ? LengthFunctionSpelling.CharacterLength : LengthFunctionSpelling.CharLength;
+
+		return new Expression.Length(LengthFunction.CharacterLength, value, units) { FunctionSpelling = spelling };
 	}
 
 	public static int UnitCode(string units)
@@ -712,18 +725,23 @@ static class Nodes
 			return null;
 
 		var upper = words.ToUpperInvariant();
-		var array = upper.TrimEnd().EndsWith("ARRAY", StringComparison.Ordinal);
 
 		if (upper.TrimStart().StartsWith("WITHOUT", StringComparison.Ordinal))
-			return array ? JsonWrapperBehavior.WithoutArray : JsonWrapperBehavior.Without;
+			return JsonWrapperBehavior.WithoutArray;
 
 		if (upper.Contains("UNCONDITIONAL"))
-			return array ? JsonWrapperBehavior.WithUnconditionalArray : JsonWrapperBehavior.WithUnconditional;
+			return JsonWrapperBehavior.WithUnconditionalArray;
 
 		if (upper.Contains("CONDITIONAL"))
-			return array ? JsonWrapperBehavior.WithConditionalArray : JsonWrapperBehavior.WithConditional;
+			return JsonWrapperBehavior.WithConditionalArray;
 
-		return array ? JsonWrapperBehavior.WithArray : JsonWrapperBehavior.With;
+		return JsonWrapperBehavior.WithArray;
+	}
+
+	/// <summary>Whether a wrapper behavior's words end in its noise word ARRAY: the default where none were written.</summary>
+	public static JsonWrapperBehaviorSpelling WrapperSpelling(string? words)
+	{
+		return words is null || words.TrimEnd().EndsWith("ARRAY", StringComparison.OrdinalIgnoreCase) ? JsonWrapperBehaviorSpelling.Array : JsonWrapperBehaviorSpelling.ArrayOmitted;
 	}
 
 	public static JsonQueryBehavior? QueryBehavior(string? words)
@@ -853,16 +871,22 @@ static class Nodes
 		return rest is not { Length: > 0 } ? first : new JsonPathPredicate.Or(List(first, rest));
 	}
 
-	public static JsonPathComparisonOperator PathComparison(string op)
+	/// <summary>A JSON path comparison from the operator written: every operator of the standard's JSON comp op.</summary>
+	public static JsonPathPredicate PathComparison(JsonPathExpression left, string op, JsonPathExpression right)
 	{
-		return op switch
+		var (kind, spelling) = op switch
 		{
-			"<>" => JsonPathComparisonOperator.NotEqual,
-			"<=" => JsonPathComparisonOperator.LessOrEqual,
-			">=" => JsonPathComparisonOperator.GreaterOrEqual,
-			"<" => JsonPathComparisonOperator.Less,
-			_ => JsonPathComparisonOperator.Greater,
+			"==" => (JsonPathComparisonOperator.Equal,          JsonPathComparisonOperatorSpelling.LessGreater),
+			"<>" => (JsonPathComparisonOperator.NotEqual,       JsonPathComparisonOperatorSpelling.LessGreater),
+			"!=" => (JsonPathComparisonOperator.NotEqual,       JsonPathComparisonOperatorSpelling.Exclamation),
+			"<=" => (JsonPathComparisonOperator.LessOrEqual,    JsonPathComparisonOperatorSpelling.LessGreater),
+			">=" => (JsonPathComparisonOperator.GreaterOrEqual, JsonPathComparisonOperatorSpelling.LessGreater),
+			"<"  => (JsonPathComparisonOperator.Less,           JsonPathComparisonOperatorSpelling.LessGreater),
+			">"  => (JsonPathComparisonOperator.Greater,        JsonPathComparisonOperatorSpelling.LessGreater),
+			_    => throw new ArgumentOutOfRangeException(nameof(op), op, "The grammar reads no other JSON path comparison operator."),
 		};
+
+		return new JsonPathPredicate.Comparison(left, kind, right) { OperatorSpelling = spelling };
 	}
 
 	// ── §7.6 Row pattern recognition, §7.11 Windows, §10.10 Sort specifications ─
@@ -1465,9 +1489,10 @@ static class Nodes
 	/// </summary>
 	public sealed record ColumnPart(int Kind)
 	{
-		public JsonRepresentation? Format { get; init; }
-		public JsonWrapperBehavior? Wrapper { get; init; }
-		public JsonQuotes? Quotes { get; init; }
+		public JsonRepresentation?         Format          { get; init; }
+		public JsonWrapperBehavior?        Wrapper         { get; init; }
+		public JsonWrapperBehaviorSpelling WrapperSpelling { get; init; }
+		public JsonQuotes?                 Quotes          { get; init; }
 		public JsonValueBehavior? Value { get; init; }
 		public JsonQueryBehavior? Query { get; init; }
 	}
@@ -1500,7 +1525,7 @@ static class Nodes
 	public static JsonTableColumn TypedColumn(Identifier name, DataType type, ColumnPart format, string? path, ColumnPart wrapper, ColumnPart empty, ColumnPart error)
 	{
 		return ColumnKinds(format, wrapper, empty, error) == 2
-			? new JsonTableColumn.Formatted(name, type, format.Format, path, wrapper.Wrapper, wrapper.Quotes, empty.Query, error.Query)
+			? new JsonTableColumn.Formatted(name, type, format.Format, path, wrapper.Wrapper, wrapper.Quotes, empty.Query, error.Query) { WrapperSpelling = wrapper.WrapperSpelling }
 			: new JsonTableColumn.Regular(name, type, path, empty.Value, error.Value);
 	}
 
@@ -1869,28 +1894,28 @@ static class Nodes
 	/// <summary>A character string type by its spelling — the words written, one space between them — and its length.</summary>
 	public static DataType Character(string spelling, Length? length)
 	{
-		return new DataType.Character(
-			string.Join(" ", spelling.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) switch
-			{
-				"CHARACTER" => CharacterTypeKind.Character,
-				"CHAR" => CharacterTypeKind.Char,
-				"CHARACTER VARYING" => CharacterTypeKind.CharacterVarying,
-				"CHAR VARYING" => CharacterTypeKind.CharVarying,
-				"VARCHAR" => CharacterTypeKind.Varchar,
-				"CHARACTER LARGE OBJECT" => CharacterTypeKind.CharacterLargeObject,
-				"CHAR LARGE OBJECT" => CharacterTypeKind.CharLargeObject,
-				"CLOB" => CharacterTypeKind.Clob,
-				"NATIONAL CHARACTER" => CharacterTypeKind.NationalCharacter,
-				"NATIONAL CHAR" => CharacterTypeKind.NationalChar,
-				"NCHAR" => CharacterTypeKind.Nchar,
-				"NATIONAL CHARACTER VARYING" => CharacterTypeKind.NationalCharacterVarying,
-				"NATIONAL CHAR VARYING" => CharacterTypeKind.NationalCharVarying,
-				"NCHAR VARYING" => CharacterTypeKind.NcharVarying,
-				"NATIONAL CHARACTER LARGE OBJECT" => CharacterTypeKind.NationalCharacterLargeObject,
-				"NCHAR LARGE OBJECT" => CharacterTypeKind.NcharLargeObject,
-				_ => CharacterTypeKind.Nclob,
-			},
-			length?.Characters, length?.Unit, LargeObject: length?.LargeObject);
+		var (kind, written) = string.Join(" ", spelling.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) switch
+		{
+			"CHARACTER"                       => (CharacterTypeKind.Character,                    CharacterTypeSpelling.Character),
+			"CHAR"                            => (CharacterTypeKind.Character,                    CharacterTypeSpelling.Char),
+			"CHARACTER VARYING"               => (CharacterTypeKind.CharacterVarying,             CharacterTypeSpelling.Character),
+			"CHAR VARYING"                    => (CharacterTypeKind.CharacterVarying,             CharacterTypeSpelling.Char),
+			"VARCHAR"                         => (CharacterTypeKind.CharacterVarying,             CharacterTypeSpelling.Varchar),
+			"CHARACTER LARGE OBJECT"          => (CharacterTypeKind.CharacterLargeObject,         CharacterTypeSpelling.Character),
+			"CHAR LARGE OBJECT"               => (CharacterTypeKind.CharacterLargeObject,         CharacterTypeSpelling.Char),
+			"CLOB"                            => (CharacterTypeKind.CharacterLargeObject,         CharacterTypeSpelling.Clob),
+			"NATIONAL CHARACTER"              => (CharacterTypeKind.NationalCharacter,            CharacterTypeSpelling.Character),
+			"NATIONAL CHAR"                   => (CharacterTypeKind.NationalCharacter,            CharacterTypeSpelling.Char),
+			"NCHAR"                           => (CharacterTypeKind.NationalCharacter,            CharacterTypeSpelling.Nchar),
+			"NATIONAL CHARACTER VARYING"      => (CharacterTypeKind.NationalCharacterVarying,     CharacterTypeSpelling.Character),
+			"NATIONAL CHAR VARYING"           => (CharacterTypeKind.NationalCharacterVarying,     CharacterTypeSpelling.Char),
+			"NCHAR VARYING"                   => (CharacterTypeKind.NationalCharacterVarying,     CharacterTypeSpelling.Nchar),
+			"NATIONAL CHARACTER LARGE OBJECT" => (CharacterTypeKind.NationalCharacterLargeObject, CharacterTypeSpelling.Character),
+			"NCHAR LARGE OBJECT"              => (CharacterTypeKind.NationalCharacterLargeObject, CharacterTypeSpelling.Nchar),
+			_                                 => (CharacterTypeKind.NationalCharacterLargeObject, CharacterTypeSpelling.Nclob),
+		};
+
+		return new DataType.Character(kind, length?.Characters, length?.Unit, LargeObject: length?.LargeObject) { KindSpelling = written };
 	}
 
 	/// <summary>A character string type with the character set and the collation written after it.</summary>
@@ -1901,36 +1926,36 @@ static class Nodes
 
 	public static DataType Binary(string spelling, string? length, LargeObjectSize? size)
 	{
-		return new DataType.Binary(
-			spelling switch
-			{
-				"BINARY" => BinaryTypeKind.Binary,
-				"BINARY VARYING" => BinaryTypeKind.BinaryVarying,
-				"VARBINARY" => BinaryTypeKind.Varbinary,
-				"BINARY LARGE OBJECT" => BinaryTypeKind.BinaryLargeObject,
-				_ => BinaryTypeKind.Blob,
-			},
-			Integer(length), size);
+		var (kind, written) = spelling switch
+		{
+			"BINARY"              => (BinaryTypeKind.Binary,            BinaryTypeSpelling.Binary),
+			"BINARY VARYING"      => (BinaryTypeKind.BinaryVarying,     BinaryTypeSpelling.Binary),
+			"VARBINARY"           => (BinaryTypeKind.BinaryVarying,     BinaryTypeSpelling.Varbinary),
+			"BINARY LARGE OBJECT" => (BinaryTypeKind.BinaryLargeObject, BinaryTypeSpelling.Binary),
+			_                     => (BinaryTypeKind.BinaryLargeObject, BinaryTypeSpelling.Blob),
+		};
+
+		return new DataType.Binary(kind, Integer(length), size) { KindSpelling = written };
 	}
 
 	public static DataType NumericType(string spelling, string? precision, string? scale)
 	{
-		return new DataType.Numeric(
-			spelling.ToUpperInvariant() switch
-			{
-				"NUMERIC" => NumericTypeKind.Numeric,
-				"DECIMAL" => NumericTypeKind.Decimal,
-				"DEC" => NumericTypeKind.Dec,
-				"SMALLINT" => NumericTypeKind.SmallInt,
-				"INTEGER" => NumericTypeKind.Integer,
-				"INT" => NumericTypeKind.Int,
-				"BIGINT" => NumericTypeKind.BigInt,
-				"FLOAT" => NumericTypeKind.Float,
-				"REAL" => NumericTypeKind.Real,
-				"DOUBLE PRECISION" => NumericTypeKind.DoublePrecision,
-				_ => NumericTypeKind.DecFloat,
-			},
-			Integer(precision), Integer(scale));
+		var (kind, written) = spelling.ToUpperInvariant() switch
+		{
+			"NUMERIC"          => (NumericTypeKind.Numeric,         NumericTypeSpelling.Name),
+			"DECIMAL"          => (NumericTypeKind.Decimal,         NumericTypeSpelling.Name),
+			"DEC"              => (NumericTypeKind.Decimal,         NumericTypeSpelling.Dec),
+			"SMALLINT"         => (NumericTypeKind.SmallInt,        NumericTypeSpelling.Name),
+			"INTEGER"          => (NumericTypeKind.Integer,         NumericTypeSpelling.Name),
+			"INT"              => (NumericTypeKind.Integer,         NumericTypeSpelling.Int),
+			"BIGINT"           => (NumericTypeKind.BigInt,          NumericTypeSpelling.Name),
+			"FLOAT"            => (NumericTypeKind.Float,           NumericTypeSpelling.Name),
+			"REAL"             => (NumericTypeKind.Real,            NumericTypeSpelling.Name),
+			"DOUBLE PRECISION" => (NumericTypeKind.DoublePrecision, NumericTypeSpelling.Name),
+			_                  => (NumericTypeKind.DecFloat,        NumericTypeSpelling.Name),
+		};
+
+		return new DataType.Numeric(kind, Integer(precision), Integer(scale)) { KindSpelling = written };
 	}
 
 	public static DataType DateTime(string word, string? precision, string? zone)

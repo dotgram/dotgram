@@ -326,6 +326,26 @@ public sealed partial record FetchOrientation
 	/// <summary>PostgreSQL: FETCH. Written <c>FETCH 5 c</c> or <c>FETCH ALL c</c>, the word FORWARD left out.</summary>
 	[Spelling] public bool WordOmitted { get => _wordOmitted.Value; init => _wordOmitted = new(value); }
 	SqlSpelling<bool> _wordOmitted;
+
+	/// <summary>
+	/// PostgreSQL: FETCH. Which word was written for <see cref="FetchOrientationKind.Next"/> or <see cref="FetchOrientationKind.Prior"/>:
+	/// the kind's own, the default, or <c>FORWARD</c> and <c>BACKWARD</c> with nothing after them.
+	/// </summary>
+	[Spelling] public FetchOrientationSpelling KindSpelling { get => _kindSpelling.Value; init => _kindSpelling = new(value); }
+	SqlSpelling<FetchOrientationSpelling> _kindSpelling;
+}
+
+/// <summary>
+/// PostgreSQL: FETCH. Which word names a fetch orientation (<see cref="FetchOrientation.KindSpelling"/>): <c>FORWARD</c> is "same
+/// as NEXT", <c>BACKWARD</c> "same as PRIOR", where no count or ALL follows them.
+/// </summary>
+public enum FetchOrientationSpelling
+{
+	/// <summary>The kind's own word: <c>NEXT</c>, <c>PRIOR</c>, <c>ABSOLUTE</c>…</summary>
+	Name,
+
+	/// <summary><c>FORWARD</c> for <see cref="FetchOrientationKind.Next"/>, <c>BACKWARD</c> for <see cref="FetchOrientationKind.Prior"/>.</summary>
+	Direction,
 }
 
 /// <summary>PostgreSQL: VACUUM, ANALYZE. One relation and the columns named after it, <c>t (a, b)</c>; the columns empty where none were.</summary>

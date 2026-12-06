@@ -489,15 +489,16 @@ partial class HandSqlStandard
 					return true;
 				}
 
+				var some       = cursor.Word == SqlWord.Some;
 				var quantifier =
 					cursor.Take(SqlWord.All)  ? Quantifier.All :
-					cursor.Take(SqlWord.Some) ? Quantifier.Some :
+					cursor.Take(SqlWord.Some) ? Quantifier.Any :
 					cursor.Take(SqlWord.Any)  ? Quantifier.Any :
 					(Quantifier?)null;
 
 				if (quantifier is not null && TableSubquery(ref cursor, out var query))
 				{
-					part = new Tail(SqlTowers.Any, new Expression.QuantifiedComparison(null!, op, quantifier.Value, query));
+					part = new Tail(SqlTowers.Any, new Expression.QuantifiedComparison(null!, op, quantifier.Value, query) { QuantifierSpelling = some ? QuantifierSpelling.Some : QuantifierSpelling.Any });
 
 					return true;
 				}
@@ -585,7 +586,7 @@ partial class HandSqlStandard
 					{
 						part = new Tail(
 							SqlTowers.String | SqlTowers.Json,
-							new Expression.JsonPredicate(null!, input, not, JSONPredicateTypeConstraint(ref cursor), JSONKeyUniquenessConstraint(ref cursor)));
+							new Expression.JsonPredicate(null!, input, not, JSONPredicateTypeConstraint(ref cursor), JSONKeyUniquenessConstraint(ref cursor, out var keys)) { UniquenessSpelling = keys });
 
 						return true;
 					}
@@ -848,7 +849,7 @@ partial class HandSqlStandard
 
 				part = new Tail(
 					SqlTowers.String | SqlTowers.Json,
-					new Expression.JsonPredicate(null!, null, false, JSONPredicateTypeConstraint(ref cursor), JSONKeyUniquenessConstraint(ref cursor)));
+					new Expression.JsonPredicate(null!, null, false, JSONPredicateTypeConstraint(ref cursor), JSONKeyUniquenessConstraint(ref cursor, out var keys)) { UniquenessSpelling = keys });
 
 				return true;
 			}

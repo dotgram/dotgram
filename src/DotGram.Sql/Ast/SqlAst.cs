@@ -1310,7 +1310,12 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	}
 	public sealed record Overlay(Expression Value, Expression Placing, Expression From, Expression? For, CharacterLengthUnits? Using) : Expression;
 	public sealed record Position(Expression Value, Expression Within, CharacterLengthUnits? Using) : Expression;
-	public sealed record Length(LengthFunction Function, Expression Value, CharacterLengthUnits? Using) : Expression;
+	public sealed record Length(LengthFunction Function, Expression Value, CharacterLengthUnits? Using) : Expression
+	{
+		/// <summary>Which of the names was written: <c>CHARACTER_LENGTH</c>, the default, or <c>CHAR_LENGTH</c>.</summary>
+		[Spelling] public LengthFunctionSpelling FunctionSpelling { get => _functionSpelling.Value; init => _functionSpelling = new(value); }
+		SqlSpelling<LengthFunctionSpelling> _functionSpelling;
+	}
 	// PostgreSQL: EXTRACT. `Field` is null where the field is one the standard does not name (`NamedField`).
 	public sealed partial record Extract(ExtractField? Field, Expression Source) : Expression;
 	// BNF: <normalize function>; a result length may carry a multiplier and its units, `10 K CHARACTERS`.
@@ -1355,7 +1360,12 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	// BNF: <boolean test>, `a IS NOT UNKNOWN`.
 	public sealed record IsTruth(Expression Value, bool Not, BooleanLiteral Truth) : Expression;
 
-	public sealed record QuantifiedComparison(Expression Left, ComparisonOperator Operator, Quantifier Quantifier, Query Query) : Expression;
+	public sealed record QuantifiedComparison(Expression Left, ComparisonOperator Operator, Quantifier Quantifier, Query Query) : Expression
+	{
+		/// <summary>Which of the words was written: <c>ANY</c>, the default, or <c>SOME</c>.</summary>
+		[Spelling] public QuantifierSpelling QuantifierSpelling { get => _quantifierSpelling.Value; init => _quantifierSpelling = new(value); }
+		SqlSpelling<QuantifierSpelling> _quantifierSpelling;
+	}
 	public sealed record Exists(Query Query) : Expression;
 	public sealed record Unique(NullDistinctness? Nulls, Query Query) : Expression;
 
@@ -1380,17 +1390,36 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 	public sealed record IsSet(Expression Value, bool Not) : Expression;
 	public sealed record IsOf(Expression Value, bool Not, SqlList<TypeTest> Types) : Expression;
 	public sealed record PeriodPredicate(PeriodValue Left, PeriodOperator Operator, PeriodRight Right) : Expression;
-	public sealed record JsonPredicate(Expression Value, JsonInputClause? Input, bool Not, JsonPredicateType? Type, JsonKeyUniqueness? Uniqueness) : Expression;
+	public sealed record JsonPredicate(Expression Value, JsonInputClause? Input, bool Not, JsonPredicateType? Type, JsonKeyUniqueness? Uniqueness) : Expression
+	{
+		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
+		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
+		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+	}
 	public sealed record JsonExists(JsonApiCommon Common, JsonExistsErrorBehavior? OnError) : Expression;
 
 	// BNF: <JSON value function>, <JSON query>, the <JSON value constructor>s and <JSON aggregate function>s.
 	public sealed record JsonValue(JsonApiCommon Common, DataType? Returning, JsonValueBehavior? OnEmpty, JsonValueBehavior? OnError) : Expression;
-	public sealed record JsonQuery(JsonApiCommon Common, JsonOutput? Output, JsonWrapperBehavior? Wrapper, JsonQuotes? Quotes, JsonQueryBehavior? OnEmpty, JsonQueryBehavior? OnError) : Expression;
-	public sealed record JsonObject(SqlList<JsonMember> Members, JsonNullHandling? Nulls, JsonKeyUniqueness? Uniqueness, JsonOutput? Output) : Expression;
+	public sealed record JsonQuery(JsonApiCommon Common, JsonOutput? Output, JsonWrapperBehavior? Wrapper, JsonQuotes? Quotes, JsonQueryBehavior? OnEmpty, JsonQueryBehavior? OnError) : Expression
+	{
+		/// <summary>Which of the words was written: <c>WITH ARRAY WRAPPER</c>, the default, or <c>WITH WRAPPER</c>.</summary>
+		[Spelling] public JsonWrapperBehaviorSpelling WrapperSpelling { get => _wrapperSpelling.Value; init => _wrapperSpelling = new(value); }
+		SqlSpelling<JsonWrapperBehaviorSpelling> _wrapperSpelling;
+	}
+	public sealed record JsonObject(SqlList<JsonMember> Members, JsonNullHandling? Nulls, JsonKeyUniqueness? Uniqueness, JsonOutput? Output) : Expression
+	{
+		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
+		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
+		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+	}
 	public sealed record JsonArray(SqlList<JsonElement> Elements, JsonNullHandling? Nulls, JsonOutput? Output) : Expression;
 	public sealed record JsonArrayQuery(Query Query, JsonInputClause? Format, JsonOutput? Output, JsonNullHandling? Nulls = null) : Expression;
 	public sealed record JsonObjectAggregate(JsonMember Pair, JsonNullHandling? Nulls, JsonKeyUniqueness? Uniqueness, JsonOutput? Output) : Expression
 	{
+		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
+		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
+		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+
 		// BNF: <aggregate function>'s <filter clause>, a <window function>'s window, a navigation's `RUNNING` or `FINAL`.
 		public FilterClause? Filter { get; init; }
 		public WindowReference? Over { get; init; }
@@ -1403,7 +1432,12 @@ public abstract partial record Expression : ISqlNode, ISqlLocatable
 		public WindowReference? Over { get; init; }
 		public RowPatternSemantics? Semantics { get; init; }
 	}
-	public sealed record JsonParse(Expression Value, JsonInputClause? Input, JsonKeyUniqueness? Uniqueness) : Expression;
+	public sealed record JsonParse(Expression Value, JsonInputClause? Input, JsonKeyUniqueness? Uniqueness) : Expression
+	{
+		/// <summary>Which of the words was written: <c>WITH UNIQUE KEYS</c> or <c>WITH UNIQUE</c>; the default writes <c>KEYS</c>.</summary>
+		[Spelling] public JsonKeyUniquenessSpelling UniquenessSpelling { get => _uniquenessSpelling.Value; init => _uniquenessSpelling = new(value); }
+		SqlSpelling<JsonKeyUniquenessSpelling> _uniquenessSpelling;
+	}
 	public sealed record JsonScalar(Expression Value) : Expression;
 	public sealed record JsonSerialize(Expression Value, JsonOutput? Output) : Expression;
 
@@ -1450,7 +1484,11 @@ public enum MultisetOperator { Union, Except, Intersect }
 // standard does not have. T-SQL's `!=` is `NotEqual` written differently, not an operator of its own.
 public enum ComparisonOperator { Equal, NotEqual, Less, Greater, LessOrEqual, GreaterOrEqual, NotLess, NotGreater }
 public enum BetweenSymmetry { Asymmetric, Symmetric }
-public enum Quantifier { All, Some, Any }
+/// <summary>The quantifiers, one member each whatever word names it (<see cref="QuantifierSpelling"/>).</summary>
+public enum Quantifier { All, Any }
+
+/// <summary>Which word names <see cref="Quantifier.Any"/>: <c>ANY</c>, the default, or <c>SOME</c>, which a writer refuses beside <c>ALL</c>.</summary>
+public enum QuantifierSpelling { Any, Some }
 // PostgreSQL: Pattern Matching. `ILike` is `ILIKE`, the match that ignores case.
 public enum LikeKind { Like, Similar, Regex, ILike }
 public enum CollectionKind { Array, Multiset, Table }
@@ -1462,7 +1500,14 @@ public enum NullTreatment { RespectNulls, IgnoreNulls }
 public enum RowPatternSemantics { Running, Final }
 public enum CharacterLengthUnits { Characters, Octets }
 public enum TrimSpecification { Leading, Trailing, Both }
-public enum LengthFunction { CharLength, CharacterLength, OctetLength }
+/// <summary>The length functions, one member each whatever name it is written by (<see cref="LengthFunctionSpelling"/>).</summary>
+public enum LengthFunction { CharacterLength, OctetLength }
+
+/// <summary>
+/// Which name <see cref="LengthFunction.CharacterLength"/> is written by: <c>CHARACTER_LENGTH</c>, the default, or
+/// <c>CHAR_LENGTH</c>, which a writer refuses beside <c>OCTET_LENGTH</c>.
+/// </summary>
+public enum LengthFunctionSpelling { CharacterLength, CharLength }
 public enum TranslateFunction { Convert, Translate }
 public enum ExtractField { Year, Month, Day, Hour, Minute, Second, TimezoneHour, TimezoneMinute }
 public enum RegexFunction { OccurrencesRegex, PositionRegex, SubstringRegex, TranslateRegex }
@@ -1690,11 +1735,35 @@ public abstract partial record DataType : ISqlNode
 	// T-SQL: char and varchar, nchar and nvarchar (Transact-SQL). `Max` is the length written as
 	// `MAX`, and `Length` is null where it is set. It is no spelling: with no length, it is what tells a large
 	// object from a type of one character, so it takes part in equality.
-	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
+	public sealed record Character(CharacterTypeKind Kind, int? Length = null, LengthUnit? Unit = null, CharacterSetName? CharacterSet = null, CollationName? Collation = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType
+	{
+		/// <summary>
+		/// Which of the words for the kind was written: <c>CHAR</c> for <c>CHARACTER</c>, <c>VARCHAR</c> for
+		/// <c>CHARACTER VARYING</c>, <c>NCHAR</c> for <c>NATIONAL CHARACTER</c>. The default is the kind's full name.
+		/// </summary>
+		[Spelling] public CharacterTypeSpelling KindSpelling { get => _kindSpelling.Value; init => _kindSpelling = new(value); }
+		SqlSpelling<CharacterTypeSpelling> _kindSpelling;
+	}
 	// T-SQL: binary and varbinary (Transact-SQL). `Max` is the length written as `MAX`, and
 	// `Length` is null where it is set; as on Character, it takes part in equality.
-	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType;
-	public sealed record Numeric(NumericTypeKind Kind, int? Precision = null, int? Scale = null) : DataType;
+	public sealed record Binary(BinaryTypeKind Kind, int? Length = null, LargeObjectSize? LargeObject = null, bool Max = false) : DataType
+	{
+		/// <summary>
+		/// Which of the words for the kind was written: <c>VARBINARY</c> for <c>BINARY VARYING</c>, <c>BLOB</c> for
+		/// <c>BINARY LARGE OBJECT</c>. The default is the kind's full name.
+		/// </summary>
+		[Spelling] public BinaryTypeSpelling KindSpelling { get => _kindSpelling.Value; init => _kindSpelling = new(value); }
+		SqlSpelling<BinaryTypeSpelling> _kindSpelling;
+	}
+	public sealed record Numeric(NumericTypeKind Kind, int? Precision = null, int? Scale = null) : DataType
+	{
+		/// <summary>
+		/// Which of the words for the kind was written: <c>INT</c> or PostgreSQL's <c>INT4</c> for <c>INTEGER</c>, <c>DEC</c>
+		/// for <c>DECIMAL</c>, <c>FLOAT8</c> for <c>DOUBLE PRECISION</c>. The default is the kind's own name.
+		/// </summary>
+		[Spelling] public NumericTypeSpelling KindSpelling { get => _kindSpelling.Value; init => _kindSpelling = new(value); }
+		SqlSpelling<NumericTypeSpelling> _kindSpelling;
+	}
 	public sealed partial record Boolean : DataType;
 	public sealed partial record DateTime(DateTimeTypeKind Kind, int? Precision = null, TimeZoneMode? TimeZone = null) : DataType;
 	// PostgreSQL: Date/Time Types. `interval`, `interval(3)`, `interval day to second(3)`: the qualifier may be left out, and a precision stand alone.
@@ -1719,16 +1788,88 @@ public abstract partial record DataType : ISqlNode
 	public sealed record Extension(string Dialect, string Name, SqlList<ISqlNode> Arguments) : DataType;
 }
 
-public enum CharacterTypeKind
-{
-	Character, Char, CharacterVarying, CharVarying, Varchar, CharacterLargeObject, CharLargeObject, Clob, NationalCharacter, NationalChar, Nchar, NationalCharacterVarying, NationalCharVarying, NcharVarying, NationalCharacterLargeObject, NcharLargeObject, Nclob,
+/// <summary>The character string types, one member a type whatever words name it (<see cref="CharacterTypeSpelling"/>).</summary>
+public enum CharacterTypeKind { Character, CharacterVarying, CharacterLargeObject, NationalCharacter, NationalCharacterVarying, NationalCharacterLargeObject }
 
-	/// <summary>T-SQL: nchar and nvarchar (Transact-SQL), a page syntax.md does not transcribe.</summary>
+/// <summary>
+/// Which words name a character string type (<see cref="DataType.Character.KindSpelling"/>). <c>Character</c>, the
+/// default, is the full name every kind has; the others belong to the kinds named beside them, and a writer refuses one
+/// with any other kind.
+/// </summary>
+public enum CharacterTypeSpelling
+{
+	/// <summary><c>CHARACTER</c>, <c>CHARACTER VARYING</c>, <c>NATIONAL CHARACTER LARGE OBJECT</c>: the word in full.</summary>
+	Character,
+
+	/// <summary><c>CHAR</c>, <c>CHAR VARYING</c>, <c>CHAR LARGE OBJECT</c>, <c>NATIONAL CHAR</c>, <c>NATIONAL CHAR VARYING</c>.</summary>
+	Char,
+
+	/// <summary><c>NCHAR</c>, <c>NCHAR VARYING</c>, <c>NCHAR LARGE OBJECT</c>: the national kinds.</summary>
+	Nchar,
+
+	/// <summary><c>VARCHAR</c>: <see cref="CharacterTypeKind.CharacterVarying"/>.</summary>
+	Varchar,
+
+	/// <summary><c>CLOB</c>: <see cref="CharacterTypeKind.CharacterLargeObject"/>; not T-SQL's.</summary>
+	Clob,
+
+	/// <summary>T-SQL: nchar and nvarchar (Transact-SQL). <c>NVARCHAR</c>: <see cref="CharacterTypeKind.NationalCharacterVarying"/>; T-SQL's alone.</summary>
 	Nvarchar,
+
+	/// <summary><c>NCLOB</c>: <see cref="CharacterTypeKind.NationalCharacterLargeObject"/>; not T-SQL's.</summary>
+	Nclob,
 }
-public enum BinaryTypeKind { Binary, BinaryVarying, Varbinary, BinaryLargeObject, Blob }
-// PostgreSQL: Numeric Types. `Int2`, `Int4`, `Int8`, `Float4` and `Float8` are PostgreSQL's spellings of the standard's small, plain and big integers, real and double precision.
-public enum NumericTypeKind { Numeric, Decimal, Dec, SmallInt, Integer, Int, BigInt, Float, Real, DoublePrecision, DecFloat, Int2, Int4, Int8, Float4, Float8 }
+
+/// <summary>The binary string types, one member a type whatever words name it (<see cref="BinaryTypeSpelling"/>).</summary>
+public enum BinaryTypeKind { Binary, BinaryVarying, BinaryLargeObject }
+
+/// <summary>Which words name a binary string type (<see cref="DataType.Binary.KindSpelling"/>).</summary>
+public enum BinaryTypeSpelling
+{
+	/// <summary><c>BINARY</c>, <c>BINARY VARYING</c>, <c>BINARY LARGE OBJECT</c>: the words in full.</summary>
+	Binary,
+
+	/// <summary><c>VARBINARY</c>: <see cref="BinaryTypeKind.BinaryVarying"/>.</summary>
+	Varbinary,
+
+	/// <summary><c>BLOB</c>: <see cref="BinaryTypeKind.BinaryLargeObject"/>; not T-SQL's.</summary>
+	Blob,
+}
+
+/// <summary>The numeric types, one member a type whatever word names it (<see cref="NumericTypeSpelling"/>).</summary>
+public enum NumericTypeKind { Numeric, Decimal, SmallInt, Integer, BigInt, Float, Real, DoublePrecision, DecFloat }
+
+/// <summary>
+/// Which word names a numeric type (<see cref="DataType.Numeric.KindSpelling"/>). PostgreSQL: Numeric Types. <c>Int2</c>,
+/// <c>Int4</c>, <c>Int8</c>, <c>Float4</c> and <c>Float8</c> are PostgreSQL's names of the small, plain and big integers, real and
+/// double precision, which the standard and T-SQL read as types of a user's own.
+/// </summary>
+public enum NumericTypeSpelling
+{
+	/// <summary>The kind's own name: <c>INTEGER</c>, <c>DECIMAL</c>, <c>DOUBLE PRECISION</c>.</summary>
+	Name,
+
+	/// <summary><c>DEC</c>: <see cref="NumericTypeKind.Decimal"/>.</summary>
+	Dec,
+
+	/// <summary><c>INT</c>: <see cref="NumericTypeKind.Integer"/>.</summary>
+	Int,
+
+	/// <summary><c>INT2</c>: <see cref="NumericTypeKind.SmallInt"/>.</summary>
+	Int2,
+
+	/// <summary><c>INT4</c>: <see cref="NumericTypeKind.Integer"/>.</summary>
+	Int4,
+
+	/// <summary><c>INT8</c>: <see cref="NumericTypeKind.BigInt"/>.</summary>
+	Int8,
+
+	/// <summary><c>FLOAT4</c>: <see cref="NumericTypeKind.Real"/>.</summary>
+	Float4,
+
+	/// <summary><c>FLOAT8</c>: <see cref="NumericTypeKind.DoublePrecision"/>.</summary>
+	Float8,
+}
 public enum DateTimeTypeKind { Date, Time, Timestamp }
 public enum TimeZoneMode { With, Without }
 public enum LengthUnit { Characters, Octets }
@@ -2102,7 +2243,12 @@ public abstract record JsonPathPredicate : ISqlNode
 	}
 
 	public sealed record Exists(JsonPathExpression Expression) : JsonPathPredicate;
-	public sealed record Comparison(JsonPathExpression Left, JsonPathComparisonOperator Operator, JsonPathExpression Right) : JsonPathPredicate;
+	public sealed record Comparison(JsonPathExpression Left, JsonPathComparisonOperator Operator, JsonPathExpression Right) : JsonPathPredicate
+	{
+		/// <summary>Which of the operators was written for <see cref="JsonPathComparisonOperator.NotEqual"/>: <c>&lt;&gt;</c>, the default, or <c>!=</c>.</summary>
+		[Spelling] public JsonPathComparisonOperatorSpelling OperatorSpelling { get => _operatorSpelling.Value; init => _operatorSpelling = new(value); }
+		SqlSpelling<JsonPathComparisonOperatorSpelling> _operatorSpelling;
+	}
 	public sealed record LikeRegex(JsonPathExpression Value, string Pattern, string? Flags) : JsonPathPredicate;
 	public sealed record StartsWith(JsonPathExpression Value, JsonPathExpression Initial) : JsonPathPredicate;
 	public sealed record IsUnknown(JsonPathPredicate Predicate) : JsonPathPredicate;
@@ -2111,7 +2257,14 @@ public abstract record JsonPathPredicate : ISqlNode
 	public sealed record Or(SqlList<JsonPathPredicate> Items) : JsonPathPredicate;
 	public sealed record Parenthesized(JsonPathPredicate Predicate) : JsonPathPredicate;
 }
-public enum JsonPathComparisonOperator { Equal, NotEqual, NotEqualBang, Less, Greater, LessOrEqual, GreaterOrEqual }
+/// <summary>The comparison operators of a JSON path, one member each whatever symbol is written (<see cref="JsonPathComparisonOperatorSpelling"/>).</summary>
+public enum JsonPathComparisonOperator { Equal, NotEqual, Less, Greater, LessOrEqual, GreaterOrEqual }
+
+/// <summary>
+/// Which symbol is written for <see cref="JsonPathComparisonOperator.NotEqual"/>: <c>&lt;&gt;</c>, the default, or <c>!=</c>, which a
+/// writer refuses beside any other operator.
+/// </summary>
+public enum JsonPathComparisonOperatorSpelling { LessGreater, Exclamation }
 public sealed record JsonMethod(JsonMethodKind Kind, int? Precision = null, int? Scale = null, string? DateTimeTemplate = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
 	public void Locate(int at, int length)
 	{
@@ -2157,7 +2310,14 @@ public sealed record JsonRepresentation(JsonEncoding? Encoding = null, string? I
 }
 public enum JsonEncoding { Utf8, Utf16, Utf32 }
 public enum JsonPredicateType { Value, Array, Object, Scalar }
-public enum JsonKeyUniqueness { WithUniqueKeys, WithUnique, WithoutUniqueKeys, WithoutUnique }
+/// <summary>
+/// <c>WITH UNIQUE [KEYS]</c> and <c>WITHOUT UNIQUE [KEYS]</c>, one member each whether <c>KEYS</c> is written or not
+/// (<see cref="JsonKeyUniquenessSpelling"/>).
+/// </summary>
+public enum JsonKeyUniqueness { WithUniqueKeys, WithoutUniqueKeys }
+
+/// <summary>Whether a key uniqueness constraint writes its noise word <c>KEYS</c>: it does by default.</summary>
+public enum JsonKeyUniquenessSpelling { Keys, KeysOmitted }
 public enum JsonExistsErrorBehavior { True, False, Unknown, Error }
 public sealed record JsonTableDefinition(JsonApiCommon Common, SqlList<JsonTableColumn> Columns, JsonTablePlan? Plan, JsonTableErrorBehavior? OnError, bool Primitive = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
 	public void Locate(int at, int length)
@@ -2180,7 +2340,12 @@ public abstract record JsonTableColumn : ISqlNode
 
 	public sealed record Ordinality(Identifier Name) : JsonTableColumn;
 	public sealed record Regular(Identifier Name, DataType Type, string? Path, JsonValueBehavior? OnEmpty, JsonValueBehavior? OnError) : JsonTableColumn;
-	public sealed record Formatted(Identifier Name, DataType Type, JsonRepresentation? Format, string? Path, JsonWrapperBehavior? Wrapper, JsonQuotes? Quotes, JsonQueryBehavior? OnEmpty, JsonQueryBehavior? OnError) : JsonTableColumn;
+	public sealed record Formatted(Identifier Name, DataType Type, JsonRepresentation? Format, string? Path, JsonWrapperBehavior? Wrapper, JsonQuotes? Quotes, JsonQueryBehavior? OnEmpty, JsonQueryBehavior? OnError) : JsonTableColumn
+	{
+		/// <summary>Which of the words was written: <c>WITH ARRAY WRAPPER</c>, the default, or <c>WITH WRAPPER</c>.</summary>
+		[Spelling] public JsonWrapperBehaviorSpelling WrapperSpelling { get => _wrapperSpelling.Value; init => _wrapperSpelling = new(value); }
+		SqlSpelling<JsonWrapperBehaviorSpelling> _wrapperSpelling;
+	}
 	public sealed record Nested(string Path, Identifier? Name, SqlList<JsonTableColumn> Columns, bool PathKeyword = false) : JsonTableColumn
 	{
 		[Spelling] public bool PathKeyword { get => _pathKeyword.Value; init => _pathKeyword = new(value); }
@@ -2217,7 +2382,15 @@ public enum JsonTableDefaultInnerOuter { Inner, Outer }
 public enum JsonTableDefaultUnionCross { Union, Cross }
 public enum JsonTableErrorBehavior { Error, Empty }
 public abstract record JsonValueBehavior : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected JsonValueBehavior() { } public sealed record Error : JsonValueBehavior; public sealed record Null : JsonValueBehavior; public sealed record Default(Expression Value) : JsonValueBehavior; }
-public enum JsonWrapperBehavior { Without, WithoutArray, With, WithConditional, WithUnconditional, WithArray, WithConditionalArray, WithUnconditionalArray }
+/// <summary>
+/// <c>WITHOUT [ARRAY]</c> and <c>WITH [CONDITIONAL | UNCONDITIONAL] [ARRAY]</c>, one member each whether <c>ARRAY</c> is written or
+/// not (<see cref="JsonWrapperBehaviorSpelling"/>). <c>WITH</c> alone, which means <c>WITH UNCONDITIONAL</c>, is a member of its own
+/// still: a word left out where another may stand is not a spelling here.
+/// </summary>
+public enum JsonWrapperBehavior { WithoutArray, WithArray, WithConditionalArray, WithUnconditionalArray }
+
+/// <summary>Whether a wrapper behavior writes its noise word <c>ARRAY</c>: it does by default.</summary>
+public enum JsonWrapperBehaviorSpelling { Array, ArrayOmitted }
 public enum JsonQuotesBehavior { Keep, Omit }
 public enum JsonQueryBehavior { Error, Null, EmptyArray, EmptyObject }
 
@@ -3022,7 +3195,8 @@ public sealed partial record FetchOrientation(FetchOrientationKind Kind, Express
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
 }
-// PostgreSQL: FETCH. `Forward` and `Backward` are PostgreSQL's, a count or ALL after them.
+// PostgreSQL: FETCH. `Forward` and `Backward` are PostgreSQL's, a count or ALL after them; the bare words are `Next` and
+// `Prior` spelled so (`FetchOrientation.KindSpelling`).
 public enum FetchOrientationKind { Next, Prior, First, Last, Absolute, Relative, Forward, Backward }
 public abstract record CursorAllocationSource : ISqlNode { SqlLocation _location; public SqlSpan Span => _location.Span; public void Locate(int at, int length) { _location = new SqlLocation(new SqlSpan(at, length)); } private protected CursorAllocationSource() { } public sealed record Prepared(StatementReference Statement) : CursorAllocationSource; public sealed record Routine(RoutineDesignator Designator) : CursorAllocationSource; }
 public sealed record StatementReference(Identifier? Name, Expression? ExtendedName = null, bool Global = false, bool Local = false) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;

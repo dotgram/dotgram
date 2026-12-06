@@ -52,7 +52,7 @@ public static partial class SqlWriter
 							throw Unwritten(quantified.Operator);
 					}
 
-					Word(quantified.Quantifier switch { Quantifier.All => "ALL", Quantifier.Some => "SOME", Quantifier.Any => "ANY", _ => throw NoText(quantified.Quantifier) });
+					Word(QuantifierWord(quantified, quantified.Quantifier, quantified.QuantifierSpelling));
 
 					// The array stands in brackets of its own; a subquery brings its own.
 					if (quantified.Right is Expression.Subquery subquery)
