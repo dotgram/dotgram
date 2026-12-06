@@ -53,10 +53,15 @@ public sealed class RefusalTiesCostTests
 	/// some quarter of a million ways; a reader drops a repeat of the last tie, so it fills where three
 	/// sets take turns. After the one search at the cap that appends the mark, nothing looks at the list.
 	/// </summary>
+	/// <remarks>
+	/// Where the sets that take turns are lexemes named where they read nothing, the list is searched once at the
+	/// cap for each of the three: a name takes back the sets its call said (Refuse_DotGram_Named), and the list
+	/// reaches the cap again once per name, not once per way.
+	/// </remarks>
 	[Theory]
-	[InlineData(Starved, false, "Expected 'd', among others.")]
-	[InlineData(TakingTurns, true, "Expected C, E or 'd', among others.")]
-	public void A_full_list_of_ties_is_not_searched_again(string grammar, bool direct, string said)
+	[InlineData(Starved, false, "Expected 'd', among others.", 1)]
+	[InlineData(TakingTurns, true, "Expected C, E or 'd', among others.", 3)]
+	public void A_full_list_of_ties_is_not_searched_again(string grammar, bool direct, string said, int searches)
 	{
 		var parser  = Counted(grammar, direct);
 		var visited = Visited(parser);
@@ -69,13 +74,14 @@ public sealed class RefusalTiesCostTests
 		Assert.Equal(said, message);
 		Assert.Equal(TieShapes.Cap + 1, tied);
 		Assert.Equal(TieShapes.Cap, cap);
-		Assert.Equal((long)TieShapes.Cap, (long)visited.GetValue(null)!);
+		Assert.Equal((long)TieShapes.Cap * searches, (long)visited.GetValue(null)!);
 	}
 
 	/// <summary>
 	/// What is asked of the list at every way is answered by its count once it is long: the list is
 	/// searched about as often as it is filled, whatever the number of ways. The messages are those the
-	/// searches gave.
+	/// searches gave. Each lexeme named where it read nothing takes back the sets its call said, so the list
+	/// is filled again once per name: four times the cap at most, at twelve characters as at fourteen.
 	/// </summary>
 	[Theory]
 	[InlineData(CalledOver, true, "?", "Expected C, E, W or '!', among others.")]
@@ -93,7 +99,7 @@ public sealed class RefusalTiesCostTests
 
 			Assert.Equal(said, message);
 			Assert.Equal(TieShapes.Cap + 1, tied);
-			Assert.True((long)visited.GetValue(null)! < 3L * TieShapes.Cap, $"{visited.GetValue(null)} sets looked at in the list, at {length} characters.");
+			Assert.True((long)visited.GetValue(null)! < 4L * TieShapes.Cap, $"{visited.GetValue(null)} sets looked at in the list, at {length} characters.");
 		}
 	}
 

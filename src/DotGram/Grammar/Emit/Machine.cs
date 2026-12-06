@@ -846,9 +846,13 @@ sealed partial class Machine
 			// call's entry says what it is said by, and Fail: says it (LexemeCalled); a lowered method
 			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
 			// the top, which nothing called.
+			_withinLexeme = ReadsOneLexeme(rule);
+
 			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
 				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
 				: Compile(graph.Bodies[rule], Return, Follows(rule));
+
+			_withinLexeme = false;
 
 			_frame = "call";
 			var entry = _states[_entries[rule] - First];
@@ -1522,6 +1526,10 @@ sealed partial class Machine
 
 	/// <summary>How many looks the states being compiled are inside, entered on the arena (<see cref="CompileNaming"/>).</summary>
 	int _lookNaming;
+
+	/// <summary>Whether the states being compiled are a rule's own that reads one lexeme.</summary>
+	bool _withinLexeme;
+
 
 	/// <summary>
 	/// The doors of the lexemes read in place that the states being compiled are inside, outermost first: where each
@@ -7231,18 +7239,21 @@ sealed partial class Machine
 	/// and never reached it.
 	/// </para>
 	/// <para>
-	/// Only a turn that read past where it began: one that refused where it began refused at the
-	/// place the parse goes on from, where what it wanted ties with whatever refuses there next: an
-	/// optional lexeme that could not begin is named beside what follows it, as the reader names it
-	/// (<c>C? &amp; E? &amp; 'd'</c> on <c>cx!</c> is <c>Expected E or 'd'</c>, not <c>Expected 'd'</c>).
-	/// Never in a look around, a quiet reading or the seam, which record nothing either way.
+	/// A turn that refused where it began refused at the place the parse goes on from, where what it
+	/// wanted ties with whatever refuses there next: an optional that could not begin is named beside
+	/// what follows it, as the reader names it (<c>C? &amp; E? &amp; 'd'</c> on <c>cx!</c> is
+	/// <c>Expected E or 'd'</c>, not <c>Expected 'd'</c>) — but not inside a lexeme, which is not asked
+	/// what it would have taken next where it matched. Never in a look around, a quiet reading or the
+	/// seam, which record nothing either way.
 	/// </para>
 	/// </remarks>
 	void RecordGivenBack(Writer writer, string start)
 	{
 		RecordFurther(writer, $"p > {start}", "p", "expected");
 
-		if (_lowering || _seamRule && Sentinel is not null)
+		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
+		// ended (docs/syntax.md §7.5), `Digit+` its next digit.
+		if (_lowering || _seamRule && Sentinel is not null || _withinLexeme || _namingDoors.Count > 0)
 			return;
 
 		writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null"));
