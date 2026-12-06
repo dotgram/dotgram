@@ -183,6 +183,42 @@ static partial class CSharpEmitter
 			""");
 	}
 
+	/// <summary>
+	/// Why the byte form of a publication cannot hand over what its contract says, or null where it can.
+	/// </summary>
+	/// <remarks>
+	/// A rule whose value is the text it matched is that text as bytes over bytes (<see cref="ByteValues"/>):
+	/// <c>byte[]</c> where the string forms hand over a <c>string</c>. A contract the string forms fit — a
+	/// <c>yield</c>'s element type above all, which the collection's <c>@string[]</c> makes <c>string</c> —
+	/// may not hold that, and the byte form was written all the same, as an assignment the host's build
+	/// refused (CS0029) with nothing said where the publication is. The bytes are not decoded into text:
+	/// they are not known to be text.
+	/// </remarks>
+	static string? ByteContractRefusal(RecognitionGraph graph, Publication publication)
+	{
+		if (publication.ResultType is not { } contract)
+			return null;
+
+		// A yield hands over the element, which a recovering one reads through the step it is made into.
+		var rule = publication.Kind == PublishKind.Yield && publication.YieldRecovery
+			? NodeWalk.Descendants(graph.Bodies[publication.Rule]).OfType<Node.Call>().Select(static call => call.Rule).FirstOrDefault()
+			: publication.Rule;
+
+		if (rule is null || !ByteValues.Of(graph).TryGetValue(rule, out var held))
+			return null;
+
+		var wanted = publication.Kind == PublishKind.Yield || !contract.IsSequence ? contract.Element : contract.Element + "[]";
+
+		if (GrammarNormalizer.PublicationFits(graph.Language, held, wanted, publication.DeclaredIn))
+			return null;
+
+		return publication.Kind == PublishKind.Yield
+			? $"The byte input form of '{publication.MethodName}' yields each '{rule.Name}' as the bytes it matched ({held}), " +
+				$"which is not assignable to the element type '{wanted}'. Yield a type both forms fit, or build the element with '=>'."
+			: $"The byte input form of '{publication.MethodName}' returns '{rule.Name}' as the bytes it matched ({held}), " +
+				$"which is not assignable to the publication type '{wanted}'. Use a type both forms fit, or build the value with '=>'.";
+	}
+
 	static string BufferedMethod(Publication publication, bool bytes = false, bool inPlace = false)
 	{
 		return Named("Buf" + (bytes ? "Bytes" : "") + (inPlace ? "Memory" : ""), publication.MethodName);
@@ -207,6 +243,15 @@ static partial class CSharpEmitter
 
 		var added = new List<Candidate>();
 
+		// A buffered reading records as it reads, once, as it always did; but its machine is written with the doors
+		// a quiet reading shuts (Machine.KeepsDoors), which a reading that records goes through from the start
+		// (Failure.Doors is 0 on a fresh failure). With none written, a reading of a buffer said less than the
+		// string said of the same input: a repetition that could not begin where it stood was passed over in
+		// silence, and an input refused there named only the end of the input. Read quietly first and again where
+		// refused, as a string is, it said the same at twice the cost of a refusal, which over a buffer is a whole
+		// second reading of the input. A find's tries, whose failures nothing reads, still go through them shut.
+		var quietly = ReadsQuietlyFirst(graph);
+
 		foreach (var publication in graph.Publications)
 		for (var form = 0; form < 2; form++)
 		{
@@ -229,6 +274,16 @@ static partial class CSharpEmitter
 			if (why is null && bytes)
 				why = ByteRefusal(graph, rules, publication.Rule);
 
+			// What the byte form hands over that its contract, written over characters, cannot hold: refused
+			// where it is published, rather than written as code the host's build refuses.
+			if (why is null && bytes && ByteContractRefusal(graph, publication) is { } contradicted)
+			{
+				diagnostics?.Add(new GramDiagnostic(GrammarNormalizer.PublicationTypeMismatch, contradicted,
+					publication.ResultType!.At.Position, publication.ResultType.At.Length, GramSeverity.Error));
+
+				continue;
+			}
+
 			// Named after the publication, which no other has the name of, and told from a group's machine
 			// by its variant.
 			var      tag = new MachineTag(bytes ? "BufBytes" : "Buf", publication.MethodName);
@@ -238,7 +293,7 @@ static partial class CSharpEmitter
 			// an apparently usable public entry point in the generated file.
 			if (why is null)
 			{
-				machine = new Machine(graph, results, basis with
+				var settings = basis with
 				{
 					Only             = rules,
 					Tag              = tag,
@@ -246,7 +301,15 @@ static partial class CSharpEmitter
 					BufferedBytes    = bytes,
 					BufferedFind     = publication.Kind != PublishKind.Parse,
 					DeferCompilation = true,
-				});
+					Quiets           = quietly,
+				};
+
+				machine = new Machine(graph, results, settings);
+
+				// A reading that lets the buffer go as it reads cannot read it again: it records the
+				// first time.
+				if (quietly && machine.CanReleaseBuffered)
+					machine = new Machine(graph, results, settings with { Quiets = false });
 
 				if (machine.UsesInput)
 					why = "parserInput requires the complete input string";
@@ -317,6 +380,7 @@ static partial class CSharpEmitter
 					BufferedBytes    = true,
 					InPlace          = true,
 					DeferCompilation = true,
+					Quiets           = quietly,
 				});
 
 				if (memory.CanDirect([publication]) && !memory.Probes)
@@ -369,6 +433,7 @@ static partial class CSharpEmitter
 				BufferedBytes    = owner.Machine.BufferedBytes,
 				BufferedFind     = publications.Any(one => one.Kind != PublishKind.Parse),
 				DeferCompilation = true,
+				Quiets           = owner.Machine.Quiets && guests.TrueForAll(guest => added[guest].Machine.Quiets),
 			});
 
 			added[host] = owner with { Machine = shared, Publications = publications };
@@ -560,6 +625,19 @@ static partial class CSharpEmitter
 			TracedRead(file, call, type, declare: true, sink);
 		}
 
+		// What a reading's failure starts as: quiet where nothing reads it (a find's tries), with the call's
+		// limits where the reader probes the stack. A reading that answers records as it reads, its doors open
+		// from the start (Failure.Doors): it is read once, and says what a string's reading that records says.
+		string Fresh(bool quiet)
+		{
+			var limits = probes ? "Limits = limits" : "";
+
+			if (quiet && machine.Quiets)
+				return $"new {FailureType} {{ Quiet = true{(probes ? ", " : "")}{limits} }}";
+
+			return probes ? $"new {FailureType} {{ {limits} }}" : $"new {FailureType}()";
+		}
+
 		if (publication.Kind == PublishKind.Yield)
 		{
 			file.Line("/// <summary>Lazily parses consecutive buffered elements; leaves input open.</summary>");
@@ -578,10 +656,37 @@ static partial class CSharpEmitter
 					? "while (text.Peek(start, out _) || start == 0)"
 					: "while (text.Peek(start, out _))"))
 				{
-					file.Line($"var failure = new {FailureType}()" + (probes
-						? publication.YieldRecovery ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { Limits = limits };"
-						: publication.YieldRecovery ? " { RecoveryOrdinal = ordinal++ };" : ";"));
+					// An element is read quietly, with the doors shut, and read again recording only where it was refused:
+					// what an element costs is what it cost before any door was written, and a refusal costs the element
+					// read again, from where it began, which the buffer still holds. Not where it recovers, nor in a trace
+					// build, whose readings are told to the sink as they were.
+					var quietly = machine.Quiets && !publication.YieldRecovery && tracing is null;
+
+					file.Line(publication.YieldRecovery
+						? $"var failure = new {FailureType}()" + (probes ? " { Limits = limits, RecoveryOrdinal = ordinal++ };" : " { RecoveryOrdinal = ordinal++ };")
+						: $"var failure = {Fresh(quiet: quietly)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", false, "start", "trace");
+
+					if (quietly)
+					{
+						using (file.Block("if (end <= start)"))
+						{
+							var fields = new List<string>();
+
+							if (probes)
+								fields.Add("Limits = failure.Limits");
+
+							if (machine.ReplaysUnasked)
+								fields.Add("Unasked = true");
+
+							fields.Add("Doors = failure.Position");
+
+							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
+							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
+						}
+
+						file.Line();
+					}
 
 					// What the parse of the whole collection says there, as the forms over a string say it,
 					// starved where the Try form below is: more input could still have fit where it stopped.
@@ -593,7 +698,8 @@ static partial class CSharpEmitter
 								: "failure.OutOfInput == failure.Position + 1 || !text.Peek(failure.Position, out _)",
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
 							publication.YieldMinimum > 0 ? "start > 0" : null,
-							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: null);
+							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: tracing is null ? null : "trace",
+							ElementNamed(machine, publication));
 
 					file.Line(publication.YieldBatch ? "foreach (var item in value) yield return item;" : "yield return value;");
 					file.Line("start = end;");
@@ -627,7 +733,7 @@ static partial class CSharpEmitter
 
 				using (file.Block("while (true)"))
 				{
-					file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
+					file.Line($"var failure = {Fresh(quiet: true)};");
 					Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands})", true, "start", "trace");
 
 					using (file.Block("if (end >= 0)"))
@@ -649,7 +755,7 @@ static partial class CSharpEmitter
 		using (Form(file, publication, match, $"Try{method}", $"{inputType} input{context}{parameters}", tries, buffered || probes))
 		{
 			file.Line($"using var text = new {(bytes ? "BufferedBytes_DotGram" : "BufferedText_DotGram")}{construct};");
-			file.Line(probes ? $"var failure = new {FailureType} {{ Limits = limits }};" : $"var failure = new {FailureType}();");
+			file.Line($"var failure = {Fresh(quiet: false)};");
 
 			Reads($"{BufferedMethod(publication, bytes, machine.InPlace)}(text, 0{hands})", false, "0", null);
 

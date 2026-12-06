@@ -766,10 +766,10 @@ static partial class CSharpEmitter
 		if (graph.HostImports.Count > 0 || graph.HostAliases.Count > 0 || options.StaticImports.Count > 0)
 		{
 			foreach (var import in graph.HostImports)
-				file.Line($"using {import};");
+				file.Line($"using {Rooted(import)};");
 
 			foreach (var alias in graph.HostAliases)
-				file.Line($"using {alias.Directive};");
+				file.Line($"using {alias.Name} = {Rooted(alias.Target)};");
 
 			// The host of every grammar this one is built on, so that a rule which came from
 			// there goes on calling the helpers its author wrote. Two of them offering the
@@ -1128,6 +1128,8 @@ static partial class CSharpEmitter
 					Takes        = compiled is { Machine.UsesContext: true } ? $", {graph.Context} context" : "",
 					Locates      = compiled is { Machine.UsesLocating: true },
 					Probes       = machines.Exists(static compiled => compiled.Direct && compiled.Machine.Probes),
+					Ties         = machines.Exists(static compiled => !compiled.Flat || compiled.Machine.Ties),
+					Named        = rule => compiled is { } reading ? Named(reading.Machine, rule) : null,
 				});
 				file.Line();
 			}
@@ -1264,7 +1266,7 @@ static partial class CSharpEmitter
 
 		// Two of the failure's fields exist only where something writes them, and the trace's helpers
 		// read them only where they exist.
-		var quietField = quiets || valuing is not null;
+		var quietField = quiets || valuing is not null || machines.Exists(static compiled => compiled.Machine.Quiets);
 		var moreField  = valuing is not null || machines.Exists(static compiled => !compiled.Flat || compiled.Machine.Ties);
 
 		// Whether some entry reads a refused input again asking nothing of its value, and says so
@@ -1435,7 +1437,9 @@ static partial class CSharpEmitter
 		// a recovery says it: the sets, the words a factory asks for, and the message.
 		if (Explaining(graph))
 		{
-			file.Write(ExpectingHelper);
+			// What the continuation wanted beside what the element wanted, where a stream or a yield's step says it.
+			file.Write(Region(ExpectingHelper, "continued",
+				graph.Publications.Any(static one => one.YieldRecovery) || Streaming(graph, overKinds)));
 			file.Line();
 
 			// Kept by the place it stopped where the element is built after the parse: by the
@@ -1498,7 +1502,7 @@ static partial class CSharpEmitter
 
 			// A reading that is quiet writes down how far it got where the reading after it tries the
 			// turns behind shut doors from there (Machine.KeepsDoors); a trace build keeps every reading as it was.
-			var furthest = quiets && tracing is null;
+			var furthest = (quiets || machines.Exists(static compiled => compiled.Machine.Quiets)) && tracing is null;
 
 			// Where a way's reading stood, where some reader replays a run or a repetition's turns in
 			// one move (Machine.KeepsPlaces), and counted in the tape's bound with the rest.
@@ -1748,6 +1752,27 @@ static partial class CSharpEmitter
 		// Last, so that every offset taken in the text above is an offset in the text it was taken in.
 		return Finished(written, options.Checks, options.Steps);
 	}
+
+	/// <summary>
+	/// A namespace or a type the grammar imports, as the generated file writes it inside the host's
+	/// namespace: the framework's from <c>global::</c>.
+	/// </summary>
+	/// <remarks>
+	/// A directive inside a namespace reads a name from that namespace outward, so <c>System.Text</c>
+	/// found a type <c>System</c> the host declared there before the framework's namespace, and the
+	/// file did not build (CS0426) — where the same directive at the head of the host's own file reads
+	/// it from the root. The framework's roots, <c>System</c> and <c>Microsoft</c>, are written from
+	/// <c>global::</c> wherever they begin a name — <c>@using System;</c> itself, and the arguments of a
+	/// generic one; any other
+	/// name is written as the grammar wrote it, which may mean a namespace of the host's own.
+	/// </remarks>
+	internal static string Rooted(string name)
+	{
+		return FrameworkRoot.Replace(name, "global::$1");
+	}
+
+	static readonly System.Text.RegularExpressions.Regex FrameworkRoot =
+		new(@"(?<![\w.:@])((?:System|Microsoft)(?![\w]))", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// The import of an included grammar's host, by its name under the root it is reached from
@@ -2893,6 +2918,7 @@ static partial class CSharpEmitter
 			PlacesLines = lines,
 			Probes      = probes,
 			Input       = stringInput,
+			Named       = ElementNamed(compiled.Machine, publication),
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -7331,6 +7357,29 @@ file.Line("return spare;");
 
 		/// <summary>The text its methods take, as they declare it (<see cref="TextInput"/>).</summary>
 		public string Input { get; init; } = "string input";
+
+		/// <summary>What a yield's element is said by where it read nothing (<see cref="ElementNamed"/>), or null.</summary>
+		public string? Named { get; init; }
+	}
+
+	/// <summary>
+	/// What the element of a <c>yield</c> is said by where it was refused having read nothing: the name of a rule that
+	/// reads one lexeme, as the collection's parse says a call of it (docs/syntax.md §7.5) — the C# of the set, or
+	/// null where it is said by what it wanted. The yield reads the element from the top, where nothing called it,
+	/// but the collection calls it.
+	/// </summary>
+	internal static string? ElementNamed(Machine machine, Publication publication)
+	{
+		return publication.Kind == PublishKind.Yield && !publication.YieldRecovery ? Named(machine, publication.Rule) : null;
+	}
+
+	/// <summary>A call of <paramref name="rule"/> said by its name where it read nothing (docs/syntax.md §7.5): the C# of the set, or null.</summary>
+	internal static string? Named(Machine machine, RuleSymbol rule)
+	{
+		if (!machine.ReadsOneLexeme(rule) || machine.SaysOf(rule) is not null || machine.ReadFromTheTop(rule))
+			return null;
+
+		return "new string[] { " + string.Join(", ", machine.LexemeSaid(new Node.Call(rule, []), rule).Select(static one => Quoted(one))) + " }";
 	}
 
 	/// <summary>

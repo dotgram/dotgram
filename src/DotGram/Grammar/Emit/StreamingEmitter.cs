@@ -71,6 +71,15 @@ static partial class CSharpEmitter
 		/// the limits of the call (<c>Failure.Limits</c>).
 		/// </summary>
 		public bool Probes { get; init; }
+
+		/// <summary>Whether the failures the parts are read with carry the sets that tied (<c>Failure.ExpectedMore</c>).</summary>
+		public bool Ties { get; init; }
+
+		/// <summary>
+		/// What a stage's rule is said by where it was wanted and read nothing, as a call of it is said
+		/// over a string (docs/syntax.md §7.5): the C# of the set, or null where it is said by what it wanted.
+		/// </summary>
+		public Func<RuleSymbol, string?> Named { get; init; } = static _ => null;
 	}
 
 	/// <summary>A generated comment's link to what the specification says of the input forms, §6.3.</summary>
@@ -364,9 +373,8 @@ static partial class CSharpEmitter
 			file.Line($"var window = new {WindowType}(input, {WindowSize});");
 			file.Line("var start  = 0;");
 
-			// The furthest any reading got, which is where a refusal is reported, as over a
-			// string: a part that fell short of it is not what went wrong.
-			file.Line("var furthest = 0L;");
+			// The furthest any reading got, and what was wanted there, is kept by the window
+			// (Window_DotGram.Heard): a refusal is said from it, as over a string.
 
 			// The trivia a whole parse allows before the rule.
 			if (trivia is not null)
@@ -450,6 +458,20 @@ static partial class CSharpEmitter
 
 				if (stage.Repeated && continuation(i) is { } probe)
 				{
+					// What the continuation wanted where this turn begins, for a bad element told what
+					// would have fit there (§8.2): the continuation tried first, where it got as far.
+					// Assigned before they are read where the continuation is asked at every turn; where it waits
+					// for the fewest elements, what stands until then is nothing.
+					if (marked && recovery is not null && recovery.Explains)
+					{
+						var unset = least > 0;
+
+						file.Line($"string[]? continued{i}{(unset ? " = null" : "")};");
+						file.Line($"global::System.Collections.Generic.List<string[]>? continuedMore{i}{(unset ? " = null" : "")};");
+						file.Line($"long continuedAt{i}{(unset ? " = -1L" : "")};");
+						file.Line();
+					}
+
 					// Not before it has its least: until then an element is owed, and what does not
 					// read as one is a bad one, which is how a string reads it too.
 					using (marked && least > 0 ? file.Block($"if ({count} >= {least})") : null)
@@ -477,9 +499,38 @@ static partial class CSharpEmitter
 						}
 
 						file.Line();
-						Furthest($"continuationFailure{i}");
-						file.Line($"if (continuationEnd{i} >= 0)");
-						file.Then("break;");
+
+						// What follows the repetition was asked before its element, but over a string an
+						// ordinary repetition tries its element first: what the element wanted is said first
+						// where the two refused at one place, so the continuation's refusal waits for the
+						// element's. A repetition that recovers asks what follows first over a string too.
+						if (marked)
+						{
+							Furthest($"continuationFailure{i}");
+							file.Line($"if (continuationEnd{i} >= 0)");
+							file.Then("break;");
+
+							if (recovery is not null && recovery.Explains)
+							{
+								file.Line();
+								file.Line($"continued{i}     = continuationFailure{i}.Expected;");
+								file.Line($"continuedMore{i} = {(parse.Ties ? $"continuationFailure{i}.ExpectedMore" : "null")};");
+								file.Line($"continuedAt{i}   = window.Offset + continuationFailure{i}.Position;");
+							}
+						}
+						else
+						{
+							file.Line($"if (continuationEnd{i} >= 0)");
+
+							using (file.Block(""))
+							{
+								Furthest($"continuationFailure{i}", spaced: false);
+								file.Line("break;");
+							}
+
+							file.Line();
+							file.Line($"window.Defer(window.Offset + continuationFailure{i}.Position, continuationFailure{i}.Expected, {(parse.Ties ? $"continuationFailure{i}.ExpectedMore" : "null")});");
+						}
 					}
 
 					file.Line();
@@ -493,13 +544,9 @@ static partial class CSharpEmitter
 				{
 					file.Line();
 					file.Line($"if ({count} < {least})");
-					file.Then(
-						"throw new global::System.FormatException(" +
-						$"\"Input does not match '{EscapeDiagnostic(Named(stage))}' at \" + " +
-						(graph.Segmented
-							? SegmentAt("(furthest > window.Offset + start ? furthest : window.Offset + start)")
-							: "(furthest > window.Offset + start ? furthest : window.Offset + start).ToString(" +
-							  "global::System.Globalization.CultureInfo.InvariantCulture)") + " + \".\");");
+
+					using (file.Block(""))
+						Refuse(Named(stage), null);
 				}
 			}
 
@@ -516,22 +563,42 @@ static partial class CSharpEmitter
 
 			file.Line();
 			file.Line("if (start < window.Length)");
-			file.Then(
-				"throw new global::System.FormatException(" +
-				"\"Expected end of input at \" + " +
-				(graph.Segmented
-					? SegmentAt("(furthest > window.Offset + start ? furthest : window.Offset + start)")
-					: "(furthest > window.Offset + start ? furthest : window.Offset + start).ToString(" +
-					  "global::System.Globalization.CultureInfo.InvariantCulture)") + " + \".\");");
 
-			// The furthest a reading that failed got, kept as the window moves.
+			using (file.Block(""))
+				Refuse(publication.Rule.Declaration?.Name ?? publication.Rule.Name, "end of input");
+
+			// The furthest a reading that failed got, and what it wanted there, kept as the window moves.
 			void Furthest(string failure, bool spaced = true)
 			{
-				file.Line($"if (window.Offset + {failure}.Position > furthest)");
-				file.Then($"furthest = window.Offset + {failure}.Position;");
+				file.Line($"window.Heard(window.Offset + {failure}.Position, {failure}.Expected, {(parse.Ties ? $"{failure}.ExpectedMore" : "null")});");
 
 				if (spaced)
 					file.Line();
+			}
+
+			// A refusal where the reading stands, said from what the window kept as the reading of the whole
+			// input says it (Window_DotGram.Heard): what was wanted at the furthest place, with what is wanted
+			// where the reading stands — the end of the input after the last part — beside it where the two are
+			// one place. Where nothing was wanted, the input that ran out or did not match `name`.
+			void Refuse(string name, string? wanted)
+			{
+				file.Line(wanted is null
+					? "window.Heard(window.Offset + start, null, null);"
+					: $"window.Heard(window.Offset + start, new[] {{ {Quoted(wanted)} }}, null);");
+				file.Line();
+				file.Line("var starved = window.Ended && window.Furthest >= window.Offset + window.Length;");
+				file.Line(
+					$"var said    = {MatchType}<object?>.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
+					$"starved ? \"Expected more input.\" : \"Input does not match '{EscapeDiagnostic(name)}'.\", window.Furthest, " +
+					"window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;");
+				file.Line();
+				file.Line("throw new global::System.FormatException(");
+				file.Then("(said.EndsWith(\".\", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +");
+				file.Then(
+					"\" at \" + " +
+					(graph.Segmented
+						? SegmentAt("window.Furthest")
+						: "window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture)") + " + \".\");");
 			}
 
 			// Trivia read where nothing is handed over, growing the window while it may go on.
@@ -578,6 +645,27 @@ static partial class CSharpEmitter
 				// its part asks the engine itself (RenderProbe).
 				var hands = (built is null ? "ref failure" + i : $"ref failure{i}, out value{i}") +
 					(input ? ", null!" : "") + context + (stage.Rule is null ? "" : locating);
+
+				// The stage's rule is read as an entry, which says what its body wanted; over a string it is a
+				// call, and a call of a lexeme that read nothing is said by its name.
+				var named = stage.Rule is { } read ? parse.Named(read) : null;
+
+				void Element(bool spaced = true)
+				{
+					if (named is null)
+					{
+						Furthest($"failure{i}", spaced);
+
+						return;
+					}
+
+					file.Line(
+						$"window.Heard(window.Offset + failure{i}.Position, end{i} < 0 && failure{i}.Position == start ? {named} : failure{i}.Expected, " +
+						$"end{i} < 0 && failure{i}.Position == start ? null : {(parse.Ties ? $"failure{i}.ExpectedMore" : "null")});");
+
+					if (spaced)
+						file.Line();
+				}
 
 				file.Line($"var failure{i} = new {FailureType}();");
 
@@ -630,7 +718,7 @@ static partial class CSharpEmitter
 					file.Line();
 				}
 				else
-					Furthest($"failure{i}");
+					Element();
 
 				if (marked && recovery is not null)
 				{
@@ -642,13 +730,23 @@ static partial class CSharpEmitter
 						// The end, where no bad element can begin: what it failed at is the parse's.
 						using (file.Block("if (start >= window.Length && window.Ended)"))
 						{
-							Furthest($"failure{i}", spaced: false);
+							Element(spaced: false);
 							file.Line("break;");
 						}
 						file.Line();
 						file.Line("var from = start;");
 						file.Line("var to   = start;");
 						file.Line("var at   = -1;");
+
+						// Whether the element read nothing, which a lexeme's name says (Named), told before the
+						// window moves under the place its failure holds.
+						if (named is not null)
+							file.Line($"var unbegun = failure{i}.Position == start;");
+
+						// Whether the continuation tried first got as far as the element, told before the
+						// window moves: what it wanted is then what would have fit there too.
+						if (recovery.Explains && continuation(i) is not null)
+							file.Line($"var together = continuedAt{i} == window.Offset + failure{i}.Position;");
 
 						// How far past its start the element got, which stays true when the
 						// window moves under it while the synchronization is looked for.
@@ -724,7 +822,8 @@ static partial class CSharpEmitter
 						file.Line();
 
 						EmitStreamedRejection(
-							file, graph, publication, recovery, factory, i, Named(stage));
+							file, graph, publication, recovery, factory, i, Named(stage), named,
+							recovery.Explains && continuation(i) is not null);
 
 						file.Line("start = at;");
 						file.Line("continue;");
@@ -738,12 +837,9 @@ static partial class CSharpEmitter
 				else
 				{
 					file.Line($"if (end{i} < 0)");
-					file.Then(
-						"throw new global::System.FormatException(" +
-						$"\"Input does not match '{EscapeDiagnostic(Named(stage))}' at \" + " +
-						(graph.Segmented
-							? SegmentAt("(furthest > window.Offset + start ? furthest : window.Offset + start)")
-							: "furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture)") + " + \".\");");
+
+					using (file.Block(""))
+						Refuse(Named(stage), null);
 				}
 
 				file.Line();
@@ -814,12 +910,23 @@ static partial class CSharpEmitter
 	/// only the window knows how far into the whole input it is — a line number counted
 	/// inside the buffer would restart every time the buffer moved.
 	/// </remarks>
+	/// <param name="named">What the element's rule is said by where it read nothing (StreamedParse.Named), or null.</param>
+	/// <param name="continued">
+	/// Whether what the continuation tried first wanted where it got as far as the element is said before
+	/// what the element wanted, as over a string (§8.2): <c>end of input or 'a'</c>.
+	/// </param>
 	static void EmitStreamedRejection(
 		Writer file, RecognitionGraph graph, Publication publication, Recovery recovery,
-		string factory, int stage, string element)
+		string factory, int stage, string element, string? named, bool continued = false)
 	{
 		// The element is read on a failure of its own, so all that is recorded at the place is its.
-		var sets   = $"Expecting_DotGram(ref failure{stage}, failure{stage}.Reach, -1, 0)";
+		var sets   = named is null
+			? $"Expecting_DotGram(ref failure{stage}, failure{stage}.Reach, -1, 0)"
+			: $"(unbegun ? {named} : Expecting_DotGram(ref failure{stage}, failure{stage}.Reach, -1, 0))";
+
+		if (continued)
+			sets = $"Continued_DotGram(together ? continued{stage} : null, together ? continuedMore{stage} : null, {sets})";
+
 		var once   = Machine.WordsOnce(recovery, sets);
 		var wanted = once is null ? $"Wanted_DotGram({sets})" : "wanted";
 

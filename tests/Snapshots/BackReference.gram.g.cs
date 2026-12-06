@@ -2047,7 +2047,9 @@ namespace DotGram.Snapshots
 
 					var q0 = -1;
 
+					var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 					q0 = Read_Tag(p);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(10), nq0, false);
 
 					if (q0 < 0)
 					{

@@ -2117,7 +2117,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c == '\r')) goto S28;
+						if (!(c == '\r'))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram_Row(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(4));
+							goto S28;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 28, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2148,7 +2152,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c == '\n')) goto S30;
+						if (!(c == '\n'))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram_Row(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(5));
+							goto S30;
+						}
 						goto S29;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 30, p, call, atomic, repeat, lookahead, 0));
@@ -2642,6 +2650,25 @@ namespace DotGram.Snapshots
 						break;
 					}
 				}
+			}
+		}
+
+		static void RecognizeTied_DotGram_Row(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
+		{
+			if (lookahead >= 0 || at < failure.Doors)
+				return;
+
+			global::System.Diagnostics.Debug.Assert(call < entries.Count);
+
+			if (at > failure.Position)
+			{
+				failure.Position = at;
+				failure.Expected = expected;
+				failure.ExpectedMore?.Clear();
+			}
+			else if (at == failure.Position)
+			{
+				Tie_DotGram(ref failure, expected);
 			}
 		}
 
@@ -3304,6 +3331,98 @@ namespace DotGram.Snapshots
 			public long Offset
 			{
 				get { return _offset; }
+			}
+
+			public long Furthest;
+
+			public string[]? Said;
+
+			public global::System.Collections.Generic.List<string[]>? Tied;
+
+			private bool _ownsTied;
+
+			private long _deferredAt = -1;
+
+			private string[]? _deferredSaid;
+
+			private global::System.Collections.Generic.List<string[]>? _deferredTied;
+
+			public void Defer(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				_deferredAt   = at;
+				_deferredSaid = expected;
+				_deferredTied = more;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				Heard(at, expected, more, true);
+			}
+
+			private void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more, bool deferred)
+			{
+				if (deferred && _deferredAt >= 0)
+				{
+					var held = _deferredAt;
+
+					_deferredAt = -1;
+
+					Heard(at, expected, more, false);
+					Heard(held, _deferredSaid, _deferredTied, false);
+
+					return;
+				}
+
+				if (at > Furthest)
+				{
+					// The reading's own list, which nothing touches once the reading is over: a reading that
+					// goes on past it hands no copy over.
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				if (at < Furthest)
+					return;
+
+				// Said first, then what tied: a set heard here later goes after all of them.
+				if (Said == null && (Tied == null || Tied.Count == 0))
+				{
+					Said = expected;
+					expected = null;
+				}
+
+				if (expected == null && (more == null || more.Count == 0))
+					return;
+
+				// The window's own list, never a reading's: the sets of the readings refused here, one after another.
+				var kept = _ownsTied && Tied != null
+					? Tied
+					: Tied == null ? new global::System.Collections.Generic.List<string[]>() : new global::System.Collections.Generic.List<string[]>(Tied);
+
+				if (expected != null)
+					kept.Add(expected);
+
+				if (more != null)
+					kept.AddRange(more);
+
+				Tied      = kept;
+				_ownsTied = true;
 			}
 
 			public global::System.ReadOnlySpan<char> Span()

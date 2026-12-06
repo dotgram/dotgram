@@ -297,8 +297,8 @@ public sealed partial class BufferedInputTests
 		new[] { "a", "a=b", "a,b=c,d", "ab=cd,ef", "a=", "a,,b", "", "=" })]
 	[InlineData(
 		"Start : @string = n: Name & '!' => @(n) | n: Name & '?' => @(n + \"?\")\nName : @string = t: ['a'..'z']+ & ('.' & ['a'..'z']+)* => @(t)",
-		new[] { "ab!", "ab.cd?", "ab.", "ab.cd", "ab!!", "a.b.c!", "" }, false)]
-	public void A_buffered_form_is_read_by_the_reader_the_string_form_is_read_by(string grammar, string[] inputs, bool sameMessage = true)
+		new[] { "ab!", "ab.cd?", "ab.", "ab.cd", "ab!!", "a.b.c!", "" })]
+	public void A_buffered_form_is_read_by_the_reader_the_string_form_is_read_by(string grammar, string[] inputs)
 	{
 		var compilation = GramCompiler.Compile(grammar + "\nparse Start stream", new GramCompilerOptions
 		{
@@ -321,48 +321,26 @@ public sealed partial class BufferedInputTests
 				Assert.Equal(expected.Position, actual.Position);
 				if (expected.IsSuccess) Assert.Equal(expected.Value, actual.Value);
 
-				// And what it says, where the two forms say the same. Where they do not, the difference
-				// is held exactly by A_buffered_reading_expects_less_than_the_string_one rather than
-				// passed over here.
-				if (sameMessage) Assert.Equal(expected.Error, actual.Error);
+				// And what it says, word for word (A_buffered_reading_expects_what_the_string_one_does).
+				Assert.Equal(expected.Error, actual.Error);
 			}
 		}
 	}
 
 	/// <summary>
-	/// A buffered reading says less than the string one about what it expected, and this holds
-	/// it to exactly how much less.
+	/// A buffered reading says what the string one says about what it expected, where a repetition
+	/// inside a called rule could have turned again: both name what that turn would have accepted.
 	/// </summary>
 	/// <remarks>
-	/// <para>
-	/// Found by holding the message in the differential (critic, Q20). The two readings agree on
-	/// the outcome, the position and the value, and on the sentence — but where a repetition
-	/// inside a called rule could have turned again, the string reading names what that turn
-	/// would have accepted and the buffered reading does not.
-	/// </para>
-	/// <para>
-	/// Why. A repetition whose turn begins with a known character is read through a door: the
-	/// character is looked at, and where it cannot begin a turn the turn is not read at all. A
-	/// turn that was not read says nothing about what would have ended it, so the door is put
-	/// under <c>failure.Quiet</c> — a quiet reading takes it, a recording one reads the turn and
-	/// records what it wanted. That condition is emitted only where the machine HAS a quiet
-	/// reading; a buffered or streamed machine has none, because it cannot read its input twice,
-	/// so its door stands unconditionally and the turn is never read.
-	/// </para>
-	/// <para>
-	/// It is not fixed, and the reason is worth as much as the cause. Taking the door away where
-	/// every reading records does not make the two agree: the string rendering of the same
-	/// grammar also takes an unconditional door wherever its own analysis says the rule records
-	/// nothing — read as a scan, or reached by the seam — and those flags differ between the two
-	/// machines of one grammar by construction. Built and measured: the difference then appears
-	/// in the other direction, the buffered reading naming more than the string one. So the two
-	/// forms name sound sets of different width, neither covering the other, which is what
-	/// docs/syntax.md §7.5 now says. The outcome, the position and the value are held equal
-	/// above; only this is not.
-	/// </para>
+	/// A repetition whose turn begins with a known character is read through a door: the character
+	/// is looked at, and where it cannot begin a turn the turn is not read at all, which says nothing
+	/// about what would have ended it. The door is shut on a quiet reading alone, and a refused input
+	/// is read again recording, with the door open. A buffered reading reads its input once, recording,
+	/// and once read it with the door shut, so it named less than the string; its door now stands open
+	/// from the start of the reading, as the string's reading that records has it.
 	/// </remarks>
 	[Fact]
-	public void A_buffered_reading_expects_less_than_the_string_one()
+	public void A_buffered_reading_expects_what_the_string_one_does()
 	{
 		var compilation = GramCompiler.Compile(
 			"""
@@ -392,18 +370,18 @@ public sealed partial class BufferedInputTests
 
 				Assert.Equal(whole.IsSuccess, buffered.Success);
 				Assert.Equal(whole.Position, buffered.Position);
-				Assert.Equal("Expected '!' or '?'.", buffered.Error);
+				Assert.Equal(whole.Error, buffered.Error);
 			}
 		}
 	}
 
 	/// <summary>
-	/// The same difference after a rule the string reading scans first: an item that matched gives back what it would
-	/// have taken next (docs/syntax.md §7.5), and the repetition after it is then tried behind its door and names the
-	/// comma; the buffered reading, whose door stands, does not.
+	/// The same after a rule the string reading scans first: an item that matched gives back what it would have taken
+	/// next (docs/syntax.md §7.5), and the repetition after it is then tried behind its door and names the comma, in
+	/// the buffered reading as in the string one.
 	/// </summary>
 	[Fact]
-	public void A_buffered_reading_expects_less_after_an_item_that_matched()
+	public void A_buffered_reading_expects_what_the_string_one_does_after_an_item_that_matched()
 	{
 		var compilation = GramCompiler.Compile(
 			"Start = Item & (',' & Item)*\nItem = Word & '=' & Word | Word\nWord = ['a'..'z']+\nparse Start stream",
@@ -424,7 +402,7 @@ public sealed partial class BufferedInputTests
 
 			Assert.Equal(whole.IsSuccess, buffered.Success);
 			Assert.Equal(whole.Position, buffered.Position);
-			Assert.Equal("Expected end of input.", buffered.Error);
+			Assert.Equal(whole.Error, buffered.Error);
 		}
 	}
 

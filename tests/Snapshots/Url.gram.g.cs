@@ -602,7 +602,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c == '[')) goto S172;
+						if (!(c == '['))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(22));
+							goto S172;
+						}
 						goto S13;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 172, p, call, atomic, repeat, lookahead, 0));
@@ -634,7 +638,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto S62;
+						if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(26));
+							goto S62;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 62, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -705,7 +713,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto S26;
+						if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(26));
+							goto S26;
+						}
 						if (!((c >= '0' && c <= '9'))) goto S23;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 26, p, call, atomic, repeat, lookahead, 0));
@@ -1116,7 +1128,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c == ':')) goto S69;
+						if (!(c == ':'))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(25));
+							goto S69;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 69, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -1196,7 +1212,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 78, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -1312,7 +1332,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 95, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -1506,7 +1530,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 112, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -1700,7 +1728,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 126, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -1871,7 +1903,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 138, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2016,7 +2052,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0)) goto S150;
+						if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
+							goto S150;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 150, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2469,7 +2509,11 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (!((c >= '0' && c <= '9'))) goto S202;
+						if (!((c >= '0' && c <= '9')))
+						{
+							if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(19));
+							goto S202;
+						}
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 202, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2991,6 +3035,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					if (!failure.Quiet && p == turn0 && expected != null) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, expected);
 					p = turn0;
 				}
 
@@ -3965,7 +4010,7 @@ namespace DotGram.Snapshots
 				goto Dispatch;
 
 				Accept:
-				if (whole && p != text.Length) { expected = ExpectedSet_DotGram(31); goto Fail; }
+				if (whole && p != text.Length) { expected = ExpectedSet_DotGram(32); goto Fail; }
 				if (materialize)
 				{
 					if (rootRule >= 0)
@@ -4640,6 +4685,25 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		static void RecognizeTied_DotGram(ref Failure failure, int at, int lookahead, ParserArena_DotGram entries, int call, string[] expected)
+		{
+			if (lookahead >= 0 || at < failure.Doors)
+				return;
+
+			global::System.Diagnostics.Debug.Assert(call < entries.Count);
+
+			if (at > failure.Position)
+			{
+				failure.Position = at;
+				failure.Expected = expected;
+				failure.ExpectedMore?.Clear();
+			}
+			else if (at == failure.Position)
+			{
+				Tie_DotGram(ref failure, expected);
+			}
+		}
+
 		static readonly byte[] RecognizeClass0_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
 		static readonly byte[] RecognizeClass1_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
@@ -5281,6 +5345,98 @@ namespace DotGram.Snapshots
 				get { return _offset; }
 			}
 
+			public long Furthest;
+
+			public string[]? Said;
+
+			public global::System.Collections.Generic.List<string[]>? Tied;
+
+			private bool _ownsTied;
+
+			private long _deferredAt = -1;
+
+			private string[]? _deferredSaid;
+
+			private global::System.Collections.Generic.List<string[]>? _deferredTied;
+
+			public void Defer(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				_deferredAt   = at;
+				_deferredSaid = expected;
+				_deferredTied = more;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				Heard(at, expected, more, true);
+			}
+
+			private void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more, bool deferred)
+			{
+				if (deferred && _deferredAt >= 0)
+				{
+					var held = _deferredAt;
+
+					_deferredAt = -1;
+
+					Heard(at, expected, more, false);
+					Heard(held, _deferredSaid, _deferredTied, false);
+
+					return;
+				}
+
+				if (at > Furthest)
+				{
+					// The reading's own list, which nothing touches once the reading is over: a reading that
+					// goes on past it hands no copy over.
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				if (at < Furthest)
+					return;
+
+				// Said first, then what tied: a set heard here later goes after all of them.
+				if (Said == null && (Tied == null || Tied.Count == 0))
+				{
+					Said = expected;
+					expected = null;
+				}
+
+				if (expected == null && (more == null || more.Count == 0))
+					return;
+
+				// The window's own list, never a reading's: the sets of the readings refused here, one after another.
+				var kept = _ownsTied && Tied != null
+					? Tied
+					: Tied == null ? new global::System.Collections.Generic.List<string[]>() : new global::System.Collections.Generic.List<string[]>(Tied);
+
+				if (expected != null)
+					kept.Add(expected);
+
+				if (more != null)
+					kept.AddRange(more);
+
+				Tied      = kept;
+				_ownsTied = true;
+			}
+
 			public global::System.ReadOnlySpan<char> Span()
 			{
 				return new global::System.ReadOnlySpan<char>(_buffer, 0, _filled);
@@ -5780,8 +5936,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMRTV\u005B\u005D\u005FaCaFaHaJaLaNaRaTaVaXaZa\u005CbAbCbEbGbIbKbMBABBBCBDBEBFEABCFBGBHEABCIBJBKDLMNCLMBLBNBOBPDABCBQBRBSBTBUEABCPBVBWBXBYBZB\u005BB\u005C";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[32], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMRTV\u005B\u005D\u005FaCaFaHaJaLaNaRaTaVaXaZa\u005CbAbCbEbHbJbLbNbPBABBBCBDBEBFEABCFBGBHEABCIBJBKDLMNCLMBLBNBOBPDABCBQBRBSBTBUEABCPBVBWCWVBXBYBZB\u005BB\u005C";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[33], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"Unreserved",
@@ -5819,7 +5975,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[32];
+				starts = new int[33];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

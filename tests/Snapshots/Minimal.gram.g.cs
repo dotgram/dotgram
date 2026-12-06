@@ -5280,6 +5280,7 @@ namespace DotGram.Snapshots
 					if (!failure.Quiet)
 						failure.Expected = expected;
 				}
+				if (!failure.Quiet && p == turn0 && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_List(ref failure, p, expected);
 				p = turn0;
 			}
 
@@ -5296,11 +5297,8 @@ namespace DotGram.Snapshots
 
 			Fail:
 			value = default!;
-			if (p >= failure.Position)
-			{
-				failure.Position = p;
-				failure.Expected = expected;
-			}
+			if (!failure.Quiet && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_List(ref failure, p, expected);
+			else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }
 			return -1;
 		}
 
@@ -5711,6 +5709,7 @@ namespace DotGram.Snapshots
 					if (!failure.Quiet)
 						failure.Expected = expected;
 				}
+				if (!failure.Quiet && p == turn0 && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_Committed(ref failure, p, expected);
 				p = turn0;
 			}
 
@@ -5738,11 +5737,8 @@ namespace DotGram.Snapshots
 
 			Fail:
 			value = default!;
-			if (p >= failure.Position)
-			{
-				failure.Position = p;
-				failure.Expected = expected;
-			}
+			if (!failure.Quiet && expected != null && p >= failure.Position) failure.Expected = RecognizeBeside_DotGram_Committed(ref failure, p, expected);
+			else if (p >= failure.Position) { failure.Position = p; failure.Expected = expected; }
 			return -1;
 		}
 
@@ -6803,7 +6799,7 @@ namespace DotGram.Snapshots
 				{
 					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 					var repeating = entries[repeat];
-					stood0 = failure.Position; tied0 = failure.ExpectedMore?.Count ?? 0;
+					stood0 = failure.Position; tied0 = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
 					if (repeating.Value >= 0)
 						entries.Add(new ParserEntry(ParserEntry.Choice, 5, p, call, atomic, repeat, lookahead, 0));
 					if (repeating.Value >= 0) goto S21;
@@ -8061,12 +8057,15 @@ namespace DotGram.Snapshots
 			{
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
-				var furthest = 0L;
 
 				// every Row
 				var ordinal0 = 0;
 				while (true)
 				{
+					string[]? continued0;
+					global::System.Collections.Generic.List<string[]>? continuedMore0;
+					long continuedAt0;
+
 					var continuationFailure0 = new Failure();
 					var continuationEnd0 = -1;
 
@@ -8084,11 +8083,14 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + continuationFailure0.Position > furthest)
-						furthest = window.Offset + continuationFailure0.Position;
+					window.Heard(window.Offset + continuationFailure0.Position, continuationFailure0.Expected, continuationFailure0.ExpectedMore);
 
 					if (continuationEnd0 >= 0)
 						break;
+
+					continued0     = continuationFailure0.Expected;
+					continuedMore0 = continuationFailure0.ExpectedMore;
+					continuedAt0   = window.Offset + continuationFailure0.Position;
 
 					var failure0 = new Failure();
 					string value0 = default!;
@@ -8110,22 +8112,21 @@ namespace DotGram.Snapshots
 
 					if (end0 >= 0)
 					{
-						if (window.Offset + failure0.Position > furthest)
-							furthest = window.Offset + failure0.Position;
+						window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 					}
 
 					if (end0 < 0)
 					{
 						if (start >= window.Length && window.Ended)
 						{
-							if (window.Offset + failure0.Position > furthest)
-								furthest = window.Offset + failure0.Position;
+							window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 							break;
 						}
 
 						var from = start;
 						var to   = start;
 						var at   = -1;
+						var together = continuedAt0 == window.Offset + failure0.Position;
 						var reached = failure0.Reach - from;
 
 						while (true)
@@ -8166,7 +8167,7 @@ namespace DotGram.Snapshots
 						if (at < 0)
 							to = at = window.Length;
 
-						OnRecovered("Row", window.Text(from, to - from), window.Offset + from, window.LineAt(from), window.ColumnAt(from), ordinal0, Rejected_DotGram(Wanted_DotGram(Expecting_DotGram(ref failure0, failure0.Reach, -1, 0)), "Row", window.LineAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ":" + window.ColumnAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
+						OnRecovered("Row", window.Text(from, to - from), window.Offset + from, window.LineAt(from), window.ColumnAt(from), ordinal0, Rejected_DotGram(Wanted_DotGram(Continued_DotGram(together ? continued0 : null, together ? continuedMore0 : null, Expecting_DotGram(ref failure0, failure0.Reach, -1, 0))), "Row", window.LineAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ":" + window.ColumnAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
 						ordinal0++;
 						start = at;
 						continue;
@@ -8195,11 +8196,19 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + failure1.Position > furthest)
-					furthest = window.Offset + failure1.Position;
+				window.Heard(window.Offset + failure1.Position, failure1.Expected, failure1.ExpectedMore);
 
 				if (end1 < 0)
-					throw new global::System.FormatException("Input does not match 'eof' at " + furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, null, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'eof'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 
 				start = end1;
 
@@ -8209,7 +8218,16 @@ namespace DotGram.Snapshots
 				}
 
 				if (start < window.Length)
-					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, new[] { "end of input" }, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'Sheet'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 			}
 		}
 
@@ -8225,12 +8243,15 @@ namespace DotGram.Snapshots
 			{
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
-				var furthest = 0L;
 
 				// every Row
 				var ordinal0 = 0;
 				while (true)
 				{
+					string[]? continued0;
+					global::System.Collections.Generic.List<string[]>? continuedMore0;
+					long continuedAt0;
+
 					var continuationFailure0 = new Failure();
 					var continuationEnd0 = -1;
 
@@ -8248,11 +8269,14 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + continuationFailure0.Position > furthest)
-						furthest = window.Offset + continuationFailure0.Position;
+					window.Heard(window.Offset + continuationFailure0.Position, continuationFailure0.Expected, continuationFailure0.ExpectedMore);
 
 					if (continuationEnd0 >= 0)
 						break;
+
+					continued0     = continuationFailure0.Expected;
+					continuedMore0 = continuationFailure0.ExpectedMore;
+					continuedAt0   = window.Offset + continuationFailure0.Position;
 
 					var failure0 = new Failure();
 					string value0 = default!;
@@ -8274,22 +8298,21 @@ namespace DotGram.Snapshots
 
 					if (end0 >= 0)
 					{
-						if (window.Offset + failure0.Position > furthest)
-							furthest = window.Offset + failure0.Position;
+						window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 					}
 
 					if (end0 < 0)
 					{
 						if (start >= window.Length && window.Ended)
 						{
-							if (window.Offset + failure0.Position > furthest)
-								furthest = window.Offset + failure0.Position;
+							window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 							break;
 						}
 
 						var from = start;
 						var to   = start;
 						var at   = -1;
+						var together = continuedAt0 == window.Offset + failure0.Position;
 						var reached = failure0.Reach - from;
 
 						while (true)
@@ -8330,7 +8353,7 @@ namespace DotGram.Snapshots
 						if (at < 0)
 							to = at = window.Length;
 
-						OnRecovered("Row", window.Text(from, to - from), window.Offset + from, window.LineAt(from), window.ColumnAt(from), ordinal0, Rejected_DotGram(Wanted_DotGram(Expecting_DotGram(ref failure0, failure0.Reach, -1, 0)), "Row", window.LineAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ":" + window.ColumnAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
+						OnRecovered("Row", window.Text(from, to - from), window.Offset + from, window.LineAt(from), window.ColumnAt(from), ordinal0, Rejected_DotGram(Wanted_DotGram(Continued_DotGram(together ? continued0 : null, together ? continuedMore0 : null, Expecting_DotGram(ref failure0, failure0.Reach, -1, 0))), "Row", window.LineAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ":" + window.ColumnAt(from + reached).ToString(global::System.Globalization.CultureInfo.InvariantCulture)));
 						ordinal0++;
 						start = at;
 						continue;
@@ -8359,11 +8382,19 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + failure1.Position > furthest)
-					furthest = window.Offset + failure1.Position;
+				window.Heard(window.Offset + failure1.Position, failure1.Expected, failure1.ExpectedMore);
 
 				if (end1 < 0)
-					throw new global::System.FormatException("Input does not match 'eof' at " + furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, null, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'eof'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 
 				start = end1;
 
@@ -8373,7 +8404,16 @@ namespace DotGram.Snapshots
 				}
 
 				if (start < window.Length)
-					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, new[] { "end of input" }, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'Sheet'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 			}
 		}
 
@@ -8630,6 +8670,28 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
+		static string[] RecognizeBeside_DotGram_List(ref Failure failure, int at, string[] expected)
+		{
+			var before = failure.Expected;
+
+			if (at > failure.Position || before == null)
+			{
+				failure.Position = at;
+
+				return expected;
+			}
+
+			if (global::System.Object.ReferenceEquals(before, expected))
+				return before;
+
+			var joined = new string[before.Length + expected.Length];
+
+			before.CopyTo(joined, 0);
+			expected.CopyTo(joined, before.Length);
+
+			return joined;
+		}
+
 		static int RecognizeAgreeing_DotGram_Ahead(global::System.ReadOnlySpan<char> text, int p, string value, bool fold)
 		{
 			var i = 0;
@@ -8694,6 +8756,28 @@ namespace DotGram.Snapshots
 			}
 
 			return moves ? reach : p;
+		}
+
+		static string[] RecognizeBeside_DotGram_Committed(ref Failure failure, int at, string[] expected)
+		{
+			var before = failure.Expected;
+
+			if (at > failure.Position || before == null)
+			{
+				failure.Position = at;
+
+				return expected;
+			}
+
+			if (global::System.Object.ReferenceEquals(before, expected))
+				return before;
+
+			var joined = new string[before.Length + expected.Length];
+
+			before.CopyTo(joined, 0);
+			expected.CopyTo(joined, before.Length);
+
+			return joined;
 		}
 
 		static void Materialize_DotGram_Sheet(global::System.ReadOnlySpan<char> text, Parser_DotGram parser, ParserArena_DotGram entries)
@@ -9671,6 +9755,98 @@ namespace DotGram.Snapshots
 				get { return _offset; }
 			}
 
+			public long Furthest;
+
+			public string[]? Said;
+
+			public global::System.Collections.Generic.List<string[]>? Tied;
+
+			private bool _ownsTied;
+
+			private long _deferredAt = -1;
+
+			private string[]? _deferredSaid;
+
+			private global::System.Collections.Generic.List<string[]>? _deferredTied;
+
+			public void Defer(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				_deferredAt   = at;
+				_deferredSaid = expected;
+				_deferredTied = more;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				Heard(at, expected, more, true);
+			}
+
+			private void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more, bool deferred)
+			{
+				if (deferred && _deferredAt >= 0)
+				{
+					var held = _deferredAt;
+
+					_deferredAt = -1;
+
+					Heard(at, expected, more, false);
+					Heard(held, _deferredSaid, _deferredTied, false);
+
+					return;
+				}
+
+				if (at > Furthest)
+				{
+					// The reading's own list, which nothing touches once the reading is over: a reading that
+					// goes on past it hands no copy over.
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				if (at < Furthest)
+					return;
+
+				// Said first, then what tied: a set heard here later goes after all of them.
+				if (Said == null && (Tied == null || Tied.Count == 0))
+				{
+					Said = expected;
+					expected = null;
+				}
+
+				if (expected == null && (more == null || more.Count == 0))
+					return;
+
+				// The window's own list, never a reading's: the sets of the readings refused here, one after another.
+				var kept = _ownsTied && Tied != null
+					? Tied
+					: Tied == null ? new global::System.Collections.Generic.List<string[]>() : new global::System.Collections.Generic.List<string[]>(Tied);
+
+				if (expected != null)
+					kept.Add(expected);
+
+				if (more != null)
+					kept.AddRange(more);
+
+				Tied      = kept;
+				_ownsTied = true;
+			}
+
 			public global::System.ReadOnlySpan<char> Span()
 			{
 				return new global::System.ReadOnlySpan<char>(_buffer, 0, _filled);
@@ -9912,7 +10088,8 @@ namespace DotGram.Snapshots
 
 			var more = failure.ExpectedMore;
 
-			if (stood == at)
+			// A count of -1 is nothing said there when the turn began: all of it is the turn's.
+			if (stood == at && tied >= 0)
 			{
 				if (more == null || more.Count <= tied)
 					return more != null && Cut_DotGram(more) ? Truncated_DotGram : null;
@@ -9926,6 +10103,22 @@ namespace DotGram.Snapshots
 				return failure.Expected;
 
 			return Merged_DotGram(failure.Expected, more, 0);
+		}
+
+		static string[]? Continued_DotGram(string[]? first, global::System.Collections.Generic.List<string[]>? more, string[]? element)
+		{
+			if (first == null && (more == null || more.Count == 0))
+				return element;
+
+			var sets = new global::System.Collections.Generic.List<string[]>();
+
+			if (more != null)
+				sets.AddRange(more);
+
+			if (element != null)
+				sets.Add(element);
+
+			return Merged_DotGram(first, sets, 0);
 		}
 
 		static bool Cut_DotGram(global::System.Collections.Generic.List<string[]> more)

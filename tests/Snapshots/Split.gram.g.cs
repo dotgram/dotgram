@@ -622,7 +622,6 @@ namespace DotGram.Snapshots
 			{
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
-				var furthest = 0L;
 
 				var triviaFailureLead = new Failure();
 				int triviaEndLead;
@@ -641,8 +640,7 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + triviaFailureLead.Position > furthest)
-					furthest = window.Offset + triviaFailureLead.Position;
+				window.Heard(window.Offset + triviaFailureLead.Position, triviaFailureLead.Expected, triviaFailureLead.ExpectedMore);
 
 				if (triviaEndLead >= 0)
 					start = triviaEndLead;
@@ -667,8 +665,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + seamFailure0.Position > furthest)
-						furthest = window.Offset + seamFailure0.Position;
+					window.Heard(window.Offset + seamFailure0.Position, seamFailure0.Expected, seamFailure0.ExpectedMore);
 
 					if (seamEnd0 >= 0)
 						start = seamEnd0;
@@ -691,8 +688,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + failure0.Position > furthest)
-						furthest = window.Offset + failure0.Position;
+					window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 
 					if (end0 < 0)
 						break;
@@ -718,8 +714,7 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + triviaFailureTrail.Position > furthest)
-					furthest = window.Offset + triviaFailureTrail.Position;
+				window.Heard(window.Offset + triviaFailureTrail.Position, triviaFailureTrail.Expected, triviaFailureTrail.ExpectedMore);
 
 				if (triviaEndTrail >= 0)
 					start = triviaEndTrail;
@@ -730,7 +725,16 @@ namespace DotGram.Snapshots
 				}
 
 				if (start < window.Length)
-					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, new[] { "end of input" }, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'Script'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 			}
 		}
 
@@ -748,7 +752,6 @@ namespace DotGram.Snapshots
 			{
 				var window = new Window_DotGram(input, 4096);
 				var start  = 0;
-				var furthest = 0L;
 
 				var triviaFailureLead = new Failure();
 				int triviaEndLead;
@@ -767,8 +770,7 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + triviaFailureLead.Position > furthest)
-					furthest = window.Offset + triviaFailureLead.Position;
+				window.Heard(window.Offset + triviaFailureLead.Position, triviaFailureLead.Expected, triviaFailureLead.ExpectedMore);
 
 				if (triviaEndLead >= 0)
 					start = triviaEndLead;
@@ -793,8 +795,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + seamFailure0.Position > furthest)
-						furthest = window.Offset + seamFailure0.Position;
+					window.Heard(window.Offset + seamFailure0.Position, seamFailure0.Expected, seamFailure0.ExpectedMore);
 
 					if (seamEnd0 >= 0)
 						start = seamEnd0;
@@ -817,8 +818,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					if (window.Offset + failure0.Position > furthest)
-						furthest = window.Offset + failure0.Position;
+					window.Heard(window.Offset + failure0.Position, failure0.Expected, failure0.ExpectedMore);
 
 					if (end0 < 0)
 						break;
@@ -844,8 +844,7 @@ namespace DotGram.Snapshots
 					break;
 				}
 
-				if (window.Offset + triviaFailureTrail.Position > furthest)
-					furthest = window.Offset + triviaFailureTrail.Position;
+				window.Heard(window.Offset + triviaFailureTrail.Position, triviaFailureTrail.Expected, triviaFailureTrail.ExpectedMore);
 
 				if (triviaEndTrail >= 0)
 					start = triviaEndTrail;
@@ -856,7 +855,16 @@ namespace DotGram.Snapshots
 				}
 
 				if (start < window.Length)
-					throw new global::System.FormatException("Expected end of input at " + (furthest > window.Offset + start ? furthest : window.Offset + start).ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				{
+					window.Heard(window.Offset + start, new[] { "end of input" }, null);
+
+					var starved = window.Ended && window.Furthest >= window.Offset + window.Length;
+					var said    = Match<object?>.Failed(starved ? Outcome.Starved : Outcome.NoMatch, starved ? "Expected more input." : "Input does not match 'Script'.", window.Furthest, window.Said, window.Tied == null || window.Tied.Count == 0 ? null : window.Tied.ToArray()).Error!;
+
+					throw new global::System.FormatException(
+						(said.EndsWith(".", global::System.StringComparison.Ordinal) ? said.Substring(0, said.Length - 1) : said) +
+						" at " + window.Furthest.ToString(global::System.Globalization.CultureInfo.InvariantCulture) + ".");
+				}
 			}
 		}
 
@@ -1934,6 +1942,98 @@ namespace DotGram.Snapshots
 			public long Offset
 			{
 				get { return _offset; }
+			}
+
+			public long Furthest;
+
+			public string[]? Said;
+
+			public global::System.Collections.Generic.List<string[]>? Tied;
+
+			private bool _ownsTied;
+
+			private long _deferredAt = -1;
+
+			private string[]? _deferredSaid;
+
+			private global::System.Collections.Generic.List<string[]>? _deferredTied;
+
+			public void Defer(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				_deferredAt   = at;
+				_deferredSaid = expected;
+				_deferredTied = more;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
+			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				Heard(at, expected, more, true);
+			}
+
+			private void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more, bool deferred)
+			{
+				if (deferred && _deferredAt >= 0)
+				{
+					var held = _deferredAt;
+
+					_deferredAt = -1;
+
+					Heard(at, expected, more, false);
+					Heard(held, _deferredSaid, _deferredTied, false);
+
+					return;
+				}
+
+				if (at > Furthest)
+				{
+					// The reading's own list, which nothing touches once the reading is over: a reading that
+					// goes on past it hands no copy over.
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
+				if (at < Furthest)
+					return;
+
+				// Said first, then what tied: a set heard here later goes after all of them.
+				if (Said == null && (Tied == null || Tied.Count == 0))
+				{
+					Said = expected;
+					expected = null;
+				}
+
+				if (expected == null && (more == null || more.Count == 0))
+					return;
+
+				// The window's own list, never a reading's: the sets of the readings refused here, one after another.
+				var kept = _ownsTied && Tied != null
+					? Tied
+					: Tied == null ? new global::System.Collections.Generic.List<string[]>() : new global::System.Collections.Generic.List<string[]>(Tied);
+
+				if (expected != null)
+					kept.Add(expected);
+
+				if (more != null)
+					kept.AddRange(more);
+
+				Tied      = kept;
+				_ownsTied = true;
 			}
 
 			public global::System.ReadOnlySpan<char> Span()

@@ -19,6 +19,25 @@ namespace DotGram.Grammar.Emit;
 /// </remarks>
 sealed partial class Machine
 {
+	/// <summary>
+	/// Where a step of a <c>yield</c> recovers, the end of the input said before what its element wanted:
+	/// the collection's parse tries what follows the repetition first, and a yield's collection is the
+	/// whole input, so where the element was refused where its turn began, the end of the input would have
+	/// fit there too (§8.2) — once the repetition holds as many elements as it must. Null for any other.
+	/// </summary>
+	/// <param name="began">The C# of where the element's turn began.</param>
+	string? YieldEnded(RecoveryPlan recovery, string began, string expecting)
+	{
+		if (!recovery.Recovery.YieldStep)
+			return null;
+
+		// The step reads one element and must; the collection's own fewest is the publication's.
+		var least = _graph.Publications.FirstOrDefault(one => one.Kind == Parsing.PublishKind.Yield && one.Rule.Equals(recovery.Rule))?.YieldMinimum ?? 0;
+
+		return $"if (failure.Position == {began}{(least > 0 ? $" && failure.RecoveryOrdinal >= {least}" : "")}) " +
+			$"{expecting} = Continued_DotGram(new string[] {{ \"{EndOfInputSaid}\" }}, null, {expecting});";
+	}
+
 	int CompileRecoveringRepeat(
 		Node.Repeat repeatNode, RecoveryPlan recovery, int next, FollowSets.Continuation following)
 	{
@@ -83,10 +102,10 @@ sealed partial class Machine
 		// this one is inside had got, which this turn's count is about to begin afresh over.
 		if (again)
 			atLoop.Line(
-				$"entries.Add(new ParserEntry(ParserEntry.Turn, {id}, failure.Position, failure.ExpectedMore?.Count ?? 0, " +
+				$"entries.Add(new ParserEntry(ParserEntry.Turn, {id}, failure.Position, failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0, " +
 				$"reach{id}, repeat, lookahead, 0));");
 		else if (recovery.Recovery.Explains)
-			atLoop.Line($"stood{id} = failure.Position; tied{id} = failure.ExpectedMore?.Count ?? 0;");
+			atLoop.Line($"stood{id} = failure.Position; tied{id} = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 		if (max is { } limit)
 			atLoop.Line($"if (repeating.Value >= {limit}) goto {Label(atLoop, exit)};");
@@ -142,6 +161,10 @@ sealed partial class Machine
 			}
 			else
 				atAsked.Line($"expecting{id} = Expecting_DotGram(ref failure, reach{id}, stood{id}, tied{id});");
+
+			// Asked where the turn began: the way back to here put the position back there.
+			if (YieldEnded(recovery, "p", $"expecting{id}") is { } ended)
+				atAsked.Line(ended);
 		}
 
 		atAsked.Line(
@@ -693,7 +716,11 @@ sealed partial class Machine
 	/// before. A reader's: it keeps them on the failure, and puts back what an enclosing turn had
 	/// there where its repetition is left (<see cref="ReaderWriter"/>'s recovering loop).
 	/// </summary>
-	internal const string Stand = "failure.Stood = failure.Position; failure.Tied = failure.ExpectedMore?.Count ?? 0;";
+	/// <remarks>
+	/// Nothing said there yet is a count of -1: a turn that begins where no refusal stands — the first, at the
+	/// start of the input — has nothing of an element before it to tell its own from.
+	/// </remarks>
+	internal const string Stand = "failure.Stood = failure.Position; failure.Tied = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;";
 
 	/// <summary>Every recovering repetition the engine compiled, with the state its element's failure lands in.</summary>
 	readonly List<(RecoveryPlan Plan, int Asked, bool Again)> _recoveringStates = [];

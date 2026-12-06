@@ -68,7 +68,7 @@ static partial class CSharpEmitter
 					file.Line($"var end = {MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands});");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null);
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Handed_DotGram" : null, sink: null, text.Named);
 				}
 				else
 				{
@@ -77,7 +77,7 @@ static partial class CSharpEmitter
 					TracedRead(file, $"{MethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start{hands})", built, declare: true, sink: "trace");
 
 					using (file.Block("if (end <= start)"))
-						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace");
+						ThrowElementRefusal(file, name, starved, place, ends, tied ? "Tied_DotGram" : null, sink: "trace", text.Named);
 				}
 
 				file.Line(publication.YieldBatch ? "foreach (var item in recognized) yield return item;" : "yield return recognized;");

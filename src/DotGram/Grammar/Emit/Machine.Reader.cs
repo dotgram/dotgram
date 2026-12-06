@@ -3529,6 +3529,54 @@ sealed partial class Machine
 			code.Line("p++;");
 		}
 
+		/// <summary>
+		/// A call of a rule that reads one lexeme, refused where it read nothing, said by its name over what it
+		/// recorded there (docs/syntax.md §7.5): `Name` and not `['a'..'z']`. What it recorded is told from what
+		/// was recorded here before the call as a choice's set said over its call is (Refuse_DotGram_Named, as
+		/// Refuse_DotGram_Over). Writes what is kept before the call, and hands back what records the name after
+		/// it, which <paramref name="result"/> answers; null where the call is not said so.
+		/// </summary>
+		/// <remarks>
+		/// Not where a choice says its own set over the call (_refuseWith), which names the rule already; not for a
+		/// rule that says its own refusal, whose words are the whole answer; not inside the trivia, which names
+		/// nothing; and not the entry's own call of the rule it publishes, which nothing called: what it refused is
+		/// said by what its body wanted. Asked of every call alike, a turn's of a repetition among them: said only
+		/// where a call stood alone, the turn of <c>Row*</c> named what <c>Row</c> began with, where the engine
+		/// named <c>Row</c>.
+		/// </remarks>
+		/// <returns>
+		/// The line that keeps what was recorded before the call, to be written right before it, and what writes
+		/// the record after it; null where the call is not said by its name.
+		/// </returns>
+		(string Before, Action After)? Lexeme(Writer code, Node call, RuleSymbol called, string result)
+		{
+			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
+				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
+					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
+					: null;
+
+			if (lexeme is null)
+				return null;
+
+			var stood = $"n{result}";
+
+			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
+			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
+			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
+			var before =
+				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
+				"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
+
+			return (before, () =>
+			{
+				machine._expectedUsed.Add(lexeme);
+				code.Line(
+					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
+					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme}, {stood}, " +
+					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
+			});
+		}
+
 		void EmitCall(Writer code, Node call, RuleSymbol called)
 		{
 			var result = $"q{_calls++}";
@@ -3568,19 +3616,10 @@ sealed partial class Machine
 			// refusal, whose words are the whole answer; not inside the trivia, which names nothing; and not
 			// the entry's own call of the rule it publishes, which nothing called: what it refused is said
 			// by what its body wanted.
-			var lexeme = _refuseWith is null && call is Node.Call { Arguments.Count: 0 } && machine.SaysOf(called) is null &&
-				Seamed is null && !(_entry && ReferenceEquals(called, owner)) && machine.ReadsOneLexeme(called)
-					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
-					: null;
-			var lexemeStood = lexeme is null ? null : $"n{result}";
+			var lexeme = Lexeme(code, call, called, result);
 
-			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
-			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
-			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
-			if (lexemeStood is not null)
-				code.Line(
-					$"var {lexemeStood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
-					"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;");
+			if (lexeme is { } naming)
+				code.Line(naming.Before);
 
 			// A rule the engine scans first (ScansFirst) gives back what a call of it that matched recorded no
 			// further than where it ended: what it would have taken next is said by what reads after it. What is
@@ -3609,14 +3648,7 @@ sealed partial class Machine
 					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
 					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
 
-			if (lexeme is not null)
-			{
-				machine._expectedUsed.Add(lexeme);
-				code.Line(
-					$"if ({result} < 0 && failure.Position == p{(machine.Quiets ? " && !failure.Quiet" : "")}) " +
-					$"{Refusing}_Named{(machine.OverKinds ? "Kinds" : "")}(ref failure, p, {lexeme}, {lexemeStood}, " +
-					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
-			}
+			lexeme?.After();
 
 			if (around is { } after)
 				code.Line(after.After);
@@ -4703,6 +4735,9 @@ sealed partial class Machine
 			return Called(part, following).Call;
 		}
 
+		/// <summary>The call the last part <see cref="Called"/> was asked for is, where it is one call and nothing else; null otherwise.</summary>
+		Node.Call? _calledBare;
+
 		/// <summary>
 		/// The call, and what has to be put back where it failed.
 		/// </summary>
@@ -4722,6 +4757,8 @@ sealed partial class Machine
 		/// </returns>
 		(string Call, string Undo, bool Opens, bool Leaves) Called(Node part, FollowSets.Continuation following, bool quiet = false)
 		{
+			_calledBare = null;
+
 			var (captured, used) = Reaches(part);
 			var elsewhere        = Elsewhere(part);
 
@@ -4743,6 +4780,8 @@ sealed partial class Machine
 				!machine._backEdges.Contains((owner, bare.Rule)) &&
 				machine.Carrier.AroundCall(owner, bare, "q") is null)
 			{
+				_calledBare = bare;
+
 				return (
 					Framed(bare, machine.ReaderOf(bare.Rule), machine.DirectStrengthOf(bare, bare.Rule)),
 					"",
@@ -5926,7 +5965,12 @@ sealed partial class Machine
 			// What would have fit where the element stopped, taken before the synchronization is
 			// looked for: a candidate that begins to match and does not records further along.
 			if (read.Plan.Recovery.Explains)
+			{
 				code.Line("var expecting = Expecting_DotGram(ref failure, reach, failure.Stood, failure.Tied);");
+
+				if (machine.YieldEnded(read.Plan, "pos", "expecting") is { } ended)
+					code.Line(ended);
+			}
 
 			if (machine.PaddedDelimiter(read.Plan.Recovery.Sync) is not null)
 				code.Line(machine.BufferedBytes ? "var c     = 0;" : "var c     = '\\0';");
@@ -6260,6 +6304,9 @@ sealed partial class Machine
 
 			var (call, undo, opens, leaves) = Called(body, inside);
 
+			// Where the turn is one call and nothing else, that call (EmitCall names it as any call).
+			var bareTurn = _calledBare;
+
 			// `(?!X & any)*` goes straight to where X may begin (Machine.UntilStops). Where a
 			// turn may be asked back, the turns passed over are one way, as a run's are
 			// (EmitRun); not where the fewest turns would have to be counted against it. The turns
@@ -6496,6 +6543,11 @@ sealed partial class Machine
 				if (gathered)
 					foreach (var line in machine.Carrier.MarkGathered(owner, $"rr{segment}"))
 						code.Line(line);
+
+				// A turn that is one call of a rule that reads one lexeme says it by its name, as the call says it
+				// anywhere else.
+				var named = bareTurn is { } bareCall ? Lexeme(code, bareCall, bareCall.Rule, took) : null;
+
 				code.Line($"var {took} = -1;");
 				code.Line();
 
@@ -6507,7 +6559,11 @@ sealed partial class Machine
 
 					using (code.Block("while (true)"))
 					{
+						if (named is { } naming)
+							code.Line(naming.Before);
+
 						code.Line($"{took} = {call};");
+						named?.After();
 						code.Line();
 
 						// Given up as it stands, its other readings not asked for: a turn that stood
@@ -6539,7 +6595,11 @@ sealed partial class Machine
 				}
 				else
 				{
+					if (named is { } naming)
+						code.Line(naming.Before);
+
 					code.Line($"{took} = {call};");
+					named?.After();
 					code.Line();
 
 					if (still is not null)

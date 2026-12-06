@@ -777,7 +777,7 @@ public sealed class SegmentedInputTests
 			});
 
 			Assert.Equal([1], seen.Cast<int>());
-			Assert.Equal("Expected 'a' or end of input at 2:1.", said.Message);
+			Assert.Equal("Expected Item or end of input at 2:1.", said.Message);
 		}
 	}
 
@@ -809,8 +809,9 @@ public sealed class SegmentedInputTests
 			Assert.Matches(@" at \d+:\d+\.$", streamed.Message);
 		}
 
+		// What the list says: what the stages wanted where the furthest refused, not that one did not match.
 		Assert.Equal(
-			"Input does not match 'Tail' at 2:1.",
+			"Expected Tail or Row at 2:1.",
 			Assert.Throws<FormatException>(() =>
 				((System.Collections.IEnumerable)Invoke(parser, "ParseFeed", typeof(IEnumerable<string>), new[] { "a" }.Select(one => one))!)
 					.Cast<object>().ToList()).Message);

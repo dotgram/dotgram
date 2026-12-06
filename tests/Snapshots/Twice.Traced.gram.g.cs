@@ -3702,6 +3702,24 @@ namespace DotGram.Snapshots
 							if (ReferenceEquals(more[i], set))
 								return true;
 
+					// A method lowered flat keeps no list of ties: what was refused at one place is joined into one set,
+					// which holds each set refused there whole, in order.
+					return expected != null && set.Length > 0 && Within(expected, set);
+				}
+
+				static bool Within(string[] joined, string[] set)
+				{
+					for (var from = 0; from + set.Length <= joined.Length; from++)
+					{
+						var all = true;
+
+						for (var i = 0; i < set.Length && all; i++)
+							all = ReferenceEquals(joined[from + i], set[i]) || string.Equals(joined[from + i], set[i], global::System.StringComparison.Ordinal);
+
+						if (all)
+							return true;
+					}
+
 					return false;
 				}
 

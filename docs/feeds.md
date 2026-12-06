@@ -578,7 +578,7 @@ line 4, Quantity: Expected Digit at 4:35.
 line 5, Status: Expected 'S', 'P' or 'F' at 5:65.
 line 6, SettlementDate: Expected Digit at 6:33.
 T-0106 Settled Receive 600 US88160R1014: 146310.00 USD
-line 8, Record: Expected 'D' at 8:1.
+line 8, Record: Expected Trailer or 'D' at 8:1.
 read 3, rejected 4; trailer: expected 7 — OK
 ```
 
@@ -660,7 +660,7 @@ Delivery { When = Monday, before 8 }
 Ordered { Quantity = 12, Product = milk 1l }
 Ordered { Quantity = 3, Product = oat milk, the barista one }
 Remark { Text = the croissants were stale last week, ask }
-Unclear { Line = 6, Text = x2 sugar, Message = Expected Digit or '#' at 6:1. }
+Unclear { Line = 6, Text = x2 sugar, Message = Expected end of input, Digit or '#' at 6:1. }
 Ordered { Quantity = 4, Product = butter }
 ```
 

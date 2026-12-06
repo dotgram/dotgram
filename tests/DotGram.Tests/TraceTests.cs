@@ -1186,7 +1186,8 @@ public sealed class TraceTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(Environment.NewLine, lines));
 
 		Assert.Contains(lines, static line => line.StartsWith("begin recording Item", StringComparison.Ordinal));
-		Assert.Contains(lines, static line => line == "rejected 5 Expected ['a'..'z'] or end of input.");
+		// The element is named as the collection's parse names a call of it, a lexeme that read nothing.
+		Assert.Contains(lines, static line => line == "rejected 5 Expected Item or end of input.");
 		Balanced(lines);
 	}
 
