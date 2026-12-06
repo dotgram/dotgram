@@ -24,6 +24,9 @@ static class Translator
 	static readonly MethodInfo SkipMethod              = Queryable(nameof(System.Linq.Queryable.Skip),              IsCount);
 	static readonly MethodInfo TakeMethod              = Queryable(nameof(System.Linq.Queryable.Take),              IsCount);
 
+	static readonly MethodInfo DefaultIfEmptyMethod      = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(System.Linq.Queryable.DefaultIfEmpty) && m.GetParameters().Length == 1);
+	static readonly MethodInfo DefaultIfEmptyValueMethod = typeof(Queryable).GetMethods().Single(m => m.Name == nameof(System.Linq.Queryable.DefaultIfEmpty) && m.GetParameters().Length == 2);
+
 	static readonly MethodInfo ContainsMethod = typeof(Enumerable).GetMethods().Single(m => m.Name == nameof(Enumerable.Contains) && m.GetParameters().Length == 2);
 	static readonly MethodInfo CompareMethod  = typeof(string).GetMethod(nameof(string.Compare), [typeof(string), typeof(string)])!;
 
@@ -52,7 +55,7 @@ static class Translator
 	public static IQueryable<object?[]> QueryData(BoundQuery query, IQueryable source, object?[] values, int? maxRows)
 	{
 		var call  = new Call(values, query.Parameters);
-		var chain = Chain(query, source.Expression, call, maxRows);
+		var chain = Chain(query, source, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
 		var columns = new Expression[query.Output.Length];
@@ -77,7 +80,7 @@ static class Translator
 	public static IQueryable<string> QueryJsonRow(BoundQuery query, IQueryable source, object?[] values, int? maxRows, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
 	{
 		var call  = new Call(values, query.Parameters);
-		var chain = Chain(query, source.Expression, call, maxRows);
+		var chain = Chain(query, source, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
 		var columns = new Expression[query.Output.Length];
@@ -92,12 +95,13 @@ static class Translator
 	}
 
 	/// <summary>The source, each clause as written, and <paramref name="maxRows"/> last, where there is one.</summary>
-	static Expression Chain(BoundQuery query, Expression source, Call call, int? maxRows)
+	static Expression Chain(BoundQuery query, IQueryable source, Call call, int? maxRows)
 	{
-		var chain = source;
+		var chain = source.Expression;
+		var empty = NoRows(source.Provider);
 
 		foreach (var clause in query.Clauses)
-			chain = Clause(query.Entity, chain, clause, call);
+			chain = Clause(query.Entity, chain, clause, call, empty);
 
 		if (maxRows is { } rows)
 			chain = Expression.Call(TakeMethod.MakeGenericMethod(RowType(query.Final, query.Entity)), chain, Expression.Constant(rows));
@@ -116,7 +120,36 @@ static class Translator
 		};
 	}
 
-	static Expression Clause(ModelEntity entity, Expression chain, BoundClause clause, Call call)
+	/// <summary>What a provider makes of a group by a constant over no rows: see <see cref="Aggregate"/>.</summary>
+	enum NoRowsGroup
+	{
+		/// <summary>A row of aggregates of no rows, as SQL's aggregates without a <c>GROUP BY</c> give: linq2db.</summary>
+		Row,
+
+		/// <summary>No group and no row: LINQ to Objects, which reads its own default row instead.</summary>
+		InMemory,
+
+		/// <summary>No group and no row: EF Core, which reads a null row instead.</summary>
+		NullRow,
+	}
+
+	/// <summary>
+	/// What <paramref name="provider"/> makes of a group over no rows. Asked of the provider, because no one tree gives
+	/// the row on all of them: LINQ to Objects cannot read a null row, EF Core translates no default row, and linq2db,
+	/// which gives the row itself, no longer types a value outside the language once it is read through a null row.
+	/// </summary>
+	static NoRowsGroup NoRows(IQueryProvider provider)
+	{
+		if (provider is EnumerableQuery)
+			return NoRowsGroup.InMemory;
+
+		var space = provider.GetType().Namespace ?? "";
+
+		return space.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ? NoRowsGroup.NullRow : NoRowsGroup.Row;
+	}
+
+	/// <summary>One clause over <paramref name="chain"/>; <paramref name="empty"/> says how its provider groups no rows.</summary>
+	static Expression Clause(ModelEntity entity, Expression chain, BoundClause clause, Call call, NoRowsGroup empty)
 	{
 		var before = RowType(clause.Before, entity);
 		var row    = Expression.Parameter(before, "r");
@@ -146,7 +179,7 @@ static class Translator
 			}
 
 			case BoundSelect:
-				return Aggregate(entity, chain, clause, call);
+				return Aggregate(entity, chain, clause, call, empty);
 
 			case BoundOrder order:
 			{
@@ -241,8 +274,14 @@ static class Translator
 		return Expression.Bind(slot, value.Type == slot.FieldType ? value : Expression.Convert(value, slot.FieldType));
 	}
 
-	/// <summary>A <c>select</c> of aggregates: every row at once, grouped by a constant, into one row of values.</summary>
-	static Expression Aggregate(ModelEntity entity, Expression chain, BoundClause clause, Call call)
+	/// <summary>
+	/// A <c>select</c> of aggregates: every row at once, grouped by a constant, into one row of values. No rows make no
+	/// group, and the aggregates of no rows are one row all the same — <c>Count</c> 0 and the others null. Where the
+	/// provider gives no row for no group, there is one all the same: in memory the row of no values, whose counts are 0
+	/// and whose other slots are null; on EF Core a null row, which it reads as nulls in every slot, and whose counts
+	/// every read takes as 0.
+	/// </summary>
+	static Expression Aggregate(ModelEntity entity, Expression chain, BoundClause clause, Call call, NoRowsGroup empty)
 	{
 		var element = RowType(clause.Before, entity);
 		var row     = Expression.Parameter(element, "r");
@@ -255,9 +294,22 @@ static class Translator
 			if (column.Used)
 				bindings.Add(Bind(clause.After, column, call.Aggregate((BoundAggregate)column.Value, group, element, clause.Before)));
 
-		var made = Expression.MemberInit(Expression.New(typeof(QlScalars)), bindings);
+		var made   = Expression.MemberInit(Expression.New(typeof(QlScalars)), bindings);
+		var values = Expression.Call(SelectMethod.MakeGenericMethod(group.Type, typeof(QlScalars)), grouped, Expression.Quote(Expression.Lambda(made, group)));
 
-		return Expression.Call(SelectMethod.MakeGenericMethod(group.Type, typeof(QlScalars)), grouped, Expression.Quote(Expression.Lambda(made, group)));
+		switch (empty)
+		{
+			case NoRowsGroup.InMemory:
+				return Expression.Call(DefaultIfEmptyValueMethod.MakeGenericMethod(typeof(QlScalars)), values, Expression.Constant(new QlScalars()));
+
+			case NoRowsGroup.NullRow:
+				call.MayBeNull(clause.After);
+
+				return Expression.Call(DefaultIfEmptyMethod.MakeGenericMethod(typeof(QlScalars)), values);
+
+			default:
+				return values;
+		}
 	}
 
 	/// <summary>Where each column of a row of <paramref name="shape"/> is: its kind's slots in column order, among the columns read.</summary>
@@ -333,11 +385,23 @@ static class Translator
 			return Expression.Field(Expression.Constant(box), nameof(StrongBox<object>.Value));
 		}
 
+		/// <summary>The rows of aggregates that may be the null row of no rows: see <see cref="Translator.Aggregate"/>.</summary>
+		readonly HashSet<Shape> _mayBeNull = [];
+
+		public void MayBeNull(Shape shape)
+		{
+			_mayBeNull.Add(shape);
+		}
+
 		/// <summary>A column of a row of <paramref name="shape"/>, from its slot.</summary>
 		public Expression Read(Column column, ParameterExpression row, Shape shape)
 		{
 			var scalars = shape.Kind == ShapeKind.EntityRow ? Expression.Field(row, nameof(QlRow<object>.S)) : (Expression)row;
-			var slot    = Expression.Field(scalars, Slot(shape, column));
+			var slot    = (Expression)Expression.Field(scalars, Slot(shape, column));
+
+			// A count of the null row that stands for no rows is 0; the other aggregates are null there as they are typed.
+			if (_mayBeNull.Contains(shape) && slot.Type.IsValueType && Nullable.GetUnderlyingType(slot.Type) is null)
+				slot = Expression.Coalesce(Expression.Convert(slot, typeof(Nullable<>).MakeGenericType(slot.Type)), Expression.Default(slot.Type));
 
 			return slot.Type == column.Type.Clr ? slot : Expression.Convert(slot, column.Type.Clr);
 		}
