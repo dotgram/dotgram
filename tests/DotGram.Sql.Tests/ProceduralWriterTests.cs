@@ -56,7 +56,7 @@ public sealed class ProceduralWriterTests
 		return new Statement.Compound([Selected]) { Atomic = [.. options] };
 	}
 
-	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Int);
+	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 	static readonly DataType Cursor = new DataType.Named(new QualifiedName([new Identifier("CURSOR")]), []);
 
 	static Identifier Name(string text)
@@ -143,7 +143,7 @@ public sealed class ProceduralWriterTests
 			"GOTO" => new Statement.GoTo(new Identifier("done")),
 			"Label" => new Statement.Label(new Identifier("done")),
 			"Atomic" => Atomic(new AtomicOption.Isolation(IsolationLevel.RepeatableRead) { Tran = true }, English, Set("DATEFIRST", Number("7")), Set("TEXTSIZE", new Expression.Unary(UnaryOperator.Minus, Number("1"))), Set("DELAYED_DURABILITY", Ref("ON"))),
-			"DECLARE" => new Statement.DeclareVariables([new VariableDeclaration.Typed(Name("@a"), Int, One) { AsKeyword = true }, new VariableDeclaration.Typed(Name("@b"), new DataType.Character(CharacterTypeKind.Varchar, 10), null), new VariableDeclaration.Typed(Name("@c"), Cursor, null) { AsKeyword = true }, new VariableDeclaration.Typed(Name("@d"), Int, new LiteralValue.Null())]),
+			"DECLARE" => new Statement.DeclareVariables([new VariableDeclaration.Typed(Name("@a"), Int, One) { AsKeyword = true }, new VariableDeclaration.Typed(Name("@b"), new DataType.Character(CharacterTypeKind.CharacterVarying, 10) { KindSpelling = CharacterTypeSpelling.Varchar }, null), new VariableDeclaration.Typed(Name("@c"), Cursor, null) { AsKeyword = true }, new VariableDeclaration.Typed(Name("@d"), Int, new LiteralValue.Null())]),
 			"DECLARE TABLE" => Table(Column("d", null, new ColumnOption.Computed(One)), Column("e", Int, new ColumnOption.Constraint(new Constraint.NotNull()))),
 			"DECLARE AS TABLE" => new Statement.DeclareVariables([new VariableDeclaration.Table(Name("@t"), [Column("c", Int)]) { AsKeyword = true }]),
 			"SET" => new Statement.SetVariable(V, One),

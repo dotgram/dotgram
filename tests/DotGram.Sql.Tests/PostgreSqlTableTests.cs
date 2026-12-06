@@ -306,7 +306,7 @@ public sealed class PostgreSqlTableTests
 	{
 		var cast = (Expression.Cast)PostgreSqlParser.ParseExpression("a::SETOF int[]");
 
-		Assert.Equal(new DataType.SetOf(new DataType.Array(new DataType.Numeric(NumericTypeKind.Int)) { Brackets = true }), cast.Target);
+		Assert.Equal(new DataType.SetOf(new DataType.Array(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { Brackets = true }), cast.Target);
 	}
 
 	/// <summary>
@@ -323,7 +323,7 @@ public sealed class PostgreSqlTableTests
 	[InlineData("sequence as")]
 	public void Setof_inside_a_type_is_refused(string where)
 	{
-		var setOf = new DataType.SetOf(new DataType.Numeric(NumericTypeKind.Int));
+		var setOf = new DataType.SetOf(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int });
 		var one   = new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger);
 
 		ISqlNode tree = where switch
@@ -345,7 +345,7 @@ public sealed class PostgreSqlTableTests
 	[Fact]
 	public void The_other_writers_refuse_setof()
 	{
-		var tree = new Expression.Cast(new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger), new DataType.SetOf(new DataType.Numeric(NumericTypeKind.Int)));
+		var tree = new Expression.Cast(new LiteralValue.Numeric("1", NumericLiteralKind.DecimalInteger), new DataType.SetOf(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }));
 
 		Assert.ThrowsAny<ArgumentException>(() => SqlWriter.Write(tree));
 		Assert.ThrowsAny<ArgumentException>(() => TransactSqlWriter.Write(tree));
@@ -589,7 +589,7 @@ public sealed class PostgreSqlTableTests
 
 	static TableElement.Column Int(Constraint? constraint = null, ColumnGeneration? generation = null)
 	{
-		return new TableElement.Column(new ColumnDefinition(A, new DataType.Numeric(NumericTypeKind.Int), generation, constraint is null ? [] : [constraint], null));
+		return new TableElement.Column(new ColumnDefinition(A, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, generation, constraint is null ? [] : [constraint], null));
 	}
 
 	[Theory]

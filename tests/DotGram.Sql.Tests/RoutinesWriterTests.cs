@@ -67,7 +67,7 @@ public sealed class RoutinesWriterTests
 		return new TableElement.Column(new ColumnDefinition(Name(name), type, null, [], null));
 	}
 
-	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Int);
+	static readonly DataType Int = new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int };
 
 	static readonly Statement Selected = new Statement.Select { Query = new Query.Select { Columns = [new SelectColumn.ExpressionItem(One)] } };
 

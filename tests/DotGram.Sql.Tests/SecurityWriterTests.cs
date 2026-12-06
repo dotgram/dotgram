@@ -295,7 +295,7 @@ public sealed class SecurityWriterTests
 			"Alter schema class" => new Statement.AlterSchema(X, T) { Class = SecurableClass.XmlSchemaCollection },
 			"Alter authorization" => new Statement.AlterAuthorization(Q, new AuthorizationTo.Principal(Y)),
 			"Alter authorization class" => new Statement.AlterAuthorization(T, new AuthorizationTo.SchemaOwner()) { Class = SecurableClass.Object },
-			"Create schema" => new Statement.CreateSchema { Name = T, Authorization = new AuthorizationIdentifier(Y), Elements = [Tree("Grant"), new Statement.CreateTable { Name = Q, Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(X, new DataType.Numeric(NumericTypeKind.Int), null, [], null))]) }] },
+			"Create schema" => new Statement.CreateSchema { Name = T, Authorization = new AuthorizationIdentifier(Y), Elements = [Tree("Grant"), new Statement.CreateTable { Name = Q, Contents = new TableContents.Elements([new TableElement.Column(new ColumnDefinition(X, new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }, null, [], null))]) }] },
 			"Create schema owner only" => new Statement.CreateSchema { Authorization = new AuthorizationIdentifier(Y) },
 			_ => throw new ArgumentOutOfRangeException(nameof(which), which, null),
 		};

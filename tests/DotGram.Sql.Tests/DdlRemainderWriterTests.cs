@@ -84,7 +84,7 @@ public sealed class DdlRemainderWriterTests
 			"CREATE SELECTIVE XML INDEX" => new Statement.CreateSelectiveXmlIndex(Qualified("t"), Name("sxi"), Name("c"),
 				[
 					new PromotedPath(Name("p1"), Str("/a")) { Hints = [new PathHint.XQuery(Str("xs:string"), (LiteralValue.Numeric)Number("5")), new PathHint.Singleton()] },
-					new PromotedPath(Name("p2"), Str("/b")) { Hints = [new PathHint.Sql(new DataType.Character(CharacterTypeKind.Nvarchar, 10))] },
+					new PromotedPath(Name("p2"), Str("/b")) { Hints = [new PathHint.Sql(new DataType.Character(CharacterTypeKind.NationalCharacterVarying, 10) { KindSpelling = CharacterTypeSpelling.Nvarchar })] },
 				])
 			{
 				XmlNamespaces = [new XmlNamespace(Text("urn:a"), Name("ns"))],
@@ -94,7 +94,7 @@ public sealed class DdlRemainderWriterTests
 			"WITH CHANGE_TRACKING_CONTEXT" => new Statement.Select { Query = ((Query.Select)Select()) with { With = new WithClause(false, []) { ChangeTrackingContext = new LiteralValue.Binary("FF") } } },
 			"CREATE TABLE a column set" => Table(Column(new DataType.Xml()) with { Options = [new ColumnOption.Collation(new CollationName(Qualified("x"))), new ColumnOption.ColumnSet()] }),
 			"ALTER COLUMN a front" => Altered(new AlterColumnAction.SetDataType(new DataType.Xml()) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Collation(new CollationName(Qualified("x"))), new ColumnOption.ColumnSet()], Nullability = ColumnNullability.Null }),
-			"ADD a default WITH VALUES" => new Statement.AlterTable { Name = Qualified("t"), Actions = [new AlterTableAction.Add([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Int)) with { Options = [new ColumnOption.Default(Number("1")) { WithValues = true }] }), new TableElement.TableConstraint(new Constraint.Default(Number("2"), Name("d")) { WithValues = true })])] },
+			"ADD a default WITH VALUES" => new Statement.AlterTable { Name = Qualified("t"), Actions = [new AlterTableAction.Add([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) with { Options = [new ColumnOption.Default(Number("1")) { WithValues = true }] }), new TableElement.TableConstraint(new Constraint.Default(Number("2"), Name("d")) { WithValues = true })])] },
 			"DROP PERIOD" => new Statement.AlterTable { Name = Qualified("t"), Actions = [new AlterTableAction.DropPeriod(PeriodKind.SystemTime, null, null)] },
 			"CREATE TABLE a DECIMAL (MAX)" => Table(Column(Max("DECIMAL"))),
 			"CAST AS VECTOR" => Cast(new DataType.Vector(3) { BaseType = VectorBaseType.Float16 }),
@@ -369,20 +369,20 @@ public sealed class DdlRemainderWriterTests
 			// WithClause: CHANGE_TRACKING_CONTEXT or XMLNAMESPACES first, one of them.
 			"a change tracking context beside namespaces" => new Statement.Select { Query = ((Query.Select)Select()) with { With = new WithClause(false, []) { ChangeTrackingContext = Number("1"), XmlNamespaces = [new XmlNamespace(Text("u"), Name("x"))] } } },
 			// Syntax.Tailed: a column set follows a type written with no brackets (VARCHAR (10) takes none).
-			"a column set after a type with brackets" => Table(Column(new DataType.Character(CharacterTypeKind.Varchar, 10)) with { Options = [new ColumnOption.ColumnSet()] }),
+			"a column set after a type with brackets" => Table(Column(new DataType.Character(CharacterTypeKind.CharacterVarying, 10) { KindSpelling = CharacterTypeSpelling.Varchar }) with { Options = [new ColumnOption.ColumnSet()] }),
 			// Syntax.Tailed: a column set is one of the front's three, never beside SPARSE.
 			"a column set after SPARSE" => Table(Column(new DataType.Xml()) with { Options = [new ColumnOption.Sparse(), new ColumnOption.ColumnSet()] }),
 			// Syntax.Tailed: the front after the free list is Msg 102.
 			"a column set in the free list" => Table(Column(new DataType.Xml()) with { Options = [new ColumnOption.Null(), new ColumnOption.ColumnSet()] }),
 			// Syntax.AlteredColumn: ALTER COLUMN c INT DEFAULT 1 is Msg 156.
-			"ALTER COLUMN a default" => Altered(new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Int)) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Default(Number("1"))] }),
+			"ALTER COLUMN a default" => Altered(new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Default(Number("1"))] }),
 			// Syntax.Tailed: a collation after the front is Msg 156.
-			"ALTER COLUMN a collation after SPARSE" => Altered(new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Int)) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Sparse(), new ColumnOption.Collation(new CollationName(Qualified("x")))] }),
+			"ALTER COLUMN a collation after SPARSE" => Altered(new AlterColumnAction.SetDataType(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) { SetDataTypeOmitted = true, ColumnOptions = [new ColumnOption.Sparse(), new ColumnOption.Collation(new CollationName(Qualified("x")))] }),
 			// AddedDefaultTail: CREATE TABLE t (c INT DEFAULT 1 WITH VALUES) is Msg 156.
-			"CREATE TABLE a default WITH VALUES" => Table(Column(new DataType.Numeric(NumericTypeKind.Int)) with { Options = [new ColumnOption.Default(Number("1")) { WithValues = true }] }),
-			"CREATE TABLE a default constraint WITH VALUES" => new Statement.CreateTable { Name = Qualified("t"), Contents = new TableContents.Elements([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Int))), new TableElement.TableConstraint(new Constraint.Default(Number("1"), Name("c")) { WithValues = true })]) },
+			"CREATE TABLE a default WITH VALUES" => Table(Column(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int }) with { Options = [new ColumnOption.Default(Number("1")) { WithValues = true }] }),
+			"CREATE TABLE a default constraint WITH VALUES" => new Statement.CreateTable { Name = Qualified("t"), Contents = new TableContents.Elements([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })), new TableElement.TableConstraint(new Constraint.Default(Number("1"), Name("c")) { WithValues = true })]) },
 			// ConstraintBody: HASH, never COLUMNSTORE.
-			"a columnstore key" => new Statement.CreateTable { Name = Qualified("t"), Contents = new TableContents.Elements([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Int))), new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(Ref("c"))], Storage = IndexStorage.Columnstore })]) },
+			"a columnstore key" => new Statement.CreateTable { Name = Qualified("t"), Contents = new TableContents.Elements([new TableElement.Column(Column(new DataType.Numeric(NumericTypeKind.Integer) { KindSpelling = NumericTypeSpelling.Int })), new TableElement.TableConstraint(new Constraint.Unique(UniqueKind.PrimaryKey, null, []) { Keys = [new SortItem(Ref("c"))], Storage = IndexStorage.Columnstore })]) },
 			// RANGE (SetValue): NULL or a value expression, and DEFAULT is neither.
 			"SPLIT RANGE at DEFAULT" => new Statement.AlterTable { Name = Qualified("t"), Actions = [new AlterTableAction.SplitRange(new Expression.Default())] },
 			// DropTarget: PERIOD FOR SYSTEM_TIME and nothing after it.
@@ -402,7 +402,7 @@ public sealed class DdlRemainderWriterTests
 			// TSqlDataType: VECTOR reads back as the vector type.
 			"a vector as a named type" => Cast(new DataType.Named(Qualified("VECTOR"), [Number("3")])),
 			// Syntax.Dotted: NATIONAL stands before char, character and text alone (national sys.nchar is Msg 102).
-			"NATIONAL before nchar written as a name" => Cast(new DataType.Character(CharacterTypeKind.NationalChar) { WrittenName = new QualifiedName([Name("sys"), Name("nchar")]) }),
+			"NATIONAL before nchar written as a name" => Cast(new DataType.Character(CharacterTypeKind.NationalCharacter) { KindSpelling = CharacterTypeSpelling.Char, WrittenName = new QualifiedName([Name("sys"), Name("nchar")]) }),
 			// RestoreOption: MOVE BackupString TO BackupString.
 			"RESTORE MOVE without TO" => Restore(new Option(Name("MOVE"), Text("a"), [])),
 			"RESTORE MOVE TO a number" => Restore(new Option(Name("MOVE"), Text("a"), [Set("TO", Number("1"))])),

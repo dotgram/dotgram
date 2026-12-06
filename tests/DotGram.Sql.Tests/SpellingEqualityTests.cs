@@ -135,8 +135,8 @@ public sealed class SpellingEqualityTests
 		(ISqlNode One, ISqlNode Other, Func<ISqlNode, string> Write)[] pairs =
 		[
 			// varchar(MAX) is a large object, varchar with no length one character.
-			(new DataType.Character(CharacterTypeKind.Varchar), new DataType.Character(CharacterTypeKind.Varchar, Max: true), TransactSqlWriter.Write),
-			(new DataType.Binary(BinaryTypeKind.Varbinary), new DataType.Binary(BinaryTypeKind.Varbinary, Max: true), TransactSqlWriter.Write),
+			(new DataType.Character(CharacterTypeKind.CharacterVarying) { KindSpelling = CharacterTypeSpelling.Varchar }, new DataType.Character(CharacterTypeKind.CharacterVarying, Max: true) { KindSpelling = CharacterTypeSpelling.Varchar }, TransactSqlWriter.Write),
+			(new DataType.Binary(BinaryTypeKind.BinaryVarying) { KindSpelling = BinaryTypeSpelling.Varbinary }, new DataType.Binary(BinaryTypeKind.BinaryVarying, Max: true) { KindSpelling = BinaryTypeSpelling.Varbinary }, TransactSqlWriter.Write),
 			// The same body read as hexits or as bits: X'10' is eight bits, B'10' two.
 			(new LiteralValue.BitString("10"), new LiteralValue.BitString("10") { Hexadecimal = true }, PostgreSqlWriter.Write),
 		];

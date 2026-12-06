@@ -175,7 +175,8 @@ public sealed class SqlStandardTreeTests
 	{
 		var type = Assert.IsType<DataType.Character>(Both.ParseDataType("CHAR VARYING(10 CHARACTERS) CHARACTER SET s.latin1 COLLATE c"));
 
-		Assert.Equal(CharacterTypeKind.CharVarying, type.Kind);
+		Assert.Equal(CharacterTypeKind.CharacterVarying, type.Kind);
+		Assert.Equal(CharacterTypeSpelling.Char, type.KindSpelling);
 		Assert.Equal(10, type.Length);
 		Assert.Equal(LengthUnit.Characters, type.Unit);
 		Assert.Equal(new[] { "s", "latin1" }, type.CharacterSet!.Name.Parts.Select(one => one.Text));
@@ -183,15 +184,18 @@ public sealed class SqlStandardTreeTests
 	}
 
 	[Theory]
-	[InlineData("CHARACTER", CharacterTypeKind.Character)]
-	[InlineData("VARCHAR(5)", CharacterTypeKind.Varchar)]
-	[InlineData("CLOB", CharacterTypeKind.Clob)]
-	[InlineData("NATIONAL CHAR VARYING(3)", CharacterTypeKind.NationalCharVarying)]
-	[InlineData("NCHAR LARGE OBJECT", CharacterTypeKind.NcharLargeObject)]
-	[InlineData("national character large object", CharacterTypeKind.NationalCharacterLargeObject)]
-	public void A_character_type_is_the_spelling_written(string input, CharacterTypeKind kind)
+	[InlineData("CHARACTER", CharacterTypeKind.Character, CharacterTypeSpelling.Character)]
+	[InlineData("VARCHAR(5)", CharacterTypeKind.CharacterVarying, CharacterTypeSpelling.Varchar)]
+	[InlineData("CLOB", CharacterTypeKind.CharacterLargeObject, CharacterTypeSpelling.Clob)]
+	[InlineData("NATIONAL CHAR VARYING(3)", CharacterTypeKind.NationalCharacterVarying, CharacterTypeSpelling.Char)]
+	[InlineData("NCHAR LARGE OBJECT", CharacterTypeKind.NationalCharacterLargeObject, CharacterTypeSpelling.Nchar)]
+	[InlineData("national character large object", CharacterTypeKind.NationalCharacterLargeObject, CharacterTypeSpelling.Character)]
+	public void A_character_type_is_the_spelling_written(string input, CharacterTypeKind kind, CharacterTypeSpelling spelling)
 	{
-		Assert.Equal(kind, Assert.IsType<DataType.Character>(Both.ParseDataType(input)).Kind);
+		var type = Assert.IsType<DataType.Character>(Both.ParseDataType(input));
+
+		Assert.Equal(kind, type.Kind);
+		Assert.Equal(spelling, type.KindSpelling);
 	}
 
 	[Fact]
@@ -205,15 +209,16 @@ public sealed class SqlStandardTreeTests
 	}
 
 	[Theory]
-	[InlineData("DECIMAL(10, 2)", NumericTypeKind.Decimal, 10, 2)]
-	[InlineData("INT", NumericTypeKind.Int, null, null)]
-	[InlineData("DOUBLE PRECISION", NumericTypeKind.DoublePrecision, null, null)]
-	[InlineData("FLOAT(0x10)", NumericTypeKind.Float, 16, null)]
-	public void A_numeric_type_keeps_its_spelling_precision_and_scale(string input, NumericTypeKind kind, int? precision, int? scale)
+	[InlineData("DECIMAL(10, 2)", NumericTypeKind.Decimal, NumericTypeSpelling.Name, 10, 2)]
+	[InlineData("INT", NumericTypeKind.Integer, NumericTypeSpelling.Int, null, null)]
+	[InlineData("DOUBLE PRECISION", NumericTypeKind.DoublePrecision, NumericTypeSpelling.Name, null, null)]
+	[InlineData("FLOAT(0x10)", NumericTypeKind.Float, NumericTypeSpelling.Name, 16, null)]
+	public void A_numeric_type_keeps_its_spelling_precision_and_scale(string input, NumericTypeKind kind, NumericTypeSpelling spelling, int? precision, int? scale)
 	{
 		var type = Assert.IsType<DataType.Numeric>(Both.ParseDataType(input));
 
 		Assert.Equal(kind, type.Kind);
+		Assert.Equal(spelling, type.KindSpelling);
 		Assert.Equal(precision, type.Precision);
 		Assert.Equal(scale, type.Scale);
 	}
@@ -280,7 +285,7 @@ public sealed class SqlStandardTreeTests
 	[InlineData("?", "Parameter(Dynamic, null)")]
 	[InlineData("CURRENT_USER", "Current(CurrentUser, null, null)")]
 	[InlineData("USER", "Current(User, null, null)")]
-	[InlineData("CAST(a AS INT)", "Cast(a, Numeric(Int, null, null), null)")]
+	[InlineData("CAST(a AS INT)", "Cast(a, Numeric(Integer, null, null, KindSpelling: Int), null)")]
 	[InlineData("CASE a WHEN 1, 2 THEN 'x' WHEN < 5 THEN 'y' ELSE NULL END", "Case(a, [CaseWhen([1, 2], 'x'), CaseWhen([Comparison(CaseOperand(), Less, 5, false)], 'y')], NULL)")]
 	[InlineData("CASE WHEN a THEN 1 END", "Case(null, [CaseWhen([a], 1)], null)")]
 	[InlineData("NULLIF(a, b)", "Invocation(NULLIF, [Argument(a, null, false), Argument(b, null, false)])")]
@@ -331,7 +336,7 @@ public sealed class SqlStandardTreeTests
 	[InlineData("TRIM(a)", "Trim(null, null, false, a)")]
 	[InlineData("EXTRACT(TIMEZONE_HOUR FROM a)", "Extract(TimezoneHour, a)")]
 	[InlineData("POSITION('a' IN b)", "Position('a', b, null)")]
-	[InlineData("CHAR_LENGTH(a USING CHARACTERS)", "Length(CharLength, a, Characters)")]
+	[InlineData("CHAR_LENGTH(a USING CHARACTERS)", "Length(CharacterLength, a, Characters, FunctionSpelling: CharLength)")]
 	[InlineData("CURRENT_TIMESTAMP(3)", "Current(Timestamp, null, 3)")]
 	[InlineData("ABS(a)", "Invocation(ABS, [Argument(a, null, false)])")]
 	[InlineData("JSON_VALUE(a, '$.x' RETURNING INTEGER NULL ON EMPTY ERROR ON ERROR)", "JsonValue(JsonApiCommon(a, '$.x', null, [], null), Numeric(Integer, null, null), Null(), Error())")]
@@ -477,9 +482,9 @@ public sealed class SqlStandardTreeTests
 
 	[Theory]
 	[InlineData("CREATE GLOBAL TEMPORARY TABLE t (a INT DEFAULT 1 NOT NULL, CONSTRAINT pk PRIMARY KEY (a) NOT DEFERRABLE) ON COMMIT PRESERVE ROWS",
-		"CreateTable(Scope: GlobalTemporary, Name: t, Contents: Elements([Column(ColumnDefinition(a, Numeric(Int, null, null), Default(1), [NotNull()], null)), TableConstraint(Unique(PrimaryKey, null, [a], null, Name: pk, Characteristics: ConstraintCharacteristics(null, false, null, true)))]), OnCommit: Preserve)")]
+		"CreateTable(Scope: GlobalTemporary, Name: t, Contents: Elements([Column(ColumnDefinition(a, Numeric(Integer, null, null, KindSpelling: Int), Default(1), [NotNull()], null)), TableConstraint(Unique(PrimaryKey, null, [a], null, Name: pk, Characteristics: ConstraintCharacteristics(null, false, null, true)))]), OnCommit: Preserve)")]
 	[InlineData("CREATE TABLE t (a INT REFERENCES u (b) MATCH FULL ON DELETE CASCADE ON UPDATE SET NULL, LIKE v INCLUDING DEFAULTS, PERIOD FOR p (s, e))",
-		"CreateTable(Name: t, Contents: Elements([Column(ColumnDefinition(a, Numeric(Int, null, null), null, [ForeignKey([], null, ReferencesSpecification(u, [b], null, Full, SetNull, Cascade, true))], null)), Like(v, [IncludingDefaults]), Period(PeriodDefinition(ApplicationTime, p, s, e))]))")]
+		"CreateTable(Name: t, Contents: Elements([Column(ColumnDefinition(a, Numeric(Integer, null, null, KindSpelling: Int), null, [ForeignKey([], null, ReferencesSpecification(u, [b], null, Full, SetNull, Cascade, true))], null)), Like(v, [IncludingDefaults]), Period(PeriodDefinition(ApplicationTime, p, s, e))]))")]
 	[InlineData("CREATE TABLE t AS (SELECT a FROM u) WITH NO DATA",
 		"CreateTable(Name: t, Contents: AsQuery([], Select(Columns: [ExpressionItem(a, null, false)], From: FromClause([Named(u)])), WithNoData))")]
 	[InlineData("ALTER TABLE t ALTER COLUMN a SET GENERATED BY DEFAULT RESTART WITH 5 SET INCREMENT BY 2",
@@ -497,13 +502,13 @@ public sealed class SqlStandardTreeTests
 	[InlineData("REVOKE ADMIN OPTION FOR r1, r2 FROM u CASCADE",
 		"Revoke(Body: Roles(true, [r1, r2], [Identifier(AuthorizationIdentifier(u))], null, Cascade))")]
 	[InlineData("CREATE SCHEMA s AUTHORIZATION u PATH s, t DEFAULT CHARACTER SET utf8 CREATE TABLE x (a INT) CREATE ROLE r",
-		"CreateSchema(Name: s, PathFirst: true, Authorization: AuthorizationIdentifier(u), DefaultCharacterSet: CharacterSetName(utf8), Path: PathSpecification([s, t]), Elements: [CreateTable(Name: x, Contents: Elements([Column(ColumnDefinition(a, Numeric(Int, null, null), null, [], null))])), CreateRole(Name: r)])")]
+		"CreateSchema(Name: s, PathFirst: true, Authorization: AuthorizationIdentifier(u), DefaultCharacterSet: CharacterSetName(utf8), Path: PathSpecification([s, t]), Elements: [CreateTable(Name: x, Contents: Elements([Column(ColumnDefinition(a, Numeric(Integer, null, null, KindSpelling: Int), null, [], null))])), CreateRole(Name: r)])")]
 	[InlineData("DROP TYPE t CASCADE", "DropType(Names: [t], Behavior: Cascade)")]
 	[InlineData("CREATE TYPE s.t UNDER u AS (a INT DEFAULT 1) NOT FINAL REF IS SYSTEM GENERATED CAST (SOURCE AS DISTINCT) WITH f OVERRIDING METHOD m () RETURNS INT, STATIC METHOD n (x INT) RETURNS INT SELF AS RESULT LANGUAGE SQL",
-		"CreateType(Definition: UserDefinedTypeDefinition(s.t, u, Members([AttributeDefinition(a, Numeric(Int, null, null), 1, null)]), [Final(false), Reference(SystemGenerated()), Cast(ToDistinct, f)], [MethodSpecification(null, m, [], ReturnsDefinition(Numeric(Int, null, null), null, false), null, false, false, [], true), MethodSpecification(Static, n, [ParameterDefinition(null, x, Numeric(Int, null, null), false, null, false, false, false, null)], ReturnsDefinition(Numeric(Int, null, null), null, false), null, true, false, [Language(SQL)], false)]))")]
-	[InlineData("ALTER TYPE t DROP STATIC METHOD m (INT) RESTRICT", "AlterType(Name: t, Action: DropMethod(MethodDesignator(Static, m, [Numeric(Int, null, null)])))")]
+		"CreateType(Definition: UserDefinedTypeDefinition(s.t, u, Members([AttributeDefinition(a, Numeric(Integer, null, null, KindSpelling: Int), 1, null)]), [Final(false), Reference(SystemGenerated()), Cast(ToDistinct, f)], [MethodSpecification(null, m, [], ReturnsDefinition(Numeric(Integer, null, null, KindSpelling: Int), null, false), null, false, false, [], true), MethodSpecification(Static, n, [ParameterDefinition(null, x, Numeric(Integer, null, null, KindSpelling: Int), false, null, false, false, false, null)], ReturnsDefinition(Numeric(Integer, null, null, KindSpelling: Int), null, false), null, true, false, [Language(SQL)], false)]))")]
+	[InlineData("ALTER TYPE t DROP STATIC METHOD m (INT) RESTRICT", "AlterType(Name: t, Action: DropMethod(MethodDesignator(Static, m, [Numeric(Integer, null, null, KindSpelling: Int)])))")]
 	[InlineData("CREATE CAST (t AS INT) WITH SPECIFIC FUNCTION f AS ASSIGNMENT",
-		"CreateCast(SourceType: UserDefined(t), TargetType: Numeric(Int, null, null), Function: RoutineDesignator(Function, f, null, null, true, null), AsAssignment: true)")]
+		"CreateCast(SourceType: UserDefined(t), TargetType: Numeric(Integer, null, null, KindSpelling: Int), Function: RoutineDesignator(Function, f, null, null, true, null), AsAssignment: true)")]
 	[InlineData("CREATE ORDERING FOR t ORDER FULL BY STATE s", "CreateOrdering(TypeName: t, Ordering: OrderingDefinition(Full, State(s)))")]
 	[InlineData("CREATE TRANSFORMS FOR t g (TO SQL WITH FUNCTION f, FROM SQL WITH FUNCTION h)",
 		"CreateTransform(PluralKeyword: true, TypeName: t, Groups: [TransformGroup(g, [TransformElement(ToSql, RoutineDesignator(Function, f, null, null, false, null)), TransformElement(FromSql, RoutineDesignator(Function, h, null, null, false, null))])])")]
@@ -514,13 +519,13 @@ public sealed class SqlStandardTreeTests
 	[InlineData("CREATE TRIGGER s.g BEFORE UPDATE OF a ON t REFERENCING OLD ROW AS o NEW TABLE n FOR EACH ROW WHEN (a > 1) BEGIN ATOMIC SET SCHEMA 's'; COMMIT; END",
 		"CreateTrigger(Name: s.g, Time: Before, Event: TriggerEvent(Update, [a]), Table: t, Referencing: [TransitionReference(OldRow, o, true, true), TransitionReference(NewTable, n, false, false)], Action: TriggerAction(Row, Comparison(a, Greater, 1, false), [SetSchema(Value: 's'), Commit()], true))")]
 	[InlineData("CREATE PROCEDURE p (IN a INT, OUT b TABLE PASS THROUGH WITH SET SEMANTICS KEEP ON EMPTY) LANGUAGE SQL NOT DETERMINISTIC SQL SECURITY DEFINER CALL q(a)",
-		"CreateRoutine(Definition: RoutineDefinition(Procedure, p, [ParameterDefinition(In, a, Numeric(Int, null, null), false, null, false, false, false, null), ParameterDefinition(Out, b, GenericTable(PassThrough, Set, KeepOnEmpty), false, null, false, false, false, null)], null, [Language(SQL), Deterministic(false)], Sql(Call(Invocation: Invocation(q, [Argument(a, null, false)])), Definer), null, null, false, false))")]
+		"CreateRoutine(Definition: RoutineDefinition(Procedure, p, [ParameterDefinition(In, a, Numeric(Integer, null, null, KindSpelling: Int), false, null, false, false, false, null), ParameterDefinition(Out, b, GenericTable(PassThrough, Set, KeepOnEmpty), false, null, false, false, false, null)], null, [Language(SQL), Deterministic(false)], Sql(Call(Invocation: Invocation(q, [Argument(a, null, false)])), Definer), null, null, false, false))")]
 	[InlineData("CREATE FUNCTION f (x INT) RETURNS TABLE (a INT) READS SQL DATA RETURNS NULL ON NULL INPUT DYNAMIC RESULT SETS 2 STATIC DISPATCH EXTERNAL NAME 'lib' PARAMETER STYLE GENERAL TRANSFORM GROUP g FOR TYPE t EXTERNAL SECURITY IMPLEMENTATION DEFINED",
-		"CreateRoutine(Definition: RoutineDefinition(Function, f, [ParameterDefinition(null, x, Numeric(Int, null, null), false, null, false, false, false, null)], ReturnsDefinition(null, [FieldDefinition(a, Numeric(Int, null, null))], false, TableKeyword: true), [DataAccess(ReadsSqlData), NullCall(ReturnsNullOnNullInput), DynamicResultSets(2)], External('lib', General, TransformGroupSpecification(null, [TransformGroupForType(g, t)]), ImplementationDefined), null, null, true, false))")]
+		"CreateRoutine(Definition: RoutineDefinition(Function, f, [ParameterDefinition(null, x, Numeric(Integer, null, null, KindSpelling: Int), false, null, false, false, false, null)], ReturnsDefinition(null, [FieldDefinition(a, Numeric(Integer, null, null, KindSpelling: Int))], false, TableKeyword: true), [DataAccess(ReadsSqlData), NullCall(ReturnsNullOnNullInput), DynamicResultSets(2)], External('lib', General, TransformGroupSpecification(null, [TransformGroupForType(g, t)]), ImplementationDefined), null, null, true, false))")]
 	[InlineData("ALTER SPECIFIC PROCEDURE s.p NAME x MODIFIES SQL DATA RESTRICT",
 		"AlterRoutine(Routine: RoutineDesignator(Procedure, s.p, null, null, true, null), Characteristics: [ExternalName(x), DataAccess(ModifiesSqlData)], Behavior: Restrict)")]
 	[InlineData("DROP FUNCTION f (INT, DATE) FOR s.t CASCADE",
-		"DropRoutine(Routines: [RoutineDesignator(Function, f, [ParameterDefinition(null, null, Numeric(Int, null, null), false, null, false, false, false, null), ParameterDefinition(null, null, DateTime(Date, null, null), false, null, false, false, false, null)], s.t, false, null)], Behavior: Cascade)")]
+		"DropRoutine(Routines: [RoutineDesignator(Function, f, [ParameterDefinition(null, null, Numeric(Integer, null, null, KindSpelling: Int), false, null, false, false, false, null), ParameterDefinition(null, null, DateTime(Date, null, null), false, null, false, false, false, null)], s.t, false, null)], Behavior: Cascade)")]
 	public void A_schema_statement_is_built_as_written(string input, string tree)
 	{
 		Assert.Equal(tree, Show(Both.ParseSQLSchemaStatement(input)));
@@ -530,7 +535,7 @@ public sealed class SqlStandardTreeTests
 
 	[Theory]
 	[InlineData("DECLARE LOCAL TEMPORARY TABLE t (a INT) ON COMMIT DELETE ROWS;",
-		"DeclareLocalTemporaryTable(Name: t, Elements: [Column(ColumnDefinition(a, Numeric(Int, null, null), null, [], null))], OnCommit: Delete)")]
+		"DeclareLocalTemporaryTable(Name: t, Elements: [Column(ColumnDefinition(a, Numeric(Integer, null, null, KindSpelling: Int), null, [], null))], OnCommit: Delete)")]
 	[InlineData("SELECT a FROM t FOR UPDATE OF a;",
 		"Select(Query: Select(Columns: [ExpressionItem(a, null, false)], From: FromClause([Named(t)]), Locking: [LockingClause(Update, [a])]))")]
 	[InlineData("START TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY, DIAGNOSTICS SIZE 5;",
@@ -714,8 +719,12 @@ public sealed class SqlStandardTreeTests
 			// `JoinKind.Cross`, `SetOperator.Union`, `TriggerActionTime.Before`, `DropBehavior.Cascade` and
 			// `PadCharacteristic.NoPad` are all zero and all written, so hiding a zero enum here took ten
 			// rows' words away. Which is why an absent enum in this tree is a NULLABLE one, and why nothing
-			// carries a `None` member for the same job.
+			// carries a `None` member for the same job. A spelling that cannot be null is the exception: its
+			// zero member is the default spelling, what a tree built without one holds.
 			if (value is null or false || value is int and 0 || value is System.Collections.IEnumerable list and not string && !list.GetEnumerator().MoveNext())
+				continue;
+
+			if (property.PropertyType.IsEnum && Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture) == 0 && property.IsDefined(typeof(SpellingAttribute), true))
 				continue;
 
 			parts.Add(property.Name + ": " + Show(value));

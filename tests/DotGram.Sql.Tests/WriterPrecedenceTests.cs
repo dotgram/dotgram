@@ -524,7 +524,7 @@ public sealed class WriterPrecedenceTests
 		Standardly(Collate(Call("UPPER", A), "x"), "UPPER(a) COLLATE x");
 		Standardly(Collate(Call("ABS", A), "x"), "(ABS(a)) COLLATE x");
 		Standardly(new Expression.Element(Call("UPPER", A), One), "(UPPER(a))[1]");
-		Standardly(Unary(UnaryOperator.Minus, new Expression.Length(LengthFunction.CharLength, A, null)), "-CHAR_LENGTH(a)");
+		Standardly(Unary(UnaryOperator.Minus, new Expression.Length(LengthFunction.CharacterLength, A, null) { FunctionSpelling = LengthFunctionSpelling.CharLength }), "-CHAR_LENGTH(a)");
 		Standardly(Binary(new Expression.Position(A, B, null), BinaryOperator.Concatenate, C), "(POSITION(a IN b)) || c");
 
 		// What the towers take stays bare.
