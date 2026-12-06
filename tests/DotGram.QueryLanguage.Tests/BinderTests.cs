@@ -850,6 +850,17 @@ public sealed class BinderTests
 
 	// ── Bounds the binding knows ────────────────────────────────────────────
 
+	/// <summary>A parameter has the type of the first place that types it, left to right; a later place must agree.</summary>
+	[Fact]
+	public void AParameterIsTypedByItsFirstPlace()
+	{
+		Assert.Equal(QlType.Int, Assert.Single(Describe("from orders where qty > @n && id < @n select id").Parameters).Type);
+		Assert.Equal(QlType.Decimal, Assert.Single(Describe("from orders where total > @n select id").Parameters).Type);
+
+		Assert.Equal(QlErrorCode.Type, Refused("from orders where qty > @n && total > @n select id").Code);
+		Assert.Equal(QlErrorCode.Type, Refused("from orders where @a == @b select id").Code);
+	}
+
 	[Fact]
 	public void ACountIsAnInt()
 	{

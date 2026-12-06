@@ -188,9 +188,14 @@ refused with `QlErrorCode.Parameter`:
 | any other type | a value of that type |
 
 A list after `in @list` is any enumerable but a string or a `byte[]`, each item converted the same
-way. `null` is taken where the parameter may be null, and compares as a null does: `id == @p` with a null
-holds for no row, and `id != @p` for every row. `Describe(text).Parameters` gives each
+way. `null` is taken where the parameter may be null, and is passed as null: the provider compares it
+(`id == @p` with a null is a comparison with a null). `Describe(text).Parameters` gives each
 parameter's type, whether it is a list and whether it takes null.
+
+A parameter has the type of the first place that types it, the text read from left to right: in
+`where qty > @n && id < @n` it is an `int`, from `qty`. A later place that wants another type is
+refused — `where qty > @n && total > @n` says that `@n` stands for an `int` and for a `decimal` — and
+so is a parameter no place types, as in `where @a == @b`.
 
 ## Types outside the language
 
