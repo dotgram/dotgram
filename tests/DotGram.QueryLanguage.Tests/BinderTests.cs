@@ -513,6 +513,18 @@ public sealed class BinderTests
 		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where status == 'abcd' select id")).Error.Code);
 	}
 
+	/// <summary>The text of a typed literal is a string like any other, bounded once its escapes are read.</summary>
+	[Fact]
+	public void ATypedLiteralsTextIsBounded()
+	{
+		var model = Shop.Model(QlOptions.Default with { MaxStringLength = 10 });
+
+		model.Describe("from orders where created > timestamp '2026-01-02' select id");
+
+		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where created > timestamp '2026-01-02 03:04' select id")).Error.Code);
+		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where stamp > timestamptz '2026-01-02T03:04:05+02:00' select id")).Error.Code);
+	}
+
 	/// <summary>A member's argument is a string: a `null` written there is refused, not left to throw in memory.</summary>
 	[Fact]
 	public void ANullArgumentIsRefused()

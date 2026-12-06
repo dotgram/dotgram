@@ -151,6 +151,10 @@ sealed partial class Binder
 	{
 		var text = Unescape(typed.Value);
 
+		// Its text is a string like any other, bounded as one, before anything reads it.
+		if (text.Length > _options.MaxStringLength)
+			throw Error(QlErrorCode.Limit, $"The string is longer than {_options.MaxStringLength} characters.", typed.Value.Position);
+
 		if (Names.Comparer.Equals(typed.Type.Text, "timestamp"))
 		{
 			if (!Coercion.TryTimestamp(text, out var value))
