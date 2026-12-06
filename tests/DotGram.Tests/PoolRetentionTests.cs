@@ -220,7 +220,9 @@ public sealed class PoolRetentionTests
 		// The arena is one level down: a Parser holds an arena, and the arena holds the room.
 		var arena = type.GetFields(Flags).FirstOrDefault(field => field.Name == "Entries")?.GetValue(store);
 		var room  = arena?.GetType().GetFields(Flags).Single(field => field.FieldType.IsArray);
-		var count = arena?.GetType().GetFields(Flags).Single(field => field.FieldType == typeof(int));
+		// The use the pool reads is what the arena held when Reset cleared it, not its live count,
+		// which Reset has always put back to nought by the time the parser is returned.
+		var count = arena?.GetType().GetField("Used", Flags);
 
 		if (arena is not null)
 			room!.SetValue(arena, Array.CreateInstance(room.FieldType.GetElementType()!, 65_537));
@@ -382,7 +384,9 @@ public sealed class PoolRetentionTests
 		// is one level down: a Parser holds an arena, and the arena holds the room.
 		var arena = type.GetFields(Flags).FirstOrDefault(field => field.Name == "Entries")?.GetValue(store);
 		var room  = arena?.GetType().GetFields(Flags).Single(field => field.FieldType.IsArray);
-		var count = arena?.GetType().GetFields(Flags).Single(field => field.FieldType == typeof(int));
+		// The use the pool reads is what the arena held when Reset cleared it, not its live count,
+		// which Reset has always put back to nought by the time the parser is returned.
+		var count = arena?.GetType().GetField("Used", Flags);
 
 		if (arena is not null)
 			room!.SetValue(arena, Array.CreateInstance(room.FieldType.GetElementType()!, 64));
@@ -525,6 +529,121 @@ public sealed class PoolRetentionTests
 			Assert.Same(first, slot.GetValue(null));
 			Assert.Equal(0, idle.GetValue(null));
 		}
+	}
+
+	/// <summary>
+	/// The engine's spare, returned by real readings, sees the use they made of it: readings that fill
+	/// their room keep it, and readings far smaller than a large one let it go.
+	/// </summary>
+	/// <remarks>
+	/// The policy tests above set the arena's use by hand and call the pool directly; this one goes
+	/// through a parse, where a parser is reset before it is returned. Until 2026-12 the pool read
+	/// the arena's live count, which that reset had already put back to nought, so every reading
+	/// looked unused and the spare went to the weak slot every eighth reading however full it was —
+	/// a hand-off this test counts by whether the weak slot was ever made. The grammar is lexical
+	/// with a terminal read again for its value, so each token is two readings through the pool.
+	/// </remarks>
+	[Fact]
+	public void The_engine_spare_sees_the_use_of_readings_that_reset_it()
+	{
+		const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+
+		var compiled = GramCompiler.Compile("""
+			namespace Lex
+			{
+				trivia = none
+				Str   : @string = '"' & rest: Rest => @(rest)
+				Rest  : @string = parts: Piece* & '"' => @(string.Concat(parts))
+				Piece : @string = text: { [^ '"' | '\\']+ } => @(text)
+				                | '\\' & c: any => @(c)
+			}
+			trivia = { ' '* }
+			Item  : @int = s: Lex.Str => @(s.Length)
+			Start : @int = items: Item+ => @(items.Length)
+			parse Start
+			""", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Lexical = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.DoesNotContain(compiled.Diagnostics, one => one.Severity != GramSeverity.Info);
+
+		var owner = EmittedCode.Compile(Assert.Single(compiled.Sources).Text).GetType("Grammar")!;
+		var parse = owner.GetMethod("TryParseStart", [typeof(string)])!;
+		var idle  = owner.GetField("_spareParserIdle", Flags)!;
+		var letGo = owner.GetField("_spareParserLetGo", Flags)!;
+
+		bool Parses(string text)
+		{
+			var match = parse.Invoke(null, [text])!;
+
+			return (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!;
+		}
+
+		// Forty documents of the same small shape: every reading uses about the room it has, so the
+		// count of unused readings never reaches eight and the spare is never handed off.
+		for (var document = 0; document < 40; document++)
+		{
+			Assert.True(Parses("\"ab\" \"c\\\"d\""));
+			Assert.True((int)idle.GetValue(null)! < 8, $"document {document}: {idle.GetValue(null)} unused readings in a row");
+		}
+
+		Assert.Null(letGo.GetValue(null));
+
+		// One token of two thousand escapes grows the arena far past what a small token uses, and
+		// the small readings after it leave that room unused: eight of them hand the spare off.
+		Assert.True(Parses("\"" + string.Concat(Enumerable.Repeat("\\a", 2000)) + "\""));
+
+		for (var document = 0; document < 8; document++)
+			Assert.True(Parses("\"ab\""));
+
+		Assert.NotNull(letGo.GetValue(null));
+	}
+
+	/// <summary>
+	/// The engine's spare sees how far a reading grew, not where it ended: a refused reading unwinds
+	/// its arena to nothing before it is reset, and the same refusal read over and over still wants
+	/// all the room it grew.
+	/// </summary>
+	/// <remarks>
+	/// Read through the engine (not by methods), over three thousand items with the end the start rule
+	/// asks for missing or present. Until the arena kept the most entries it held, a refused reading
+	/// left a use of nought at the reset and was let go to the weak slot every eighth time.
+	/// </remarks>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void The_engine_spare_sees_how_far_a_refused_reading_grew(bool refused)
+	{
+		const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+
+		var compiled = GramCompiler.Compile("""
+			trivia = { ' '* }
+			Item  : @int = "a" => @(1) | "a" & "b" => @(2)
+			Start : @int = items: Item+ & '.' => @(items.Length)
+			parse Start
+			""", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Direct = false, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.DoesNotContain(compiled.Diagnostics, one => one.Severity != GramSeverity.Info);
+
+		var owner = EmittedCode.Compile(Assert.Single(compiled.Sources).Text).GetType("Grammar")!;
+		var parse = owner.GetMethod("TryParseStart", [typeof(string)])!;
+		var idle  = owner.GetField("_spareParserIdle", Flags)!;
+		var letGo = owner.GetField("_spareParserLetGo", Flags)!;
+		var text  = string.Concat(Enumerable.Repeat("a ", 3000)) + (refused ? "" : ".");
+
+		for (var document = 0; document < 20; document++)
+		{
+			var match = parse.Invoke(null, [text])!;
+
+			Assert.Equal(!refused, (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
+			Assert.Equal(0, idle.GetValue(null));
+		}
+
+		Assert.Null(letGo.GetValue(null));
 	}
 
 	/// <summary>The method that gives a parser or a set of tokens back: one name, an overload for each.</summary>

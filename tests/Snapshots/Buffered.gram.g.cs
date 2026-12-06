@@ -5149,21 +5149,25 @@ namespace DotGram.Snapshots
 			internal void Reset()
 			{
 				Entries.Clear();
-				global::System.Array.Clear(_values, 0, _valuesUsed);
+				LinkedUpTo = 0;
+
+				// A reading that built no value (a measure) wrote no table.
+				if (_valuesUsed == 0)
+					return;
+
+				var used = _valuesUsed;
+
+				global::System.MemoryExtensions.AsSpan(_values, 0, used).Clear();
 
 				// A rule call that captures nothing this parse never writes its own head, so
 				// whatever a previous parse through the same pooled slot left there has to be
 				// cleared here instead — otherwise a lookup falls through to a stale chain from
 				// an earlier parse, one that can splice into a cycle once enough reuse has
 				// pointed two heads at each other.
-				for (var i = 0; i < _valuesUsed; i++)
-				{
-					_linkHeads[i] = -1;
-					_linkNexts[i] = -1;
-				}
+				global::System.MemoryExtensions.AsSpan(_linkHeads, 0, used).Fill(-1);
+				global::System.MemoryExtensions.AsSpan(_linkNexts, 0, used).Fill(-1);
 
 				_valuesUsed = 0;
-				LinkedUpTo = 0;
 			}
 		}
 
@@ -5172,6 +5176,10 @@ namespace DotGram.Snapshots
 			ParserEntry[] _items = global::System.Array.Empty<ParserEntry>();
 
 			internal int Count { get; private set; }
+
+			internal int Used;
+
+			int _peak;
 
 			internal int Capacity { get { return _items.Length; } }
 
@@ -5196,6 +5204,9 @@ namespace DotGram.Snapshots
 				if (after > 0)
 					global::System.Array.Copy(_items, index + 1, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count--;
 			}
 
@@ -5209,12 +5220,17 @@ namespace DotGram.Snapshots
 				if (after > 0)
 					global::System.Array.Copy(_items, index + count, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count -= count;
 			}
 
 			internal void Clear()
 			{
+				Used  = Count > _peak ? Count : _peak;
 				Count = 0;
+				_peak = 0;
 			}
 		}
 
@@ -5348,7 +5364,7 @@ namespace DotGram.Snapshots
 
 				// The same question the ordinary slot asks below: is the room far larger than the
 				// use. The bound decides which slot holds the arena, not whether to keep it.
-				if (parser.Entries.Capacity <= 4 * parser.Entries.Count)
+				if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
 					_largeParserIdle = 0;
 				else if (++_largeParserIdle >= LargeParserIdle_DotGram)
 				{
@@ -5367,7 +5383,7 @@ namespace DotGram.Snapshots
 			// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 			// list's own two numbers, which is as commensurable as it gets; four times and not
 			// twice because a list grows by doubling, so one doubling is ordinary slack.
-			if (parser.Entries.Capacity <= 4 * parser.Entries.Count)
+			if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
 				_spareParserIdle = 0;
 			else if (++_spareParserIdle >= SpareParserIdle_DotGram)
 			{
