@@ -68,6 +68,11 @@
 		<!-- `required` members, which the SQL:2023 tree's records declare, need two more, and
 		     SqlList<T>'s collection expressions need CollectionBuilderAttribute. -->
 		<MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit;T:System.Runtime.CompilerServices.RequiredMemberAttribute;T:System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute;T:System.Runtime.CompilerServices.CollectionBuilderAttribute;T:System.Index;T:System.Range;T:System.Diagnostics.CodeAnalysis;M:System.Enum.GetValues;M:System.Collections.Generic.List`1.Slice(System.Int32,System.Int32);M:System.String.StartsWith(System.Char;M:System.String.EndsWith(System.Char;M:System.String.Contains(System.Char);M:System.String.Split(System.Char;M:System.String.Join(System.Char;M:System.String.Join``1(System.Char;M:System.String.Replace(System.String,System.String,System.StringComparison)</MeziantouPolyfill_IncludedPolyfills>
+
+		<!-- Except MaybeNullWhenAttribute, which MaybeNullWhenAttribute.cs declares instead: the DotGram
+		     generator annotates a generated TryParse's value only where it sees that type, and it does not see
+		     another generator's output, so netstandard2.0's parsers would lack what net10.0's have. -->
+		<MeziantouPolyfill_ExcludedPolyfills>T:System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute</MeziantouPolyfill_ExcludedPolyfills>
 	</PropertyGroup>
 
 	<ItemGroup>
