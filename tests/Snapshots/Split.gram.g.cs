@@ -2205,6 +2205,8 @@ namespace DotGram.Snapshots
 
 			internal int Count { get; private set; }
 
+			internal int Used;
+
 			internal int Capacity { get { return _items.Length; } }
 
 			internal ParserEntry this[int index]
@@ -2246,6 +2248,7 @@ namespace DotGram.Snapshots
 
 			internal void Clear()
 			{
+				Used  = Count;
 				Count = 0;
 			}
 		}
@@ -2380,7 +2383,7 @@ namespace DotGram.Snapshots
 
 				// The same question the ordinary slot asks below: is the room far larger than the
 				// use. The bound decides which slot holds the arena, not whether to keep it.
-				if (parser.Entries.Capacity <= 4 * parser.Entries.Count)
+				if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
 					_largeParserIdle = 0;
 				else if (++_largeParserIdle >= LargeParserIdle_DotGram)
 				{
@@ -2399,7 +2402,7 @@ namespace DotGram.Snapshots
 			// The ordinary slot lets go by the rule the parked one uses. Room and use are the
 			// list's own two numbers, which is as commensurable as it gets; four times and not
 			// twice because a list grows by doubling, so one doubling is ordinary slack.
-			if (parser.Entries.Capacity <= 4 * parser.Entries.Count)
+			if (parser.Entries.Capacity <= 4 * parser.Entries.Used)
 				_spareParserIdle = 0;
 			else if (++_spareParserIdle >= SpareParserIdle_DotGram)
 			{
