@@ -9,12 +9,13 @@ static class Numbers
 {
 	/// <summary>
 	/// A number as written: an <c>int</c> where it fits, then a <c>long</c>, then a <c>decimal</c>; with a point a
-	/// <c>decimal</c>; with an exponent a <c>double</c>. Null where it is too large for any of them.
+	/// <c>decimal</c>; with an exponent a <c>double</c>. Null where none of them holds it: too large, a <c>decimal</c>
+	/// with more digits than it keeps, or a <c>double</c> so small that it would be 0.
 	/// </summary>
 	public static object? Natural(string text)
 	{
 		if (text.IndexOf('e') >= 0 || text.IndexOf('E') >= 0)
-			return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && !double.IsInfinity(real) ? real : null;
+			return Double(text) is { } real ? real : null;
 
 		if (text.IndexOf('.') < 0)
 		{
@@ -25,7 +26,7 @@ static class Numbers
 				return large;
 		}
 
-		return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var exact) ? exact : null;
+		return Decimal(text) is { } exact ? exact : null;
 	}
 
 	/// <summary>The number as a value of <paramref name="type"/>, where it is exactly one; null where it is not.</summary>
@@ -43,15 +44,85 @@ static class Numbers
 
 			case QlType.Decimal:
 				if (natural is double)
-					return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null;
+					return Decimal(text);
 
 				return natural is null ? null : Widen(natural, QlType.Decimal);
 
 			case QlType.Double:
-				return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) && !double.IsInfinity(real) ? real : null;
+			{
+				// A double holds an integer exactly only up to 2^53, as a parameter's value is taken; a fraction
+				// is the double nearest to it, as `0.1` is.
+				if (Double(text) is not { } real)
+					return null;
+
+				if (Written.Of(text) is { Exponent: >= 0 } integer && (Math.Abs(real) > TwoTo53 || integer != Written.Of(real.ToString("R", CultureInfo.InvariantCulture))))
+					return null;
+
+				return real;
+			}
 
 			default:
 				return null;
+		}
+	}
+
+	const double TwoTo53 = 9007199254740992d;
+
+	/// <summary>A <c>decimal</c> that is exactly the number written; null where a <c>decimal</c> would round it.</summary>
+	static decimal? Decimal(string text)
+	{
+		if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact))
+			return null;
+
+		return Written.Of(text) == Written.Of(exact.ToString(CultureInfo.InvariantCulture)) ? exact : null;
+	}
+
+	/// <summary>The <c>double</c> nearest the number written; null where it is infinite, or 0 for a number that is not.</summary>
+	static double? Double(string text)
+	{
+		if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) || double.IsInfinity(real))
+			return null;
+
+		if (real == 0 && Written.Of(text).Digits.Length > 0)
+			return null;
+
+		return real;
+	}
+
+	/// <summary>
+	/// A number as its digits alone: the sign, the significant digits without leading or trailing zeros, and the power
+	/// of ten of the last of them. Two texts of one value — <c>1.50</c> and <c>15e-1</c> — are equal, and zero has no
+	/// digits and no sign.
+	/// </summary>
+	readonly record struct Written(bool Negative, string Digits, int Exponent)
+	{
+		public static Written Of(string text)
+		{
+			var mark     = text.IndexOfAny(['e', 'E']);
+			var mantissa = mark < 0 ? text : text.Substring(0, mark);
+			var exponent = mark < 0 ? 0 : Power(text.Substring(mark + 1));
+			var negative = mantissa.StartsWith("-", StringComparison.Ordinal);
+			var point    = mantissa.IndexOf('.');
+			var digits   = mantissa.TrimStart('-', '+').Replace(".", "");
+
+			if (point >= 0)
+				exponent -= mantissa.Length - point - 1;
+
+			var significant = digits.TrimStart('0');
+			var trimmed     = significant.TrimEnd('0');
+
+			exponent += significant.Length - trimmed.Length;
+
+			return trimmed.Length == 0 ? new Written(false, "", 0) : new Written(negative, trimmed, exponent);
+		}
+
+		/// <summary>An exponent, held within a range no number of the language reaches either way: `1e-99999999999` is a digit, not an error here.</summary>
+		static int Power(string text)
+		{
+			if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var power))
+				return Math.Max(-1_000_000, Math.Min(1_000_000, power));
+
+			return text.StartsWith("-", StringComparison.Ordinal) ? -1_000_000 : 1_000_000;
 		}
 	}
 

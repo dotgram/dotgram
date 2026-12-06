@@ -533,6 +533,42 @@ public sealed class BinderTests
 		Fails("from orders where customer.StartsWith(null) select id", QlErrorCode.Type, 38);
 	}
 
+	/// <summary>
+	/// A number takes the type of what it meets only where it is exactly a value of that type: a decimal or a double
+	/// that would be rounded, toward zero or past the digits the type holds, is not one, and is refused.
+	/// </summary>
+	[Theory]
+	[InlineData("from orders where total == 1e-29 select id")]
+	[InlineData("from orders where total == -1e-29 select id")]
+	[InlineData("from orders where total == 0.000000000000000000000000000001 select id")]
+	[InlineData("from orders where total == 1.00000000000000000000000000001 select id")]
+	[InlineData("from orders where score == 1e-400 select id")]
+	[InlineData("from orders where score == 1e-99999999999 select id")]
+	[InlineData("from orders where total == 1e-99999999999 select id")]
+	[InlineData("from orders where score == 9007199254740993 select id")]
+	[InlineData("from orders where score == 9007199254740993.0 select id")]
+	public void ANumberThatWouldBeRoundedIsRefused(string text)
+	{
+		var error = Refused(text);
+
+		Assert.Contains(error.Code, new[] { QlErrorCode.Type, QlErrorCode.Overflow });
+	}
+
+	[Theory]
+	[InlineData("from orders where total == 1e-28 select id")]
+	[InlineData("from orders where total == 0.1 select id")]
+	[InlineData("from orders where total == 1.2500 select id")]
+	[InlineData("from orders where total == 1e3 select id")]
+	[InlineData("from orders where score == 0.1 select id")]
+	[InlineData("from orders where score == 9007199254740992 select id")]
+	[InlineData("from orders where score == 1e-300 select id")]
+	[InlineData("from orders where score == 0 select id")]
+	[InlineData("from orders where total == 0.0e5 select id")]
+	public void ANumberThatIsExactlyAValueOfTheTypeIsTaken(string text)
+	{
+		Assert.Empty(Describe(text).Parameters);
+	}
+
 	[Fact]
 	public void TimestampsAreWrittenWithTheirType()
 	{

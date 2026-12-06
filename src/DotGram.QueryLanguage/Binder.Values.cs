@@ -142,7 +142,7 @@ sealed partial class Binder
 		if (expected is { IsNumeric: true } target && Numbers.Convert(text, target.Type) is { } adapted)
 			return new BoundLiteral(adapted, target.WithNullable(false), position);
 
-		var natural = Numbers.Natural(text) ?? throw Error(QlErrorCode.Overflow, $"`{text}` is too large for a number of the language.", position);
+		var natural = Numbers.Natural(text) ?? throw Error(QlErrorCode.Overflow, $"`{text}` is not a number of the language: it is too large, too small or has too many digits.", position);
 
 		return new BoundLiteral(natural, ScalarType.Of(Numbers.TypeOf(natural), false), position);
 	}

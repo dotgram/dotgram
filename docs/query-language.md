@@ -100,7 +100,9 @@ select id, status, net
   Sort) is not given by `*` either, and naming it later is refused as a field the model does not have.
   A column that is not a name still needs `as`. `*` stands alone: not `o.*`, not `* as x`.
 - **Values**: the entity's fields, by name or after the alias (`o.total`); names of `let`s and
-  `select` columns; parameters `@name`; numbers, which take the type of what they meet (`total > 1.5`);
+  `select` columns; parameters `@name`; numbers, which take the type of what they meet (`total > 1.5`)
+  where they are exactly a value of it — a number a `decimal` would round (`1e-29`), or an integer
+  past 2^53 against a `double`, is refused;
   strings in `'…'` or `"…"` with the escapes `\\`, `\'`, `\"` and `\uXXXX`; `true`, `false`, `null`;
   `timestamp '2026-01-01 10:00:00'` and `timestamptz '2026-01-01 10:00:00+02:00'`.
 - **Operators**, at C#'s precedence: `*` `/` `%`, `+` `-`, the comparisons `==` `!=` `<` `<=` `>`
