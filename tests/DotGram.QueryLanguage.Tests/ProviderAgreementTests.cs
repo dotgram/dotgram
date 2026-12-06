@@ -313,6 +313,18 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		Assert.Equal(Rows([3]), Run(provider, "from edges select Count(*) as c, Max(n) as m order by c take 1 select m"));
 	}
 
+	/// <summary>A number that is exactly an integer, however written, is an integer against an integer field.</summary>
+	[Theory]
+	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
+	public void AnIntegerWrittenWithAPointIsAnInteger(string provider)
+	{
+		Assert.Equal(Rows([1]), Run(provider, "from edges where n == 1.0 select id"));
+		Assert.Equal(Rows([1]), Run(provider, "from edges where n == 1e0 select id"));
+		Assert.Equal(Rows([1]), Run(provider, "from edges where n == 10e-1 select id"));
+		Assert.Equal(Rows([2], [3]), Run(provider, "from edges where n > 1.00 order by id select id"));
+		Assert.Empty(Run(provider, "from edges where n == 1.5 select id"));
+	}
+
 	[Theory]
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ListsEmptyAndOfEitherNullability(string provider)

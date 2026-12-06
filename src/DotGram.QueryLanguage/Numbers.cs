@@ -36,11 +36,13 @@ static class Numbers
 
 		switch (type)
 		{
+			// An integer written with a point or an exponent is the integer: `n == 1.0` compares integers, as `n == 1`
+			// does, on every provider, where a decimal would be compared as SQLite compares decimals under EF Core.
 			case QlType.Int:
-				return natural is int ? natural : null;
+				return Integer(text) is { } small and >= int.MinValue and <= int.MaxValue ? (int)small : null;
 
 			case QlType.Long:
-				return natural switch { int small => (long)small, long large => large, _ => null };
+				return Integer(text);
 
 			case QlType.Decimal:
 				if (natural is double)
@@ -95,6 +97,19 @@ static class Numbers
 			return null;
 
 		return real;
+	}
+
+	/// <summary>The number written as a <c>long</c>, where it is exactly an integer, however it is written: <c>1.0</c>, <c>10e-1</c>.</summary>
+	static long? Integer(string text)
+	{
+		var written = Written.Of(text);
+
+		if (written.Exponent < 0 || written.Digits.Length + written.Exponent > 19)
+			return null;
+
+		var digits = (written.Negative ? "-" : "") + (written.Digits.Length == 0 ? "0" : written.Digits + new string('0', written.Exponent));
+
+		return long.TryParse(digits, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
 	}
 
 	/// <summary>
