@@ -77,13 +77,21 @@ static class Numbers
 		return Written.Of(text) == Written.Of(exact.ToString(CultureInfo.InvariantCulture)) ? exact : null;
 	}
 
-	/// <summary>The <c>double</c> nearest the number written; null where it is infinite, or 0 for a number that is not.</summary>
+	/// <summary>
+	/// The <c>double</c> nearest the number written; null where it is infinite, 0 for a number that is not, or, for an
+	/// integer however it is written (<c>9.007199254740993e15</c> too), a double whose own shortest text is another.
+	/// </summary>
 	static double? Double(string text)
 	{
 		if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var real) || double.IsInfinity(real))
 			return null;
 
-		if (real == 0 && Written.Of(text).Digits.Length > 0)
+		var written = Written.Of(text);
+
+		if (real == 0 && written.Digits.Length > 0)
+			return null;
+
+		if (written.Exponent >= 0 && written != Written.Of(real.ToString("R", CultureInfo.InvariantCulture)))
 			return null;
 
 		return real;

@@ -547,6 +547,8 @@ public sealed class BinderTests
 	[InlineData("from orders where total == 1e-99999999999 select id")]
 	[InlineData("from orders where score == 9007199254740993 select id")]
 	[InlineData("from orders where score == 9007199254740993.0 select id")]
+	[InlineData("from orders where score == 9.007199254740993e15 select id")]
+	[InlineData("from orders where score == 90071992547409930e-1 select id")]
 	public void ANumberThatWouldBeRoundedIsRefused(string text)
 	{
 		var error = Refused(text);
