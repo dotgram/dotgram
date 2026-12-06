@@ -459,6 +459,17 @@ public sealed class QueryTests(Databases databases)
 		}
 	}
 
+	/// <summary>Each `order by` is a call of its own: a second one is a second `OrderBy`, never a `ThenBy` of the first.</summary>
+	[Fact]
+	public void TwoOrderBysAreTwoOrderByCalls()
+	{
+		var tree = Model.QueryData(Shop.InMemory(), "from orders order by qty order by id desc, total select id").Expression.ToString();
+
+		Assert.Equal(2, tree.Split(".OrderBy").Length - 1);
+		Assert.Equal(1, tree.Split(".ThenBy(").Length - 1);
+		Assert.Equal(Mine.OrderByDescending(o => o.Id).Select(o => o.Id), Model.QueryData(Shop.InMemory(), "from orders order by qty order by id desc select id").Select(r => (int)r[0]!));
+	}
+
 	[Fact]
 	public void TheTreeRunsInMemoryToo()
 	{
