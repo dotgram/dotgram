@@ -161,7 +161,8 @@ patterns.
 
 ## Values
 
-Parameters are passed by name, without the `@`, in a dictionary. A value is converted to the
+Parameters are passed by name, without the `@`, in a dictionary; names ignore case, and two values
+whose names differ only in case are refused with `QlErrorCode.Parameter`. A value is converted to the
 parameter's type — the type of what it is compared with — without loss and without culture, or
 refused with `QlErrorCode.Parameter`:
 

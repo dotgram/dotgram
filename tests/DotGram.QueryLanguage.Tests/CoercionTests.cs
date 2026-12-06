@@ -260,6 +260,22 @@ public sealed class CoercionTests
 		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where qty > @Min select id", new Dictionary<string, object?> { ["min"] = 1 }).ToList());
 	}
 
+	/// <summary>Two values whose names differ only in case are one name given twice: refused, whichever case the text writes.</summary>
+	[Fact]
+	public void ANameGivenTwiceInTwoCasesIsRefused()
+	{
+		var values = new Dictionary<string, object?> { ["p"] = 1, ["P"] = 5 };
+
+		foreach (var text in new[] { "from orders where qty > @p select id", "from orders where qty > @P select id" })
+		{
+			var error = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), text, values)).Error;
+
+			Assert.Equal(QlErrorCode.Parameter, error.Code);
+		}
+
+		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where qty > @p select id", new Dictionary<string, object?> { ["P"] = 1, ["q"] = 2, ["Q"] = 3 }).ToList());
+	}
+
 	[Theory]
 	[InlineData("from orders where qty > @n select id",                     "{}",                                          QlErrorCode.Parameter)]
 	[InlineData("from orders where qty > @n select id",                     "{\"n\":\"1\"}",                               QlErrorCode.Parameter)]
