@@ -449,6 +449,36 @@ static class Nodes
 		return words is null || words.TrimEnd().EndsWith("KEYS", StringComparison.OrdinalIgnoreCase) ? JsonKeyUniquenessSpelling.Keys : JsonKeyUniquenessSpelling.KeysOmitted;
 	}
 
+	/// <summary>IS JSON, its key uniqueness constraint from the words written.</summary>
+	public static Expression JsonPredicate(Expression value, JsonInputClause? input, bool not, JsonPredicateType? type, string? uniqueness)
+	{
+		return new Expression.JsonPredicate(value, input, not, type, Uniqueness(uniqueness)) { UniquenessSpelling = UniquenessSpelling(uniqueness) };
+	}
+
+	/// <summary>JSON_OBJECT, its key uniqueness constraint from the words written.</summary>
+	public static Expression JsonObject(SqlList<JsonMember> members, JsonNullHandling? nulls, string? uniqueness, JsonOutput? output)
+	{
+		return new Expression.JsonObject(members, nulls, Uniqueness(uniqueness), output) { UniquenessSpelling = UniquenessSpelling(uniqueness) };
+	}
+
+	/// <summary>JSON_OBJECTAGG, its key uniqueness constraint from the words written.</summary>
+	public static Expression JsonObjectAggregate(JsonMember pair, JsonNullHandling? nulls, string? uniqueness, JsonOutput? output)
+	{
+		return new Expression.JsonObjectAggregate(pair, nulls, Uniqueness(uniqueness), output) { UniquenessSpelling = UniquenessSpelling(uniqueness) };
+	}
+
+	/// <summary>JSON(x), its key uniqueness constraint from the words written.</summary>
+	public static Expression JsonParse(Expression value, JsonInputClause? input, string? uniqueness)
+	{
+		return new Expression.JsonParse(value, input, Uniqueness(uniqueness)) { UniquenessSpelling = UniquenessSpelling(uniqueness) };
+	}
+
+	/// <summary>JSON_QUERY, its wrapper behavior from the words written.</summary>
+	public static Expression JsonQuery(JsonApiCommon common, JsonOutput? output, string? wrapper, JsonQuotes? quotes, JsonQueryBehavior? onEmpty, JsonQueryBehavior? onError)
+	{
+		return new Expression.JsonQuery(common, output, Wrapper(wrapper), quotes, onEmpty, onError) { WrapperSpelling = WrapperSpelling(wrapper) };
+	}
+
 	public static JsonEncoding? Encoding(string? word)
 	{
 		return word?.ToUpperInvariant() switch

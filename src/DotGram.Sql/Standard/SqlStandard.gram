@@ -549,7 +549,7 @@ PredicatePart2 : @Towers.Tail
 	| n: "NOT"i? & negatable: NegatablePredicatePart2 => @(new Towers.Tail(Towers.Any, negatable, Not: n is not null))
 	| "IS"i & n: "NOT"i? & tested: IsPredicatePart2 => @(tested with { Not = n is not null })
 	| "OVERLAPS"i & r: RowValuePredicand => @(new Towers.Tail(Towers.Any, new Expression.Overlaps(null!, r.Node)))
-	| i: JSONInputClause & "IS"i & n: "NOT"i? & "JSON"i & y: JSONPredicateTypeConstraint? & k: JSONKeyUniquenessConstraint? => @(new Towers.Tail(Towers.String | Towers.Json, new Expression.JsonPredicate(null!, i, n is not null, Nodes.JsonType(y), Nodes.Uniqueness(k)) { UniquenessSpelling = Nodes.UniquenessSpelling(k) }))
+	| i: JSONInputClause & "IS"i & n: "NOT"i? & "JSON"i & y: JSONPredicateTypeConstraint? & k: JSONKeyUniquenessConstraint? => @(new Towers.Tail(Towers.String | Towers.Json, Nodes.JsonPredicate(null!, i, n is not null, Nodes.JsonType(y), k)))
 	| period: PeriodPredicatePart2 => @(new Towers.Tail(Towers.Chain, period))
 
 // What follows a comparison's operator: a row value predicand, or a quantifier and a subquery. The
@@ -584,7 +584,7 @@ IsPredicatePart2 : @Towers.Tail
 	| "DISTINCT"i & "FROM"i & r: RowValuePredicand => @(new Towers.Tail(Towers.Any, new Expression.IsDistinct(null!, false, r.Node)))
 	| "A"i    & "SET"i => @(new Towers.Tail(Towers.Any, new Expression.IsSet(null!, false)))
 	| "OF"i   & '(' & first: UserDefinedTypeSpecification & (',' & rest: UserDefinedTypeSpecification)* & ')' => @(new Towers.Tail(Towers.Any, new Expression.IsOf(null!, false, Nodes.List(first, rest))))
-	| "JSON"i & y: JSONPredicateTypeConstraint? & k: JSONKeyUniquenessConstraint? => @(new Towers.Tail(Towers.String | Towers.Json, new Expression.JsonPredicate(null!, null, false, Nodes.JsonType(y), Nodes.Uniqueness(k)) { UniquenessSpelling = Nodes.UniquenessSpelling(k) }))
+	| "JSON"i & y: JSONPredicateTypeConstraint? & k: JSONKeyUniquenessConstraint? => @(new Towers.Tail(Towers.String | Towers.Json, Nodes.JsonPredicate(null!, null, false, Nodes.JsonType(y), k)))
 
 NormalForm                   = "NFC"i | "NFD"i | "NFKC"i | "NFKD"i
 UserDefinedTypeSpecification : @TypeTest = o: "ONLY"i? & n: PathResolvedUserDefinedTypeName => @(new TypeTest(n, o is not null))
@@ -1038,7 +1038,7 @@ JSONValueBehavior : @JsonValueBehavior = "ERROR"i => @(new JsonValueBehavior.Err
 // <JSON query>.
 JSONQuery : @Expression = "JSON_QUERY"i & '(' & c: JSONAPICommonSyntax & o: JSONOutputClause? & (w: JSONQueryWrapperBehavior & "WRAPPER"i)?
 	  & q: JSONQueryQuotes? & (b: JSONQueryBehavior & "ON"i & (e: "EMPTY"i & (r: JSONQueryBehavior & "ON"i & "ERROR"i)? | "ERROR"i))? & ')'
-	  => @(new Expression.JsonQuery(c, o, Nodes.Wrapper(w), q, Nodes.QueryBehavior(Nodes.OnEmpty(b, e)), Nodes.QueryBehavior(Nodes.OnError(b, e, r))) { WrapperSpelling = Nodes.WrapperSpelling(w) })
+	  => @(Nodes.JsonQuery(c, o, w, q, Nodes.QueryBehavior(Nodes.OnEmpty(b, e)), Nodes.QueryBehavior(Nodes.OnError(b, e, r))))
 JSONQueryWrapperBehavior = "WITHOUT"i & "ARRAY"i? | "WITH"i & ("CONDITIONAL"i | "UNCONDITIONAL"i)? & "ARRAY"i?
 JSONQueryQuotes          : @JsonQuotes = w: ("KEEP"i | "OMIT"i) & "QUOTES"i & s: ("ON"i & "SCALAR"i & "STRING"i)? => @(new JsonQuotes((w[0] | 0x20) == 'k' ? JsonQuotesBehavior.Keep : JsonQuotesBehavior.Omit, s is not null))
 JSONQueryBehavior        = "ERROR"i | "NULL"i | "EMPTY"i & ("ARRAY"i | "OBJECT"i)
@@ -1052,7 +1052,7 @@ JSONOutputClause    : @JsonOutput   = "RETURNING"i & t: DataType & ("FORMAT"i & 
 
 // <JSON object constructor>. A name and a value are `KEY name VALUE value`, `name VALUE value` or
 // `name : value`; what follows the name says which, and the name is read once.
-JSONObjectConstructor : @Expression = "JSON_OBJECT"i & '(' & (first: JSONNameAndValue & (',' & rest: JSONNameAndValue)* & n: JSONConstructorNullClause? & k: JSONKeyUniquenessConstraint?)? & o: JSONOutputClause? & ')' => @(new Expression.JsonObject(Nodes.ListOrEmpty(first, rest), Nodes.NullHandling(n), Nodes.Uniqueness(k), o) { UniquenessSpelling = Nodes.UniquenessSpelling(k) })
+JSONObjectConstructor : @Expression = "JSON_OBJECT"i & '(' & (first: JSONNameAndValue & (',' & rest: JSONNameAndValue)* & n: JSONConstructorNullClause? & k: JSONKeyUniquenessConstraint?)? & o: JSONOutputClause? & ')' => @(Nodes.JsonObject(Nodes.ListOrEmpty(first, rest), Nodes.NullHandling(n), k, o))
 JSONNameAndValue : @JsonMember
 	= "KEY"i & k: CharacterNode & "VALUE"i & v: JSONInputExpression => @(new JsonMember(k, v.Value, JsonMemberSyntax.KeyValue, v.Format))
 	| k: CharacterNode & s: ("VALUE"i | ':') & v: JSONInputExpression => @(new JsonMember(k, v.Value, s == ":" ? JsonMemberSyntax.Colon : JsonMemberSyntax.Value, v.Format))
@@ -1074,7 +1074,7 @@ JSONExistsPredicate : @Expression = "JSON_EXISTS"i & '(' & c: JSONAPICommonSynta
 // <JSON typed value function>: <JSON parse> and <JSON scalar>, each a <JSON primary> and nothing else
 // — no concatenation takes one, which `Towers.Json` alone says.
 JSONTypedValueFunction : @Expression
-	= "JSON"i & '(' & v: StringValueExpression & f: JSONInputClause? & k: JSONKeyUniquenessConstraint? & ')' => @(new Expression.JsonParse(v.Node, f, Nodes.Uniqueness(k)) { UniquenessSpelling = Nodes.UniquenessSpelling(k) })
+	= "JSON"i & '(' & v: StringValueExpression & f: JSONInputClause? & k: JSONKeyUniquenessConstraint? & ')' => @(Nodes.JsonParse(v.Node, f, k))
 	| "JSON_SCALAR"i & '(' & s: ValueNode & ')' => @(new Expression.JsonScalar(s))
 
 // <JSON serialize>, of a <JSON value expression>: a value expression primary or a typed value function.
@@ -1084,7 +1084,7 @@ JSONValueExpression : @Towers.Typed = e: CommonValueExpression & when @((Towers.
 // <JSON array aggregate constructor>, <JSON object aggregate constructor>.
 JSONAggregateFunction : @Expression
 	= "JSON_ARRAYAGG"i & '(' & e: JSONInputExpression & ("ORDER"i & "BY"i & s: SortSpecificationList)? & n: JSONConstructorNullClause? & o: JSONOutputClause? & ')' => @(new Expression.JsonArrayAggregate(e, s, Nodes.NullHandling(n), o))
-	| "JSON_OBJECTAGG"i & '(' & m: JSONNameAndValue & n: JSONConstructorNullClause? & k: JSONKeyUniquenessConstraint? & o: JSONOutputClause? & ')' => @(new Expression.JsonObjectAggregate(m, Nodes.NullHandling(n), Nodes.Uniqueness(k), o) { UniquenessSpelling = Nodes.UniquenessSpelling(k) })
+	| "JSON_OBJECTAGG"i & '(' & m: JSONNameAndValue & n: JSONConstructorNullClause? & k: JSONKeyUniquenessConstraint? & o: JSONOutputClause? & ')' => @(Nodes.JsonObjectAggregate(m, Nodes.NullHandling(n), k, o))
 
 // ── §6.39 JSON simplified accessor, as far as the SQL tokens reach ──────────
 //
