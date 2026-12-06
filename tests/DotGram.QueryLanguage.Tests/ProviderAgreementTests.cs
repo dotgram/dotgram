@@ -258,15 +258,15 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 	{
 		var expected = provider switch
 		{
-			"Memory"  => Translator.NoRowsGroup.InMemory,
-			"linq2db" => Translator.NoRowsGroup.Row,
-			_         => Translator.NoRowsGroup.NullRow,
+			"Memory"  => Translator.ProviderFamily.InMemory,
+			"linq2db" => Translator.ProviderFamily.Sql,
+			_         => Translator.ProviderFamily.EntityFramework,
 		};
 
-		Assert.Equal(expected, Translator.NoRows(databases.Get(provider).Rows.Provider));
+		Assert.Equal(expected, Translator.FamilyOf(databases.Get(provider).Rows.Provider));
 
 		// A provider that wraps another is not the provider it wraps: it is read as SQL reads a group of no rows.
-		Assert.Equal(Translator.NoRowsGroup.Row, Translator.NoRows(databases.Wrapped(provider).Rows.Provider));
+		Assert.Equal(Translator.ProviderFamily.Sql, Translator.FamilyOf(databases.Wrapped(provider).Rows.Provider));
 	}
 
 #if NET10_0_OR_GREATER
@@ -277,7 +277,7 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		var edges = databases.Derived();
 
 		Assert.Equal("DerivedProvider", edges.Rows.Provider.GetType().Name);
-		Assert.Equal(Translator.NoRowsGroup.NullRow, Translator.NoRows(edges.Rows.Provider));
+		Assert.Equal(Translator.ProviderFamily.EntityFramework, Translator.FamilyOf(edges.Rows.Provider));
 		Assert.Equal(Rows([0, null]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c, Sum(id) as s").ToList());
 		Assert.Equal(Rows([1]), Model.QueryData(edges, "from edges where id > 100 select Count(*) as c where c == 0 select c + 1 as d").ToList());
 	}

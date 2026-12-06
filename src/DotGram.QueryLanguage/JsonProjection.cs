@@ -18,9 +18,9 @@ static class JsonProjection
 
 	/// <summary>
 	/// The row of <paramref name="columns"/>, the values of <paramref name="output"/> as the tree reads them.
-	/// <paramref name="formats"/> are the model's, by type.
+	/// <paramref name="formats"/> are the model's, by type; <paramref name="family"/> is the provider's.
 	/// </summary>
-	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
+	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats, Translator.ProviderFamily family)
 	{
 		// The formats the row uses, one a formatted column, in column order: one constant beside the anchor, so the
 		// provider reads one value a row however many columns are formatted.
@@ -35,8 +35,8 @@ static class JsonProjection
 		Expression chain = Expression.Call(
 			StartMethod.MakeGenericMethod(anchor.Type),
 			anchor,
-			Held(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null),
-			Held(used.Count > 0 ? used.ToArray() : null));
+			Expression.Constant(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null, typeof(string[])),
+			Formats(used.Count > 0 ? used.ToArray() : null, family));
 
 		for (var i = 0; i < columns.Length; i++)
 			chain = Write(chain, output[i], columns[i], formats);
@@ -45,14 +45,18 @@ static class JsonProjection
 	}
 
 	/// <summary>
-	/// A value of the call the row's writer reads, as a field of a box, the shape of a captured variable: a provider
-	/// reads it as a value of the query. EF Core refuses an array of delegates written as a constant in a projection it
-	/// runs on the client, and takes the same array from a captured variable.
+	/// The formats the row uses: a constant where there are none or the provider is LINQ to Objects, which compiles the
+	/// tree at every call and pays for a captured value in it (about a millisecond a call, measured); a field of a box,
+	/// the shape of a captured variable, on every other provider. EF Core refuses a constant array of delegates in a
+	/// projection it runs on the client and takes the same array from a captured variable; a provider not known, which
+	/// may hand the tree to EF Core, gets the same, and linq2db reads either at one cost.
 	/// </summary>
-	static Expression Held<T>(T? value)
-		where T : class
+	static Expression Formats(Delegate[]? used, Translator.ProviderFamily family)
 	{
-		return Expression.Field(Expression.Constant(new StrongBox<T?>(value)), nameof(StrongBox<T>.Value));
+		if (used is null || family == Translator.ProviderFamily.InMemory)
+			return Expression.Constant(used, typeof(Delegate[]));
+
+		return Expression.Field(Expression.Constant(new StrongBox<Delegate[]>(used)), nameof(StrongBox<Delegate[]>.Value));
 	}
 
 	static Type Core(Type type)
