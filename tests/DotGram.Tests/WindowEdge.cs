@@ -176,7 +176,7 @@ static class WindowEdge
 		return at.Count == 0 ? refusal : at[^1].Value;
 	}
 
-	static readonly Regex Place = new(@"\bat (line \d+, column \d+|\d+)", RegexOptions.CultureInvariant);
+	static readonly Regex Place = new(@"\bat (\d+:\d+|\d+)", RegexOptions.CultureInvariant);
 
 	/// <summary>What a reading said: every value it handed over, and how it ended.</summary>
 	public static string Said(Func<object?> read)

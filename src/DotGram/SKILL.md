@@ -877,7 +877,7 @@ using (Nested.Tracing(why))
 	Nested.TryParseValue("((1");
 
 Console.WriteLine(why);
-// Expected ')' at line 1, column 4.
+// Expected ')' at 1:4.
 // The rules below were reading there, each wanting what it names.
 //   wanted ')' in Value 1:1 > Value 1:2
 ```

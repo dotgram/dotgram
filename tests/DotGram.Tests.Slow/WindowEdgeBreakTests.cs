@@ -86,7 +86,7 @@ public sealed class WindowEdgeBreakTests
 	[Fact]
 	public void The_oracle_reports_a_value_handed_over_before_a_refusal_of_the_source()
 	{
-		const string Nul     = "refused: FormatException: A segment holds U+0000, which this grammar reads as the end of a segment and never as a character of one at line 3, column 2.";
+		const string Nul     = "refused: FormatException: A segment holds U+0000, which this grammar reads as the end of a segment and never as a character of one at 3:2.";
 		const string Other   = "refused: FormatException: Expected 'a' at 4.";
 		const string A       = "{Position=2, Value=\"a\"} | ";
 		const string B       = "{Position=7, Value=\"b\"} | ";

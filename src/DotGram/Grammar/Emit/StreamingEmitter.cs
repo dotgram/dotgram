@@ -842,7 +842,7 @@ static partial class CSharpEmitter
 				"parserFailureColumn" => "window.ColumnAt(from + reached)",
 				"parserExpected" => $"Expected_DotGram({wanted}, \"{element}\")",
 				"parserMessage" => $"Rejected_DotGram({wanted}, \"{element}\", " +
-					SpokenPlace("window.LineAt(from + reached)", "window.ColumnAt(from + reached)", briefly: true) + ")",
+					SpokenPlace("window.LineAt(from + reached)", "window.ColumnAt(from + reached)") + ")",
 				_ => "default",
 			};
 		}

@@ -158,11 +158,11 @@ public sealed class SegmentedInputTests
 
 		var thrown = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParsePair", typeof(IReadOnlyList<string>), new[] { "a\nb=c", "d" }));
 
-		Assert.Equal("Expected end of input at line 2, column 1.", Assert.IsType<FormatException>(thrown.InnerException).Message);
+		Assert.Equal("Expected end of input at 2:1.", Assert.IsType<FormatException>(thrown.InnerException).Message);
 
 		thrown = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParsePair", typeof(IReadOnlyList<string>), new[] { "a\nb=c!" }));
 
-		Assert.Equal("Expected end of segment at line 1, column 6.", Assert.IsType<FormatException>(thrown.InnerException).Message);
+		Assert.Equal("Expected end of segment at 1:6.", Assert.IsType<FormatException>(thrown.InnerException).Message);
 	}
 
 	/// <summary>
@@ -206,14 +206,14 @@ public sealed class SegmentedInputTests
 
 		var thrown = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParseArgs", typeof(IReadOnlyList<string>), new[] { "x", "\0" }));
 
-		Assert.EndsWith(" at line 2, column 1.", Assert.IsType<FormatException>(thrown.InnerException).Message, StringComparison.Ordinal);
+		Assert.EndsWith(" at 2:1.", Assert.IsType<FormatException>(thrown.InnerException).Message, StringComparison.Ordinal);
 
 		var any = Build("Start : @int = (any* & eos)* => @(0)\nparse Start");
 
 		thrown = Assert.Throws<TargetInvocationException>(() => Invoke(any, "ParseStart", typeof(IReadOnlyList<string>), new[] { "a", "b\0c" }));
 
 		Assert.Equal(
-			"A segment holds U+0000, which this grammar reads as the end of a segment and never as a character of one at line 2, column 2.",
+			"A segment holds U+0000, which this grammar reads as the end of a segment and never as a character of one at 2:2.",
 			Assert.IsType<FormatException>(thrown.InnerException).Message);
 
 		// A sequence a streamed reading takes refuses the segment when it reaches it, and says the same.
@@ -222,7 +222,7 @@ public sealed class SegmentedInputTests
 			((System.Collections.IEnumerable)Invoke(feed, "ParseFeed", typeof(IEnumerable<string>), new[] { "a", "a", "a\0" }.Select(one => one))!)
 				.Cast<object>().ToList());
 
-		Assert.EndsWith(" at line 3, column 2.", read.Message, StringComparison.Ordinal);
+		Assert.EndsWith(" at 3:2.", read.Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -777,7 +777,7 @@ public sealed class SegmentedInputTests
 			});
 
 			Assert.Equal([1], seen.Cast<int>());
-			Assert.Equal("Expected 'a' or end of input at line 2, column 1.", said.Message);
+			Assert.Equal("Expected 'a' or end of input at 2:1.", said.Message);
 		}
 	}
 
@@ -800,17 +800,17 @@ public sealed class SegmentedInputTests
 			var listed = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParseFeed", typeof(IReadOnlyList<string>), segments));
 			var said   = Assert.IsType<FormatException>(listed.InnerException).Message;
 
-			Assert.Matches(@" at line \d+, column \d+\.$", said);
+			Assert.Matches(@" at \d+:\d+\.$", said);
 
 			var streamed = Assert.Throws<FormatException>(() =>
 				((System.Collections.IEnumerable)Invoke(parser, "ParseFeed", typeof(IEnumerable<string>), segments.Select(one => one))!)
 					.Cast<object>().ToList());
 
-			Assert.Matches(@" at line \d+, column \d+\.$", streamed.Message);
+			Assert.Matches(@" at \d+:\d+\.$", streamed.Message);
 		}
 
 		Assert.Equal(
-			"Input does not match 'Tail' at line 2, column 1.",
+			"Input does not match 'Tail' at 2:1.",
 			Assert.Throws<FormatException>(() =>
 				((System.Collections.IEnumerable)Invoke(parser, "ParseFeed", typeof(IEnumerable<string>), new[] { "a" }.Select(one => one))!)
 					.Cast<object>().ToList()).Message);
@@ -1349,12 +1349,12 @@ public sealed class SegmentedInputTests
 
 		Assert.False((bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!);
 		Assert.Equal(3L, match.GetType().GetProperty("Position")!.GetValue(match));
-		Assert.EndsWith(" at line 2, column 2.", (string)match.GetType().GetProperty("Error")!.GetValue(match)!, StringComparison.Ordinal);
+		Assert.EndsWith(" at 2:2.", (string)match.GetType().GetProperty("Error")!.GetValue(match)!, StringComparison.Ordinal);
 
 		var thrown = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParseArgs", typeof(TextReader), new StringReader("a\nb\nc\0")));
 
 		Assert.Equal(
-			"A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at line 3, column 2.",
+			"A line holds U+0000, which this grammar reads as the end of a segment and never as a character of one at 3:2.",
 			Assert.IsType<FormatException>(thrown.InnerException).Message);
 
 		var records = Build("""
@@ -1371,11 +1371,11 @@ public sealed class SegmentedInputTests
 
 		var broken = Assert.ThrowsAny<Exception>(() => ((IEnumerable<string>)Invoke(records, "ParseFeed", typeof(TextReader), new StringReader("1|a\n2|\0"))!).ToArray());
 
-		Assert.EndsWith(" at line 2, column 3.", (broken.InnerException ?? broken).Message, StringComparison.Ordinal);
+		Assert.EndsWith(" at 2:3.", (broken.InnerException ?? broken).Message, StringComparison.Ordinal);
 
 		thrown = Assert.Throws<TargetInvocationException>(() => Invoke(parser, "ParseArgs", typeof(TextReader), new StringReader("a\r\nbc\0")));
 
-		Assert.EndsWith(" at line 2, column 3.", Assert.IsType<FormatException>(thrown.InnerException).Message, StringComparison.Ordinal);
+		Assert.EndsWith(" at 2:3.", Assert.IsType<FormatException>(thrown.InnerException).Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>A reader that hands its text over a few characters at a time.</summary>
