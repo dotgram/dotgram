@@ -5538,6 +5538,8 @@ namespace DotGram.Snapshots
 
 			internal int Used;
 
+			int _peak;
+
 			internal int Capacity { get { return _items.Length; } }
 
 			internal ParserEntry this[int index]
@@ -5561,6 +5563,9 @@ namespace DotGram.Snapshots
 				if (after > 0)
 					global::System.Array.Copy(_items, index + 1, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count--;
 			}
 
@@ -5574,13 +5579,17 @@ namespace DotGram.Snapshots
 				if (after > 0)
 					global::System.Array.Copy(_items, index + count, _items, index, after);
 
+				if (Count > _peak)
+					_peak = Count;
+
 				Count -= count;
 			}
 
 			internal void Clear()
 			{
-				Used  = Count;
+				Used  = Count > _peak ? Count : _peak;
 				Count = 0;
+				_peak = 0;
 			}
 		}
 
