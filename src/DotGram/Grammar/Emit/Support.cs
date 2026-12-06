@@ -362,8 +362,20 @@ static partial class CSharpEmitter
 			/// and where it is as far, what it wanted kept beside what was wanted there before — so that the
 			/// refusal a stream says is the one the reading of the whole input records.
 			/// </summary>
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public void Heard(long at, string[]? expected, global::System.Collections.Generic.List<string[]>? more)
 			{
+				// What every element read in turn meets: a refusal further than any before, nothing held back.
+				if (at > Furthest && _deferredAt < 0)
+				{
+					Furthest  = at;
+					Said      = expected;
+					Tied      = more;
+					_ownsTied = false;
+
+					return;
+				}
+
 				Heard(at, expected, more, true);
 			}
 
@@ -3201,7 +3213,8 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 
 			var more = failure.ExpectedMore;
 
-			if (stood == at)
+			// A count of -1 is nothing said there when the turn began: all of it is the turn's.
+			if (stood == at && tied >= 0)
 			{
 				if (more == null || more.Count <= tied)
 					return more != null && Cut_DotGram(more) ? Truncated_DotGram : null;
