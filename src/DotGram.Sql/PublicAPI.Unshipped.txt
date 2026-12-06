@@ -89,6 +89,8 @@ DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxBufferedInputLength(
 DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 DotGram.Sql.PostgreSqlVersion
 DotGram.Sql.PostgreSqlVersion.Latest = 0 -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.SqlComparer
+static DotGram.Sql.SqlComparer.Semantic.get -> System.Collections.Generic.IEqualityComparer<DotGram.Sql.Ast.ISqlNode!>!
 DotGram.Sql.SqlDialect
 DotGram.Sql.SqlDialect.PostgreSql = 3 -> DotGram.Sql.SqlDialect
 DotGram.Sql.SqlDialect.StandardSql = 1 -> DotGram.Sql.SqlDialect
