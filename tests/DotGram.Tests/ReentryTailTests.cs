@@ -128,7 +128,9 @@ public sealed class ReentryTailTests
 			var (cut, cutSource)         = Build(grammar, direct, unchecked_: false);
 			var (without, withoutSource) = Build(grammar, direct, unchecked_: true);
 
-			Assert.Equal(tail || taken, cutSource != withoutSource);
+			// Every shape is checked now: cut at once, read as its twin, or counted. A counted shape whose levels a value tells
+			// apart (class X) may answer otherwise than the parser without the check, and is held to it elsewhere.
+			Assert.NotEqual(withoutSource, cutSource);
 
 			if (!tail && !taken)
 				continue;
@@ -236,9 +238,9 @@ public sealed class ReentryTailTests
 
 	/// <summary>
 	/// A cycle that may come back with nothing read after the call back, whose call back something besides the rest of
-	/// its alternative sees (here a repetition marked recover), or whose reading depends on a value it builds or on the
-	/// context, is generated as the parser without the check is, character for character, in every reading form: no
-	/// check, no count and nothing thrown; it reads as it always read.
+	/// its alternative sees (here a repetition marked recover), whose reading depends on a value it builds or on the
+	/// context, or that a strength reads, is not cut at once but counted, in every reading form: every input it is given
+	/// ends, refused where it needed the rule entered at one position more often than the input left plus one.
 	/// </summary>
 	[Theory]
 	[InlineData("T = A & 'c'\nA = (@Still & A)? & @Still & A | 'b' & A")]
@@ -246,23 +248,30 @@ public sealed class ReentryTailTests
 	[InlineData("T = d: A & when @(d >= 5)\nA : @int = 'a' => @(1) | @Still & i: A => @(i + 1)")]
 	[InlineData("T = E\nE = @Still & E << 2 | E & '+' & E << 1 | 'x'")]
 	[InlineData("T = ((@Still & T & 'b' | 'x')* recover ',' & ';')* recover ';' & eof")]
-	public void A_cycle_left_unchecked_is_written_as_without_the_check(string grammar)
+	public void A_cycle_the_cut_cannot_take_is_counted(string grammar)
 	{
 		var graph = ExponentialRepetitionTests.Graph(grammar + "\nparse T", lexical: false, out _);
 
 		Assert.NotEmpty(Reentry.FoundRules(graph));
-		Assert.False(Reentry.Any(graph));
+		Assert.All(Reentry.FoundRules(graph), rule => Assert.True(Reentry.Marked(graph, rule) || Reentry.Bounded(graph, rule), rule.Name));
+		Assert.Contains(Reentry.FoundRules(graph), rule => Reentry.Bounded(graph, rule));
 
 		foreach (var direct in new[] { true, false })
+		{
 			foreach (var carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred })
 				foreach (var buffered in new[] { false, true })
 				{
-					var with    = Generated(grammar, direct, carrier, buffered, unchecked_: false);
-					var without = Generated(grammar, direct, carrier, buffered, unchecked_: true);
+					var with = Generated(grammar, direct, carrier, buffered, unchecked_: false);
 
-					Assert.Equal(without.Sources, with.Sources);
+					Assert.Contains(with.Sources, static one => one.Contains("reentries", StringComparison.Ordinal));
 					Assert.Contains(with.Told, static one => one.Id == Reentry.Reenters);
 				}
+
+			var (parser, _) = Build(grammar, direct, unchecked_: false);
+
+			foreach (var input in Inputs("abx+;,", 3))
+				Assert.True(Answer(parser, input) != "LOOP", $"{(direct ? "direct" : "engine")} \"{input}\" goes round\n{grammar}");
+		}
 	}
 
 	/// <summary>
