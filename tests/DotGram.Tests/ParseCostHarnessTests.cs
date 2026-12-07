@@ -218,11 +218,15 @@ public sealed class ParseCostHarnessTests
 		TestContext.Current.SendDiagnosticMessage($"seed {seed}: left out {excluded} ({watch.Elapsed.TotalSeconds:F1} s)");
 	}
 
-	/// <summary>The whole re-entry grid, marked and counted, by methods and in the engine: run on request (<c>DOTGRAM_PARSE_COST_GRID=1</c>).</summary>
+	/// <summary>
+	/// The whole re-entry grid, marked and counted, by methods and in the engine: run on request
+	/// (<c>DOTGRAM_PARSE_COST_GRID=1</c>; <c>=marked</c> for the cycles cut at once only, those with nothing read after
+	/// the call back; <c>DOTGRAM_PARSE_COST_GRID_OUT</c> names a file each line is appended to as it is read).
+	/// </summary>
 	[Fact]
 	public void The_whole_reentry_grid_on_request()
 	{
-		if (Environment.GetEnvironmentVariable("DOTGRAM_PARSE_COST_GRID") is null)
+		if (Environment.GetEnvironmentVariable("DOTGRAM_PARSE_COST_GRID") is not { } asked)
 			return;
 
 		var lines = new List<string>();
@@ -232,6 +236,9 @@ public sealed class ParseCostHarnessTests
 		for (var at = 0; at < Grid.Count; at++)
 			foreach (var direct in new[] { true, false })
 			{
+				if (asked == "marked" && !System.Text.RegularExpressions.Regex.IsMatch(Grid[at], @"& A( \||\n)"))
+					continue;
+
 				var chain  = Chain(Grid[at]);
 				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? Degree(Grid[at]) : 3, Direct: direct));
 
