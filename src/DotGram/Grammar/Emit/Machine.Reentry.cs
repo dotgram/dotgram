@@ -21,10 +21,10 @@ namespace DotGram.Grammar.Emit;
 /// <para>
 /// Only a rule with nothing left to read after the call back is marked (<see cref="Reentry.Marked"/>): an entry at
 /// the position of a live one is read exactly as that one is, and never comes back, so it fails at once, as an
-/// alternative does. A rule with something read after the call back on every way round is bounded
-/// (<see cref="Reentry.Bounded"/>): its register holds, beside where its latest live entry stands, how many live entries
-/// stand there, and an entry that would be deeper than the input left from there, plus one, fails. Any other rule is
-/// written as it always was.
+/// alternative does. Every other rule that comes back to itself where it stands is bounded (<see cref="Reentry.Bounded"/>):
+/// its register holds, beside where its latest live entry stands, how many live entries stand there, and an entry that
+/// would be deeper than the input left from there, plus one, fails, so every parse ends. A rule that does not come back
+/// to itself where it stands is written as it always was.
 /// </para>
 /// <para>
 /// The check is the first thing the rule does, before anything it remembers is asked: an entry that came back
@@ -149,7 +149,7 @@ sealed partial class Machine
 
 	/// <summary>
 	/// The check at a bounded rule's entry (<see cref="Reentry.Bounded"/>): the live entries of the rule at the position
-	/// counted, and an entry that would be deeper than the input left from there, plus one, failed as an alternative is.
+	/// counted, and an entry that would be deeper than the input left from there, plus one, made to fail as an alternative does.
 	/// </summary>
 	/// <remarks>
 	/// The reader reads a whole input, or a window it is told is the whole: what is left is known at every entry, and the
@@ -163,7 +163,8 @@ sealed partial class Machine
 
 		using (file.Block("if (reentry == pos + 1)"))
 		{
-			// Each way round reads at least one character after the call back: no reading that ends needs more entries.
+			// Where each way round reads a character after the call back, no reading that ends needs more entries; elsewhere
+			// this is where a reading that needed more is given up, so that every parse ends.
 			file.Line("if (reentries > text.Length - pos)");
 			file.Then("return -1;");
 			file.Line();

@@ -680,6 +680,29 @@ public sealed class ReentryTests
 		Assert.Empty(marked);
 	}
 
+	/// <summary>
+	/// A counted rule is told what keeps its entries from being cut at once, in its own words — not a shape it does not
+	/// have — whether the count can change an answer, and what a refusal can cost.
+	/// </summary>
+	[Theory]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", "something is read after the call back", true)]
+	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "a 'when' or a 'switch' reads a value the cycle builds", false)]
+	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "what is read after the call back may read nothing or something", false)]
+	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "a hook on the way reads or writes the 'context'", false)]
+	[InlineData("T = R & 'c'\nR = @Still | @Still & ?=R & 'x'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & { A } & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & (A)+ & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	public void A_counted_rule_is_told_its_own_reason(string grammar, string reason, bool exact)
+	{
+		var told = Assert.Single(Reported(grammar), static one => one.Id == Reentry.Reenters);
+
+		Assert.Contains(reason, told.Message, StringComparison.Ordinal);
+		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
+		Assert.Contains("a handful of refused characters can take minutes", told.Message, StringComparison.Ordinal);
+		Assert.Equal(exact, told.Message.Contains("the count changes no answer", StringComparison.Ordinal));
+		Assert.DoesNotContain("not in one alternative", told.Message, StringComparison.Ordinal);
+	}
+
 	static IReadOnlyList<GramDiagnostic> Reported(string grammar)
 	{
 		return GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
