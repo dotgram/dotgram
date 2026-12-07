@@ -9781,16 +9781,19 @@ sealed partial class Machine
 
 	/// <summary>
 	/// For a test that holds the walks of what a refusal lists to a count of steps against the size of a grammar, rather
-	/// than to a clock: the nodes <see cref="Lead"/> was asked of and the links <see cref="SkipRecord"/> passed over, on
-	/// this thread, since the test last set it. Not a setting; nothing written depends on it.
+	/// than to a clock: the nodes <see cref="Lead"/> was asked of and the links <see cref="SkipRecord"/> passed over since
+	/// the test last set it. Not a setting; nothing written depends on it.
 	/// </summary>
+	/// <remarks>
+	/// One count for the process and not a thread's: a walk deep enough goes on on a thread of its own (DeepStack). A
+	/// test that reads it compiles with nothing beside it; anything compiled beside it adds to it, and that is all.
+	/// </remarks>
 	internal static long RefusalListSteps
 	{
 		get { return _refusalListSteps; }
 		set { _refusalListSteps = value; }
 	}
 
-	[ThreadStatic]
 	static long _refusalListSteps;
 
 	/// <summary>

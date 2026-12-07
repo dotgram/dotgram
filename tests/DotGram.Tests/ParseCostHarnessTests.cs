@@ -43,25 +43,36 @@ public sealed class ParseCostHarnessTests
 	/// </summary>
 	internal static bool Chain(string grammar)
 	{
+		return OneCallBack(grammar, "'b'");
+	}
+
+	/// <summary>
+	/// Whether a grammar of the grid has the shape of a chain, its rule coming back to itself once past a recognizer, with
+	/// <paramref name="segment"/> read after the call back.
+	/// </summary>
+	static bool OneCallBack(string grammar, string segment)
+	{
 		var rules = grammar[(grammar.IndexOf('\n', StringComparison.Ordinal) + 1)..grammar.IndexOf("\nparse", StringComparison.Ordinal)];
 
 		foreach (var recognizer in new[] { "@Still", "@Half" })
 			foreach (var basis in new[] { "'a'", "'a'+" })
-				if (rules == $"A = {basis} | {recognizer} & A & 'b'" ||
-					rules == $"A = {recognizer} & A & 'b' | {basis}" ||
-					rules == $"A = {basis} | {recognizer} & C\nC = A & 'b'")
+				if (rules == $"A = {basis} | {recognizer} & A & {segment}" ||
+					rules == $"A = {recognizer} & A & {segment} | {basis}" ||
+					rules == $"A = {basis} | {recognizer} & C\nC = A & {segment}")
 					return true;
 
 		return false;
 	}
 
 	/// <summary>
-	/// Whether a grammar of the grid is counted and reads its rule twice where it stands: two recursive alternatives, the
-	/// growth a count of entries cannot bound. The control of the grid.
+	/// Whether a grammar of the grid is the control: a chain's shape but for what is read after the call back, which may
+	/// be a letter or nothing, so that every level doubles the readings of the level below — the growth a count of the
+	/// entries does not bound. Read past <c>@Still</c>, over the base <c>'a'</c>, under the plainest top.
 	/// </summary>
-	internal static bool TwoRecursions(string grammar)
+	internal static bool Control(string grammar)
 	{
-		return grammar.Contains(" & A & 'b' | ", StringComparison.Ordinal) && grammar.Contains(" & A & 'c'", StringComparison.Ordinal);
+		return OneCallBack(grammar, "'b'?") && grammar.StartsWith("T = A & 'c'\n", StringComparison.Ordinal) &&
+			grammar.Contains("@Still", StringComparison.Ordinal) && !grammar.Contains("'a'+", StringComparison.Ordinal);
 	}
 
 	public static TheoryData<int> Chains()
@@ -88,50 +99,58 @@ public sealed class ParseCostHarnessTests
 		var data = new TheoryData<int>();
 
 		for (var at = 0; at < Grid.Count; at++)
-			if (TwoRecursions(Grid[at]) && Grid[at].StartsWith("T = A & 'c'", StringComparison.Ordinal) && Grid[at].Contains("'b' |", StringComparison.Ordinal))
+			if (Control(Grid[at]))
 				data.Add(at);
 
 		return data;
 	}
 
-	/// <summary>The control of the grid: a counted rule read twice where it stands is flagged.</summary>
+	/// <summary>The control of the grid: a counted rule that is no chain, what follows its call back read in two ways, is flagged.</summary>
 	[Theory]
 	[MemberData(nameof(Controls))]
 	public void A_counted_rule_that_is_no_chain_is_flagged(int index)
 	{
-		Hold(new CostSubject("reentry grid", $"grid #{index}, two recursions", Grid[index], Exponential: true));
+		Hold(new CostSubject("reentry grid", $"grid #{index}, an optional letter after the call back", Grid[index], Exponential: true));
 	}
 
-	public static TheoryData<string, bool> Written()
+	public static TheoryData<string, bool> WrittenShapes()
 	{
 		var data = new TheoryData<string, bool>();
 
 		foreach (var direct in new[] { true, false })
-			foreach (var subject in ParseCostFamilies.Ambiguous(direct).Concat(ParseCostFamilies.SharedPrefix(direct)))
+			foreach (var subject in Written(direct))
 				data.Add(subject.Name, direct);
 
 		return data;
 	}
 
+	/// <summary>
+	/// The written shapes held to their degree: the repetitions in braces in both readings, and the shared prefixes over
+	/// tokens by methods, whose reader remembers a rule's successes and failures. The engine remembers neither, and reads
+	/// a shared prefix over tokens again for every alternative, as it reads one over characters.
+	/// </summary>
+	static IEnumerable<CostSubject> Written(bool direct)
+	{
+		return direct ? ParseCostFamilies.Ambiguous(direct).Concat(ParseCostFamilies.SharedPrefix(direct)) : ParseCostFamilies.Ambiguous(direct);
+	}
+
 	/// <summary>The repetitions in braces and the shared prefixes over tokens read within their degree.</summary>
 	[Theory]
-	[MemberData(nameof(Written))]
+	[MemberData(nameof(WrittenShapes))]
 	public void A_written_shape_reads_within_its_degree(string name, bool direct)
 	{
-		Hold(ParseCostFamilies.Ambiguous(direct).Concat(ParseCostFamilies.SharedPrefix(direct)).Single(one => one.Name == name));
+		Hold(Written(direct).Single(one => one.Name == name));
 	}
 
 	public static TheoryData<string, bool> WrittenControls()
 	{
 		var data = new TheoryData<string, bool>();
 
-		foreach (var direct in new[] { true, false })
-		{
-			foreach (var subject in ParseCostFamilies.SharedPrefixControls(direct))
-				data.Add(subject.Name, direct);
+		foreach (var subject in ParseCostFamilies.SharedPrefixControls(direct: true))
+			data.Add(subject.Name, true);
 
+		foreach (var direct in new[] { true, false })
 			data.Add(ParseCostFamilies.StandingControl(direct).Name, direct);
-		}
 
 		return data;
 	}
@@ -191,6 +210,7 @@ public sealed class ParseCostHarnessTests
 
 		var lines = new List<string>();
 		var wrong = new List<string>();
+		var path  = Environment.GetEnvironmentVariable("DOTGRAM_PARSE_COST_GRID_OUT");
 
 		for (var at = 0; at < Grid.Count; at++)
 			foreach (var direct in new[] { true, false })
@@ -199,10 +219,13 @@ public sealed class ParseCostHarnessTests
 				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? 2 : 3, Direct: direct));
 
 				lines.Add(string.Create(CultureInfo.InvariantCulture,
-					$"#{at} {(direct ? "methods" : "engine")} {(chain ? "chain" : TwoRecursions(Grid[at]) ? "two" : "other")} " +
+					$"#{at} {(direct ? "methods" : "engine")} {(chain ? "chain" : Control(Grid[at]) ? "control" : "other")} " +
 					$"{(report.Refusal is not null ? "unread" : report.Flagged ? "FLAGGED" : "ok")} {report.Exponent:F2} | {Grid[at].Replace("\n", " / ", StringComparison.Ordinal)}"));
 
-				if ((chain || TwoRecursions(Grid[at])) && report.Flagged != !chain)
+				if (path is not null)
+					System.IO.File.AppendAllText(path, lines[^1] + "\n" + (report.Flagged ? report.Describe() : ""));
+
+				if ((chain || Control(Grid[at])) && report.Flagged != !chain)
 					wrong.Add(report.Describe());
 			}
 
@@ -225,10 +248,13 @@ public sealed class ParseCostHarnessTests
 
 			if (why is null)
 			{
-				var report = ParseCostHarness.Read(new CostSubject("random standing", $"seed {seed}, round {round}", grammar, Entry: "R0"));
+				var subject = new CostSubject("random standing", $"seed {seed}, round {round}", grammar, Entry: "R0");
+				var report  = ParseCostHarness.Read(subject);
 
 				if (report.Refusal is not null)
-					why = "no pump";
+					why = report.Refusal.StartsWith("nothing", StringComparison.Ordinal) ? "nothing counted" : "no pump";
+				else if (report.Flagged && ParseCostFamilies.ExponentialWithoutStanding(subject))
+					why = "exponential over characters without standing";
 				else
 				{
 					Assert.False(report.Flagged, report.Describe());

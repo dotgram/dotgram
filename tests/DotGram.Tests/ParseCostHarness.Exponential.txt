@@ -33,3 +33,10 @@ entry: Start
 grammar: (cast-like pair over characters)
 pump: |[|a|]|
 reason: a choice whose alternatives share a recursive prefix, over characters (GRAM4054 tells of it); exponential until the memo over characters
+
+family: shared prefix
+name: a run or an optional recursion before the same run, over characters
+entry: R0
+grammar: R0 = R2 | R1? & R2 | 'c'? | 'x'\nR1 = 'a' & R0 | 'c'\nR2 = 'a' & R2 | 'c'? | 'b'\nparse R0
+pump: |a|||
+reason: a choice whose alternatives read the same run again through a recursion, over characters; no diagnostic tells of this one; exponential until the memo over characters

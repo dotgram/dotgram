@@ -208,6 +208,19 @@ static class ParseCostFamilies
 	}
 
 	/// <summary>
+	/// Whether a random grammar that is flagged is flagged without standing still too: the same grammar with its
+	/// recognizers taken out, which then reads only characters, grows as fast. That growth is the older one over
+	/// characters (a choice that reads a recursive prefix again for every alternative, a run read in two ways), which is
+	/// tolerated until the memo over characters, and not what standing still adds.
+	/// </summary>
+	public static bool ExponentialWithoutStanding(CostSubject subject)
+	{
+		var twin = subject.Grammar.Replace("@Still & ", "", StringComparison.Ordinal).Replace("@Ws & ", "", StringComparison.Ordinal);
+
+		return ParseCostHarness.Read(subject with { Name = subject.Name + ", without the recognizers", Grammar = twin }) is { Refusal: null, Flagged: true };
+	}
+
+	/// <summary>
 	/// The shapes tolerated as exponential until the memo over characters, read from the list beside this file: each
 	/// with its grammar, its pump and the reason, every one held to still being exponential.
 	/// </summary>

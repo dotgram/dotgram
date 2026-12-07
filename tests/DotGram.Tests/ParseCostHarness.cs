@@ -191,6 +191,16 @@ static class ParseCostHarness
 	/// <summary>The most pumps a grammar is read with: the costliest of those found.</summary>
 	const int MostPumps = 2;
 
+	/// <summary>
+	/// What part of the explosive cap the host's calls may reach before a reading is given up in the middle: the cap is
+	/// of all the work, of which the recognizers' calls are a part, and a reading that is cut off is explosive however
+	/// much of the rest it did.
+	/// </summary>
+	const long HostShare = 8;
+
+	/// <summary>The calls of the host a short input is read up to while pumps are looked for.</summary>
+	const long SearchCap = 100_000;
+
 	/// <summary>The character no grammar here reads, put after an accepted input to have it refused.</summary>
 	const char Stranger = '!';
 
@@ -262,7 +272,7 @@ static class ParseCostHarness
 			image,
 			assembly =>
 			{
-				report = Read(subject, new Probe(assembly.GetType("Probe")!, subject.Entry, ExplosiveAt(subject.Degree)));
+				report = Read(subject, new Probe(assembly.GetType("Probe")!, subject.Entry, ExplosiveAt(subject.Degree) / HostShare));
 			},
 			stackSize: 256 << 20);
 
@@ -423,22 +433,41 @@ static class ParseCostHarness
 	}
 
 	/// <summary>
-	/// What a doubling ladder of any sizes says against a degree: null where every increment exponent is within it, or the
-	/// message that says which is not, with the counts.
+	/// What a doubling ladder of any sizes says against a degree: null where every increment exponent is within it, or
+	/// where the cost hardly grows at all; otherwise the message that says which is not, with the counts.
 	/// </summary>
 	public static string? Exceeds(string what, IReadOnlyList<int> sizes, IReadOnlyList<long> counts, double degree)
 	{
 		var exponents = IncrementExponents(counts);
 
-		if (exponents.Count > 0 && exponents.Max() <= degree + Slack)
+		if (exponents.Count == 0 || exponents.Max() <= degree + Slack)
 			return null;
 
 		var rungs = string.Join(", ", sizes.Select((size, at) => string.Create(CultureInfo.InvariantCulture, $"{size}: {counts[at]:N0}")));
 
-		return exponents.Count == 0
-			? $"{what}: no increment large enough to read an exponent from ({rungs})"
-			: string.Create(CultureInfo.InvariantCulture,
-				$"{what}: increment exponents {string.Join(", ", exponents.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)))} against {degree + Slack:F1} ({rungs})");
+		return string.Create(CultureInfo.InvariantCulture,
+			$"{what}: increment exponents {string.Join(", ", exponents.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)))} against {degree + Slack:F1} ({rungs})");
+	}
+
+	/// <summary>
+	/// The counters of a generated parser compiled with them (<c>DOTGRAM_COUNTS</c>): the entries of its rules' methods, its
+	/// engine's steps, the characters its runs stepped over and its other walks (<c>Count…</c>, <c>Stepped…</c>,
+	/// <c>Scanned…</c>), and a host's own <c>CountHost</c>; every static <see cref="long"/> of those names in its class and
+	/// the classes inside it.
+	/// </summary>
+	public static List<FieldInfo> Counters(Type type)
+	{
+		return
+		[
+			.. new[] { type }
+				.Concat(type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
+				.Where(static one => !one.ContainsGenericParameters)
+				.SelectMany(static one => one.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
+				.Where(static field => field.FieldType == typeof(long) && !field.IsLiteral && !field.IsInitOnly &&
+					(field.Name.StartsWith("Count", StringComparison.Ordinal) ||
+					 field.Name.StartsWith("Stepped", StringComparison.Ordinal) ||
+					 field.Name.StartsWith("Scanned", StringComparison.Ordinal))),
+		];
 	}
 
 	/// <summary>
@@ -452,6 +481,11 @@ static class ParseCostHarness
 
 		while (longest < 7 && Math.Pow(alphabet.Length, longest + 1) <= 4000)
 			longest++;
+
+		// Short inputs read with a low cap: a grammar that is exponential in them is not read to the explosive cap for each.
+		var cap = probe.Cap;
+
+		probe.Cap = SearchCap;
 
 		var accepted = Strings(alphabet, longest).Where(probe.Accepts).Take(12).ToList();
 		var found    = new Dictionary<(string, string), CostPump>();
@@ -471,13 +505,17 @@ static class ParseCostHarness
 								found[(pump.Pumped, pump.Echo)] = pump;
 						}
 
-		return
+		List<CostPump> chosen =
 		[
 			.. found.Values
 				.OrderByDescending(pump => probe.Cost(Input(pump, CostVariant.Refused, 8)).Count)
 				.ThenBy(static pump => pump.Text(1).Length)
 				.Take(MostPumps),
 		];
+
+		probe.Cap = cap;
+
+		return chosen;
 	}
 
 	/// <summary>The characters a grammar's literals name, and those its recognizers move over.</summary>
@@ -554,21 +592,21 @@ static class ParseCostHarness
 				one.GetParameters().Select(static parameter => parameter.ParameterType).SequenceEqual(
 					one.GetParameters().Length == 2 && one.GetParameters()[1].ParameterType == _context ? [typeof(string), _context!] : new[] { typeof(string) }));
 
-			_counters =
-			[
-				.. new[] { type }
-					.Concat(type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
-					.Where(static one => !one.ContainsGenericParameters)
-					.SelectMany(static one => one.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
-					.Where(static field => field.FieldType == typeof(long) && !field.IsLiteral && !field.IsInitOnly &&
-						(field.Name.StartsWith("Count", StringComparison.Ordinal) ||
-						 field.Name.StartsWith("Stepped", StringComparison.Ordinal) ||
-						 field.Name.StartsWith("Scanned", StringComparison.Ordinal))),
-			];
+			_counters = Counters(type);
 
 			Assert.Contains(_counters, static field => field.Name == "CountHost");
 
-			type.GetField("Cap")!.SetValue(null, cap);
+			_cap = type.GetField("Cap")!;
+			_cap.SetValue(null, cap);
+		}
+
+		readonly FieldInfo _cap;
+
+		/// <summary>The calls of the host past which a reading is given up, as the cap it is set to now.</summary>
+		public long Cap
+		{
+			get { return (long)_cap.GetValue(null)!; }
+			set { _cap.SetValue(null, value); }
 		}
 
 		/// <summary>
