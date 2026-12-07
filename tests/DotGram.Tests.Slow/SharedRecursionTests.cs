@@ -236,6 +236,12 @@ public sealed class SharedRecursionTests(ITestOutputHelper output)
 	{
 		var (text, lexical) = Source(name);
 		var result   = Report(name, text, lexical);
+
+		// What a shipped grammar is told is what the search found, not where its budget ended it.
+		Assert.True(
+			result.PastSpread == 0 && result.PastEffort == 0,
+			$"{name}: the search reached its budget ({result.PastSpread} expansions cut, {result.PastEffort} pairs cut or not asked, {result.Work} steps)");
+
 		var found    = result.Found.Where(static pair => pair.Level >= SharedRecursion.Remembered).Select(Key).OrderBy(static one => one, StringComparer.Ordinal).ToList();
 		var expected = Flagged[name].OrderBy(static one => one, StringComparer.Ordinal).ToList();
 		var missing  = expected.ToList();
@@ -489,7 +495,7 @@ public sealed class SharedRecursionTests(ITestOutputHelper output)
 			System.Globalization.CultureInfo.InvariantCulture,
 			$"== {name} [{(split is null ? "chars" : "kinds")}]: {result.Rules} rules, {result.Cycles} cycles of {result.Recursive} rules, " +
 			$"{result.Choices} choices, {result.Pairs} pairs, {result.Found.Count} flagged; cut: {result.PastStates} past the state budget, " +
-			$"{result.PastDepth} past the letter depth, {result.CallsCut} calls; {asked:F0} ms (graph {built:F0} ms)"));
+			$"{result.PastDepth} past the letter depth, {result.CallsCut} calls; {result.Work} of {result.Budget} steps; {asked:F0} ms (graph {built:F0} ms)"));
 
 		foreach (var pair in result.Found.OrderByDescending(static pair => pair.Level).ThenBy(static pair => pair.Guarded).ThenBy(static pair => pair.Rule.Name, StringComparer.Ordinal))
 			text.AppendLine("  " + SharedRecursion.Describe(pair));
