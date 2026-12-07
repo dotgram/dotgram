@@ -36,13 +36,26 @@ namespace DotGram.Tests;
 /// </para>
 /// <para>
 /// It interprets what a grammar can mean without a host: no guards, no externals, no
-/// constructions' C#. The fuzzer's grammar generator stays inside that fence.
+/// constructions' C#. The fuzzer's grammar generator stays inside that fence. Given a
+/// <see cref="Setting"/>, it reads recognizers of the host by what the setting says they do,
+/// guards whose C# is a constant, and — where asked — the check the generated parser makes
+/// on a rule that comes back to itself where it stands, with a budget of steps past which a
+/// reading is taken never to end.
 /// </para>
 /// </remarks>
 static class ReferenceInterpreter
 {
 	/// <summary>Whether the whole input reads as <paramref name="rule"/> (§11 `parse`).</summary>
 	public static bool Parses(RecognitionGraph graph, RuleSymbol rule, string text)
+	{
+		return Parses(graph, rule, text, null);
+	}
+
+	/// <summary>
+	/// <see cref="Parses(RecognitionGraph, RuleSymbol, string)"/> with recognizers of the host, constant guards and, where
+	/// <paramref name="setting"/> asks for it, the check on a rule that comes back to itself where it stands.
+	/// </summary>
+	public static bool Parses(RecognitionGraph graph, RuleSymbol rule, string text, Setting? setting)
 	{
 		if (graph is null) throw new ArgumentNullException(nameof(graph));
 		if (rule is null)  throw new ArgumentNullException(nameof(rule));
@@ -53,7 +66,7 @@ static class ReferenceInterpreter
 		if (graph.Trivia.TryGetValue(rule, out var trivia))
 			body = new Node.Sequence([trivia, body, trivia]);
 
-		foreach (var (end, _) in Ends(body, text, 0, Unbound, graph))
+		foreach (var (end, _) in Ends(body, text, 0, Unbound, graph, null, setting))
 			if (end == text.Length)
 				return true;
 
@@ -79,10 +92,47 @@ static class ReferenceInterpreter
 		if (graph.Trivia.TryGetValue(rule, out var trivia))
 			body = new Node.Sequence([trivia, body]);
 
-		foreach (var (end, _) in Ends(body, text, at, Unbound, graph))
+		foreach (var (end, _) in Ends(body, text, at, Unbound, graph, null, null))
 			return end;
 
 		return -1;
+	}
+
+	/// <summary>
+	/// What the reading may do beyond what a grammar can mean without a host: the recognizers of the host by name, and
+	/// whether a rule that comes back to itself where it stands is checked as the generated parser checks it — an entry of
+	/// a marked rule where one of it is live fails, and an entry of a bounded rule deeper than the input left from its
+	/// position, plus one, fails (<see cref="Reentry"/>). Each node read is a step; past <see cref="Budget"/> the reading
+	/// throws <see cref="WentRound"/>, which is what a reading that never ends is taken to be.
+	/// </summary>
+	public sealed class Setting(Func<string, string, int, int> host, bool checks, int budget)
+	{
+		/// <summary>Where a recognizer named so, asked at a position, ends, or -1 where it refuses.</summary>
+		public Func<string, string, int, int> Host { get; } = host;
+
+		public bool Checks { get; } = checks;
+
+		public int Budget { get; } = budget;
+
+		public int Steps { get; set; }
+	}
+
+	/// <summary>Thrown past a <see cref="Setting"/>'s budget.</summary>
+	public sealed class WentRound() : Exception("went round");
+
+	/// <summary>The live calls of a path, innermost first: each rule with the position it was entered at.</summary>
+	public sealed record Live(RuleSymbol Rule, int At, Live? Outer)
+	{
+		public int Count(RuleSymbol rule, int at)
+		{
+			var count = 0;
+
+			for (var one = this; one is not null; one = one.Outer)
+				if (ReferenceEquals(one.Rule, rule) && one.At == at)
+					count++;
+
+			return count;
+		}
 	}
 
 	/// <summary>Where each binding on a path began and ended.</summary>
@@ -94,8 +144,11 @@ static class ReferenceInterpreter
 	/// to it made, lazily, most preferred first.
 	/// </summary>
 	static IEnumerable<(int End, ImmutableDictionary<TextBinding, (int From, int To)> Bound)> Ends(
-		Node node, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph)
+		Node node, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph, Live? live, Setting? setting)
 	{
+		if (setting is not null && ++setting.Steps > setting.Budget)
+			throw new WentRound();
+
 		switch (node)
 		{
 			case Node.Empty:
@@ -124,14 +177,14 @@ static class ReferenceInterpreter
 				break;
 
 			case Node.Sequence(var parts):
-				foreach (var end in Sequenced(parts, 0, text, at, bound, graph))
+				foreach (var end in Sequenced(parts, 0, text, at, bound, graph, live, setting))
 					yield return end;
 
 				break;
 
 			case Node.Choice(var alternatives):
 				foreach (var alternative in alternatives)
-					foreach (var end in Ends(alternative, text, at, bound, graph))
+					foreach (var end in Ends(alternative, text, at, bound, graph, live, setting))
 						yield return end;
 
 				break;
@@ -140,7 +193,7 @@ static class ReferenceInterpreter
 			// and every suffix of turns is offered — which is exactly the give-back the
 			// engine implements with its ways back.
 			case Node.Repeat(var body, var min, var max):
-				foreach (var end in Turns(body, min, max ?? int.MaxValue, 0, text, at, bound, graph))
+				foreach (var end in Turns(body, min, max ?? int.MaxValue, 0, text, at, bound, graph, live, setting))
 					yield return end;
 
 				break;
@@ -155,7 +208,7 @@ static class ReferenceInterpreter
 				if (least > most)
 					break;
 
-				foreach (var end in Turns(body, least, most, 0, text, at, bound, graph))
+				foreach (var end in Turns(body, least, most, 0, text, at, bound, graph, live, setting))
 					yield return end;
 
 				break;
@@ -164,7 +217,7 @@ static class ReferenceInterpreter
 			// One reading only: whatever the body prefers first is what the group means,
 			// and nothing ever comes back for another.
 			case Node.Atomic(var kept):
-				foreach (var end in Ends(kept, text, at, bound, graph))
+				foreach (var end in Ends(kept, text, at, bound, graph, live, setting))
 				{
 					yield return end;
 
@@ -176,7 +229,7 @@ static class ReferenceInterpreter
 			// A look reads the bindings outside it and makes none that outlive it.
 			case Node.Lookahead(var positive, var seen):
 			{
-				var matched = Ends(seen, text, at, bound, graph).Any();
+				var matched = Ends(seen, text, at, bound, graph, live, setting).Any();
 
 				if (matched == positive)
 					yield return (at, bound);
@@ -191,13 +244,13 @@ static class ReferenceInterpreter
 				break;
 
 			case Node.Capture(_, var captured):
-				foreach (var end in Ends(captured, text, at, bound, graph))
+				foreach (var end in Ends(captured, text, at, bound, graph, live, setting))
 					yield return end;
 
 				break;
 
 			case Node.Construct(var built, _):
-				foreach (var end in Ends(built, text, at, bound, graph))
+				foreach (var end in Ends(built, text, at, bound, graph, live, setting))
 					yield return end;
 
 				break;
@@ -205,15 +258,46 @@ static class ReferenceInterpreter
 			// A rule's bindings are its own: the callee begins with none, and the caller's
 			// are what they were when it returns.
 			case Node.Call(var called, _):
-				foreach (var (end, _) in Ends(graph.Bodies[called], text, at, Unbound, graph))
+			{
+				if (setting is not null)
+				{
+					var standing = live?.Count(called, at) ?? 0;
+
+					if (setting.Checks && Reentry.Marked(graph, called) && standing > 0)
+						break;
+
+					if (setting.Checks && Reentry.Bounded(graph, called) && standing > text.Length - at)
+						break;
+				}
+
+				foreach (var (end, _) in Ends(graph.Bodies[called], text, at, Unbound, graph, new Live(called, at, live), setting))
 					yield return (end, bound);
+
+				break;
+			}
+
+			// A recognizer of the host, where the reading was told what each does.
+			case Node.External(var name) when setting is not null:
+			{
+				var end = setting.Host(name, text, at);
+
+				if (end >= 0)
+					yield return (end, bound);
+
+				break;
+			}
+
+			// A guard whose C# is a constant, where the reading was told about the host: what it says, it says everywhere.
+			case Node.Guard(var guard, _) when setting is not null && guard.Trim('(', ')', ' ') is "true" or "false":
+				if (guard.Trim('(', ')', ' ') == "true")
+					yield return (at, bound);
 
 				break;
 
 			// Each reading of the body is a record of its own: a greedy body that gives an
 			// item back binds the shorter text on that path.
 			case Node.Bind(var binding, var body, _):
-				foreach (var (end, inner) in Ends(body, text, at, bound, graph))
+				foreach (var (end, inner) in Ends(body, text, at, bound, graph, live, setting))
 					yield return (end, inner.SetItem(binding, (at, end)));
 
 				break;
@@ -285,7 +369,7 @@ static class ReferenceInterpreter
 	}
 
 	static IEnumerable<(int End, ImmutableDictionary<TextBinding, (int From, int To)> Bound)> Sequenced(
-		IReadOnlyList<Node> parts, int index, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph)
+		IReadOnlyList<Node> parts, int index, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph, Live? live, Setting? setting)
 	{
 		if (index == parts.Count)
 		{
@@ -294,18 +378,18 @@ static class ReferenceInterpreter
 			yield break;
 		}
 
-		foreach (var (end, after) in Ends(parts[index], text, at, bound, graph))
-			foreach (var rest in Sequenced(parts, index + 1, text, end, after, graph))
+		foreach (var (end, after) in Ends(parts[index], text, at, bound, graph, live, setting))
+			foreach (var rest in Sequenced(parts, index + 1, text, end, after, graph, live, setting))
 				yield return rest;
 	}
 
 	static IEnumerable<(int End, ImmutableDictionary<TextBinding, (int From, int To)> Bound)> Turns(
-		Node body, int min, int max, int taken, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph)
+		Node body, int min, int max, int taken, string text, int at, ImmutableDictionary<TextBinding, (int From, int To)> bound, RecognitionGraph graph, Live? live, Setting? setting)
 	{
 		var zeroWidth = false;
 
 		if (taken < max)
-			foreach (var (end, after) in Ends(body, text, at, bound, graph))
+			foreach (var (end, after) in Ends(body, text, at, bound, graph, live, setting))
 			{
 				// A turn that consumed nothing is not recursed into — it would recurse for
 				// ever — but it is not discarded either: the engine counts such turns, so
@@ -318,7 +402,7 @@ static class ReferenceInterpreter
 					continue;
 				}
 
-				foreach (var rest in Turns(body, min, max, taken + 1, text, end, after, graph))
+				foreach (var rest in Turns(body, min, max, taken + 1, text, end, after, graph, live, setting))
 					yield return rest;
 			}
 

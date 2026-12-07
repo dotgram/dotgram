@@ -24,11 +24,12 @@ namespace DotGram.Grammar.Model;
 /// </para>
 /// <para>
 /// Every such rule is still compiled, and the grammar still built, and told (GRAM5021). Where nothing
-/// is read after the call back (<see cref="Passes"/>), the rule is marked: it gets a check at its
+/// is read after the call back (<see cref="Blocking"/>), the rule is marked: it gets a check at its
 /// entry, which cuts an entry at a position the rule already stands at, at once (the reader and the
 /// engine print it from this fact). Where something is, a parse may need the rule entered there more
-/// than once, and no check on the rule and the position is exact: such a rule is not marked, and is
-/// written as it always was, as is every other rule.
+/// than once, and no check on the rule and the position is exact: such a rule is not marked but
+/// bounded (<see cref="Bounded"/>): its entries at one position are counted, and one deeper than the
+/// input left could need fails, so that every parse ends. Every other rule is written as it always was.
 /// </para>
 /// <para>
 /// Worked out once a graph, on the graph as it is emitted: after every pass that makes or rewrites
@@ -55,7 +56,10 @@ static class Reentry
 		/// <summary>The rules cut at once: those of a cycle that passes on what follows it unchanged.</summary>
 		public readonly HashSet<RuleSymbol> Marked = [];
 
-		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept)> Told = [];
+		/// <summary>The rules that come back to themselves where they stand and are not cut at once: their entries at one position are counted.</summary>
+		public readonly HashSet<RuleSymbol> Bounded = [];
+
+		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept, Blocks Why)> Told = [];
 	}
 
 	static readonly Facts None = new();
@@ -79,13 +83,49 @@ static class Reentry
 	/// <para>
 	/// Not so where what is read depends on more than the text and the position: a <c>when</c> or a <c>switch</c> that
 	/// reads a value the cycle builds, which grows with the depth, or a hook on the cycle that reads or writes the
-	/// <c>context</c>. Such a rule, like one with something left to read after the call back, is not marked: it is written
-	/// as it always was, and read as it is written.
+	/// <c>context</c>. Such a rule, like one with something left to read after the call back, is not marked: it is read as
+	/// it is written, and its entries at one position are counted instead (<see cref="Bounded"/>).
 	/// </para>
 	/// </remarks>
 	public static bool Marked(RecognitionGraph graph, RuleSymbol rule)
 	{
 		return Of(graph).Marked.Contains(rule);
+	}
+
+	/// <summary>
+	/// Whether a rule can come back to itself where it stands and is not marked: its live entries at one position are
+	/// counted, and an entry deeper than the input left from there, plus one, fails as an alternative does, so that every
+	/// parse ends.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Reading is a search in depth over every way the rule can be read. Where each way round reads at least one
+	/// character after the call back, a reading that ends with <c>k</c> entries of the rule live at one position has read
+	/// at least <c>k - 1</c> characters from there, so an entry deeper than the input left plus one is on no way to a
+	/// reading that ends: cutting it takes away only ways that fail, or that the search would never have come back from,
+	/// and leaves every other in its order. There the count changes no answer a parse without it gives, whatever a guard on
+	/// the way reads of the values the levels build, and ends every parse that went round in this rule.
+	/// </para>
+	/// <para>
+	/// Elsewhere the levels at one position may differ by more than the text, and a reading may need the rule entered there
+	/// more often: where a way round may read nothing after the call back and a guard reads a value that grows with each
+	/// level, where a hook on the way reads or writes the <c>context</c> (what a cut entry would have written is gone for
+	/// the readings after it), or where a lookahead, braces or a repetition sees what an entry answers. Such a rule is
+	/// counted all the same: a reading that needed it deeper than the input left plus one at one position is refused, and
+	/// in return no parse goes round for ever.
+	/// </para>
+	/// </remarks>
+	public static bool Bounded(RecognitionGraph graph, RuleSymbol rule)
+	{
+		return Of(graph).Bounded.Contains(rule);
+	}
+
+	/// <summary>The rules of a graph with a check at their entry, marked or bounded, in the order of its rules.</summary>
+	public static IReadOnlyList<RuleSymbol> CheckedRules(RecognitionGraph graph)
+	{
+		var facts = Of(graph);
+
+		return [.. graph.Rules.Where(rule => facts.Marked.Contains(rule) || facts.Bounded.Contains(rule))];
 	}
 
 	/// <summary>Whether a rule can come back to itself where it stands, through a recognizer that does not move: marked or not.</summary>
@@ -94,10 +134,12 @@ static class Reentry
 		return Of(graph).Found.Contains(rule);
 	}
 
-	/// <summary>Whether any rule of the graph is marked: where none is, nothing of the check is written.</summary>
+	/// <summary>Whether any rule of the graph is marked or bounded: where none is, nothing of the check is written.</summary>
 	public static bool Any(RecognitionGraph graph)
 	{
-		return Of(graph).Marked.Count > 0;
+		var facts = Of(graph);
+
+		return facts.Marked.Count > 0 || facts.Bounded.Count > 0;
 	}
 
 	/// <summary>The marked rules of a graph, in the order of its rules.</summary>
@@ -126,7 +168,7 @@ static class Reentry
 
 		var facts = Of(graph);
 
-		foreach (var (closing, cycle, cut, refused, kept) in facts.Told)
+		foreach (var (closing, cycle, cut, refused, kept, why) in facts.Told)
 		{
 			// The message of a rule the rewrite cannot take said of it why it is read as written, and that is the reason; the one below,
 			// which names a guard or a hook, is not.
@@ -137,17 +179,29 @@ static class Reentry
 			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
 			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
 
-			// Where nothing is read after the call back, an entry where one already stands is cut at once; elsewhere a
-			// parse may need several there, one for each thing pending, and the rule is read as it is written.
-			var said = cut
+			// Where nothing is read after the call back and nothing but the text is read on the way, an entry where one already
+			// stands is cut at once; elsewhere a parse may need several there, and the rule's entries at a position are counted.
+			// Where something has to be read after every call back and nothing else keeps the cut away, the count changes no
+			// answer; elsewhere it may.
+			var exact = why == Blocks.Reads || why == (Blocks.Reads | Blocks.Value) || why == (Blocks.Reads | Blocks.Strength);
+			var said  = cut
 				? "An entry of it where one already stands, with nothing read after the call back, would only repeat that " +
 					"one, and fails as an alternative does instead of going round for ever."
-				: "Something is read after the call back, so no check of the entry tells one that is needed from one that only " +
-					"goes round, and the rule is not read as its left recursion without the recognizer either: " +
-					(kept ?? "the recognizer and the call back are not in one alternative of a rule that calls itself, which is " +
-						"the one shape read so (write the recognizer before the call back in the rule that comes back)") +
-					". The rule is read as it is written, and where the recognizer does not " +
-					"move, a parse that has to give up on that alternative goes round until the stack or memory runs out.";
+				: $"No entry of it is cut at once: {Said(why)}" +
+					((why & Blocks.Reads) == 0 || (why & Blocks.Inside) != 0 ? "" :
+						kept is not null ? $", and it is not read as its left recursion without the recognizer either: {kept}" :
+						cycle.Through.Count > 0 ? ", and it is not read as its left recursion without the recognizer either: the " +
+							"recognizer and the call back are not in one alternative of a rule that calls itself, which is the one shape " +
+							"read so (write the recognizer before the call back in the rule that comes back)" : "") +
+					". The rule is read as it is written, and where the recognizer does not move, its entries at one position " +
+					"are counted: one deeper than the input left from there, plus one, fails as an alternative does, so every parse " +
+					"ends. " +
+					(exact
+						? "Every way back reads something after the call back, so a reading that ends never needs it deeper, and the " +
+							"count changes no answer."
+						: "What an entry reads may depend on more than the text and the position, so a reading that needed the rule " +
+							"entered more often than that at one position is not found: the input is refused, or read another way.") +
+					" A refusal can take time exponential in the input or worse: a handful of refused characters can take minutes.";
 
 			told.Add(new GramDiagnostic(
 				Reenters,
@@ -221,10 +275,13 @@ static class Reentry
 
 			facts.Found.UnionWith(members);
 
-			var cut = Passes(around, graph);
+			var why = Blocking(around, graph);
+			var cut = why == Blocks.None;
 
 			if (cut)
 				facts.Marked.UnionWith(members);
+			else
+				facts.Bounded.UnionWith(members);
 
 			// Told once, from the rule written first, on the rule whose call closes the cycle.
 			var first = members.OrderBy(rule => order[rule]).First();
@@ -232,11 +289,11 @@ static class Reentry
 			var (cycle, closing) = Around(first, around, standing, graph);
 
 			// Why the rewrite left the cycle as written, said of the rule that closes it or else of the first that says it.
-			var kept = graph.StandingKept.TryGetValue(closing, out var why)
-				? why
+			var kept = graph.StandingKept.TryGetValue(closing, out var because)
+				? because
 				: component.OrderBy(rule => order[rule]).Select(rule => graph.StandingKept.TryGetValue(rule, out var one) ? one : null).FirstOrDefault(static one => one is not null);
 
-			facts.Told.Add((closing, cycle, cut, component.Any(graph.StandingRefused.Contains), kept));
+			facts.Told.Add((closing, cycle, cut, component.Any(graph.StandingRefused.Contains), kept, why));
 		}
 
 		facts.Told.Sort((one, other) => order[one.Closing].CompareTo(order[other.Closing]));
@@ -244,20 +301,47 @@ static class Reentry
 		return facts;
 	}
 
+	/// <summary>What keeps a cycle from being cut at once (<see cref="Marked"/>): none, or every reason that holds.</summary>
+	[Flags]
+	internal enum Blocks
+	{
+		None      = 0,
+
+		/// <summary>Something that has to read is read after a call back.</summary>
+		Reads     = 1,
+
+		/// <summary>What is read after a call back may read nothing, or may read something.</summary>
+		MayRead   = 2,
+
+		/// <summary>A call back stands inside a lookahead, braces, a repetition that may turn again, a count, a binding or a recovery.</summary>
+		Inside    = 4,
+
+		/// <summary>A rule of the cycle is read at a strength, its operators read after the call it climbs from.</summary>
+		Strength  = 8,
+
+		/// <summary>A hook the cycle reaches names the context.</summary>
+		Context   = 16,
+
+		/// <summary>A guard or a selector reads a value built by something that reads the cycle.</summary>
+		Value     = 32,
+	}
+
 	/// <summary>
-	/// Whether a cycle passes on what follows it unchanged, and reads nothing but the text and the position on the way
+	/// Why a cycle does not pass on what follows it unchanged and read nothing but the text and the position on the way
 	/// (<see cref="Marked"/>): the rules of a component, each call among them that may be reached without moving the last
 	/// thing read, none of them read at a strength, no value built around it read by a guard, and no context.
 	/// </summary>
-	static bool Passes(HashSet<RuleSymbol> around, RecognitionGraph graph)
+	static Blocks Blocking(HashSet<RuleSymbol> around, RecognitionGraph graph)
 	{
+		var why = Blocks.None;
+
 		// A rule read at a strength reads its operators after the call it climbs from.
 		if (around.Any(graph.Climbing.ContainsKey))
-			return false;
+			why |= Blocks.Strength;
 
 		foreach (var rule in around)
-			if (graph.Bodies.TryGetValue(rule, out var body) && !Last(body, around, graph))
-				return false;
+			if (graph.Bodies.TryGetValue(rule, out var body))
+				why |= After(body, around, graph);
 
 		// What the cycle reads and what reads its values: every rule that reaches it, and every rule it reaches.
 		var reaching = Reaching(around, graph, inward: true);
@@ -265,51 +349,71 @@ static class Reentry
 
 		foreach (var rule in reached)
 			if (graph.Bodies.TryGetValue(rule, out var body) && NodeWalk.Reading(body, graph).Any(node => NamesContext(node, graph)))
-				return false;
+				why |= Blocks.Context;
 
 		foreach (var rule in reaching)
 			if (graph.Bodies.TryGetValue(rule, out var body) && GuardsRead(body, reaching, graph))
-				return false;
+				why |= Blocks.Value;
 
-		return true;
+		return why;
 	}
 
 	/// <summary>
-	/// Whether every call of a body into the component that may be reached without moving is the last thing its
-	/// alternative reads: the walk of <see cref="LeftCalls"/>, told at each part whether anything is read after it.
+	/// What follows the calls of a body into the component that may be reached without moving: nothing, something that
+	/// has to read, something that may read nothing, or a part that reads the call's answer besides its alternative.
 	/// </summary>
-	static bool Last(Node body, HashSet<RuleSymbol> around, RecognitionGraph graph)
+	static Blocks After(Node body, HashSet<RuleSymbol> around, RecognitionGraph graph)
 	{
-		var pending = new Stack<(Node Node, bool Last)>();
+		var why     = Blocks.None;
+		var pending = new Stack<(Node Node, bool Last, bool Reads, bool Inside)>();
 
-		pending.Push((body, true));
+		pending.Push((body, true, false, false));
 
 		while (pending.Count > 0)
 		{
-			var (node, last) = pending.Pop();
+			var (node, last, reads, inside) = pending.Pop();
 
 			switch (node)
 			{
 				case Node.Call(var callee, _):
-					if (!last && around.Contains(callee))
-						return false;
+					if (!around.Contains(callee))
+						break;
+
+					if (inside)
+						why |= Blocks.Inside;
+					else if (reads)
+						why |= Blocks.Reads;
+					else if (!last)
+						why |= Blocks.MayRead;
 
 					break;
 
 				case Node.Sequence(var nodes):
+				{
+					// Whether something after each part has to read: the parts after it, or what follows the sequence.
+					var after = new bool[nodes.Count];
+					var then  = reads;
+
+					for (var i = nodes.Count - 1; i >= 0; i--)
+					{
+						after[i] = then;
+						then   |= !FirstSets.MayStandStill(nodes[i], graph);
+					}
+
 					for (var i = 0; i < nodes.Count; i++)
 					{
-						pending.Push((nodes[i], last && i == nodes.Count - 1));
+						pending.Push((nodes[i], last && i == nodes.Count - 1, after[i], inside));
 
 						if (!FirstSets.MayStandStill(nodes[i], graph))
 							break;
 					}
 
 					break;
+				}
 
 				case Node.Choice(var nodes):
 					foreach (var child in nodes)
-						pending.Push((child, last));
+						pending.Push((child, last, reads, inside));
 
 					break;
 
@@ -318,28 +422,54 @@ static class Reentry
 				{
 					var recovers = graph.Recoveries.TryGetValue(node, out var recovery);
 
-					pending.Push((repeated, last && most == 1 && !recovers));
+					pending.Push((repeated, last && most == 1 && !recovers, reads, inside || most != 1 || recovers));
 
 					if (recovers)
-						pending.Push((recovery!.Sync, false));
+						pending.Push((recovery!.Sync, false, reads, true));
 
 					break;
 				}
 
 				// What builds a value or marks the extent reads nothing; a guard on a value is asked of the whole grammar.
-				case Node.Capture  (_, var captured):    pending.Push((captured, last)); break;
-				case Node.Construct(var built, _):       pending.Push((built, last));    break;
-				case Node.Marked   (var marked, _):      pending.Push((marked, last));   break;
+				case Node.Capture  (_, var captured):    pending.Push((captured, last, reads, inside)); break;
+				case Node.Construct(var built, _):       pending.Push((built, last, reads, inside));    break;
+				case Node.Marked   (var marked, _):      pending.Push((marked, last, reads, inside));   break;
 
 				// A lookahead goes back to where it began, a { } commits to what it read, a binding is read again later.
-				case Node.Bind     (_, var bound, _):    pending.Push((bound, false));   break;
-				case Node.Counted  (var counted, _, _):  pending.Push((counted, false)); break;
-				case Node.Atomic   (var atomic):         pending.Push((atomic, false));  break;
-				case Node.Lookahead(_, var ahead):       pending.Push((ahead, false));   break;
+				case Node.Bind     (_, var bound, _):    pending.Push((bound, false, reads, true));    break;
+				case Node.Counted  (var counted, _, _):  pending.Push((counted, false, reads, true));  break;
+				case Node.Atomic   (var atomic):         pending.Push((atomic, false, reads, true));   break;
+				case Node.Lookahead(_, var ahead):       pending.Push((ahead, false, reads, true));    break;
 			}
 		}
 
-		return true;
+		return why;
+	}
+
+	/// <summary>The reasons of <see cref="Blocks"/>, as the build says them.</summary>
+	static string Said(Blocks why)
+	{
+		var said = new List<string>();
+
+		if ((why & Blocks.Reads) != 0)
+			said.Add("something is read after the call back");
+
+		if ((why & Blocks.MayRead) != 0)
+			said.Add("what is read after the call back may read nothing or something");
+
+		if ((why & Blocks.Inside) != 0)
+			said.Add("the call back stands inside a lookahead, braces, a repetition, a count, a binding or a 'recover', which read its answer besides the rest of its alternative");
+
+		if ((why & Blocks.Strength) != 0)
+			said.Add("it is read at a strength");
+
+		if ((why & Blocks.Context) != 0)
+			said.Add("a hook on the way reads or writes the 'context'");
+
+		if ((why & Blocks.Value) != 0)
+			said.Add("a 'when' or a 'switch' reads a value the cycle builds, which grows with each entry");
+
+		return Joined(said);
 	}
 
 	/// <summary>The rules of a component and every rule that calls into it (<paramref name="inward"/>), or that it calls.</summary>

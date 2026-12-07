@@ -44,6 +44,9 @@ namespace DotGram.Grammar.Emit;
 /// which a reading writes as it goes and never puts back;</description></item>
 /// <item><description><c>gives back</c> — a rule marked <c>?</c>, which can be asked for another
 /// reading after it answered;</description></item>
+/// <item><description><c>counted</c> — a rule that comes back to itself where it stands and counts its
+/// entries there (<see cref="Reentry.Bounded"/>): an entry inside its own chain reads under a bound
+/// the outermost does not, and what it read is no answer for a shallower entry;</description></item>
 /// <item><description><c>recover</c> — every rule of a machine that recovers: a recovery reads its
 /// continuation and its element at one position and records what it rejected, which a remembered
 /// failure would not record again;</description></item>
@@ -193,6 +196,7 @@ sealed partial class Machine
 				"context"    => "reaches a hook that names its context",
 				"gives back" => "is marked '?' and can be asked for another reading",
 				"characters" => "reads a literal of more than one character",
+				"counted"    => "comes back to itself through a recognizer that does not move, and counts its entries",
 				_            => why,
 			}))
 			: "no rule of the recursion is an entry of it that the failure memo remembers";
@@ -440,8 +444,11 @@ sealed partial class Machine
 
 		foreach (var rule in candidates)
 		{
+			// A rule whose entries at one position are counted answers, at a depth, only what is left below it: what an
+			// entry inside its own chain read is no answer a shallower entry there could take.
 			var why = whole ??
 				(_opens is not null && _opens.Contains(rule) ? "gives back" :
+				Reentry.Bounded(_graph, rule) ? "counted" :
 				reach!.TryGetValue(rule, out var found) ? found : null);
 
 			if (why is null)

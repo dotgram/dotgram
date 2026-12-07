@@ -4046,12 +4046,31 @@ ordinary C# rules.
   up on the recursive alternative it went round, and ended only where the stack or the memory
   did. Where the rule is read as it is written still — a `when`, a `switch` or a condition in the
   rule or in a rule that calls into it, a `context` declared anywhere in the grammar, or the rule
-  without the recognizer has no value §4.3 gives it (§4.3 lists the rest) — a parse that has to give up on
-  the recursive alternative still goes round where the recognizer does not move, and
-  `GRAM5021` says so. The same holds for a cycle with nothing read after the call back where such a
-  `when`, `switch` or hook is on the way: what it reads then depends on more than the position,
-  and the entry is not cut. The repetition, `Frames = @ReadFrame* & eof`, or a recognizer that
-  moves whenever it succeeds, needs no check; write the progress into the input position.
+  without the recognizer has no value §4.3 gives it (§4.3 lists the rest) — its entries at one
+  position are counted, and an entry deeper than the input left from there, plus one, fails as an
+  alternative that did not match: every parse ends. Where every way back reads something after
+  the call back, a reading that ends never needs the rule deeper than that, so the count changes no
+  answer and only ends the parse that went round. Where a way back may read nothing after the call
+  back, where a `when` reads a value that grows with each entry, where a hook on the way reads or
+  writes the `context`, or where a lookahead, braces, a repetition, a count, a binding or a
+  `recover` reads what an entry answers, the entries at one position can differ by more than the
+  text, and the count can change what a parse answers that ended before: a reading that needed the
+  rule entered more often than the input left plus one at one position is not found, so the input
+  is refused — `T : @int = x: F & when @(x >= 5) => @(x)` over `F : @int = eof => @(0) | @Still &
+  g: F => @(g + 1)` refuses the empty input that 0.3.0 accepted as 5 — or read another way, which
+  can accept what was refused (a guard on a `context` the failed entries no longer bump) and moves
+  where a refusal is and what it says; under a negative lookahead the answer can depend on how much
+  input is left, since the count cuts an alternation of signs at a depth the input decides. The cut
+  at once of a cycle with nothing read after the call back is made only where nothing on the way
+  reads more than the text: no lookahead, braces, repetition, count, binding or `recover` around
+  the call back, no strength, no `when` or `switch` that reads a value the cycle builds and no hook
+  that names the `context`; such a cycle is counted instead. A refusal costs time: up to the square
+  of the input left where the rule comes back once and what follows the call back reads one way (a
+  `find` over a text of refused starts up to the cube), and exponential in the input or worse where
+  it comes back twice or what follows reads in several ways — a handful of refused characters can
+  take minutes. `GRAM5021` says how the rule is read. The repetition, `Frames = @ReadFrame* &
+  eof`, or a recognizer that moves whenever it succeeds, needs no check; write the progress into
+  the input position.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects

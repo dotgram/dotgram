@@ -168,8 +168,8 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// The check is printed in both shapes a rule read by methods takes: in the method that reads the rule again
-	/// where it has a way back into it, and in a method in front of it where it has none; and nothing of it is printed
-	/// for a cycle with something read after the call back.
+	/// where it has a way back into it, and in a method in front of it where it has none; and for a cycle with something
+	/// read after the call back, the count of the entries standing at a position instead of the cut.
 	/// </summary>
 	[Fact]
 	public void Both_shapes_of_the_reader_are_checked()
@@ -188,8 +188,9 @@ public sealed class ReentryTests
 		var dispatched = Source(Table.Single(static row => row.Name == "dispatched").Grammar);
 		var tail       = Source(Table.Single(static row => row.Name == "tail").Grammar);
 
-		Assert.DoesNotContain("standing", plain, StringComparison.Ordinal);
-		Assert.DoesNotContain("reentr", plain, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("if (reentries > text.Length - pos)", plain, StringComparison.Ordinal);
+		Assert.Contains("standings0 = reentries;", plain, StringComparison.Ordinal);
+		Assert.DoesNotContain("standings", dispatched, StringComparison.Ordinal);
 		Assert.Contains("var read = Reentering_T(pos);", dispatched, StringComparison.Ordinal);
 		Assert.DoesNotContain("Reentering_T", tail, StringComparison.Ordinal);
 
@@ -282,11 +283,11 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A recursion that ends only because a construction wrote the context and the recognizer read it on the next
-	/// entry at the same position is not checked: what the context says is not the position's. It is written as the
-	/// parser without the check is.
+	/// entry at the same position is not cut at once — what the context says is not the position's — but counted, as
+	/// every rule that comes back to itself where it stands is: every parse of it ends.
 	/// </summary>
 	[Fact]
-	public void A_recursion_that_moves_only_through_the_context_is_not_checked()
+	public void A_recursion_that_moves_only_through_the_context_is_counted()
 	{
 		const string Grammar = "context : @Ctx\nA : @int = \"\" => @(context.Bump())\nT : @int = @Stand & a: A & n: T => @(n) | 'x' => @(0)\nparse T";
 
@@ -320,7 +321,9 @@ public sealed class ReentryTests
 				}
 			}).ToArray();
 
-			Assert.Equal(sources[1], sources[0]);
+			Assert.NotEqual(sources[1], sources[0]);
+			Assert.Contains("reentries", sources[0], StringComparison.Ordinal);
+			Assert.DoesNotContain("reentries", sources[1], StringComparison.Ordinal);
 		}
 	}
 
@@ -579,7 +582,7 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A cycle through a rule made out of a nested recovery is found on the rule as made, and told once; cut at once
-	/// where nothing is read after the call back.
+	/// where nothing is read after the call back, counted where something is.
 	/// </summary>
 	[Fact]
 	public void A_cycle_through_a_lifted_rule_is_told()
@@ -590,7 +593,8 @@ public sealed class ReentryTests
 		var graph = ExponentialRepetitionTests.Graph(Counted + "\nparse T", lexical: false, out _);
 
 		Assert.Contains(graph.Rules, rule => graph.Lifted.ContainsKey(rule) && Reentry.Found(graph, rule));
-		Assert.False(Reentry.Any(graph));
+		Assert.Empty(Reentry.MarkedRules(graph));
+		Assert.Contains(graph.Rules, rule => graph.Lifted.ContainsKey(rule) && Reentry.Bounded(graph, rule));
 		Assert.Single(Reported(Counted), static one => one.Id == Reentry.Reenters);
 		Assert.Single(Reported(Cut), static one => one.Id == Reentry.Reenters);
 
@@ -619,7 +623,7 @@ public sealed class ReentryTests
 		Assert.Equal(GramSeverity.Info, Assert.Single(said).Severity);
 		Assert.Contains(told, said[0].Message, StringComparison.Ordinal);
 		Assert.Equal(cut, said[0].Message.Contains("fails as an alternative does instead of going round for ever", StringComparison.Ordinal));
-		Assert.Equal(!cut, said[0].Message.Contains("goes round until the stack or memory runs out", StringComparison.Ordinal));
+		Assert.Equal(!cut, said[0].Message.Contains("so every parse ends", StringComparison.Ordinal));
 	}
 
 	[Theory]
@@ -674,6 +678,29 @@ public sealed class ReentryTests
 
 		Assert.True(read > 30, $"Only {read} shipped grammars were read; the walk over the repository is broken.");
 		Assert.Empty(marked);
+	}
+
+	/// <summary>
+	/// A counted rule is told what keeps its entries from being cut at once, in its own words — not a shape it does not
+	/// have — whether the count can change an answer, and what a refusal can cost.
+	/// </summary>
+	[Theory]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", "something is read after the call back", true)]
+	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "a 'when' or a 'switch' reads a value the cycle builds", false)]
+	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "what is read after the call back may read nothing or something", false)]
+	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "a hook on the way reads or writes the 'context'", false)]
+	[InlineData("T = R & 'c'\nR = @Still | @Still & ?=R & 'x'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & { A } & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & (A)+ & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
+	public void A_counted_rule_is_told_its_own_reason(string grammar, string reason, bool exact)
+	{
+		var told = Assert.Single(Reported(grammar), static one => one.Id == Reentry.Reenters);
+
+		Assert.Contains(reason, told.Message, StringComparison.Ordinal);
+		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
+		Assert.Contains("a handful of refused characters can take minutes", told.Message, StringComparison.Ordinal);
+		Assert.Equal(exact, told.Message.Contains("the count changes no answer", StringComparison.Ordinal));
+		Assert.DoesNotContain("not in one alternative", told.Message, StringComparison.Ordinal);
 	}
 
 	static IReadOnlyList<GramDiagnostic> Reported(string grammar)
