@@ -257,7 +257,7 @@ public sealed class GeneratorGuideTests
 	const string AppendixBegin = "<!-- generated from docs/diagnostics.md: begin -->";
 	const string AppendixEnd   = "<!-- generated from docs/diagnostics.md: end -->";
 
-	static readonly Regex Row = new(@"^\| <a id=""gram[0-9]{4}""></a>`(?<id>GRAM[0-9]{4})` \| (?<severity>\w+) \| (?<title>.*?) \| ", RegexOptions.Multiline);
+	static readonly Regex Row = new(@"^\| <a id=""gram[0-9]{4}""></a>`(?<id>GRAM[0-9]{4})` \| (?<severity>\w+(?: / \w+)?) \| (?<title>.*?) \| ", RegexOptions.Multiline);
 
 	static readonly Regex RetiredRow = new(@"^\| `(?<id>GRAM[0-9]{4})` \| ", RegexOptions.Multiline);
 

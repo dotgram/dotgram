@@ -52,6 +52,8 @@ public sealed class WalkGuardTests
 		["GrammarNormalizer.Ethereal"] = "one tail's tree; a call is a leaf",
 		["GrammarNormalizer.Called"] = "one body's tree; a call is collected, not followed",
 		["GrammarNormalizer.NamesACall"] = "one capture's tree; a call is a leaf",
+		["Reentry.OneWay"] = "one part of one rule's tree before a call back; a call is a leaf",
+		["Reentry.Standing"] = "the parts of a cycle's rules joined one level deep; a call is a leaf (GramParser.MaxNesting)",
 		["GrammarNormalizer.Gather | GrammarNormalizer.Step"] = "one alternative's tree; a call is collected, not followed",
 		["GrammarNormalizer.Visit"] = "one alternative's tree; a call is joined, not followed",
 		["GramParser.ParseDeclaration | GramParser.ParseNamespace | GramParser.ParseNamespaceWithin"] =

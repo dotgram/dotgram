@@ -5,6 +5,7 @@ using System.Reflection;
 
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Model;
 using DotGram.Language;
 
 using Xunit;
@@ -82,7 +83,8 @@ public sealed class RecoveryTurnRecordTests
 
 	/// <summary>
 	/// The same record reached through a recognizer that stands, where the rule comes back to itself at the same place:
-	/// the parse refuses or goes round, as such a rule may (docs/syntax.md §7.2), and throws nothing else.
+	/// its cycle is no chain (the turns read a run of <c>'c'</c> two ways, or may read nothing), so the build refuses it
+	/// (docs/syntax.md §7.2); with the chain test taken away the parse refuses or goes round, and throws nothing else.
 	/// </summary>
 	[Theory]
 	[InlineData("('c')+ recover 'c'")]
@@ -94,9 +96,31 @@ public sealed class RecoveryTurnRecordTests
 			$"A : @int = B => @(5) | @Still & i: A & {turns} & when @(i != 2) => @(i + 1)\n" +
 			"B = 'a' | 'b'";
 
+		Assert.Contains(
+			GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+			{
+				ClassName      = "Probe",
+				SymbolResolver = PermissiveSymbolResolver.Instance,
+				CSharpScanner  = RoslynCSharpScanner.Instance,
+			}).Diagnostics,
+			static one => one.Id == Reentry.Reenters && one.Severity == GramSeverity.Error);
+
 		foreach (var direct in new[] { true, false })
 		{
-			var parser = Build(grammar, direct, buffered: false, host: CountedHost);
+			var was = Reentry.ChainTestDisabledForTesting;
+
+			Assembly parser;
+
+			try
+			{
+				Reentry.ChainTestDisabledForTesting = true;
+
+				parser = Build(grammar, direct, buffered: false, host: CountedHost);
+			}
+			finally
+			{
+				Reentry.ChainTestDisabledForTesting = was;
+			}
 
 			foreach (var input in new[] { "aa", "ab", "ba" })
 			{
