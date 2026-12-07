@@ -134,7 +134,8 @@ public sealed class ParseCostHarnessGridTests
 	public void A_tolerated_shape_is_still_exponential(string name, bool direct)
 	{
 		var (subject, reason) = ParseCostFamilies.Tolerated(direct).Single(one => one.Subject.Name == name);
-		var report            = ParseCostHarness.Read(subject);
+
+		var report = ParseCostHarness.Read(subject);
 
 		TestContext.Current.SendDiagnosticMessage(report.Describe());
 

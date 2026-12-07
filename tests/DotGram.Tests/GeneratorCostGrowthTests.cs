@@ -141,7 +141,8 @@ public sealed class GeneratorCostGrowthTests
 		};
 
 		var (depths, counts) = Climb(work, family, Depths);
-		var said             = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
+
+		var said = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
 
 		TestContext.Current.SendDiagnosticMessage($"{analysis}, {family}: {said}");
 
@@ -248,8 +249,9 @@ public sealed class GeneratorCostGrowthTests
 		int[] ladder = [15, 30, 60, 120];
 
 		var (depths, counts) = Climb(RefusalListWork, "diamond", ladder);
-		var exponents        = ParseCostHarness.IncrementExponents(counts);
-		var said             = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
+
+		var exponents = ParseCostHarness.IncrementExponents(counts);
+		var said      = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
 
 		TestContext.Current.SendDiagnosticMessage($"refusal lists over a plain diamond: {said}; increment exponents {string.Join(", ", exponents.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)))}");
 

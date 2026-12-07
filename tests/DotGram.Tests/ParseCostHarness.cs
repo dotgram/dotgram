@@ -655,7 +655,9 @@ static class ParseCostHarness
 		public (long Count, double Milliseconds) Cost(string text)
 		{
 			var watch = Stopwatch.StartNew();
+
 			var (_, passed) = Run(text);
+
 			var elapsed = watch.Elapsed.TotalMilliseconds;
 
 			return (passed ? long.MaxValue : _counters.Sum(static field => (long)field.GetValue(null)!), elapsed);
