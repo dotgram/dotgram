@@ -156,11 +156,11 @@ try {
 			$dir = $sides[$name].Dir
 
 			foreach ($project in $Projects) {
-				# The report level is set to "true" (the full report) on both sides: the property is a switch on a commit that predates the levels and the full level on one that has them.
+				# The report level is "full" on both sides: every commit since the levels (2026-09-21) takes it, and since 2026-12-04 "true" is no level and writes no report. A base older than the levels reads "full" as no report, and is held by the compiler's own count alone.
 				$assembly = [IO.Path]::GetFileNameWithoutExtension($project)
 				$out      = $null
 
-				& taskset -c $cpus dotnet build (Join-Path $dir $project) -c Release -t:Rebuild -v:detailed -m:1 -nodeReuse:false -p:UseSharedCompilation=false -p:DotGramReportGeneration=true -p:ReportAnalyzer=true | ForEach-Object {
+				& taskset -c $cpus dotnet build (Join-Path $dir $project) -c Release -t:Rebuild -v:detailed -m:1 -nodeReuse:false -p:UseSharedCompilation=false -p:DotGramReportGeneration=full -p:ReportAnalyzer=true | ForEach-Object {
 					if (($m = $compilerLine.Match($_)).Success) { $out = $m.Groups['out'].Value }
 					elseif ($out -and ($m = $generatorLine.Match($_)).Success) {
 						if ([IO.Path]::GetFileNameWithoutExtension($out) -eq $assembly) {
