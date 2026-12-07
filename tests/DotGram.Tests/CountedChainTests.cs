@@ -185,6 +185,8 @@ public sealed class CountedChainTests
 	[Theory]
 	[InlineData("C01", true)]
 	[InlineData("C01s", true)]
+	[InlineData("C09", true)]
+	[InlineData("C15s", true)]
 	public void A_chain_refuses_in_quadratic_work(string name, bool direct)
 	{
 		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
