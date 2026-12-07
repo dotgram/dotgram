@@ -72,6 +72,8 @@
 		<Compile Include="..\DotGram.Tests\SourceRoot.cs" Link="Shared\SourceRoot.cs" />
 		<Compile Include="..\DotGram.Tests\CollectibleContext.cs" Link="Shared\CollectibleContext.cs" />
 		<Compile Include="..\DotGram.Tests\DeepCallGraphs.cs" Link="Shared\DeepCallGraphs.cs" />
+		<Compile Include="..\DotGram.Tests\ParseCostHarness.cs" Link="Shared\ParseCostHarness.cs" />
+		<Compile Include="..\DotGram.Tests\ParseCostHarness.Families.cs" Link="Shared\ParseCostHarness.Families.cs" />
 	</ItemGroup>
 
 	<!-- Written once, in the benchmarks (which prints every series as an audit), and read here as a guard held to a baseline (D57). -->

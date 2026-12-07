@@ -1,0 +1,42 @@
+﻿# The shapes whose refusal is exponential today and tolerated as such, until a memo of what a rule read
+# from a place over characters lands. ParseCostHarnessTests holds every entry to STILL being flagged as
+# exponential: the day one is not, the generator has fixed it, and the entry is to be removed from here.
+#
+# One entry a block, a blank line between: family, name, the rule the publication reads, the grammar (one
+# line, \n between rules; or the name of a grammar ParseCostFamilies writes), the pump as
+# before|unit|middle|echo|after, and why it is tolerated.
+
+family: ambiguous repetition
+name: a choice of one unit and two, repeated
+entry: T
+grammar: T = ('a' | 'a' & 'a')+ & 'b'\nparse T
+pump: |a|||b
+reason: a repetition that reads a run in two ways (GRAM4052 warns of it); exponential until the memo over characters
+
+family: ambiguous repetition
+name: a run in a repetition
+entry: T
+grammar: T = ('a'+)* & 'b'\nparse T
+pump: |a|||b
+reason: a repetition that reads a run in two ways (GRAM4052 warns of it); exponential until the memo over characters
+
+family: shared prefix
+name: signs after a nest, over characters
+entry: Start
+grammar: (signed nest over characters)
+pump: |(|a|)-|
+reason: a choice whose alternatives share a recursive prefix, over characters (GRAM4054 tells of it); exponential until the memo over characters
+
+family: shared prefix
+name: a cast-like pair, over characters
+entry: Start
+grammar: (cast-like pair over characters)
+pump: |[|a|]|
+reason: a choice whose alternatives share a recursive prefix, over characters (GRAM4054 tells of it); exponential until the memo over characters
+
+family: shared prefix
+name: a run or an optional recursion before the same run, over characters
+entry: R0
+grammar: R0 = R2 | R1? & R2 | 'c'? | 'x'\nR1 = 'a' & R0 | 'c'\nR2 = 'a' & R2 | 'c'? | 'b'\nparse R0
+pump: |a|||
+reason: a choice whose alternatives read the same run again through a recursion, over characters; no diagnostic tells of this one; exponential until the memo over characters
