@@ -78,7 +78,7 @@ static partial class CSharpEmitter
 		"MaterializeDirectAsksMarks{v}", "MaterializeDirectArm{v}#",
 		"Reader{v}", "Deep{v}", "Same{v}", "Prefix{v}#", "PrefixNext{v}#", "PrefixDepth{v}#", "PrefixLongest{v}#",
 		"PrefixMembers{v}#", "PrefixExpected{v}#", "PrefixMiss{v}#", "Reach{v}", "Letters{v}", "TokenAt{v}", "Text{v}", "Span{v}",
-		"Offer{v}", "Locate{v}", "Searched{v}", "PassedOver{v}", "TurnWalked{v}", "Scanned{v}",
+		"Offer{v}", "Locate{v}", "Searched{v}", "PassedOver{v}", "TurnWalked{v}", "Scanned{v}", "Stepped{v}",
 
 		// Helpers of one each: the call a located factory hands the author's C# to, which records where it was
 		// written; and a machine's, with its variant: what a lexeme's call is said by where it is refused inside

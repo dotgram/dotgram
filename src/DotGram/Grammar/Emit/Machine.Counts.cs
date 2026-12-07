@@ -60,4 +60,32 @@ sealed partial class Machine
 		writer.Line($"{counter}++;");
 		writer.Line("#endif");
 	}
+
+	/// <summary>
+	/// The counter of an engine's steps: every rule it calls and every failure it goes back from. The direct
+	/// reader's entry counters say what a reading by methods cost; this says it of the engine, which has none.
+	/// </summary>
+	string Stepped => Tag.Named("Stepped");
+
+	/// <summary>Declares <see cref="Stepped"/>, where an engine is written with its counters.</summary>
+	/// <param name="file">Where the engine's own fields are written.</param>
+	void DeclareStepped(Writer file)
+	{
+		if (!CountsRules)
+			return;
+
+		file.Line("#if DOTGRAM_COUNTS");
+		file.Line("// The rules the engine called and the failures it went back from, for a test that counts them;");
+		file.Line("// compiled only under DOTGRAM_COUNTS, which no project defines, and not a supported setting.");
+		file.Line($"internal static long {Stepped} = 0;");
+		file.Line("#endif");
+		file.Line();
+	}
+
+	/// <summary>Counts a step of the engine (<see cref="Stepped"/>): a call of a rule, or a failure gone back from.</summary>
+	/// <param name="writer">Where the call or the failure is being written.</param>
+	void CountStep(Writer writer)
+	{
+		CountScanned(writer, Stepped);
+	}
 }
