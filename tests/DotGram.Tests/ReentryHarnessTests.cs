@@ -289,14 +289,19 @@ public sealed class ReentryHarnessTests
 	[ThreadStatic]
 	static string? _refusal;
 
-	static Built? Build(string grammar, bool direct, bool tape, bool buffered, bool unchecked_, bool lexical = false)
+	static Built? Build(string grammar, bool direct, bool tape, bool buffered, bool unchecked_, bool lexical = false, bool chainTest = true)
 	{
 		GramCompilation result;
-		var was = Reentry.Unchecked;
+		var was   = Reentry.Unchecked;
+		var chain = Reentry.ChainTestDisabledForTesting;
 
 		try
 		{
 			Reentry.Unchecked = unchecked_;
+
+			if (!chainTest)
+				Reentry.ChainTestDisabledForTesting = true;
+
 			result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
 			{
 				ClassName      = "Probe",
@@ -311,7 +316,8 @@ public sealed class ReentryHarnessTests
 		}
 		finally
 		{
-			Reentry.Unchecked = was;
+			Reentry.Unchecked                   = was;
+			Reentry.ChainTestDisabledForTesting = chain;
 		}
 
 		if (result.Diagnostics.Any(static one => one.Severity == GramSeverity.Error) || result.Sources.Count == 0)
@@ -461,6 +467,9 @@ public sealed class ReentryHarnessTests
 	sealed class Tally
 	{
 		public int Grammars;
+
+		/// <summary>The grammars whose counted cycle is no chain, refused by the build and compared with the chain test taken away.</summary>
+		public int Refused;
 		public int Marked;
 		public long Equal;
 		public long Ended;
@@ -476,6 +485,54 @@ public sealed class ReentryHarnessTests
 	}
 
 	static void Compare(string grammar, int longest, int longestStreamed, Tally tally)
+	{
+		// A counted cycle that is no chain is refused by the build: its count is held to the oracle all the same, with the
+		// chain test taken away.
+		var unchained = Unchained(grammar, tally.Problems);
+		var was       = Reentry.ChainTestDisabledForTesting;
+
+		if (unchained)
+			System.Threading.Interlocked.Increment(ref tally.Refused);
+
+		try
+		{
+			Reentry.ChainTestDisabledForTesting = unchained;
+
+			Compared(grammar, longest, longestStreamed, tally);
+		}
+		finally
+		{
+			Reentry.ChainTestDisabledForTesting = was;
+		}
+	}
+
+	/// <summary>
+	/// Whether the build refuses a grammar as one whose counted cycle is no chain: a GRAM5021 error, and only where the
+	/// grammar has a counted rule; anything else wrong is a problem.
+	/// </summary>
+	static bool Unchained(string grammar, ConcurrentQueue<string> problems)
+	{
+		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		var refused = result.Diagnostics.Any(static one => one.Id == Reentry.Reenters && one.Severity == GramSeverity.Error);
+
+		if (refused)
+		{
+			var graph = GrammarNormalizer.Normalize(GrammarBinder.Bind(GramParser.Parse(GramLexer.Tokenize(grammar + "\nparse T", RoslynCSharpScanner.Instance)).File));
+
+			if (!graph.Rules.Any(rule => Reentry.Bounded(graph, rule)))
+				problems.Enqueue($"refused as no chain without a counted rule\n{grammar}");
+		}
+
+		return refused;
+	}
+
+	static void Compared(string grammar, int longest, int longestStreamed, Tally tally)
 	{
 		var alphabet = Alphabet(grammar);
 
@@ -648,7 +705,7 @@ public sealed class ReentryHarnessTests
 
 		File.WriteAllText(
 			Path.Combine(Out, report),
-			$"grammars {tally.Grammars}, marked {tally.Marked}; readings generated as without the check {tally.Same}; " +
+			$"grammars {tally.Grammars}, marked {tally.Marked}, refused as no chain {tally.Refused}; readings generated as without the check {tally.Same}; " +
 			$"answers equal {tally.Equal}, same verdict and end with the steps split elsewhere {tally.Resplit} (of {tally.Valued} grammars with a top that shows it), oracle went round {tally.Loops} " +
 			$"(checked ended {tally.Ended}, checked past its cap {tally.Slow}); differing {tally.Differ}; " +
 			$"{tally.Twinned} grammars read the rule where only its first reading is kept and are held to its twin, not to 0.3.0; " +
@@ -735,12 +792,14 @@ public sealed class ReentryHarnessTests
 	/// generated parser answers what the reference answers with the same check — every rule that comes back to itself
 	/// where it stands checked as the generated one checks it — wherever that reference ends; and that reference answers
 	/// what the reference without any check answers wherever the latter ends. Where the checked reference passes its budget,
-	/// nothing is compared; where a hook names the context, the parser is held to being counted.
+	/// nothing is compared; where a hook names the context, the parser is held to being counted. A grammar compiles exactly
+	/// where its counted cycle is a chain: one the build refuses has a counted rule, and is held to the reference with the
+	/// chain test taken away.
 	/// </summary>
 	[Fact]
 	public void The_count_agrees_with_the_reference_with_it_and_without()
 	{
-		var (grammars, bounded, ended, rounds, failures) = (0, 0, 0, 0, new ConcurrentQueue<string>());
+		var (grammars, bounded, refused, ended, rounds, failures) = (0, 0, 0, 0, 0, new ConcurrentQueue<string>());
 
 		var pending = new ConcurrentQueue<string>(WrittenGrammars(Requested));
 
@@ -751,10 +810,27 @@ public sealed class ReentryHarnessTests
 			{
 				try
 				{
-					var (one, ends, round) = Referenced(grammar, failures);
+					var unchained = Unchained(grammar, failures);
+					var was       = Reentry.ChainTestDisabledForTesting;
+
+					(bool Bounded, int Ended, int Rounds) counted;
+
+					try
+					{
+						Reentry.ChainTestDisabledForTesting = unchained;
+
+						counted = Referenced(grammar, failures);
+					}
+					finally
+					{
+						Reentry.ChainTestDisabledForTesting = was;
+					}
+
+					var (one, ends, round) = counted;
 
 					System.Threading.Interlocked.Increment(ref grammars);
 					System.Threading.Interlocked.Add(ref bounded, one ? 1 : 0);
+					System.Threading.Interlocked.Add(ref refused, unchained ? 1 : 0);
 					System.Threading.Interlocked.Add(ref ended, ends);
 					System.Threading.Interlocked.Add(ref rounds, round);
 				}
@@ -772,9 +848,9 @@ public sealed class ReentryHarnessTests
 			worker.Join();
 
 		Assert.True(failures.IsEmpty, string.Join("\n\n", failures.Take(10)));
-		Assert.True(bounded > 0 && ended > 0, $"{grammars} grammars, {bounded} with a bounded rule, {ended} inputs the count ends");
+		Assert.True(bounded > refused && refused > 0 && ended > 0, $"{grammars} grammars, {bounded} with a bounded rule, {refused} refused as no chain, {ended} inputs the count ends");
 
-		TestContext.Current.SendDiagnosticMessage($"{grammars} grammars, {bounded} with a bounded rule; {ended} inputs the reference without the check goes round on and the count ends; {rounds} that go round either way");
+		TestContext.Current.SendDiagnosticMessage($"{grammars} grammars, {bounded} with a bounded rule, {refused} of them refused as no chain; {ended} inputs the reference without the check goes round on and the count ends; {rounds} that go round either way");
 	}
 
 	/// <summary>
@@ -1001,19 +1077,25 @@ public sealed class ReentryHarnessTests
 		}
 	}
 
-	/// <summary>A grammar cut in two whose tokenizer reads a rule that comes back to itself compiles, and reads as without the check.</summary>
+	/// <summary>
+	/// A grammar cut in two whose tokenizer reads a rule that comes back to itself compiles, and reads as without the check;
+	/// one whose counted cycle is no chain (a call back inside a repetition) is refused, and reads so with the chain test
+	/// taken away.
+	/// </summary>
 	[Theory]
-	[InlineData("Rest   = @Dot & Rest & 'b' | \"*)\"", "ab (*.*)b")]
-	[InlineData("Rest   = ([^ '*'] | @Dot & Rest)* & \"*)\"", "ab (**)")]
-	[InlineData("Rest   = @Dot & Rest | [^ '*'] & Rest | \"*)\"", "ab (*.x.*)")]
-	public void A_tokenizer_rule_that_comes_back_compiles(string rest, string input)
+	[InlineData("Rest   = @Dot & Rest & 'b' | \"*)\"", "ab (*.*)b", true)]
+	[InlineData("Rest   = ([^ '*'] | @Dot & Rest)* & \"*)\"", "ab (**)", false)]
+	[InlineData("Rest   = @Dot & Rest | [^ '*'] & Rest | \"*)\"", "ab (*.x.*)", true)]
+	public void A_tokenizer_rule_that_comes_back_compiles(string rest, string input, bool chain)
 	{
 		var grammar = "using Lexical;\ntrivia = { ' '* }\nnamespace Lexical\n{\n\ttrivia = none\n\tName   = ['a'..'z']+\n\tRemark = \"(*\" & Rest\n\t" + rest + "\n}\nT = Name & Remark";
 
 		foreach (var direct in new[] { true, false })
 		{
+			Assert.Equal(chain, Build(grammar, direct, tape: false, buffered: false, unchecked_: false, lexical: true) is not null);
+
 			var oracle     = Build(grammar, direct, tape: false, buffered: false, unchecked_: true, lexical: true)!;
-			var checkedOne = Build(grammar, direct, tape: false, buffered: false, unchecked_: false, lexical: true)!;
+			var checkedOne = Build(grammar, direct, tape: false, buffered: false, unchecked_: false, lexical: true, chainTest: chain)!;
 
 			Assert.True(checkedOne.Marked);
 			Assert.StartsWith("ok@", Answer(Patient(oracle.Assembly), input, typeof(string)), StringComparison.Ordinal);
@@ -1084,21 +1166,24 @@ public sealed class ReentryHarnessTests
 
 	/// <summary>
 	/// The changes the release notes name, answer by answer, by methods and in the engine: what the parser without the count
-	/// answered, and what the counted one answers.
+	/// answered, and what the counted one answers. A grammar whose counted cycle is no chain is refused by the build, and
+	/// answers so with the chain test taken away.
 	/// </summary>
 	[Theory]
-	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "", "ok@0 5", "no@0")]
-	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "a", "ok@1 5", "no@")]
-	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "a", "ok@1", "no@")]
-	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "ab", "ok@2", "no@")]
-	[InlineData("context : @Ctx\nT = A & 'x' | when @(context.Depth >= 5) & 'a'\nA = 'a' | @Still & when @(context.Bump() < 10) & A & 'b'", "a", "ok@1", "no@")]
-	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "x", "ok@1", "no@")]
-	public void The_changed_answers_are_the_ones_the_notes_name(string grammar, string input, string before, string after)
+	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "", "ok@0 5", "no@0", true)]
+	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "a", "ok@1 5", "no@", false)]
+	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "a", "ok@1", "no@", true)]
+	[InlineData("context : @Ctx\nT = A & eof\nA = @Still & when @(context.Bump() < 10) & A & 'b' | when @(context.Depth >= 5) & 'a'", "ab", "ok@2", "no@", true)]
+	[InlineData("context : @Ctx\nT = A & 'x' | when @(context.Depth >= 5) & 'a'\nA = 'a' | @Still & when @(context.Bump() < 10) & A & 'b'", "a", "ok@1", "no@", true)]
+	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "x", "ok@1", "no@", true)]
+	public void The_changed_answers_are_the_ones_the_notes_name(string grammar, string input, string before, string after, bool chain)
 	{
 		foreach (var direct in new[] { true, false })
 		{
+			Assert.Equal(chain, Build(grammar, direct, tape: false, buffered: false, unchecked_: false) is not null);
+
 			var oracle     = Build(grammar, direct, tape: false, buffered: false, unchecked_: true)!;
-			var checkedOne = Build(grammar, direct, tape: false, buffered: false, unchecked_: false)!;
+			var checkedOne = Build(grammar, direct, tape: false, buffered: false, unchecked_: false, chainTest: chain)!;
 
 			Assert.StartsWith(before, Answer(Patient(oracle.Assembly), input, typeof(string)), StringComparison.Ordinal);
 			Assert.StartsWith(after, Answer(Patient(checkedOne.Assembly), input, typeof(string)), StringComparison.Ordinal);

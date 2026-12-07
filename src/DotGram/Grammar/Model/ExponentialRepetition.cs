@@ -45,7 +45,7 @@ namespace DotGram.Grammar.Model;
 /// repetition past either is counted and not told.
 /// </para>
 /// </remarks>
-static class ExponentialRepetition
+static partial class ExponentialRepetition
 {
 	/// <summary>How many letters a repetition's automaton is given before a call is taken as opaque.</summary>
 	const int Positions = 256;
@@ -1529,7 +1529,7 @@ static class ExponentialRepetition
 	}
 
 	/// <summary>The product of a repetition's trimmed automaton with itself, and what it shows.</summary>
-	sealed class Product
+	sealed partial class Product
 	{
 		readonly Automaton                 _automaton;
 		readonly Context                   _context;

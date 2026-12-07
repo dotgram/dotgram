@@ -38,12 +38,13 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   (time quadratic in the length of a run refused at its end, in a file where a publication is not read
   by methods, or that names `eos`; nothing is said where the author's own options — `Direct = false`,
   `Lexical = true`, the buffered options, a grammar that recovers — leave no copies to drop), and
-  `GRAM5021` (a rule read as it is written past a recognizer that may not move: a refusal costs time
-  up to the square of the input where the rule comes back to itself once and what follows the call
-  back reads one way, a `find` over a text of refused starts up to the cube, and time exponential in
-  the input or worse where it comes back twice or what follows reads in several ways, where a handful
-  of refused characters can take minutes — bound such input by length and time, or write the rule so
-  that the recognizer moves). Read from a string, such a
+  `GRAM5021` (a rule read as it is written past a recognizer that may not move: it compiles only where
+  its cycle is a chain, [§7.2](syntax.md#72-what-the-c-side-must-guarantee) — each rule of it comes
+  back from one place, read past one way, followed round the cycle by nothing or by something that
+  always reads, and reading no text two ways — and a refusal then costs time quadratic in the input
+  left from where the rule is entered, a `find` over a text of refused starts up to the cube, beside
+  what the rest of the grammar costs; any other such rule is an error, since its refusal could take
+  longer than any power of the input). Read from a string, such a
   refusal goes as deep as the input is long: with `MaxExtraStacks` set, a long refused input ends in
   `InsufficientExecutionStackException` once those stacks are used. Silence
   is not a proof, as those messages say themselves ([diagnostics](diagnostics.md)): no option or check promises linear

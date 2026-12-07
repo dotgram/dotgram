@@ -22,7 +22,12 @@ namespace DotGram.Grammar;
 static class DiagnosticCatalog
 {
 	/// <summary>One identifier's title and severity.</summary>
-	public readonly record struct Entry(string Title, GramSeverity Severity);
+	/// <param name="Also">
+	/// A second severity the identifier may be reported with, where the call site decides which of the two by what it
+	/// found; null for every identifier but the one that needs it (GRAM5021: Information for a cycle the parser reads,
+	/// an error for one it refuses).
+	/// </param>
+	public readonly record struct Entry(string Title, GramSeverity Severity, GramSeverity? Also = null);
 
 	/// <summary>Every identifier in use, by identifier.</summary>
 	public static IReadOnlyDictionary<string, Entry> Entries { get; } = new Dictionary<string, Entry>(StringComparer.Ordinal)
@@ -180,7 +185,7 @@ static class DiagnosticCatalog
 		["GRAM5017"] = new("A construction of a publication read from a reader or lines changes the context", GramSeverity.Info),
 		["GRAM5018"] = new("A name would be written twice into the generated class", GramSeverity.Error),
 		["GRAM5019"] = new("A guard that names context is read again where a terminal's value is built", GramSeverity.Warning),
-		["GRAM5021"] = new("A rule can come back to itself without reading anything, through a recognizer of the host that may succeed without moving", GramSeverity.Info),
+		["GRAM5021"] = new("A rule can come back to itself without reading anything, through a recognizer of the host that may succeed without moving", GramSeverity.Info, GramSeverity.Error),
 		["GRAM5022"] = new("A rule is read without its settled copy because a publication is not read by methods over a string, so a refusal inside a long run of it takes time quadratic in its length", GramSeverity.Warning),
 		["GRAM5023"] = new("A rule is read without its settled copy because the grammar reads segments, so a refusal inside a long run of it takes time quadratic in its length", GramSeverity.Info),
 		["GRAM6001"] = new("A classification target is neither Rule nor Rule.capture", GramSeverity.Warning),
@@ -211,9 +216,21 @@ static class DiagnosticCatalog
 		return Entries.TryGetValue(id, out var entry) ? entry.Title : id;
 	}
 
-	/// <summary>The severity the identifier is reported with, or <paramref name="otherwise"/> where it is not listed.</summary>
+	/// <summary>
+	/// The severity the identifier is reported with, or <paramref name="otherwise"/> where it is not listed, or where it is
+	/// the second severity the identifier's entry allows.
+	/// </summary>
 	public static GramSeverity SeverityOf(string id, GramSeverity otherwise)
 	{
-		return Entries.TryGetValue(id, out var entry) ? entry.Severity : otherwise;
+		if (!Entries.TryGetValue(id, out var entry))
+			return otherwise;
+
+		return entry.Also == otherwise ? otherwise : entry.Severity;
+	}
+
+	/// <summary>The severities an identifier may be reported with, as the reference's Severity column writes them: "Info / Error".</summary>
+	public static string SeveritiesOf(Entry entry)
+	{
+		return entry.Also is { } also ? $"{entry.Severity} / {also}" : entry.Severity.ToString();
 	}
 }

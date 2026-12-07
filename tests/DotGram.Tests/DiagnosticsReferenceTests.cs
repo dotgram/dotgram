@@ -111,7 +111,7 @@ public sealed class DiagnosticsReferenceTests
 
 		foreach (var (id, entry) in DiagnosticCatalog.Entries)
 		{
-			Assert.Equal((entry.Severity.ToString(), entry.Title), rows[id]);
+			Assert.Equal((DiagnosticCatalog.SeveritiesOf(entry), entry.Title), rows[id]);
 			Assert.Contains($"<a id=\"{id.ToLowerInvariant()}\"></a>", active, StringComparison.Ordinal);
 		}
 	}
@@ -149,13 +149,14 @@ public sealed class DiagnosticsReferenceTests
 		{
 			var id = written.StartsWith('"') ? written.Trim('"') : constants.GetValueOrDefault(written.Split('.')[^1]);
 
-			if (id is not null && DiagnosticCatalog.Entries.TryGetValue(id, out var entry) && entry.Severity.ToString() != severity)
-				wrong.Add($"{id} passed as {severity}, listed as {entry.Severity}");
+			// An identifier with two severities is passed either.
+			if (id is not null && DiagnosticCatalog.Entries.TryGetValue(id, out var entry) && entry.Severity.ToString() != severity && entry.Also?.ToString() != severity)
+				wrong.Add($"{id} passed as {severity}, listed as {DiagnosticCatalog.SeveritiesOf(entry)}");
 		}
 	}
 
 	/// <summary>A row of the reference: its identifier, severity and what it says.</summary>
-	static readonly Regex Row = new(@"^\| <a id=""gram[0-9]{4}""></a>`(?<id>GRAM[0-9]{4})` \| (?<severity>\w+) \| (?<title>.*?) \| ", RegexOptions.Compiled | RegexOptions.Multiline);
+	static readonly Regex Row = new(@"^\| <a id=""gram[0-9]{4}""></a>`(?<id>GRAM[0-9]{4})` \| (?<severity>\w+(?: / \w+)?) \| (?<title>.*?) \| ", RegexOptions.Compiled | RegexOptions.Multiline);
 
 	/// <summary>An identifier's constant.</summary>
 	static readonly Regex Constant = new(@"const string (?<name>\w+)\s*=\s*""(?<id>GRAM[0-9]{4})""", RegexOptions.Compiled);

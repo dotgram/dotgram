@@ -670,17 +670,17 @@ public sealed class StandingRecursionOrderTests
 	}
 
 	/// <summary>
-	/// Where the rule without the prefix is a left recursion §4.3 refuses, the rule is read as written, and the build
-	/// says why in the terms of that rule.
+	/// Where the rule without the prefix is a left recursion §4.3 refuses, the rule is read as written where its cycle is a
+	/// chain, and the build says why in the terms of that rule; where it is not a chain, the build refuses it besides.
 	/// </summary>
 	[Theory]
-	[InlineData("A = @Ws & A & 'b'", "no alternative to start from")]
-	[InlineData("A = 'a' | @Ws & A & '+' & A", "recursive on both sides")]
-	[InlineData("A = 'a' | @Ws & A & 'b'?", "a step may read nothing")]
-	[InlineData("A = B | @Ws & A & 'x'\nB = 'b' | @Ws & A & 'y'", "goes through 'B'")]
-	[InlineData("A = 'a' | @Ws & B & 'c'\nB = A & 'b'", "goes through 'B'")]
-	[InlineData("A = @Ws & B & 'c'\nB = A | n: 'b'", "goes through 'B'")]
-	public void Where_the_twin_is_refused_the_rule_is_read_as_written(string rules, string reason)
+	[InlineData("A = @Ws & A & 'b'", "no alternative to start from", true)]
+	[InlineData("A = 'a' | @Ws & A & '+' & A", "recursive on both sides", false)]
+	[InlineData("A = 'a' | @Ws & A & 'b'?", "a step may read nothing", false)]
+	[InlineData("A = B | @Ws & A & 'x'\nB = 'b' | @Ws & A & 'y'", "goes through 'B'", false)]
+	[InlineData("A = 'a' | @Ws & B & 'c'\nB = A & 'b'", "goes through 'B'", true)]
+	[InlineData("A = @Ws & B & 'c'\nB = A | n: 'b'", "goes through 'B'", true)]
+	public void Where_the_twin_is_refused_the_rule_is_read_as_written(string rules, string reason, bool chain)
 	{
 		var result = GramCompiler.Compile("T = A & eof\n" + rules + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
 
@@ -691,8 +691,18 @@ public sealed class StandingRecursionOrderTests
 		Assert.Contains(refused, one => one.Message.Contains(reason, StringComparison.Ordinal));
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
 
-		// What that message said is the reason; the cycle is not told again with another one.
-		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == "GRAM5021" && !GrammarNormalizer.IsStandingRefused(one));
+		// What that message said is the reason; the cycle is not told again with another one, unless it is refused.
+		var more = result.Diagnostics.Where(static one => one.Id == "GRAM5021" && !GrammarNormalizer.IsStandingRefused(one)).ToList();
+
+		if (chain)
+		{
+			Assert.Empty(more);
+		}
+		else
+		{
+			Assert.Equal(GramSeverity.Error, Assert.Single(more).Severity);
+			Assert.Contains("its cycle is not a chain", more[0].Message, StringComparison.Ordinal);
+		}
 	}
 
 	/// <summary>
@@ -768,24 +778,38 @@ public sealed class StandingRecursionOrderTests
 
 	/// <summary>
 	/// The split makes one rule for each set of prefixes that may stand together: a rule past more than three different
-	/// prefixes is not split, and is told so, and its generation costs what one past a single prefix does.
+	/// prefixes is not split, and is told so; its cycle, coming back from each of them, is no chain and is refused, and
+	/// with the chain test taken away its generation costs what one past a single prefix does.
 	/// </summary>
 	[Fact]
 	public void A_rule_past_many_prefixes_is_not_split()
 	{
-		var (one, oneSize) = Generated(1);
-		var (many, manySize) = Generated(8);
+		var (one, oneSize) = Generated(1, chainTest: true);
+		var (many, _) = Generated(8, chainTest: true);
+		var (_, manySize) = Generated(8, chainTest: false);
 
 		Assert.Contains(one.Diagnostics, static told => told.Id == "GRAM5021" && told.Message.Contains("is read as the left recursion", StringComparison.Ordinal));
 		Assert.Contains(many.Diagnostics, static told => GrammarNormalizer.IsStandingRefused(told) && told.Message.Contains("8 different prefixes", StringComparison.Ordinal));
-		Assert.True(manySize < oneSize * 3, $"{manySize} chars past 8 prefixes, {oneSize} past one");
+		Assert.Contains(many.Diagnostics, static told => told.Id == "GRAM5021" && told.Severity == GramSeverity.Error);
+		Assert.True(manySize > 0 && manySize < oneSize * 3, $"{manySize} chars past 8 prefixes, {oneSize} past one");
 
-		static (GramCompilation Result, int Size) Generated(int prefixes)
+		static (GramCompilation Result, int Size) Generated(int prefixes, bool chainTest)
 		{
-			var steps  = Enumerable.Range(0, prefixes).Select(static i => $"?!'{(char)('a' + i)}' & @Ws & Sum & '{(char)('a' + i)}'");
-			var result = GramCompiler.Compile("T = Sum & eof\nSum = '1' | " + string.Join(" | ", steps) + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
+			var was = Reentry.ChainTestDisabledForTesting;
 
-			return (result, result.Sources.Sum(static source => source.Text.Length));
+			try
+			{
+				Reentry.ChainTestDisabledForTesting = !chainTest;
+
+				var steps  = Enumerable.Range(0, prefixes).Select(static i => $"?!'{(char)('a' + i)}' & @Ws & Sum & '{(char)('a' + i)}'");
+				var result = GramCompiler.Compile("T = Sum & eof\nSum = '1' | " + string.Join(" | ", steps) + "\nparse T", Options(direct: true, tape: false, buffered: false, lexical: false));
+
+				return (result, result.Sources.Sum(static source => source.Text.Length));
+			}
+			finally
+			{
+				Reentry.ChainTestDisabledForTesting = was;
+			}
 		}
 	}
 
@@ -929,10 +953,9 @@ public sealed class StandingRecursionOrderTests
 	/// <summary>
 	/// A rule that counts its entries at a position is called twice there after a deep attempt — first where what follows
 	/// refuses every reading of it, then where nothing does: the second call answers as the first would have, with the
-	/// memo asked for and without, over characters and with tokens asked for, and as the parser without the count wherever
-	/// that one ends. What an entry inside the rule's own chain read is never handed to a shallower one: such a rule is not
-	/// remembered, and its grammar, whose syntactic rules call a recognizer, is not cut into tokens either, where alone a
-	/// reader remembers.
+	/// memo asked for and without, and as the parser without the count wherever that one ends; with tokens asked for, the
+	/// trivia woven beside the recognizer makes the cycle no chain, and it is refused. What an entry inside the rule's own
+	/// chain read is never handed to a shallower one: such a rule is not remembered.
 	/// </summary>
 	[Theory]
 	[InlineData("1+2+3",  "ok@5 3")]
@@ -962,6 +985,15 @@ public sealed class StandingRecursionOrderTests
 					options.MemoiseSuccesses = memo;
 
 					var result = GramCompiler.Compile(source + "\nparse T", options);
+
+					// With tokens asked for, trivia is woven before the call back beside the recognizer, which may read the
+					// same space: the cycle is no chain, and is refused.
+					if (lexical)
+					{
+						Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5021" && one.Severity == GramSeverity.Error && one.Message.Contains("'trivia', may be read in more than one way", StringComparison.Ordinal));
+
+						continue;
+					}
 
 					EmittedCode.Quiet(result.Diagnostics.Where(static one => one.Id is not (GramCompiler.BufferedUnsupported or GramCompiler.NotCut or "GRAM4016")));
 

@@ -29,7 +29,9 @@ namespace DotGram.Grammar.Model;
 /// engine print it from this fact). Where something is, a parse may need the rule entered there more
 /// than once, and no check on the rule and the position is exact: such a rule is not marked but
 /// bounded (<see cref="Bounded"/>): its entries at one position are counted, and one deeper than the
-/// input left could need fails, so that every parse ends. Every other rule is written as it always was.
+/// input left could need fails, so that every parse ends. Nothing of a bounded rule is remembered, so it compiles only
+/// where its cycle is a chain (<see cref="Chained"/>), whose refusal costs time quadratic in the input left; any other
+/// bounded cycle is an error (GRAM5021). Every other rule is written as it always was.
 /// </para>
 /// <para>
 /// Worked out once a graph, on the graph as it is emitted: after every pass that makes or rewrites
@@ -59,7 +61,7 @@ static class Reentry
 		/// <summary>The rules that come back to themselves where they stand and are not cut at once: their entries at one position are counted.</summary>
 		public readonly HashSet<RuleSymbol> Bounded = [];
 
-		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept, Blocks Why)> Told = [];
+		public readonly List<(RuleSymbol Closing, Cycle Cycle, bool Cut, bool Refused, string? Kept, Blocks Why, Break? Unchained)> Told = [];
 	}
 
 	static readonly Facts None = new();
@@ -113,6 +115,12 @@ static class Reentry
 	/// the readings after it), or where a lookahead, braces or a repetition sees what an entry answers. Such a rule is
 	/// counted all the same: a reading that needed it deeper than the input left plus one at one position is refused, and
 	/// in return no parse goes round for ever.
+	/// </para>
+	/// <para>
+	/// What a refusal costs is another matter: nothing of a bounded rule is remembered, and each entry at a position reads
+	/// again every reading the entry below it offers. Only a chain (<see cref="Chained"/>) keeps that to time quadratic in
+	/// the input left; a bounded rule whose cycle is not one is refused at compile time, and stays in this set so that a
+	/// test that takes the chain test away (<see cref="ChainTestDisabledForTesting"/>) compiles it as before.
 	/// </para>
 	/// </remarks>
 	public static bool Bounded(RecognitionGraph graph, RuleSymbol rule)
@@ -168,16 +176,43 @@ static class Reentry
 
 		var facts = Of(graph);
 
-		foreach (var (closing, cycle, cut, refused, kept, why) in facts.Told)
+		foreach (var (closing, cycle, cut, refused, kept, why, unchained) in facts.Told)
 		{
+			var at       = (closing.Declaration ?? graph.Origin(closing).Declaration)?.At;
+			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
+			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
+
+			// A counted cycle that is not a chain is refused, whatever else was said of it.
+			if (unchained is not null)
+			{
+				var unbounded = (why & Blocks.Context) != 0
+					? " A hook on the cycle names the 'context', so no reading of it may be skipped either: a cycle like this one " +
+						"cannot be read in time bounded by a power of the input."
+					: graph.Recoveries.Count > 0
+						? " The grammar recovers, and a recovery records what it rejected on every reading, so no reading of the cycle " +
+							"may be skipped either: a cycle like this one cannot be read in time bounded by a power of the input."
+						: "";
+
+				told.Add(new GramDiagnostic(
+					Reenters,
+					$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} succeeds without " +
+					"moving (docs/syntax.md §7.2), and its cycle is not a chain, the one shape whose entries at a position can be " +
+					$"counted at a cost a power of the input bounds: {unchained.Reason}. Read as it is written, a refused input could " +
+					$"take time that grows faster than any power of its length, so the rule is refused.{unbounded} " +
+					$"{unchained.Fix.Replace("{hook}", cycle.Recognizers.Count == 0 ? "@Ws" : "@" + cycle.Recognizers[0])} " +
+					"Or, where the hook reads white space, move that into 'trivia' and drop the hook, and where the hook always " +
+					"reads something, read that in the grammar: the rule then reads as ordinary left recursion (§4.3).",
+					at?.Position ?? 0,
+					at?.Length ?? 0,
+					GramSeverity.Error));
+
+				continue;
+			}
+
 			// The message of a rule the rewrite cannot take said of it why it is read as written, and that is the reason; the one below,
 			// which names a guard or a hook, is not.
 			if (refused && !cut)
 				continue;
-
-			var at       = (closing.Declaration ?? graph.Origin(closing).Declaration)?.At;
-			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
-			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
 
 			// Where nothing is read after the call back and nothing but the text is read on the way, an entry where one already
 			// stands is cut at once; elsewhere a parse may need several there, and the rule's entries at a position are counted.
@@ -201,7 +236,10 @@ static class Reentry
 							"count changes no answer."
 						: "What an entry reads may depend on more than the text and the position, so a reading that needed the rule " +
 							"entered more often than that at one position is not found: the input is refused, or read another way.") +
-					" A refusal can take time exponential in the input or worse: a handful of refused characters can take minutes.";
+					" The cycle is a chain — one call back for each of its rules, read past one way, and followed round the " +
+					"cycle by nothing or by something that always reads — so a refusal costs time quadratic in the input left " +
+					"from where the rule is entered, cubic for a search over refused starts, beside what the rest of the " +
+					"grammar costs.";
 
 			told.Add(new GramDiagnostic(
 				Reenters,
@@ -234,6 +272,20 @@ static class Reentry
 
 	[ThreadStatic]
 	static bool _unchecked;
+
+	/// <summary>
+	/// For a test that weighs what a counted cycle costs: takes every counted cycle worked out on this thread while it
+	/// is set for a chain, so that one the build refuses compiles and is counted as it would be without the chain test.
+	/// Not a setting: a refusal of such a parser can take time that grows faster than any power of the input.
+	/// </summary>
+	internal static bool ChainTestDisabledForTesting
+	{
+		get { return _chainTestDisabled; }
+		set { _chainTestDisabled = value; }
+	}
+
+	[ThreadStatic]
+	static bool _chainTestDisabled;
 
 	static Facts Work(RecognitionGraph graph)
 	{
@@ -293,7 +345,10 @@ static class Reentry
 				? because
 				: component.OrderBy(rule => order[rule]).Select(rule => graph.StandingKept.TryGetValue(rule, out var one) ? one : null).FirstOrDefault(static one => one is not null);
 
-			facts.Told.Add((closing, cycle, cut, component.Any(graph.StandingRefused.Contains), kept, why));
+			// A counted cycle is read without a memo, so only a chain keeps what a refusal costs a power of the input.
+			var unchained = cut || ChainTestDisabledForTesting ? null : Chained(around, graph);
+
+			facts.Told.Add((closing, cycle, cut, component.Any(graph.StandingRefused.Contains), kept, why, unchained));
 		}
 
 		facts.Told.Sort((one, other) => order[one.Closing].CompareTo(order[other.Closing]));
@@ -444,6 +499,418 @@ static class Reentry
 		}
 
 		return why;
+	}
+
+	/// <summary>The condition of a chain a counted cycle fails (<see cref="Chained"/>).</summary>
+	internal enum Unchained
+	{
+		/// <summary>The cycle's calls into itself are not one call for each of its rules.</summary>
+		Calls,
+
+		/// <summary>A call back stands inside an option, a repetition, a count, braces, a lookahead or a recovery.</summary>
+		Inside,
+
+		/// <summary>What is read before a call back may be read in more than one way.</summary>
+		Prefix,
+
+		/// <summary>What is read after the call backs, round the whole cycle, may read nothing or something.</summary>
+		Remainder,
+
+		/// <summary>The cycle, read where its recognizers stand, reads some text in two ways.</summary>
+		TwoWays,
+
+		/// <summary>The search for such a text was past its budget.</summary>
+		Budget,
+	}
+
+	/// <summary>Why a counted cycle is not a chain: the condition, what the message says of it, and the fix that fits.</summary>
+	internal sealed record Break(Unchained Condition, string Reason, string Fix);
+
+	/// <summary>A call into a cycle: every node from its rule's body down to it, and whether a recovery's synchronization holds it.</summary>
+	sealed record Site(RuleSymbol Rule, IReadOnlyList<Node> Path, bool Recovered);
+
+	/// <summary>
+	/// Why a counted cycle is not a chain, or null where it is one: the one shape that is read in time a power of the input
+	/// bounds although nothing of it is remembered.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A counted rule is read as it is written, with no memo, and each of its entries at a position re-reads every reading
+	/// the entry below it offers. Where the entries at a position form one path — each rule of the cycle entered from one
+	/// place, read past one way, each level offering one reading for each end — a refusal costs time quadratic in the input
+	/// left from the start, since the count holds the path to the input left. Every other counted cycle multiplies its
+	/// readings with each level, and is refused. A chain is a cycle where all of these hold:
+	/// </para>
+	/// <list type="number">
+	/// <item><description>its rules' calls into the cycle, at any position, are one simple cycle with one call for each
+	/// rule: <c>'b' &amp; A</c> beside <c>@Still &amp; A</c>, or <c>G &amp; '+' &amp; G</c>, is a second;</description></item>
+	/// <item><description>no call back stands inside an option, a repetition, a count, braces, a lookahead or a
+	/// recovery, which could read it more than once, or not at all, at one position;</description></item>
+	/// <item><description>what is read before each call back reads at most one way: recognizers of the host, guards,
+	/// literals, classes and lookaheads that do not reach the cycle, but no choice, repetition or rule call;</description></item>
+	/// <item><description>what is read after the call backs all the way round the cycle — after the call back in each rule,
+	/// joined in the order the returns read them — is nothing at all, or reads at least one character on every way: a
+	/// part that may read nothing or something (<c>'b'?</c>) doubles each level's readings. Judged round the whole cycle,
+	/// so that <c>H = G &amp; '!'?</c> under <c>G = @Ws &amp; H &amp; '+' &amp; D</c> passes, the <c>'+'</c> reading
+	/// something after the <c>'!'?</c>;</description></item>
+	/// <item><description>the cycle, read where its recognizers stand, reads no text in two ways: GRAM4052's bounded
+	/// search over the bases each rule offers followed by the way back, and then the whole way round repeated. The search
+	/// is bounded, so no text found is no proof; past its budget the cycle is not a chain.</description></item>
+	/// </list>
+	/// </remarks>
+	static Break? Chained(HashSet<RuleSymbol> around, RecognitionGraph graph)
+	{
+		var rules = graph.Rules.Where(around.Contains).ToList();
+		var sites = new Dictionary<RuleSymbol, List<Site>>();
+
+		foreach (var rule in rules)
+			sites[rule] = graph.Bodies.TryGetValue(rule, out var body) ? Sites(rule, body, around, graph) : [];
+
+		// One call into the cycle for each rule, and the calls one cycle through all of them.
+		if (rules.FirstOrDefault(rule => sites[rule].Count != 1) is { } many)
+			return Calls(many, sites[many], around, graph);
+
+		var next    = rules.ToDictionary(rule => rule, rule => ((Node.Call)sites[rule][0].Path[^1]).Rule);
+		var ordered = new List<RuleSymbol> { rules[0] };
+
+		while (!ReferenceEquals(next[ordered[^1]], rules[0]) && ordered.Count <= rules.Count)
+			ordered.Add(next[ordered[^1]]);
+
+		if (ordered.Count != rules.Count)
+			return Calls(rules[0], sites[rules[0]], around, graph);
+
+		var reaching = Reaching(around, graph, inward: true);
+		var after    = new Dictionary<RuleSymbol, List<Node>>();
+
+		foreach (var rule in ordered)
+		{
+			var site = sites[rule][0];
+
+			var (before, rest) = Parts(site.Path);
+
+			if (Enclosing(site) is { } inside)
+				return new Break(
+					Unchained.Inside,
+					$"the call back {Shown(site)} stands inside {inside}, which may read it more than once, or not at all, at one position",
+					inside == "an option"
+						? "Write the part with the call back as an alternative of its own, beside one without it, instead of an option."
+						: $"Read the call back outside {inside}: a chain enters each of its rules straight from one alternative.");
+
+			if (before.FirstOrDefault(part => !OneWay(part, reaching, graph)) is { } several)
+				return new Break(
+					Unchained.Prefix,
+					$"what is read before the call back {Shown(site)}, '{Cut(several.ToString())}', may be read in more than one way",
+					"Read only the hook, guards and single characters before the call back, and a choice, a repetition or a rule " +
+					"after it.");
+
+			after[rule] = rest;
+		}
+
+		// What the returns read on the whole way round, from the innermost rule out.
+		var round = new List<Node>();
+
+		for (var i = ordered.Count - 1; i >= 0; i--)
+			round.AddRange(after[ordered[i]]);
+
+		var nothing = round.All(ReadsNothing);
+
+		if (!nothing && FirstSets.MayStandStill(new Node.Sequence(round), graph))
+			return new Break(
+				Unchained.Remainder,
+				$"what is read after the call back{(ordered.Count > 1 ? "s on the way round" : "")}, " +
+				$"'{Cut(new Node.Sequence(round).ToString())}', may read nothing or something, so each level doubles the " +
+				"readings of the one below",
+				"Make the step read something, or write it as a repetition: 'X & (sep? & X)*'.");
+
+		// The cycle entered at each of its rules: the bases it offers, each followed by the returns back to that rule, and
+		// then the way round as often as it is read.
+		for (var start = 0; start < ordered.Count; start++)
+		{
+			var bases = new List<Node>();
+
+			for (var step = 0; step < ordered.Count; step++)
+			{
+				var rule = ordered[(start + step) % ordered.Count];
+
+				if (Without(sites[rule][0].Path, 0) is not { } based)
+					continue;
+
+				var parts = new List<Node> { based };
+
+				for (var back = step - 1; back >= 0; back--)
+					parts.AddRange(after[ordered[(start + back) % ordered.Count]]);
+
+				bases.Add(new Node.Sequence(parts));
+			}
+
+			if (bases.Count == 0)
+				continue;
+
+			var turn    = new List<Node>();
+
+			for (var back = ordered.Count - 1; back >= 0; back--)
+				turn.AddRange(after[ordered[(start + back) % ordered.Count]]);
+
+			Node reading = new Node.Choice(bases);
+
+			if (!nothing)
+				reading = new Node.Sequence([reading, new Node.Repeat(new Node.Sequence(turn), 0, null)]);
+
+			var witness = ExponentialRepetition.TwoReadings(graph, ordered[start], Standing(reading, graph), out var past);
+
+			if (past)
+				return new Break(
+					Unchained.Budget,
+					$"the search for a text '{NameOf(ordered[start], graph)}' reads in two ways where the recognizers stand was past " +
+					"its budget, so the build cannot show that it reads each text one way",
+					"Write the rules of the cycle smaller, or the recursion as a repetition.");
+
+			if (witness is not null)
+				return new Break(
+					Unchained.TwoWays,
+					$"where the recognizers stand, '{NameOf(ordered[start], graph)}' reads {witness} in two ways, so each level " +
+					"multiplies the readings of the one below",
+					"Make the rule read each text one way: write the operands at the next level down.");
+		}
+
+		return null;
+	}
+
+	/// <summary>Why the calls into a cycle are not one for each rule, said of a rule with other than one, and the fix that fits its shape.</summary>
+	static Break Calls(RuleSymbol rule, List<Site> sites, HashSet<RuleSymbol> around, RecognitionGraph graph)
+	{
+		var name   = NameOf(rule, graph);
+		var shown  = sites.Count == 0
+			? $"'{name}' calls into its cycle nowhere but through rules outside it"
+			: $"'{name}' calls into its cycle {(sites.Count == 1 ? "once, and the calls are not one cycle through its rules" : $"in {sites.Count} places: {Joined([.. sites.Take(3).Select(Shown)])}{(sites.Count > 3 ? " and more" : "")}")}";
+
+		// Two calls in one alternative, one where it stands and one past something read, read an operand on each side;
+		// several alternatives each past a prefix of their own come back once each.
+		var stands = sites.Select(site => Parts(site.Path).Before.All(part => FirstSets.MayStandStill(part, graph))).ToList();
+		var sides  = false;
+
+		for (var one = 0; one < sites.Count && !sides; one++)
+			for (var other = one + 1; other < sites.Count && !sides; other++)
+				sides = stands[one] != stands[other] && Shared(sites[one].Path, sites[other].Path) is Node.Sequence;
+
+		var fix = around.Any(graph.Climbing.ContainsKey) || sides
+			? "Write the operands at the next level down, or use binding powers without the hook."
+			: sites.Count > 1 && stands.All(static one => one)
+				? $"Give the alternatives one common prefix and choose after the call: '{{hook}} & g: {name} & ('+' | '-') & …'."
+				: $"Call back into the cycle from one place only, and read what the other calls read in alternatives that do not come back to '{name}'.";
+
+		return new Break(Unchained.Calls, shown, fix);
+	}
+
+	/// <summary>Every call of a body into a cycle, its synchronizations included, each with its path from the body.</summary>
+	static List<Site> Sites(RuleSymbol rule, Node body, HashSet<RuleSymbol> around, RecognitionGraph graph)
+	{
+		var found   = new List<Site>();
+		var path    = new List<Node>();
+		var pending = new Stack<(Node Node, int Depth, bool Recovered)>();
+
+		pending.Push((body, 0, false));
+
+		while (pending.Count > 0)
+		{
+			var (node, depth, recovered) = pending.Pop();
+
+			path.RemoveRange(depth, path.Count - depth);
+			path.Add(node);
+
+			if (node is Node.Call(var callee, _) && around.Contains(callee))
+				found.Add(new Site(rule, [.. path], recovered));
+
+			if (graph.Recoveries.TryGetValue(node, out var recovery))
+				pending.Push((recovery.Sync, depth + 1, true));
+
+			var children = node.Children as IReadOnlyList<Node> ?? [.. node.Children];
+
+			for (var i = children.Count - 1; i >= 0; i--)
+				pending.Push((children[i], depth + 1, recovered));
+		}
+
+		return found;
+	}
+
+	/// <summary>What a call's alternative reads before it and after it, through every sequence on its path, the innermost after first.</summary>
+	static (List<Node> Before, List<Node> After) Parts(IReadOnlyList<Node> path)
+	{
+		var before = new List<Node>();
+		var levels = new List<IEnumerable<Node>>();
+
+		for (var i = 0; i < path.Count - 1; i++)
+			if (path[i] is Node.Sequence(var nodes))
+			{
+				var at = 0;
+
+				while (at < nodes.Count && !ReferenceEquals(nodes[at], path[i + 1]))
+					at++;
+
+				before.AddRange(nodes.Take(at));
+				levels.Add(nodes.Skip(at + 1));
+			}
+
+		var after = new List<Node>();
+
+		for (var i = levels.Count - 1; i >= 0; i--)
+			after.AddRange(levels[i]);
+
+		return (before, after);
+	}
+
+	/// <summary>What around a call back may read it more than once or not at all at one position, or null.</summary>
+	static string? Enclosing(Site site)
+	{
+		if (site.Recovered)
+			return "a 'recover'";
+
+		for (var i = site.Path.Count - 2; i >= 0; i--)
+			switch (site.Path[i])
+			{
+				case Node.Repeat { Min: 0, Max: 1 }: return "an option";
+				case Node.Repeat:                    return "a repetition";
+				case Node.Counted:                   return "a count";
+				case Node.Atomic:                    return "braces";
+				case Node.Lookahead:                 return "a lookahead";
+			}
+
+		return null;
+	}
+
+	/// <summary>Whether a part before a call back reads at most one way: no choice, repetition or rule call, and no lookahead that reaches the cycle.</summary>
+	static bool OneWay(Node node, HashSet<RuleSymbol> reaching, RecognitionGraph graph)
+	{
+		return node switch
+		{
+			Node.External or Node.Guard or Node.Literal or Node.Element or Node.Empty or Node.Glue or Node.Behind or
+				Node.Reading or Node.Same or Node.Condition                => true,
+			Node.Lookahead(_, var ahead)                                   => !NodeWalk.Reading(ahead, graph).Any(inner => inner is Node.Call(var callee, _) && reaching.Contains(callee)),
+			Node.Capture(_, var body)                                      => OneWay(body, reaching, graph),
+			Node.Construct(var body, _)                                    => OneWay(body, reaching, graph),
+			Node.Marked(var body, _)                                       => OneWay(body, reaching, graph),
+			Node.Bind(_, var body, _)                                      => OneWay(body, reaching, graph),
+			Node.Atomic(var body)                                          => OneWay(body, reaching, graph),
+			Node.Sequence(var nodes)                                       => nodes.All(part => OneWay(part, reaching, graph)),
+			Node.Call(var callee, { Count: 0 })                            => graph.Externals.ContainsKey(callee),
+			_                                                              => false,
+		};
+	}
+
+	/// <summary>Whether a part reads nothing, one way, on every way: guards, lookaheads, constructions.</summary>
+	static bool ReadsNothing(Node node)
+	{
+		return node switch
+		{
+			Node.Guard or Node.Empty or Node.Glue or Node.Behind or Node.Reading or Node.Lookahead or Node.Condition => true,
+			Node.Capture(_, var body)    => ReadsNothing(body),
+			Node.Construct(var body, _)  => ReadsNothing(body),
+			Node.Marked(var body, _)     => ReadsNothing(body),
+			Node.Bind(_, var body, _)    => ReadsNothing(body),
+			Node.Atomic(var body)        => ReadsNothing(body),
+			Node.Sequence(var nodes)     => nodes.All(ReadsNothing),
+			_                            => false,
+		};
+	}
+
+	/// <summary>
+	/// A body with the alternative that holds the call at the end of <paramref name="path"/> taken out: what the rule reads
+	/// without coming back. Null where nothing is left.
+	/// </summary>
+	static Node? Without(IReadOnlyList<Node> path, int at)
+	{
+		if (at == path.Count - 1)
+			return null;
+
+		var node  = path[at];
+		var child = path[at + 1];
+		var kept  = Without(path, at + 1);
+
+		if (node is Node.Choice choice)
+		{
+			var nodes  = new List<Node>();
+			var labels = new List<string?>();
+
+			for (var i = 0; i < choice.Nodes.Count; i++)
+			{
+				var one = ReferenceEquals(choice.Nodes[i], child) ? kept : choice.Nodes[i];
+
+				if (one is null)
+					continue;
+
+				nodes.Add(one);
+
+				if (choice.Selection is { } selection)
+					labels.Add(selection.Labels[i]);
+			}
+
+			if (nodes.Count == 0)
+				return null;
+
+			return choice.Selection is { } chosen
+				? choice.Rebuild(nodes) with { Selection = chosen with { Labels = labels } }
+				: choice.Rebuild(nodes);
+		}
+
+		if (kept is null)
+			return null;
+
+		return node switch
+		{
+			Node.Sequence(var nodes) => new Node.Sequence([.. nodes.Select(part => ReferenceEquals(part, child) ? kept : part)]),
+			Node.Capture capture     => capture with { Body = kept },
+			Node.Construct construct => construct with { Body = kept },
+			Node.Marked marked       => marked with { Body = kept },
+			Node.Bind bind           => bind with { Body = kept },
+			_                        => null,
+		};
+	}
+
+	/// <summary>A reading with every recognizer of the host standing: each reads nothing.</summary>
+	static Node Standing(Node node, RecognitionGraph graph)
+	{
+		return node switch
+		{
+			Node.External                                                    => Node.Empty.Instance,
+			Node.Call(var callee, { Count: 0 }) when graph.Externals.ContainsKey(callee) => Node.Empty.Instance,
+			Node.Sequence(var nodes)  => new Node.Sequence([.. nodes.Select(part => Standing(part, graph))]),
+			Node.Choice choice        => choice.Rebuild([.. choice.Nodes.Select(part => Standing(part, graph))]),
+			Node.Capture capture      => capture with { Body = Standing(capture.Body, graph) },
+			Node.Construct construct  => construct with { Body = Standing(construct.Body, graph) },
+			Node.Marked marked        => marked with { Body = Standing(marked.Body, graph) },
+			Node.Bind bind            => bind with { Body = Standing(bind.Body, graph) },
+			Node.Repeat repeat        => repeat with { Body = Standing(repeat.Body, graph) },
+			_                         => node,
+		};
+	}
+
+	/// <summary>The deepest node two paths from one body share.</summary>
+	static Node? Shared(IReadOnlyList<Node> one, IReadOnlyList<Node> other)
+	{
+		Node? shared = null;
+
+		for (var i = 0; i < one.Count && i < other.Count && ReferenceEquals(one[i], other[i]); i++)
+			shared = one[i];
+
+		return shared;
+	}
+
+	/// <summary>A call back as the message names it: the call, in the alternative it stands in.</summary>
+	static string Shown(Site site)
+	{
+		var path = site.Path;
+		var call = path.Count > 1 && path[^2] is Node.Capture or Node.Bind ? path[^2] : path[^1];
+		var outer = path.Take(path.Count - 1).LastOrDefault(static node => node is Node.Sequence);
+
+		return outer is null ? $"'{call}'" : $"'{call}' in '{Cut(outer.ToString())}'";
+	}
+
+	/// <summary>Grammar text cut where it is long.</summary>
+	static string Cut(string written)
+	{
+		const int most = 60;
+
+		return written.Length <= most ? written : written.Substring(0, most) + " …";
 	}
 
 	/// <summary>The reasons of <see cref="Blocks"/>, as the build says them.</summary>

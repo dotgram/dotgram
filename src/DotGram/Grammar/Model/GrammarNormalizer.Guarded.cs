@@ -393,8 +393,10 @@ sealed partial class GrammarNormalizer
 			$"'{rule.Name}' comes back to itself past {shown}, which may succeed without moving (docs/syntax.md §7.2). " +
 			$"Where it does not move, this is {StandingRefusedMarker}: {why}. The rule is read as it is " +
 			"written there, and an entry of it deeper than the input left from that position, plus one, fails as an " +
-			"alternative does, so every parse ends; a refusal can take time exponential in the input or worse, and a " +
-			"handful of refused characters can take minutes. " +
+			"alternative does, so every parse ends. Where its cycle is a chain — one call back for each of its rules, read " +
+			"past one way, and followed round the cycle by nothing or by something that always reads — a refusal costs time " +
+			"quadratic in the input left; where it is not, the rule is refused below (an error, GRAM5021), since a refusal " +
+			"could take time that grows faster than any power of the input. " +
 			$"Make the rule without {shown} one §4.3 accepts, or {Moving(prefixes, shown)}.",
 			declaration.At.Position,
 			declaration.At.Length,
