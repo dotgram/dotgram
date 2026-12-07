@@ -953,9 +953,9 @@ public sealed class StandingRecursionOrderTests
 	/// <summary>
 	/// A rule that counts its entries at a position is called twice there after a deep attempt — first where what follows
 	/// refuses every reading of it, then where nothing does: the second call answers as the first would have, with the
-	/// memo asked for and without, and as the parser without the count wherever that one ends; with tokens asked for, the
-	/// trivia woven beside the recognizer makes the cycle no chain, and it is refused. What an entry inside the rule's own
-	/// chain read is never handed to a shallower one: such a rule is not remembered.
+	/// memo asked for and without, over characters and with tokens asked for (the braced trivia woven before the call back
+	/// reads one way, so the cycle is still a chain), and as the parser without the count wherever that one ends. What an
+	/// entry inside the rule's own chain read is never handed to a shallower one: such a rule is not remembered.
 	/// </summary>
 	[Theory]
 	[InlineData("1+2+3",  "ok@5 3")]
@@ -985,15 +985,6 @@ public sealed class StandingRecursionOrderTests
 					options.MemoiseSuccesses = memo;
 
 					var result = GramCompiler.Compile(source + "\nparse T", options);
-
-					// With tokens asked for, trivia is woven before the call back beside the recognizer, which may read the
-					// same space: the cycle is no chain, and is refused.
-					if (lexical)
-					{
-						Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5021" && one.Severity == GramSeverity.Error && one.Message.Contains("'trivia', may be read in more than one way", StringComparison.Ordinal));
-
-						continue;
-					}
 
 					EmittedCode.Quiet(result.Diagnostics.Where(static one => one.Id is not (GramCompiler.BufferedUnsupported or GramCompiler.NotCut or "GRAM4016")));
 

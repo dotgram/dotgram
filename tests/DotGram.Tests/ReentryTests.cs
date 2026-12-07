@@ -295,39 +295,23 @@ public sealed class ReentryTests
 	/// <summary>
 	/// A recursion that ends only because a construction wrote the context and the recognizer read it on the next
 	/// entry at the same position is not cut at once — what the context says is not the position's — but counted, as
-	/// every rule that comes back to itself where it stands is. A rule read before the call back makes its cycle no chain,
-	/// and a cycle whose hook names the context cannot be read without trying every reading, so the build refuses it; with
-	/// the chain test taken away every parse of it ends.
+	/// every rule that comes back to itself where it stands is. The rule read before the call back reads one way and does
+	/// not reach the cycle, so the cycle is a chain and compiles: every parse of it ends.
 	/// </summary>
 	[Fact]
 	public void A_recursion_that_moves_only_through_the_context_is_counted()
 	{
 		const string Grammar = "context : @Ctx\nA : @int = \"\" => @(context.Bump())\nT : @int = @Stand & a: A & n: T => @(n) | 'x' => @(0)\nparse T";
 
-		var refused = GramCompiler.Compile(
-			Grammar,
-			new GramCompilerOptions
-			{
-				ClassName      = "Probe",
-				SymbolResolver = ContextResolver.Instance,
-				CSharpScanner  = RoslynCSharpScanner.Instance,
-			}).Diagnostics.Single(static one => one.Severity == GramSeverity.Error);
-
-		Assert.Equal(Reentry.Reenters, refused.Id);
-		Assert.Contains("'a: A', may be read in more than one way", refused.Message, StringComparison.Ordinal);
-		Assert.Contains("names the 'context'", refused.Message, StringComparison.Ordinal);
-
 		foreach (var direct in new[] { true, false })
 		{
 			var sources = new[] { false, true }.Select(unchecked_ =>
 			{
-				var was   = Reentry.Unchecked;
-				var chain = Reentry.ChainTestDisabledForTesting;
+				var was = Reentry.Unchecked;
 
 				try
 				{
-					Reentry.Unchecked                   = unchecked_;
-					Reentry.ChainTestDisabledForTesting = true;
+					Reentry.Unchecked = unchecked_;
 
 					var result = GramCompiler.Compile(
 						Grammar,
@@ -345,8 +329,7 @@ public sealed class ReentryTests
 				}
 				finally
 				{
-					Reentry.Unchecked                   = was;
-					Reentry.ChainTestDisabledForTesting = chain;
+					Reentry.Unchecked = was;
 				}
 			}).ToArray();
 
@@ -736,7 +719,7 @@ public sealed class ReentryTests
 		Assert.Equal(GramSeverity.Info, told.Severity);
 		Assert.Contains(reason, told.Message, StringComparison.Ordinal);
 		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
-		Assert.Contains("a refusal costs time quadratic in the input left", told.Message, StringComparison.Ordinal);
+		Assert.Contains("costs a refusal time quadratic in", told.Message, StringComparison.Ordinal);
 		Assert.DoesNotContain("exponential", told.Message, StringComparison.Ordinal);
 		Assert.Equal(exact, told.Message.Contains("the count changes no answer", StringComparison.Ordinal));
 		Assert.DoesNotContain("not in one alternative", told.Message, StringComparison.Ordinal);

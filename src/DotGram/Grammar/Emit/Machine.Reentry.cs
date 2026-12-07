@@ -24,8 +24,8 @@ namespace DotGram.Grammar.Emit;
 /// alternative does. Every other rule that comes back to itself where it stands is bounded (<see cref="Reentry.Bounded"/>):
 /// its register holds, beside where its latest live entry stands, how many live entries stand there, and an entry that
 /// would be deeper than the input left from there, plus one, fails, so every parse ends. Nothing of a bounded rule is
-/// remembered, so the build lets one through only where its cycle is a chain, whose refusal costs time quadratic in the
-/// input left; any other is refused before it gets here. A rule that does not come back to itself where it stands is
+/// remembered, so the build lets one through only where its cycle is a chain, whose count costs a refusal time quadratic
+/// in the input left beside what the rest of the grammar costs at each level; any other is refused before it gets here. A rule that does not come back to itself where it stands is
 /// written as it always was.
 /// </para>
 /// <para>

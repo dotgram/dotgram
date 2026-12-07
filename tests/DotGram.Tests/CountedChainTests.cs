@@ -9,6 +9,8 @@ using DotGram.Grammar;
 using DotGram.Grammar.Model;
 using DotGram.Language;
 
+using Microsoft.CodeAnalysis;
+
 using Xunit;
 
 namespace DotGram.Tests;
@@ -18,7 +20,8 @@ namespace DotGram.Tests;
 /// (docs/syntax.md §7.2): each rule of the cycle calls back from one place, read past one way, followed round the cycle by
 /// nothing or by something that always reads, and the cycle reads no text in two ways. Every other counted cycle is
 /// refused (GRAM5021, an error), the message naming the condition it fails; a chain compiles as it did before the test,
-/// and its refusals cost work quadratic in the input.
+/// and its count costs a refusal work quadratic in the input, where nothing the chain reads outside itself comes back into
+/// it (<see cref="A_chain_whose_operand_comes_back_into_it_refuses_in_polynomial_work"/> pins the case where it does).
 /// </summary>
 public sealed class CountedChainTests
 {
@@ -72,6 +75,19 @@ public sealed class CountedChainTests
 		("Mutual", "T = A & 'c'\nA = 'a' | @Still & B\nB = A & 'b'\nparse T", null),
 		("Swap", "T = P('a', 'b')\nP(x, y) = @Still & P(y, x) & x | y\nparse T", null),
 		("Grouped", "T = (@Still & T | 'a') & 'b'\nparse T", null),
+
+		// Trivia woven before the call back: braced, it reads one way and the cycle is a chain; a run beside a recognizer
+		// that may read the same space is not.
+		("TriviaBraced", $"trivia = {{ [' ']* }}\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
+		("TriviaStill", $"trivia = {{ [' ']* }}\n{Digits}\nG : @int = @Still & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
+		("TriviaHelper", $"trivia = Blank\nBlank = {{ [' ']* }}\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
+		("TriviaRun", $"trivia = [' ']*\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", Reentry.Unchained.Prefix),
+
+		// The examples docs/syntax.md §7.2 gives of the conditions.
+		("DocSides", "T = E & eof\nE = 'a' | @Ws & E & '+' & E\nparse T", Reentry.Unchained.Calls),
+		("DocPrefixes", "N = ['0'..'9']+\nA = N & when @(true) | @Ws & A & '+' & N | @Wa & A & '-' & N\nparse A", Reentry.Unchained.Calls),
+		("DocStep", "N = ['0'..'9']+\nG = N | @Ws & G & '+'?\nparse G", Reentry.Unchained.Remainder),
+		("DocRound", "N = ['0'..'9']+\nG = N | @Ws & H & '+' & N\nH = G & '!'?\nparse G", null),
 	];
 
 	/// <summary>A shape with the base last and with the base first: the same cycle, the same answer.</summary>
@@ -117,7 +133,7 @@ public sealed class CountedChainTests
 
 			Assert.Contains("its cycle is not a chain", error.Message, StringComparison.Ordinal);
 			Assert.Contains(Said[condition], error.Message, StringComparison.Ordinal);
-			Assert.Contains("move that into 'trivia' and drop the hook, and where the hook always reads something, read that in the grammar", error.Message, StringComparison.Ordinal);
+			Assert.Contains("move that into a braced 'trivia' ('trivia = { [' ']* }') and drop the hook", error.Message, StringComparison.Ordinal);
 			Assert.Empty(result.Sources);
 
 			// Without the chain test the grammar compiles, counted, as it did before.
@@ -151,7 +167,8 @@ public sealed class CountedChainTests
 	[Theory]
 	[InlineData("C12", "write the operands at the next level down")]
 	[InlineData("C11", "binding powers without the hook")]
-	[InlineData("C14", "one common prefix and choose after the call")]
+	[InlineData("C14", "one common prefix and choose after the call: '@Ws & g: G & ('+' | '-' | '*' | '/') & …'")]
+	[InlineData("C14", "where @Wa, @Wb, @Wc and @Ws succeed without moving")]
 	[InlineData("C13", "'X & (sep? & X)*'")]
 	[InlineData("Option", "an alternative of its own")]
 	[InlineData("Turns", "reads 'a' 'b' 'b' in two ways")]
@@ -179,18 +196,56 @@ public sealed class CountedChainTests
 	}
 
 	/// <summary>
-	/// A chain refuses <c>1+</c> repeated in work quadratic in the input: rule entries and recognizer calls over a doubling
-	/// ladder, each doubling's increment at most a quadratic's and a margin, by methods, whose reader counts each rule's entries.
+	/// A chain refuses <c>1+</c> repeated in work quadratic in the input: the counters the reader writes under
+	/// <c>DOTGRAM_COUNTS</c> (rule entries by methods, characters a run stepped over in either) and recognizer calls over a
+	/// doubling ladder, each doubling's increment at most a quadratic's and a margin, by methods and in the engine.
 	/// </summary>
 	[Theory]
 	[InlineData("C01", true)]
+	[InlineData("C01", false)]
 	[InlineData("C01s", true)]
+	[InlineData("C01s", false)]
 	[InlineData("C09", true)]
+	[InlineData("C09", false)]
 	[InlineData("C15s", true)]
+	[InlineData("C15s", false)]
 	public void A_chain_refuses_in_quadratic_work(string name, bool direct)
 	{
 		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
 
+		var work = Ladder(grammar, direct, "TryParseG", [250, 500, 1000, 2000, 4000], terms => new StringBuilder().Insert(0, "1+", terms).ToString());
+
+		Exponents(name, direct, work, 2.3);
+	}
+
+	/// <summary>
+	/// A chain whose operand comes back into it at a later position — parentheses around an operand that holds the rule
+	/// again, or an alias of the rule after the operator — refuses in work a power of the input. It does not yet: nothing
+	/// of the rule is remembered, so each level at a position reads the operand again, and the work multiplies with the
+	/// nesting. Kept, explicit, to fail until that is mended.
+	/// </summary>
+	[Theory(Explicit = true)]
+	[InlineData("Nested", true)]
+	[InlineData("Nested", false)]
+	[InlineData("Alias", true)]
+	[InlineData("Alias", false)]
+	public void A_chain_whose_operand_comes_back_into_it_refuses_in_polynomial_work(string name, bool direct)
+	{
+		var (grammar, parse, input) = name == "Nested"
+			? ("D : @int = d: ['0'..'9']+ => @(int.Parse(d)) | '(' & g: G & ')' => @(g)\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G",
+				"TryParseG", (Func<int, string>)(depth => new string('(', depth) + "1"))
+			: ("T = E & ';'\nE = 'n' & when @(true) | @Still & E & '+' & O\nO = E\nparse T",
+				"TryParseT", depth => string.Join("+", Enumerable.Repeat("n", depth)));
+
+		Assert.DoesNotContain(Compiled(grammar, chainTest: true).Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		// Short: where the work multiplies, a few more characters take minutes.
+		Exponents(name, direct, Ladder(grammar, direct, parse, name == "Nested" ? [2, 4, 8] : [1, 2, 4], input), 3.3);
+	}
+
+	/// <summary>The work of refusing each input of a ladder: the reader's counters and the recognizers' calls.</summary>
+	static List<long> Ladder(string grammar, bool direct, string parse, int[] sizes, Func<int, string> input)
+	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
 			ClassName      = "Grammar",
@@ -206,28 +261,34 @@ public sealed class CountedChainTests
 		var type     = parser.GetType("Grammar")!;
 		var calls    = type.GetField("Calls", BindingFlags.Public | BindingFlags.Static)!;
 		var counters = type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
+			.Prepend(type)
 			.SelectMany(static nested => nested.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
-			.Where(static field => field.Name.StartsWith("CountEntered_", StringComparison.Ordinal))
+			.Where(static field => field.FieldType == typeof(long) && (field.Name.StartsWith("Count", StringComparison.Ordinal) || field.Name.Contains("Scanned", StringComparison.Ordinal)))
 			.ToList();
 
-		Assert.NotEmpty(counters);
+		// Rule entries are counted by methods; the engine counts the characters its runs step over.
+		Assert.True(!direct || counters.Count > 0, "no counter was written");
 
 		var work = new List<long>();
 
-		for (var terms = 250; terms <= 4000; terms *= 2)
+		foreach (var size in sizes)
 		{
 			foreach (var counter in counters)
 				counter.SetValue(null, 0L);
 
 			calls.SetValue(null, 0L);
 
-			var input = new StringBuilder().Insert(0, "1+", terms).ToString();
-
-			Assert.False(EmittedCode.Match(parser, "Grammar", "TryParseG", input).IsSuccess);
+			Assert.False(EmittedCode.Match(parser, "Grammar", parse, input(size)).IsSuccess);
 
 			work.Add(counters.Sum(static counter => (long)counter.GetValue(null)!) + (long)calls.GetValue(null)!);
 		}
 
+		return work;
+	}
+
+	/// <summary>Each doubling's increment of the work, as a power, held to <paramref name="most"/>.</summary>
+	static void Exponents(string name, bool direct, List<long> work, double most)
+	{
 		var said = string.Join(", ", work);
 
 		for (var i = 2; i < work.Count; i++)
@@ -236,7 +297,50 @@ public sealed class CountedChainTests
 
 			TestContext.Current.SendDiagnosticMessage($"{name} {(direct ? "methods" : "engine")}: step {i}, increment exponent {exponent:F2} ({said})");
 
-			Assert.True(exponent <= 2.3, $"{name} {(direct ? "methods" : "engine")}: the work grows faster than quadratic, increment exponent {exponent:F2} ({said})");
+			Assert.True(exponent <= most, $"{name} {(direct ? "methods" : "engine")}: the work grows faster than a power {most - 0.3:F0}, increment exponent {exponent:F2} ({said})");
+		}
+	}
+
+	/// <summary>
+	/// Through the incremental generator, in one process, each GRAM5021 is said at its own severity whatever was said
+	/// before: a refusal after a chain is an error, and a chain after a refusal is Information, so neither a refused grammar
+	/// builds without its parser nor a chain fails the build.
+	/// </summary>
+	[Fact]
+	public void The_generator_says_each_GRAM5021_at_its_own_severity()
+	{
+		const string Members = """
+			static bool Ws(System.ReadOnlySpan<char> input, ref int p) { while (p < input.Length && input[p] == ' ') p++; return true; }
+			static bool Still(System.ReadOnlySpan<char> input, ref int p) { return true; }
+			""";
+
+		const string Chain   = "D : @int = d: ['0'..'9']+ => @(int.Parse(d))\\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\\nparse G";
+		const string Refused = "D : @int = d: ['0'..'9']+ => @(int.Parse(d))\\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | @Still & g: G & '-' & d: D => @(g - d) | d: D & when @(d >= 0) => @(d)\\nparse G";
+		const string Sides   = "T = E & eof\\nE = 'a' | @Still & E & '+' & E\\nparse T";
+
+		var order = new[] { ("chain", Chain), ("refused", Refused), ("chain", Chain), ("sides", Sides), ("chain", Chain), ("refused", Refused) };
+
+		for (var at = 0; at < order.Length; at++)
+		{
+			var (kind, grammar) = order[at];
+
+			var run  = GeneratorDriverTests.RunGenerator($"[DotGram.Gram(\"{grammar}\")]\npublic partial class Probe{at}\n{{\n{Members}\n}}\n");
+			var told = run.Diagnostics.Where(static one => one.Id == Reentry.Reenters).ToList();
+
+			Assert.NotEmpty(told);
+
+			if (kind == "chain")
+			{
+				Assert.All(told, one => Assert.Equal(DiagnosticSeverity.Info, one.Severity));
+				Assert.Contains(run.Results.SelectMany(static result => result.GeneratedSources), static source => source.HintName.Contains("Probe", StringComparison.Ordinal));
+			}
+			else
+			{
+				var errors = told.Where(static one => one.GetMessage().Contains("its cycle is not a chain", StringComparison.Ordinal)).ToList();
+
+				Assert.Equal(DiagnosticSeverity.Error, Assert.Single(errors).Severity);
+				Assert.All(told.Except(errors), one => Assert.Equal(DiagnosticSeverity.Info, one.Severity));
+			}
 		}
 	}
 

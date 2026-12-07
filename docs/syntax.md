@@ -4051,19 +4051,22 @@ ordinary C# rules.
   its cycle is a **chain**, and is refused otherwise (`GRAM5021`, an error). Nothing of such a
   rule is remembered (§6.5), so each entry of it at a position reads again every reading the entry
   below it offers: where the entries at a position form one path, each offering one reading for each
-  end, a refusal costs a power of the input; anywhere else the readings multiply with each level,
-  and a handful of refused characters could take longer than any power of their number. The cycle —
+  end, the count adds no more than a power of the input to a refusal; anywhere else the readings
+  multiply with each level, and a handful of refused characters could take longer than any power of
+  their number. The cycle —
   the rules that come back to one another where they stand — is a chain where all of these hold:
 
   1. each rule of the cycle calls into the cycle in one place, anywhere in its body, and those calls
      go once round through all of them: `E = 'a' | @Ws & E & '+' & E` calls back twice, and
-     `A = N | @Ws & A & '+' & N | @Tab & A & '-' & N` once in each of two alternatives;
+     `A = N & when @(true) | @Ws & A & '+' & N | @Tab & A & '-' & N` once in each of two
+     alternatives (without the `when` that rule is read as its left recursion, and not counted);
   2. no call back stands inside an option, a repetition, a count, braces, a lookahead or a
      `recover`;
   3. what is read before each call back reads at most one way: recognizers of the host, guards,
-     literals, classes and lookaheads that do not reach the cycle, but no choice, repetition or rule
-     call — `(@Ws | @Tab) & E` is no chain, and nor is `@Ws & E` in a grammar whose `trivia` is woven
-     between the two;
+     literals, classes, and lookaheads, braces and calls of rules that do not reach the cycle, but no
+     choice or repetition — `(@Ws | @Tab) & E` is no chain, and nor is `@Ws & E` in a grammar whose
+     `trivia = [' ']*` is woven between the two, since the run may take the spaces the recognizer
+     left or share them with it; braced, `trivia = { [' ']* }` reads one way and the cycle is a chain;
   4. what is read after the call backs, joined all the way round the cycle in the order the returns
      read it, is nothing at all, or reads at least one character on every way: `G = N | @Ws & G &
      '+'?` is no chain, since `'+'?` may read nothing or something and so doubles the readings of
@@ -4084,10 +4087,14 @@ ordinary C# rules.
   refused — `T : @int = x: F & when @(x >= 5) => @(x)` over `F : @int = eof => @(0) | @Still &
   g: F => @(g + 1)` refuses the empty input that 0.3.0 accepted as 5 — or read another way, which
   can accept what was refused (a guard on a `context` the failed entries no longer bump) and moves
-  where a refusal is and what it says. A chain's refusal costs time quadratic in the input left
-  from where the rule is entered, and a `find` over a text of refused starts up to the cube, beside
-  what the rest of the grammar costs: a repetition `GRAM4052` warns of inside the chain keeps its
-  own cost. Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back,
+  where a refusal is and what it says. A chain's count costs a refusal time quadratic in the input
+  left from where the rule is entered, and a `find` over a text of refused starts up to the cube,
+  beside what the rest of the grammar costs at each level — and that rest is read again at every
+  level, since nothing of the rule is remembered. So a repetition `GRAM4052` warns of inside the
+  chain keeps its own cost, and where what the chain reads comes back into the cycle at a later
+  position — an operand in parentheses that holds the rule again, `D = N | '(' & G & ')'` under
+  `G = @Ws & G & '+' & D | D & when …` — a refusal can take time no power of the input bounds: bound
+  input you do not control by length and time, or write the rule so that it is not counted. Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back,
   and the fix that fits: one common prefix for the alternatives, with the choice after the call
   (`@Ws & g: G & ('+' | '-') & …`); the operands at the next level down, or binding powers without
   the hook; a step that always reads, or a repetition (`X & (sep? & X)*`); white space read by

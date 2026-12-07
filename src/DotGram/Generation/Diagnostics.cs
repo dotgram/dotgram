@@ -194,19 +194,22 @@ static class Diagnostics
 		description:        "C# 7.3 is the default for netstandard2.0 and .NET Framework projects. No parser is generated below C# 8; the attributes [Gram] is written with still are, so a project without a [Gram] builds as it did.");
 
 	/// <summary>
-	/// The descriptor for an id, made once and kept.
+	/// The descriptor for an id at a severity, made once and kept.
 	/// </summary>
 	/// <remarks>
 	/// The grammar half reports positionally and knows nothing about
 	/// <see cref="Diagnostic"/>; its ids arrive here and become rules an IDE can show.
 	/// Kept rather than remade because two descriptors for one id are two rules as far as
-	/// Roslyn is concerned.
+	/// Roslyn is concerned. Kept by the severity too: an id the catalog lets be said at two
+	/// severities (GRAM5021, Information for a cycle the parser reads and an error for one it
+	/// refuses) is made at the one each report has, and not at whichever one this process,
+	/// a compiler server or an editor that lives for many builds, happened to meet first.
 	/// </remarks>
 	public static DiagnosticDescriptor DescriptorFor(
 		string id, string title, string messageFormat, DiagnosticSeverity severity)
 	{
 		return _descriptors.GetOrAdd(
-			id,
+			(id, severity),
 			_ => new DiagnosticDescriptor(
 				id: id,
 				title: title,
@@ -259,5 +262,5 @@ static class Diagnostics
 		return new LinePositionSpan(result, result);
 	}
 
-	static readonly ConcurrentDictionary<string, DiagnosticDescriptor> _descriptors = [];
+	static readonly ConcurrentDictionary<(string Id, DiagnosticSeverity Severity), DiagnosticDescriptor> _descriptors = [];
 }
