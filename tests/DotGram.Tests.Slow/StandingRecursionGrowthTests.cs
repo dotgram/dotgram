@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -14,9 +16,10 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// A rule read as it is written past a recognizer that may not move, whose entries at one position are counted, and which
-/// calls itself back once with what follows read one way, refuses in time that grows with the square of its input, not
-/// without end: by methods and in the engine, read whole and searched. (A rule that calls itself back twice, or whose
-/// segment after the call back reads in several ways, refuses in time exponential in its input; that is not held here.)
+/// calls itself back once with what follows read one way, refuses in work that grows with the square of its input, not
+/// without end, and a search over refused starts with its cube: by methods and in the engine. (A rule that calls itself
+/// back twice, or whose segment after the call back reads in several ways, refuses in work exponential in its input; that
+/// is not held here.)
 /// </summary>
 /// <remarks>
 /// <para>
@@ -24,14 +27,16 @@ namespace DotGram.Tests;
 /// on the base keeps it as written. A refused run of <c>1+</c> is read one level deeper at a time until the count — the
 /// input left plus one — fails the next entry, and each level reads the levels under it again: about the square of the
 /// input. A search over a text where every start is refused goes as deep from each. The same rule without the guard is
-/// read as the left recursion it is, and refuses in the same class of time; it is measured beside it, held to the same
+/// read as the left recursion it is, and refuses in the same class of work; it is measured beside it, held to the same
 /// bounds.
 /// </para>
 /// <para>
-/// <b>What is held is a ratio, never a time</b>, as in <see cref="ExampleRefusalGrowthTests"/>: the input doubles from
-/// <see cref="First"/> units, a doubling may cost at most <see cref="Step"/> times the size before it (a quadratic reading
-/// is 4), and the whole ladder at most <see cref="Whole"/> times a quadratic reading's growth. Before the count these
-/// inputs were never refused at all: the reading went round until the stack or the memory ran out.
+/// <b>What is held is a count, never a time.</b> The parsers are compiled with their counters (<c>DOTGRAM_COUNTS</c>):
+/// the rules' entries, the engine's calls and failures, the characters the runs stepped over, and the recognizer's own
+/// calls. The input doubles from <see cref="First"/> units, and the increment exponent of the counts
+/// (<see cref="ParseCostHarness.IncrementExponents"/>) is held to the degree, 2 for a reading and 3 for a search, plus
+/// <see cref="ParseCostHarness.Slack"/>. The milliseconds are in the message only. Before the count these inputs were
+/// never refused at all: the reading went round until the stack or the memory ran out.
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
@@ -43,17 +48,9 @@ public sealed class StandingRecursionGrowthTests
 	/// <summary>How many times the input doubles after <see cref="First"/>.</summary>
 	const int Doublings = 4;
 
-	/// <summary>What one doubling of the input may cost, as a multiple: a quadratic reading is 4.</summary>
-	const double Step = 8;
-
-	/// <summary>What the whole ladder may cost, as a multiple of a quadratic reading's growth.</summary>
-	const double Whole = 2;
-
-	/// <summary>How long one refusal may take before the ladder is given up.</summary>
-	static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
-
 	const string Host = """
-		static bool Ws(System.ReadOnlySpan<char> input, ref int p) { while (p < input.Length && input[p] == ' ') p++; return true; }
+		internal static long CountHost = 0;
+		static bool Ws(System.ReadOnlySpan<char> input, ref int p) { CountHost++; while (p < input.Length && input[p] == ' ') p++; return true; }
 		""";
 
 	const string Counted = """
@@ -76,8 +73,10 @@ public sealed class StandingRecursionGrowthTests
 
 		Ladder(
 			$"{(counted ? "counted" : "left recursion")} {(direct ? "by methods" : "in the engine")}",
+			degree: 2,
 			static n => Repeated("1+", n),
-			text => Read(parser, text) is not null);
+			text => Read(parser, text) is not null,
+			parser);
 	}
 
 	[Theory]
@@ -89,7 +88,7 @@ public sealed class StandingRecursionGrowthTests
 
 		Assert.Equal(["1", "2", "3"], Found(parser, "x1+2+3"));
 
-		Ladder($"search {(direct ? "by methods" : "in the engine")}", static n => Repeated("+", n * 4), text => Found(parser, text).Count > 0);
+		Ladder($"search {(direct ? "by methods" : "in the engine")}", degree: 3, static n => Repeated("+", n * 4), text => Found(parser, text).Count > 0, parser);
 	}
 
 	static Type Compiled(string grammar, bool direct)
@@ -99,13 +98,14 @@ public sealed class StandingRecursionGrowthTests
 			ClassName     = "Grown",
 			CSharpScanner = RoslynCSharpScanner.Instance,
 			Direct        = direct,
+			CountRules    = true,
 		});
 
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
 		return EmittedCode.Compile(
 			result.Sources[0].Text, "Grown", declarationMembers: Host,
-			sourceParts: result.Sources.Skip(1).Select(static one => one.Text)).GetType("Grown")!;
+			sourceParts: result.Sources.Skip(1).Select(static one => one.Text), symbols: ["DOTGRAM_COUNTS"]).GetType("Grown")!;
 	}
 
 	/// <summary>The value read, or null where the input is refused.</summary>
@@ -132,43 +132,35 @@ public sealed class StandingRecursionGrowthTests
 		return found;
 	}
 
-	static void Ladder(string what, Func<int, string> input, Func<string, bool> accepts)
+	static void Ladder(string what, int degree, Func<int, string> input, Func<string, bool> accepts, Type parser)
 	{
-		var sizes = Enumerable.Range(0, Doublings + 1).Select(static one => First << one).ToArray();
-		var texts = new string[sizes.Length];
-		var seen  = new List<string>();
+		var counters = ParseCostHarness.Counters(parser);
+		var sizes    = Enumerable.Range(0, Doublings + 1).Select(static one => First << one).ToArray();
+		var counts   = new List<long>();
+		var seen     = new List<string>();
 
-		for (var at = 0; at < sizes.Length; at++)
+		Assert.True(counters.Count > 1, "the counters of the generated code were not compiled in");
+
+		foreach (var size in sizes)
 		{
-			texts[at] = input(sizes[at]);
+			var text = input(size);
 
-			Assert.False(AcceptedOnce(accepts, texts[at], what, sizes[at]), $"The {what} input of {sizes[at]} units is accepted, so it measures a refusal of nothing.");
+			foreach (var counter in counters)
+				counter.SetValue(null, 0L);
 
-			if (at == 0)
-				continue;
+			var watch    = Stopwatch.StartNew();
+			var accepted = AcceptedOnce(accepts, text, what, size);
+			var count    = counters.Sum(static counter => (long)counter.GetValue(null)!);
 
-			var small   = texts[at - 1];
-			var large   = texts[at];
-			var reading = ScalingClock.Settle(() => accepts(small), () => accepts(large), Step);
+			Assert.False(accepted, $"The {what} input of {size} units is accepted, so it measures a refusal of nothing.");
 
-			seen.Add($"{sizes[at]}: {reading.Longer / 1000:F3} ms (x{reading.Ratio:F1}, exponent {reading.Exponent(2):F2})");
-			TestContext.Current.SendDiagnosticMessage($"{what}: {string.Join(", ", seen)}");
-
-			Assert.True(
-				reading.Within,
-				$"The {what} refusal went from {reading.Shorter / 1000:F3} ms at {sizes[at - 1]} units to {reading.Longer / 1000:F3} ms at {sizes[at]}: " +
-				$"{reading.Ratio:F1} times for twice the input, against a bound of {Step}, on every one of {ScalingClock.Attempts} measurements ({reading.Readings}).");
+			counts.Add(count);
+			seen.Add(string.Create(CultureInfo.InvariantCulture, $"{size}: {count:N0} ({watch.Elapsed.TotalMilliseconds:F1} ms)"));
 		}
 
-		var first = texts[0];
-		var last  = texts[^1];
-		var bound = Whole * Math.Pow(sizes[^1] / (double)sizes[0], 2);
-		var whole = ScalingClock.Settle(() => accepts(first), () => accepts(last), bound);
+		TestContext.Current.SendDiagnosticMessage($"{what}: {string.Join(", ", seen)}");
 
-		Assert.True(
-			whole.Within,
-			$"The {what} refusal grew {whole.Ratio:F1} times over {sizes[0]} to {sizes[^1]} units, against a bound of {bound:F0}, " +
-			$"on every one of {ScalingClock.Attempts} measurements ({whole.Readings}).");
+		Assert.Null(ParseCostHarness.Exceeds($"The {what} refusal", sizes, counts, degree));
 	}
 
 	/// <summary>Whether the input is accepted, read once on a thread of its own with a deadline: one that never ends fails the test, not the run.</summary>
@@ -185,6 +177,9 @@ public sealed class StandingRecursionGrowthTests
 
 		return result;
 	}
+
+	/// <summary>How long one refusal may take before the ladder is given up: a guard against a reading that does not end, not a bound.</summary>
+	static readonly TimeSpan Deadline = TimeSpan.FromSeconds(60);
 
 	static string Repeated(string piece, int times)
 	{

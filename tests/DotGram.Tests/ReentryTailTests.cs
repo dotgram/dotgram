@@ -37,17 +37,22 @@ public sealed class ReentryTailTests
 		static bool Half(System.ReadOnlySpan<char> input, ref int p) { Count(); if (p < input.Length && input[p] == '.') p++; return true; }
 		""";
 
-	/// <summary>The recognizer that never moves, not counting, for long input: over a span, and over the input view for a reader and a stream.</summary>
+	/// <summary>
+	/// The recognizer that never moves, for long input, with no cap: its calls are counted beside the generated code's
+	/// own counters, where those are compiled in.
+	/// </summary>
 	const string LongHost = """
+		internal static long CountHost = 0;
 		public static void Reset() { }
-		static bool Still(System.ReadOnlySpan<char> input, ref int p) { return true; }
+		static bool Still(System.ReadOnlySpan<char> input, ref int p) { CountHost++; return true; }
 		""";
 
-	/// <summary>The same over the input view.</summary>
+	/// <summary>The same over the input view, for a reader and a stream.</summary>
 	const string ViewHost = """
+		internal static long CountHost = 0;
 		public static void Reset() { }
-		static bool Still(ParserInput<char> input, ref int p) { return true; }
-		static bool Still(ParserInput<byte> input, ref int p) { return true; }
+		static bool Still(ParserInput<char> input, ref int p) { CountHost++; return true; }
+		static bool Still(ParserInput<byte> input, ref int p) { CountHost++; return true; }
 		""";
 
 	/// <summary>
@@ -160,11 +165,22 @@ public sealed class ReentryTailTests
 		TestContext.Current.SendDiagnosticMessage($"{name}: {ended} inputs answered alike, {round} where the parser without the check goes round");
 	}
 
+	/// <summary>What a reading may cost for each character of its input, in counted work.</summary>
+	const long PerCharacter = 16;
+
+	/// <summary>What a reading may cost besides, whatever its length.</summary>
+	const long Besides = 256;
+
 	/// <summary>
-	/// A cycle cut at once reads long input in time linear in it, valid or not, by methods and in the engine, over a
+	/// A cycle cut at once reads long input in work linear in it, valid or not, by methods and in the engine, over a
 	/// string, a reader and a stream: where the parser without the check goes round on the invalid input, and had the
 	/// every entry up the calls been looked at, it would go round about the square of the input with a deep stack.
 	/// </summary>
+	/// <remarks>
+	/// The work is counted, not timed: the rules' entries, the engine's calls and failures, the characters the runs
+	/// stepped over and the recognizer's calls, held to <see cref="PerCharacter"/> a character and <see cref="Besides"/>.
+	/// The milliseconds are in the message only.
+	/// </remarks>
 	[Theory]
 	[InlineData("T = @Still & T | 'a' & T | eof", "", "b", true)]
 	[InlineData("T = @Still & T | 'a' & T | eof", "", "b", false)]
@@ -172,8 +188,8 @@ public sealed class ReentryTailTests
 	[InlineData("T = A & eof\nA = @Still & A | 'a' & A | 'b'", "b", "c", false)]
 	public void A_cut_at_once_reads_long_input_in_linear_time(string grammar, string end, string wrong, bool direct)
 	{
-		var span = Build(grammar, direct, unchecked_: false, host: LongHost).Parser;
-		var view = Build(grammar, direct, unchecked_: false, buffered: true).Parser;
+		var span = Build(grammar, direct, unchecked_: false, host: LongHost, counts: true).Parser;
+		var view = Build(grammar, direct, unchecked_: false, buffered: true, counts: true).Parser;
 
 		var said = new List<string>();
 
@@ -181,29 +197,32 @@ public sealed class ReentryTailTests
 		{
 			var parser = over == typeof(string) ? span : view;
 
-			// The engine's first reading compiles what it reads; time the second.
-			Answer(parser, "aa" + end, over);
-
 			foreach (var length in new[] { 4096, 16384, 65536 })
 			{
 				var valid   = new string('a', length) + end;
 				var invalid = new string('a', length) + wrong;
 				var watch   = Stopwatch.StartNew();
 
-				Assert.Equal($"ok@{valid.Length}", Answer(parser, valid, over));
+				var (answer, accepted) = Counted(parser, valid, over);
 
-				var accepted = watch.Elapsed;
+				Assert.Equal($"ok@{valid.Length}", answer);
+
+				var acceptedTime = watch.Elapsed;
 
 				watch.Restart();
 
-				Assert.StartsWith($"no@{length} ", Answer(parser, invalid, over), StringComparison.Ordinal);
+				(answer, var refused) = Counted(parser, invalid, over);
 
-				var refused = watch.Elapsed;
+				Assert.StartsWith($"no@{length} ", answer, StringComparison.Ordinal);
 
-				said.Add($"{over.Name} {length}: {accepted.TotalMilliseconds:F1} / {refused.TotalMilliseconds:F1} ms");
+				var refusedTime = watch.Elapsed;
 
-				// Far above what it takes (tens of milliseconds at the most), far below a search.
-				Assert.True(accepted.TotalSeconds < 5 && refused.TotalSeconds < 5, $"{over.Name} {length}: {accepted} / {refused}");
+				said.Add($"{over.Name} {length}: {accepted:N0} / {refused:N0} counted ({acceptedTime.TotalMilliseconds:F1} / {refusedTime.TotalMilliseconds:F1} ms)");
+
+				Assert.True(
+					accepted <= PerCharacter * valid.Length + Besides && refused <= PerCharacter * invalid.Length + Besides,
+					$"{over.Name} {length}: {accepted:N0} / {refused:N0} counted, against {PerCharacter} a character and {Besides} " +
+					$"({acceptedTime.TotalMilliseconds:F1} / {refusedTime.TotalMilliseconds:F1} ms)");
 			}
 
 			// Short invalid input, where a count of the entries standing at a position would have multiplied.
@@ -382,7 +401,22 @@ public sealed class ReentryTailTests
 		}
 	}
 
-	static (Assembly Parser, string Source) Build(string grammar, bool direct, bool unchecked_, bool buffered = false, string? host = null)
+	/// <summary>The answer of one reading, and the work it counted from a fresh zero: every counter the parser was compiled with.</summary>
+	static (string Answer, long Work) Counted(Assembly parser, string input, Type over)
+	{
+		var counters = ParseCostHarness.Counters(parser.GetType("Probe")!);
+
+		Assert.True(counters.Count > 1, "the counters of the generated code were not compiled in");
+
+		foreach (var counter in counters)
+			counter.SetValue(null, 0L);
+
+		var answer = Answer(parser, input, over);
+
+		return (answer, counters.Sum(static counter => (long)counter.GetValue(null)!));
+	}
+
+	static (Assembly Parser, string Source) Build(string grammar, bool direct, bool unchecked_, bool buffered = false, string? host = null, bool counts = false)
 	{
 		GramCompilation result;
 
@@ -398,6 +432,7 @@ public sealed class ReentryTailTests
 				Direct         = direct,
 				BufferedInput  = buffered,
 				BufferedBytes  = buffered,
+				CountRules     = counts,
 				SymbolResolver = buffered ? StandingTurnTests.ViewResolver.Instance : PermissiveSymbolResolver.Instance,
 				CSharpScanner  = RoslynCSharpScanner.Instance,
 			});
@@ -411,7 +446,7 @@ public sealed class ReentryTailTests
 
 		var parser = EmittedCode.Compile(
 			result.Sources[0].Text, className: "Probe", declarationMembers: host ?? (buffered ? ViewHost : Host),
-			sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+			sourceParts: result.Sources.Skip(1).Select(static one => one.Text), symbols: counts ? ["DOTGRAM_COUNTS"] : null);
 
 		return (parser, result.Sources[0].Text);
 	}
