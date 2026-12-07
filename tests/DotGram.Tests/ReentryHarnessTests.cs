@@ -137,9 +137,9 @@ public sealed class ReentryHarnessTests
 		"T = E\nE = @Still & E << 2 | E & '+' & E << 1 | 'a'",
 		"T = E & 'c'\nE = 'a' | @Half & E >> 1 | E & 'b' & E << 2",
 
-		// A second entry inside a lookahead, which a bound of the input left plus one would cut: the refusal says
-		// what the lookahead wanted only where such a bound leaves room for it.
-		"T = R & 'c'\nR = @Still | @Still & ?=R & 'x'",
+		// A second entry inside a lookahead, which the bound of the input left plus one cuts: the refusal says what the
+		// lookahead wanted only where the bound leaves room for it (SaysLess).
+		SaysLess,
 
 		// A prefix that gives back what the call back needs, and a choice whose first way moves where the second stands.
 		"T = A & 'c'\nA = '.' & 'a' | @Dot & '.'* & A & 'b'",
@@ -191,6 +191,12 @@ public sealed class ReentryHarnessTests
 		"T = A & 'b' & 'c' | A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)",
 		"T = A & 'c'\nA = 'a' | @Still & B & when @(true)\nB = A & 'b'",
 	];
+
+	/// <summary>
+	/// A grammar whose refusals the count makes say less — the same verdict at the same place, without what a lookahead
+	/// the count cut would have wanted.
+	/// </summary>
+	const string SaysLess = "T = R & 'c'\nR = @Still | @Still & ?=R & 'x'";
 
 	/// <summary>
 	/// Grammars the count answers otherwise than the parser without it, each with why: what reads on the cycle is not only
@@ -319,7 +325,8 @@ public sealed class ReentryHarnessTests
 
 		var compilation = (CSharpCompilation)CreateMethod.Invoke(null,
 		[
-			result.Sources[0].Text, "Probe", null, buffered ? ViewHost : SpanHost,
+			// A grammar with no recognizer of the host, a twin, has no input view to declare one over.
+			result.Sources[0].Text, "Probe", null, buffered ? (grammar.Contains('@') ? ViewHost : Counter + Context) : SpanHost,
 			result.Sources.Skip(1).Select(static one => one.Text).ToArray(), null, false,
 		])!;
 
@@ -548,7 +555,7 @@ public sealed class ReentryHarnessTests
 								else
 									System.Threading.Interlocked.Increment(ref tally.Ended);
 							}
-							else if (expected == got || Braced(grammar) && Ended(expected) == Ended(got))
+							else if (expected == got || (Braced(grammar) || grammar == SaysLess) && Ended(expected) == Ended(got))
 								System.Threading.Interlocked.Increment(ref tally.Equal);
 							else if (grammar.StartsWith("T : @string", StringComparison.Ordinal) && Resplit(expected, got))
 								System.Threading.Interlocked.Increment(ref tally.Resplit);
