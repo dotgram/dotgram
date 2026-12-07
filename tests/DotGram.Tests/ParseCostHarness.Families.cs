@@ -209,15 +209,27 @@ static class ParseCostFamilies
 
 	/// <summary>
 	/// Whether a random grammar that is flagged is flagged without standing still too: the same grammar with its
-	/// recognizers taken out, which then reads only characters, grows as fast. That growth is the older one over
-	/// characters (a choice that reads a recursive prefix again for every alternative, a run read in two ways), which is
-	/// tolerated until the memo over characters, and not what standing still adds.
+	/// recognizers taken out, or, where that does not compile (a rule left calling itself first), without the
+	/// alternatives that stand still, reads only characters and grows as fast. That growth is the older one over
+	/// characters (a choice that reads a recursive prefix again for every alternative, a span read in several ways),
+	/// which is tolerated until the memo over characters, and not what standing still adds. Every rule keeps its letter,
+	/// so none is left empty.
 	/// </summary>
 	public static bool ExponentialWithoutStanding(CostSubject subject)
 	{
-		var twin = subject.Grammar.Replace("@Still & ", "", StringComparison.Ordinal).Replace("@Ws & ", "", StringComparison.Ordinal);
+		var bare = subject.Grammar.Replace("@Still & ", "", StringComparison.Ordinal).Replace("@Ws & ", "", StringComparison.Ordinal);
 
-		return ParseCostHarness.Read(subject with { Name = subject.Name + ", without the recognizers", Grammar = twin }) is { Refusal: null, Flagged: true };
+		if (ParseCostHarness.Read(subject with { Name = subject.Name + ", without the recognizers", Grammar = bare }) is { Refusal: null } read)
+			return read.Flagged;
+
+		var rules = subject.Grammar
+			.Split('\n')
+			.Select(static line => line.Contains(" = ", StringComparison.Ordinal)
+				? line[..(line.IndexOf(" = ", StringComparison.Ordinal) + 3)] + string.Join(" | ",
+					line[(line.IndexOf(" = ", StringComparison.Ordinal) + 3)..].Split(" | ").Where(static one => !one.Contains('@', StringComparison.Ordinal)))
+				: line);
+
+		return ParseCostHarness.Read(subject with { Name = subject.Name + ", without standing still", Grammar = string.Join("\n", rules) }) is { Refusal: null, Flagged: true };
 	}
 
 	/// <summary>

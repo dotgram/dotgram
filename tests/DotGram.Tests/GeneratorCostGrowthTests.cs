@@ -224,6 +224,9 @@ public sealed class GeneratorCostGrowthTests
 	{
 		int[] ladder = [5, 10, 20];
 
+		// Once before, so that what the first call allocates of its own is not read as the work of the smallest.
+		NormalizerWork("chain", 5);
+
 		var counts = ladder.Select(depth => NormalizerWork("forwarders", depth)).ToList();
 		var chain  = ladder.Select(depth => NormalizerWork("chain", depth)).ToList();
 		var said   = string.Join(", ", ladder.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0} / {chain[at]:N0} bytes")));

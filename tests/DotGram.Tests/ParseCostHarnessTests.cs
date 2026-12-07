@@ -75,23 +75,38 @@ public sealed class ParseCostHarnessTests
 			grammar.Contains("@Still", StringComparison.Ordinal) && !grammar.Contains("'a'+", StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// The chains of the grid but those whose top reads the rule twice over a base that gives back: their cost is cubic
+	/// with a constant that passes the explosive cap at 64 units of a five-character pump (120 million at 64), and the
+	/// whole grid, on request, reads them.
+	/// </summary>
 	public static TheoryData<int> Chains()
 	{
 		var data = new TheoryData<int>();
 
 		for (var at = 0; at < Grid.Count; at++)
-			if (Chain(Grid[at]) && !Grid[at].Contains("A & A", StringComparison.Ordinal))
+			if (Chain(Grid[at]) && Degree(Grid[at]) == 2)
 				data.Add(at);
 
 		return data;
 	}
 
-	/// <summary>A chain of the grid refuses, and accepts, in at most the square of its input.</summary>
+	/// <summary>
+	/// A chain of the grid refuses, and accepts, in at most the square of its input, beside what the rest of the grammar
+	/// costs: where the top reads the rule twice over a base that gives back (<c>'a'+</c>), every end of the first
+	/// reading is tried with the second, one power more.
+	/// </summary>
 	[Theory]
 	[MemberData(nameof(Chains))]
 	public void A_counted_chain_reads_within_the_square_of_its_input(int index)
 	{
-		Hold(new CostSubject("reentry grid", $"grid #{index}", Grid[index], Degree: 2));
+		Hold(new CostSubject("reentry grid", $"grid #{index}", Grid[index], Degree: Degree(Grid[index])));
+	}
+
+	/// <summary>The degree a chain of the grid is held to: 2, and 3 where its top reads it twice over a base that gives back.</summary>
+	internal static int Degree(string grammar)
+	{
+		return grammar.StartsWith("T = A & A & 'c'\n", StringComparison.Ordinal) && grammar.Contains("'a'+", StringComparison.Ordinal) ? 3 : 2;
 	}
 
 	public static TheoryData<int> Controls()
@@ -196,9 +211,11 @@ public sealed class ParseCostHarnessTests
 	[InlineData(2)]
 	public void A_random_grammar_of_standing_rules_reads_within_its_degree(int seed)
 	{
+		var watch = Stopwatch.StartNew();
+
 		HoldRandom(seed, grammars: 6, out var excluded);
 
-		TestContext.Current.SendDiagnosticMessage($"seed {seed}: left out {excluded}");
+		TestContext.Current.SendDiagnosticMessage($"seed {seed}: left out {excluded} ({watch.Elapsed.TotalSeconds:F1} s)");
 	}
 
 	/// <summary>The whole re-entry grid, marked and counted, by methods and in the engine: run on request (<c>DOTGRAM_PARSE_COST_GRID=1</c>).</summary>
@@ -216,7 +233,7 @@ public sealed class ParseCostHarnessTests
 			foreach (var direct in new[] { true, false })
 			{
 				var chain  = Chain(Grid[at]);
-				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? 2 : 3, Direct: direct));
+				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? Degree(Grid[at]) : 3, Direct: direct));
 
 				lines.Add(string.Create(CultureInfo.InvariantCulture,
 					$"#{at} {(direct ? "methods" : "engine")} {(chain ? "chain" : Control(Grid[at]) ? "control" : "other")} " +

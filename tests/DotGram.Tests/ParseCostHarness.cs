@@ -191,13 +191,6 @@ static class ParseCostHarness
 	/// <summary>The most pumps a grammar is read with: the costliest of those found.</summary>
 	const int MostPumps = 2;
 
-	/// <summary>
-	/// What part of the explosive cap the host's calls may reach before a reading is given up in the middle: the cap is
-	/// of all the work, of which the recognizers' calls are a part, and a reading that is cut off is explosive however
-	/// much of the rest it did.
-	/// </summary>
-	const long HostShare = 8;
-
 	/// <summary>The calls of the host a short input is read up to while pumps are looked for.</summary>
 	const long SearchCap = 100_000;
 
@@ -206,7 +199,7 @@ static class ParseCostHarness
 
 	/// <summary>
 	/// The cost past which a rung is explosive at a degree: four million units at degree 2, and four times as many for
-	/// every degree more.
+	/// every degree more. The costliest reading of a grammar held to its degree here is 0.6 million units, at 64.
 	/// </summary>
 	public static long ExplosiveAt(int degree)
 	{
@@ -272,7 +265,7 @@ static class ParseCostHarness
 			image,
 			assembly =>
 			{
-				report = Read(subject, new Probe(assembly.GetType("Probe")!, subject.Entry, ExplosiveAt(subject.Degree) / HostShare));
+				report = Read(subject, new Probe(assembly.GetType("Probe")!, subject.Entry, ExplosiveAt(subject.Degree)));
 			},
 			stackSize: 256 << 20);
 
@@ -291,9 +284,15 @@ static class ParseCostHarness
 
 		var ladders = new List<CostLadder>();
 
+		// The first ladder flagged decides: a control needs one, and a grammar held to its degree fails on one.
 		foreach (var pump in pumps)
-			foreach (var variant in new[] { CostVariant.Accepted, CostVariant.Refused, CostVariant.Cut })
+			foreach (var variant in new[] { CostVariant.Refused, CostVariant.Cut, CostVariant.Accepted })
+			{
 				ladders.Add(Climb(probe, pump, variant, subject.Degree));
+
+				if (ladders[^1].Flagged)
+					return new CostReport(subject, ladders, null);
+			}
 
 		return new CostReport(subject, ladders, null);
 	}
@@ -325,6 +324,21 @@ static class ParseCostHarness
 			return new CostLadder(pump, variant, units, counts, times, flagged, why, exponent);
 		}
 
+		// A rung foretold from the two largest read before it, at the ratio a unit between them: one past the cap is not
+		// read. A polynomial's ratio a unit falls as the units grow, so this foretells it too high, by 2^degree over a
+		// doubling, which the doubling rungs allow for (slack); an exponential's does not fall, and is foretold as it is.
+		bool Foretold(int k, double slack = 1)
+		{
+			var read = units.Zip(counts).Where(static one => one.Second > 0).DistinctBy(static one => one.First).OrderBy(static one => one.First).ToList();
+
+			if (read.Count < 2 || read[^1].First >= k)
+				return false;
+
+			var perUnit = Math.Pow((double)read[^1].Second / read[^2].Second, 1.0 / (read[^1].First - read[^2].First));
+
+			return read[^1].Second * Math.Pow(perUnit, k - read[^1].First) > cap * slack;
+		}
+
 		long Rung(int k)
 		{
 			var (count, milliseconds) = probe.Cost(Input(pump, variant, k));
@@ -342,6 +356,9 @@ static class ParseCostHarness
 
 		while (first < AdditiveFloor && start < 16)
 		{
+			if (Foretold(start + 1))
+				return Done(true, $"explosive: {start + 1} units would cost over {cap:N0}", double.NaN);
+
 			start++;
 			first = Rung(start);
 		}
@@ -353,6 +370,9 @@ static class ParseCostHarness
 
 		for (var k = start + 1; k <= start + 4; k++)
 		{
+			if (Foretold(k))
+				return Done(true, $"explosive: {k} units would cost over {cap:N0}", double.NaN);
+
 			var count = Rung(k);
 
 			if (count == long.MaxValue)
@@ -361,7 +381,7 @@ static class ParseCostHarness
 			additive.Add(count);
 		}
 
-		if (AdditiveExponential(additive) is { } ratios)
+		if (AdditiveExponential(additive, start, degree) is { } ratios)
 			return Done(true, $"exponential: each unit from {start} costs {ratios} times the one before", double.NaN);
 
 		// The doubling ladder.
@@ -371,8 +391,8 @@ static class ParseCostHarness
 		foreach (var k in Doubling)
 		{
 			// Foretold at the declared degree from the rung before: one that would pass the cap is not read.
-			if (doubled.Count > 0 && doubled[^1] * Math.Pow(2, allowed) > cap)
-				return Done(true, string.Create(CultureInfo.InvariantCulture, $"explosive: {k} units would cost over {cap:N0} at degree {degree}"), exponent);
+			if (doubled.Count > 0 && doubled[^1] * Math.Pow(2, allowed) > cap || Foretold(k, Math.Pow(2, allowed)))
+				return Done(true, string.Create(CultureInfo.InvariantCulture, $"explosive: {k} units would cost over {cap:N0}"), exponent);
 
 			var count = Rung(k);
 
@@ -394,20 +414,26 @@ static class ParseCostHarness
 	}
 
 	/// <summary>
-	/// The ratios of an additive ladder where they say it is exponential — every one above <see cref="AdditiveRatio"/>,
-	/// and the last not below the first by more than a twentieth — or null.
+	/// The ratios of an additive ladder from <paramref name="start"/> units where they say it is exponential, or null:
+	/// every one above <see cref="AdditiveRatio"/>, and either the last not below the first by more than a twentieth (a
+	/// constant ratio), or the last three each a tenth above what the degree allows a unit at its size,
+	/// <c>((k + 1)/k)^(degree + 0.3)</c>, which a polynomial of the degree does not reach.
 	/// </summary>
-	public static string? AdditiveExponential(IReadOnlyList<long> counts)
+	public static string? AdditiveExponential(IReadOnlyList<long> counts, int start, int degree)
 	{
 		var ratios = new List<double>();
 
 		for (var at = 1; at < counts.Count; at++)
 			ratios.Add(counts[at - 1] <= 0 ? 0 : (double)counts[at] / counts[at - 1]);
 
-		if (ratios.Count == 0 || ratios.Any(static one => one <= AdditiveRatio) || ratios[^1] < 0.95 * ratios[0])
+		if (ratios.Count == 0 || ratios.Any(static one => one <= AdditiveRatio))
 			return null;
 
-		return string.Join(", ", ratios.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)));
+		var constant = ratios[^1] >= 0.95 * ratios[0];
+		var steep    = ratios.Count >= 3 && Enumerable.Range(ratios.Count - 3, 3).All(at =>
+			ratios[at] > 1.1 * Math.Pow((start + at + 1.0) / (start + at), degree + Slack));
+
+		return constant || steep ? string.Join(", ", ratios.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture))) : null;
 	}
 
 	/// <summary>
@@ -508,7 +534,7 @@ static class ParseCostHarness
 		List<CostPump> chosen =
 		[
 			.. found.Values
-				.OrderByDescending(pump => probe.Cost(Input(pump, CostVariant.Refused, 8)).Count)
+				.OrderByDescending(pump => probe.Cost(Input(pump, CostVariant.Refused, 3)).Count)
 				.ThenBy(static pump => pump.Text(1).Length)
 				.Take(MostPumps),
 		];
