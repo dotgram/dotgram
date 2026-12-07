@@ -108,7 +108,8 @@ sealed class Options : AnalyzerConfigOptionsProvider
 	static readonly AnalyzerConfigOptions Global = new Set(new Dictionary<string, string>
 	{
 		["build_property.DotGramNoCache"] = "true",
-		["build_property.DotGramReportGeneration"] = "true",
+		// "full", which every generator since the levels (2026-09-21) takes; since 2026-12-04 "true" writes no report.
+		["build_property.DotGramReportGeneration"] = "full",
 	});
 
 	static readonly AnalyzerConfigOptions Empty = new Set(new Dictionary<string, string>());
