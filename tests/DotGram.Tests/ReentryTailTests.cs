@@ -243,12 +243,29 @@ public sealed class ReentryTailTests
 	/// ends, refused where it needed the rule entered at one position more often than the input left plus one.
 	/// </summary>
 	[Theory]
-	[InlineData("T = A & 'c'\nA = (@Still & A)? & @Still & A | 'b' & A")]
-	[InlineData("T = A & eof\nA = 'a' & A | @Still & A | 'b' | B & 'z'\nB = @Still & A")]
-	[InlineData("T = d: A & when @(d >= 5)\nA : @int = 'a' => @(1) | @Still & i: A => @(i + 1)")]
-	[InlineData("T = E\nE = @Still & E << 2 | E & '+' & E << 1 | 'x'")]
-	[InlineData("T = ((@Still & T & 'b' | 'x')* recover ',' & ';')* recover ';' & eof")]
-	public void A_cycle_the_cut_cannot_take_is_counted(string grammar)
+	[InlineData("T = A & 'c'\nA = (@Still & A)? & @Still & A | 'b' & A", true)]
+	[InlineData("T = A & eof\nA = 'a' & A | @Still & A | 'b' | B & 'z'\nB = @Still & A", true)]
+	[InlineData("T = d: A & when @(d >= 5)\nA : @int = 'a' => @(1) | @Still & i: A => @(i + 1)", false)]
+	[InlineData("T = E\nE = @Still & E << 2 | E & '+' & E << 1 | 'x'", true)]
+	[InlineData("T = ((@Still & T & 'b' | 'x')* recover ',' & ';')* recover ';' & eof", true)]
+	public void A_cycle_the_cut_cannot_take_is_counted(string grammar, bool unchained)
+	{
+		// A cycle that is no chain is refused by the build; with the chain test taken away it compiles, counted.
+		var was = Reentry.ChainTestDisabledForTesting;
+
+		Reentry.ChainTestDisabledForTesting = unchained;
+
+		try
+		{
+			Counted(grammar);
+		}
+		finally
+		{
+			Reentry.ChainTestDisabledForTesting = was;
+		}
+	}
+
+	static void Counted(string grammar)
 	{
 		var graph = ExponentialRepetitionTests.Graph(grammar + "\nparse T", lexical: false, out _);
 
