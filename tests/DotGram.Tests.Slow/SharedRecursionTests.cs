@@ -236,6 +236,12 @@ public sealed class SharedRecursionTests(ITestOutputHelper output)
 	{
 		var (text, lexical) = Source(name);
 		var result   = Report(name, text, lexical);
+
+		// What a shipped grammar is told is what the search found, not where its budget ended it.
+		Assert.True(
+			result.PastSpread == 0 && result.PastEffort == 0,
+			$"{name}: the search reached its budget ({result.PastSpread} expansions cut, {result.PastEffort} pairs cut or not asked, {result.Work} steps)");
+
 		var found    = result.Found.Where(static pair => pair.Level >= SharedRecursion.Remembered).Select(Key).OrderBy(static one => one, StringComparer.Ordinal).ToList();
 		var expected = Flagged[name].OrderBy(static one => one, StringComparer.Ordinal).ToList();
 		var missing  = expected.ToList();

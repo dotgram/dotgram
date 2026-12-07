@@ -273,7 +273,17 @@ static partial class GramCompiler
 		// a nest of them is read once per alternative at every level. What the analysis finds decides
 		// which rules' successes the readers remember (Machine.Memo.cs), and the emitter says of each
 		// choice whether they do (GRAM4054).
-		var shared = options.AnalyseSharedRecursion && !HasErrors(diagnostics) ? SharedRecursion.Check(graph, lexical).Found : null;
+		var searched = options.AnalyseSharedRecursion && !HasErrors(diagnostics) ? SharedRecursion.Check(graph, lexical) : null;
+
+		if (searched is not null)
+		{
+			options.SharedRecursionSearched?.Invoke(searched);
+
+			if (searched.Incomplete.Count > 0)
+				diagnostics.Add(Incomplete(searched.Incomplete));
+		}
+
+		var shared = searched?.Found;
 
 		// And the one question that has a different answer on the other side of the cut:
 		// over characters an overlap between an optional and what follows it is settled by
@@ -603,6 +613,9 @@ static partial class GramCompiler
 	/// <summary>Two alternatives of a rule read a nested instance of its recursion before either can be refused; the parser remembers the recursion's successes, and the rewrite that needs none is shown.</summary>
 	public const string SharedRecursions = "GRAM4054";
 
+	/// <summary>The analysis behind <see cref="SharedRecursions"/> reached its budget before it had asked every pair of some rules.</summary>
+	public const string SharedRecursionsIncomplete = "GRAM4068";
+
 	/// <summary>The immediate carrier, asked for by name, could not carry a machine of the grammar.</summary>
 	public const string CarrierRefused = "GRAM5007";
 
@@ -758,6 +771,33 @@ static partial class GramCompiler
 				refused.Add(Declaration(diagnostic));
 
 		diagnostics.RemoveAll(one => GrammarNormalizer.IsStandingRefused(one) && refused.Contains(Declaration(one)));
+	}
+
+	/// <summary>
+	/// GRAM4068, at the first rule whose pairs the shared-recursion analysis did not finish, naming
+	/// the first few of them.
+	/// </summary>
+	static GramDiagnostic Incomplete(IReadOnlyList<RuleSymbol> rules)
+	{
+		const int named = 6;
+
+		var names = string.Join(", ", rules.Take(named).Select(static rule => $"'{rule.Name}'"));
+
+		if (rules.Count > named)
+			names += $" and {rules.Count - named} more";
+
+		var first = rules[0].Declaration?.At;
+
+		return new GramDiagnostic(
+			SharedRecursionsIncomplete,
+			$"The analysis that finds two alternatives reading a nested instance of their recursion (GRAM4054) reached its budget in {names}: " +
+			"rules that can read nothing and call one another give it more ways to follow than it can afford. What it says of " +
+			(rules.Count > 1 ? "these rules" : "this rule") + " is incomplete: a pair it did not reach is neither told nor remembered, and a nest " +
+			"such a pair reads is read once per alternative at every level. The parser is correct; let fewer of these rules read nothing " +
+			"(a rule that may be empty, written as an optional where it is called) to bring the analysis back within its budget.",
+			first?.Position ?? 0,
+			first?.Length ?? 0,
+			GramSeverity.Warning);
 	}
 
 	static bool HasErrors(List<GramDiagnostic> diagnostics)
