@@ -57,6 +57,26 @@ namespace DotGram.Grammar.Model;
 /// rule more than <see cref="Recursion"/> times on one stack. A rule marked <c>?</c>, whose answer
 /// can be asked for again by its caller, is asked only within its own body.
 /// </para>
+/// <para>
+/// Those cut-offs bound how deep the search reads, not how wide. Rules that can read nothing and
+/// call one another reach one node along every order of the calls, and an expansion that kept
+/// apart what told those ways apart — the calls on the way as they were made, the repetitions
+/// passed — grew with the power of the rules: ten of them took the search past ten gigabytes. What
+/// is read from a node depends only on the node, the rest of the reading, and the set of the
+/// cycle's rules entered on the way (with the guard, the letters excluded and the looks under way),
+/// so a node is read once for each of those; an order of the same rules that comes later adds
+/// steps that the first order's already answer, since a pair is decided by the set and the first
+/// witness found stands. A node met again while it is being read comes back to where it stands
+/// without a letter, which a grammar that compiles never does, and is not read again.
+/// </para>
+/// <para>
+/// That is not a bound in the size of the grammar: the rests and the sets can still multiply where
+/// a few dozen rules may all read nothing and all call one another. So the cost is held too, one
+/// expansion to <see cref="Spread"/> nodes and the whole search to <see cref="Effort"/> steps, and
+/// the rules whose pairs a budget cut or left unasked are told (<see cref="Result.Incomplete"/>,
+/// GRAM4068) rather than silently answered in part. No grammar of the repository, and no random
+/// grammar of up to eight such rules, comes near either.
+/// </para>
 /// </remarks>
 static class SharedRecursion
 {
@@ -83,6 +103,20 @@ static class SharedRecursion
 
 	/// <summary>How many nodes one expansion may pass through without reading a letter before it is cut.</summary>
 	const int Nested = 400;
+
+	/// <summary>
+	/// How many nodes one expansion may pass through; the rest of it is cut, and its rules told
+	/// (GRAM4068). A budget, not a cut-off: the widest expansion of the repository's grammars passes
+	/// through fewer than two thousand.
+	/// </summary>
+	const int Spread = 200_000;
+
+	/// <summary>
+	/// How many steps (<see cref="Result.Work"/>) one search may take before it stops asking, and
+	/// tells the rules it did not finish (GRAM4068). A budget, not a cut-off: the grammars of the
+	/// repository take at most a few million (T-SQL); this many is a second or two.
+	/// </summary>
+	public const long Effort = 50_000_000;
 
 	/// <summary>How many ways one joint letter is split by the looks that hold on it.</summary>
 	const int Splits = 16;
@@ -112,10 +146,14 @@ static class SharedRecursion
 	/// <param name="Pairs">The ordered pairs of alternatives asked.</param>
 	/// <param name="PastStates">Pairs whose simulation reached <see cref="States"/> and was cut.</param>
 	/// <param name="PastDepth">Pairs that could still read together after <see cref="Depth"/> letters.</param>
-	/// <param name="CallsCut">Calls not entered because of <see cref="Recursion"/> or <see cref="Stack"/>, and expansions past <see cref="Nested"/>.</param>
+	/// <param name="CallsCut">Calls not entered because of <see cref="Recursion"/> or <see cref="Stack"/>, and expansions past <see cref="Nested"/> or <see cref="Spread"/>.</param>
 	/// <param name="Work">The nodes expansions passed through and the pairs of letters compared: what the search cost, in steps a test can count.</param>
+	/// <param name="PastSpread">Expansions cut at <see cref="Spread"/> nodes.</param>
+	/// <param name="PastEffort">Pairs cut, or not asked, because the search had taken <see cref="Effort"/> steps.</param>
+	/// <param name="Incomplete">The rules, as the author wrote them, of which a pair was cut or not asked because of <see cref="Spread"/> or <see cref="Effort"/>: what is told of them is not all there is (GRAM4068).</param>
 	public sealed record Result(
-		IReadOnlyList<Pair> Found, int Rules, int Cycles, int Recursive, int Choices, int Pairs, int PastStates, int PastDepth, int CallsCut, long Work);
+		IReadOnlyList<Pair> Found, int Rules, int Cycles, int Recursive, int Choices, int Pairs, int PastStates, int PastDepth, int CallsCut, long Work, int PastSpread, int PastEffort,
+		IReadOnlyList<RuleSymbol> Incomplete);
 
 	/// <param name="graph">The grammar over characters.</param>
 	/// <param name="lexical">The grammar cut in two, where it is: then its syntax over kinds is asked instead.</param>
@@ -403,25 +441,27 @@ static class SharedRecursion
 	/// <summary>A choice and the continuations of its alternatives.</summary>
 	sealed record Candidate(Node Choice, string Shape, Rest?[] Alternatives);
 
-	/// <summary>The rules on the way to a letter, as a list that shares its tail. Interned, so compared by reference.</summary>
-	/// <remarks>A class, not a record, for the cache it carries.</remarks>
-	sealed class Entry(RuleSymbol rule, Entry? before, int number)
+	/// <summary>
+	/// The rules of a cycle on the way to a letter, each once, in the order each was last entered.
+	/// Interned by the list, so compared by reference: two ways of calling that leave the same list
+	/// are one entry, and what is read past them is read once.
+	/// </summary>
+	sealed class Entry(RuleSymbol[] rules, int number, int set)
 	{
-		public RuleSymbol Rule { get; } = rule;
-
-		public Entry? Before { get; } = before;
+		/// <summary>The rules: every step read past the call shares the array.</summary>
+		public RuleSymbol[] Rules { get; } = rules;
 
 		/// <summary>The order it was interned in: unique within one search.</summary>
 		public int Number { get; } = number;
 
-		/// <summary>What <see cref="Search.Entered"/> made of it, kept: every step read past the call shares it.</summary>
-		public RuleSymbol[]? Rules { get; set; }
+		/// <summary>The rules as a set, interned: the same for every order of the same rules.</summary>
+		public int Set { get; } = set;
 	}
 
 	/// <summary>What a <c>?!</c> stands for: the letters it refuses outright, and its longer sequences.</summary>
 	sealed record Refusal(FirstSets.First? Single, int[] Sequences);
 
-	/// <summary>The key an <see cref="Entry"/> is interned by: its rule and the entry before it, by reference.</summary>
+	/// <summary>The key a call is remembered by: its rule and the entry before it, by reference.</summary>
 	readonly struct Called(RuleSymbol rule, Entry? before) : IEquatable<Called>
 	{
 		readonly RuleSymbol _rule   = rule;
@@ -443,45 +483,70 @@ static class SharedRecursion
 		}
 	}
 
-	/// <summary>
-	/// The repetitions being expanded on the way to a node, by head and rest, the innermost first:
-	/// a repetition met again among them, without a letter read, comes back to itself. Interned, so
-	/// compared by reference.
-	/// </summary>
-	sealed class Loop(Link link, Loop? before, int number)
+	/// <summary>Lists of rules compared item by item, as <see cref="Entry.Rules"/> are interned.</summary>
+	sealed class Order : IEqualityComparer<RuleSymbol[]>
 	{
-		public Link Link { get; } = link;
+		public static readonly Order Instance = new();
 
-		public Loop? Before { get; } = before;
-
-		/// <summary>The order it was interned in: unique within one search.</summary>
-		public int Number { get; } = number;
-
-		public bool Holds(Link link)
+		public bool Equals(RuleSymbol[]? one, RuleSymbol[]? other)
 		{
-			for (var at = this; at is not null; at = at.Before)
-				if (at.Link.Equals(link))
-					return true;
+			if (one is null || other is null || one.Length != other.Length)
+				return ReferenceEquals(one, other);
 
-			return false;
+			for (var at = 0; at < one.Length; at++)
+				if (!one[at].Equals(other[at]))
+					return false;
+
+			return true;
 		}
 
-		public override bool Equals(object? obj)
+		public int GetHashCode(RuleSymbol[] rules)
 		{
-			return ReferenceEquals(this, obj);
+			var hash = 17;
+
+			foreach (var rule in rules)
+				hash = hash * 31 + rule.GetHashCode();
+
+			return hash;
+		}
+	}
+
+	/// <summary>Lists of rules compared as sets: the same rules in any order are equal.</summary>
+	sealed class Members : IEqualityComparer<RuleSymbol[]>
+	{
+		public static readonly Members Instance = new();
+
+		public bool Equals(RuleSymbol[]? one, RuleSymbol[]? other)
+		{
+			if (one is null || other is null || one.Length != other.Length)
+				return ReferenceEquals(one, other);
+
+			// A rule is on such a list once, so lists of one length with every rule of one in the
+			// other hold the same rules.
+			foreach (var rule in one)
+				if (Array.IndexOf(other, rule) < 0)
+					return false;
+
+			return true;
 		}
 
-		public override int GetHashCode()
+		public int GetHashCode(RuleSymbol[] rules)
 		{
-			return Number;
+			var hash = rules.Length;
+
+			foreach (var rule in rules)
+				hash += rule.GetHashCode();
+
+			return hash;
 		}
 	}
 
 	/// <summary>
 	/// A node an expansion reads, with everything the letters it reaches from there depend on but
-	/// how many nodes deep it is: what one expansion remembers having read.
+	/// how many nodes deep it is: what one expansion remembers having read. The rules entered on the
+	/// way count as a set: the order they came in only names a witness, and the first one stands.
 	/// </summary>
-	readonly struct Place(object head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, Loop? looping)
+	readonly struct Place(object head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden)
 		: IEquatable<Place>
 	{
 		readonly object           _head      = head;
@@ -490,13 +555,12 @@ static class SharedRecursion
 		readonly bool             _guarded   = guarded;
 		readonly FirstSets.First? _excluded  = excluded;
 		readonly Forbid           _forbidden = forbidden;
-		readonly Loop?            _looping   = looping;
 
 		public bool Equals(Place other)
 		{
 			return ReferenceEquals(_head, other._head) && ReferenceEquals(_tail, other._tail) &&
-				ReferenceEquals(_entered, other._entered) && _guarded == other._guarded &&
-				ReferenceEquals(_excluded, other._excluded) && ReferenceEquals(_looping, other._looping) &&
+				(_entered?.Set ?? -1) == (other._entered?.Set ?? -1) && _guarded == other._guarded &&
+				ReferenceEquals(_excluded, other._excluded) &&
 				_forbidden.Equals(other._forbidden);
 		}
 
@@ -509,8 +573,7 @@ static class SharedRecursion
 		{
 			var hash = RuntimeHelpers.GetHashCode(_head) * 31 + (_tail?.Number ?? -1);
 
-			hash = hash * 31 + (_entered?.Number ?? -1);
-			hash = hash * 31 + (_looping?.Number ?? -1);
+			hash = hash * 31 + (_entered?.Set ?? -1);
 			hash = hash * 31 + (_excluded is null ? 0 : RuntimeHelpers.GetHashCode(_excluded));
 			hash = hash * 31 + _forbidden.GetHashCode();
 
@@ -547,16 +610,32 @@ static class SharedRecursion
 		List<Step>?                                     _steps;
 
 		readonly Dictionary<Called, Entry>              _entries   = [];
-		readonly Dictionary<(Link, Loop?), Loop>        _loops     = [];
+		readonly Dictionary<RuleSymbol[], Entry>        _orders    = new(Order.Instance);
+		readonly Dictionary<RuleSymbol[], int>          _sets      = new(Members.Instance);
 
 		/// <summary>The places the expansion under way has read; taken while in use, as <see cref="_steps"/> is.</summary>
 		Dictionary<Place, Walked>?                      _walked;
 
 		Dictionary<Place, Walked>                       _walking   = [];
 
+		/// <summary>The places the expansion under way is reading now, from the first to the innermost.</summary>
+		HashSet<Place>                                  _reading   = [];
+
 		/// <summary>Under the place being read: the deepest node, and whether one was past <see cref="Nested"/>.</summary>
 		int  _reach;
 		bool _cut;
+
+		/// <summary>The nodes the expansion under way has passed through, against <see cref="Spread"/>.</summary>
+		int _spread;
+
+		/// <summary>The expansions that reached <see cref="Spread"/>.</summary>
+		int _pastSpread;
+
+		/// <summary>The configurations whose expansion a budget cut, so that what they read is not all there.</summary>
+		readonly HashSet<Rest>                          _cutShort  = [];
+
+		/// <summary>Whether the pair under way has read an expansion a budget cut.</summary>
+		bool _partial;
 
 		readonly List<CharRange>                        _ranges    = [];
 		readonly Dictionary<int, FirstSets.First>       _literals  = [];
@@ -606,6 +685,14 @@ static class SharedRecursion
 			var pairs      = 0;
 			var pastStates = 0;
 			var pastDepth  = 0;
+			var pastEffort = 0;
+			var incomplete = new List<RuleSymbol>();
+
+			void Incomplete(RuleSymbol rule)
+			{
+				if (!incomplete.Contains(rule))
+					incomplete.Add(rule);
+			}
 
 			foreach (var rule in rules)
 			{
@@ -629,13 +716,34 @@ static class SharedRecursion
 						{
 							pairs++;
 
+							if (_work > Effort)
+							{
+								pastEffort++;
+								Incomplete(origin);
+
+								continue;
+							}
+
+							_partial = false;
+
 							var told = Simulate(rule, component, candidate.Alternatives[i], candidate.Alternatives[j], out var cut, out var deep);
 
-							if (cut)
-								pastStates++;
+							// The search runs out of steps in the middle of a pair, which ends there with
+							// what it had told.
+							if (_work > Effort)
+								pastEffort++;
 
-							if (deep)
-								pastDepth++;
+							if (_work > Effort || _partial)
+								Incomplete(origin);
+
+							if (_work <= Effort)
+							{
+								if (cut)
+									pastStates++;
+
+								if (deep)
+									pastDepth++;
+							}
 
 							// A clone of a rule is walked in the same order, so a choice's place among its
 							// rule's is the same in every clone: one finding for what is written once.
@@ -645,7 +753,7 @@ static class SharedRecursion
 				}
 			}
 
-			return new Result(found, rules.Count, cycles, recursive, choices, pairs, pastStates, pastDepth, _callsCut, _work);
+			return new Result(found, rules.Count, cycles, recursive, choices, pairs, pastStates, pastDepth, _callsCut, _work, _pastSpread, pastEffort, incomplete);
 		}
 
 		/// <summary>Whether a rule came in with a grammar spliced onto the author's, rather than being written by the author.</summary>
@@ -824,7 +932,8 @@ static class SharedRecursion
 							if (b.Letter is null)
 								continue;
 
-							_work++;
+							if (++_work > Effort)
+								return Told();
 
 							var joint = Meet(a.Letter, b.Letter);
 
@@ -1048,7 +1157,9 @@ static class SharedRecursion
 					if (b.Letter is null)
 						continue;
 
-					_work++;
+					// Out of steps, what is not compared is not told.
+					if (++_work > Effort)
+						return false;
 
 					var joint = Meet(a.Letter, b.Letter);
 
@@ -1129,20 +1240,37 @@ static class SharedRecursion
 				return _ending;
 
 			if (_expanded.TryGetValue(rest, out var known))
+			{
+				_partial |= _cutShort.Contains(rest);
+
 				return known;
+			}
 
 			var steps   = _steps ?? [];
 			var walked  = _walked ?? [];
 			var walking = _walking;
 			var reach   = _reach;
 			var cut     = _cut;
+			var spread  = _spread;
+			var reading = _reading;
 
 			// Taken while in use: an expansion can ask for another one, through a look's sequences.
 			_steps   = null;
 			_walked  = null;
 			_walking = walked;
+			_spread  = 0;
+			_reading = reading.Count == 0 ? reading : [];
 
-			Expand(rest.Head, rest.Tail, null, false, null, Forbid.None, steps, 0, null);
+			var past = _pastSpread;
+
+			Expand(rest.Head, rest.Tail, null, false, null, Forbid.None, steps, 0);
+
+			// Cut by a budget rather than by a cut-off: every pair that reads it is not answered in full.
+			if (_pastSpread > past || _work > Effort)
+			{
+				_cutShort.Add(rest);
+				_partial = true;
+			}
 
 			known = [.. steps];
 
@@ -1154,6 +1282,8 @@ static class SharedRecursion
 			_walking = walking;
 			_reach   = reach;
 			_cut     = cut;
+			_spread  = spread;
+			_reading = reading;
 
 			return _expanded[rest] = known;
 		}
@@ -1167,12 +1297,16 @@ static class SharedRecursion
 		/// own, and interning every such step on the way was most of the rests the search made and
 		/// kept. Only what a letter leaves to read, and the returns, are interned.
 		/// </remarks>
-		/// <param name="looping">The repetitions being expanded on the way here.</param>
-		void Expand(object? head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, List<Step> into, int nested, Loop? looping)
+		void Expand(object? head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, List<Step> into, int nested)
 		{
 			_work++;
 
-			if (nested > Nested)
+			// Counted at every node, so that an expansion reaches the end of its budget once.
+			if (++_spread == Spread + 1)
+				_pastSpread++;
+
+			// Past what one expansion or the whole search may cost, the rest is cut as a call too deep is.
+			if (nested > Nested || _spread > Spread || _work > Effort)
 			{
 				_callsCut++;
 				_cut = true;
@@ -1186,7 +1320,7 @@ static class SharedRecursion
 			// What reads one letter at once, an end and a return are cheaper to read again than to remember.
 			if (head is null or RuleSymbol or Leave or Node.Literal or Node.Element)
 			{
-				Walk(head, tail, entered, guarded, excluded, forbidden, into, nested, looping);
+				Walk(head, tail, entered, guarded, excluded, forbidden, into, nested);
 
 				return;
 			}
@@ -1194,7 +1328,7 @@ static class SharedRecursion
 			// A place read before in this expansion has put its letters in already: rules that share a
 			// rule below them, every path down which reaches it with the same rest, read it once rather
 			// than once a path. Read again only where it was cut for being too deep and is now shallower.
-			var place = new Place(head, tail, entered, guarded, excluded, forbidden, looping);
+			var place = new Place(head, tail, entered, guarded, excluded, forbidden);
 
 			if (_walking.TryGetValue(place, out var before) && (nested >= before.Nested || !before.Cut))
 			{
@@ -1209,21 +1343,29 @@ static class SharedRecursion
 				return;
 			}
 
+			// A place met again while it is being read is a reading that comes back to where it stands
+			// without a letter, a repetition of a body that reads nothing among them: what it goes on to
+			// is being read already.
+			if (!_reading.Add(place))
+				return;
+
 			var outerReach = _reach;
 			var outerCut   = _cut;
 
 			_reach = nested;
 			_cut   = false;
 
-			Walk(head, tail, entered, guarded, excluded, forbidden, into, nested, looping);
+			Walk(head, tail, entered, guarded, excluded, forbidden, into, nested);
+
+			_reading.Remove(place);
 
 			_walking[place] = new Walked(nested, _reach, _cut);
 			_reach          = Math.Max(outerReach, _reach);
 			_cut           |= outerCut;
 		}
 
-		/// <summary>The letters a configuration can read next, read rather than remembered: <see cref="Expand(object?, Rest?, Entry?, bool, FirstSets.First?, Forbid, List{Step}, int, Loop?)"/>.</summary>
-		void Walk(object? head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, List<Step> into, int nested, Loop? looping)
+		/// <summary>The letters a configuration can read next, read rather than remembered: <see cref="Expand(object?, Rest?, Entry?, bool, FirstSets.First?, Forbid, List{Step}, int)"/>.</summary>
+		void Walk(object? head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, List<Step> into, int nested)
 		{
 			if (head is null)
 			{
@@ -1234,7 +1376,7 @@ static class SharedRecursion
 
 			if (head is RuleSymbol or Leave)
 			{
-				Expand(tail?.Head, tail?.Tail, entered, guarded, excluded, forbidden, into, nested + 1, looping);
+				Expand(tail?.Head, tail?.Tail, entered, guarded, excluded, forbidden, into, nested + 1);
 
 				return;
 			}
@@ -1250,12 +1392,12 @@ static class SharedRecursion
 
 			void Then(Rest? next)
 			{
-				Expand(next?.Head, next?.Tail, entered, guarded, excluded, forbidden, into, nested + 1, looping);
+				Expand(next?.Head, next?.Tail, entered, guarded, excluded, forbidden, into, nested + 1);
 			}
 
 			void Read(Node first, Rest? next)
 			{
-				Expand(first, next, entered, guarded, excluded, forbidden, into, nested + 1, looping);
+				Expand(first, next, entered, guarded, excluded, forbidden, into, nested + 1);
 			}
 
 			switch ((Node)head)
@@ -1330,21 +1472,13 @@ static class SharedRecursion
 
 				case Node.Repeat or Node.Counted:
 				{
-					// A repetition whose body can read nothing comes back to itself without a letter.
-					var self = new Link(head, tail);
+					var body = head is Node.Repeat repeat ? repeat.Body : ((Node.Counted)head).Body;
+					var some = head is Node.Repeat { Min: > 0 } || head is Node.Counted { Min: CountBound.Items(> 0) };
 
-					if (looping is not null && looping.Holds(self))
-						break;
-
-					var body   = head is Node.Repeat repeat ? repeat.Body : ((Node.Counted)head).Body;
-					var some   = head is Node.Repeat { Min: > 0 } || head is Node.Counted { Min: CountBound.Items(> 0) };
-					var inside = Within(self, looping);
-
-					// The exit too is read with the repetition among those under way, as its body is.
-					Expand(body, Push(Starred((Node)head), tail), entered, guarded, excluded, forbidden, into, nested + 1, inside);
+					Read(body, Push(Starred((Node)head), tail));
 
 					if (!some)
-						Expand(tail?.Head, tail?.Tail, entered, guarded, excluded, forbidden, into, nested + 1, inside);
+						Then(tail);
 
 					break;
 				}
@@ -1360,13 +1494,13 @@ static class SharedRecursion
 
 					var more = refusal.Single is null ? excluded : excluded is null ? refusal.Single : excluded.Or(refusal.Single);
 
-					Expand(tail?.Head, tail?.Tail, entered, guarded, more, forbidden.Or(Forbid.Starting(refusal.Sequences)), into, nested + 1, looping);
+					Expand(tail?.Head, tail?.Tail, entered, guarded, more, forbidden.Or(Forbid.Starting(refusal.Sequences)), into, nested + 1);
 
 					break;
 				}
 
 				case Node.Guard:
-					Expand(tail?.Head, tail?.Tail, entered, true, excluded, forbidden, into, nested + 1, looping);
+					Expand(tail?.Head, tail?.Tail, entered, true, excluded, forbidden, into, nested + 1);
 
 					break;
 
@@ -1429,7 +1563,7 @@ static class SharedRecursion
 
 					var now = _component.ContainsKey(called) ? Enter(called, entered) : entered;
 
-					Expand(callee, Push(_reentrant.Contains(called) ? called : Leave.Instance, tail), now, guarded, excluded, forbidden, into, nested + 1, looping);
+					Expand(callee, Push(_reentrant.Contains(called) ? called : Leave.Instance, tail), now, guarded, excluded, forbidden, into, nested + 1);
 
 					break;
 				}
@@ -1448,19 +1582,21 @@ static class SharedRecursion
 		{
 			var key = new Called(rule, before);
 
-			if (!_entries.TryGetValue(key, out var entry))
-				_entries[key] = entry = new Entry(rule, before, _entries.Count);
+			if (_entries.TryGetValue(key, out var entry))
+				return entry;
 
-			return entry;
-		}
+			// One entry for each list of rules, however the calls came to it.
+			var rules = After(Entered(before), rule);
 
-		/// <summary>A repetition being expanded inside the ones before it.</summary>
-		Loop Within(Link link, Loop? before)
-		{
-			if (!_loops.TryGetValue((link, before), out var loop))
-				_loops[(link, before)] = loop = new Loop(link, before, _loops.Count);
+			if (!_orders.TryGetValue(rules, out entry))
+			{
+				if (!_sets.TryGetValue(rules, out var set))
+					_sets[rules] = set = _sets.Count;
 
-			return loop;
+				_orders[rules] = entry = new Entry(rules, _orders.Count, set);
+			}
+
+			return _entries[key] = entry;
 		}
 
 		static int OnStack(Rest rest, RuleSymbol rule)
@@ -1474,32 +1610,28 @@ static class SharedRecursion
 			return count;
 		}
 
-		/// <summary>
-		/// The rules on the way, each once, in the order of the last time each was entered: the
-		/// rules before the last call without that call's rule, then that rule. Kept on the entry.
-		/// </summary>
+		/// <summary>The rules on the way, each once, in the order of the last time each was entered.</summary>
 		static RuleSymbol[] Entered(Entry? entered)
 		{
-			if (entered is null)
-				return [];
+			return entered is null ? [] : entered.Rules;
+		}
 
-			if (entered.Rules is { } known)
-				return known;
+		/// <summary>The rules on the way after one more call: those before it without that call's rule, then that rule.</summary>
+		static RuleSymbol[] After(RuleSymbol[] before, RuleSymbol rule)
+		{
+			var rules = new RuleSymbol[before.Length + 1];
+			var count = 0;
 
-			var before = Entered(entered.Before);
-			var rules  = new RuleSymbol[before.Length + 1];
-			var count  = 0;
+			foreach (var one in before)
+				if (!one.Equals(rule))
+					rules[count++] = one;
 
-			foreach (var rule in before)
-				if (!rule.Equals(entered.Rule))
-					rules[count++] = rule;
-
-			rules[count++] = entered.Rule;
+			rules[count++] = rule;
 
 			if (count < rules.Length)
 				Array.Resize(ref rules, count);
 
-			return entered.Rules = rules;
+			return rules;
 		}
 
 		/// <summary>A literal past its first character.</summary>

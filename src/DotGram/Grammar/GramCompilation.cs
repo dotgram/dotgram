@@ -299,6 +299,12 @@ sealed partial class GramCompilerOptions
 	/// nothing of the model past the compile.
 	/// </summary>
 	internal Action<Binding.GrammarModel>? Bound { get; set; }
+
+	/// <summary>
+	/// Handed what the shared-recursion analysis found and what it cost, for a test that holds the
+	/// analysis of a whole compilation to its budget. Null for the generator.
+	/// </summary>
+	internal Action<Model.SharedRecursion.Result>? SharedRecursionSearched { get; set; }
 }
 
 /// <summary>
