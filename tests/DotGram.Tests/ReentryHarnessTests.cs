@@ -898,7 +898,8 @@ public sealed class ReentryHarnessTests
 		var parser = built.Assembly.GetType("Probe")!;
 
 		parser.GetField("Cap")!.SetValue(null, int.MaxValue);
-		parser.GetField("Ticks")!.SetValue(null, System.Diagnostics.Stopwatch.Frequency * 60);
+		// Far above the dozen seconds it takes alone: a full run beside others has taken seven times that.
+		parser.GetField("Ticks")!.SetValue(null, System.Diagnostics.Stopwatch.Frequency * 600);
 
 		Assert.StartsWith("no@0 NoMatch", Answer(built.Assembly, new string('b', 40_000), typeof(string)), StringComparison.Ordinal);
 	}
