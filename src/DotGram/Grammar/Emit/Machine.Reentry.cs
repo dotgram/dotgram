@@ -280,6 +280,9 @@ sealed partial class Machine
 		{
 			using (file.Block("for (var up = call; up >= 0; up = entries[up].CallIndex)"))
 			{
+				// An entry the walk looked at: a step of the engine, counted where a test asks for it.
+				CountStep(file);
+
 				file.Line("var entry = entries[up];");
 				file.Line();
 				file.Line("if (entry.Position != p)");
@@ -307,6 +310,9 @@ sealed partial class Machine
 			// past at most the other rules of one way round.
 			using (file.Block("for (var up = call; up >= 0; up = entries[up].CallIndex)"))
 			{
+				// An entry the walk looked at: a step of the engine, counted where a test asks for it.
+				CountStep(file);
+
 				file.Line("var entry = entries[up];");
 				file.Line();
 				file.Line("if (entry.Position != p)");

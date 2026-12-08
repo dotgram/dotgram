@@ -62,8 +62,9 @@ sealed partial class Machine
 	}
 
 	/// <summary>
-	/// The counter of an engine's steps: every rule it calls and every failure it goes back from. The direct
-	/// reader's entry counters say what a reading by methods cost; this says it of the engine, which has none.
+	/// The counter of an engine's steps: every rule it calls, every failure it goes back from, and every entry its walks
+	/// up the calls look at to ask whether a rule stands again where it stood (Machine.Reentry.cs). The direct reader's
+	/// entry counters say what a reading by methods cost; this says it of the engine, which has none.
 	/// </summary>
 	string Stepped => Tag.Named("Stepped");
 
