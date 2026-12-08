@@ -41,12 +41,10 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   `GRAM5021` (a rule read as it is written past a recognizer that may not move: it compiles only where
   its cycle is a chain, [§7.2](syntax.md#72-what-the-c-side-must-guarantee) — each rule of it comes
   back from one place, read past one way, followed round the cycle by nothing or by something that
-  always reads, and reading no text two ways — and its count then costs a refusal time quadratic in
-  the input left from where the rule is entered, a `find` over a text of refused starts up to the
-  cube, beside what the rest of the grammar costs at each level; any other such rule is an error.
-  Nothing of such a rule is remembered, so where what it reads comes back into it at a later
-  position — an operand in parentheses that holds the rule again — a refusal of even a chain can
-  take longer than any power of the input: bound such input by length and time). Read from a string, such a
+  always reads, reading no text two ways, and calling nothing else that comes back to a rule that
+  counts — and its count then adds at most the square of the input left to what a refusal costs
+  without it, the cube for a `find` over a text of refused starts; what the grammar costs without
+  the count, the warnings above, stays what it is; any other such rule is an error). Read from a string, such a
   refusal goes as deep as the input is long: with `MaxExtraStacks` set, a long refused input ends in
   `InsufficientExecutionStackException` once those stacks are used. Silence
   is not a proof, as those messages say themselves ([diagnostics](diagnostics.md)): no option or check promises linear

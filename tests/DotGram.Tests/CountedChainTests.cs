@@ -20,8 +20,7 @@ namespace DotGram.Tests;
 /// (docs/syntax.md §7.2): each rule of the cycle calls back from one place, read past one way, followed round the cycle by
 /// nothing or by something that always reads, and the cycle reads no text in two ways. Every other counted cycle is
 /// refused (GRAM5021, an error), the message naming the condition it fails; a chain compiles as it did before the test,
-/// and its count costs a refusal work quadratic in the input, where nothing the chain reads outside itself comes back into
-/// it (<see cref="A_chain_whose_operand_comes_back_into_it_refuses_in_polynomial_work"/> pins the case where it does).
+/// and its count adds at most the square of the input to what a refusal costs without it.
 /// </summary>
 public sealed class CountedChainTests
 {
@@ -83,6 +82,14 @@ public sealed class CountedChainTests
 		("TriviaHelper", $"trivia = Blank\nBlank = {{ [' ']* }}\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
 		("TriviaRun", $"trivia = [' ']*\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", Reentry.Unchained.Prefix),
 
+		// What a chain calls besides its call back comes back to a rule that counts: an operand in parentheses that holds the
+		// expression again, an alias of the rule after the operator or after something read, another counted cycle.
+		("Nested", $"D : @int = d: ['0'..'9']+ => @(int.Parse(d)) | '(' & g: G & ')' => @(g)\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", Reentry.Unchained.Nested),
+		("NestedFirst", $"D : @int = d: ['0'..'9']+ => @(int.Parse(d)) | '(' & g: G & ')' => @(g)\nG : @int = d: D & when @(d >= 0) => @(d) | @Ws & g: G & '+' & d: D => @(g + d)\nparse G", Reentry.Unchained.Nested),
+		("AliasSides", "T = E & ';'\nE = 'n' & when @(true) | @Still & E & '+' & O\nO = E\nparse T", Reentry.Unchained.Nested),
+		("AliasPrefix", "T = A & 'c'\nA = 'z' & when @(true) | @Still & A & 'x' | 'y' & H\nH = A\nparse T", Reentry.Unchained.Nested),
+		("Inner", "T = A & 'c'\nA = 'a' & when @(true) | @Still & A & B\nB = 'b' & when @(true) | @Still & B & 'x'\nparse T", Reentry.Unchained.Nested),
+
 		// The examples docs/syntax.md §7.2 gives of the conditions.
 		("DocSides", "T = E & eof\nE = 'a' | @Ws & E & '+' & E\nparse T", Reentry.Unchained.Calls),
 		("DocPrefixes", "N = ['0'..'9']+\nA = N & when @(true) | @Ws & A & '+' & N | @Wa & A & '-' & N\nparse A", Reentry.Unchained.Calls),
@@ -133,7 +140,7 @@ public sealed class CountedChainTests
 
 			Assert.Contains("its cycle is not a chain", error.Message, StringComparison.Ordinal);
 			Assert.Contains(Said[condition], error.Message, StringComparison.Ordinal);
-			Assert.Contains("move that into a braced 'trivia' ('trivia = { [' ']* }') and drop the hook", error.Message, StringComparison.Ordinal);
+			Assert.Contains("the rule reads as ordinary left recursion (§4.3)", error.Message, StringComparison.Ordinal);
 			Assert.Empty(result.Sources);
 
 			// Without the chain test the grammar compiles, counted, as it did before.
@@ -156,6 +163,7 @@ public sealed class CountedChainTests
 	static readonly Dictionary<Reentry.Unchained, string> Said = new()
 	{
 		[Reentry.Unchained.Calls]     = "calls into its cycle",
+		[Reentry.Unchained.Nested]    = "besides its call back",
 		[Reentry.Unchained.Inside]    = "stands inside",
 		[Reentry.Unchained.Prefix]    = "may be read in more than one way",
 		[Reentry.Unchained.Remainder] = "may read nothing or something",
@@ -168,6 +176,11 @@ public sealed class CountedChainTests
 	[InlineData("C12", "write the operands at the next level down")]
 	[InlineData("C11", "binding powers without the hook")]
 	[InlineData("C14", "one common prefix and choose after the call: '@Ws & g: G & ('+' | '-' | '*' | '/') & …'")]
+	[InlineData("Nested", "Move @Ws after the call back, in front of what follows it — 'g: G & @Ws & '+' & …'")]
+	[InlineData("Nested", "Or read the white space as a braced 'trivia' ('trivia = { [' ']* }') and drop @Ws.")]
+	[InlineData("Nested", "calls 'd: D' in")]
+	[InlineData("AliasSides", "where @Still always reads something, read that in the grammar instead")]
+	[InlineData("Inner", "calls 'B' in '@Still & A & B', which is a rule that counts")]
 	[InlineData("C14", "where @Wa, @Wb, @Wc and @Ws succeed without moving")]
 	[InlineData("C13", "'X & (sep? & X)*'")]
 	[InlineData("Option", "an alternative of its own")]
@@ -218,29 +231,53 @@ public sealed class CountedChainTests
 		Exponents(name, direct, work, 2.3);
 	}
 
+	/// <summary>The parenthesised operand of a chain's shape, with the hook moved after the call back: ordinary left recursion.</summary>
+	const string HookAfter =
+		"D : @int = d: ['0'..'9']+ => @(int.Parse(d)) | '(' & g: G & ')' => @(g)\n" +
+		"G : @int = g: G & @Ws & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G";
+
 	/// <summary>
-	/// A chain whose operand comes back into it at a later position — parentheses around an operand that holds the rule
-	/// again, or an alias of the rule after the operator — refuses in work a power of the input. It does not yet: nothing
-	/// of the rule is remembered, so each level at a position reads the operand again, and the work multiplies with the
-	/// nesting. Kept, explicit, to fail until that is mended.
+	/// The fix the message offers first keeps the hook: moved after the call back, in front of what follows it, the rule is
+	/// ordinary left recursion — parentheses around an operand that holds the expression again, and the two prefixes of
+	/// C14 folded into one, compile with no error and nothing counted.
 	/// </summary>
-	[Theory(Explicit = true)]
-	[InlineData("Nested", true)]
-	[InlineData("Nested", false)]
-	[InlineData("Alias", true)]
-	[InlineData("Alias", false)]
-	public void A_chain_whose_operand_comes_back_into_it_refuses_in_polynomial_work(string name, bool direct)
+	[Theory]
+	[InlineData(HookAfter)]
+	[InlineData("D : @int = d: ['0'..'9']+ => @(int.Parse(d))\nG : @int = g: G & @Ws & o: ('+' | '-') & d: D => @(o == \"+\" ? g + d : g - d) | d: D & when @(d >= 0) => @(d)\nparse G")]
+	public void The_fix_that_keeps_the_hook_compiles(string grammar)
 	{
-		var (grammar, parse, input) = name == "Nested"
-			? ("D : @int = d: ['0'..'9']+ => @(int.Parse(d)) | '(' & g: G & ')' => @(g)\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G",
-				"TryParseG", (Func<int, string>)(depth => new string('(', depth) + "1"))
-			: ("T = E & ';'\nE = 'n' & when @(true) | @Still & E & '+' & O\nO = E\nparse T",
-				"TryParseT", depth => string.Join("+", Enumerable.Repeat("n", depth)));
+		var diagnostics = Compiled(grammar, chainTest: true).Diagnostics;
 
-		Assert.DoesNotContain(Compiled(grammar, chainTest: true).Diagnostics, static one => one.Severity == GramSeverity.Error);
+		Assert.DoesNotContain(diagnostics, static one => one.Severity == GramSeverity.Error);
+		Assert.DoesNotContain(diagnostics, static one => one.Id == Reentry.Reenters && one.Message.Contains("its entries at one position are counted", StringComparison.Ordinal));
+	}
 
-		// Short: where the work multiplies, a few more characters take minutes.
-		Exponents(name, direct, Ladder(grammar, direct, parse, name == "Nested" ? [2, 4, 8] : [1, 2, 4], input), 3.3);
+	/// <summary>
+	/// The fix that keeps the hook refuses in work at most quadratic, by methods and in the engine: nested parentheses,
+	/// the same after an operator, closed and then refused, and a run of operators with no operand at its end.
+	/// </summary>
+	[Theory]
+	[InlineData("open", true)]
+	[InlineData("open", false)]
+	[InlineData("after", true)]
+	[InlineData("after", false)]
+	[InlineData("closed", true)]
+	[InlineData("closed", false)]
+	[InlineData("operators", true)]
+	[InlineData("operators", false)]
+	public void The_fix_that_keeps_the_hook_refuses_in_quadratic_work(string ladder, bool direct)
+	{
+		Func<int, string> input = ladder switch
+		{
+			"open"   => depth => new string('(', depth) + "1",
+			"after"  => depth => new StringBuilder().Insert(0, "1+(", depth).ToString() + "1",
+			"closed" => depth => new string('(', depth) + "1" + new string(')', depth) + "x",
+			_        => depth => new StringBuilder().Insert(0, "1+", depth).ToString(),
+		};
+
+		int[] sizes = ladder == "operators" ? [64, 128, 256, 512, 1024] : [8, 16, 32, 64, 128];
+
+		Exponents(ladder, direct, Ladder(HookAfter, direct, "TryParseG", sizes, input), 2.3);
 	}
 
 	/// <summary>The work of refusing each input of a ladder: the reader's counters and the recognizers' calls.</summary>
@@ -293,7 +330,8 @@ public sealed class CountedChainTests
 
 		for (var i = 2; i < work.Count; i++)
 		{
-			var exponent = Math.Log2((double)(work[i] - work[i - 1]) / (work[i - 1] - work[i - 2]));
+			// Work that does not grow at all has no increment to compare: no power of the input.
+			var exponent = work[i] - work[i - 1] <= 0 ? 0 : Math.Log2((double)(work[i] - work[i - 1]) / Math.Max(1, work[i - 1] - work[i - 2]));
 
 			TestContext.Current.SendDiagnosticMessage($"{name} {(direct ? "methods" : "engine")}: step {i}, increment exponent {exponent:F2} ({said})");
 

@@ -719,7 +719,7 @@ public sealed class ReentryTests
 		Assert.Equal(GramSeverity.Info, told.Severity);
 		Assert.Contains(reason, told.Message, StringComparison.Ordinal);
 		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
-		Assert.Contains("costs a refusal time quadratic in", told.Message, StringComparison.Ordinal);
+		Assert.Contains("adds at most the square of the input left", told.Message, StringComparison.Ordinal);
 		Assert.DoesNotContain("exponential", told.Message, StringComparison.Ordinal);
 		Assert.Equal(exact, told.Message.Contains("the count changes no answer", StringComparison.Ordinal));
 		Assert.DoesNotContain("not in one alternative", told.Message, StringComparison.Ordinal);

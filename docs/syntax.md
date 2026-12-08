@@ -4050,10 +4050,11 @@ ordinary C# rules.
   without the recognizer has no value §4.3 gives it (§4.3 lists the rest) — it compiles only where
   its cycle is a **chain**, and is refused otherwise (`GRAM5021`, an error). Nothing of such a
   rule is remembered (§6.5), so each entry of it at a position reads again every reading the entry
-  below it offers: where the entries at a position form one path, each offering one reading for each
-  end, the count adds no more than a power of the input to a refusal; anywhere else the readings
-  multiply with each level, and a handful of refused characters could take longer than any power of
-  their number. The cycle —
+  below it offers, and what the entry calls besides: where the entries at a position form one path,
+  each offering one reading for each end, and what they call besides holds no count, the count adds
+  no more than a power of the input to a refusal; anywhere else the readings multiply with each
+  level, and a handful of refused characters could take longer than any power of their number. The
+  cycle —
   the rules that come back to one another where they stand — is a chain where all of these hold:
 
   1. each rule of the cycle calls into the cycle in one place, anywhere in its body, and those calls
@@ -4074,7 +4075,13 @@ ordinary C# rules.
      the `'!'?` on the way round always reading;
   5. read where its recognizers stand, the cycle reads no text in two ways: the build looks for such
      a text as it does for `GRAM4052`, within a budget, and a text found, or the budget reached,
-     makes the cycle no chain. A text not found is no proof that there is none.
+     makes the cycle no chain. A text not found is no proof that there is none;
+  6. besides its call back, nothing a rule of the cycle calls, anywhere in its body, comes back to a
+     rule that counts, of this cycle or another: each level at a position would read it again, and
+     each time it would enter a count afresh further on. `D = N | '(' & g: G & ')'` under
+     `G = @Ws & g: G & '+' & d: D | d: D & when …` does, and so does an alias `O = E` after the
+     operator; move `@Ws` after the call back, `g: G & @Ws & '+' & d: D`, and the rule is ordinary
+     left recursion (§4.3), parentheses and all.
 
   A chain's entries at one position are counted, and an entry deeper than the input left from
   there, plus one, fails as an alternative that did not match: every parse ends. Where every way
@@ -4087,19 +4094,21 @@ ordinary C# rules.
   refused — `T : @int = x: F & when @(x >= 5) => @(x)` over `F : @int = eof => @(0) | @Still &
   g: F => @(g + 1)` refuses the empty input that 0.3.0 accepted as 5 — or read another way, which
   can accept what was refused (a guard on a `context` the failed entries no longer bump) and moves
-  where a refusal is and what it says. A chain's count costs a refusal time quadratic in the input
-  left from where the rule is entered, and a `find` over a text of refused starts up to the cube,
-  beside what the rest of the grammar costs at each level — and that rest is read again at every
-  level, since nothing of the rule is remembered. So a repetition `GRAM4052` warns of inside the
-  chain keeps its own cost, and where what the chain reads comes back into the cycle at a later
-  position — an operand in parentheses that holds the rule again, `D = N | '(' & G & ')'` under
-  `G = @Ws & G & '+' & D | D & when …` — a refusal can take time no power of the input bounds: bound
-  input you do not control by length and time, or write the rule so that it is not counted. Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back,
-  and the fix that fits: one common prefix for the alternatives, with the choice after the call
-  (`@Ws & g: G & ('+' | '-') & …`); the operands at the next level down, or binding powers without
-  the hook; a step that always reads, or a repetition (`X & (sep? & X)*`); white space read by
-  `trivia` instead of the hook, or an operator the hook reads written in the grammar, either of
-  which leaves ordinary left recursion (§4.3). A cycle whose hook names the `context`, or in a
+  where a refusal is and what it says. A chain's count adds at most the square of the input left
+  from where the rule is entered to what a refusal costs without it, and a `find` over a text of
+  refused starts at most the cube. That holds on three assumptions: a recognizer of the host never
+  calls back into the parser (the purity this section asks of it); the bound is on the work, not on
+  the depth of the stack, which still grows a level a character (`MaxExtraStacks`, §6.5); and what
+  the grammar costs without the count stays what it is — a repetition `GRAM4052` warns of, or a
+  choice that reads a shared recursive prefix again, keeps its own cost, inside a chain as anywhere.
+  Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back, and the
+  fixes, the one that keeps the hook first: move the hook after the call back, in front of what
+  follows it (`g: G & @Ws & '+' & d: D`), which leaves ordinary left recursion (§4.3); for a hook
+  that reads white space, braced `trivia` (`trivia = { [' ']* }`) instead of it, and for one that
+  always reads something, what it reads written in the grammar; and, keeping the hook where it
+  stands, the fix that fits the condition — one common prefix for the alternatives, with the
+  choice after the call (`@Ws & g: G & ('+' | '-') & …`), the operands at the next level down or
+  binding powers without the hook, a step that always reads or a repetition (`X & (sep? & X)*`). A cycle whose hook names the `context`, or in a
   grammar that recovers, cannot be read at a cost a power of the input bounds unless it is a chain,
   since no reading of it may be skipped; it is refused like any other. In 0.3.0 such a cycle went
   round wherever a refused input made it give up the recursive alternative, and ended only where

@@ -84,7 +84,7 @@ public sealed class StandingPrefixLevelTests
 
 		Assert.Equal("GRAM5021", refused.Id);
 		Assert.Equal(GramSeverity.Error, refused.Severity);
-		Assert.Contains("where the hook always reads something, read that in the grammar", refused.Message, StringComparison.Ordinal);
+		Assert.Contains("where @Op always reads something, read that in the grammar instead", refused.Message, StringComparison.Ordinal);
 
 		var result = Compile("@Op", chainTest: false);
 
