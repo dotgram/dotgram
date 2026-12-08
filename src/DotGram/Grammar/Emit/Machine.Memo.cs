@@ -97,6 +97,19 @@ namespace DotGram.Grammar.Emit;
 /// choice the analysis named — and the carriers report says so. What it costs then is a store at
 /// each success of a remembered rule inside such an alternative, and 8 bytes a token a rule.
 /// </para>
+/// <para>
+/// <b>A look's pair.</b> A positive look that reads a rule whole, followed by the same rule read
+/// again — <c>(AFTER ?=RegexSearch)? RegexSearch</c> — reads a nest of it twice at every level,
+/// once in the look and once after it, and inside the look nothing is stored. So the rule a look
+/// reads is kept for its pair, and its success inside the look is stored as well, its end
+/// complemented: a reading that recorded nothing it refused on the way. Such a cell answers only
+/// inside a look, where nothing is recorded either; a reading outside one reads the rule again to
+/// record what it refused. Every level is then read once inside the looks and once after them. The
+/// look's body is counted around as an earlier alternative is, and where the rule it reads is no
+/// entry of the failure memo, it is remembered for the look alone, with a failure bit and a cell,
+/// under the same contract, and answers no other choice. A cell kept for no look is written as it
+/// was.
+/// </para>
 /// </remarks>
 sealed partial class Machine
 {
@@ -304,7 +317,7 @@ sealed partial class Machine
 
 		foreach (var pair in SharedChoices)
 		{
-			if (pair.Level < SharedRecursion.Remembered || pair.Shape == "?=")
+			if (pair.Level < SharedRecursion.Remembered)
 				continue;
 
 			// The choice as the analysis named it, in the rule it walked; and the same choice in every
@@ -336,6 +349,11 @@ sealed partial class Machine
 						Pend(repeat.Body, pair);
 						break;
 
+					// A look's body: what it reads is the earlier reading, and what follows the look the later one.
+					case Node.Lookahead { IsPositive: true } look:
+						Pend(look.Body, pair);
+						break;
+
 					default:
 						_keptAlways = true;
 						_keptAlwaysWhy.Add($"'{pair.Rule.Name}' has a choice of a shape the reader does not count around ({pair.Shape})");
@@ -355,8 +373,9 @@ sealed partial class Machine
 		if (!_graph.Bodies.TryGetValue(pair.Rule, out var original) || !_graph.Bodies.TryGetValue(clone, out var body))
 			return null;
 
-		var place = Choices(original).FindIndex(node => ReferenceEquals(node, pair.Choice));
-		var own   = Choices(body);
+		var looks = pair.Choice is Node.Lookahead;
+		var place = Choices(original, looks).FindIndex(node => ReferenceEquals(node, pair.Choice));
+		var own   = Choices(body, looks);
 
 		if (place < 0 || place >= own.Count)
 			return null;
@@ -365,14 +384,15 @@ sealed partial class Machine
 		{
 			(Node.Choice a, Node.Choice b) when a.Nodes.Count == b.Nodes.Count && (a.Selection is null) == (b.Selection is null) => b,
 			(Node.Repeat a, Node.Repeat b) when a.Min == b.Min && a.Max == b.Max => b,
+			(Node.Lookahead, Node.Lookahead b) => b,
 			_ => null,
 		};
 	}
 
-	/// <summary>Every choice and repetition of a body, in the order a walk meets them.</summary>
-	static List<Node> Choices(Node body)
+	/// <summary>Every choice and repetition of a body, or every positive look of it, in the order a walk meets them.</summary>
+	static List<Node> Choices(Node body, bool looks)
 	{
-		return NodeWalk.Descendants(body).Where(static node => node is Node.Choice or Node.Repeat).ToList();
+		return NodeWalk.Descendants(body).Where(node => looks ? node is Node.Lookahead { IsPositive: true } : node is Node.Choice or Node.Repeat).ToList();
 	}
 
 	void Pend(Node alternative, SharedRecursion.Pair pair)
@@ -457,7 +477,7 @@ sealed partial class Machine
 				_memoRefused.Add((rule, why));
 		}
 
-		ChooseKept();
+		ChooseKept(rules, reach);
 	}
 
 	/// <summary>
@@ -466,49 +486,100 @@ sealed partial class Machine
 	/// 3), the first rule of the cycle both alternatives enter at one token that the failure memo
 	/// remembers — from that entry on the two readings are one reading, and a second entry there is
 	/// answered without the nest being read — or, where no such rule is remembered, every
-	/// remembered rule of the cycle, each of which some way round it passes.
+	/// remembered rule of the cycle, each of which some way round it passes. For a look's pair, the
+	/// rule the look reads, remembered for the look alone where the failure memo did not choose it.
 	/// </summary>
 	/// <remarks>
 	/// The fewest rules that answer the nest, because every rule remembered costs a store at each
 	/// of its successes on the accepted path: the whole cycle read +13 % to +34 % on SQL:2023's
 	/// nests of brackets, the one rule both alternatives enter does not.
 	/// </remarks>
-	void ChooseKept()
+	void ChooseKept(IReadOnlyList<RuleSymbol> rules, Dictionary<RuleSymbol, string?>? reach)
 	{
-		if (!CouldKeep || SharedChoices is null)
+		_keptFor.Clear();
+		_lookCells.Clear();
+
+		if (SharedChoices is null || reach is null || !MemoisesSuccesses || Tracing is not null || Carrier is not ImmediateCarrier { Holds: false })
 			return;
 
-		var kept = new HashSet<RuleSymbol>();
+		var looked = new HashSet<RuleSymbol>();
 
-		_keptFor.Clear();
+		// The rule a look reads whole, where the look is the earlier reading of its pair, may be no entry
+		// of the recursion's failure memo: nothing comes back into the recursion through it. It is
+		// remembered then for the look alone, a failure bit and a cell, under the candidates' contract.
+		foreach (var pair in SharedChoices)
+		{
+			if (pair.Level < SharedRecursion.Remembered || pair.Choice is not Node.Lookahead(true, Node.Call(var read, _)) || !pair.Cycle.Any(one => SameRule(one, read)))
+				continue;
+
+			foreach (var rule in rules)
+			{
+				if (!SameRule(rule, read) || _memo.ContainsKey(rule))
+					continue;
+
+				var refused = !reach.TryGetValue(rule, out var why) || why is not null || _opens is not null && _opens.Contains(rule) || Reentry.Bounded(_graph, rule);
+
+				if (refused)
+					continue;
+
+				_memo[rule] = _memo.Count;
+				looked.Add(rule);
+			}
+		}
+
+		if (!CouldKeep)
+			return;
+
+		var kept  = new HashSet<RuleSymbol>();
+		var looks = new HashSet<RuleSymbol>();
 
 		foreach (var pair in SharedChoices)
 		{
-			// A reading inside a lookahead is not remembered, so a look's pair is not answered.
-			if (pair.Level < SharedRecursion.Remembered || pair.Shape == "?=")
+			if (pair.Level < SharedRecursion.Remembered)
 				continue;
 
 			var mine = new List<RuleSymbol>();
 
+			// A look's pair is answered by the rule the look reads, both readings entering it at one token;
+			// a rule remembered for a look alone answers no other pair.
+			if (pair.Choice is Node.Lookahead(true, Node.Call(var read, _)))
+				mine.AddRange(Remembered([read]));
+
 			foreach (var joint in pair.Joint)
 			{
-				mine.AddRange(Remembered(joint));
-
 				if (mine.Count > 0)
 					break;
+
+				mine.AddRange(Remembered(joint).Where(rule => !looked.Contains(rule)));
 			}
 
 			if (mine.Count == 0)
-				mine.AddRange(Remembered(pair.Cycle));
+				mine.AddRange(Remembered(pair.Cycle).Where(rule => !looked.Contains(rule)));
 
 			_keptFor[pair] = mine;
 			kept.UnionWith(mine);
+
+			if (pair.Choice is Node.Lookahead)
+				looks.UnionWith(mine);
 		}
 
 		foreach (var rule in Memoised)
 			if (kept.Contains(rule))
+			{
 				_kept[rule] = _kept.Count;
+
+				if (looks.Contains(rule))
+					_lookCells.Add(_kept[rule]);
+			}
 	}
+
+	/// <summary>
+	/// The cells kept for a look's pair: a success read inside the look is stored there too, as read
+	/// unrecorded (its end complemented), since nothing the reading refused on its way was recorded. It
+	/// answers inside a look, where nothing is recorded either, and a reading outside one reads it
+	/// again to record what it refused.
+	/// </summary>
+	readonly HashSet<int> _lookCells = [];
 
 	/// <summary>The remembered rules among the clones of the rules named, as this machine reads them.</summary>
 	List<RuleSymbol> Remembered(IReadOnlyList<RuleSymbol> named)
@@ -835,6 +906,7 @@ sealed partial class Machine
 		var built    = unbuilt ? " && (unbuilt != 0 || kept[keptAt + 1] != -2)" : "";
 		var index    = MemoIndex(slot);
 		var sameWord = slot / 64 == KeptSlot(cell) / 64;
+		var looked   = _lookCells.Contains(cell);
 
 		file.Line("// Failed here already in this reading, and a second reading would fail again; succeeded here");
 		file.Line("// already, and the same reading would end at the same place with the same value (Machine.Memo.cs).");
@@ -872,7 +944,11 @@ sealed partial class Machine
 			file.Line($"var keptAt = {cell} * keptRun + (pos - memoAt) * 2;");
 			file.Line();
 
-			using (file.Block($"if (({(sameWord ? "word" : $"memo[{MemoIndex(KeptSlot(cell))}]")} & {MemoBit(KeptSlot(cell))}) != 0{built})"))
+			// A success read inside a look recorded nothing it refused on the way, and its end is kept
+			// complemented: it answers inside a look, and a reading outside one reads the rule again.
+			var recorded = looked ? " && (kept[keptAt] >= 0 || failure.Looking > 0)" : "";
+
+			using (file.Block($"if (({(sameWord ? "word" : $"memo[{MemoIndex(KeptSlot(cell))}]")} & {MemoBit(KeptSlot(cell))}) != 0{built}{recorded})"))
 			{
 				if (CountsRules)
 				{
@@ -885,7 +961,7 @@ sealed partial class Machine
 				if (register is not null)
 					file.Line($"{(unbuilt ? "if (unbuilt == 0) " : "")}{register} = kept[keptAt + 1] >= 0 ? ({_results.ValueOf(rule)})ways.KeptValues[kept[keptAt + 1]]! : default!;");
 
-				file.Line("return kept[keptAt];");
+				file.Line(looked ? "return kept[keptAt] >= 0 ? kept[keptAt] : ~kept[keptAt];" : "return kept[keptAt];");
 			}
 		}
 
@@ -896,7 +972,9 @@ sealed partial class Machine
 	/// <remarks>
 	/// At the strength the rule was entered at, as at the top of the method (MemoBody says why); and
 	/// not inside a look, where nothing it refused on the way was recorded, so that a reading outside
-	/// the look, which must record it, reads it.
+	/// the look, which must record it, reads it — but for a rule kept for a look's pair, whose success
+	/// inside the look is written down with its end complemented, which only a look takes
+	/// (<see cref="_lookCells"/>).
 	/// </remarks>
 	void KeptLeft(Writer file, RuleSymbol rule, int cell, string body)
 	{
@@ -906,7 +984,9 @@ sealed partial class Machine
 		if (_graph.Climbing.ContainsKey(rule))
 			when.Add("power == 0");
 
-		if (_looks)
+		var looked = _lookCells.Contains(cell);
+
+		if (_looks && !looked)
 			when.Add("failure.Looking == 0");
 
 		if (KeepsPending)
@@ -916,10 +996,15 @@ sealed partial class Machine
 			? "null, true"
 			: ReadUnbuilt(rule) ? $"(object?){register}, unbuilt == 0" : $"(object?){register}, true";
 
-		when.Add($"p - pos >= {KeptSpan}");
+		// A look's cell stores a short success too: the rule a look and its pair both read can end
+		// short of a nested level it tried and gave up, which a second reading would try again.
+		if (!looked)
+			when.Add($"p - pos >= {KeptSpan}");
+
+		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
 
 		file.Line("Kept:");
-		file.Line($"if ({string.Join(" && ", when)}) Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, p, {value});");
+		file.Line(when.Count > 0 ? $"if ({string.Join(" && ", when)}) {store}" : store);
 		file.Line("return p;");
 		file.Line();
 	}
