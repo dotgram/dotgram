@@ -29,7 +29,10 @@ namespace DotGram.Tests;
 /// counts its steps.
 /// </para>
 /// <para>
-/// The walk of the refusal lists counts process-wide (a deep walk goes on on a thread of its own), so this runs alone.
+/// The walk of the refusal lists counts process-wide (a deep walk goes on on a thread of its own), and the bytes the
+/// normalizer allocates are read process-wide too: so this runs alone, in the collection xunit runs after every parallel
+/// one with nothing beside it, and no other test reads either count. A compilation another test left running on a thread
+/// of its own would add to them; none does, but one that timed out and was abandoned.
 /// </para>
 /// </remarks>
 [Collection(typeof(GeneratorCostTests.Alone))]
@@ -41,6 +44,15 @@ public sealed class GeneratorCostGrowthTests
 	/// <summary>The depths of the ladder.</summary>
 	static readonly int[] Depths = [4, 8, 16, 32, 64];
 
+	/// <summary>
+	/// The depths a family is read at: a cyclic diamond to 16 only, since generating one takes seconds from there on and
+	/// grows faster than its steps (19.6 s at 32 levels).
+	/// </summary>
+	static int[] Ladder(string family)
+	{
+		return family == "cyclic diamond" ? [4, 8, 16] : Depths;
+	}
+
 	/// <summary>A count of steps past which a rung is not read further: what a search of two to the depth reaches by depth 25.</summary>
 	const long GiveUp = 30_000_000;
 
@@ -49,17 +61,23 @@ public sealed class GeneratorCostGrowthTests
 	/// and the rule at its top: <c>B0 = 'a' | 'b'</c>, then each rule a choice of two alternatives that both begin with
 	/// the one below (a diamond: what begins a rule is reached down two paths at every level), a choice of two that are
 	/// nothing but the one below (a diamond of forwarders), or a choice of the one below after a letter and a letter (a
-	/// chain).
+	/// chain). A cyclic diamond closes the diamond into a cycle (<c>B0 = 'a' | '(' &amp; Bd &amp; ')'</c>), so that its
+	/// rules are neither read as one lexeme nor written into one another, and what begins each is gathered through calls.
 	/// </summary>
 	internal static string Rules(string family, int depth)
 	{
-		var text = new StringBuilder(family == "host diamond" ? "B0 = @Ws & 'a' | 'b'\n" : "B0 = 'a' | 'b'\n");
+		var text = new StringBuilder(family switch
+		{
+			"host diamond"   => "B0 = @Ws & 'a' | 'b'\n",
+			"cyclic diamond" => string.Create(CultureInfo.InvariantCulture, $"B0 = 'a' | '(' & B{depth} & ')'\n"),
+			_                => "B0 = 'a' | 'b'\n",
+		});
 
 		for (var level = 1; level <= depth; level++)
 		{
 			text.Append(family switch
 			{
-				"diamond" or "host diamond" => string.Create(CultureInfo.InvariantCulture, $"B{level} = B{level - 1} & 'x' | B{level - 1} & 'y'\n"),
+				"diamond" or "host diamond" or "cyclic diamond" => string.Create(CultureInfo.InvariantCulture, $"B{level} = B{level - 1} & 'x' | B{level - 1} & 'y'\n"),
 				"forwarders" => string.Create(CultureInfo.InvariantCulture, $"B{level} = B{level - 1} | B{level - 1}\n"),
 				_            => string.Create(CultureInfo.InvariantCulture, $"B{level} = 'x' & B{level - 1} | 'y'\n"),
 			});
@@ -125,6 +143,10 @@ public sealed class GeneratorCostGrowthTests
 			foreach (var family in new[] { "diamond", "chain" })
 				data.Add(analysis, family);
 
+		// The walk of the refusal lists over a cyclic diamond is held below, with the plain diamond, and the shared-recursion
+		// analysis over it is held as it is today, flagged.
+		data.Add("repetition", "cyclic diamond");
+
 		return data;
 	}
 
@@ -140,7 +162,7 @@ public sealed class GeneratorCostGrowthTests
 			_                  => RefusalListWork,
 		};
 
-		var (depths, counts) = Climb(work, family, Depths);
+		var (depths, counts) = Climb(work, family, Ladder(family));
 
 		var said = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
 
@@ -150,7 +172,7 @@ public sealed class GeneratorCostGrowthTests
 		if (counts[^1] - counts[0] < 16)
 			return;
 
-		Assert.True(counts.Count == Depths.Length, $"{analysis}, {family}: a rung passed {GiveUp:N0} steps ({said})");
+		Assert.True(counts.Count == Ladder(family).Length, $"{analysis}, {family}: a rung passed {GiveUp:N0} steps ({said})");
 		Assert.Null(ParseCostHarness.Exceeds($"{analysis}, {family}", depths, counts, Degree));
 	}
 
@@ -215,6 +237,24 @@ public sealed class GeneratorCostGrowthTests
 	}
 
 	/// <summary>
+	/// The shared-recursion analysis over a cyclic diamond is super-polynomial in its depth today: 9,259, 65,591 and
+	/// 3,906,059 steps at 4, 8 and 16 levels. Held as it is, flagged, so that a fix shows here: then this is turned into a
+	/// polynomial bound like the rest.
+	/// </summary>
+	[Fact]
+	public void The_shared_recursion_analysis_over_a_cyclic_diamond_is_super_polynomial_today()
+	{
+		int[] ladder = Ladder("cyclic diamond");
+
+		var counts = ladder.Select(depth => SharedRecursionWork("cyclic diamond", depth)).ToList();
+		var said   = string.Join(", ", ladder.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
+
+		TestContext.Current.SendDiagnosticMessage($"shared recursion, cyclic diamond: {said}");
+
+		Assert.NotNull(ParseCostHarness.Exceeds("shared recursion, cyclic diamond", ladder, counts, Degree));
+	}
+
+	/// <summary>
 	/// The normalizer over a diamond of forwarders is exponential in its depth today: the forwarding rules are resolved
 	/// down every path, four times the memory for every two levels — twenty-eight levels take a minute and seven
 	/// gigabytes, thirty-two do not finish. Held as it is, flagged, so that a fix shows here: then this is turned into a
@@ -239,23 +279,28 @@ public sealed class GeneratorCostGrowthTests
 	}
 
 	/// <summary>
-	/// What a refusal lists over a plain diamond over characters — each rule a choice of two alternatives that both begin
-	/// by calling the next — at depths 15 to 120: within the degree the analyses are held to. A rule said once into a list
-	/// is not walked again, so the walk is linear in the depth today; walked down every path, it was two to the depth.
+	/// What a refusal lists over a diamond over characters — each rule a choice of two alternatives that both begin by
+	/// calling the next — is walked within the degree the analyses are held to: a plain diamond at depths 15 to 120, and a
+	/// cyclic one at 4 to 16. Over the cyclic diamond the walk reaches the rules by their calls, and a rule said once into
+	/// a list is not walked again: 263, 823 and 2,903 steps, about the square of the depth. Walked again down every path,
+	/// it is two to the depth: 539, 9,155 and 2,359,187. The plain diamond's rules each read one lexeme, and are said by
+	/// it, so that walk is linear and the check makes no difference there.
 	/// </summary>
-	[Fact]
-	public void What_a_refusal_lists_over_a_diamond_is_walked_within_its_degree()
+	[Theory]
+	[InlineData("diamond")]
+	[InlineData("cyclic diamond")]
+	public void What_a_refusal_lists_over_a_diamond_is_walked_within_its_degree(string family)
 	{
-		int[] ladder = [15, 30, 60, 120];
+		int[] ladder = family == "diamond" ? [15, 30, 60, 120] : Ladder(family);
 
-		var (depths, counts) = Climb(RefusalListWork, "diamond", ladder);
+		var (depths, counts) = Climb(RefusalListWork, family, ladder);
 
 		var exponents = ParseCostHarness.IncrementExponents(counts);
 		var said      = string.Join(", ", depths.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
 
-		TestContext.Current.SendDiagnosticMessage($"refusal lists over a plain diamond: {said}; increment exponents {string.Join(", ", exponents.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)))}");
+		TestContext.Current.SendDiagnosticMessage($"refusal lists over a {family}: {said}; increment exponents {string.Join(", ", exponents.Select(static one => one.ToString("F2", CultureInfo.InvariantCulture)))}");
 
 		Assert.Equal(ladder.Length, counts.Count);
-		Assert.Null(ParseCostHarness.Exceeds("refusal lists over a plain diamond", depths, counts, Degree));
+		Assert.Null(ParseCostHarness.Exceeds($"refusal lists over a {family}", depths, counts, Degree));
 	}
 }

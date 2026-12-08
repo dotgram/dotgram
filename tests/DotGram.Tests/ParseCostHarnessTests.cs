@@ -80,13 +80,14 @@ public sealed class ParseCostHarnessTests
 	/// with a constant that passes the explosive cap at 64 units of a five-character pump (120 million at 64), and the
 	/// whole grid, on request, reads them.
 	/// </summary>
-	public static TheoryData<int> Chains()
+	public static TheoryData<int, bool> Chains()
 	{
-		var data = new TheoryData<int>();
+		var data = new TheoryData<int, bool>();
 
-		for (var at = 0; at < Grid.Count; at++)
-			if (Chain(Grid[at]) && Degree(Grid[at]) == 2)
-				data.Add(at);
+		foreach (var direct in new[] { true, false })
+			for (var at = 0; at < Grid.Count; at++)
+				if (Chain(Grid[at]) && Degree(Grid[at]) == 2)
+					data.Add(at, direct);
 
 		return data;
 	}
@@ -98,9 +99,40 @@ public sealed class ParseCostHarnessTests
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Chains))]
-	public void A_counted_chain_reads_within_the_square_of_its_input(int index)
+	public void A_counted_chain_reads_within_the_square_of_its_input(int index, bool direct)
 	{
-		Hold(new CostSubject("reentry grid", $"grid #{index}", Grid[index], Degree: Degree(Grid[index])));
+		Hold(new CostSubject("reentry grid", $"grid #{index}", Grid[index], Degree: Degree(Grid[index]), Direct: direct));
+	}
+
+	/// <summary>
+	/// The chains of the grid whose top reads the steps again after the rule: by methods they read in the square of their
+	/// input (an increment exponent of 1.9 and more), where the others are linear.
+	/// </summary>
+	public static TheoryData<int, bool> Overstated()
+	{
+		var data = new TheoryData<int, bool>();
+
+		foreach (var at in Enumerable.Range(0, Grid.Count).Where(at => Chain(Grid[at]) && Grid[at].StartsWith("T : @string", StringComparison.Ordinal)).Take(2))
+			data.Add(at, true);
+
+		return data;
+	}
+
+	/// <summary>
+	/// The control of the rule itself: a chain of the grid, which reads in the square of its input, declared linear, is
+	/// flagged by its increment exponent — not by the additive ladder, nor by the cap, which a polynomial one degree over
+	/// its declaration does not reach.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Overstated))]
+	public void A_chain_declared_linear_is_flagged_by_its_increment_exponent(int index, bool direct)
+	{
+		var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{index}, declared linear", Grid[index], Degree: 1, Direct: direct));
+
+		TestContext.Current.SendDiagnosticMessage(report.Describe());
+
+		Assert.True(report.Flagged, report.Describe());
+		Assert.StartsWith("increment exponent", report.Ladders[^1].Why, StringComparison.Ordinal);
 	}
 
 	/// <summary>The degree a chain of the grid is held to: 2, and 3 where its top reads it twice over a base that gives back.</summary>
@@ -109,13 +141,14 @@ public sealed class ParseCostHarnessTests
 		return grammar.StartsWith("T = A & A & 'c'\n", StringComparison.Ordinal) && grammar.Contains("'a'+", StringComparison.Ordinal) ? 3 : 2;
 	}
 
-	public static TheoryData<int> Controls()
+	public static TheoryData<int, bool> Controls()
 	{
-		var data = new TheoryData<int>();
+		var data = new TheoryData<int, bool>();
 
-		for (var at = 0; at < Grid.Count; at++)
-			if (Control(Grid[at]))
-				data.Add(at);
+		foreach (var direct in new[] { true, false })
+			for (var at = 0; at < Grid.Count; at++)
+				if (Control(Grid[at]))
+					data.Add(at, direct);
 
 		return data;
 	}
@@ -123,9 +156,9 @@ public sealed class ParseCostHarnessTests
 	/// <summary>The control of the grid: a counted rule that is no chain, what follows its call back read in two ways, is flagged.</summary>
 	[Theory]
 	[MemberData(nameof(Controls))]
-	public void A_counted_rule_that_is_no_chain_is_flagged(int index)
+	public void A_counted_rule_that_is_no_chain_is_flagged(int index, bool direct)
 	{
-		Hold(new CostSubject("reentry grid", $"grid #{index}, an optional letter after the call back", Grid[index], Exponential: true));
+		Hold(new CostSubject("reentry grid", $"grid #{index}, an optional letter after the call back", Grid[index], Direct: direct, Exponential: true));
 	}
 
 	public static TheoryData<string, bool> WrittenShapes()
@@ -214,7 +247,7 @@ public sealed class ParseCostHarnessTests
 	{
 		var watch = Stopwatch.StartNew();
 
-		HoldRandom(seed, grammars: 6, out var excluded);
+		var excluded = ParseCostFamilies.HoldRandom("short", seed, direct: true, grammars: 6);
 
 		TestContext.Current.SendDiagnosticMessage($"seed {seed}: left out {excluded} ({watch.Elapsed.TotalSeconds:F1} s)");
 	}
@@ -257,45 +290,6 @@ public sealed class ParseCostHarnessTests
 		TestContext.Current.SendDiagnosticMessage(string.Join("\n", lines));
 
 		Assert.True(wrong.Count == 0, string.Join("\n", wrong));
-	}
-
-	/// <summary>Reads random grammars of a seed until <paramref name="grammars"/> were held, and says how many were left out and why.</summary>
-	internal static void HoldRandom(int seed, int grammars, out string excluded)
-	{
-		var random = new Random(seed * 7919);
-		var held   = 0;
-		var left   = new Dictionary<string, int>(StringComparer.Ordinal);
-
-		for (var round = 0; held < grammars && round < grammars * 40; round++)
-		{
-			var grammar = ParseCostFamilies.Standing(random);
-			var why     = ParseCostFamilies.Excluded(grammar);
-
-			if (why is null)
-			{
-				var subject = new CostSubject("random standing", $"seed {seed}, round {round}", grammar, Entry: "R0");
-				var report  = ParseCostHarness.Read(subject);
-
-				if (report.Refusal is not null)
-					why = report.Refusal.StartsWith("nothing", StringComparison.Ordinal) ? "nothing counted" : "no pump";
-				else if (report.Flagged && ParseCostFamilies.ExponentialWithoutStanding(subject))
-					why = "exponential over characters without standing";
-				else
-				{
-					Assert.False(report.Flagged, report.Describe());
-
-					held++;
-
-					continue;
-				}
-			}
-
-			left[why] = left.GetValueOrDefault(why) + 1;
-		}
-
-		excluded = string.Join(", ", left.Select(static one => $"{one.Value} {one.Key}"));
-
-		Assert.Equal(grammars, held);
 	}
 
 	static void Hold(CostSubject subject)

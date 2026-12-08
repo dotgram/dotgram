@@ -249,6 +249,86 @@ static class ParseCostFamilies
 	}
 
 	/// <summary>
+	/// Reads random grammars of rules that stand still and call one another, one seed's, until <paramref name="grammars"/>
+	/// were held to degree 3, and holds the rounds left out as exponential over characters without standing still to the
+	/// rounds pinned for the seed in <c>ParseCostHarness.Random.txt</c>: grammars no diagnostic tells of, tolerated until
+	/// the memo over characters like the shapes of the list, and named so that a new one, or one fixed, fails here.
+	/// </summary>
+	/// <param name="grid">Which grid reads them, <c>short</c> or <c>slow</c>: each has its own random sequence.</param>
+	/// <returns>What was left out and why, for the test's message.</returns>
+	public static string HoldRandom(string grid, int seed, bool direct, int grammars)
+	{
+		var random   = new Random(seed * 7919 + (grid == "short" || direct ? 0 : 1));
+		var held     = 0;
+		var left     = new Dictionary<string, int>(StringComparer.Ordinal);
+		var exempted = new SortedDictionary<int, string>();
+
+		for (var round = 0; held < grammars && round < grammars * 40; round++)
+		{
+			var grammar = Standing(random);
+			var why     = Excluded(grammar);
+
+			if (why is null)
+			{
+				var subject = new CostSubject("random standing", $"{grid} seed {seed}, round {round}", grammar, Entry: "R0", Direct: direct);
+				var report  = ParseCostHarness.Read(subject);
+
+				if (report.Refusal is not null)
+					why = report.Refusal.StartsWith("nothing", StringComparison.Ordinal) ? "nothing counted" : "no pump";
+				else if (report.Flagged && ExponentialWithoutStanding(subject))
+				{
+					why = "exponential over characters without standing";
+					exempted[round] = grammar;
+				}
+				else
+				{
+					Xunit.Assert.False(report.Flagged, report.Describe());
+
+					held++;
+
+					continue;
+				}
+			}
+
+			left[why] = left.GetValueOrDefault(why) + 1;
+		}
+
+		Xunit.Assert.Equal(grammars, held);
+
+		var reading = direct ? "methods" : "engine";
+		var pinned  = Pinned(grid, seed, reading);
+		var found   = string.Join(", ", exempted.Keys);
+
+		Xunit.Assert.True(
+			pinned == found,
+			$"{grid} seed {seed} {reading}: the rounds left out as exponential without standing are [{found}], pinned [{pinned}]. " +
+			"A round pinned and not left out is a grammar that is no longer exponential; one left out and not pinned is a new " +
+			"exponential that no diagnostic tells of. Look at them, then pin the rounds in ParseCostHarness.Random.txt:\n" +
+			string.Concat(exempted.Select(static one => $"round {one.Key}:\n{one.Value}")));
+
+		return string.Join(", ", left.Select(static one => $"{one.Value} {one.Key}"));
+	}
+
+	/// <summary>The rounds pinned for a grid, a seed and a reading, as written: numbers in order, a comma between.</summary>
+	static string Pinned(string grid, int seed, string reading)
+	{
+		var path = Path.Combine(SourceRoot.Directory, "tests", "DotGram.Tests", "ParseCostHarness.Random.txt");
+
+		foreach (var line in File.ReadLines(path))
+		{
+			if (line.StartsWith('#') || line.Trim().Length == 0)
+				continue;
+
+			var fields = line.Split('|', StringSplitOptions.TrimEntries);
+
+			if (fields[0] == grid && fields[1] == seed.ToString(CultureInfo.InvariantCulture) && fields[2] == reading)
+				return fields[3];
+		}
+
+		return "";
+	}
+
+	/// <summary>
 	/// The shapes tolerated as exponential until the memo over characters, read from the list beside this file: each
 	/// with its grammar, its pump and the reason, every one held to still being exponential.
 	/// </summary>
@@ -266,16 +346,23 @@ static class ParseCostFamilies
 			var pump    = fields["pump"].Split('|');
 			var grammar = fields["grammar"] switch
 			{
-				"(signed nest over characters)"  => SignedOverCharacters,
+				"(signed nest over characters)"    => SignedOverCharacters,
 				"(cast-like pair over characters)" => CastOverCharacters,
-				var written                      => written.Replace("\\n", "\n", StringComparison.Ordinal) + "\n",
+				"(signed nest over tokens)"        => Tokens + Signed.Replace("{Name}", "Lexical.Name", StringComparison.Ordinal),
+				"(cast-like pair over tokens)"     => Tokens + Cast.Replace("{Name}", "Lexical.Name", StringComparison.Ordinal),
+				var written                        => written.Replace("\\n", "\n", StringComparison.Ordinal) + "\n",
 			};
 
-			entries.Add((
-				new CostSubject(
-					fields["family"], fields["name"], grammar, Entry: fields["entry"], Direct: direct,
-					Pumps: [new CostPump(pump[0], pump[1], pump[2], pump[3], pump[4])], Exponential: true),
-				fields["reason"]));
+			// An entry of one reading only is read in that one.
+			var reading = fields.GetValueOrDefault("reading", "both");
+
+			if (reading == "both" || reading == (direct ? "methods" : "engine"))
+				entries.Add((
+					new CostSubject(
+						fields["family"], fields["name"], grammar, Entry: fields["entry"], Direct: direct,
+						Lexical: fields.GetValueOrDefault("over") == "tokens",
+						Pumps: [new CostPump(pump[0], pump[1], pump[2], pump[3], pump[4])], Exponential: true),
+					fields["reason"]));
 
 			fields.Clear();
 		}

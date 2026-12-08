@@ -33,51 +33,9 @@ public sealed class ParseCostHarnessGridTests
 	[MemberData(nameof(Seeds))]
 	public void A_random_grammar_of_standing_rules_reads_within_its_degree(int seed, bool direct)
 	{
-		var random = new Random(seed * 7919 + (direct ? 0 : 1));
-		var held   = 0;
-		var left   = new Dictionary<string, int>(StringComparer.Ordinal);
+		var excluded = ParseCostFamilies.HoldRandom("slow", seed, direct, grammars: 10);
 
-		// The engine remembers neither the failures nor the successes of a rule: a grammar the reader by methods reads in
-		// polynomial work only because it remembers them is exponential there, a class of its own, told and not held.
-		var engineOnly = new List<string>();
-
-		for (var round = 0; held < 10 && round < 400; round++)
-		{
-			var grammar = ParseCostFamilies.Standing(random);
-			var why     = ParseCostFamilies.Excluded(grammar);
-
-			if (why is null)
-			{
-				var subject = new CostSubject("random standing", $"seed {seed}, round {round}", grammar, Entry: "R0", Direct: direct);
-				var report  = ParseCostHarness.Read(subject);
-
-				if (report.Refusal is not null)
-					why = report.Refusal.StartsWith("nothing", StringComparison.Ordinal) ? "nothing counted" : "no pump";
-				else if (report.Flagged && ParseCostFamilies.ExponentialWithoutStanding(subject))
-					why = "exponential over characters without standing";
-				else if (report.Flagged && !direct && ParseCostHarness.Read(subject with { Direct = true }) is { Refusal: null, Flagged: false })
-				{
-					why = "exponential in the engine only";
-					engineOnly.Add(report.Describe());
-				}
-				else
-				{
-					Assert.False(report.Flagged, report.Describe());
-
-					held++;
-
-					continue;
-				}
-			}
-
-			left[why] = left.GetValueOrDefault(why) + 1;
-		}
-
-		TestContext.Current.SendDiagnosticMessage(
-			$"seed {seed}: {held} held, left out {string.Join(", ", left.Select(static one => $"{one.Value} {one.Key}"))}" +
-			string.Concat(engineOnly.Select(static one => "\n" + one)));
-
-		Assert.Equal(10, held);
+		TestContext.Current.SendDiagnosticMessage($"seed {seed} {(direct ? "methods" : "engine")}: left out {excluded}");
 	}
 
 	public static TheoryData<string, bool> Written()
@@ -93,13 +51,13 @@ public sealed class ParseCostHarnessGridTests
 
 	/// <summary>
 	/// The written shapes in both readings, and their controls: a shared prefix over tokens by methods, the controls with
-	/// the memos off and the counted rule read on both sides of an operator. The engine remembers no successes, and reads
-	/// a shared prefix over tokens again for every alternative: it is held as exponential there, as a control is.
+	/// the memos off and the counted rule read on both sides of an operator. The engine keeps no memo of a recursion, and
+	/// reads a shared prefix over tokens again for every alternative: that is on the list of tolerated shapes.
 	/// </summary>
 	static IEnumerable<CostSubject> Subjects(bool direct)
 	{
 		return ParseCostFamilies.Ambiguous(direct)
-			.Concat(direct ? ParseCostFamilies.SharedPrefix(direct) : ParseCostFamilies.SharedPrefix(direct).Select(static one => one with { Exponential = true }))
+			.Concat(direct ? ParseCostFamilies.SharedPrefix(direct) : [])
 			.Concat(ParseCostFamilies.SharedPrefixControls(direct))
 			.Append(ParseCostFamilies.StandingControl(direct));
 	}

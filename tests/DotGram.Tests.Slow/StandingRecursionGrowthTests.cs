@@ -17,7 +17,7 @@ namespace DotGram.Tests;
 /// <summary>
 /// A rule read as it is written past a recognizer that may not move, whose entries at one position are counted, and which
 /// calls itself back once with what follows read one way, refuses in work that grows with the square of its input, not
-/// without end, and a search over refused starts with its cube: by methods and in the engine. (A rule that calls itself
+/// without end, and so does a search over refused starts: by methods and in the engine. (A rule that calls itself
 /// back twice, or whose segment after the call back reads in several ways, refuses in work exponential in its input; that
 /// is not held here.)
 /// </summary>
@@ -34,7 +34,7 @@ namespace DotGram.Tests;
 /// <b>What is held is a count, never a time.</b> The parsers are compiled with their counters (<c>DOTGRAM_COUNTS</c>):
 /// the rules' entries, the engine's calls and failures, the characters the runs stepped over, and the recognizer's own
 /// calls. The input doubles from <see cref="First"/> units, and the increment exponent of the counts
-/// (<see cref="ParseCostHarness.IncrementExponents"/>) is held to the degree, 2 for a reading and 3 for a search, plus
+/// (<see cref="ParseCostHarness.IncrementExponents"/>) is held to the degree, 2 for a reading and for a search over refused starts alike, plus
 /// <see cref="ParseCostHarness.Slack"/>. The milliseconds are in the message only. Before the count these inputs were
 /// never refused at all: the reading went round until the stack or the memory ran out.
 /// </para>
@@ -53,12 +53,18 @@ public sealed class StandingRecursionGrowthTests
 		static bool Ws(System.ReadOnlySpan<char> input, ref int p) { CountHost++; while (p < input.Length && input[p] == ' ') p++; return true; }
 		""";
 
+	/// <summary>
+	/// The rule, published to be read whole. Without the search below, so that by methods it is read by methods: a
+	/// grammar that also publishes a search is read by the engine in both renderings.
+	/// </summary>
 	const string Counted = """
 		D : @int = d: ['0'..'9']+ => @(int.Parse(d))
 		T : @int = d: D & when @(d >= 0) => @(d) | @Ws & g: T & '+' & d: D => @(g + d)
 		parse T
-		find T
 		""";
+
+	/// <summary>The same rule, published to be searched for as well.</summary>
+	const string Searched = Counted + "\nfind T";
 
 	[Theory]
 	[InlineData(true, true)]
@@ -84,15 +90,18 @@ public sealed class StandingRecursionGrowthTests
 	[InlineData(false)]
 	public void A_search_over_refused_starts_is_in_step_with_its_length(bool direct)
 	{
-		var parser = Compiled(Counted, direct);
+		var parser = Compiled(Searched, direct);
 
 		Assert.Equal(["1", "2", "3"], Found(parser, "x1+2+3"));
 
-		Ladder($"search {(direct ? "by methods" : "in the engine")}", degree: 3, static n => Repeated("+", n * 4), text => Found(parser, text).Count > 0, parser);
+		Ladder($"search {(direct ? "by methods" : "in the engine")}", degree: 2, static n => Repeated("+", n * 4), text => Found(parser, text).Count > 0, parser);
 	}
 
 	static Type Compiled(string grammar, bool direct)
 	{
+		// What the rows are told apart by: the reader by methods counts its rules' entries, the engine only its steps.
+		var byMethods = direct && !grammar.Contains("find", StringComparison.Ordinal);
+
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
 			ClassName     = "Grown",
@@ -102,6 +111,8 @@ public sealed class StandingRecursionGrowthTests
 		});
 
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		Assert.Equal(byMethods, result.Sources.Any(static one => one.Text.Contains("CountEntered_", StringComparison.Ordinal)));
 
 		return EmittedCode.Compile(
 			result.Sources[0].Text, "Grown", declarationMembers: Host,
