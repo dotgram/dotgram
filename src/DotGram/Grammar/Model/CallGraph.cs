@@ -54,17 +54,23 @@ sealed class CallGraph
 			_reverse[rule] = [];
 		}
 
+		var seen = new HashSet<RuleSymbol>();
+
 		foreach (var rule in _forward.Keys)
+		{
+			seen.Clear();
+
 			foreach (var called in calls(rule))
 			{
 				// A call to something outside the set — a built-in with no body of its own —
 				// is an edge to nowhere and is left out rather than given a phantom node.
-				if (!_forward.TryGetValue(called, out var _) || _forward[rule].Contains(called))
+				if (!_forward.ContainsKey(called) || !seen.Add(called))
 					continue;
 
 				_forward[rule].Add(called);
 				_reverse[called].Add(rule);
 			}
+		}
 	}
 
 	/// <summary>What a rule calls directly.</summary>

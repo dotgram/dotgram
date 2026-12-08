@@ -304,54 +304,94 @@ sealed partial class GrammarNormalizer
 		if (forwards.Count == 0)
 			return forwards;
 
-		// A forwarder may forward to a forwarder. Resolved up front — and a ring of them,
-		// which forwarding alone cannot make terminate, is dropped whole rather than
-		// walked: `A = B, B = A` says nothing either way round.
-		foreach (var rule in forwards.Keys.ToList())
+		return Resolved(forwards, null);
+	}
+
+	/// <summary>
+	/// Forwarding resolved through forwarders down to the rules that do something: each rule's sources, every one once,
+	/// in the order a walk down its alternatives first reaches them.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Each forwarder is resolved once, callees first, and its callers take their sources from it: a diamond of
+	/// forwarders (<c>B2 = B1 | B1</c>, <c>B1 = B0 | B0</c>) costs its rules and not its paths, which are two to its
+	/// depth, whichever order its rules are declared in. A source reached down several ways is kept once, where the
+	/// first way reaches it: a choice tries it there, and a later alternative that reads it again from the same place
+	/// can only give back the readings the first one gave.
+	/// </para>
+	/// <para>
+	/// A ring of forwarders, which forwarding alone cannot make terminate, forwards nothing: none of its rules is a
+	/// forwarder, and a rule that forwards into it has the rule it calls there as a source, whichever is declared first.
+	/// </para>
+	/// </remarks>
+	/// <param name="direct">Each forwarder and the rules it forwards to as written.</param>
+	/// <param name="vias">
+	/// Where it is asked for, filled with what stands between each rule and each of its sources, in the same order: the
+	/// forwarding rules the shortest way down goes through, outermost first, and of two as short the first.
+	/// </param>
+	static Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> Resolved(
+		Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> direct, Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>? vias)
+	{
+		var graph    = new CallGraph(direct.Keys, one => direct[one]);
+		var resolved = new Dictionary<RuleSymbol, (List<RuleSymbol> Sources, List<RuleSymbol[]> Vias)>();
+
+		// Callees first, the order the components come out in. A ring is a component of more than one rule, or of one
+		// that forwards to itself.
+		foreach (var component in graph.Components)
 		{
-			var resolved = new List<RuleSymbol>();
-			var ring     = false;
+			var rule = component[0];
 
-			void Resolve(RuleSymbol at, HashSet<RuleSymbol> path)
+			if (component.Count > 1 || graph.Recurses(rule))
+				continue;
+
+			var sources = new List<RuleSymbol>();
+			var through = new List<RuleSymbol[]>();
+			var index   = new Dictionary<RuleSymbol, int>();
+
+			foreach (var callee in direct[rule])
 			{
-				// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
-				if (DeepStack.Low)
+				if (resolved.TryGetValue(callee, out var onward))
 				{
-					DeepStack.Run(() =>
-					{
-						Resolve(at, path);
-
-						return true;
-					});
-
-					return;
+					for (var i = 0; i < onward.Sources.Count; i++)
+						Keep(onward.Sources[i], vias is null ? [] : [callee, .. onward.Vias[i]]);
 				}
-
-				if (!path.Add(at))
-				{
-					ring = true;
-
-					return;
-				}
-
-				if (forwards.TryGetValue(at, out var onward))
-					foreach (var source in onward)
-						Resolve(source, path);
 				else
-					resolved.Add(at);
-
-				path.Remove(at);
+				{
+					Keep(callee, []);
+				}
 			}
 
-			Resolve(rule, []);
+			resolved[rule] = (sources, through);
 
-			if (ring)
-				forwards.Remove(rule);
-			else
-				forwards[rule] = resolved;
+			void Keep(RuleSymbol source, RuleSymbol[] via)
+			{
+				if (!index.TryGetValue(source, out var at))
+				{
+					index[source] = sources.Count;
+					sources.Add(source);
+					through.Add(via);
+				}
+				else if (via.Length < through[at].Length)
+				{
+					through[at] = via;
+				}
+			}
 		}
 
-		return forwards;
+		var result = new Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>>();
+
+		foreach (var rule in direct.Keys)
+		{
+			if (!resolved.TryGetValue(rule, out var one))
+				continue;
+
+			result[rule] = one.Sources;
+
+			if (vias is not null)
+				vias[rule] = one.Vias;
+		}
+
+		return result;
 	}
 
 	/// <summary>

@@ -31,6 +31,34 @@ public sealed class GrammarNormalizerTests
 		return [.. Normalize(source).Diagnostics.Select(d => d.Id)];
 	}
 
+	/// <summary>
+	/// A ring of rules that only forward to one another forwards nothing, and a rule that forwards into it has the rule
+	/// it calls there as a source, in every order the rules are declared in: the ring is told it reaches itself, and the
+	/// left recursion through the forwarder beside it is made direct and folds. Once, whichever member of the ring came
+	/// first was taken out and the rest forwarded to it, and a forwarder declared before the ring was taken out with it.
+	/// </summary>
+	[Theory]
+	[InlineData("R = X & '+' & 'n' | 'n'", "X = A | R", "A = B", "B = A")]
+	[InlineData("R : @string = x: X & '+' & 'n' => @(x) | 'n' => @(\"n\")", "X : @string = a: A => @(a) | r: R => @(r)", "A : @string = b: B => @(b)", "B : @string = a: A => @(a)")]
+	public void A_ring_of_forwarders_forwards_nothing_in_any_order(string rule, string forwarder, string one, string other)
+	{
+		string[] rules = [rule, forwarder, one, other];
+
+		var told = new List<string>();
+
+		foreach (var order in new[] { new[] { 0, 1, 2, 3 }, [1, 0, 2, 3], [2, 3, 0, 1], [3, 2, 1, 0], [2, 1, 3, 0] })
+		{
+			var grammar = string.Join("\n", order.Select(at => rules[at])) + "\nparse R\n";
+			var result  = GramCompiler.Compile(grammar, new GramCompilerOptions { ClassName = "Probe", CSharpScanner = RoslynCSharpScanner.Instance });
+
+			told.Add(string.Join("\n", result.Diagnostics.Select(static one => $"{one.Id}: {one.Message}").Order(StringComparer.Ordinal)));
+		}
+
+		Assert.All(told, said => Assert.Equal(told[0], said));
+		Assert.Equal(2, told[0].Split('\n').Length);
+		Assert.All(told[0].Split('\n'), said => Assert.Matches("^GRAM4002: '[AB]' reaches itself on the left", said));
+	}
+
 	[Fact]
 	public void Merges_adjacent_literals()
 	{
