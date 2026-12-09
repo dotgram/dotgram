@@ -637,11 +637,11 @@ sealed partial class Machine
 		{
 			using (file.Block($"case {_ruleIds[rule]}:"))
 			{
-				file.Line("var externalPos = completed.Position;");
 				// Asked again without its mark: recognition held the same call to it already, and a statement has to
 				// be the call itself for the value to be assigned after it.
 				var external = (Node.External)_graph.Bodies[rule] with { Least = 0 };
 
+				file.Line("var externalPos = completed.Position;");
 				file.Line(ExternalCall(external, "externalPos", "var externalValue", type) + ";");
 				file.Line($"{ValueInto(type, "completedAt")} = externalValue;");
 				file.Line("break;");

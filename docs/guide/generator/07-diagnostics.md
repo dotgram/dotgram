@@ -185,6 +185,7 @@ reference, and a test fails where the two differ.
 | [`GRAM2024`](../../diagnostics.md#gram2024) | Error | A side of `is` has a quantifier: `when Version is ['0'..'9']+`. |
 | [`GRAM2025`](../../diagnostics.md#gram2025) | Error | `true`, `false` or `null` names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand. |
 | [`GRAM2026`](../../diagnostics.md#gram2026) | Error | A C# alias of a sequence type: `@using R = Ns.Item[];`. |
+| [`GRAM2027`](../../diagnostics.md#gram2027) | Error | A hook's read-length mark malformed or misplaced: `@Op:*`, `@Op:{3}`, `@Op:++` for `@{Op:+}+`, `@{Op}` without a mark, or a mark on a value. |
 | [`GRAM3001`](../../diagnostics.md#gram3001) | Error | A rule of this name is already defined in this namespace. |
 | [`GRAM3002`](../../diagnostics.md#gram3002) | Error | No rule of that name. |
 | [`GRAM3003`](../../diagnostics.md#gram3003) | Error | No namespace of that name is in view. |

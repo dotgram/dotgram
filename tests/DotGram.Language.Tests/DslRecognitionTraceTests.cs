@@ -207,6 +207,34 @@ public sealed class DslRecognitionTraceTests
 			extent.Rule.Name == "Word" && extent.Position == 0 && extent.Length == 8);
 	}
 
+	/// <summary>
+	/// A stand-in for a hook whose site is marked to read something, read where it reads nothing: the site is one the
+	/// editor cannot read, said with the mark, where the generated parser would throw.
+	/// </summary>
+	[Fact]
+	public void A_stand_in_that_breaks_its_mark_is_not_readable()
+	{
+		var (graph, publication) = Compile("""
+			Word = ['a'..'z']*
+			Start = @Read:+ & ';'
+			parse Start
+			""", "Word");
+
+		var contract = new DslDescriptorRecognitionContract(
+			graph,
+			new DslRecognitionContractDefinition(
+				new System.Collections.Generic.Dictionary<string, bool>(),
+				new System.Collections.Generic.Dictionary<string, string> { ["Read"] = "Word" }));
+
+		var read   = DslRecognitionTrace.Recognize(graph, publication, "ab;", contract);
+		var broken = DslRecognitionTrace.Recognize(graph, publication, ";", contract);
+
+		Assert.Equal(DslRecognitionStatus.Success, read.Status);
+		Assert.Null(read.Unreadable);
+		Assert.Equal(DslRecognitionStatus.Unsupported, broken.Status);
+		Assert.Equal("The stand-in for @Read:+ read 0 items, against its mark ':+'.", broken.Unreadable);
+	}
+
 	[Fact]
 	public void DescriptorContractMatchesGeneratedParserOnBoundedCorpus()
 	{
