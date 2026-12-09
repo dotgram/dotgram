@@ -687,6 +687,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -780,6 +781,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -800,6 +802,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -883,6 +886,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -966,6 +970,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1049,6 +1054,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1132,6 +1138,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1215,6 +1222,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1298,6 +1306,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1381,6 +1390,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1464,6 +1474,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1547,6 +1558,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1630,6 +1642,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1713,6 +1726,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1796,6 +1810,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1879,6 +1894,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -1962,6 +1978,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -2045,6 +2062,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -2128,6 +2146,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var lm = ways.Snap();
 				var r0 = -1;
@@ -2213,6 +2232,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var a0 = -1;
 				var b0 = -1;
@@ -2247,6 +2267,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Tower(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_trivia(p);
 				if (q0 < 0) return -1;
 				p = q0;

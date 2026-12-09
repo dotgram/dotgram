@@ -352,6 +352,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					var o1 = (uint)p < (uint)text.Length;
@@ -404,6 +405,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Statement(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var nq0 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 				var q0 = Read_Keyword(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(2), nq0, false);
@@ -442,6 +444,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 15);
@@ -597,6 +600,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 16);
@@ -634,6 +638,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Statement(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Statement(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -708,6 +713,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var t0 = 0;
 				while (true)
 				{
@@ -774,6 +780,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 28);
@@ -810,6 +817,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var m0 = p;
 				while (true)
 				{
@@ -857,6 +865,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 18);
@@ -955,6 +964,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 16);
@@ -984,6 +994,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -1022,6 +1033,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Spaced_List(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Spaced_trivia(p);
 				if (q0 < 0) return -1;
 				p = q0;
