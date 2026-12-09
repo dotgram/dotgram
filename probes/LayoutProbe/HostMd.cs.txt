@@ -1,0 +1,44 @@
+// newline: a line break and the prefix of every open container.
+static bool NewLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.NewLine(ref position);
+}
+
+// lazyline: a line break the open containers do not all continue.
+static bool LazyLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.LazyLine(ref position);
+}
+
+// within QuoteMark: the prefix is the grammar's rule, read at every later line.
+static bool OpenQuote(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.PushRule(position, 0);
+}
+
+// within indent
+static bool OpenIndent(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.PushIndent(position);
+}
+
+// within (Blank | indent): a list item, for which a blank line is blank whole, as the line driver the
+// probe is held to (and commonmark.js) reads it.
+static bool OpenItem(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.PushIndent(position, -1, true);
+}
+
+public static Node[]? Run(string text, Layout context)
+{
+	var match = TryParseDocument(text, context);
+
+	return match.IsSuccess ? match.Value : null;
+}
+
+public static string Why(string text, Layout context)
+{
+	var match = TryParseDocument(text, context);
+
+	return match.IsSuccess ? "" : match.Error + " at " + match.Position;
+}

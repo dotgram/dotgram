@@ -126,6 +126,7 @@
 		<InternalsVisibleTo Include="DotGram.Cli.Tests" />
 		<InternalsVisibleTo Include="DotGram.CompileRow" />
 		<InternalsVisibleTo Include="DotGram.Ir.Prototype" />
+		<InternalsVisibleTo Include="DotGram.LayoutProbe" />
 	</ItemGroup>
 
 	<ItemGroup>

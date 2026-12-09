@@ -1,0 +1,25 @@
+@using LayoutProbe;
+
+context : @Toy
+
+trivia = none
+
+Doc  : @string[] = Item* & eof
+
+Item : @string = v: Scoped(Group) => @(v)
+               | when @(context.At(0)) & t: Word & '\n' => @("w:" + t)
+
+Group : @string = '(' & when @(context.Push()) & t: Inside & ')' & '\n' => @("g:" + t)
+
+Inside : @string = v: Scoped(Group2) => @(v)
+                 | when @(context.At(1)) & t: Word => @(t)
+
+Group2 : @string = '[' & when @(context.Push()) & when @(context.At(2)) & t: Word & ']' => @("[" + t + "]")
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+Word = ['a'..'z' | '(' | '[']+
+
+parse Doc

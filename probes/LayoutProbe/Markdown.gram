@@ -1,0 +1,258 @@
+@using LayoutProbe;
+
+// The block structure of CommonMark 0.31.2 as a grammar over line containers.
+//
+// What the proposal spells as language is spelled here as the host calls today's generator has:
+//
+//     newline                      @NewLine      a line break and the prefix of every open container
+//     lazyline                     @LazyLine     a line break the containers do not all continue
+//     Body within Prefix           Scoped(...) around a rule that calls @OpenQuote before its body
+//     Body within indent           Scoped(...) around a rule that calls @OpenIndent before its body
+//     Body within (Blank | indent) the same with @OpenItem
+//     tabs = 4                     the host spreads tabs to their stops before the text is read
+//
+// Everything else is the language as it is. `eol` and `eof` are the built-in ones: a line break as it
+// stands in the text, and the end of the input.
+
+context : @Layout
+
+trivia = none
+
+// ---- the document ---------------------------------------------------------------------------
+
+Document : @Node[] = Blocks & eol? & eof
+
+// The lines of a text, a document's or a container's: separated by `newline`, which fails where the
+// container ends.
+Blocks : @Node[] = Entry & (@NewLine & Entry)*
+
+Entry : @Node? = BlankRest | Block
+
+Block : @Node = Quote | Atx | Fence | Html | Break | List | Code | Leaf
+
+End       = ?=eol | eof
+BlankRest = ' '* & End
+
+Rest : @Seg = [^ '\n' | '\r']* => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+// ---- containers --------------------------------------------------------------------------------
+
+// `Body within Prefix`: the container is open while Body is read, and closed on every way out.
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+// A block quote: `QuoteMark & (Blocks within QuoteMark)`.
+Quote   : @Node = v: Scoped(QuoteIn) => @(v)
+QuoteIn : @Node = QuoteMark & @OpenQuote & kids: Blocks
+                  => @(Md.Container("Quote", parserSpan.Start, parserSpan.Length, kids))
+
+QuoteMark = ' '{0,3} & '>' & ' '?
+
+// Lists: items of one bullet, or of one delimiter, with blank lines between them at most.
+List : @Node = items: Items => @(Md.List(parserSpan.Start, parserSpan.Length, items))
+
+Items : @Node[] = BulletItems('-') | BulletItems('+') | BulletItems('*') | OrderedItems('.') | OrderedItems(')')
+
+BulletItems(c)  : @Node[] = BulletItem(c) & (ItemGap & BulletItem(c))*
+OrderedItems(d) : @Node[] = OrderedItem(d) & (ItemGap & OrderedItem(d))*
+
+ItemGap = (@NewLine & BlankRest)* & @NewLine
+
+// A list item: `Marker & Gap & (Blocks within indent)`. The indentation asked of later lines is the
+// column the body begins at.
+BulletItem(c) : @Node = v: Scoped(BulletIn(c)) => @(v)
+
+BulletIn(c) : @Node
+	// one to four columns after the marker, and then text
+	= ?!BreakLine & m: BulletMark(c) & { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: Blocks
+	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
+	// five or more: one column belongs to the marker, the rest is the body's (indented code)
+	| ?!BreakLine & m: BulletMark(c) & ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: Blocks
+	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
+	// nothing after the marker: the body begins on the next line, one column past the marker, unless that line is blank
+	| ?!BreakLine & m: ($o: BulletMark(c)) & ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
+	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
+	// an empty item
+	| ?!BreakLine & m: BulletMark(c) & ' '* & End
+	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, null))
+
+BulletMark(c) = ' '{0,3} & c
+
+OrderedItem(d) : @Node = v: Scoped(OrderedIn(d)) => @(v)
+
+OrderedIn(d) : @Node
+	= m: OrderedMark(d) & { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: Blocks
+	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
+	| m: OrderedMark(d) & ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: Blocks
+	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
+	| m: ($o: OrderedMark(d)) & ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
+	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
+	| m: OrderedMark(d) & ' '* & End
+	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, null))
+
+OrderedMark(d) = ' '{0,3} & ['0'..'9']{1,9} & d
+
+// Indented code: `"    " & (Lines within indent)`. Blank lines at its end are given back.
+Code   : @Node = v: Scoped(CodeIn) => @(v)
+CodeIn : @Node = "    " & ?!BlankRest & @OpenIndent & l: CodeLines
+                 => @(Md.Lines("Code", parserSpan.Start, parserSpan.Length, l))
+
+CodeLines : @Seg[] = Rest & ({ (@NewLine & BlankSeg)* } & @NewLine & ?!BlankRest & Rest)*
+
+BlankSeg : @Seg = ' '* & End => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+// ---- leaves --------------------------------------------------------------------------------------
+
+// A fenced code block is no container: its lines are read with `newline`, so the containers around
+// it are honoured, and the opening fence's own indentation is taken off each line by a count.
+Fence : @Node
+	= $i: ' '{0,3} & { $f: '`'{3,} } & info: InfoB & End
+	  & (@NewLine & ?!(' '{0,3} & $f & '`'* & ' '* & End) & ' '{0,#i} & l: Rest)*
+	  & (@NewLine & ' '{0,3} & $f & '`'* & ' '* & End)?
+	  => @(Md.Fence(parserSpan.Start, parserSpan.Length, info, l))
+	| $i: ' '{0,3} & { $f: '~'{3,} } & info: Rest & End
+	  & (@NewLine & ?!(' '{0,3} & $f & '~'* & ' '* & End) & ' '{0,#i} & l: Rest)*
+	  & (@NewLine & ' '{0,3} & $f & '~'* & ' '* & End)?
+	  => @(Md.Fence(parserSpan.Start, parserSpan.Length, info, l))
+
+InfoB : @Seg = [^ '`' | '\n' | '\r']* => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+FenceStart = '`'{3,} & [^ '`' | '\n' | '\r']* & End | '~'{3,}
+
+// ATX headings.
+Atx : @Node = ' '{0,3} & h: { '#'{1,6} } & t: AtxRest
+              => @(Md.Atx(parserSpan.Start, parserSpan.Length, h.Length, t))
+
+AtxRest : @Seg? = ' '+ & '#'+ & ' '* & End
+                | ' '* & End
+                | ' '+ & t: AtxWords & (' '+ & '#'+)? & ' '* & End => @(t)
+
+AtxWords : @Seg = AtxWord & ({ ' '+ } & ?!('#'+ & ' '* & End) & AtxWord)*
+                  => @(new Seg(parserSpan.Start, parserSpan.Length))
+AtxWord  = [^ ' ' | '\n' | '\r']+
+
+AtxStart = '#'{1,6} & (' ' | End)
+
+// Thematic breaks.
+Break : @Node = BreakLine => @(Md.Break(parserSpan.Start, parserSpan.Length))
+
+BreakLine = ' '{0,3} & ( ('*' & ' '*){3,} | ('-' & ' '*){3,} | ('_' & ' '*){3,} ) & End
+
+// HTML blocks: seven ways to begin, each with its way to end.
+Html : @Node = l: HtmlLines => @(Md.Lines("Html", parserSpan.Start, parserSpan.Length, l))
+
+HtmlLines : @Seg[]
+	= ?=(' '{0,3} & Html1) & To(Html1End)
+	| ?=(' '{0,3} & "<!--") & To("-->")
+	| ?=(' '{0,3} & "<?") & To("?>")
+	| ?=(' '{0,3} & "<!" & ['A'..'Z' | 'a'..'z']) & To('>')
+	| ?=(' '{0,3} & "<![CDATA[") & To("]]>")
+	| ?=(' '{0,3} & Html6) & Until
+	| ?=(' '{0,3} & Html7) & Until
+
+// To the line that holds the end, or to the end of the container.
+To(end) : @Seg[] = (NoEnd(end) & @NewLine)* & Rest
+
+NoEnd(end) : @Seg = (?!end & [^ '\n' | '\r'])* & End => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+// To a blank line.
+Until : @Seg[] = Rest & (@NewLine & ?!BlankRest & Rest)*
+
+Html1    = '<' & Raw1 & (' ' | '>' | End)
+Html1End = "</" & Raw1 & '>'
+Raw1     = "script"i | "pre"i | "textarea"i | "style"i
+
+Html6 = '<' & '/'? & Tag6 & (' ' | '/'? & '>' | End)
+
+Tag6 = "address"i | "article"i | "aside"i | "basefont"i | "base"i | "blockquote"i | "body"i | "caption"i | "center"i
+     | "colgroup"i | "col"i | "dd"i | "details"i | "dialog"i | "dir"i | "div"i | "dl"i | "dt"i | "fieldset"i | "figcaption"i
+     | "figure"i | "footer"i | "form"i | "frameset"i | "frame"i | "h1"i | "h2"i | "h3"i | "h4"i | "h5"i | "h6"i | "header"i
+     | "head"i | "hr"i | "html"i | "iframe"i | "legend"i | "link"i | "li"i | "main"i | "menuitem"i | "menu"i | "nav"i
+     | "noframes"i | "ol"i | "optgroup"i | "option"i | "param"i | "p"i | "search"i | "section"i | "summary"i | "table"i
+     | "tbody"i | "td"i | "tfoot"i | "thead"i | "th"i | "title"i | "track"i | "tr"i | "ul"i
+
+Html7 = (OpenTag | CloseTag) & ' '* & End
+
+OpenTag   = '<' & TagName & Attribute* & ' '* & '/'? & '>'
+CloseTag  = "</" & TagName & ' '* & '>'
+TagName   = ['A'..'Z' | 'a'..'z'] & ['A'..'Z' | 'a'..'z' | '0'..'9' | '-']*
+Attribute = ' '+ & ['A'..'Z' | 'a'..'z' | '_' | ':'] & ['A'..'Z' | 'a'..'z' | '0'..'9' | ':' | '.' | '_' | '-']*
+            & (' '* & '=' & ' '* & AttributeValue)?
+
+AttributeValue = [^ '"' | '\'' | '=' | '<' | '>' | '`' | '\u0000'..' ']+
+               | '\'' & [^ '\'' | '\n' | '\r']* & '\''
+               | '"' & [^ '"' | '\n' | '\r']* & '"'
+
+HtmlStart = Html1 | "<!--" | "<?" | "<!" & ['A'..'Z' | 'a'..'z'] | "<![CDATA[" | Html6
+
+// ---- paragraphs, setext headings and link reference definitions --------------------------------
+
+// A paragraph begins with its link reference definitions, which are no part of its text; the lines
+// left are a paragraph, or a heading where an underline follows them.
+Leaf : @Node
+	= ' '* & d: RefDefs & (Continues & t: Text)?
+	  => @(Md.Leaf(parserSpan.Start, parserSpan.Length, d, t))
+	| ' '* & t: Text
+	  => @(Md.Leaf(parserSpan.Start, parserSpan.Length, null, t))
+
+RefDefs : @Def[] = RefDef & (Continues & RefDef)*
+
+Text : @TextPart = l: TextLines & u: Underline => @(new TextPart(l, u))
+
+TextLines : @Seg[] = Line & (ContinuesText & Line)*
+
+Line : @Seg = [^ '\n' | '\r']+ => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+Underline : @int = @NewLine & v: SetextLine => @(v)
+                 | none                     => @(0)
+
+SetextLine : @int = ' '{0,3} & '='+ & ' '* & End => @(1)
+                  | ' '{0,3} & '-'+ & ' '* & End => @(2)
+
+// The next line of a paragraph: one that continues every container and begins no other block, or a
+// lazy one, which the containers do not all continue and which begins no block either.
+Continues     = { (@NewLine & ?!Stops | @LazyLine & ?!LazyStops) & ' '* }
+ContinuesText = { (@NewLine & ?!Stops & ?!SetextLine | @LazyLine & ?!LazyStops) & ' '* }
+
+Stops = BlankRest
+      | ' '{0,3} & ('>' | AtxStart | FenceStart | HtmlStart)
+      | BreakLine
+      | ' '{0,3} & (['-' | '+' | '*'] | '0'{0,8} & '1' & ['.' | ')']) & { ' '+ } & ?!End
+
+LazyStops = BlankRest
+          | ' '{0,3} & ('>' | AtxStart | FenceStart | HtmlStart)
+          | BreakLine
+          | ' '{0,3} & (['-' | '+' | '*'] | ['0'..'9']{1,9} & ['.' | ')']) & (' ' | End)
+
+// [label]: destination "title"
+RefDef : @Def
+	= '[' & ?=({ (' ' | ContinuesText)* } & [^ ' ' | ']' | '\n' | '\r']) & l: Label & "]:" & Gap & d: Destination & t: TitlePart
+	  => @(new Def(parserSpan.Start, l, d, t))
+
+Gap = ' '* & ContinuesText?
+
+Label     : @Seg[] = LabelRun & (ContinuesText & LabelRun)*
+LabelRun  : @Seg   = LabelChar* & ('\\' & ?=eol)? => @(new Seg(parserSpan.Start, parserSpan.Length))
+LabelChar = [^ '[' | ']' | '\\' | '\n' | '\r'] | '\\' & [^ '\n' | '\r']
+
+Destination : @Seg[] = '<' & Pointed & '>'
+                     | ?!'<' & Bare
+
+Pointed : @Seg = ([^ '<' | '>' | '\\' | '\n' | '\r'] | '\\' & [^ '\n' | '\r'])* => @(new Seg(parserSpan.Start, parserSpan.Length))
+Bare    : @Seg = (BareChar | '(' & BareNested & ')')+ => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+BareNested = (BareChar | '(' & BareNested & ')')*
+BareChar   = [^ '\u0000'..' ' | '(' | ')' | '\\' | '\u007F'] | '\\' & [^ '\n' | '\r']
+
+TitlePart : @Seg[] = (' '+ | ' '* & ContinuesText) & Title & ' '* & End
+                   | ' '* & End
+
+Title : @Seg[] = '"' & TitleRun('"') & (ContinuesText & TitleRun('"'))* & '"'
+               | '\'' & TitleRun('\'') & (ContinuesText & TitleRun('\''))* & '\''
+               | '(' & TitleRun(['(' | ')']) & (ContinuesText & TitleRun(['(' | ')']))* & ')'
+
+TitleRun(stop) : @Seg = (?!stop & [^ '\\' | '\n' | '\r'] | '\\' & [^ '\n' | '\r'])* & ('\\' & ?=eol)?
+                        => @(new Seg(parserSpan.Start, parserSpan.Length))
+
+parse Document
