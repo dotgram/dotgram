@@ -1723,6 +1723,10 @@ sealed class SlicePrinter
 				Line(Flag(read));
 				Line(Int(chosen, "-1"));
 
+				// Past the seam: read it to look; the alternative chosen reads it again from where the choice began.
+				if (dispatch.Past is { } seam)
+					Statement(seam, fail);
+
 				// The group the next item begins; what none of the others begins is the widest's, whose call tests the item itself.
 				var first = true;
 
@@ -1742,8 +1746,15 @@ sealed class SlicePrinter
 				Line("{");
 				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
 				Line($"\t{Refuse("p", otherwise)}");
+
+				if (dispatch.Past is not null)
+					Line($"\tp = {start};");
+
 				Line("\t" + fail);
 				Line("}");
+
+				if (dispatch.Past is not null)
+					Line($"p = {start};");
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
 				{
@@ -2499,6 +2510,10 @@ sealed class SlicePrinter
 				Line($"{start} = p;");
 				Line($"{chosen} = -1;");
 
+				// Past the seam: read it to look; the alternative chosen reads it again from where the choice began.
+				if (dispatch.Past is { } seam)
+					Flat(seam, fail);
+
 				var first = true;
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
@@ -2517,8 +2532,15 @@ sealed class SlicePrinter
 				Line("{");
 				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
 				Line($"\t{Refuse("p", otherwise)}");
+
+				if (dispatch.Past is not null)
+					Line($"\tp = {start};");
+
 				Line("\t" + FailTo(fail));
 				Line("}");
+
+				if (dispatch.Past is not null)
+					Line($"p = {start};");
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
 				{

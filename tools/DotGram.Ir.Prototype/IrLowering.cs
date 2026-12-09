@@ -1005,9 +1005,16 @@ sealed partial class IrLowering
 	{
 		var count = nodes.Count;
 
-		// Past the seam the item that tells the alternatives apart is not the next one: not lowered, a miss (Unread).
-		if (Fact<DispatchSite>(nodes[0], count) is { Seam: false } dispatch)
+		// Past the seam the item that tells the alternatives apart is the one after the seam every alternative begins with.
+		if (Fact<DispatchSite>(nodes[0], count) is { } dispatch)
 		{
+			var past = dispatch.Seam && WriteProofs.Bare(nodes[dispatch.Members[0][0]]) is Node.Sequence { Nodes.Count: > 0 } led
+				? LowerNode(led.Nodes[0], FollowSets.Continuation.All, [])
+				: null;
+
+			if (dispatch.Seam && past is null)
+				return choice;
+
 			var over         = Fact<OverSite>(nodes[0], count);
 			var otherwise    = Expect(dispatch);
 			var alternatives = new List<IrStmt>();
@@ -1051,7 +1058,7 @@ sealed partial class IrLowering
 
 			return new IrStmt.Choice(alternatives, resets, false)
 			{
-				Dispatch = new IrDispatch(dispatch.Begins, otherwise) { Called = dispatch.Called, Unless = unless },
+				Dispatch = new IrDispatch(dispatch.Begins, otherwise) { Called = dispatch.Called, Unless = unless, Past = past },
 			};
 		}
 

@@ -285,6 +285,13 @@ sealed record IrDispatch(IReadOnlyList<IReadOnlyList<CharRange>> Begins, int Oth
 
 	/// <summary>The guard asked before <see cref="Otherwise"/> is recorded, where one group is a single alternative led by a guard.</summary>
 	public IrUnless? Unless { get; init; }
+
+	/// <summary>
+	/// The seam every alternative begins with, where the item told apart is the one past it: read once to look, the
+	/// position put back, and the alternative chosen read whole, seam and all. <see cref="Otherwise"/> is said past
+	/// the seam. Null where the item told apart is the next one.
+	/// </summary>
+	public IrStmt? Past { get; init; }
 }
 
 /// <summary>

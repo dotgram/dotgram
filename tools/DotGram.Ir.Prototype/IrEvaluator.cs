@@ -1389,6 +1389,14 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				{
 					var chosen = -1;
 
+					// Past the seam: read it to look, then go back to where the choice began.
+					if (dispatch.Past is { } seam && !Exec(seam, frame))
+					{
+						_p = start;
+
+						return false;
+					}
+
 					for (var i = 0; i <= last && chosen < 0; i++)
 						if (i != dispatch.Called && _p < _text.Length && Within(dispatch.Begins[i], _text[_p]))
 							chosen = i;
@@ -1400,9 +1408,12 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					if (chosen < 0)
 					{
 						Refuse(_p, Unless(dispatch.Unless, dispatch.Otherwise, frame));
+						_p = start;
 
 						return false;
 					}
+
+					_p = start;
 
 					var held = Keep(frame, choice.Resets[chosen]);
 
