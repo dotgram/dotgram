@@ -656,7 +656,7 @@ sealed partial class Machine
 
 					using (file.Block($"public int {name}(int pos{taken})"))
 					{
-						file.Write(part);
+						file.Write(PartMemoised(rule, taken, part, tape));
 					}
 
 					file.Line();

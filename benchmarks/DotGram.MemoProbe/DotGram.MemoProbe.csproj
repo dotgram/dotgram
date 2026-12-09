@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Scratch: the memo design's probe. Compiles a grammar to C#, writes the C# out to be read and patched by hand,
+	     and compiles and runs a (patched) parser over ladders of inputs. Not part of the solution. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<ServerGarbageCollector>false</ServerGarbageCollector>
+		<TieredPGO>true</TieredPGO>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+		<PackageReference Include="Basic.Reference.Assemblies.Net100" />
+		<ProjectReference Include="..\..\src\DotGram\DotGram.csproj" />
+	</ItemGroup>
+
+</Project>

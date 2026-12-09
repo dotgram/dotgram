@@ -3836,6 +3836,33 @@ static partial class CSharpEmitter
 
 				MemoAt = at;
 			}
+
+			/// <summary>Scratch (memo prototype): where each remembered alternative failed, a bit a token, made where one first fails.</summary>
+			internal ulong[]?[] PartBits = new ulong[]?[0];
+
+			internal int PartTokens;
+
+			internal bool PartUsed;
+
+			internal void PartRoom(int parts, int tokens)
+			{
+				if (PartBits.Length < parts)
+					PartBits = new ulong[]?[parts];
+				else if (PartUsed)
+					global::System.Array.Clear(PartBits, 0, PartBits.Length);
+
+				PartUsed   = false;
+				PartTokens = tokens;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal void PartFail(int part, int at)
+			{
+				var bits = PartBits[part] ??= new ulong[(PartTokens + 63) / 64];
+
+				bits[at >> 6] |= 1UL << (at & 63);
+				PartUsed = true;
+			}
 			// </memo>
 			// <kept>
 			/// <summary>

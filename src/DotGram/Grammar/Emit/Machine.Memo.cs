@@ -434,6 +434,28 @@ sealed partial class Machine
 		if (candidates.Count == 0)
 			return;
 
+		// Scratch (memo prototype): every rule that reaches an entry of the recursion remembers where it failed, since
+		// one that refuses after such a call returned is read again as often as the entry above it is.
+		if (PrototypePartMemo && OverKinds)
+		{
+			var reaching = new HashSet<RuleSymbol>(candidates);
+
+			for (var changed = true; changed; )
+			{
+				changed = false;
+
+				foreach (var rule in rules)
+					if (!reaching.Contains(rule) && _graph.Bodies.TryGetValue(rule, out var body) &&
+						NodeWalk.Descendants(body).Any(node => node is Node.Call(var called, _) && reaching.Contains(called)))
+					{
+						reaching.Add(rule);
+						changed = true;
+					}
+			}
+
+			candidates = rules.Where(reaching.Contains).ToList();
+		}
+
 		var whole =
 			!OverKinds ? "characters" :
 			BufferedInput || BufferedBytes ? "buffered" :
@@ -794,11 +816,46 @@ sealed partial class Machine
 		}
 	}
 
+	/// <summary>Scratch (memo prototype): whether an alternative read as a method remembers where it failed.</summary>
+	internal static bool PrototypePartMemo;
+
+	/// <summary>Scratch (memo prototype): how many alternatives remember.</summary>
+	int _partMemos;
+
+	/// <summary>
+	/// Scratch (memo prototype): an alternative written as a method of its own, taking nothing but where it begins,
+	/// in a rule whose answer stands, remembers where it failed: its failure there is a function of the place alone,
+	/// whatever the carrier, since a failure leaves nothing behind on any.
+	/// </summary>
+	string PartMemoised(RuleSymbol rule, string taken, string part, bool tape)
+	{
+		if (!PrototypePartMemo || !OverKinds || tape || !Memoises || Tracing is not null || taken.Length > 0 ||
+			!part.Contains("return -1;", StringComparison.Ordinal) ||
+			!_memo.Keys.Any(one => part.Contains(ReaderOf(one) + "(", StringComparison.Ordinal)))
+			return part;
+
+		var id   = (_partMemos++).ToString(System.Globalization.CultureInfo.InvariantCulture);
+		var text = new System.Text.StringBuilder();
+
+		text.Append("// Failed here already in this reading (memo prototype).\n");
+		text.Append($"var partBits = ways.PartBits[{id}];\n");
+		text.Append("if (partBits != null && (partBits[(pos - memoAt) >> 6] & (1UL << ((pos - memoAt) & 63))) != 0)\n\treturn -1;\n\n");
+		text.Append(part.Replace("return -1;", "goto PartFailed;"));
+		text.Append("\nPartFailed:\n");
+		text.Append(_looks ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt);\n" : $"ways.PartFail({id}, pos - memoAt);\n");
+		text.Append("return -1;\n");
+
+		return text.ToString();
+	}
+
 	/// <summary>The entry's half: what an earlier reading remembered is not this one's.</summary>
 	void MemoBegun(Writer file)
 	{
 		file.Line("// What an earlier reading remembered is not this one's: each reading begins with nothing failed.");
 		file.Line($"ways.Memoise(pos, (text.Length - pos + 1) * {MemoWords});");
+
+		if (PrototypePartMemo)
+			file.Line($"ways.PartRoom({_partMemos}, text.Length - pos + 1);");
 
 		if (Keeps)
 			file.Line($"ways.KeepRoom({_kept.Count}, text.Length - pos + 1);");

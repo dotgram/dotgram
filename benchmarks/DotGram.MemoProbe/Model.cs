@@ -1,0 +1,1379 @@
+using System.Globalization;
+using System.Text;
+
+namespace MemoModel;
+
+// A model of the memo for readings that give back (over characters): a reference interpreter by
+// continuations, and an explicit-stack machine shaped like the engine (ways back on a stack, popped on
+// failure), plain and with the memo. Scratch: it exists to check the design's exactness by differential
+// and its growth by counting steps, not to be fast.
+
+abstract class Node
+{
+	public int Id;
+}
+
+sealed class Lit(string text) : Node
+{
+	public readonly string Text = text;
+}
+
+sealed class Cls(string chars, bool negate) : Node
+{
+	public readonly string Chars = chars;
+	public readonly bool Negate = negate;
+}
+
+sealed class Eof : Node;
+
+sealed class Seq(Node[] items) : Node
+{
+	public readonly Node[] Items = items;
+}
+
+sealed class Alt(Node[] alts) : Node
+{
+	public readonly Node[] Alts = alts;
+}
+
+sealed class Rep(Node body, int min, int max) : Node
+{
+	public readonly Node Body = body;
+	public readonly int Min = min;
+	public readonly int Max = max;
+}
+
+sealed class CallN(int rule) : Node
+{
+	public readonly int Rule = rule;
+}
+
+sealed class Look(Node body, bool positive) : Node
+{
+	public readonly Node Body = body;
+	public readonly bool Positive = positive;
+}
+
+sealed class Atomic(Node body) : Node
+{
+	public readonly Node Body = body;
+}
+
+/// <summary>A recognizer of the host: 0 stands still and succeeds, 1 skips spaces and succeeds, 2 reads one of "+-" or fails.</summary>
+sealed class Host(int kind) : Node
+{
+	public readonly int Kind = kind;
+}
+
+sealed class Grammar
+{
+	public readonly List<string> Names = [];
+	public readonly List<Node> Bodies = [];
+	public int Root;
+	public bool[] Counted = [];
+	public int[] Component = [];
+	public int[][] ComponentRules = [];
+	public int Nodes;
+
+	public int Rule(string name)
+	{
+		var at = Names.IndexOf(name);
+
+		if (at >= 0)
+			return at;
+
+		Names.Add(name);
+		Bodies.Add(null!);
+
+		return Names.Count - 1;
+	}
+
+	public void Finish()
+	{
+		// Number the nodes.
+		var id = 0;
+
+		foreach (var body in Bodies)
+			Number(body, ref id);
+
+		Nodes = id;
+
+		// Which rules can be entered again where they stand: rules on a cycle of calls made before
+		// anything is certain to have been read. A call under a look is one made where the look began.
+		var n     = Bodies.Count;
+		var nulls = new bool[n];
+
+		for (var changed = true; changed; )
+		{
+			changed = false;
+
+			for (var r = 0; r < n; r++)
+				if (!nulls[r] && Nullable(Bodies[r], nulls))
+				{
+					nulls[r] = true;
+					changed  = true;
+				}
+		}
+
+		var edges = new HashSet<int>[n];
+
+		for (var r = 0; r < n; r++)
+		{
+			edges[r] = [];
+			Standing(Bodies[r], nulls, edges[r]);
+		}
+
+		// Transitive closure: small grammars.
+		var reach = new bool[n, n];
+
+		for (var r = 0; r < n; r++)
+			foreach (var to in edges[r])
+				reach[r, to] = true;
+
+		for (var k = 0; k < n; k++)
+			for (var i = 0; i < n; i++)
+				for (var j = 0; j < n; j++)
+					if (reach[i, k] && reach[k, j])
+						reach[i, j] = true;
+
+		Counted   = new bool[n];
+		Component = new int[n];
+
+		var components = new List<int[]>();
+
+		for (var r = 0; r < n; r++)
+		{
+			Counted[r]   = reach[r, r];
+			Component[r] = -1;
+		}
+
+		for (var r = 0; r < n; r++)
+		{
+			if (!Counted[r] || Component[r] >= 0)
+				continue;
+
+			var members = new List<int>();
+
+			for (var q = 0; q < n; q++)
+				if (q == r || reach[r, q] && reach[q, r])
+				{
+					Component[q] = components.Count;
+					members.Add(q);
+				}
+
+			components.Add([.. members]);
+		}
+
+		ComponentRules = [.. components];
+	}
+
+	static void Number(Node node, ref int id)
+	{
+		node.Id = id++;
+
+		switch (node)
+		{
+			case Seq seq:
+				foreach (var item in seq.Items)
+					Number(item, ref id);
+				break;
+			case Alt alt:
+				foreach (var item in alt.Alts)
+					Number(item, ref id);
+				break;
+			case Rep rep:    Number(rep.Body, ref id); break;
+			case Look look:  Number(look.Body, ref id); break;
+			case Atomic one: Number(one.Body, ref id); break;
+		}
+	}
+
+	static bool Nullable(Node node, bool[] nulls)
+	{
+		switch (node)
+		{
+			case Lit lit:    return lit.Text.Length == 0;
+			case Cls:        return false;
+			case Eof:        return true;
+			case Host host:  return host.Kind != 2;
+			case Seq seq:    return seq.Items.All(item => Nullable(item, nulls));
+			case Alt alt:    return alt.Alts.Any(item => Nullable(item, nulls));
+			case Rep rep:    return rep.Min == 0 || Nullable(rep.Body, nulls);
+			case CallN call: return nulls[call.Rule];
+			case Look:       return true;
+			case Atomic one: return Nullable(one.Body, nulls);
+			default:         throw new InvalidOperationException();
+		}
+	}
+
+	/// <summary>The rules a node can call before anything is certain to have been read.</summary>
+	static void Standing(Node node, bool[] nulls, HashSet<int> calls)
+	{
+		switch (node)
+		{
+			case Seq seq:
+				foreach (var item in seq.Items)
+				{
+					Standing(item, nulls, calls);
+
+					if (!Nullable(item, nulls))
+						break;
+				}
+				break;
+			case Alt alt:
+				foreach (var item in alt.Alts)
+					Standing(item, nulls, calls);
+				break;
+			case Rep rep:    Standing(rep.Body, nulls, calls); break;
+			case CallN call: calls.Add(call.Rule); break;
+			case Look look:  Standing(look.Body, nulls, calls); break;
+			case Atomic one: Standing(one.Body, nulls, calls); break;
+		}
+	}
+
+	public string Show()
+	{
+		var text = new StringBuilder();
+
+		for (var r = 0; r < Bodies.Count; r++)
+			text.Append(Names[r]).Append(Counted[r] ? "*" : "").Append(" = ").Append(Show(Bodies[r], 0)).Append('\n');
+
+		return text.ToString();
+	}
+
+	string Show(Node node, int level)
+	{
+		switch (node)
+		{
+			case Lit lit:    return "'" + lit.Text + "'";
+			case Cls cls:    return "[" + (cls.Negate ? "^" : "") + cls.Chars + "]";
+			case Eof:        return "eof";
+			case Host host:  return host.Kind == 0 ? "@Still" : host.Kind == 1 ? "@Ws" : "@Op";
+			case Seq seq:    return Wrap(string.Join(" & ", seq.Items.Select(item => Show(item, 1))), level > 1);
+			case Alt alt:    return Wrap(string.Join(" | ", alt.Alts.Select(item => Show(item, 0))), level > 0);
+			case Rep rep:    return Show(rep.Body, 2) + (rep.Min == 0 && rep.Max == 1 ? "?" : rep.Min == 0 && rep.Max == int.MaxValue ? "*" : rep.Min == 1 && rep.Max == int.MaxValue ? "+" : "{" + rep.Min + "," + (rep.Max == int.MaxValue ? "" : rep.Max.ToString(CultureInfo.InvariantCulture)) + "}");
+			case CallN call: return Names[call.Rule];
+			case Look look:  return (look.Positive ? "?=" : "?!") + Show(look.Body, 2);
+			case Atomic one: return "{ " + Show(one.Body, 0) + " }";
+			default:         throw new InvalidOperationException();
+		}
+	}
+
+	static string Wrap(string text, bool wrap)
+	{
+		return wrap ? "(" + text + ")" : text;
+	}
+}
+
+/// <summary>What a reading was: a persistent list of events, compared as text.</summary>
+sealed class Tr(Tr? prev, int kind, int a, int b, int[]? stand = null)
+{
+	public readonly Tr? Prev = prev;
+	public readonly int Kind = kind;   // 0 enter rule a at b; 1 exit rule a at b; 2 alternative b of node a; 3 served: rule a from b, end in Stand[^1]
+	public readonly int A = a;
+	public readonly int B = b;
+	public readonly int[]? Stand = stand;
+
+	public static string Show(Tr? last)
+	{
+		var events = new List<Tr>();
+
+		for (var one = last; one != null; one = one.Prev)
+			events.Add(one);
+
+		events.Reverse();
+
+		var text = new StringBuilder();
+
+		foreach (var one in events)
+			text.Append(one.Kind switch { 0 => "(" + one.A + "@" + one.B, 1 => ")" + one.B, 2 => "|" + one.A + ":" + one.B, _ => "<served " + one.A + "@" + one.B + ">" }).Append(' ');
+
+		return text.ToString();
+	}
+}
+
+sealed class Outcome
+{
+	public bool Accepted;
+	public int Start = -1;
+	public int End = -1;
+	public string Derivation = "";
+	public int Furthest = -1;
+	public string Expected = "";
+	public long Steps;
+	public bool Gave;       // over the step limit
+	public long Cells, Ends, Marks;
+
+	public string Answer => Gave ? "gave up" : (Accepted ? "ok " + Start + ".." + End + " " + Derivation : "no") + " far=" + Furthest + " {" + Expected + "}";
+}
+
+sealed class GaveUp : Exception;
+
+/// <summary>The reference: readings by continuations, as written, with no memo of anything.</summary>
+sealed class Reference(Grammar g, string text, long limit)
+{
+	readonly int _n = text.Length;
+	readonly int[] _standPos = new int[g.Bodies.Count];
+	readonly int[] _standCnt = new int[g.Bodies.Count];
+	long _steps;
+	int _furthest = -1;
+	readonly SortedSet<int> _expected = [];
+	int _looking;
+
+	public const int EndWanted = 1_000_000;
+
+	public Outcome Parse()
+	{
+		var outcome = new Outcome();
+
+		try
+		{
+			Tr? last = null;
+			var end  = -1;
+
+			var ok = Call(g.Root, 0, null, (e, tr) =>
+			{
+				if (e != _n)
+				{
+					Record(e, EndWanted);
+
+					return false;
+				}
+
+				end  = e;
+				last = tr;
+
+				return true;
+			});
+
+			outcome.Accepted = ok;
+
+			if (ok)
+			{
+				outcome.Start      = 0;
+				outcome.End        = end;
+				outcome.Derivation = Tr.Show(last);
+			}
+		}
+		catch (GaveUp)
+		{
+			outcome.Gave = true;
+		}
+
+		outcome.Furthest = _furthest;
+		outcome.Expected = string.Join(",", _expected);
+		outcome.Steps    = _steps;
+
+		return outcome;
+	}
+
+	void Record(int p, int what)
+	{
+		if (_looking > 0)
+			return;
+
+		if (p > _furthest)
+		{
+			_furthest = p;
+			_expected.Clear();
+		}
+
+		if (p == _furthest)
+			_expected.Add(what);
+	}
+
+	bool Call(int rule, int p, Tr? tr, Func<int, Tr?, bool> k)
+	{
+		var sp = _standPos[rule];
+		var sc = _standCnt[rule];
+
+		if (g.Counted[rule])
+		{
+			if (sp == p + 1)
+			{
+				if (sc > _n - p)
+					return false;
+
+				_standCnt[rule] = sc + 1;
+			}
+			else
+			{
+				_standPos[rule] = p + 1;
+				_standCnt[rule] = 1;
+			}
+		}
+
+		var ip = _standPos[rule];
+		var ic = _standCnt[rule];
+
+		var ok = Run(g.Bodies[rule], p, new Tr(tr, 0, rule, p), (e, t) =>
+		{
+			_standPos[rule] = sp;
+			_standCnt[rule] = sc;
+
+			if (k(e, new Tr(t, 1, rule, e)))
+				return true;
+
+			_standPos[rule] = ip;
+			_standCnt[rule] = ic;
+
+			return false;
+		});
+
+		if (!ok)
+		{
+			_standPos[rule] = sp;
+			_standCnt[rule] = sc;
+		}
+
+		return ok;
+	}
+
+	bool Run(Node node, int p, Tr? tr, Func<int, Tr?, bool> k)
+	{
+		if (++_steps > limit)
+			throw new GaveUp();
+
+		switch (node)
+		{
+			case Lit lit:
+				if (p + lit.Text.Length <= _n && string.CompareOrdinal(text, p, lit.Text, 0, lit.Text.Length) == 0)
+					return k(p + lit.Text.Length, tr);
+
+				Record(p, node.Id);
+
+				return false;
+
+			case Cls cls:
+				if (p < _n && cls.Chars.Contains(text[p]) != cls.Negate)
+					return k(p + 1, tr);
+
+				Record(p, node.Id);
+
+				return false;
+
+			case Eof:
+				if (p == _n)
+					return k(p, tr);
+
+				Record(p, node.Id);
+
+				return false;
+
+			case Host host:
+				switch (host.Kind)
+				{
+					case 0: return k(p, tr);
+					case 1:
+						var q = p;
+
+						while (q < _n && text[q] == ' ')
+							q++;
+
+						return k(q, tr);
+					default:
+						if (p < _n && (text[p] == '+' || text[p] == '-'))
+							return k(p + 1, tr);
+
+						return false;
+				}
+
+			case Seq seq:
+				return RunSeq(seq, 0, p, tr, k);
+
+			case Alt alt:
+				for (var i = 0; i < alt.Alts.Length; i++)
+					if (Run(alt.Alts[i], p, new Tr(tr, 2, alt.Id, i), k))
+						return true;
+
+				return false;
+
+			case Rep rep:
+				return RunRep(rep, p, 0, tr, k);
+
+			case CallN call:
+				return Call(call.Rule, p, tr, k);
+
+			case Look look:
+			{
+				_looking++;
+
+				var ok = Run(look.Body, p, tr, static (_, _) => true);
+
+				_looking--;
+
+				return ok == look.Positive && k(p, tr);
+			}
+
+			case Atomic one:
+			{
+				var end  = -1;
+				Tr? last = null;
+
+				if (!Run(one.Body, p, tr, (e, t) => { end = e; last = t; return true; }))
+					return false;
+
+				return k(end, last);
+			}
+
+			default:
+				throw new InvalidOperationException();
+		}
+	}
+
+	bool RunSeq(Seq seq, int index, int p, Tr? tr, Func<int, Tr?, bool> k)
+	{
+		if (index == seq.Items.Length)
+			return k(p, tr);
+
+		return Run(seq.Items[index], p, tr, (e, t) => RunSeq(seq, index + 1, e, t, k));
+	}
+
+	bool RunRep(Rep rep, int p, int count, Tr? tr, Func<int, Tr?, bool> k)
+	{
+		if (count < rep.Max)
+		{
+			var start = p;
+
+			if (Run(rep.Body, p, tr, (e, t) =>
+			{
+				// Past the fewest, a turn that ends where it began is not taken.
+				if (e == start && count >= rep.Min)
+					return false;
+
+				return RunRep(rep, e, count + 1, t, k);
+			}))
+				return true;
+		}
+
+		return count >= rep.Min && k(p, tr);
+	}
+}
+
+/// <summary>What is remembered of one rule entered at one place under one count state.</summary>
+sealed class Cell(int rule, int start, string kappa)
+{
+	public readonly int Rule = rule;
+	public readonly int Start = start;
+	public readonly string Kappa = kappa;
+	public readonly List<int> Ends = [];
+	public readonly Dictionary<int, int> Index = [];
+	public bool Complete;
+	public long Returns;
+	public HashSet<(long, long)>? Marks;
+}
+
+/// <summary>A frame of what is still to be read: persistent, so that a way back holds it as it was.</summary>
+sealed class K
+{
+	public int Kind;        // 0 done, 1 sequence, 2 repetition, 3 call, 4 look, 5 atomic
+	public Node? Node;
+	public int Index;       // sequence: next item; repetition: turns read
+	public int Start;       // repetition: where the turn began; call: where the rule began; look/atomic: height of the ways
+	public K? Next;
+	public int[]? Saved;    // call: the counts as they were before it
+	public Cell? Cell;      // call: what it generates into, null where it is read plainly
+	public int Gen = -1;    // call: where its sentinel is among the ways
+	public Cell? Outer;     // call: the cell the caller generates into
+	public int Wanted = -1; // done: the end a rebuilt reading must have
+}
+
+sealed class Entry
+{
+	public int Kind;        // 0 choice, 1 repetition exit, 2 look, 3 atomic, 4 generator, 5 serving, 6 mark
+	public int P;
+	public K? K;
+	public int[] Stand = [];
+	public Tr? Tr;
+	public int Look;
+	public Cell? Cur;
+	public Node? Node;
+	public int Aux;         // choice: the next alternative; generator: delivered; serving: index
+	public Cell? Cell;
+	public (long, long) Sig;
+	public long Returns;
+}
+
+/// <summary>The machine: ways back on a stack, popped where a reading fails; plain, or with the memo.</summary>
+sealed class Machine(Grammar g, string text, bool armed, long limit)
+{
+	readonly int _n = text.Length;
+	readonly List<Entry> _ways = [];
+	readonly Dictionary<(int, int, string, bool), Cell> _cells = [];
+	readonly HashSet<(long, long, string, bool)> _failed = [];
+	long _steps;
+	int _furthest = -1;
+	readonly SortedSet<int> _expected = [];
+
+	// What is being read.
+	int _p;
+	K? _k;
+	int[] _stand = new int[g.Bodies.Count * 2];
+	Tr? _tr;
+	int _look;
+	Cell? _cur;
+
+	public bool Rebuild = true;
+	public bool DedupOnly;   // armed without the marks inside a rule: for the positive control
+
+	/// <summary>One ingredient of the memo left out, to see that the differential tells: the control of the differential itself.</summary>
+	public static string Broken = Environment.GetEnvironmentVariable("MODEL_BREAK") ?? "";
+
+	/// <summary>How often each path of the memo was taken, over every machine: that a differential reached them at all.</summary>
+	public static long ServedFirst, ServedNext, SwitchedAtReturn, SwitchedAtEnd, ServedThenRead, Duplicates, CutByCell, CutByPlace, Completed, CutByCount, RereadCount;
+
+	public Outcome Parse()
+	{
+		return Guarded(() => From(0, whole: true));
+	}
+
+	/// <summary>The first place the root reads from, trying each start in turn: what is remembered is kept across the starts.</summary>
+	public Outcome Find()
+	{
+		return Guarded(() =>
+		{
+			for (var start = 0; start <= _n; start++)
+			{
+				var one = From(start, whole: false);
+
+				if (one.Accepted)
+					return one;
+			}
+
+			return new Outcome();
+		});
+	}
+
+	Outcome Guarded(Func<Outcome> read)
+	{
+		Outcome outcome;
+
+		try
+		{
+			outcome = read();
+		}
+		catch (GaveUp)
+		{
+			outcome = new Outcome { Gave = true };
+		}
+
+		outcome.Furthest = _furthest;
+		outcome.Expected = string.Join(",", _expected);
+		outcome.Steps    = _steps;
+		outcome.Cells    = _cells.Count;
+		outcome.Ends     = _cells.Values.Sum(static cell => (long)cell.Ends.Count);
+		outcome.Marks    = _cells.Values.Sum(static cell => (long)(cell.Marks?.Count ?? 0)) + _failed.Count;
+
+		return outcome;
+	}
+
+	Outcome From(int start, bool whole)
+	{
+		_ways.Clear();
+		_p     = start;
+		_stand = new int[g.Bodies.Count * 2];
+		_tr    = null;
+		_look  = 0;
+		_cur   = null;
+		_k     = new K { Kind = 0, Index = whole ? 1 : 0 };
+
+		var outcome = new Outcome();
+
+		if (Run(Calling(g.Root)))
+		{
+			outcome.Accepted   = true;
+			outcome.Start      = start;
+			outcome.End        = _p;
+			outcome.Derivation = Tr.Show(Rebuild ? Expanded(_tr) : _tr);
+		}
+
+		return outcome;
+	}
+
+	/// <summary>Served calls written out: each is the first reading of its rule from its place that ends where it was served to.</summary>
+	Tr? Expanded(Tr? last)
+	{
+		var events = new List<Tr>();
+
+		for (var one = last; one != null; one = one.Prev)
+			events.Add(one);
+
+		events.Reverse();
+
+		Tr? built = null;
+
+		foreach (var one in events)
+		{
+			if (one.Kind != 3)
+			{
+				built = new Tr(built, one.Kind, one.A, one.B);
+
+				continue;
+			}
+
+			var stand = one.Stand!;
+			var end   = stand[^1];
+			var sub   = new Machine(g, text, armed: false, limit) { Rebuild = false };
+			var read  = sub.Reread(one.A, one.B, stand.AsSpan(0, stand.Length - 1).ToArray(), end);
+
+			RereadCount++;
+
+			_steps += sub._steps;
+
+			if (read == null)
+				throw new InvalidOperationException($"a served reading of rule {one.A} from {one.B} to {end} was not found again");
+
+			var inner = new List<Tr>();
+
+			for (var at = read; at != null; at = at.Prev)
+				inner.Add(at);
+
+			inner.Reverse();
+
+			foreach (var at in inner)
+				built = new Tr(built, at.Kind, at.A, at.B);
+		}
+
+		return built;
+	}
+
+	/// <summary>The first reading of a rule from a place that ends at a given place, read plainly and recording nothing.</summary>
+	Tr? Reread(int rule, int start, int[] stand, int end)
+	{
+		_ways.Clear();
+		_p     = start;
+		_stand = stand;
+		_tr    = null;
+		_look  = 1;
+		_cur   = null;
+		_k     = new K { Kind = 0, Wanted = end };
+
+		return Run(Calling(rule)) ? _tr : null;
+	}
+
+	static CallN Calling(int rule)
+	{
+		return new CallN(rule) { Id = -1 };
+	}
+
+	void Record(int p, int what)
+	{
+		if (_look > 0)
+			return;
+
+		if (p > _furthest)
+		{
+			_furthest = p;
+			_expected.Clear();
+		}
+
+		if (p == _furthest)
+			_expected.Add(what);
+	}
+
+	string Kappa(int rule, int p, int[] stand)
+	{
+		if (!g.Counted[rule])
+			return "";
+
+		var text = new StringBuilder();
+
+		foreach (var one in g.ComponentRules[g.Component[rule]])
+			text.Append(stand[one * 2] == p + 1 ? stand[one * 2 + 1] : 0).Append(',');
+
+		return text.ToString();
+	}
+
+	/// <summary>Runs from a node to an answer: true where the reading was accepted, false where nothing is left to try.</summary>
+	bool Run(Node first)
+	{
+		var node    = first;
+		var running = true;   // a node is to be read; otherwise a frame is returned to
+
+		while (true)
+		{
+			if (++_steps > limit)
+				throw new GaveUp();
+
+			if (running)
+			{
+				switch (node)
+				{
+					case Lit lit:
+						if (_p + lit.Text.Length <= _n && string.CompareOrdinal(text, _p, lit.Text, 0, lit.Text.Length) == 0)
+						{
+							_p     += lit.Text.Length;
+							running = false;
+
+							continue;
+						}
+
+						Record(_p, node.Id);
+
+						break;
+
+					case Cls cls:
+						if (_p < _n && cls.Chars.Contains(text[_p]) != cls.Negate)
+						{
+							_p++;
+							running = false;
+
+							continue;
+						}
+
+						Record(_p, node.Id);
+
+						break;
+
+					case Eof:
+						if (_p == _n)
+						{
+							running = false;
+
+							continue;
+						}
+
+						Record(_p, node.Id);
+
+						break;
+
+					case Host host:
+						if (host.Kind == 0)
+						{
+							running = false;
+
+							continue;
+						}
+
+						if (host.Kind == 1)
+						{
+							while (_p < _n && text[_p] == ' ')
+								_p++;
+
+							running = false;
+
+							continue;
+						}
+
+						if (_p < _n && (text[_p] == '+' || text[_p] == '-'))
+						{
+							_p++;
+							running = false;
+
+							continue;
+						}
+
+						break;
+
+					case Seq seq:
+						if (seq.Items.Length == 0)
+						{
+							running = false;
+
+							continue;
+						}
+
+						_k   = new K { Kind = 1, Node = seq, Index = 1, Next = _k };
+						node = seq.Items[0];
+
+						continue;
+
+					case Alt alt:
+						if (alt.Alts.Length > 1)
+							Push(new Entry { Kind = 0, Node = alt, Aux = 1 });
+
+						_tr  = new Tr(_tr, 2, alt.Id, 0);
+						node = alt.Alts[0];
+
+						continue;
+
+					case Rep rep:
+						if (Turn(rep, 0, _k, ref node))
+							continue;
+
+						running = false;
+
+						continue;
+
+					case CallN call:
+					{
+						var entered = Enter(call.Rule, ref node);
+
+						if (entered == 1)
+							continue;
+
+						if (entered == 2)
+						{
+							running = false;
+
+							continue;
+						}
+
+						break;
+					}
+
+					case Look look:
+						Push(new Entry { Kind = 2, Node = look });
+						_k = new K { Kind = 4, Node = look, Start = _ways.Count - 1, Next = _k };
+						_look++;
+						node = look.Body;
+
+						continue;
+
+					case Atomic one:
+						Push(new Entry { Kind = 3 });
+						_k   = new K { Kind = 5, Node = one, Start = _ways.Count - 1, Next = _k };
+						node = one.Body;
+
+						continue;
+
+					default:
+						throw new InvalidOperationException();
+				}
+
+				// Failed.
+				var resumed = Fail(ref node);
+
+				if (resumed == 0)
+					return false;
+
+				running = resumed == 1;
+
+				continue;
+			}
+
+			// A frame is returned to, at _p.
+			var k = _k!;
+
+			switch (k.Kind)
+			{
+				case 0:
+					if (k.Wanted >= 0 ? _p == k.Wanted : k.Index == 0 || _p == _n)
+						return true;
+
+					if (k.Wanted < 0)
+						Record(_p, Reference.EndWanted);
+
+					break;
+
+				case 1:
+				{
+					var seq = (Seq)k.Node!;
+
+					// Where what was just read can be read in more than one way, this place can be reached again.
+					if (armed && !DedupOnly && _cur != null && seq.Items[k.Index - 1] is Alt or Rep or CallN && !Arrive(seq.Id, k.Index, k.Next))
+						break;
+
+					if (k.Index == seq.Items.Length)
+					{
+						_k = k.Next;
+
+						continue;
+					}
+
+					_k      = new K { Kind = 1, Node = seq, Index = k.Index + 1, Next = k.Next };
+					node    = seq.Items[k.Index];
+					running = true;
+
+					continue;
+				}
+
+				case 2:
+				{
+					var rep = (Rep)k.Node!;
+
+					// Past the fewest, a turn that ends where it began is not taken.
+					if (_p == k.Start && k.Index >= rep.Min)
+						break;
+
+					var count = k.Index + 1;
+
+					if (armed && !DedupOnly && _cur != null && !Arrive(rep.Id, -1 - (Broken == "nocountclass" ? 0 : Math.Min(count, rep.Max == int.MaxValue ? rep.Min : rep.Max)), k.Next))
+						break;
+
+					if (Turn(rep, count, k.Next, ref node))
+					{
+						running = true;
+
+						continue;
+					}
+
+					continue;
+				}
+
+				case 3:
+				{
+					var rule = ((CallN)k.Node!).Rule;
+
+					if (k.Cell is { } cell)
+					{
+						var gen = _ways[k.Gen];
+
+						cell.Returns++;
+
+						// Another reading of the same entry added answers since this one last delivered: it is served them.
+						if (cell.Ends.Count > gen.Aux && Broken != "nogrowth")
+						{
+							var delivered = gen.Aux;
+
+							SwitchedAtReturn++;
+							_ways.RemoveRange(k.Gen, _ways.Count - k.Gen);
+							Restore(gen);
+							Push(new Entry { Kind = 5, Cell = cell, Aux = delivered, Node = k.Node });
+							Serve(cell, delivered);
+
+							continue;
+						}
+
+						// An answer already delivered: the reading after it would be the one read before.
+						if (cell.Index.ContainsKey(_p))
+						{
+							Duplicates++;
+
+							break;
+						}
+
+						cell.Index[_p] = cell.Ends.Count;
+						cell.Ends.Add(_p);
+						gen.Aux++;
+
+						if (Broken == "eager")
+							cell.Complete = true;
+					}
+
+					_stand = k.Saved!;
+					_tr    = new Tr(_tr, 1, rule, _p);
+					_cur   = k.Outer;
+					_k     = k.Next;
+
+					continue;
+				}
+
+				case 4:
+				{
+					// The look's body read: what it opened is dropped, and the look answers.
+					var look = (Look)k.Node!;
+					var mark = _ways[k.Start];
+
+					_ways.RemoveRange(k.Start, _ways.Count - k.Start);
+					Restore(mark);
+
+					if (look.Positive)
+						continue;
+
+					break;
+				}
+
+				default:
+					// The group read: the ways it opened are dropped, and what it read stands.
+					_ways.RemoveRange(k.Start, _ways.Count - k.Start);
+					_k = k.Next;
+
+					continue;
+			}
+
+			var again = Fail(ref node);
+
+			if (again == 0)
+				return false;
+
+			running = again == 1;
+		}
+	}
+
+	/// <summary>A turn of a repetition begun, or the repetition left: true where a node is to be read.</summary>
+	bool Turn(Rep rep, int count, K? outer, ref Node node)
+	{
+		if (count < rep.Max)
+		{
+			if (count >= rep.Min)
+			{
+				var saved = _k;
+
+				_k = outer;
+				Push(new Entry { Kind = 1 });
+				_k = saved;
+			}
+
+			_k   = new K { Kind = 2, Node = rep, Index = count, Start = _p, Next = outer };
+			node = rep.Body;
+
+			return true;
+		}
+
+		_k = outer;
+
+		return false;
+	}
+
+	/// <summary>A place inside a rule that more than one way can lead to: false where everything from here was read already.</summary>
+	bool Arrive(int slot, int index, K? rest)
+	{
+		var cell = _cur!;
+
+		// What the rest of the rule's body is told beside the place: the turns of the repetitions around it, as far
+		// as they are counted, and whether a turn began here.
+		long state = 17;
+
+		for (var up = rest; up != null && up.Kind != 3; up = up.Next)
+			if (up.Kind == 2)
+			{
+				var rep = (Rep)up.Node!;
+
+				if (Broken != "nocountclass")
+					state = state * 31 + Math.Min(up.Index, rep.Max == int.MaxValue ? rep.Min : rep.Max);
+
+				if (Broken != "noturnbit")
+					state = state * 31 + (up.Start == _p ? 1 : 0);
+			}
+
+		var sig = (((long)slot << 32) | (uint)(index + 1_000_000), ((long)_p << 32) ^ state);
+
+		// Everything from here was read, and what it answered is in the cell: a reading did come through here.
+		if (cell.Marks != null && cell.Marks.Contains(sig))
+		{
+			if (Broken != "notaint")
+				cell.Returns++;
+
+			CutByCell++;
+
+			return false;
+		}
+
+		if (_failed.Contains((sig.Item1, sig.Item2, _p == cell.Start && Broken != "nokappaplace" ? cell.Kappa : "", Broken != "nolook" && _look > 0)))
+		{
+			CutByPlace++;
+
+			return false;
+		}
+
+		Push(new Entry { Kind = 6, Cell = cell, Sig = sig, Returns = cell.Returns });
+
+		return true;
+	}
+
+	/// <summary>A rule entered: 1 where its body is to be read, 2 where an answer was served, 0 where it failed.</summary>
+	int Enter(int rule, ref Node node)
+	{
+		var call = node;
+
+		if (!armed)
+			return Begin(rule, null, call, ref node) ? 1 : 0;
+
+		var key = (rule, _p, Broken == "nokappa" ? "" : Kappa(rule, _p, _stand), Broken != "nolook" && _look > 0);
+
+		if (!_cells.TryGetValue(key, out var cell))
+			_cells[key] = cell = new Cell(rule, _p, key.Item3);
+
+		if (cell.Ends.Count > 0)
+		{
+			ServedFirst++;
+			Push(new Entry { Kind = 5, Cell = cell, Aux = 0, Node = call });
+			Serve(cell, 0);
+
+			return 2;
+		}
+
+		if (cell.Complete)
+			return 0;
+
+		return Begin(rule, cell, call, ref node) ? 1 : 0;
+	}
+
+	/// <summary>A rule's body begun, generating into a cell where it is given one: false where the entry is cut.</summary>
+	bool Begin(int rule, Cell? cell, Node call, ref Node node)
+	{
+		var saved = _stand;
+
+		if (g.Counted[rule])
+		{
+			var sp = _stand[rule * 2];
+			var sc = _stand[rule * 2 + 1];
+
+			if (sp == _p + 1)
+			{
+				if (sc > _n - _p)
+				{
+					if (cell != null)
+						cell.Complete = true;
+
+					CutByCount++;
+
+					return false;
+				}
+
+				_stand = (int[])_stand.Clone();
+				_stand[rule * 2 + 1] = sc + 1;
+			}
+			else
+			{
+				_stand = (int[])_stand.Clone();
+				_stand[rule * 2]     = _p + 1;
+				_stand[rule * 2 + 1] = 1;
+			}
+		}
+
+		var gen = -1;
+
+		if (cell != null)
+		{
+			var entered = _stand;
+
+			_stand = saved;
+			Push(new Entry { Kind = 4, Cell = cell, Aux = cell.Ends.Count, Node = call });
+			_stand = entered;
+			gen    = _ways.Count - 1;
+		}
+
+		_k   = new K { Kind = 3, Node = call, Start = _p, Next = _k, Saved = saved, Cell = cell, Gen = gen, Outer = _cur };
+		_tr  = new Tr(_tr, 0, rule, _p);
+		_cur = cell;
+		node = g.Bodies[rule];
+
+		return true;
+	}
+
+	/// <summary>An answer of a cell handed to the call that the state is restored to.</summary>
+	void Serve(Cell cell, int index)
+	{
+		var stand = new int[_stand.Length + 1];
+
+		_stand.CopyTo(stand, 0);
+		stand[^1] = cell.Ends[index];
+
+		_tr = new Tr(_tr, 3, cell.Rule, cell.Start, stand);
+		_p  = cell.Ends[index];
+	}
+
+	void Push(Entry entry)
+	{
+		entry.P     = _p;
+		entry.K     = _k;
+		entry.Stand = _stand;
+		entry.Tr    = _tr;
+		entry.Look  = _look;
+		entry.Cur   = _cur;
+		_ways.Add(entry);
+	}
+
+	void Restore(Entry entry)
+	{
+		_p     = entry.P;
+		_k     = entry.K;
+		_stand = entry.Stand;
+		_tr    = entry.Tr;
+		_look  = entry.Look;
+		_cur   = entry.Cur;
+	}
+
+	/// <summary>The latest way back taken: 1 where a node is to be read, 2 where a frame is returned to, 0 where none is left.</summary>
+	int Fail(ref Node node)
+	{
+		while (_ways.Count > 0)
+		{
+			var entry = _ways[^1];
+
+			_ways.RemoveAt(_ways.Count - 1);
+
+			switch (entry.Kind)
+			{
+				case 0:
+				{
+					var alt = (Alt)entry.Node!;
+
+					Restore(entry);
+
+					if (entry.Aux + 1 < alt.Alts.Length)
+						Push(new Entry { Kind = 0, Node = alt, Aux = entry.Aux + 1 });
+
+					_tr  = new Tr(_tr, 2, alt.Id, entry.Aux);
+					node = alt.Alts[entry.Aux];
+
+					return 1;
+				}
+
+				case 1:
+					Restore(entry);
+
+					return 2;
+
+				case 2:
+					// The look's body failed: a negative look answers, a positive one fails on.
+					Restore(entry);
+
+					if (!((Look)entry.Node!).Positive)
+						return 2;
+
+					continue;
+
+				case 3:
+					continue;
+
+				case 4:
+				{
+					var cell = entry.Cell!;
+
+					// What another reading of the same entry added since is this one's to be served.
+					if (cell.Ends.Count > entry.Aux && Broken != "nogrowth")
+					{
+						SwitchedAtEnd++;
+						Restore(entry);
+						Push(new Entry { Kind = 5, Cell = cell, Aux = entry.Aux, Node = entry.Node });
+						Serve(cell, entry.Aux);
+
+						return 2;
+					}
+
+					cell.Complete = true;
+					Completed++;
+
+					continue;
+				}
+
+				case 5:
+				{
+					var cell = entry.Cell!;
+					var next = entry.Aux + 1;
+
+					Restore(entry);
+
+					if (next < cell.Ends.Count)
+					{
+						ServedNext++;
+						Push(new Entry { Kind = 5, Cell = cell, Aux = next, Node = entry.Node });
+						Serve(cell, next);
+
+						return 2;
+					}
+
+					if (cell.Complete)
+						continue;
+
+					// Every answer there is so far was served: the rule is read on for more.
+					ServedThenRead++;
+
+					if (Begin(cell.Rule, cell, entry.Node!, ref node))
+						return 1;
+
+					continue;
+				}
+
+				default:
+				{
+					var cell = entry.Cell!;
+
+					// No reading of the rule came through here: nothing can, whatever entered the rule.
+					if (cell.Returns == entry.Returns)
+						_failed.Add((entry.Sig.Item1, entry.Sig.Item2, entry.P == cell.Start && Broken != "nokappaplace" ? cell.Kappa : "", Broken != "nolook" && entry.Look > 0));
+					else if (Broken == "globalmarks")
+						_failed.Add((entry.Sig.Item1, entry.Sig.Item2, "", entry.Look > 0));
+					else
+						(cell.Marks ??= []).Add(entry.Sig);
+
+					continue;
+				}
+			}
+		}
+
+		return 0;
+	}
+}
