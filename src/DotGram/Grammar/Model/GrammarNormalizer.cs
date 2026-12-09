@@ -894,7 +894,13 @@ sealed partial class GrammarNormalizer
 			// recursive on both sides is refused here as below (each one said), where the loop would read it as a seed.
 			if (_ruleValues.TryGetValue(rule, out var value) && value.Source is ValueSource.Joined or ValueSource.Collected)
 			{
-				if (alternatives.Count(alternative => Tail(alternative, rule) is var (step, _) && RefusedBothSides(rule, step)) > 0)
+				var both = false;
+
+				foreach (var alternative in alternatives)
+					if (Tail(alternative, rule) is var (step, _) && RefusedBothSides(rule, step))
+						both = true;
+
+				if (both)
 					continue;
 
 				if (Looped(rule, alternatives) is { } looped)
@@ -1140,7 +1146,8 @@ sealed partial class GrammarNormalizer
 				}
 
 				// A strength reaches the operand it ends with, and no further: one reached through another rule that may
-				// be read as nothing but this one is read at strength 0, and the step is recursive on both sides.
+				// be read as nothing but this one is read at strength 0, and the step is recursive on both sides. A call of
+				// this rule itself that a step may end either way (`E & '[' & E & ']'?`) is GRAM4042's, and the ceilings'.
 				if (operand is null && EndsThrough(tail, rule) is { Count: > 1 } path)
 				{
 					Report(LeftRecursion, BothSides(rule, path), rule.Declaration!.At);
