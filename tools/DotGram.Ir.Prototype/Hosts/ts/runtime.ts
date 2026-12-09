@@ -824,6 +824,25 @@ export class Runtime
 		return agreed;
 	}
 
+	// How far the input agrees with a text that ignores case: at each place one of the three characters the
+	// text reads there, as the generator said them. The whole of it where it is matched.
+	agreeFolded(at: number, one: string, two: string, three: string): number
+	{
+		let agreed = 0;
+
+		while (agreed < one.length && at + agreed < this.len)
+		{
+			const unit = this.text.charCodeAt(at + agreed);
+
+			if (unit !== one.charCodeAt(agreed) && unit !== two.charCodeAt(agreed) && unit !== three.charCodeAt(agreed))
+				break;
+
+			agreed++;
+		}
+
+		return agreed;
+	}
+
 	same(from: number, at: number, length: number): boolean
 	{
 		for (let i = 0; i < length; i++)

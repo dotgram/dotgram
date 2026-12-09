@@ -96,10 +96,10 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// <summary>
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
 	/// read, and of these the kinds: none. A call of a rule that reads one lexeme is counted where the plan names
-	/// it there (<c>LexemeSite</c>, 142 of them), as a call of a rule that says its own words is, and a call of a rule
+	/// it there (<c>LexemeSite</c>, 144 of them), as a call of a rule that says its own words is, and a call of a rule
 	/// the engine scans first, where the plan says what it gives back (<c>GaveSite</c>).
 	/// </summary>
-	const int    SitesAsked  = 796;
+	const int    SitesAsked  = 805;
 	const int    SitesMissed = 0;
 	const string SitesUnread = "";
 
@@ -139,6 +139,6 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// The choices and repetitions of the fixtures, and those the plan has no reader's answer for: a
 	/// grammar the C# generator reads by its flat machine has no readers, and so no such decisions.
 	/// </summary>
-	const int Asked  = 214;
+	const int Asked  = 215;
 	const int Missed = 2;
 }

@@ -130,6 +130,19 @@ static class SiteGrammars
 		parse Start
 		""";
 
+	/// <summary>
+	/// Texts that ignore case: a letter of ASCII reads its two cases and no other character one of them is a
+	/// case of (the long s, the Kelvin sign, the dotless i), a letter beyond ASCII its own partners (not the
+	/// micro sign for a mu), and what is no letter itself alone; and a choice of such texts, refused as one.
+	/// </summary>
+	public const string Folded = """
+		Start : @V = w: Word & u: Unit & eof     => @(Twin.C(0, w, u))
+		Word       = "sk-1"i & 'i'i & 'μ'i
+		Unit  : @V = t: ("kb"i | "kib"i | "km"i) => @(Twin.C(1, t))
+
+		parse Start
+		""";
+
 	/// <summary>Repetitions with doors, below their fewest turns and past them.</summary>
 	public const string Door = """
 		Start : @V = p: Pair+ & ';' & l: Letter{2,} & '!' & x: ('x' & 'y'){2,3} & eof => @(Twin.C(0, p, l, x))
@@ -177,3 +190,4 @@ static class CapGrammars
 [Gram(SiteGrammars.OverWords, Carrier = GramCarrier.Immediate)] static partial class OverWordsParser;
 [Gram(SiteGrammars.GuardOnce, Carrier = GramCarrier.Immediate)] static partial class GuardOnceParser;
 [Gram(SiteGrammars.Door, Carrier = GramCarrier.Immediate)]     static partial class DoorSiteParser;
+[Gram(SiteGrammars.Folded, Carrier = GramCarrier.Immediate)]   static partial class FoldedSiteParser;

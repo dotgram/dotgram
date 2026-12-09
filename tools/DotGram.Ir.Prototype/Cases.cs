@@ -85,6 +85,7 @@ static class Cases
 		["OverCalled"]            = new(SiteGrammars.OverWords,         typeof(OverWordsParser),             "ParseOther") { AsRecorded = true },
 		["GuardOnce"]             = new(SiteGrammars.GuardOnce,         typeof(GuardOnceParser),             "ParseStart", Answered) { AsRecorded = true },
 		["DoorSite"]              = new(SiteGrammars.Door,              typeof(DoorSiteParser),              "ParseStart") { AsRecorded = true },
+		["FoldedText"]            = new(SiteGrammars.Folded,            typeof(FoldedSiteParser),            "ParseStart") { AsRecorded = true },
 		["Json"]                  = new(Grammars.Json,                  typeof(JsonTwinParser),              "ParseJson"),
 	};
 
@@ -177,6 +178,8 @@ static class Cases
 		Add("OverCalled",            "?", "g", "(", "(?", "!", "x!", "(g)", "((");
 		Add("GuardOnce",             "aq", "q", "ae", "", "(aq", "(ae)", "aab");
 		Add("DoorSite",              "ab;cd!xyxy", "", "c", "a", "ab;", "ab;c!", "abab;cde!xy", "ab;cd!xyxyxyxy", "ab;cd!x", "ab;cd");
+		Add("FoldedText",            "sk-1iμkb", "SK-1IΜKIB", "Sk-1iμKM", "\u017Fk-1iμkb", "s\u212A-1iμkb", "sk-1\u0131μkb", "sk-1\u0130μkb", "sk-1i\u00B5kb",
+			"sk-1iμk", "sk-1iμKx", "sk-1iμm", "", "SK-1", "sk-1iμki", "sk-1iμKIx", "sk-1iμkix", "sk-1iμKIBx", "sK-1Iμ\u212Ab", "sk_1iμkb");
 		Add("Json",                  "1", " [1, 2 ,{\"a\":null}] ", "{}", "[]", "[1,]", "{\"a\" 1}", "tru", "\"\\u12G4\"", "[[[", "01", "1e", "-", "{\"a\":[true,false,{\"b\":\"\\n\"}]}");
 
 		return data;
