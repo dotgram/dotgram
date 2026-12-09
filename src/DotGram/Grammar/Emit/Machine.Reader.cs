@@ -2658,12 +2658,14 @@ sealed partial class Machine
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 			if (DeepStack.Low)
 			{
-				DeepStack.Run(() =>
-				{
-					Emit(code, node, following, loaded);
+				DeepStack.Run(
+					static state =>
+					{
+						state.self.Emit(state.code, state.node, state.following, state.loaded);
 
-					return true;
-				});
+						return true;
+					},
+					(self: this, code, node, following, loaded));
 
 				return;
 			}

@@ -70,7 +70,7 @@ static class Doors
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => LeavesOne(node, doors));
+			return DeepStack.Run(static state => LeavesOne(state.node, state.doors), (node, doors));
 
 		return node switch
 		{

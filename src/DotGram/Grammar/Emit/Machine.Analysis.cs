@@ -78,7 +78,7 @@ sealed partial class Machine
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Silent(node, following));
+			return DeepStack.Run(static state => state.self.Silent(state.node, state.following), (self: this, node, following));
 
 		// Over kinds the node is compiled inside braces (`Stands`), and asked about there.
 		if (Stands(node))

@@ -181,12 +181,14 @@ sealed class CaptureLayout
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
 		{
-			DeepStack.Run(() =>
-			{
-				Walk(node, buildsValue, repeated, inFold);
+			DeepStack.Run(
+				static state =>
+				{
+					state.self.Walk(state.node, state.buildsValue, state.repeated, state.inFold);
 
-				return true;
-			});
+					return true;
+				},
+				(self: this, node, buildsValue, repeated, inFold));
 
 			return;
 		}

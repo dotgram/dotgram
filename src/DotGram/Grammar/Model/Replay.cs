@@ -162,12 +162,14 @@ static class Replay
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
 		{
-			DeepStack.Run(() =>
-			{
-				Walk(node, taken, elsewhere, after, seam, graph, found, where);
+			DeepStack.Run(
+				static state =>
+				{
+					Walk(state.node, state.taken, state.elsewhere, state.after, state.seam, state.graph, state.found, state.where);
 
-				return true;
-			});
+					return true;
+				},
+				(node, taken, elsewhere, after, seam, graph, found, where));
 
 			return;
 		}
@@ -451,7 +453,7 @@ static class Replay
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => CanFail(node, graph, asked));
+			return DeepStack.Run(static state => CanFail(state.node, state.graph, state.asked), (node, graph, asked));
 
 		switch (node)
 		{

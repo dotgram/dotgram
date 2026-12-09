@@ -1163,7 +1163,7 @@ static class Retention
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Extent(node, rules, consuming, graph));
+			return DeepStack.Run(static state => Extent(state.node, state.rules, state.consuming, state.graph), (node, rules, consuming, graph));
 
 		var segmented = graph is { Segmented: true };
 

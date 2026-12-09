@@ -1924,7 +1924,7 @@ sealed partial class GrammarNormalizer
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => MatchesNothing(node, seen));
+			return DeepStack.Run(static state => state.self.MatchesNothing(state.node, state.seen), (self: this, node, seen));
 
 		return node switch
 		{
