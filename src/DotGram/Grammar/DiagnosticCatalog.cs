@@ -83,6 +83,7 @@ static class DiagnosticCatalog
 		["GRAM2024"] = new("A side of is has a quantifier: when Version is ['0'..'9']+", GramSeverity.Error),
 		["GRAM2025"] = new("true, false or null names a rule, a parameter, a capture, a binding, a namespace or an alias, or stands as an operand", GramSeverity.Error),
 		["GRAM2026"] = new("A C# alias of a sequence type: @using R = Ns.Item[];", GramSeverity.Error),
+		["GRAM2027"] = new("A hook's read-length mark malformed or misplaced: @Op:*, @Op:{3}, @Op:++ for @{Op:+}+, @{Op} without a mark, or a mark on a value", GramSeverity.Error),
 		["GRAM3001"] = new("A rule of this name is already defined in this namespace", GramSeverity.Error),
 		["GRAM3002"] = new("No rule of that name", GramSeverity.Error),
 		["GRAM3003"] = new("No namespace of that name is in view", GramSeverity.Error),

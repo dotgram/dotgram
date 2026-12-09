@@ -1158,9 +1158,11 @@ static partial class ExponentialRepetition
 						$"'{external}', a recognizer that is handed the 'context', so that what it reads may differ each time it is asked",
 						$"Read '{external}' outside the cycle, or with a recognizer that is not handed the 'context'.");
 
-				// Whatever it reads, and nothing where it stands; one taken only where it moves reads something.
+				// Whatever it reads, and nothing where it stands; one taken only where it moves, or marked at its site to
+				// read something, reads something. The key is the method's name whatever the mark: one method answers
+				// alike at one place, and a marked site that stood would throw.
 				case Node.External external:
-					return Recognized("@" + external.Name, external.ToString(), FirstSets.First.All, !external.Moves, null);
+					return Recognized("@" + external.Name, external.ToString(), FirstSets.First.All, external.MayStand, null);
 
 				case Node.Repeat or Node.Counted when graph.Recoveries.ContainsKey(node):
 					throw new Unfollowed(

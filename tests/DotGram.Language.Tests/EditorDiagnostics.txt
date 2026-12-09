@@ -223,6 +223,9 @@ parse P
 @using R = Ns.Item[];
 A = 'a'
 parse A
+=== GRAM2027
+A = @Op:*
+parse A
 === GRAM3024
 @using R = Ns.A;
 @using R = Ns.B;

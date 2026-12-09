@@ -288,7 +288,7 @@ sealed partial class GrammarNormalizer
 			Climbing         = _climbing,
 			Powers           = _powers,
 			Ceilings         = _ceilings,
-			Externals        = _externals.ToDictionary(pair => pair.Value, pair => pair.Key),
+			Externals        = _externals.ToDictionary(pair => pair.Value, pair => pair.Key.Written),
 			Segmented        = _segmented,
 			PositionalFollow = _positionalFollow,
 			PositionalSplit  = _positionalFollow && _positionalSplit,

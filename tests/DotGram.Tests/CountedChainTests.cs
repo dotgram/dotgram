@@ -151,6 +151,13 @@ public sealed class CountedChainTests
 		// recognizer an alternative begins with reads whatever it reads, here the 'b' the first alternative reads.
 		("HookLeadsBase", "N = ['0'..'9']+\nA = N & when @(true) | @Ws & A & '+' & N | @Ws & '(' & N & ')'\nparse A", null),
 		("OtherHookLeadsBase", "T = A & 'z'\nA = 'b' & 'x' & when @(true) | @SkipB & 'x' | @Still & A & 'c'\nparse T", Reentry.Unchained.Recognizer),
+
+		// A site marked to read something ('@Op:+') cannot stand, so the cycle is not read past it; but it reads whatever
+		// the method reads, which may be the 'b' the other alternative reads. A marked and an unmarked site of one method
+		// are one letter where they meet: one method answers alike at one place, and a marked site that stood would throw.
+		("MarkedHookTokens", "G = @Num:+ & when @(true) | @Ws & G & '+' & @Num:+\nparse G", null),
+		("MarkedHookReads", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ('b' | @SkipB:+ & 'c') & when @(Tick())\nparse T", Reentry.Unchained.Recognizer),
+		("MarkedMeetsUnmarked", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & (@Op:+ & 'c' | @Op & 'c') & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
 	];
 
 	/// <summary>A shape with the base last and with the base first: the same cycle, the same answer.</summary>
@@ -301,7 +308,7 @@ public sealed class CountedChainTests
 	[InlineData("Nested", "Or read the white space as a braced 'trivia' ('trivia = { [' ']* }') and drop @Ws.")]
 	[InlineData("Nested", "calls 'd: D' in")]
 	[InlineData("AliasSides", "write the operand at the next level down")]
-	[InlineData("Sides", "where @Still always reads something, read that in the grammar instead")]
+	[InlineData("Sides", "where @Still always reads something, say so at this site, '@Still:+', or read that in the grammar instead")]
 	[InlineData("Inner", "calls 'B' in '@Still & A & B', which is a rule that counts")]
 	[InlineData("C14", "where @Wa, @Wb, @Wc and @Ws succeed without moving")]
 	[InlineData("C13", "'X & (sep? & X)*'")]

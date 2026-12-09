@@ -4283,10 +4283,16 @@ file.Line("return spare;");
 					{
 						var at = "at" + asked++;
 
+						// A success that stood is no token. Where the site marks that it reads something, it throws
+						// instead, as it does wherever else it is called.
+						var moved = lexical.Source.Bodies[pattern.Rule] is Node.External { Least: > 0 } marked
+							? HeldToMark(marked, $"{at} - p")
+							: $"{at} > p";
+
 						file.Line($"var {at} = p;");
 						file.Line();
 
-						using (file.Block($"if (kind == 0 && {HostCall(pattern.Method, (Chars, ""), ("int", "ref"))}(text, ref {at}) && {at} > p)"))
+						using (file.Block($"if (kind == 0 && {HostCall(pattern.Method, (Chars, ""), ("int", "ref"))}(text, ref {at}) && {moved})"))
 						{
 							file.Line($"kind = {number};");
 							file.Line($"end  = {at};");
@@ -4451,7 +4457,7 @@ file.Line("return spare;");
 						{
 							file.Line("var measured = end;");
 							file.Line();
-							file.Line($"if ({HostMeasure(lexical, continuation.Tail)})");
+							file.Line($"if ({HostMeasure(lexical, continuation.Tail, "end")})");
 							file.Then("end = measured;");
 							file.Line("else");
 							file.Then("kind = 0;");
@@ -4496,7 +4502,7 @@ file.Line("return spare;");
 							{
 								file.Line($"var measured = {from};");
 								file.Line();
-								file.Line($"if (!{HostMeasure(lexical, continuation.Tail)})");
+								file.Line($"if (!{HostMeasure(lexical, continuation.Tail, $"({from})")})");
 								file.Then("measured = -1;");
 							}
 
@@ -8326,16 +8332,33 @@ file.Line("return spare;");
 
 	const string Chars = "global::System.ReadOnlySpan<char>";
 
-	static string HostMeasure(LexicalSplit lexical, Node tail)
+	/// <param name="from">Where the measuring begins, which a site marked to read something is held to.</param>
+	static string HostMeasure(LexicalSplit lexical, Node tail, string from)
 	{
-		return tail switch
+		var (measuring, call) = tail switch
 		{
-			Node.External(var method) =>
-				$"{HostCall(method, (Chars, ""), ("int", "ref"))}(text, ref measured)",
-			Node.Call(var rule, _) when lexical.Source.Bodies[rule] is Node.External(var method) =>
-				$"{HostCall(method, (Chars, ""), ("int", "ref"), ("", "discard"))}(text, ref measured)",
+			Node.External bare =>
+				(bare, $"{HostCall(bare.Name, (Chars, ""), ("int", "ref"))}(text, ref measured)"),
+			Node.Call(var rule, _) when lexical.Source.Bodies[rule] is Node.External valued =>
+				(valued, $"{HostCall(valued.Name, (Chars, ""), ("int", "ref"), ("", "discard"))}(text, ref measured)"),
 			_ => throw new InvalidOperationException($"{tail} is not measured by the host"),
 		};
+
+		return measuring.Least > 0 ? $"{call} && {HeldToMark(measuring, $"measured - {from}")}" : call;
+	}
+
+	/// <summary>
+	/// The test that a recognizer whose site marks its read length (<c>@Op:+</c>) read at least that much, given what it
+	/// read: true where it did, and a throw where it did not, with the same words wherever it is called.
+	/// </summary>
+	/// <remarks>
+	/// A throw and not a refusal: the site says what the host's code does, and code that breaks it is a defect of that
+	/// code, which a parse that went on as if it had not matched would hide (docs/syntax.md §7.2).
+	/// </remarks>
+	internal static string HeldToMark(Node.External external, string read)
+	{
+		return $"({read} >= {external.Least} ? true : throw new global::System.InvalidOperationException(" +
+			$"\"@{external.Name} read \" + ({read}) + \" items, against its mark ':+'\"))";
 	}
 
 	static HashSet<RuleSymbol> Rereads(LexicalSplit lexical)

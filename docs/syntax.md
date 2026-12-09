@@ -202,6 +202,11 @@ matching `)`, minding literals, and hands the text to the compiler.
 The block form (Razor's `@{ ... }`) is not supported, and not arbitrarily: the
 positions that accept C# accept a **value**, and a block of statements is code. Code
 belongs in the partial class next door, where there is a debugger and refactoring.
+
+The one exception: after `@`, braces hold a recognizer of the host and its read length,
+`@{Op:+}` or `@{Op:*}` (§3.3), and nothing else. They are not C#: they set a marked hook
+apart from a quantifier after it, `@{Op:+}+`, and a mark is always written in them, so that
+`@{Op}` is refused (`GRAM2027`) rather than read as a block that does nothing.
 The reverse transition (`@:`, `<text>`) and the `@@` escape are unnecessary:
 a grammar is never nested inside C#, and a literal `@` occurs only inside quotes.
 
@@ -412,6 +417,30 @@ rejected by the compiler.
 
 A bound may also be the length of a text bound earlier in the rule, `#q` (§3.5.1): `X{#q}`,
 `X{#q,}`, `X{n,#q}`. That count is read when it is reached, in input items, like the others.
+
+**A hook's read length.** A recognizer of the host may succeed without moving (§7.2), and the
+analyses that care take it so. Where a hook reads at least one item on every success, the call
+site says so with a mark glued to it, `@Op:+`:
+
+```dotgram
+E    = 'n' | @Op:+ & E & E          // Polish notation over a host operator table
+Sum  = Num | @Ws & Sum & '+' & Num  // white space, may read nothing: no mark
+Ops  = @{Op:+}+                     // a marked hook, repeated
+Sep  = @{Ws:*} & ','                // "may read nothing", said aloud
+```
+
+The mark belongs to the operand and binds tighter than a quantifier. Repeated, a marked hook
+is braced and the quantifier stands outside: `@{Op:+}+`, `@{Op:+}*`, `@{Op:+}{2,}`. Glued to the
+mark, `@Op:++`, `@Op:+*` and `@Op:+?` would read as more of the mark, and are refused with that
+spelling suggested (`GRAM2027`). `@{Op:*}` is the default said aloud — the same as `@Op` — and is
+written only in braces: bare, `@Op:*` is one character from the repetition `@Op*`, and is
+refused. An exact length is not a mark yet. Each site is marked on its own; two sites of one
+hook may say different things. A mark goes on a recognizer — an operand, a side of `is` — and
+not on a value (after `=>`, in `@(…)`) or on an element set's `[@M]`, which tests one item.
+
+A marked site is held to its mark where it is called: a success that read less throws
+`InvalidOperationException` — `@Op read 0 items, against its mark ':+'` — the same in every
+reading, the lexer's included (§7.2). An unmarked site is read as it always was.
 
 **Repetitions that can be cut two ways.** Over characters a repetition and a choice give back
 what they read when something after them fails, and an input is refused only once every
@@ -1024,7 +1053,7 @@ Highest to lowest:
 ```text
 1.  capture, binding,     name: X  $q: X  ?=X  ?!X
     lookahead
-2.  postfix quantifiers   X?  X*  X+  X{n,m}
+2.  postfix quantifiers   X?  X*  X+  X{n,m}      (a hook's mark, @Op:+, is part of its operand)
 3.  adjacency             a ~ b
 4.  sequence              a & b
 5.  construction          => expr
@@ -1522,7 +1551,8 @@ Three things are rejected when the grammar is built:
 
 A recognizer of the host is taken at its word that it consumes, so a rule that reaches itself
 only past one, `Sum = Num | @Ws & Sum & '+' & Num`, is none of these and compiles. But a
-recognizer may succeed without moving (§7.2), and where it does the call back is the rule again
+recognizer may succeed without moving (§7.2) — unless its site is marked `@Ws:+` (§3.3), when
+none of what follows applies — and where it does the call back is the rule again
 where it was entered: a left recursion the recognizer only hid. It is read as one. Where the
 prefix before the call back — the recognizer, and whatever stands with it: a lookahead, the trivia
 woven after it (§4.5), a rule that only wraps it — does not move at the rule's entry, the rule is
@@ -3858,11 +3888,15 @@ is refused (`GRAM1012`), and the members of the host class whose names contain i
 generated code. A parameter attributed `[CallerMemberName]` or `[CallerArgumentExpression]` is given
 the generated method's name and its argument's text, not the reader's.
 
-**A recognizer is trusted absolutely, and that is the bargain.** The `ref` is the method
+**A recognizer is trusted, and that is the bargain.** The `ref` is the method
 saying that it moves the position; it is handed the parser's own, and nothing copies it
 away, bounds-checks it afterwards, or reasons about what came back. Move it backwards,
 move it past the end, leave it somewhere that makes the rest of the grammar nonsense —
-all of that is allowed and none of it is diagnosed.
+all of that is allowed and none of it is diagnosed, with one exception: a site that marks
+its read length, `@Op:+` (§3.3), is checked after every success, and a recognizer that read
+less there throws `InvalidOperationException` naming the hook, the mark and what it read.
+The mark is what the grammar relies on; the check is what keeps a broken one from being read
+as a different grammar.
 
 This is deliberate. A seam that second-guessed the code on the other side of it would
 still not make a wrong recognizer right. Reaching into the parse means taking the
@@ -4022,7 +4056,13 @@ ordinary C# rules.
 - A value transformation has no access to the input — it physically never receives it.
 - An external recognizer must restore `pos` to its entry value on any outcome other
   than success.
-- An external recognizer may succeed without moving `pos`. Inside a repetition, the turns up to
+- An external recognizer may succeed without moving `pos`, unless its site marks that it
+  reads something, `@Op:+` (§3.3): such a site is taken to move by every analysis below, and a
+  success that stood there throws `InvalidOperationException` (`@Op read 0 items, against its
+  mark ':+'`) in every reading — methods, engine, every input form, the lexer's tokens and the
+  host's measuring of a terminal. The editor's own reading of a C# string does not run the host's
+  code; where its stand-in for a marked hook reads too little, it says that it cannot read the
+  site and why. What follows is about an unmarked site. Inside a repetition, the turns up to
   its fewest are read and counted however far each moved, as the repetition written out turn by
   turn would read them (§3.3: `xs: V{3}` holds three values); past the fewest, a turn that ends
   where it began is not taken, and the repetition ends before it. So `(@M){3,}` over an `M` that
@@ -4130,7 +4170,8 @@ ordinary C# rules.
   fixes, the one that keeps the hook first: move the hook after the call back, in front of what
   follows it (`g: G & @Ws & '+' & d: D`), which leaves ordinary left recursion (§4.3); for a hook
   that reads white space, braced `trivia` (`trivia = { [' ']* }`) instead of it, and for one that
-  always reads something, what it reads written in the grammar; and, keeping the hook where it
+  always reads something, its site marked so (`@Op:+`, §3.3) or what it reads written in the
+  grammar; and, keeping the hook where it
   stands, the fix that fits the condition — one common prefix for the alternatives, with the
   choice after the call (`@Ws & g: G & ('+' | '-') & …`), the operands at the next level down or
   binding powers without the hook, a step that always reads or a repetition (`X & (sep? & X)*`),

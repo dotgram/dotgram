@@ -482,9 +482,27 @@ abstract record Node
 		/// </summary>
 		public bool Moves { get; init; }
 
+		/// <summary>
+		/// The fewest items the recognizer reads on every success, as the site's mark says (<c>@Op:+</c>): 0 where the
+		/// site is not marked, which lets it stand still.
+		/// </summary>
+		/// <remarks>
+		/// Read only by the analyses that let a recognizer stand (<see cref="FirstSets.MayStandStill"/>, the guarded
+		/// rewrite's prefixes): the others take every recognizer to consume already. Checked after each success where
+		/// it is called, which throws where the recognizer read less.
+		/// </remarks>
+		public int Least { get; init; }
+
+		/// <summary>
+		/// Whether the recognizer may succeed here without moving, where every recognizer of the host may: neither
+		/// taken only where it moves (<see cref="Moves"/>) nor marked at its site to read something (<see cref="Least"/>).
+		/// The one answer every analysis that lets a recognizer stand asks, so that they cannot drift apart.
+		/// </summary>
+		public bool MayStand => !Moves && Least == 0;
+
 		public override string ToString()
 		{
-			return "@" + Name;
+			return Least > 0 ? $"@{Name}:+" : "@" + Name;
 		}
 	}
 

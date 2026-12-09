@@ -29,6 +29,7 @@ Every word and sign of the notation on one page, each with the chapter that tell
 | `=>` | a construction; a recovery's factory | [values](07-values.md#construction-) |
 | `<< n`, `>> n` | a binding power: left- or right-associative at level `n` | [rules](04-rules.md#binding-powers) |
 | `@Name`, `@A.B`, `@M(…)`, `@T<U>`, `@(…)` | C#: a name, a call, a generic name, an expression | [the grammar and its host](01-grammar-and-host.md#two-vocabularies--and-its-absence), [C# seam](14-csharp-seam.md) |
+| `@M:+`, `@{M:+}+`, `@{M:*}` | a hook's read length: at least one item; repeated; may read nothing | [C# seam](14-csharp-seam.md#a-hooks-read-length-m) |
 | `[@M]` | a C# predicate in an element set | [C# seam](14-csharp-seam.md#element-predicates-m) |
 | `.` | a qualified name, `Ns.Rule`, `Std.Integer` | [namespaces](10-namespaces.md) |
 | `,` | between parameters, arguments, rebindings and count bounds | |

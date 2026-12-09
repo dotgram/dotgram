@@ -560,6 +560,11 @@ sealed partial class GrammarNormalizer
 			switch (node)
 			{
 				case Node.External external:
+					// A site marked to read something cannot stand, so it never gets here; asked whether it stood, it
+					// would throw where it did, in the very test meant to see it stand.
+					if (external.Least > 0)
+						throw new InvalidOperationException($"{external} is read as one that may stand.");
+
 					found = [.. Then([external with { Moves = true }], moved), .. Then([external with { Stands = true }], stood)];
 
 					break;
