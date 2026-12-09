@@ -1186,25 +1186,29 @@ public sealed class ResumptionTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// A kept statement entered again, with nothing read, while its earlier entry is still being
-	/// read: the analysis says so of the call that does it, the generated parser reads it so, and
-	/// the IR, which does not lower a recognizer of the host, has no such reading to run.
+	/// A rule that comes back to itself past a recognizer of the host, which may succeed without
+	/// moving: the generator tells the author of it and reads the rule as the left recursion it is
+	/// where the recognizer stands, and as it is written where the recognizer moves. So no kept
+	/// statement is entered again with nothing read; the two readings are folds, which the tree does
+	/// not lower any more than the recognizer; and the generated parser asks the recognizer once.
 	/// </summary>
 	[Fact]
-	public void ARuleEnteredAgainWithNothingRead_IsSaidOfTheStatementThatDoesIt()
+	public void ARuleThatComesBackPastARecognizer_IsReadAsTheLeftRecursionItIs()
 	{
 		var program = Reading.Program(Grammars.ReentersAtOnce, null);
 		var sites   = ResumptionSites.Of(program, ResumptionCriterion.Decided);
 
-		Assert.Equal(["External"], program.UnsupportedKinds.Keys);
-		Assert.Single(sites.ReentersEmpty);
+		Assert.Equal(
+			["External", "a rule with a fold, binding powers, a lift or an external"],
+			program.UnsupportedKinds.Keys.Order(StringComparer.Ordinal));
+		Assert.Empty(sites.ReentersEmpty);
 
 		ReentersAtOnceParser.Asked = 0;
 
 		var (outcome, log, _) = Reading.Generated(typeof(ReentersAtOnceParser), "ParseStart", "xb");
 
 		Assert.True(outcome.Accepted);
-		Assert.Equal(2, ReentersAtOnceParser.Asked);
+		Assert.Equal(1, ReentersAtOnceParser.Asked);
 		Assert.Equal(["c2(\"x\")", "c1(c2(\"x\"))", "c0(c1(c2(\"x\")))"], log);
 	}
 
