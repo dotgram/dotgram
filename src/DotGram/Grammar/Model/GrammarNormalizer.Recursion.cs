@@ -308,16 +308,31 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
-	/// Forwarding resolved through forwarders down to the rules that do something: each rule's sources, every one once,
-	/// in the order a walk down its alternatives first reaches them.
+	/// Forwarding resolved through forwarders down to the rules that do something: each rule's sources, in the order a
+	/// walk down its alternatives reaches them, every one once where nothing the grammar runs is handed its context, and
+	/// once for every way down where something is.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// Each forwarder is resolved once, callees first, and its callers take their sources from it: a diamond of
 	/// forwarders (<c>B2 = B1 | B1</c>, <c>B1 = B0 | B0</c>) costs its rules and not its paths, which are two to its
-	/// depth, whichever order its rules are declared in. A source reached down several ways is kept once, where the
-	/// first way reaches it: a choice tries it there, and a later alternative that reads it again from the same place
-	/// can only give back the readings the first one gave.
+	/// depth, whichever order its rules are declared in.
+	/// </para>
+	/// <para>
+	/// A source reached down several ways is kept once, where the first way reaches it. A choice reads it there, and
+	/// comes to a later alternative only once that reading has failed with everything read after it; the later one reads
+	/// the same source from the same place under the same captures and marks, and every hook on its way answers from its
+	/// arguments and the text (docs/syntax.md §7.2): it takes the steps the first took and fails where the first failed.
+	/// The furthest refusal stays where it was, and nothing is expected there that the first reading did not expect.
+	/// </para>
+	/// <para>
+	/// Not so where a hook is handed the context (<see cref="HandsContext"/>), which it may read and write and which no
+	/// reading given up puts back (§7.7): the later reading may find there what the first one wrote, or a source between
+	/// the two, or what was read after either, and read on where the first did not. Whether such a hook can run in that
+	/// reading depends on the source and on everything that may be read after the forwarder wherever it is called, so it
+	/// is asked of the grammar and not of the source: where any hook is handed the context, every way down stays a
+	/// source, in the order written and with its own way through, as the rules written out would read it — and a diamond
+	/// costs its paths again.
 	/// </para>
 	/// <para>
 	/// A ring of forwarders, which forwarding alone cannot make terminate, forwards nothing: none of its rules is a
@@ -327,13 +342,17 @@ sealed partial class GrammarNormalizer
 	/// <param name="direct">Each forwarder and the rules it forwards to as written.</param>
 	/// <param name="vias">
 	/// Where it is asked for, filled with what stands between each rule and each of its sources, in the same order: the
-	/// forwarding rules the shortest way down goes through, outermost first, and of two as short the first.
+	/// forwarding rules the way down goes through, outermost first — of the ways to a source kept once the shortest, and
+	/// of two as short the first.
 	/// </param>
-	static Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> Resolved(
+	Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> Resolved(
 		Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> direct, Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>? vias)
 	{
 		var graph    = new CallGraph(direct.Keys, one => direct[one]);
 		var resolved = new Dictionary<RuleSymbol, (List<RuleSymbol> Sources, List<RuleSymbol[]> Vias)>();
+
+		// Asked where the first source is reached a second time, which in most grammars is nowhere.
+		bool? everyWay = null;
 
 		// Callees first, the order the components come out in. A ring is a component of more than one rule, or of one
 		// that forwards to itself.
@@ -365,16 +384,18 @@ sealed partial class GrammarNormalizer
 
 			void Keep(RuleSymbol source, RuleSymbol[] via)
 			{
-				if (!index.TryGetValue(source, out var at))
+				// Reached again where once is enough: the source stays where it is, with the shorter way through.
+				if (index.TryGetValue(source, out var at) && !(everyWay ??= HandsContext()))
 				{
-					index[source] = sources.Count;
-					sources.Add(source);
-					through.Add(via);
+					if (via.Length < through[at].Length)
+						through[at] = via;
+
+					return;
 				}
-				else if (via.Length < through[at].Length)
-				{
-					through[at] = via;
-				}
+
+				index[source] = sources.Count;
+				sources.Add(source);
+				through.Add(via);
 			}
 		}
 
