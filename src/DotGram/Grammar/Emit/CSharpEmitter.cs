@@ -4209,11 +4209,58 @@ file.Line("return spare;");
 			{
 				if (skipping.Name is { } scanner)
 				{
-					file.Line($"var skipped = {scanner}(text, p{(runsOut ? ", ref ranOut" : "")}{(seam.ScannerReports(skipping.Rule) ? ", out _" : "")});");
-					file.Line();
-					file.Line("if (skipped > p)");
-					file.Then("p = skipped;");
-					file.Line();
+					var asked = $"{scanner}(text, p{(runsOut ? ", ref ranOut" : "")}{(seam.ScannerReports(skipping.Rule) ? ", out _" : "")})";
+
+					// What stands between two tokens is most often nothing, or blanks, and neither is
+					// worth the scanner: a call, its frame, and every alternative of the trivia asked
+					// in turn to find that none begins here — a third of what cutting an ordinary text
+					// into tokens cost. So the blanks are stepped over here, and the scanner is asked
+					// only where something else the trivia begins with stands, or a character past
+					// ASCII, which is its own to judge (Between).
+					if (Between(lexical.Source, skipping.Rule) is var (blanks, begun) && (blanks is not null || begun is not null))
+					{
+						using (file.Block(blanks is null ? "if ((uint)p < (uint)text.Length)" : "while ((uint)p < (uint)text.Length)"))
+						{
+							file.Line("var ahead = text[p];");
+							file.Line();
+
+							if (blanks is not null)
+							{
+								using (file.Block($"if ({blanks})"))
+								{
+									file.Line("p++;");
+									file.Line();
+									file.Line("continue;");
+								}
+
+								file.Line();
+							}
+
+							using (file.Block(begun is null ? $"if (ahead >= {AsciiSize})" : $"if (ahead >= {AsciiSize} || {begun})"))
+							{
+								file.Line($"var skipped = {asked};");
+								file.Line();
+								file.Line("if (skipped > p)");
+								file.Then("p = skipped;");
+							}
+
+							if (blanks is not null)
+							{
+								file.Line();
+								file.Line("break;");
+							}
+						}
+
+						file.Line();
+					}
+					else
+					{
+						file.Line($"var skipped = {asked};");
+						file.Line();
+						file.Line("if (skipped > p)");
+						file.Then("p = skipped;");
+						file.Line();
+					}
 				}
 
 				// The trivia's reading from here reached the end of the text inside a pair it counts:
@@ -8188,6 +8235,176 @@ file.Line("return spare;");
 
 	/// <summary>The name the seam's machine is planned under (<see cref="Planned"/>).</summary>
 	static string SeamPlanName => MachineTag.Seam.Named("Recognize");
+
+	/// <summary>
+	/// What stands between two tokens that the tokenizer may judge without the trivia's scanner: a test
+	/// of the characters it may step over itself, and a test of the others the trivia can begin with,
+	/// each over <c>ahead</c> and each null where there are none; or nothing known at all.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Both are about ASCII alone; a character past it is always the scanner's. And both lean on what
+	/// the trivia begins with being known (<see cref="FirstSets.Of(Node, RecognitionGraph)"/>): where a
+	/// character is not among it, the scanner reads nothing there and says nothing, so not asking it is
+	/// asking it.
+	/// </para>
+	/// <para>
+	/// <b>A blank</b> is a character the trivia reads on its own and then goes on as if it had begun
+	/// after it, so that stepping over one and asking the scanner at the next place is asking it at
+	/// this one (<see cref="Blanks"/>).
+	/// </para>
+	/// </remarks>
+	internal static (string? Blanks, string? Asks)? Between(RecognitionGraph graph, RuleSymbol trivia)
+	{
+		if (!graph.Bodies.TryGetValue(trivia, out var body) || FirstSets.Of(body, graph) is not { Anything: false } begins)
+			return null;
+
+		var blank = Blanks(graph, body);
+		var asks  = new bool[AsciiSize];
+
+		foreach (var range in begins.Ranges)
+			for (var c = (int)range.From; c <= range.To && c < AsciiSize; c++)
+				asks[c] = !blank[c];
+
+		return (Among(blank), Among(asks));
+
+		// A set of ASCII characters as a test of `ahead`: its ranges while they are few, two words of bits past that.
+		static string? Among(bool[] set)
+		{
+			var ranges = new List<(int From, int To)>();
+
+			for (var c = 0; c < set.Length; c++)
+			{
+				if (!set[c])
+					continue;
+
+				if (ranges.Count > 0 && ranges[^1].To == c - 1)
+					ranges[^1] = (ranges[^1].From, c);
+				else
+					ranges.Add((c, c));
+			}
+
+			if (ranges.Count == 0)
+				return null;
+
+			// One range alone needs no brackets around it; beside others it does.
+			if (ranges.Count == 1 && ranges[0].From > 0 && ranges[0].From < ranges[0].To)
+				return $"ahead >= {Char((char)ranges[0].From)} && ahead <= {Char((char)ranges[0].To)}";
+
+			if (ranges.Count <= 3)
+				return string.Join(" || ", ranges.Select(static range =>
+					range.From == range.To ? $"ahead == {Char((char)range.From)}" :
+					range.From == 0        ? $"ahead <= {Char((char)range.To)}" :
+					$"(ahead >= {Char((char)range.From)} && ahead <= {Char((char)range.To)})"));
+
+			var low  = 0UL;
+			var high = 0UL;
+
+			for (var c = 0; c < set.Length; c++)
+				if (set[c] && c < 64)
+					low |= 1UL << c;
+				else if (set[c])
+					high |= 1UL << (c - 64);
+
+			return $"(ahead < {AsciiSize} && ((ahead < 64 ? 0x{low:X}UL : 0x{high:X}UL) >> ahead & 1) != 0)";
+		}
+	}
+
+	/// <summary>The ASCII characters a trivia steps over one at a time (<see cref="Between"/>), by character.</summary>
+	/// <remarks>
+	/// <para>
+	/// Known of one shape, and none anywhere else: the trivia is turns of a choice, however often — in
+	/// braces, optional, or through rules that only name it — and some of the alternatives are a set of
+	/// characters or a run of one (<c>[…]</c>, <c>[…]+</c>, a character). The others each have to read
+	/// something, and none of them begins with a character of any set.
+	/// </para>
+	/// <para>
+	/// Then, where a character of the sets stands, the others refuse at it having read nothing, and
+	/// the first set that holds it reads it, and what more of its own follows if it is a run — all of
+	/// them characters of the sets. So from every place of a stretch of such characters the turns
+	/// arrive at its end, and go on from there as one: a reading begun inside the stretch is the
+	/// reading begun at its start. That is why no set may share a character with what another
+	/// alternative begins with: a run would read on over the place where a reading begun there would
+	/// have taken the other alternative. And why a run is one or more and not <c>{2,}</c>, which
+	/// refuses a single character that stepping over would have taken.
+	/// </para>
+	/// </remarks>
+	static bool[] Blanks(RecognitionGraph graph, Node body)
+	{
+		var blank = new bool[AsciiSize];
+		var seen  = new HashSet<RuleSymbol>();
+		var node  = Unwrapped(body);
+
+		// What the turns are written inside: a `?`, and whatever that is wrapped in.
+		while (node is Node.Repeat(var once, 0, 1))
+			node = Unwrapped(once);
+
+		if (node is not Node.Repeat { Max: null, Min: 0 or 1 } turns)
+			return blank;
+
+		var read         = Unwrapped(turns.Body);
+		var alternatives = read is Node.Choice { Selection: null } choice ? choice.Nodes : [read];
+		var others       = new List<CharRange>();
+		var sets         = new List<CharRange>();
+
+		foreach (var alternative in alternatives)
+		{
+			var one = Unwrapped(alternative);
+
+			if (one is Node.Repeat { Max: null, Min: 1 } run)
+				one = Unwrapped(run.Body);
+
+			switch (one)
+			{
+				case Node.Element { References.Count: 0 } element when FirstSets.OfElement(element) is { Anything: false } set:
+					sets.AddRange(set.Ranges);
+
+					continue;
+
+				case Node.Literal { IgnoreCase: false, Text.Length: 1 } literal:
+					sets.Add(new CharRange(literal.Text[0], literal.Text[0]));
+
+					continue;
+			}
+
+			// Anything else has to read something, and what it may begin with has to be known.
+			if (FirstSets.Nullable(alternative, graph) || FirstSets.Of(alternative, graph) is not { Anything: false } first)
+				return blank;
+
+			others.AddRange(first.Ranges);
+		}
+
+		if (FirstSets.First.Chars(sets).Overlaps(FirstSets.First.Chars(others)))
+			return blank;
+
+		foreach (var range in sets)
+			for (var c = (int)range.From; c <= range.To && c < AsciiSize; c++)
+				blank[c] = true;
+
+		return blank;
+
+		// Without its braces, and through the rules that only name it, each once.
+		Node Unwrapped(Node node)
+		{
+			while (true)
+			{
+				switch (node)
+				{
+					case Node.Atomic(var kept):
+						node = kept;
+
+						continue;
+
+					case Node.Call(var rule, { Count: 0 }) when graph.Bodies.TryGetValue(rule, out var named) && seen.Add(rule):
+						node = named;
+
+						continue;
+				}
+
+				return node;
+			}
+		}
+	}
 
 	/// <summary>
 	/// Every rule the second read compiles: the terminals that build, and what they reach.
