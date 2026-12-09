@@ -641,12 +641,14 @@ static class FollowSets
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 			if (DeepStack.Low)
 			{
-				DeepStack.Run(() =>
-				{
-					Contribute(node, after, seam);
+				DeepStack.Run(
+					static state =>
+					{
+						state.Contribute(state.Node, state.After, state.Seam);
 
-					return true;
-				});
+						return true;
+					},
+					(Contribute: (Action<Node, Continuation, RuleSymbol?>)Contribute, Node: node, After: after, Seam: seam));
 
 				return;
 			}
@@ -758,7 +760,9 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Precedes(node, after, graph, seam));
+			return DeepStack.Run(
+				static state => Precedes(state.Node, state.After, state.Graph, state.Seam),
+				(Node: node, After: after, Graph: graph, Seam: seam));
 
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
@@ -807,7 +811,8 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => LeadOf(node, after, graph));
+			return DeepStack.Run(
+				static state => LeadOf(state.Node, state.After, state.Graph), (Node: node, After: after, Graph: graph));
 
 		if (AtEnd(node, graph))
 			return Lead.Ending;

@@ -2661,7 +2661,9 @@ static class FirstSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Nullable(node, rule, graph, bound, hosts));
+			return DeepStack.Run(
+				static state => Nullable(state.Node, state.Rule, state.Graph, state.Bound, state.Hosts),
+				(Node: node, Rule: rule, Graph: graph, Bound: bound, Hosts: hosts));
 
 		return node switch
 		{
