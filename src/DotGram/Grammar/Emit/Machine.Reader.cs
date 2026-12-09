@@ -2781,6 +2781,20 @@ sealed partial class Machine
 							? look
 							: null;
 
+						// A guard handed text alone, and the one token that has to follow it: a quiet
+						// reading asks for the token first, and for the guard only where it is there
+						// (TokenFirst).
+						if (parts[i] is Node.Guard unasked && i + 1 < parts.Count &&
+							parts[i + 1] is Node.Literal { IgnoreCase: false, Text: { Length: 1 } token } &&
+							TokenFirst(unasked))
+						{
+							using (code.Block($"if (failure.Quiet && ({machine.RawPast("p")} || {CSharpEmitter.Differs(machine.ReadAt("p"), token[0], false)}))"))
+							{
+								code.Line(Refusal("null"));
+								code.Line(Fails());
+							}
+						}
+
 						Emit(code, parts[i], follows[i], still);
 
 						_wordLook = null;
@@ -7182,6 +7196,51 @@ sealed partial class Machine
 				}
 			}
 			apart.Done();
+		}
+
+		/// <summary>
+		/// Whether a quiet reading may ask for the token that follows a guard before it asks the guard.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// <c>name: QualifiedName &amp; when @(Callable(name)) &amp; '('</c> is how T-SQL reads a call, and
+		/// it is tried at every name. For a column, the name's text was cut and the guard asked, and
+		/// then the <c>(</c> was not there: a string and a call of the author's code for every column
+		/// of a query, a twentieth of what reading an ordinary SELECT costs. A guard's answer depends
+		/// on its arguments and the text alone (docs/syntax.md §7.2), so where the token is not there
+		/// the reading fails whatever the guard would have said, and leaving without asking it changes
+		/// nothing a quiet reading leaves behind: both refusals stand at the same place, and a quiet
+		/// reading keeps the place and nothing else.
+		/// </para>
+		/// <para>
+		/// The quiet reading only, which is the one every input pays for. A refused input is read
+		/// again to be said, and that reading asks the guard first, as it is written, so the refusal
+		/// is the guard's wherever the guard says no. Over tokens only, where one comparison says
+		/// whether the token is there. A guard handed text alone: one handed a built value throws,
+		/// where it is asked, what building that value threw (<c>ImmediateCarrier.GuardAsks</c>), and
+		/// a reading that left first would not; and one handed the <c>context</c> is handed what the
+		/// host keeps beside the reading, which is the host's to say when it is looked at. And not
+		/// in a trace build, whose sink is told what every guard answered.
+		/// </para>
+		/// </remarks>
+		bool TokenFirst(Node.Guard guard)
+		{
+			if (!machine.OverKinds || !machine.Quiets || machine.Tracing is not null)
+				return false;
+
+			var rule = machine._owners[guard];
+
+			if (machine.GuardAsksValue(rule, guard) || machine.GuardAccumulator(rule, guard) is not null)
+				return false;
+
+			if (_graph.ContextOf(rule) is not null && CSharpEmitter.Uses(_graph, guard.Text, "context"))
+				return false;
+
+			foreach (var (member, slots) in machine.GuardMembers(rule, guard))
+				if (member.Rule is not null && !(slots.Count > 0 && machine.MemberOfSlot(rule, slots[0])?.Shape == MemberShape.Text))
+					return false;
+
+			return true;
 		}
 
 		void EmitGuard(Writer code, Node.Guard guard, string? expected = null)
