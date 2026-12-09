@@ -430,8 +430,9 @@ public sealed class LexerEmitterTests
 				""",
 		};
 
-		var machine   = Machine(grammar);
-		var source    = LexerEmitter.Emit(machine, utf8: letters);
+		var machine = Machine(grammar);
+		var source  = LexerEmitter.Emit(machine, utf8: letters);
+
 		var (_, scan) = Built(grammar, utf8: letters);
 
 		Assert.Equal(rows == "classes", source.Contains("Lex_DotGram_Class", StringComparison.Ordinal));
