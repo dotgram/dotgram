@@ -14,6 +14,21 @@ namespace DotGram.Tests;
 public sealed class PoolRetentionTests
 {
 	/// <summary>
+	/// The room a store was just given by hand, said where its release reads it.
+	/// </summary>
+	/// <remarks>
+	/// These tests put room into a store's arrays themselves, and a release that sums the arrays'
+	/// lengths sees it there. The immediate store does not sum: it carries what its stacks hold
+	/// between them in <c>Room</c>, raised where a stack grows, because summing sixty-four lengths
+	/// on every return was a sixth of a one-token parse. So room given by hand is told to it as
+	/// the growth would have told it; a store that carries no such number is told nothing.
+	/// </remarks>
+	static void Carried(Type type, object store, long room)
+	{
+		type.GetField("Room", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)?.SetValue(store, room);
+	}
+
+	/// <summary>
 	/// A store past the bound is kept in a slot of its own, and comes back as new.
 	/// </summary>
 	/// <remarks>
@@ -87,6 +102,7 @@ public sealed class PoolRetentionTests
 			first.SetValue(value, Array.CreateInstance(first.FieldType.GetElementType()!, firstCount));
 			if (arrays.Length > 1)
 				arrays[1].SetValue(value, Array.CreateInstance(arrays[1].FieldType.GetElementType()!, count - firstCount));
+			Carried(type, value, count);
 		}
 
 		// What a store looks like when it is ready to read: the state every rental must be in,
@@ -238,6 +254,7 @@ public sealed class PoolRetentionTests
 				field.SetValue(store, Array.CreateInstance(field.FieldType.GetElementType()!, 0));
 
 			sized.SetValue(store, Array.CreateInstance(sized.FieldType.GetElementType()!, Budget + 1));
+			Carried(type, store, Budget + 1);
 		}
 
 		void Used(int howMuch)
@@ -406,6 +423,8 @@ public sealed class PoolRetentionTests
 			foreach (var field in arrays)
 				field.SetValue(store, Array.CreateInstance(field.FieldType.GetElementType()!,
 					counted.Contains(field.Name) ? 64 : 0));
+
+			Carried(type, store, 64);
 		}
 
 		void Used(int howMuch)

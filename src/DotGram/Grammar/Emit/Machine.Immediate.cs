@@ -47,6 +47,13 @@ sealed partial class Machine
 
 		text.Append("/// <summary>The stacks used by immediate readers in this class (Machine.Immediate.cs).</summary>\n");
 		text.Append("sealed class ImmediateValues_DotGram\n{\n");
+
+		// The stacks the class has, in the order they are written. Where there are many, a
+		// stack's place here is its number in the list the store keeps of the ones a parse
+		// pushed onto (CSharpEmitter.ListedTables, as the tape's store lists its tables).
+		var written = new[] { "Text", "Spans" }.Concat(valueTypes.Select(TableName)).Where(stacks.Contains).ToList();
+		var listed  = written.Count >= CSharpEmitter.ListedTables;
+
 		Stack(text, "string", "Text");
 
 		// Where each piece of a gathered run of text began and ended, as one number: the
@@ -70,6 +77,31 @@ sealed partial class Machine
 		if (stacks.Count != 0 || stateType is not null)
 		{
 			text.Append('\n');
+
+			// What Return asks of the stacks between them, kept as they are pushed onto and as
+			// they grow rather than summed when it is asked: the room they hold and what their
+			// high-water marks come to. Summed there, a store of SQL:2023's sixty-four stacks read
+			// every stack's mark and every stack's length, twice over, on every return — a sixth of
+			// a one-token parse, whatever the parse had pushed. A mark rises a value at a time, so
+			// counting the rises is the sum of the marks.
+			if (written.Count != 0)
+			{
+				text.Append("\t/// <summary>The stacks' room between them, carried as they grow rather than counted on every return.</summary>\n");
+				text.Append("\tinternal long Room = ").Append(written.Count * 8).Append(";\n\n");
+				text.Append("\t/// <summary>What the stacks' high-water marks come to between them: one more each time one of them rises.</summary>\n");
+				text.Append("\tint _used;\n\n");
+			}
+
+			// And where there are many stacks, a list of the ones this parse pushed onto, so that
+			// Return reads nothing of the rest. A stack joins it once a parse, where its mark
+			// leaves zero, so the list is as long as the stacks at most.
+			if (listed)
+			{
+				text.Append("\t/// <summary>The stacks this parse has pushed onto, each once, in the order of their first value.</summary>\n");
+				text.Append("\tinternal int[] Written = new int[").Append(written.Count).Append("];\n");
+				text.Append("\tinternal int WrittenCount;\n\n");
+			}
+
 			CSharpEmitter.Spares(text, "ImmediateValues_DotGram", releases: stacks.Count != 0);
 
 			// A required stack can still be unused by this particular parse. Its high-water
@@ -77,34 +109,56 @@ sealed partial class Machine
 			// is cleared before the store is made available to another parse.
 			text.Append("\tinternal static void Return(ImmediateValues_DotGram values)\n\t{\n");
 
-			// Taken before the emptying below, which zeroes the high-water marks.
-			var high = stacks
-				.OrderBy(stack => stack, StringComparer.Ordinal)
-				.Select(stack => "values.High" + stack).ToList();
+			if (written.Count != 0)
+			{
+				// Taken before the emptying below, which zeroes it.
+				text.Append("\t\tvar used = 0L + values._used;\n\n");
+			}
 
-			if (high.Count != 0)
-				text.Append("\t\tvar used = 0L + ").Append(string.Join(" + ", high)).Append(";\n\n");
+			if (listed)
+			{
+				// Only the stacks the parse pushed onto, by the list it kept of them.
+				text.Append("\t\tfor (var written = 0; written < values.WrittenCount; written++)\n");
+				text.Append("\t\t\tswitch (values.Written[written])\n\t\t\t{\n");
 
-			Emptied(text, "Text");
-			Emptied(text, "Spans");
+				for (var i = 0; i < written.Count; i++)
+					text.Append("\t\t\t\tcase ").Append(i).Append(": ").Append(Emptied(written[i])).Append(" break;\n");
 
-			for (var i = 0; i < valueTypes.Count; i++)
-				Emptied(text, TableName(valueTypes[i]));
+				text.Append("\t\t\t}\n\n");
+				text.Append("\t\tvalues.WrittenCount = 0;\n");
+				text.Append("\t\tvalues._used = 0;\n");
+			}
+			else if (written.Count != 0)
+			{
+				// Few stacks: a test of each mark is cheaper than a dispatch per stack pushed onto,
+				// and a parse that pushed onto none, which is most short ones, reads no mark at all.
+				text.Append("\t\tif (used != 0)\n\t\t{\n");
+
+				foreach (var tag in written)
+				{
+					text.Append("\t\t\tif (values.High").Append(tag).Append(" > 0)\n\t\t\t{\n");
+					text.Append("\t\t\t\t").Append(Emptied(tag).Replace("; ", ";\n\t\t\t\t")).Append('\n');
+					text.Append("\t\t\t}\n\n");
+				}
+
+				text.Append("\t\t\tvalues._used = 0;\n");
+				text.Append("\t\t}\n");
+			}
 
 			// The bound comes after the clearing above, because the branch it opens returns:
 			// a store kept past the bound reaches no line below it, and one parked with its
 			// stacks still full kept every value of the last parse alive for as long as the
 			// thread kept the store - which is the sentence above this method, unmet.
-			var capacities = stacks
-				.OrderBy(stack => stack, StringComparer.Ordinal)
-				.Select(stack => "values.Stack" + stack + ".Length").ToList();
+			var capacities = new List<string>();
 
+			if (written.Count != 0)
+				capacities.Add("values.Room");
 			if (stateType is not null)
 				capacities.Add("values.MarkState.Length");
 			if (stateType is not null && markPositions)
 				capacities.Add("values.MarkAt.Length");
 
-			var roomy = high.Count == 0 ? null : "0L + " + string.Join(" + ", capacities) + " > 4L * used";
+			var roomy = written.Count == 0 ? null : "0L + " + string.Join(" + ", capacities) + " > 4L * used";
 
 			text.Append("\n\t\t// Past the bound the store is not thrown away - that was a cliff\n");
 			text.Append("\t\t// and not a bound - it is kept while the work keeps wanting it, and handed\n");
@@ -130,19 +184,10 @@ sealed partial class Machine
 
 		return text.ToString().Replace("\n", Lines.Ending);
 
-		void Emptied(StringBuilder text, string tag)
+		// What empties one stack: to its high-water mark, and the mark and the count with it.
+		static string Emptied(string tag)
 		{
-			if (!stacks.Contains(tag))
-				return;
-
-			text.Append("\t\tif (values.High").Append(tag).Append(" > 0)\n\t\t{\n");
-			text.Append("\t\t\tglobal::System.Array.Clear(values.Stack")
-				.Append(tag)
-				.Append(", 0, values.High")
-				.Append(tag)
-				.Append(");\n");
-			text.Append("\t\t\tvalues.Count").Append(tag).Append(" = values.High").Append(tag).Append(" = 0;\n");
-			text.Append("\t\t}\n\n");
+			return $"global::System.Array.Clear(values.Stack{tag}, 0, values.High{tag}); values.Count{tag} = values.High{tag} = 0;";
 		}
 
 		void Stack(StringBuilder text, string type, string tag)
@@ -162,8 +207,10 @@ sealed partial class Machine
 			text.Append("\tinternal int Count").Append(tag).Append(";\n");
 			text.Append("\tinternal int High").Append(tag).Append(";\n\n");
 			text.Append("\tinternal void Push").Append(tag).Append('(').Append(type).Append(" item)\n\t{\n");
-			text.Append("\t\tif (Count").Append(tag).Append(" == Stack").Append(tag).Append(".Length)\n");
-			text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n\n");
+			text.Append("\t\tif (Count").Append(tag).Append(" == Stack").Append(tag).Append(".Length)\n\t\t{\n");
+			text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n");
+			text.Append("\t\t\tRoom += Count").Append(tag).Append(";\n");
+			text.Append("\t\t}\n\n");
 
 			// A store into an array of a class type is checked on every write against the
 			// array's runtime element type - an array of a derived type may stand behind a
@@ -184,7 +231,17 @@ sealed partial class Machine
 				text.Append("\t\tStack").Append(tag).Append("[Count").Append(tag).Append("++] = item;\n\n");
 			}
 
-			text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(") High").Append(tag).Append(" = Count").Append(tag).Append(";\n\t}\n\n");
+			text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(")\n\t\t{\n");
+
+			if (listed)
+			{
+				text.Append("\t\t\tif (High").Append(tag).Append(" == 0)\n");
+				text.Append("\t\t\t\tWritten[WrittenCount++] = ").Append(written.IndexOf(tag)).Append(";\n\n");
+			}
+
+			text.Append("\t\t\tHigh").Append(tag).Append(" = Count").Append(tag).Append(";\n");
+			text.Append("\t\t\t_used++;\n");
+			text.Append("\t\t}\n\t}\n\n");
 			text.Append("\t/// <summary>What was pushed since the mark, as one array, and the stack back at the mark.</summary>\n");
 			text.Append("\tinternal ").Append(type).Append("[] Take").Append(tag).Append("(int from)\n\t{\n");
 			text.Append("\t\tvar taken = Peek").Append(tag).Append("(from);\n\n");
