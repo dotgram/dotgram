@@ -1918,8 +1918,11 @@ namespace DotGram.Snapshots
 			public int ReadPart1_LongString(int pos, int a0, int b0)
 			{
 				var p = pos;
+				var c = '\0';
 				failure.Looking++;
-				var q0 = ReadPart2_LongString(p, a0, b0);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == ']') ? ReadPart2_LongString(p, a0, b0) : -1;
 				failure.Looking--;
 
 
@@ -2140,8 +2143,11 @@ namespace DotGram.Snapshots
 			public int ReadPart1_DollarQuoted(int pos, int a0, int b0)
 			{
 				var p = pos;
+				var c = '\0';
 				failure.Looking++;
-				var q0 = ReadPart2_DollarQuoted(p, a0, b0);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '$') ? ReadPart2_DollarQuoted(p, a0, b0) : -1;
 				failure.Looking--;
 
 
