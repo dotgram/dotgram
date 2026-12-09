@@ -126,6 +126,26 @@ public abstract class SqlSuccessMemoTests(ITestOutputHelper output)
 		("case-cond-unclosed","(CASE WHEN {0}",                                         "a = 1"),
 	];
 
+	/// <summary>
+	/// SQL:2023's searches that a look reads whole before the search itself is read (<c>POSITION_REGEX(AFTER …)</c>): a
+	/// statement around <c>{0}</c>, and the level nested there around <c>{0}</c> in turn. The look's reading is remembered
+	/// for the search after it, and each level costs what the one inside it did. Read at a few shallow depths.
+	/// </summary>
+	internal static readonly (string Name, string Statement, string Level, string Core)[] LookedShapes =
+	[
+		("looked-start",    "SELECT {0} FROM t",       "POSITION_REGEX(AFTER 'a' IN 'b' FROM {0})",                "1"),
+		("looked-subject",  "SELECT {0} FROM t",       "POSITION_REGEX(START 'a' IN CAST({0} AS VARCHAR(9)))",     "1"),
+		("looked-pattern",  "SELECT {0} FROM t",       "POSITION_REGEX(AFTER CAST({0} AS VARCHAR(9)) IN 'b')",     "1"),
+		("looked-refused",  "SELECT {0} FROM t x y",   "POSITION_REGEX(AFTER 'a' IN 'b' FROM {0})",                "1"),
+		("looked-unclosed", "SELECT {0} FROM t",       "POSITION_REGEX(AFTER 'a' IN 'b' FROM {0}",                 "1"),
+	];
+
+	/// <summary>One of <see cref="LookedShapes"/> with its level nested <paramref name="depth"/> times.</summary>
+	internal static string Looked((string Name, string Statement, string Level, string Core) shape, int depth)
+	{
+		return string.Format(System.Globalization.CultureInfo.InvariantCulture, shape.Statement, Nest(shape.Level, shape.Core, depth));
+	}
+
 	internal const string Prefix = "SELECT a FROM t WHERE ";
 
 	static readonly int[] Depths = [4, 8, 16, 32];
@@ -674,7 +694,7 @@ public abstract class SqlSuccessMemoTests(ITestOutputHelper output)
 	}
 
 	/// <summary>The rule entries one reading of a text costs, and whether it was accepted; a reading past thirty seconds is a timeout, marked <c>t</c> (an informative one gives its type up, any other fails).</summary>
-	static (long Count, bool Accepted) Count(Type parser, string publication, string text, bool worth = true, bool informative = false)
+	protected static (long Count, bool Accepted) Count(Type parser, string publication, string text, bool worth = true, bool informative = false)
 	{
 		if (!worth)
 			return (long.MaxValue / 4, false);
@@ -907,6 +927,29 @@ public sealed class SqlSuccessMemoSql2023Tests(ITestOutputHelper output) : SqlSu
 		Ladders("SQL:2023", SqlVariants.Standard, "TryParseSearchCondition", "", StandardShapes);
 	}
 
+	/// <summary>
+	/// A search nested in another's, where a look reads each search whole before it is read: every level adds the same
+	/// number of rule entries, read inside the look once and after it once.
+	/// </summary>
+	[Fact]
+	public void Sql2023_a_looked_search_costs_the_same_at_every_level()
+	{
+		var kept   = Immediate(SqlVariants.Standard, counts: true);
+		var unkept = Immediate(SqlVariants.Standard, counts: true, keeps: false);
+
+		foreach (var shape in LookedShapes)
+		{
+			long[] counts    = [.. new[] { 1, 2, 3, 4, 5, 6 }.Select(depth => Count(kept, "TryParseStatement", Looked(shape, depth)).Count)];
+			long[] forgotten = [.. new[] { 1, 2, 3, 4, 5, 6 }.Select(depth => Count(unkept, "TryParseStatement", Looked(shape, depth), informative: true).Count)];
+
+			var steps = counts.Zip(counts.Skip(1), static (one, two) => two - one).ToList();
+
+			Log($"{shape.Name,-16} rule entries at depths 1 to 6: {string.Join(", ", counts)}; each level adds {string.Join(", ", steps)}; without the memo of successes {string.Join(", ", forgotten)}");
+
+			Assert.True(steps.Min() > 0 && steps.Max() <= steps.Min() * 1.25, $"{shape.Name}: a level adds {string.Join(", ", steps)} rule entries, which grows with the depth.");
+		}
+	}
+
 	[Fact]
 	public void Sql2023_reads_the_same_with_the_memo()
 	{
@@ -920,6 +963,7 @@ public sealed class SqlSuccessMemoSql2023Tests(ITestOutputHelper output) : SqlSu
 			.Concat(Statements())
 			.Concat(StandardShapes.SelectMany(shape => new[] { 2, 5, 8 }.Select(depth => "SELECT a FROM t WHERE " + Nest(shape.Shape, shape.Core, depth))))
 			.Concat(StandardShapes.Select(shape => Nest(shape.Shape, shape.Core, 3)))
+			.Concat(LookedShapes.SelectMany(shape => new[] { 1, 2, 3 }.Select(depth => Looked(shape, depth))))
 			.Distinct()
 			.ToList();
 

@@ -3853,6 +3853,13 @@ static partial class CSharpEmitter
 
 				PartUsed   = false;
 				PartTokens = tokens;
+
+				if (TurnUsed)
+				{
+					TurnBits.Clear();
+					TurnLookBits.Clear();
+					TurnUsed = false;
+				}
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -3862,6 +3869,32 @@ static partial class CSharpEmitter
 
 				bits[at >> 6] |= 1UL << (at & 63);
 				PartUsed = true;
+			}
+
+			/// <summary>Scratch (memo prototype): where each remembered turn of a climbing rule failed, a bit a token, per strength and class.</summary>
+			internal global::System.Collections.Generic.Dictionary<long, ulong[]> TurnBits = new global::System.Collections.Generic.Dictionary<long, ulong[]>();
+
+			internal global::System.Collections.Generic.Dictionary<long, ulong[]> TurnLookBits = new global::System.Collections.Generic.Dictionary<long, ulong[]>();
+
+			internal bool TurnUsed;
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal void TurnFail(int part, int power, int at, bool looking)
+			{
+				var store = looking ? TurnLookBits : TurnBits;
+				var key   = ((long)part << 32) | (uint)power;
+
+				if (!store.TryGetValue(key, out var bits))
+					store[key] = bits = new ulong[(PartTokens + 63) / 64];
+
+				bits[at >> 6] |= 1UL << (at & 63);
+				TurnUsed = true;
+			}
+
+			internal bool TurnFailed(int part, int power, int at, bool looking)
+			{
+				return TurnUsed && (looking ? TurnLookBits : TurnBits).TryGetValue(((long)part << 32) | (uint)power, out var bits) &&
+					(bits[at >> 6] & (1UL << (at & 63))) != 0;
 			}
 
 			/// <summary>Scratch (memo prototype): what failed and what succeeded inside a look, for asks made inside a look.</summary>

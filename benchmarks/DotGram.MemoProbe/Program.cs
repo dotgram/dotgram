@@ -27,6 +27,7 @@ switch (args[0])
 	case "run":  return Run(args);
 	case "diff": return Diff(args);
 	case "c0":   return MemoModel.C0Gate.Run(args);
+	case "tokens": return TokenGate.Gate.Run(args);
 	// model ladder <name> <sizes> <plain|armed|dedup> | model diff <grammars> <seed> [inputs] | model pump <grammars> <seed> [inputs]
 	case "model":
 		return args[1] == "ladder"
@@ -76,6 +77,8 @@ static int Dump(string[] args)
 
 	DotGram.Grammar.Emit.Machine.PrototypePartMemo = flags.Contains("partmemo");
 	DotGram.Grammar.Emit.Machine.PrototypeLookMemo = flags.Contains("lookmemo");
+	DotGram.Grammar.Emit.Machine.PrototypeTurnMemo = flags.Contains("turnmemo");
+	DotGram.Grammar.Emit.Machine.PrototypeBreak    = flags.FirstOrDefault(static one => one.StartsWith("break=", StringComparison.OrdinalIgnoreCase))?.Substring(6) ?? "";
 
 	var result = GramCompiler.Compile(text, options);
 
