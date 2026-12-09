@@ -1808,35 +1808,25 @@ sealed partial class Machine
 				$"internal {ReaderStruct}({InputType} text{(_readerWays ? $", {WaysType} ways" : "")}" +
 				string.Concat(state.Select(one => $", {one.Type} {one.Name}")) + WholeParameter + ")"))
 			{
+				// A C# 8 struct auto-defaults nothing, and the floor is C# 8: the whole of it is
+				// said once, and then what is not its default. A statement a field said the same
+				// thing a store at a time, and a reader has a register for every type its rules
+				// build: four hundred of them for SQL:2023, written on every parse. What is left
+				// at its default here is the failure, whether the reading is open, the probes, the
+				// stacks left — set from the parse's limits once the failure it carries them on is
+				// handed over (Rec), or from the reading it was carried from (Deep) — and every
+				// register.
+				header.Line("this         = default;");
 				header.Line("this.text    = text;");
-				header.Line("this.failure = default;");
-
-				if (OpenEnds)
-					header.Line("this.open    = false;");
 
 				if (cuts)
-				{
-					header.Line("this.segmentFrom = 0;");
 					header.Line("this.segmentEnd  = -1;");
-				}
 
 				if (_readerWays)
 					header.Line("this.ways    = ways;");
 
-				// A C# 8 struct auto-defaults nothing, and the floor is C# 8.
-				if (Probes)
-					header.Line("this.probes  = 0;");
-
-				// Set from the parse's limits once the failure it carries them on is handed over (Rec),
-				// or from the reading it was carried from (Deep).
-				if (Probes)
-					header.Line("this.stacksLeft = 0;");
-
 				foreach (var (_, name) in state)
 					header.Line($"this.{name} = {name};");
-
-				foreach (var (_, name) in registers)
-					header.Line($"this.{name} = default!;");
 
 				if (Probes)
 					header.Line("this.whole   = parserWhole;");

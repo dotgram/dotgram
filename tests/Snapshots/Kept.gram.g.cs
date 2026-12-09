@@ -868,17 +868,12 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, string parserSource, int[] parserStarts, int[] parserLengths, global::System.ReadOnlyMemory<char> parserWhole)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.probes  = 0;
-				this.stacksLeft = 0;
 				this.parserSource = parserSource;
 				this.parserStarts = parserStarts;
 				this.parserLengths = parserLengths;
-				this.last0 = default!;
-				this.unbuilt = default!;
-				this.keptPending0 = default!;
 				this.whole   = parserWhole;
 				this.memo    = ways.Memo;
 				this.memoAt  = ways.MemoAt;

@@ -1778,14 +1778,10 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_List_With1(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
 				this.values = values;
-				this.last0 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -2242,14 +2238,10 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_List(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
 				this.values = values;
-				this.last0 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -2700,15 +2692,10 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Small(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, int parserReading)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
 				this.parserReading = parserReading;
-				this.last0 = default!;
-				this.last1 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -3182,13 +3169,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Primary(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.last1 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

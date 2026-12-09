@@ -743,11 +743,9 @@ namespace DotGram.Snapshots
 
 				internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, DirectValues_DotGram values, global::System.ReadOnlyMemory<char> parserWhole)
 				{
+					this         = default;
 					this.text    = text;
-					this.failure = default;
 					this.ways    = ways;
-					this.probes  = 0;
-					this.stacksLeft = 0;
 					this.values = values;
 					this.whole   = parserWhole;
 				}

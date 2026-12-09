@@ -332,8 +332,8 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
 			}
 

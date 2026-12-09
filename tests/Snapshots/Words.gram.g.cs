@@ -322,10 +322,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Statement(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Statement(int pos)
@@ -678,10 +677,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Spaced_List(int pos)

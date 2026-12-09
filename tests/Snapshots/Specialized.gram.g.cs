@@ -512,11 +512,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_List(global::System.ReadOnlySpan<char> text, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.values = values;
-				this.last0 = default!;
-				this.unbuilt = default!;
 			}
 
 			public int Read_List(int pos)
@@ -697,11 +695,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_List_With1(global::System.ReadOnlySpan<char> text, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.values = values;
-				this.last0 = default!;
-				this.unbuilt = default!;
 			}
 
 			public int Read_List_With1(int pos)
@@ -882,11 +878,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_List_With2(global::System.ReadOnlySpan<char> text, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.values = values;
-				this.last0 = default!;
-				this.unbuilt = default!;
 			}
 
 			public int Read_List_With2(int pos)

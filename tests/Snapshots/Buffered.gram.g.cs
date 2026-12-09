@@ -638,10 +638,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Feed(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Feed(int pos)
@@ -1432,10 +1431,9 @@ namespace DotGram.Snapshots
 
 			internal ReaderBuf_DotGram_ParseFeed(BufferedText_DotGram text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Feed(int pos)
@@ -1854,10 +1852,9 @@ namespace DotGram.Snapshots
 
 			internal ReaderBufBytes_DotGram_ParseFeed(BufferedBytes_DotGram text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Feed(int pos)

@@ -123,15 +123,10 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, ImmediateValues_DotGram values)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
 				this.values = values;
-				this.last0 = default!;
-				this.last1 = default!;
-				this.unbuilt = default!;
-				this.replayed = default!;
-				this.replayedMore = default!;
 			}
 
 			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

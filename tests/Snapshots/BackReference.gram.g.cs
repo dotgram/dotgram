@@ -1807,9 +1807,8 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_LongString(global::System.ReadOnlySpan<char> text)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
-				this.unbuilt = default!;
 			}
 
 			public int Read_LongString(int pos)
@@ -2008,9 +2007,8 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_DollarQuoted(global::System.ReadOnlySpan<char> text)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
-				this.unbuilt = default!;
 			}
 
 			public int Read_DollarQuoted(int pos)
@@ -2262,9 +2260,8 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Quoted(global::System.ReadOnlySpan<char> text)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Quoted(int pos)
@@ -2395,10 +2392,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Heading(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Heading(int pos)
@@ -2634,10 +2630,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Between(global::System.ReadOnlySpan<char> text, Ways_DotGram ways)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Between(int pos)
@@ -2817,12 +2812,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Element(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, global::System.ReadOnlyMemory<char> parserWhole)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.probes  = 0;
-				this.stacksLeft = 0;
-				this.unbuilt = default!;
 				this.whole   = parserWhole;
 			}
 
@@ -3455,10 +3447,8 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Pair(global::System.ReadOnlySpan<char> text)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
-				this.last0 = default!;
-				this.unbuilt = default!;
 			}
 
 			public int Read_Pair(int pos)

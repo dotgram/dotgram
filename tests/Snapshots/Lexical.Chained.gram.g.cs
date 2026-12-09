@@ -838,15 +838,12 @@ namespace DotGram.Snapshots
 
 				internal Reader_DotGram(global::System.ReadOnlySpan<char> text, ImmediateValues_DotGram values, string parserSource, int[] parserStarts, int[] parserLengths)
 				{
+					this         = default;
 					this.text    = text;
-					this.failure = default;
 					this.values = values;
 					this.parserSource = parserSource;
 					this.parserStarts = parserStarts;
 					this.parserLengths = parserLengths;
-					this.last0 = default!;
-					this.last1 = default!;
-					this.unbuilt = default!;
 				}
 
 				public int Read_Program(int pos)

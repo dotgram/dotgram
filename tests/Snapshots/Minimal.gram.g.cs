@@ -5754,12 +5754,9 @@ namespace DotGram.Snapshots
 
 			internal Reader_DotGram_Sum(global::System.ReadOnlySpan<char> text, Ways_DotGram ways, global::System.ReadOnlyMemory<char> parserWhole)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
 				this.ways    = ways;
-				this.probes  = 0;
-				this.stacksLeft = 0;
-				this.last1 = default!;
 				this.whole   = parserWhole;
 			}
 
@@ -7965,9 +7962,8 @@ namespace DotGram.Snapshots
 
 			internal ReaderAt_DotGram_Text(global::System.ReadOnlySpan<char> text)
 			{
+				this         = default;
 				this.text    = text;
-				this.failure = default;
-				this.last0 = default!;
 			}
 
 			public int Read_Text(int pos)
