@@ -160,6 +160,72 @@ public sealed class ExpectedTablesTests
 		}
 	}
 
+	/// <summary>
+	/// Sets of many items are written as their runs, and build the arrays their items are, whether
+	/// the items stand one after another in the list or not.
+	/// </summary>
+	/// <remarks>
+	/// The items are numbered in the order the sets first name them, so a set of a hundred and fifty
+	/// key words is a run or two, the same without ten from its middle one more, and every third of
+	/// them fifty runs of one. Each is asked for by a text that stops where it is wanted: the refusal
+	/// names the words the grammar wrote there and no other, and what the class builds for a number
+	/// is what the source says the number names. A grammar of few items keeps its sets item by item,
+	/// which the other tests here read.
+	/// </remarks>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Sets_of_many_items_are_written_as_their_runs(bool utf8)
+	{
+		var words   = Enumerable.Range(0, 150).Select(static i => $"k{i:000}").ToArray();
+		var gapped  = words.Where(static (_, i) => i is < 25 or >= 35).ToArray();
+		var thirds  = words.Where(static (_, i) => i % 3 == 0).ToArray();
+		var written = static (string[] list) => string.Join(" | ", list.Select(static word => $"\"{word}\""));
+
+		var compiled = GramCompiler.Compile($$"""
+			wordboundary = ['a'..'z' | '0'..'9']
+			trivia = { ' '* }
+			All     = {{written(words)}}
+			Gapped  = {{written(gapped)}}
+			Thirds  = {{written(thirds)}}
+			Program = All & Gapped & Thirds & All & eof
+			parse Program
+			""", new GramCompilerOptions
+		{
+			Lexical = true, Utf8Literals = utf8, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+		EmittedCode.Quiet(compiled.Diagnostics);
+
+		var source = Assert.Single(compiled.Sources).Text;
+
+		// The reader of runs, and not the reader of items.
+		Assert.Contains("for (var last = item + value; item <= last; item++)", source, StringComparison.Ordinal);
+		Assert.DoesNotContain("set[i] = items[value];", source, StringComparison.Ordinal);
+
+		var assembly = EmittedCode.Compile(source, utf8Literals: utf8);
+		var type     = assembly.GetType("Grammar")!;
+		var sets     = SetsOf(source);
+
+		// What each number is built into is what the source says it names.
+		for (var id = 0; id < sets.Count; id++)
+			if (sets[id] is { } set)
+				Assert.Equal(set, Set(type, id));
+
+		// And what a refusal names is the words the grammar wrote where the text stops: each of
+		// them once, and no other.
+		foreach (var (input, wanted) in new[] { ("", words), ("k000", gapped), ("k000 k001", thirds), ("k000 k001 k147", words) })
+		{
+			var match = EmittedCode.Match(assembly, "Grammar", "TryParseProgram", input);
+			var named = Regex.Matches(match.Error!, "k[0-9]{3}").Select(static word => word.Value).ToArray();
+
+			Assert.False(match.IsSuccess);
+			Assert.Equal(wanted.Length, named.Length);
+			Assert.Equal(wanted, named.OrderBy(static word => word, StringComparer.Ordinal));
+		}
+
+		Assert.True(EmittedCode.Match(assembly, "Grammar", "TryParseProgram", "k007 k040 k033 k149").IsSuccess);
+	}
+
 	/// <summary>The array a generated class builds for the set numbered <paramref name="id"/>.</summary>
 	static string[] Set(Type type, int id)
 	{
@@ -212,6 +278,9 @@ public sealed class ExpectedTablesTests
 		var sets   = new string[]?[int.Parse(count.Groups[1].Value, CultureInfo.InvariantCulture)];
 		var header = ends[sets.Length - 1];
 
+		// Written as runs where the reader reads runs (ExpectedSets.Render): a grammar of few sets is item by item.
+		var inRuns = source.Contains("for (var last = item + value; item <= last; item++)", StringComparison.Ordinal);
+
 		for (var id = 0; id < sets.Length; id++)
 		{
 			if (numbers[id] < 0)
@@ -219,7 +288,22 @@ public sealed class ExpectedTablesTests
 
 			var first = ends.IndexOf(header + numbers[id]) + 1;
 
-			sets[id] = [.. numbers.Skip(first + 1).Take(numbers[first]).Select(index => items[index])];
+			if (!inRuns)
+			{
+				sets[id] = [.. numbers.Skip(first + 1).Take(numbers[first]).Select(index => items[index])];
+
+				continue;
+			}
+
+			// How many items, then its runs: the number of the first item of each, and how many of
+			// the items numbered after it follow.
+			var set = new string[numbers[first++]];
+
+			for (var filled = 0; filled < set.Length; first += 2)
+				for (var item = numbers[first]; item <= numbers[first] + numbers[first + 1]; item++)
+					set[filled++] = items[item];
+
+			sets[id] = set;
 		}
 
 		return sets;
