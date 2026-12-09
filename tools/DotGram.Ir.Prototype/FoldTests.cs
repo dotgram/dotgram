@@ -179,6 +179,52 @@ public sealed class FoldTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
+	/// The same programs printed — in TypeScript, calling the language and as machines with explicit frames, and in
+	/// C — read every text as the evaluator does: what is built where it is read, and where it is refused, the place,
+	/// the sets in their order and, in TypeScript, the words.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Folding))]
+	public void ThePrintedParsersReadAsTheEvaluator(string name)
+	{
+		var fixture  = Fixture(name);
+		var program  = Reading.Program(fixture.Grammar, new IrLowering.Options(AsRecorded: true));
+		var rule     = Graphs.Of(fixture.Grammar).Publications.First(one => one.MethodName == fixture.Entry).Rule.Name;
+		var inputs   = Inputs(name);
+		var outcomes = inputs.Select(input => new IrEvaluator(program, new RecordingHost()).ParseQuietlyFirst(fixture.Entry, input).Outcome).ToList();
+		var apart    = new List<string>();
+		var title    = "Fold-" + name;
+
+		foreach (var (target, answers) in new[]
+		{
+			("TypeScript",             Slices.TypeScript(title, program, fixture.Entry, inputs, frames: SliceFrames.None, said: true, messageOf: rule)),
+			("TypeScript recursive",   Slices.TypeScript(title, program, fixture.Entry, inputs, frames: SliceFrames.Recursive, said: true)),
+			("TypeScript in machines", Slices.TypeScript(title, program, fixture.Entry, inputs, frames: SliceFrames.All, said: true)),
+			("C",                      Slices.InC(title, program, fixture.Entry, inputs, said: true)),
+		})
+		{
+			Assert.Equal(inputs.Count, answers.Count);
+
+			for (var i = 0; i < inputs.Count && apart.Count < 30; i++)
+			{
+				var ours     = outcomes[i];
+				var expected = ours.Accepted
+					? ours.Line
+					: "R " + ours.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", ours.SaidSets.Select(index => RecorderContractTests.Set(program, index)));
+				var printed  = answers[i].Head.StartsWith('A') ? answers[i].Head : RecorderContractTests.Printed(program, answers[i]);
+
+				if (printed != expected)
+					apart.Add($"{Twin.Quoted(inputs[i])} in {target}: {printed}, the evaluator {expected}");
+				else if (!ours.Accepted && answers[i].Message is { } words &&
+					words != Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Position, inputs[i].Length)))
+					apart.Add($"{Twin.Quoted(inputs[i])} in {target} says {Twin.Quoted(words)}");
+			}
+		}
+
+		Assert.True(apart.Count == 0, string.Join("\n", apart));
+	}
+
+	/// <summary>
 	/// The ceiling is what keeps a refusal polynomial: after an operand that took its operators, a turn may not take
 	/// one the operand gave back, which would read the same text grouped the other way. Without it each operator an
 	/// operand gives back is a second reading, and a refusal after n of them costs two to the n (the evaluator passes
