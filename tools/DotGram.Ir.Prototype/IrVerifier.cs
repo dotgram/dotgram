@@ -90,6 +90,15 @@ static class IrVerifier
 
 		public void Run(bool entry)
 		{
+			// The strength a function with binding powers is read at stands open throughout: its call hands it in.
+			if (function.Strength is { } strength)
+			{
+				Declare(strength);
+
+				if (strength.Kind != IrSlotKind.Position)
+					Fault($"is read at a strength held in {strength}, which holds no number");
+			}
+
 			Visit(function.Body);
 
 			if (function.Result is { } result && !(_declared.TryGetValue(result.Index, out var held) && ReferenceEquals(held, result)))
@@ -199,8 +208,17 @@ static class IrVerifier
 					Used(build.Into, "a construction");
 					Asked(build.Fragment, build.Arguments, isGuard: false);
 
-					if (build.Into.Kind != IrSlotKind.Value)
+					if (build.Into.Kind is not (IrSlotKind.Value or IrSlotKind.Folded))
 						Fault($"builds into {build.Into}, which holds no value");
+
+					break;
+
+				case IrStmt.Climb climb:
+					if (!ReferenceEquals(climb.Strength, function.Strength))
+						Fault($"tries an operator at the strength of {climb.Strength}, which is not the one it is read at");
+
+					if (climb.Ceiling is { } ceiling)
+						Position(ceiling, "an operator's ceiling");
 
 					break;
 
@@ -315,6 +333,10 @@ static class IrVerifier
 
 			if (call.Unless is { } unless)
 				Unless(unless);
+
+			// A function with binding powers is handed a strength; any other, none.
+			if ((call.Strength >= 0) != (call.Target.Strength is not null))
+				Fault(call.Strength >= 0 ? $"hands {call.Target.Name} a strength it is not read at" : $"calls {call.Target.Name} at no strength");
 
 			if (call.Into is not { } into)
 				return;

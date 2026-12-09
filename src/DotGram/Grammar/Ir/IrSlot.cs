@@ -19,9 +19,17 @@ enum IrSlotKind
 
 	/// <summary>
 	/// A position a repetition's turns each write again: the ends of a text bound inside a
-	/// repetition. The one kind that is not assigned once.
+	/// repetition. Not assigned once; nor is the strength a turn of a rule with binding powers leaves the
+	/// next as its ceiling, a number it writes again the same way.
 	/// </summary>
 	Rebound,
+
+	/// <summary>
+	/// The value so far of a rule that comes back to itself on its left: written by its base, and again by
+	/// each turn of the loop over its tails, which takes it first. Not assigned once; put back where a turn
+	/// is undone, as any slot a turn writes is.
+	/// </summary>
+	Folded,
 }
 
 /// <summary>
@@ -32,8 +40,8 @@ enum IrSlotKind
 /// A slot is assigned once in a lifetime, and the lifetimes are short: a scope stands inside the
 /// region a reading is run again in and inside a repetition's turn, and an alternative or a turn
 /// that fails puts back the slots it is told to (<see cref="IrStmt.Choice.Resets"/>). So a printer
-/// needs no record of what was written to undo it. Two kinds are written more than once and say so
-/// (<see cref="IrSlotKind.List"/>, <see cref="IrSlotKind.Rebound"/>).
+/// needs no record of what was written to undo it. Three kinds are written more than once and say so
+/// (<see cref="IrSlotKind.List"/>, <see cref="IrSlotKind.Rebound"/>, <see cref="IrSlotKind.Folded"/>).
 /// </remarks>
 sealed class IrSlot(int index, string name, IrSlotKind kind, string? type)
 {

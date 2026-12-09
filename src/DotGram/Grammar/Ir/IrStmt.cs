@@ -99,7 +99,25 @@ abstract record IrStmt
 
 		/// <summary>The guard asked before <see cref="RefusesWith"/> is recorded, where the choice has one group led by a guard (<see cref="IrUnless"/>).</summary>
 		public IrUnless? Unless { get; init; }
+
+		/// <summary>
+		/// The strength a function written with binding powers is read at (<see cref="IrFunction.Strength"/>): what the
+		/// operator before the call asked of its operand, 0 — everything — where nothing asked; -1 for a function of no strength.
+		/// </summary>
+		public int Strength { get; init; } = -1;
 	}
+
+	/// <summary>
+	/// Whether an operator of a rule written with binding powers may be read here: at <paramref name="Level"/>, not
+	/// weaker than the strength the function is read at, and weaker than the operand read last where
+	/// <paramref name="Ceiling"/> holds one. Where it may not, the step fails and nothing is said: another reading
+	/// of the operator stands further out.
+	/// </summary>
+	/// <param name="Ceiling">
+	/// The strength the operand read last was read at, where a turn after it may not take what that operand would
+	/// have taken itself; null where the rule keeps none.
+	/// </param>
+	public sealed record Climb(int Level, IrSlot Strength, IrSlot? Ceiling) : IrStmt;
 
 	/// <summary>
 	/// The first alternative that reads, each from where the choice began. An alternative that
@@ -167,6 +185,15 @@ abstract record IrStmt
 
 		/// <summary>Whether the reading that records nothing writes down how far it got where <see cref="DoorShort"/> is said.</summary>
 		public bool DoorShortFurthest { get; init; } = true;
+
+		/// <summary>
+		/// What is noted where the door shuts on a fold's loop, the turns of which are the operators of a rule that
+		/// comes back to itself on its left: what could have gone on there; -1 for nothing. Noted, not failed on.
+		/// </summary>
+		public int Tails { get; init; } = -1;
+
+		/// <summary>Whether the reading that records nothing writes down how far it got where <see cref="Tails"/> is noted.</summary>
+		public bool TailsFurthest { get; init; } = true;
 
 		/// <summary>
 		/// What is recorded where the turns stop at the most short of the fewest, a count whose bounds crossed

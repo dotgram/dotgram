@@ -108,8 +108,8 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// the C# parser by the parity of the refusals (<see cref="RecordSiteParityTests"/>) — but two, pinned here
 	/// as not reached, by kind:
 	/// <list type="bullet">
-	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: the lowering reads no fold, a rule
-	/// that recurses on its left (it is unsupported there), so no lowered grammar has the place.</item>
+	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: no fixture here recurses on its left;
+	/// the folds and the calculator are read, and the place held, by <see cref="FoldTests"/>.</item>
 	/// <item><c>OptionalSite</c>, a choice ending in an empty alternative read behind a door: the reader prints
 	/// it only for a choice the normalizer leaves ending in nothing, and no grammar tried here gives one — an
 	/// optional (<c>X?</c>) is a repetition of at most one turn, behind a repetition's door, and an empty

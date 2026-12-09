@@ -932,7 +932,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		_measured = Measured is { } measured ? ResumptionSites.Of(program, measured) : null;
 	}
 
-	bool Run(IrFunction function, out object? value)
+	bool Run(IrFunction function, out object? value, int strength = -1)
 	{
 		var frame = new object?[function.SlotCount];
 		var outer = _current;
@@ -947,6 +947,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			CallsWithPlaces++;
 
 		Array.Fill(frame, Unset);
+
+		// A function with binding powers is read at the strength its call hands it.
+		if (function.Strength is { } given)
+			frame[given.Index] = strength;
 
 		var read = Exec(function.Body, frame);
 
@@ -1324,7 +1328,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 				try
 				{
-					read = Run(call.Target, out value);
+					read = Run(call.Target, out value, call.Strength);
 				}
 				finally
 				{
@@ -1531,6 +1535,9 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					{
 						if (turns < min && repeat.DoorShort >= 0 && (repeat.DoorShortFurthest || !_silent))
 							Refuse(_p, repeat.DoorShort);
+
+						if (repeat.Tails >= 0 && (repeat.TailsFurthest || !_silent))
+							Refuse(_p, repeat.Tails);
 
 						break;
 					}
@@ -1757,6 +1764,11 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 				return true;
 
+			// An operator at a level the reading may not take here: not read, and nothing said.
+			case IrStmt.Climb climb:
+				return climb.Level >= (int)frame[climb.Strength.Index]! &&
+					(climb.Ceiling is not { } ceiling || climb.Level < (int)frame[ceiling.Index]!);
+
 			case IrStmt.Guard guard:
 				if (host.Guard(guard.Fragment, [.. guard.Arguments.Select(argument => Eval(argument, frame))]))
 					return true;
@@ -1945,7 +1957,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	static void Set(object?[] frame, IrSlot slot, object? value)
 	{
 		// The promise of a slot that is not rebound: one assignment in one lifetime.
-		if (slot.Kind != IrSlotKind.Rebound && frame[slot.Index] != Unset)
+		if (slot.Kind is not (IrSlotKind.Rebound or IrSlotKind.Folded) && frame[slot.Index] != Unset)
 			throw new IrContractViolation(slot + " is assigned a second time in one lifetime.");
 
 		frame[slot.Index] = value;

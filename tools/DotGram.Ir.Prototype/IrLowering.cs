@@ -75,6 +75,11 @@ sealed partial class IrLowering
 	HashSet<TextBinding>               _rebound = [];
 	IrSlot?                            _result;
 	bool                               _complete;
+	Fold?                              _fold;
+	IReadOnlyDictionary<Node, int>?    _levels;
+	IrSlot?                            _strength;
+	IrSlot?                            _ceiling;
+	List<string>                       _accumulators = [];
 
 	/// <summary>The write decisions of every machine of the plan that has readers.</summary>
 	readonly IReadOnlyList<WriteDecisions> _decisions;
@@ -260,22 +265,46 @@ sealed partial class IrLowering
 			var value = new IrSlot(0, "value", IrSlotKind.Value, null);
 			var from  = new IrSlot(1, "from", IrSlotKind.Position, null);
 
+			// The trivia the rule sees stands before its first item and after its last too, where nothing of
+			// the rule's own reads it: a publication reads it at both ends of the input.
+			IrStmt[] around = [];
+			var      whole  = read.Complete;
+
+			if (_graph.Trivia.TryGetValue(publication.Rule, out var trivia))
+			{
+				if (trivia is Node.Call { Arguments.Count: 0 } skipped && _functions.TryGetValue(skipped.Rule, out var skipping))
+					around = [new IrStmt.Call(skipping, null, false)];
+				else
+				{
+					around = [new IrStmt.Opaque("trivia at the ends of a publication that is no call of a rule")];
+					whole  = false;
+				}
+			}
+
 			// A rule that builds nothing is worth the text it read, which here is the whole input.
 			IrStmt body = new IrStmt.Scope([value, from], new IrStmt.Block(read.Result is null
 				?
 				[
+					.. around,
 					new IrStmt.Assign(from, IrExpr.Position.Instance),
-					new IrStmt.Call(read, null, false),
+					new IrStmt.Call(read, null, false) { Strength = read.Strength is null ? -1 : 0 },
+					.. around,
 					new IrStmt.MatchEnd(Expect("end of input")),
 					new IrStmt.Assign(value, new IrExpr.Text(from)),
 				]
-				: [new IrStmt.Call(read, value, false), new IrStmt.MatchEnd(Expect("end of input"))]));
+				:
+				[
+					.. around,
+					new IrStmt.Call(read, value, false) { Strength = read.Strength is null ? -1 : 0 },
+					.. around,
+					new IrStmt.MatchEnd(Expect("end of input")),
+				]));
 
 			entry.Body      = read.Decides ? new IrStmt.Replay(body) { Defers = DefersAt(publication.Rule, RetrySite.Entry) } : body;
 			entry.Result    = value;
 			entry.SlotCount = 2;
 			entry.Decides   = false;
-			entry.Complete  = read.Complete;
+			entry.Complete  = whole;
 
 			_program.Functions.Add(entry);
 			_program.Entries[publication.MethodName] = entry;
@@ -341,9 +370,9 @@ sealed partial class IrLowering
 
 		var body = _graph.Bodies[rule];
 
-		if (_graph.Folds.ContainsKey(rule) || _graph.Climbing.ContainsKey(rule) || _graph.Lifted.ContainsKey(rule) || _graph.Externals.ContainsKey(rule))
+		if (_graph.Lifted.ContainsKey(rule) || _graph.Externals.ContainsKey(rule))
 		{
-			function.Body     = Unsupported(body, "a rule with a fold, binding powers, a lift or an external");
+			function.Body     = Unsupported(body, "a rule with a lift or an external");
 			function.Complete = false;
 
 			foreach (var _ in NodeWalk.Descendants(body))
@@ -358,14 +387,19 @@ sealed partial class IrLowering
 					if (inner is Node.Bind bind)
 						_rebound.Add(bind.Binding);
 
+		// A fold writes its value again with each tail it reads.
 		if (Valued(rule))
-			_result = NewSlot("result", IrSlotKind.Value, _graph.Types.TryGetValue(rule, out var type) ? type : null);
+			_result = NewSlot("result", _graph.Folds.ContainsKey(rule) ? IrSlotKind.Folded : IrSlotKind.Value, _graph.Types.TryGetValue(rule, out var type) ? type : null);
+
+		// A capture a tail of a fold makes is the tail's own, written again by each turn: one value, not a list.
+		var perTurn = _graph.Folds.TryGetValue(rule, out var folded) ? Turned(folded.Loop) : [];
 
 		if (_graph.Results.TryGetValue(rule, out var members))
 		{
 			foreach (var member in members)
 			{
-				var slot = NewSlot(member.Name, member.IsSequence ? IrSlotKind.List : IrSlotKind.Value,
+				var kind = perTurn.Contains(member.Name) ? IrSlotKind.Folded : member.IsSequence ? IrSlotKind.List : IrSlotKind.Value;
+				var slot = NewSlot(member.Name, kind,
 					member.Rule is { } built && _graph.Types.TryGetValue(built, out var memberType) ? memberType : null);
 
 				_members[member.Name] = slot;
@@ -382,8 +416,35 @@ sealed partial class IrLowering
 			}
 		}
 
+		// A rule that comes back to itself on its left reads its bases and then a loop over its tails, each tail
+		// taking the value so far as its accumulator. One written with binding powers is read at a strength, and
+		// keeps the strength its last operand was read at as the ceiling of the turns after it.
+		_fold     = _graph.Folds.TryGetValue(rule, out var fold) ? fold : null;
+		_levels   = _graph.Climbing.TryGetValue(rule, out var levels) ? levels : null;
+		_strength = _levels is null ? null : NewSlot("strength", IrSlotKind.Position, null);
+		_ceiling  = _levels is { Count: > 0 } ? NewSlot("ceiling", IrSlotKind.Rebound, null) : null;
+
+		function.Strength = _strength;
+
+		// What a tail calls the value so far is no capture of the rule as written again: a slot of its own.
+		_accumulators = [];
+
+		if (_fold is not null)
+		{
+			foreach (var name in _fold.Accumulators.Values.Distinct(StringComparer.Ordinal))
+			{
+				if (_result is not null && !_members.ContainsKey(name))
+					_members[name] = NewSlot(name, IrSlotKind.Folded, _result.Type);
+
+				_accumulators.Add(name);
+			}
+		}
+
 		var following = _follow.TryGetValue(rule, out var known) ? known : FollowSets.Continuation.All;
 		var lowered   = Lower(body, following, []);
+
+		if (_ceiling is not null)
+			lowered = new IrStmt.Block([new IrStmt.Assign(_ceiling, new IrExpr.Number(int.MaxValue)), lowered]);
 
 		// A slot has one lifetime: where a scope inside the body declares it — the start of a text a
 		// capture cuts — the function's own scope does not declare it again.
@@ -391,10 +452,33 @@ sealed partial class IrLowering
 
 		Declared(lowered, inside);
 
-		function.Body      = new IrStmt.Scope([.. _slots.Where(slot => !inside.Contains(slot))], lowered);
+		// The strength is handed in by the call, not declared by the body.
+		function.Body      = new IrStmt.Scope([.. _slots.Where(slot => !inside.Contains(slot) && slot != _strength)], lowered);
 		function.Result    = _result;
 		function.SlotCount = _slots.Count;
 		function.Complete  = _complete;
+	}
+
+	/// <summary>The names a fold's loop captures in a turn of its own, not inside a repetition of the turn.</summary>
+	static HashSet<string> Turned(Node loop)
+	{
+		var names = new HashSet<string>(StringComparer.Ordinal);
+
+		Walk(((Node.Repeat)loop).Body);
+
+		return names;
+
+		void Walk(Node node)
+		{
+			if (node is Node.Repeat or Node.Counted)
+				return;
+
+			if (node is Node.Capture capture)
+				names.Add(capture.Name);
+
+			foreach (var child in node.Children)
+				Walk(child);
+		}
 	}
 
 	/// <summary>The slots the scopes of a statement declare.</summary>
@@ -473,7 +557,49 @@ sealed partial class IrLowering
 		return _options.OmitResets ? [] : [.. assigned.OrderBy(static slot => slot.Index)];
 	}
 
+	/// <summary>
+	/// A node lowered; an alternative of a fold or of a rule with binding powers with what it says besides: a tail of a
+	/// rule with binding powers tried only at a strength it may be read at, a tail of a fold given the value so far, and
+	/// what an alternative leaves the next turn as its ceiling.
+	/// </summary>
 	IrStmt Lower(Node node, FollowSets.Continuation following, HashSet<IrSlot> assigned)
+	{
+		if (_fold is null && _levels is null)
+			return LowerNode(node, following, assigned);
+
+		var accumulates = _fold is not null && _fold.Accumulators.TryGetValue(node, out var accumulator);
+		var level       = _levels is not null && _levels.TryGetValue(node, out var at) ? at : -1;
+		var ceils       = _ceiling is not null && _graph.Ceilings.TryGetValue(node, out var after) && (level >= 0 || after >= 0) ? after : (int?)null;
+
+		if (!accumulates && level < 0 && ceils is null)
+			return LowerNode(node, following, assigned);
+
+		var items = new List<IrStmt>();
+
+		if (level >= 0)
+			items.Add(new IrStmt.Climb(level, _strength!, _ceiling));
+
+		if (accumulates)
+		{
+			if (_result is null || !_members.TryGetValue(_fold!.Accumulators[node], out var into))
+				return Unsupported(node, "a fold whose accumulator is no member of a rule with a value");
+
+			items.Add(new IrStmt.Assign(into, new IrExpr.Slot(_result)));
+			assigned.Add(into);
+		}
+
+		items.Add(LowerNode(node, following, assigned));
+
+		if (ceils is { } strength)
+		{
+			items.Add(new IrStmt.Assign(_ceiling!, new IrExpr.Number(strength >= 0 ? strength : int.MaxValue)));
+			assigned.Add(_ceiling!);
+		}
+
+		return new IrStmt.Block(items);
+	}
+
+	IrStmt LowerNode(Node node, FollowSets.Continuation following, HashSet<IrSlot> assigned)
 	{
 		_program.GraphNodes++;
 
@@ -622,7 +748,7 @@ sealed partial class IrLowering
 
 			case Node.Call call:
 				return _functions.TryGetValue(call.Rule, out var target)
-					? new IrStmt.Call(target, null, false) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call) }
+					? new IrStmt.Call(target, null, false) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call), Strength = StrengthOf(call) }
 					: Unsupported(node, "a call of a rule with no body");
 
 			default:
@@ -703,6 +829,10 @@ sealed partial class IrLowering
 				DoorShort         = door.Items.Count > 0 ? Expect(door) : -1,
 				DoorShortFurthest = door.Furthest,
 			};
+
+			// A fold's loop notes, where its door shuts, what could have gone on there.
+			if (Asked(Fact<TailsSite>(at), misses: false) is { } tails)
+				repeat = repeat with { Tails = Expect(tails), TailsFurthest = tails.Furthest };
 
 			// A count read as a run of one test a character says that test's set wherever it stops short of the fewest.
 			if (at is Node.Counted && door.Scanned && turn is IrStmt.MatchSet scanned && scanned.Expected >= 0)
@@ -1061,7 +1191,7 @@ sealed partial class IrLowering
 		{
 			_program.GraphNodes++;
 
-			return new IrStmt.Call(target, slot, slot.Kind == IrSlotKind.List) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call) };
+			return new IrStmt.Call(target, slot, slot.Kind == IrSlotKind.List) { Says = Saying(call), Names = Naming(call), GivesBack = GivingBack(call), Strength = StrengthOf(call) };
 		}
 
 		var from = NewSlot(capture.Name + "From", IrSlotKind.Position, null);
@@ -1121,6 +1251,12 @@ sealed partial class IrLowering
 		return new IrStmt.Block([body, build]);
 	}
 
+	/// <summary>The strength a call of a rule with binding powers reads it at: what the operator before it asked, everything where none did; -1 for any other rule.</summary>
+	int StrengthOf(Node.Call call)
+	{
+		return _graph.Climbing.ContainsKey(call.Rule) ? _graph.Powers.TryGetValue(call, out var power) ? power : 0 : -1;
+	}
+
 	static IrExpr Read(IrSlot slot)
 	{
 		return slot.Kind == IrSlotKind.List ? new IrExpr.Items(slot) : new IrExpr.Slot(slot);
@@ -1160,6 +1296,9 @@ sealed partial class IrLowering
 		var parameters = _graph.Results.TryGetValue(_rule, out var members)
 			? members.Where(member => names.Contains(member.Name)).Select(static member => member.Name).ToList()
 			: [];
+
+		// A tail of a fold takes the value so far first: it is what the rule's own call on its left built.
+		parameters.InsertRange(0, _accumulators.Where(name => names.Contains(name) && !parameters.Contains(name)));
 
 		var namesParser = names.Any(static name => name.StartsWith("parser", StringComparison.Ordinal) || name == "context");
 

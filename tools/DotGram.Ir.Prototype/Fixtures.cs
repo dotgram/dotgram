@@ -227,6 +227,65 @@ static class Grammars
 		""";
 
 	/// <summary>
+	/// The same language left-recursive: each level of precedence a rule that comes back to itself
+	/// first, which the generator folds into its bases and a loop over its tails.
+	/// </summary>
+	public const string Folded = """
+		Sum  : @V = left: Sum & '+' & right: Term  => @(Twin.C(0, left, right))
+		          | left: Sum & '-' & right: Term  => @(Twin.C(1, left, right))
+		          | t: Term                        => @(Twin.C(2, t))
+		Term : @V = left: Term & '*' & right: Atom => @(Twin.C(3, left, right))
+		          | a: Atom                        => @(Twin.C(4, a))
+		Atom : @V
+			= '(' & s: Sum & ')'      => @(Twin.C(5, s))
+			| d: ['0'..'9']+          => @(Twin.C(6, d))
+
+		parse Sum
+		""";
+
+	/// <summary>
+	/// The calculator of the examples, its constructions numbered calls: one rule with binding powers,
+	/// left-associative operators at two strengths, a right-associative power and a prefix minus.
+	/// </summary>
+	public const string Calculator = """
+		trivia = [' ']*
+
+		Expr : @V = left: Expr & '+' & right: Expr  << 1 => @(Twin.C(0, left, right))
+		          | left: Expr & '-' & right: Expr  << 1 => @(Twin.C(1, left, right))
+		          | left: Expr & '*' & right: Expr  << 2 => @(Twin.C(2, left, right))
+		          | left: Expr & '/' & right: Expr  << 2 => @(Twin.C(3, left, right))
+		          | left: Expr & '^' & right: Expr  >> 3 => @(Twin.C(4, left, right))
+		          | '-' & operand: Expr             >> 3 => @(Twin.C(5, operand))
+		          | '(' & inner: Expr & ')'              => @(Twin.C(6, inner))
+		          | d: { ['0'..'9']+ }                   => @(Twin.C(7, d))
+
+		Whole : @V = { e: Expr } => @(Twin.C(8, e))
+
+		parse Whole
+		""";
+
+	/// <summary>
+	/// The calculator without its spacing: nothing stands before the item that tells its operators apart. And read
+	/// without braces, where what follows can fail and ask the expression to give operators back.
+	/// </summary>
+	public const string Climbing = """
+		Expr : @V = left: Expr & '+' & right: Expr  << 1 => @(Twin.C(0, left, right))
+		          | left: Expr & '-' & right: Expr  << 1 => @(Twin.C(1, left, right))
+		          | left: Expr & '*' & right: Expr  << 2 => @(Twin.C(2, left, right))
+		          | left: Expr & '/' & right: Expr  << 2 => @(Twin.C(3, left, right))
+		          | left: Expr & '^' & right: Expr  >> 3 => @(Twin.C(4, left, right))
+		          | '-' & operand: Expr             >> 3 => @(Twin.C(5, operand))
+		          | '(' & inner: Expr & ')'              => @(Twin.C(6, inner))
+		          | d: { ['0'..'9']+ }                   => @(Twin.C(7, d))
+
+		Whole : @V = { e: Expr } => @(Twin.C(8, e))
+		Loose : @V = e: Expr & ';' => @(Twin.C(9, e))
+
+		parse Whole
+		parse Loose
+		""";
+
+	/// <summary>
 	/// A repetition the proofs settle, each of whose turns opens a way that outlives it: a failure
 	/// at the end gives the turns back one by one, each through a way inside a turn.
 	/// </summary>
@@ -576,7 +635,7 @@ static class Grammars
 	// they were rewritten (the same text, with the constructions taken out: what is read is the same). They are the fixtures the refusal
 	// plan is held to: a refusal that re-reads a prefix for every turn it gives back is the class the resumable replay is for, and the
 	// seal of a group the one the descent work is for. DotGram.Tests.Slow keeps the whole sources and counts them in C#. The calculator and
-	// the filter language are not here: both are one rule with binding powers, which the sketch does not read yet.
+	// the filter language are not here: both are one rule with binding powers, read by FoldTests.
 
 	/// <summary>The YAML subset before its runs were made atomic.</summary>
 	public const string ShapeYaml = """
@@ -653,6 +712,9 @@ static class Grammars
 [Gram(Grammars.Throwing, Carrier = GramCarrier.Immediate)]              static partial class ThrowingParser;
 [Gram(Grammars.GivenBackTwice, Carrier = GramCarrier.Immediate)]        static partial class GivenBackTwiceParser;
 [Gram(Grammars.Arithmetic, Carrier = GramCarrier.Immediate)]            static partial class ArithmeticParser;
+[Gram(Grammars.Folded, Carrier = GramCarrier.Immediate)]                static partial class FoldedParser;
+[Gram(Grammars.Calculator, Carrier = GramCarrier.Immediate)]            static partial class CalculatorParser;
+[Gram(Grammars.Climbing, Carrier = GramCarrier.Immediate)]              static partial class ClimbingParser;
 [Gram(Grammars.Config, Carrier = GramCarrier.Immediate)]                static partial class ConfigParser;
 [Gram(Grammars.SettledBefore, Carrier = GramCarrier.Immediate)]         static partial class SettledBeforeParser;
 [Gram(Grammars.SealedBefore, Carrier = GramCarrier.Immediate)]          static partial class SealedBeforeParser;

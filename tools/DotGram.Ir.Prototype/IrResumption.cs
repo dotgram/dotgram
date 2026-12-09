@@ -252,7 +252,7 @@ sealed class ResumptionSites
 			case IrStmt.MatchText { IgnoreCase: false, Text.Length: > 0 } text:
 				return ([new CharRange(text.Text[0], text.Text[0])], false);
 
-			case IrStmt.MatchEnd or IrStmt.Assign or IrStmt.Append or IrStmt.Construct or IrStmt.Guard:
+			case IrStmt.MatchEnd or IrStmt.Assign or IrStmt.Append or IrStmt.Construct or IrStmt.Guard or IrStmt.Climb:
 				return ([], true);
 
 			case IrStmt.Call call:
