@@ -4767,6 +4767,27 @@ static partial class CSharpEmitter
 				Untied_DotGram(more, tied);
 		}
 		// </gave>
+		// <namedbefore>
+
+		/// <summary>
+		/// What is named at a place before a call of a rule said by its name (<c>Refuse_DotGram_Named</c>): -1 where
+		/// nothing is, the furthest refusal standing short of the place or naming nothing yet, and otherwise how
+		/// many sets have tied there.
+		/// </summary>
+		/// <remarks>
+		/// Written once: where it is asked it was the same three conditions before every such call, more than one
+		/// per cent of the text T-SQL's parser is written in. Still compiled where it is asked, so that the reading
+		/// that records, which a refused input is read by, pays no call for it; the reading every input pays for
+		/// asks whether it is quiet and nothing more, as it did.
+		/// </remarks>
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static int NamedBefore_DotGram(ref Failure failure, int at)
+		{
+			return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)
+				? -1
+				: failure.ExpectedMore?.Count ?? 0;
+		}
+		// </namedbefore>
 
 		/// <summary>Whether any of the sets that tied holds a rule's own words (<c>Spoke_DotGram(string[])</c>).</summary>
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
