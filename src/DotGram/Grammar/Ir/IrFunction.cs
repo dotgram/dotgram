@@ -44,6 +44,12 @@ sealed class IrFunction(int index, string name)
 
 	/// <summary>Whether everything in its body was lowered.</summary>
 	public bool Complete { get; set; } = true;
+
+	/// <summary>
+	/// The slot the strength it is read at is put in when it is called, for a rule written with binding powers
+	/// (<see cref="IrStmt.Call.Strength"/>); null for every other.
+	/// </summary>
+	public IrSlot? Strength { get; set; }
 }
 
 /// <summary>
