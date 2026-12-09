@@ -2801,6 +2801,38 @@ sealed partial class Machine
 							}
 						}
 
+						// And where what has to follow it is one of a few tokens, or a rule only a few
+						// tokens begin: the same question, asked as a door asks it (Door). What may
+						// read nothing, or begin with anything, is not asked for; nor what many tokens
+						// begin, an operand say, where the token is there nearly every time and the
+						// question was only one more to ask before the guard (FewBegin).
+						else if (parts[i] is Node.Guard before && i + 1 < parts.Count && TokenFirst(before) &&
+							Doorway([parts[i + 1]]) is { } doorway && FewBegin(doorway) &&
+							Door([parts[i + 1]]) is { } begun)
+						{
+							var door = $"open{_doors++}";
+
+							using (code.Block("if (failure.Quiet)"))
+							{
+								code.Line($"var {door} = {machine.RawWithin("p")};");
+								code.Line();
+
+								using (code.Block($"if ({door})"))
+								{
+									code.Line($"c = {machine.ReadAt("p")};");
+									code.Line($"{door} = {begun};");
+								}
+
+								code.Line();
+
+								using (code.Block($"if (!{door})"))
+								{
+									code.Line(Refusal("null"));
+									code.Line(Fails());
+								}
+							}
+						}
+
 						Emit(code, parts[i], follows[i], still);
 
 						_wordLook = null;
@@ -7266,6 +7298,27 @@ sealed partial class Machine
 					return false;
 
 			return true;
+		}
+
+		/// <summary>
+		/// Whether so few tokens begin what follows a guard that the token in hand is worth asking for
+		/// before the guard (<see cref="TokenFirst"/>): no more than four.
+		/// </summary>
+		/// <remarks>
+		/// The question pays where the token is usually not there, and costs where it usually is. A
+		/// name after a word, a bracket after a name, is one token of hundreds, and a reading tried at
+		/// every word finds it now and then. An operand after an operator is there nearly every time:
+		/// PostgreSQL's arithmetic asks a guard between the two at thirteen places, and asking for the
+		/// operand's token first made its ordinary SELECT a quarter of a per cent slower.
+		/// </remarks>
+		static bool FewBegin(FirstSets.First begins)
+		{
+			var kinds = 0;
+
+			foreach (var range in begins.Ranges)
+				kinds += range.To - range.From + 1;
+
+			return kinds <= 4;
 		}
 
 		void EmitGuard(Writer code, Node.Guard guard, string? expected = null)
