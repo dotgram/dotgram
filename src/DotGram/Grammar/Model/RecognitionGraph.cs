@@ -1163,6 +1163,13 @@ sealed class RecognitionGraph(
 	/// </summary>
 	internal HashSet<RuleSymbol>? UnsureFollows { get; set; }
 
+	/// <summary>
+	/// How many times working out <see cref="FollowByRule"/> walked a rule's body: once for every
+	/// rule, and once more for each time what may follow it grew. The work the fixed point did, which
+	/// a test holds to its bound.
+	/// </summary>
+	internal int FollowWalks { get; set; }
+
 	/// <summary>Whether <see cref="FirstByRule"/> has stopped growing.</summary>
 	/// <remarks>
 	/// Not the same as its being there: it is set before its fixed point begins, so that a rule
