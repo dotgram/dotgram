@@ -2574,6 +2574,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
