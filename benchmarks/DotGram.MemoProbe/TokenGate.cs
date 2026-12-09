@@ -113,8 +113,14 @@ static class Gate
 				("design", DesignFlags, false),
 			};
 
+			// A control written `name@carrier` is aimed on that carrier alone: the ingredient is written nowhere else.
 			foreach (var control in family.Controls)
-				variants.Add(("break=" + control, DesignFlags + " break=" + control, true));
+			{
+				var parts = control.Split('@');
+
+				if (parts.Length == 1 || parts[1] == carrier)
+					variants.Add(("break=" + parts[0], DesignFlags + " break=" + parts[0], true));
+			}
 
 			foreach (var control in family.Informational)
 				variants.Add(("break=" + control + " (info)", DesignFlags + " break=" + control, false));

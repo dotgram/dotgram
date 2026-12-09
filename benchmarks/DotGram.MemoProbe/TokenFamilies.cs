@@ -41,7 +41,7 @@ static class Families
 
 	internal static List<Family> All()
 	{
-		return [Unit(), Look(), Strength(), LookValue(), LookNest(), Looks(), Held(), RanOut()];
+		return [Unit(), Look(), Strength(), LookValue(), LookCell(), LookNest(), Looks(), Held(), RanOut()];
 	}
 
 	/// <summary>
@@ -324,6 +324,74 @@ static class Families
 		pair.Add("}");
 
 		return pair;
+	}
+
+	/// <summary>
+	/// The class of a look's cell (0.4.0's lookahead memo, on the immediate carrier): a look that reads a rule whole,
+	/// then the same rule read again after the look (0.4.0's own test grammar). A success read inside the look
+	/// recorded nothing it refused on its way, so it is kept with its end complemented and serves only asks inside a
+	/// look; kept as recorded, it is served to the reading after the look, and what that reading refuses inside the
+	/// rule goes unsaid.
+	/// </summary>
+	static Family LookCell()
+	{
+		const string grammar = """
+			trivia = { (' ' | '\t' | '\r' | '\n')* }
+
+			namespace Token
+			{
+				trivia = none
+
+				Name = ['a'..'z']+
+			}
+
+			Start : @string = v: V & eof => @(v)
+
+			V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @("[" + s + "]") | n: Token.Name => @(n)
+
+			S : @string = n: Token.Name & ('/' & v: V)? => @(v is null ? n : n + "/" + v)
+
+			parse Start
+			""";
+
+		return new Family(
+			"lookcell",
+			"the class of a look's cell",
+			grammar,
+			"",
+			["[! a / [! a / a]]", "[! a / [a / [! a]]]", "[a / [! a / a]]", "[! a / [! a / a]", "[! a / [! a / ]]", "[! a / [! a / a / a]]", "[! a / [! a a]]", "[! a / [! a] a]", "[! a / a] x", "[! a / [! a / [! a / a", "[!"],
+			random =>
+			{
+				var budget = new Budget(random.Next(2, 30));
+
+				return Inputs.Shaped(random, LookCellV(random, budget, random.Next(1, 7)), ["[", "]", "!", "/", "a", "b"]);
+			},
+			["lookcellrecorded@immediate"],
+			[],
+			[("look-cells", "failure.Looking == 0 ? p : ~p"), ("look-class", "ways.LookFail(")]);
+	}
+
+	static List<string> LookCellV(Random random, Budget budget, int depth)
+	{
+		if (depth <= 0 || random.Next(100) < 20 || !budget.Take(4))
+			return [Inputs.Pick(random, "a", "b")];
+
+		var tokens = new List<string> { "[" };
+
+		if (random.Next(3) != 0)
+			tokens.Add("!");
+
+		tokens.Add(Inputs.Pick(random, "a", "b"));
+
+		if (random.Next(100) < 70)
+		{
+			tokens.Add("/");
+			tokens.AddRange(LookCellV(random, budget, depth - 1));
+		}
+
+		tokens.Add("]");
+
+		return tokens;
 	}
 
 	/// <summary>

@@ -975,7 +975,8 @@ sealed partial class Machine
 	/// (the probe's <c>break=</c>): <c>lookasrecorded</c> (a failure inside a look goes to the recorded class),
 	/// <c>nostrength</c> (a climbing rule's bit is asked and set at every strength), <c>lookends</c> (the scratch's
 	/// own success half inside a look), <c>sharedpart</c> (every remembered alternative shares one bit),
-	/// <c>nostrengthrule</c> (only the rule's bit at every strength, the turn's keeps it).
+	/// <c>nostrengthrule</c> (only the rule's bit at every strength, the turn's keeps it), <c>lookcellrecorded</c> (a
+	/// success a look's cell keeps inside a look is stored as recorded).
 	/// </summary>
 	internal static string PrototypeBreak = "";
 
@@ -1213,7 +1214,9 @@ sealed partial class Machine
 		if (!looked)
 			when.Add($"p - pos >= {KeptSpan}");
 
-		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
+		// Scratch (memo prototype), a control only (`lookcellrecorded`): a success inside a look is stored as recorded,
+		// its end not complemented, and so is served outside a look too.
+		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked && !Breaks("lookcellrecorded") ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
 
 		file.Line("Kept:");
 
