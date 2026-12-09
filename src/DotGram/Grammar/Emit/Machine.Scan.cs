@@ -408,6 +408,197 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// Whether the readers read every call of a rule by its method, as they did before a quiet reading
+	/// scanned one first (<see cref="QuietScan"/>): set only by a harness that compiles one grammar both
+	/// ways and holds the two to each other.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ReadsLexemesByMethod = new();
+
+	/// <summary>
+	/// Whether a scanner reads a run of exactly a few turns of one character a turn at a time, as it did before
+	/// it tested them where they all stand (ScanWriter.EmitRepeat): set only by a harness that compiles one
+	/// grammar both ways and holds the two to each other.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ReadsFixedRunsByTurns = new();
+
+	/// <summary>
+	/// The scan a reader makes of a call of <paramref name="rule"/> in a quiet reading, before the rule's own
+	/// method is asked; null where the call is read by the method alone.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A rule with a scanner keeps no records and has one reading wherever it is called (<see cref="Scans"/>),
+	/// so the scan ends where the method would end, and refuses where it would refuse. What the two differ in
+	/// is what they write down, and a quiet reading writes down one thing: how far it got, which the reading
+	/// that records after it takes as the place below which it tries no turn behind a shut door
+	/// (<c>Failure.Doors</c>). A scan that matched writes nothing, and the method that matched leaves that
+	/// place where it was or further on, never nearer: so the reading that records begins its doors no later
+	/// than it did, and says what it said. A scan that refused is followed by the method, which writes what it
+	/// always wrote. The reading that records is not touched at all.
+	/// </para>
+	/// <para>
+	/// Not in a trace build, whose sink is told every rule entered; not over kinds, where no rule is scanned;
+	/// not where a window feeds the reading, which asks every scanner whether the input ran out; and not a
+	/// rule the trivia reaches, which is read under the trivia's own rule of what is recorded.
+	/// </para>
+	/// </remarks>
+	internal string? QuietScan(RuleSymbol rule)
+	{
+		return QuietScan(rule, "p");
+	}
+
+	/// <summary>
+	/// Whether the readers ask the seam at every place it is woven, as they did before the call stood behind a
+	/// test of the character there (<see cref="SeamDoor"/>): set only by a harness that compiles one grammar both
+	/// ways and holds the two to each other.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ReadsEverySeam = new();
+
+	/// <summary>
+	/// The test, of the character in <c>c</c>, that the trivia <paramref name="owner"/> is spaced with can begin
+	/// at it, where a call of <paramref name="called"/> is that trivia and the test says all there is to say; null
+	/// for any other call.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The trivia may read nothing (GRAM4003), so at a character none of its readings begins with it reads
+	/// nothing. It also says nothing there: inside the trivia a refusal is recorded only where the input ran out
+	/// (docs/syntax.md §7.5), and with a character standing that no literal of the trivia begins with, none ran
+	/// out. So the call that would have returned the position it was given, having written nothing, is not made
+	/// — in the reading that records as in the quiet one. Where the input has ended the call is made as it
+	/// always was.
+	/// </para>
+	/// <para>
+	/// Not where what the trivia begins with is not known (a predicate of the host, a recognizer), nor where
+	/// something of it reads or runs before its first character — a look, which may find the input ending inside
+	/// a literal and say so, a guard, a hook — nor in a trace build, whose sink is told of every rule entered; and
+	/// not over a window or over kinds, where the seam is read otherwise.
+	/// </para>
+	/// </remarks>
+	internal string? SeamDoor(RuleSymbol owner, RuleSymbol called)
+	{
+		if (Tracing is not null || BufferedInput || OverKinds || _settings.Starves || ReadsEverySeam.Value)
+			return null;
+
+		if (!_graph.Trivia.TryGetValue(owner, out var woven) || woven is not Node.Call(var seam, { Count: 0 }) || !seam.Equals(called))
+			return null;
+
+		if (!_graph.Bodies.TryGetValue(called, out var body) || !FirstSets.Nullable(body, _graph))
+			return null;
+
+		var first = FirstSets.Of(body, _graph);
+
+		if (!first.IsKnown || first.Ends || first.Stops || first.Ranges.Count == 0)
+			return null;
+
+		if (LooksBeforeItsFirstItem(body) || RunsCodeBeforeItsFirstItem(body))
+			return null;
+
+		return RangesTest(first.Ranges, Tabulate);
+	}
+
+	/// <summary>
+	/// The test, of the character in <c>c</c>, of the one class the trivia <paramref name="owner"/> is spaced with
+	/// is a run of — <c>trivia = { [' ' | '\t']* }</c>, what most grammars that space at all write — where a call
+	/// of <paramref name="called"/> is that trivia; null for any other call and any other trivia.
+	/// </summary>
+	/// <remarks>
+	/// Such a trivia's method is one loop that records nothing, wherever it stops: the reader writes that loop
+	/// where the seam is woven, as a person writing the parser would, and the method is not called. A trace
+	/// build calls it, to tell its sink the rule was entered.
+	/// </remarks>
+	internal string? SeamRun(RuleSymbol owner, RuleSymbol called)
+	{
+		if (Tracing is not null || BufferedInput || OverKinds || _settings.Starves || ReadsEverySeam.Value || CountsRules)
+			return null;
+
+		if (!_graph.Trivia.TryGetValue(owner, out var woven) || woven is not Node.Call(var seam, { Count: 0 }) || !seam.Equals(called))
+			return null;
+
+		return _graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic(Node.Repeat(var turn, 0, null)) &&
+			turn is Node.Element { References.Count: 0 } && RunTest(turn) is { } test && test != "true"
+				? test
+				: null;
+	}
+
+	/// <summary>
+	/// Whether a rule holds, or reaches through its calls, what a scan made before the rule's own method must not
+	/// meet: something that reads at no character at all, or a predicate of the host.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <c>Never = ?!any &amp; any</c> reads at no character, which RFC 5322's strict parsers put in place of the
+	/// obsolete forms. A scanner writes such a part out as it stands, with statements after it that nothing
+	/// reaches, which the compiler says of the consumer's build (CS0162); no scanner of one was written before a
+	/// reader asked for it.
+	/// </para>
+	/// <para>
+	/// A class that names a predicate of the host, <c>[@IsLetter]</c>, asks the host about a character. A scan that
+	/// refused is followed by the method, which asks again of the same characters: the answers are the same, and
+	/// the host would be asked more often than it was, which a host that counts its calls would see.
+	/// </para>
+	/// </remarks>
+	bool HoldsWhatNeverReads(RuleSymbol rule)
+	{
+		if (_holdsNever.TryGetValue(rule, out var known))
+			return known;
+
+		var holds = false;
+
+		foreach (var reached in _graph.Reaches(rule).Append(rule))
+		{
+			if (!_graph.Bodies.TryGetValue(reached, out var body))
+				continue;
+
+			foreach (var node in NodeWalk.Descendants(body))
+				if (node is Node.Element { References.Count: > 0 } ||
+					node is Node.Sequence or Node.Call && !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).Nothing)
+				{
+					holds = true;
+					break;
+				}
+
+			if (holds)
+				break;
+		}
+
+		_holdsNever[rule] = holds;
+
+		return holds;
+	}
+
+	readonly Dictionary<RuleSymbol, bool> _holdsNever = [];
+
+	/// <summary>The rules a reader scans first in a quiet reading: the scanners a machine read by methods writes out.</summary>
+	readonly HashSet<RuleSymbol> _scannedQuietly = [];
+
+	/// <summary>The scanners the readers of this machine call (<see cref="QuietScan(RuleSymbol)"/>), rendered as methods.</summary>
+	public string RenderQuietScanners()
+	{
+		return _scannedQuietly.Count == 0 ? "" : RenderScanners(_scannedQuietly);
+	}
+
+	/// <param name="at">The position the scan begins at, as the reader spells it.</param>
+	internal string? QuietScan(RuleSymbol rule, string at)
+	{
+		if (!Quiets || Tracing is not null || BufferedInput || OverKinds || _settings.Starves || ReadsLexemesByMethod.Value)
+			return null;
+
+		// Not a rule that is a token or a few (Trivial): its method is written where it is called, and a scan of it
+		// would be a call where there was none.
+		if (SeamReached.Contains(rule) || Trivial(rule) || ScannerOf(rule) is not { } scanner || HoldsWhatNeverReads(rule))
+			return null;
+
+		_scanned.Add(rule);
+		_scannedQuietly.Add(rule);
+
+		// The mark of a literal the input ended inside is the reading's that records: a quiet one hands none on.
+		return
+			$"{scanner}(text, {at}{(ScannerTakesFailure(rule) ? ", ref failure" : "")}{(ScannerMarks(rule) ? ", false" : "")}" +
+			$"{(ScannerRunsOut(rule) ? ", ref ranOut" : "")}{(ScannerReports(rule) ? ", out _" : "")})";
+	}
+
+	/// <summary>
 	/// The scanner one rule becomes, asked for rather than found by compiling.
 	/// </summary>
 	/// <remarks>
@@ -598,16 +789,23 @@ sealed partial class Machine
 
 	public string RenderScanners()
 	{
+		return RenderScanners(null);
+	}
+
+	/// <param name="only">The rules whose scanners are written, where not every one a call was compiled to is.</param>
+	string RenderScanners(HashSet<RuleSymbol>? only)
+	{
 		Printing();
 
 		var file    = new Writer(0);
 		var reaches = false;
 
-		RenderScalarScanners(file);
+		if (only is null)
+			RenderScalarScanners(file);
 
 		foreach (var pair in _scanners)
 		{
-			if (pair.Value is not { } name || !_scanned.Contains(pair.Key))
+			if (pair.Value is not { } name || !_scanned.Contains(pair.Key) || only is not null && !only.Contains(pair.Key))
 				continue;
 
 			var rule = pair.Key;
@@ -2043,6 +2241,43 @@ sealed partial class Machine
 			Unmark();
 		}
 
+		/// <summary>The most turns of one character a run of exactly that many is written out as, a test a turn (<see cref="EmitRepeat"/>).</summary>
+		const int FixedRunWritten = 8;
+
+		/// <summary>
+		/// The test of the character in <c>c</c> a node that reads exactly one character makes, where it makes one
+		/// and nothing else: a class, a literal of one character, or a rule that is one of them; null for anything
+		/// else, and for a class that tests nothing (<c>any</c>) or holds a predicate of the host, which a turn
+		/// asked twice would call twice.
+		/// </summary>
+		string? OneTest(Node node, int depth = 0)
+		{
+			switch (node)
+			{
+				case Node.Element { References.Count: 0 } element:
+				{
+					var test = CSharpEmitter.Test(element, tabulate);
+
+					return test is "true" or "false" ? null : test;
+				}
+
+				case Node.Literal { Text: { Length: 1 } text, IgnoreCase: false }:
+					return $"c == {CSharpEmitter.Char(text[0])}";
+
+				case Node.Sequence([var only]):
+					return OneTest(only, depth);
+
+				case Node.Atomic(var kept):
+					return OneTest(kept, depth);
+
+				case Node.Call(var called, { Count: 0 }) when depth < 16 && !NestedPair.Is(called) && graph.Bodies.TryGetValue(called, out var body):
+					return OneTest(body, depth + 1);
+
+				default:
+					return null;
+			}
+		}
+
 		void EmitRepeat(Writer code, Node.Repeat repeat, string fail)
 		{
 			var (body, min, max) = repeat;
@@ -2108,6 +2343,29 @@ sealed partial class Machine
 
 			if (counted)
 				code.Line($"turns{turn} = 0;");
+
+			// A few turns of one character, and exactly that many — `Digit{4}`, the fields of a date, a fixed
+			// width — are read in one test of the room and one of each character where they all stand, as a
+			// person would write them. Where one does not, the loop below reads them again from where the run
+			// began, a turn at a time, and stops, counts and says how far it got as it always did: nothing was
+			// moved or written before it.
+			if (max == min && min is >= 2 and <= FixedRunWritten && !ReadsFixedRunsByTurns.Value && OneTest(body) is { } each)
+			{
+				_character = true;
+
+				using (code.Block($"if ((uint)(p + {min}) <= (uint)text.Length)"))
+				{
+					for (var i = 0; i < min; i++)
+					{
+						code.Line(i == 0 ? "c = text[p];" : $"c = text[p + {i}];");
+						code.Line($"if (!({each})) goto {loop};");
+					}
+
+					code.Line($"p += {min};");
+					code.Line($"turns{turn} = {min};");
+					code.Line($"goto {done};");
+				}
+			}
 
 			code.Line($"{loop}:");
 

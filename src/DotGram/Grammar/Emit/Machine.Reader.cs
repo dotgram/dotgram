@@ -3611,8 +3611,67 @@ sealed partial class Machine
 				? machine.Carrier.AroundCall(owner, asked, result)
 				: null;
 
+			// The seam that is a run of one class is that run, written where it is woven (Machine.SeamRun).
+			if (around is null && _refuseWith is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 } &&
+				machine.SeamRun(owner, called) is { } blank)
+			{
+				_calls--;
+				_character = true;
+
+				using (code.Block("while (true)"))
+				{
+					code.Line($"if ({machine.RawPast("p")})");
+					code.Then("break;");
+					code.Line();
+					code.Line($"c = {machine.ReadAt("p")};");
+					code.Line();
+					code.Line($"if (!({blank}))");
+					code.Then("break;");
+					code.Line();
+					code.Line("p++;");
+				}
+
+				return;
+			}
+
 			if (around is { } before)
 				code.Line(before.Before);
+
+			// In a quiet reading a rule that has a scanner is scanned first, and read by its method only where
+			// the scan refused (Machine.QuietScan): what follows, down to the refusal, is then that method's
+			// reading as it always was, written inside the test of what the scan answered.
+			var scan = around is null && strength.Length == 0 && Seamed is null && call is Node.Call { Arguments.Count: 0 } &&
+				!(_entry && ReferenceEquals(called, owner))
+					? machine.QuietScan(called)
+					: null;
+
+			if (scan is not null)
+				code.Line($"var {result} = failure.Quiet ? {scan} : -1;");
+
+			var scanned = scan is null ? null : code.Block($"if ({result} < 0)");
+
+			// The seam is asked only where a character it can begin with stands, or the input has ended
+			// (Machine.SeamDoor): anywhere else it reads nothing and says nothing, so the call is not made.
+			var seam = scan is null && around is null && _refuseWith is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 }
+				? machine.SeamDoor(owner, called)
+				: null;
+
+			if (seam is not null)
+			{
+				var open = $"s{result}";
+
+				_character = true;
+
+				code.Line($"var {open} = {machine.RawPast("p")};");
+
+				using (code.Block($"if (!{open})"))
+				{
+					code.Line($"c = {machine.ReadAt("p")};");
+					code.Line($"{open} = {seam};");
+				}
+
+				scanned = code.Block($"if ({open})");
+			}
 
 			// What was recorded here before the call, for a refusal said over the call's own
 			// (Refuse_DotGram_Over): nothing where the furthest refusal stood short of here, and
@@ -3653,7 +3712,7 @@ sealed partial class Machine
 					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			code.Line(
-				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+				$"{(scan is null ? "var " : "")}{result} = {machine.ReaderOf(called)}(p{strength});");
 
 			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
 			// nothing.
@@ -3732,7 +3791,14 @@ sealed partial class Machine
 				code.Line($"if ({result} < 0) {Fails()}");
 			}
 
-			code.Line($"p = {result};");
+			// Behind the seam's door the position moves where the call was made, and stands where it was not.
+			if (seam is not null)
+				code.Line($"p = {result};");
+
+			scanned?.Dispose();
+
+			if (seam is null)
+				code.Line($"p = {result};");
 		}
 
 		int _calls;

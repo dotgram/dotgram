@@ -1984,6 +1984,13 @@ static partial class CSharpEmitter
 		{
 			file.Methods(machine.RenderReader(compiled.Publications));
 
+			// The scanners a quiet reading asks first (Machine.QuietScan) are methods of their own, the same
+			// as when the engine or a flat method calls them.
+			var quietScanners = machine.RenderQuietScanners();
+
+			if (quietScanners.Length > 0)
+				file.Write(quietScanners);
+
 			return;
 		}
 
