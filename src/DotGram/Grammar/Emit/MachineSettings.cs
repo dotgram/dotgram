@@ -176,7 +176,10 @@ sealed record MachineSettings
 	/// Whether a choice whose last alternative may read nothing may be proved to need no way back
 	/// (<see cref="GramCompilerOptions.SettleNullableLast"/>).
 	/// </summary>
-	public bool SettlesNullableLast { get; init; }
+	public bool SettlesNullableLast { get; init; } = true;
+
+	/// <summary>Whether a climbing rule's loop carries its ceilings (<see cref="GramCompilerOptions.WriteCeilings"/>).</summary>
+	public bool WritesCeilings { get; init; } = true;
 
 	/// <summary>Whether the reader may remember where its rules failed (<see cref="GramCompilerOptions.MemoiseFailures"/>).</summary>
 	public bool MemoisesFailures { get; init; }

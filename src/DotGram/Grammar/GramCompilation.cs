@@ -245,6 +245,12 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.SettleNullableLast"/>
 	public bool SettleNullableLast { get => Grammar.SettleNullableLast; set => Grammar.SettleNullableLast = value; }
 
+	/// <inheritdoc cref="GrammarOptions.CommitClimbCalls"/>
+	public bool CommitClimbCalls { get => Grammar.CommitClimbCalls; set => Grammar.CommitClimbCalls = value; }
+
+	/// <inheritdoc cref="GrammarOptions.WriteCeilings"/>
+	public bool WriteCeilings { get => Grammar.WriteCeilings; set => Grammar.WriteCeilings = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -391,6 +397,22 @@ sealed class GrammarOptions
 	/// test that holds the parser with the proof to the parser without it, which answers every input alike.
 	/// </summary>
 	public bool SettleNullableLast { get; set; } = true;
+
+	/// <summary>
+	/// Whether a call of a climbing rule is read committed, as <c>{ }</c> would read it, where every
+	/// reading of the call but its first ends where a turn of the rule begins and nothing after the
+	/// call can begin there (<c>GrammarNormalizer.CommitClimbCalls</c>). Over characters only. On by
+	/// default and not offered in the attribute; off is for a test that holds the parser with the
+	/// braces to the parser without them, which answers every input alike.
+	/// </summary>
+	public bool CommitClimbCalls { get; set; } = true;
+
+	/// <summary>
+	/// Whether a climbing rule's loop carries the ceiling its alternatives leave (<c>Machine.Ceils</c>).
+	/// On, always, for every parser; off only for the test that holds <see cref="CommitClimbCalls"/>
+	/// to the premise it rests on, which a parser without ceilings breaks.
+	/// </summary>
+	public bool WriteCeilings { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,

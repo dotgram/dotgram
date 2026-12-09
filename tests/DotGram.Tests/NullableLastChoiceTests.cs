@@ -37,7 +37,9 @@ public sealed class NullableLastChoiceTests
 {
 	/// <param name="Linear">Whether the choice is settled, and a long chain is refused in linear rule entries.</param>
 	/// <param name="Chain">A chain of <paramref name="Chain"/>'s text, refused after its last term, for the ladder.</param>
-	sealed record Row(string Name, string Grammar, string[] Pieces, bool Linear, string Chain = "1^");
+	/// <param name="Last">The term that ends the chain before the refused ')'.</param>
+	/// <param name="Recovers">Whether a repetition in it recovers, which the reference interpreter does not read: held to the parser without the proof only.</param>
+	sealed record Row(string Name, string Grammar, string[] Pieces, bool Linear, string Chain = "1^", string Last = "1", bool Recovers = false);
 
 	static readonly Row[] Rows =
 	[
@@ -62,12 +64,51 @@ public sealed class NullableLastChoiceTests
 		new("a last alternative that may read a character", """
 			X     = 'a' & X | ('b')?
 			Start = X & ';'
-			""", ["a", "b", ";", ")"], true, "a"),
+			""", ["a", "b", ";", ")"], true, "a", "a"),
 
 		new("what follows begins with the operator", """
 			R     = T & '^' & R | T
 			T     = ['0'..'9']
 			Start = R & ('^' & '!')? & ';'
+			""", ["1", "^", "!", ";", ")"], false),
+
+		new("a keyword under wordboundary", """
+			wordboundary = ['a'..'z']
+
+			R     = T & "or" & R | T
+			T     = ['0'..'9']
+			Start = R & "end" & ';'
+			""", ["1", "or", "end", "o", ";", ")", "a"], true, "1or"),
+
+		// What follows recovers: a turn that recovers ends on its synchronization, which no first set
+		// says; the proof must hold, or not be made, with that after the choice.
+		new("a repetition that recovers right after the choice", """
+			R     = T & '^' & R | T
+			T     = ['0'..'9']
+			Item  = ['a'..'z']+ recover ';'
+			Start = R & Item* & '!'
+			""", ["1", "^", "a", "b", ";", "!", ")"], false, Recovers: true),
+
+		new("a repetition that recovers after a stop", """
+			R     = T & '^' & R | T
+			T     = ['0'..'9']
+			Item  = ['a'..'z']+ recover ';'
+			Start = R & ';' & Item* & '!'
+			""", ["1", "^", "a", "b", ";", "!", ")"], false, Recovers: true),
+
+		// The last alternative begins as the first does: after the first held, the way back to the last is
+		// what reads `a` alone and leaves the `d` to what follows (Y keeps its `d`: braces; a class, not `'a'`,
+		// so that the shared head is not factored out).
+		new("a last alternative that begins as an earlier one", """
+			X     = 'a' & Y | ['a'..'b']?
+			Y     = { 'd'? }
+			Start = X & 'd' & ';'
+			""", ["a", "b", "d", ";", ")"], false),
+
+		new("what follows begins with the operator and a term", """
+			R     = T & '^' & R | T
+			T     = ['0'..'9']
+			Start = R & '^' & T & '!'
 			""", ["1", "^", "!", ";", ")"], false),
 
 		new("trivia before every alternative and what follows", """
@@ -96,13 +137,49 @@ public sealed class NullableLastChoiceTests
 		var grammar = row.Grammar + "\nparse Start\n";
 		var graph   = Normalized(grammar);
 		var start   = graph.Rules.First(static rule => rule.Name == "Start");
-		var differ  = new List<string>();
+		var differ  = Differences(row, grammar, row.Recovers ? null : (graph, start));
 
-		foreach (var direct in new[] { true, false })
+		Assert.True(differ.Count == 0, string.Join("\n", differ));
+	}
+
+	/// <summary>
+	/// With what follows the choice left out of the proof, the way back to the last alternative is not
+	/// written where what follows begins with the operator, and <c>1^1!</c> — which needs it, to leave the
+	/// <c>^1</c> to what follows — is refused: the differential sees a proof missing its premise.
+	/// </summary>
+	[Fact]
+	public void With_what_follows_left_out_an_answer_changes_and_the_differential_sees_it()
+	{
+		var row     = Rows.Single(static one => one.Name == "what follows begins with the operator and a term");
+		var grammar = row.Grammar + "\nparse Start\n";
+
+		Assert.Empty(Differences(row, grammar, null));
+
+		DotGram.Grammar.Plan.WriteProofs.FollowingUnasked.Value = true;
+
+		try
 		{
-			var parser = EmittedCode.Compile(Source(grammar, direct, counts: false, proof: true));
-			var plain  = EmittedCode.Compile(Source(grammar, direct, counts: false, proof: false));
-			var door   = direct ? "reader" : "engine";
+			var differ = Differences(row, grammar, null);
+
+			TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(3)));
+
+			Assert.NotEmpty(differ);
+		}
+		finally
+		{
+			DotGram.Grammar.Plan.WriteProofs.FollowingUnasked.Value = false;
+		}
+	}
+
+	static List<string> Differences(Row row, string grammar, (RecognitionGraph Graph, RuleSymbol Start)? reference)
+	{
+		var differ = new List<string>();
+
+		foreach (var (direct, carrier) in Doors)
+		{
+			var parser = EmittedCode.Compile(Source(grammar, direct, counts: false, proof: true, carrier: carrier));
+			var plain  = EmittedCode.Compile(Source(grammar, direct, counts: false, proof: false, carrier: carrier));
+			var door   = (direct ? "reader" : "engine") + ", " + carrier;
 
 			foreach (var input in Inputs(row))
 			{
@@ -110,17 +187,29 @@ public sealed class NullableLastChoiceTests
 				var expected = Answer(plain, input);
 
 				if (got != expected && differ.Count < 10)
-					differ.Add($"{name}, {door}, \"{input}\": without the proof {expected} | with it {got}");
+					differ.Add($"{row.Name}, {door}, \"{input}\": without the proof {expected} | with it {got}");
 
-				var reference = ReferenceInterpreter.Parses(graph, start, input);
+				if (reference is not { } held)
+					continue;
 
-				if (!got.StartsWith(reference ? "True" : "False", StringComparison.Ordinal) && differ.Count < 10)
-					differ.Add($"{name}, {door}, \"{input}\": the reference says {reference}, the parser {got}");
+				var parses = ReferenceInterpreter.Parses(held.Graph, held.Start, input);
+
+				if (!got.StartsWith(parses ? "True" : "False", StringComparison.Ordinal) && differ.Count < 10)
+					differ.Add($"{row.Name}, {door}, \"{input}\": the reference says {parses}, the parser {got}");
 			}
 		}
 
-		Assert.True(differ.Count == 0, string.Join("\n", differ));
+		return differ;
 	}
+
+	/// <summary>The renderings every input is read by: the reader and the engine, each with both carriers.</summary>
+	static readonly (bool Direct, CarrierKind Carrier)[] Doors =
+	[
+		(true,  CarrierKind.Immediate),
+		(true,  CarrierKind.Deferred),
+		(false, CarrierKind.Immediate),
+		(false, CarrierKind.Deferred),
+	];
 
 	/// <summary>
 	/// A long chain refused after its last term: read in rule entries linear in its length with the
@@ -144,9 +233,7 @@ public sealed class NullableLastChoiceTests
 	/// <summary>The rule entries of a chain of 128, 256, 512 and 1,024 terms, refused at a ')' after it.</summary>
 	static long[] Ladder(Assembly parser, Row row)
 	{
-		var terms = row.Chain.Length > 1 ? row.Chain[..^1] : row.Chain;
-
-		return [.. new[] { 128, 256, 512, 1024 }.Select(n => Entries(parser, string.Concat(Enumerable.Repeat(row.Chain, n)) + terms + ")"))];
+		return [.. new[] { 128, 256, 512, 1024 }.Select(n => Entries(parser, string.Concat(Enumerable.Repeat(row.Chain, n)) + row.Last + ")"))];
 	}
 
 	static IEnumerable<double> Growth(long[] ladder)
@@ -187,7 +274,7 @@ public sealed class NullableLastChoiceTests
 	static IEnumerable<string> Inputs(Row row)
 	{
 		var random = new Random(20261209 + row.Name.Length);
-		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "1;", "1^1;", "1^1^1;", "1^;", "^1;", "1^1)", "1+1^1;", "1^!;", "1^1^!;", "1 ^ 1 ;", "ab;", "aab;", "a;", "b;", "aa)" };
+		var made   = new HashSet<string>(StringComparer.Ordinal) { "", "1;", "1^1;", "1^1^1;", "1^;", "^1;", "1^1)", "1+1^1;", "1^!;", "1^1^!;", "1 ^ 1 ;", "ab;", "aab;", "a;", "b;", "aa)", "ad;", "aad;", "add;", "1or1end;", "1end;", "1or;", "1^a;!", "1^ab!", "1;a;!", "1^1!", "1^1^1!" };
 
 		foreach (var piece in row.Pieces)
 		{
@@ -209,7 +296,7 @@ public sealed class NullableLastChoiceTests
 		return made;
 	}
 
-	static string Source(string grammar, bool direct, bool counts, bool proof)
+	static string Source(string grammar, bool direct, bool counts, bool proof, CarrierKind carrier = CarrierKind.Auto)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -218,6 +305,7 @@ public sealed class NullableLastChoiceTests
 			Direct             = direct,
 			CountRules         = counts,
 			SettleNullableLast = proof,
+			Carrier            = carrier,
 		});
 
 		EmittedCode.Quiet(result.Diagnostics);
