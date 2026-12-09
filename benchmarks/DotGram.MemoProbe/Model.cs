@@ -187,8 +187,7 @@ sealed class Grammar
 
 		// A component is cut at once where every call back into it that can be reached without moving is the last
 		// thing its alternative reads, and stands in no look, group, or repetition that may turn again.
-		if (!Semantics.Legacy)
-			foreach (var members in ComponentRules)
+		foreach (var members in ComponentRules)
 			{
 				var cut = true;
 
@@ -395,13 +394,18 @@ sealed class Outcome
 
 sealed class GaveUp : Exception;
 
-/// <summary>What the generator's parsers do that the first model did otherwise, kept switchable so that the difference can be shown.</summary>
+/// <summary>
+/// The one place where the generator's parsers and its documentation part: a turn of a repetition that ended where
+/// it began. Both readings are kept, so that whichever the owner chooses is a switch and not a redesign.
+/// </summary>
 static class Semantics
 {
 	/// <summary>
-	/// The first model's rule (MODEL_LEGACY=1): past the fewest, a turn that ends where it began is a reading that
-	/// failed, and the turn is asked for its next. The generator's parsers end the repetition there instead, and
-	/// take an option's turn whatever it read.
+	/// The documentation's reading (MODEL_LEGACY=1): past the fewest, a turn that ends where it began is not taken,
+	/// as a reading that failed, and the turn is asked for its next reading like any other choice over characters;
+	/// an option is a repetition like another. The generator's parsers (the default) end the repetition at such a
+	/// turn without asking for its other readings, and take an option's turn whatever it read. Everything else is
+	/// the generator's either way: the rules cut at once, the count, and the places of refusals.
 	/// </summary>
 	public static readonly bool Legacy = Environment.GetEnvironmentVariable("MODEL_LEGACY") == "1";
 
@@ -539,7 +543,7 @@ sealed class Reference(Grammar g, string text, long limit)
 	/// <summary>A refusal that names nothing (a negative look, an entry cut): the place alone is told, as the generator's parsers tell it.</summary>
 	void Place(int p)
 	{
-		if (_looking > 0 || Semantics.Legacy)
+		if (_looking > 0)
 			return;
 
 		if (p > _furthest)
@@ -1078,7 +1082,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	/// <summary>A refusal that names nothing (a negative look, an entry cut): the place alone is told, as the generator's parsers tell it.</summary>
 	void Place(int p)
 	{
-		if (_look > 0 || Semantics.Legacy)
+		if (_look > 0)
 			return;
 
 		if (p > _furthest)
