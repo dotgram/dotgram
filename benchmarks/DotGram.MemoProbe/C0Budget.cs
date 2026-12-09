@@ -63,9 +63,9 @@ static partial class C0Gate
 
 	static readonly long[] Factors = [1, 2, 4, 8, 16, 32, 64];
 
-	static Outcome Budgeted(Grammar g, string text, bool find)
+	static Outcome Budgeted(Grammar g, string text, bool find, long limit = LadderLimit)
 	{
-		var machine = new Machine(g, text, armed: false, LadderLimit)
+		var machine = new Machine(g, text, armed: false, limit)
 		{
 			Rebuild = false,
 			Budgets = [.. Factors.Select(factor => factor * (text.Length + 1))],
@@ -122,6 +122,7 @@ static partial class C0Gate
 		var chars    = new long[2];
 		var worst    = new double[2];
 		var slower   = new long[2];
+		var over     = 0L;
 
 		for (var index = 0; index < grammars; index++)
 		{
@@ -131,14 +132,25 @@ static partial class C0Gate
 			for (var turn = 0; turn < inputs; turn++)
 			{
 				var text  = C0Gen.Input(random, profile);
-				var plain = Budgeted(g, text, find: false);
-
 				// An honest reading: one the plain machine ends in a step count of the input's own order.
-				if (plain.Gave || text.Length == 0 || plain.Steps > 200L * (text.Length + 1))
+				if (text.Length == 0)
 					continue;
 
-				var armed = Read(g, text, find: false, armed: true, rebuild: true, limit: LadderLimit);
-				var bare  = Read(g, text, find: false, armed: true, rebuild: false, limit: LadderLimit);
+				var plain = Budgeted(g, text, find: false, 200L * (text.Length + 1));
+
+				if (plain.Gave)
+					continue;
+
+				var armed = Read(g, text, find: false, armed: true, rebuild: true, limit: 2_000_000);
+				var bare  = Read(g, text, find: false, armed: true, rebuild: false, limit: 2_000_000);
+
+				if (armed.Gave || bare.Gave)
+				{
+					over++;
+
+					continue;
+				}
+
 				var which = plain.Accepted ? 0 : 1;
 
 				count[which]++;
@@ -159,6 +171,7 @@ static partial class C0Gate
 		}
 
 		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"# c0 honest seed {seed}, {grammars} grammars x {inputs} inputs, profile {args.ElementAtOrDefault(5) ?? "real"}: readings the plain machine ends within 200 steps a character"));
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"# {over} of them passed 2 M steps with the memo and are left out"));
 		Console.WriteLine("| readings | how many | pass c = 1 | 2 | 4 | 8 | 16 | 32 | 64 | steps with the memo / plain, all together | recognition alone | the worst one | read in more steps with the memo | kept, per character |");
 		Console.WriteLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
 
