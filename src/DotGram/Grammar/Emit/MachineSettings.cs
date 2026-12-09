@@ -172,6 +172,12 @@ sealed record MachineSettings
 	/// </summary>
 	public bool RemembersRunEnds { get; init; }
 
+	/// <summary>
+	/// Whether a choice whose last alternative may read nothing may be proved to need no way back
+	/// (<see cref="GramCompilerOptions.SettleNullableLast"/>).
+	/// </summary>
+	public bool SettlesNullableLast { get; init; }
+
 	/// <summary>Whether the reader may remember where its rules failed (<see cref="GramCompilerOptions.MemoiseFailures"/>).</summary>
 	public bool MemoisesFailures { get; init; }
 

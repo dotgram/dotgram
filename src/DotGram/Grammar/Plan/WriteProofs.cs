@@ -24,15 +24,18 @@ namespace DotGram.Grammar.Plan;
 /// (<see cref="WantsToken"/>).
 /// </para>
 /// </remarks>
-sealed class WriteProofs(RecognitionGraph graph)
+/// <param name="nullableLast">Whether <see cref="NullableLast"/> is asked; off only for a test that holds the parser without it.</param>
+sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 {
-	readonly RecognitionGraph _graph = graph;
+	readonly RecognitionGraph _graph        = graph;
+	readonly bool             _nullableLast = nullableLast;
 
 	/// <summary>
 	/// Whether a choice of <paramref name="alternatives"/>, followed by what begins with
 	/// <paramref name="following"/>, writes a way — and where it does not, the proof that settled it:
 	/// one run of text (<see cref="LiteralRun"/>), alternatives no two of which can hold at one place
-	/// (<see cref="Exclusive"/>), or a run of text the engine's run does not take (<see cref="SettledText"/>).
+	/// (<see cref="Exclusive"/>), a run of text the engine's run does not take (<see cref="SettledText"/>),
+	/// or alternatives that read before a last one that may read nothing (<see cref="NullableLast"/>).
 	/// </summary>
 	/// <remarks>Asked in that order, and the first that holds is the answer.</remarks>
 	public WriteDecision Choice(IReadOnlyList<Node> alternatives, FirstSets.First following)
@@ -46,7 +49,71 @@ sealed class WriteProofs(RecognitionGraph graph)
 		if (SettledText(alternatives, following))
 			return WriteDecision.By(WriteProof.SettledText);
 
+		if (NullableLast(alternatives, following))
+			return WriteDecision.By(WriteProof.NullableLast);
+
 		return WriteDecision.Writes;
+	}
+
+	/// <summary>
+	/// Whether a choice whose last alternative may read nothing needs no way back: every other
+	/// alternative reads a character it is decided by, no two of them begin alike, and none begins
+	/// with a character the last alternative or what follows the choice can begin with.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A way into the choice is come back to only after an alternative held and something later
+	/// failed, and it asks the alternatives after that one to hold at the same place. Where an earlier
+	/// alternative held, the character there is one it begins with. Another earlier one cannot begin
+	/// with it. The last one cannot read it, since it does not begin with it either, so it can only
+	/// read nothing, and then what follows the choice has to begin at that character, which by the
+	/// same disjointness it cannot. Every way back leads to a failure at its first character, and an
+	/// entry that leads only to failures is one nothing needs: the same argument
+	/// <see cref="Determinism.NeverGivesBack"/> makes for an optional, which a factored choice is.
+	/// </para>
+	/// <para>
+	/// The shape is right recursion with a way out: <c>R = T &amp; '^' &amp; R | T</c>, whose shared
+	/// prefix the normalizer folds out into <c>T &amp; ('^' &amp; R | )</c>. Before a <c>';'</c> the way
+	/// was kept, and a long chain refused after its last term was read again from its start once
+	/// for every <c>'^'</c> in it.
+	/// </para>
+	/// <para>
+	/// An unknown first set or continuation proves nothing. A continuation that is nothing at all is
+	/// unknown here (<see cref="FirstSets.First.IsKnown"/>), and the end of the input is never a
+	/// character an alternative began with.
+	/// </para>
+	/// </remarks>
+	public bool NullableLast(IReadOnlyList<Node> alternatives, FirstSets.First following)
+	{
+		if (!_nullableLast || alternatives.Count < 2 || !following.IsKnown)
+			return false;
+
+		var last = alternatives[alternatives.Count - 1];
+
+		if (!FirstSets.Nullable(last, _graph) || FirstSets.LedByRecovery(last, _graph))
+			return false;
+
+		var lastFirst = FirstSets.Of(last, _graph);
+
+		if (lastFirst.Anything)
+			return false;
+
+		var after = lastFirst.Or(following);
+		var seen  = new List<FirstSets.First>(alternatives.Count - 1);
+
+		for (var i = 0; i < alternatives.Count - 1; i++)
+		{
+			if (Decidable(alternatives[i]) is not { Ends: false } set || set.Overlaps(after))
+				return false;
+
+			foreach (var other in seen)
+				if (set.Overlaps(other))
+					return false;
+
+			seen.Add(set);
+		}
+
+		return true;
 	}
 
 	/// <summary>

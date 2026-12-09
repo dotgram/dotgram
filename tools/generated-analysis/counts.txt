@@ -6,8 +6,8 @@
 # or the ratchet only protects against regressing to a number looser than reality.
 # package	rule	count
 Examples	IDE0035	0
-Examples	IDE0059	1491
-Examples	IDE0060	130
+Examples	IDE0059	1483
+Examples	IDE0060	129
 Examples	IDE0051	69
 Examples	IDE0052	20
 Examples	IDE0004	3
@@ -36,7 +36,7 @@ Sql	IDE0051	1940
 Sql	IDE0052	29
 Sql	IDE0004	28
 Web	IDE0035	0
-Web	IDE0059	1574
+Web	IDE0059	1570
 Web	IDE0060	52
 Web	IDE0051	48
 Web	IDE0052	31
