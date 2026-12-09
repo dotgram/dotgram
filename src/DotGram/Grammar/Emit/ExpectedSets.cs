@@ -17,6 +17,13 @@ namespace DotGram.Grammar.Emit;
 /// Written as numbers in one literal they are one token, and the items they share are written once.
 /// </para>
 /// <para>
+/// And a set is written as the runs it is made of, where that is the shorter: the items are
+/// numbered in the order the sets first name them, and a set that names every keyword names them
+/// in that order, so nearly all of such a set is one number after another. A run is its first
+/// number and how many more follow it — T-SQL's sets, 276,000 letters item by item, are 20,000. A
+/// grammar whose sets hold few runs keeps them item by item, and the shorter reader that goes with it.
+/// </para>
+/// <para>
 /// A set is still one array for the life of the process, built where a refusal first asks for it
 /// and never in the type's initializer (D17): a refusal tells two sets apart by reference
 /// (<c>Refuse_DotGram</c> drops a tie it holds already, <c>Refuse_DotGram_Over</c> removes the set a
@@ -122,22 +129,28 @@ sealed class ExpectedSets
 		// order its message names them in.
 		var items   = new List<string>();
 		var indices = new Dictionary<string, int>(StringComparer.Ordinal);
-		var bodies  = new List<int>();
-		var starts  = new int[count];
-		var width   = 0;
+
+		// Written two ways, and the shorter kept: item by item, and as runs — for each run of items
+		// numbered one after another, in the order the set names them, the first of them and how
+		// many more follow it. Each way with where its sets begin, counted in its own letters.
+		var plain = new Written(count);
+		var runs  = new Written(count);
 
 		for (var id = 0; id < count; id++)
 		{
 			if (!Used.Contains(Call(id)))
 			{
-				starts[id] = -1;
+				plain.Starts[id] = -1;
+				runs. Starts[id] = -1;
 
 				continue;
 			}
 
-			starts[id] = width;
-			bodies.Add(_sets[id].Count);
-			width += SpelledNumbers.Width(_sets[id].Count);
+			plain.Begin(id, _sets[id].Count);
+			runs. Begin(id, _sets[id].Count);
+
+			var first = -1;
+			var more  = 0;
 
 			foreach (var item in _sets[id])
 			{
@@ -148,15 +161,39 @@ sealed class ExpectedSets
 					items.Add(item);
 				}
 
-				bodies.Add(index);
-				width += SpelledNumbers.Width(index);
+				plain.Put(index);
+
+				if (first >= 0 && index == first + more + 1)
+				{
+					more++;
+
+					continue;
+				}
+
+				if (first >= 0)
+				{
+					runs.Put(first);
+					runs.Put(more);
+				}
+
+				first = index;
+				more  = 0;
+			}
+
+			if (first >= 0)
+			{
+				runs.Put(first);
+				runs.Put(more);
 			}
 		}
 
-		var numbers = new List<int>(starts.Length + bodies.Count);
+		// The reader of runs is longer than the reader of items by about this many characters.
+		var inRuns  = plain.Width - runs.Width > RunsReader;
+		var written = inRuns ? runs : plain;
+		var numbers = new List<int>(written.Starts.Length + written.Bodies.Count);
 
-		numbers.AddRange(starts);
-		numbers.AddRange(bodies);
+		numbers.AddRange(written.Starts);
+		numbers.AddRange(written.Bodies);
 
 		var size = count.ToString(CultureInfo.InvariantCulture);
 		var file = new Writer(0);
@@ -218,8 +255,10 @@ sealed class ExpectedSets
 		file.Line();
 
 		// What the numbers say: where each set begins, after the starts, then each set as how many
-		// items it has and the number of each in the list. Every number is SpelledNumbers': the
-		// number plus one in letters, a lower-case one wherever more of it follows.
+		// items it has and the number of each in the list — or, written as runs, the number of
+		// each run's first item and how many of the items numbered after it follow. Every number
+		// is SpelledNumbers': the number plus one in letters, a lower-case one wherever more of it
+		// follows.
 		using (file.Block("static string[] ExpectedDecoded_DotGram(int id)"))
 		{
 			var line = new StringBuilder("var data = ");
@@ -273,10 +312,25 @@ sealed class ExpectedSets
 			file.Line("var set = new string[value];");
 			file.Line();
 
-			using (file.Block("for (var i = 0; i < set.Length; i++)"))
+			if (inRuns)
 			{
-				Read(file);
-				file.Line("set[i] = items[value];");
+				using (file.Block("for (var i = 0; i < set.Length;)"))
+				{
+					Read(file);
+					file.Line("var item = value;");
+					Read(file);
+					file.Line();
+					file.Line("for (var last = item + value; item <= last; item++)");
+					file.Then("set[i++] = items[item];");
+				}
+			}
+			else
+			{
+				using (file.Block("for (var i = 0; i < set.Length; i++)"))
+				{
+					Read(file);
+					file.Line("set[i] = items[value];");
+				}
 			}
 
 			file.Line();
@@ -292,6 +346,35 @@ sealed class ExpectedSets
 			file.Line($"while (data[at] >= 0x{SpelledNumbers.More:X2})");
 			file.Then($"value = value * {SpelledNumbers.Radix} + data[at++] - 'a';");
 			file.Line($"value = value * {SpelledNumbers.Radix} + data[at++] - 'A' - 1;");
+		}
+	}
+
+	/// <summary>
+	/// How many characters the reader of sets written as runs is longer by than the reader of sets
+	/// written item by item: what the runs have to save before they are what is written.
+	/// </summary>
+	const int RunsReader = 256;
+
+	/// <summary>The sets one way of writing them gives: where each begins, in letters from the first, and their numbers.</summary>
+	sealed class Written(int count)
+	{
+		public readonly int[]     Starts = new int[count];
+		public readonly List<int> Bodies = [];
+
+		/// <summary>How many letters the bodies are spelled in.</summary>
+		public int Width { get; private set; }
+
+		/// <summary>A set begins: where, and how many items it has.</summary>
+		public void Begin(int id, int items)
+		{
+			Starts[id] = Width;
+			Put(items);
+		}
+
+		public void Put(int number)
+		{
+			Bodies.Add(number);
+			Width += SpelledNumbers.Width(number);
 		}
 	}
 }
