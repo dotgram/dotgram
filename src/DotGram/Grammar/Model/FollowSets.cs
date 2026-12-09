@@ -983,6 +983,12 @@ static class FollowSets
 			{
 				var turn = Precedes(body, new Continuation(made.Plain, FirstSets.First.All), graph, seam);
 
+				// Where neither the turn nor, past a run that may take none, what follows it narrows
+				// anything, every character is left the plain half: what NarrowedBehind would say of
+				// the sets below, without working them out.
+				if (turn.Behind is null && (min > 0 || after.Behind is null))
+					return made with { BeginsBehind = null, Behind = null };
+
 				return min == 0
 					? made.NarrowedBehind(
 						turn.BeginsAfterRefused.Or(after.BeginsAfterRefused), turn.RefusedBehind.And(after.RefusedBehind))
@@ -993,7 +999,9 @@ static class FollowSets
 				return made with { BeginsBehind = null, Behind = null };
 
 			default:
-				return FirstSets.Nullable(node, graph)
+				// What follows narrows nothing, so neither does a node that may read nothing before it:
+				// asked first, since the first set below is worked out afresh for every node it is asked of.
+				return after.Behind is not null && FirstSets.Nullable(node, graph)
 					? made.NarrowedBehind(FirstSets.Precedes(node, after.BeginsAfterRefused, graph), after.RefusedBehind)
 					: made with { BeginsBehind = null, Behind = null };
 		}

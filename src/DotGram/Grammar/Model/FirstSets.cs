@@ -283,6 +283,15 @@ static class FirstSets
 				return Stops && other.Stops ? both.Stopped() : both;
 			}
 
+			// One inside the other is the answer as it stands, where its ranges are already in the form
+			// the intersection below would put them in: the narrowing behind word literals meets the
+			// same set of word characters with itself at nearly every node it composes.
+			if (Within(other))
+				return this;
+
+			if (other.Within(this))
+				return other;
+
 			var mine   = Maximal(Ranges);
 			var others = Maximal(other.Ranges);
 			var shared = new List<CharRange>();
@@ -304,6 +313,16 @@ static class FirstSets
 			}
 
 			return Chars(shared, Ends && other.Ends);
+		}
+
+		/// <summary>
+		/// Whether <see cref="And"/> of this and <paramref name="outer"/> is this, as it is written: both
+		/// known sets without a stop, this one's ranges maximal and inside the other's, and its end only
+		/// where the other has one too.
+		/// </summary>
+		bool Within(First outer)
+		{
+			return (Ranges.Count > 0 || Ends) && ReferenceEquals(Maximal(Ranges), Ranges) && outer.Covers(this);
 		}
 
 		/// <summary>Whether this says everything that one does.</summary>
