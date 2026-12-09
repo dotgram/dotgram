@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Parsing;
 
 using Xunit;
@@ -36,6 +37,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// <summary>The files of DotGram.Web whose grammars ask no guard, each with the class the generator wrote its parser into.</summary>
 	static readonly string[] Unguarded = ["Rfc3986", "Rfc5322", "Rfc5646", "Rfc6265", "Rfc6570", "Rfc8259"];
 
+	/// <summary>The files of DotGram.Web whose grammars ask guards.</summary>
+	static readonly string[] Guarded = ["Rfc3339", "Rfc6266", "Rfc6901", "Rfc7239", "Rfc8288", "Rfc9110", "Rfc9651"];
+
 	sealed class Tally
 	{
 		public int Read;
@@ -46,35 +50,73 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		public int Sets;
 		public int Threw;
 
+		/// <summary>Texts the reading of which reached a fragment that names what the parser supplies: not read.</summary>
+		public int Unanswered;
+
 		public List<string> Apart { get; } = [];
 	}
 
 	[Fact]
 	public void TheTreeReadsTheUnguardedShippedGrammarsAsTheirParsersDo()
 	{
-		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tevaluator threw\n");
+		foreach (var name in Unguarded)
+			Assert.DoesNotContain(Reading.Program(Graphs.WebGrammar(name + ".cs")).Fragments, static fragment => fragment.IsGuard);
+
+		var (entries, all, apart, samples) = Held(Unguarded, "shipped-parity", static (_, _) => null);
+
+		Assert.True(entries >= 20, "entries " + entries);
+		Assert.True(all.Read > 20_000 && all.Refused > 10_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
+		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
+	}
+
+	/// <summary>
+	/// The grammars of DotGram.Web that ask guards, read through the tree with the shipped parser's own
+	/// constructions and guards as its host (<see cref="ShippedHost"/>): every value the tree builds is the
+	/// one the shipped parser builds, so every guard answers over it as the shipped one does. Held as the
+	/// unguarded grammars are. A publication that reaches a fragment naming what the parser supplies, which
+	/// the tree does not hand its host, is counted where it reaches one and held elsewhere.
+	/// </summary>
+	[Fact]
+	public void TheTreeReadsTheGuardedShippedGrammarsAsTheirParsersDo()
+	{
+		var (entries, all, apart, samples) = Held(Guarded, "shipped-guarded-parity", static (program, name) => ShippedHost.Bind(program, name + ".cs"));
+
+		Assert.True(entries >= 12, "entries " + entries);
+		Assert.True(all.Read > 5_000 && all.Refused > 2_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
+		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
+	}
+
+	/// <summary>
+	/// Every publication of the grammars read by the evaluator and by its shipped parser, tallied: how many
+	/// publications were read, the totals, the publications that differ and samples of what differed.
+	/// </summary>
+	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host where null.</param>
+	(int Entries, Tally All, List<string> Apart, string Samples) Held(string[] names, string report, Func<IrProgram, string, ShippedHost.Binding?> hosts)
+	{
+		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tevaluator threw\tnot answered\n");
 		var samples = new StringBuilder();
 		var all     = new Tally();
 		var apart   = new List<string>();
 		var entries = 0;
 
-		foreach (var name in Unguarded)
+		foreach (var name in names)
 		{
 			var grammar = Graphs.WebGrammar(name + ".cs");
 			var graph   = Graphs.Of(grammar);
 			var program = IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true));
 			var parser  = typeof(DotGram.Web.JsonValue).Assembly.GetType("DotGram.Web." + name, throwOnError: true)!;
+			var binding = hosts(program, name);
 			var inputs  = Inputs(name);
-
-			Assert.DoesNotContain(program.Fragments, static fragment => fragment.IsGuard);
 
 			foreach (var publication in graph.Publications.Where(static one => one.Kind == PublishKind.Parse))
 			{
 				var entry = publication.MethodName;
 
-				if (!program.Entries.TryGetValue(entry, out var function) || !function.Complete ||
+				if (!program.Entries.TryGetValue(entry, out var function) || !Whole(function, []) ||
 					parser.GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)]) is not { } method)
 				{
+					rows.Append(name).Append('\t').Append(entry).Append("\tnot lowered whole\n");
+
 					continue;
 				}
 
@@ -82,11 +124,12 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				var strategy = RecordSiteParityTests.Strategy(new Cases.Fixture(grammar, parser, entry));
 
 				foreach (var input in inputs)
-					Compare(program, method, entry, input, tally);
+					Compare(program, binding is null ? static () => new RecordingHost() : binding.Host, method, entry, input, tally);
 
 				rows.Append(name).Append('\t').Append(entry).Append('\t').Append(strategy).Append('\t')
 					.Append(tally.Read).Append('\t').Append(tally.Accepted).Append('\t').Append(tally.Refused).Append('\t')
-					.Append(tally.Verdicts).Append('\t').Append(tally.Places).Append('\t').Append(tally.Sets).Append('\t').Append(tally.Threw).Append('\n');
+					.Append(tally.Verdicts).Append('\t').Append(tally.Places).Append('\t').Append(tally.Sets).Append('\t').Append(tally.Threw).Append('\t')
+					.Append(tally.Unanswered).Append('\n');
 
 				foreach (var one in tally.Apart.Take(12))
 					samples.Append(name).Append('.').Append(entry).Append(' ').Append(one).Append('\n');
@@ -98,31 +141,30 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 					apart.Add(string.Create(CultureInfo.InvariantCulture,
 						$"{name}.{entry} ({strategy}): verdict {tally.Verdicts}, place {tally.Places}, sets {tally.Sets}, threw {tally.Threw} of {tally.Read}"));
 
-				all.Read     += tally.Read;
-				all.Accepted += tally.Accepted;
-				all.Refused  += tally.Refused;
-				all.Verdicts += tally.Verdicts;
-				all.Places   += tally.Places;
-				all.Sets     += tally.Sets;
-				all.Threw    += tally.Threw;
+				all.Read       += tally.Read;
+				all.Accepted   += tally.Accepted;
+				all.Refused    += tally.Refused;
+				all.Verdicts   += tally.Verdicts;
+				all.Places     += tally.Places;
+				all.Sets       += tally.Sets;
+				all.Threw      += tally.Threw;
+				all.Unanswered += tally.Unanswered;
 			}
 		}
 
 		rows.Append(string.Create(CultureInfo.InvariantCulture,
-			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Threw}\n"));
+			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Threw}\t{all.Unanswered}\n"));
 
 		output.WriteLine(rows.ToString());
 		output.WriteLine(samples.ToString());
 
-		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } report)
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } folder)
 		{
-			File.WriteAllText(Path.Combine(report, "shipped-parity.tsv"), rows.ToString());
-			File.WriteAllText(Path.Combine(report, "shipped-parity-apart.txt"), samples.ToString());
+			File.WriteAllText(Path.Combine(folder, report + ".tsv"), rows.ToString());
+			File.WriteAllText(Path.Combine(folder, report + "-apart.txt"), samples.ToString());
 		}
 
-		Assert.True(entries >= 20, "entries " + entries);
-		Assert.True(all.Read > 20_000 && all.Refused > 10_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
-		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
+		return (entries, all, apart, samples.ToString());
 	}
 
 	/// <summary>
@@ -135,37 +177,88 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	[Fact]
 	public void ThePrintedParsersReadTheUnguardedShippedGrammarsAsTheEvaluator()
 	{
+		var (read, apart) = Printed(Unguarded, static (_, _) => null);
+
+		Assert.True(read > 60_000, "read " + read);
+		Assert.True(apart.Count == 0, string.Join("\n", apart));
+	}
+
+	/// <summary>
+	/// The grammars that ask guards printed the same way, each guard answering in TypeScript and in C what
+	/// the shipped parser's own guard answered the evaluator over the same values (<see cref="ShippedHost"/>):
+	/// so where the shipped parser's host decides, a parser printed in another language decides alike over
+	/// the same answers. The texts whose reading reaches a fragment naming what the parser supplies are left
+	/// out, as the evaluator cannot be asked about them.
+	/// </summary>
+	[Fact]
+	public void ThePrintedParsersReadTheGuardedShippedGrammarsAsTheEvaluator()
+	{
+		var (read, apart) = Printed(Guarded, static (program, name) => ShippedHost.Bind(program, name + ".cs"));
+
+		Assert.True(read > 20_000, "read " + read);
+		Assert.True(apart.Count == 0, string.Join("\n", apart));
+	}
+
+	/// <summary>Every publication lowered whole printed three ways and read over the texts of its grammar; how many readings, and the ones that differ from the evaluator.</summary>
+	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host, whose guards are never asked, where null.</param>
+	(int Read, List<string> Apart) Printed(string[] names, Func<IrProgram, string, ShippedHost.Binding?> hosts)
+	{
 		var apart = new List<string>();
 		var read  = 0;
 
-		foreach (var name in Unguarded)
+		foreach (var name in names)
 		{
 			var graph   = Graphs.Of(Graphs.WebGrammar(name + ".cs"));
 			var program = IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true));
-			var inputs  = Inputs(name);
+			var binding = hosts(program, name);
+			var texts   = Inputs(name);
 
 			foreach (var publication in graph.Publications.Where(static one => one.Kind == PublishKind.Parse))
 			{
 				var entry = publication.MethodName;
 
-				if (!program.Entries.TryGetValue(entry, out var function) || !function.Complete)
+				if (!program.Entries.TryGetValue(entry, out var function) || !Whole(function, []))
 					continue;
 
-				var expected = inputs.Select(input => Evaluated(program, entry, input)).ToList();
-				var title    = "Shipped-" + name + "-" + entry;
+				var inputs   = new List<string>();
+				var expected = new List<string>();
+				var guards   = new HashSet<string>(StringComparer.Ordinal);
 
-				foreach (var (target, answers) in new[]
+				foreach (var input in texts)
 				{
-					("TypeScript",             Slices.TypeScript(title, program, entry, inputs, frames: SliceFrames.None, said: true)),
-					("TypeScript in machines", Slices.TypeScript(title, program, entry, inputs, frames: SliceFrames.All, said: true)),
-					("C",                      Slices.InC(title, program, entry, inputs, said: true)),
+					IIrHost host = binding is null ? new RecordingHost() : binding.Host();
+
+					try
+					{
+						expected.Add(Evaluated(program, host, entry, input));
+					}
+					catch (UnansweredFragmentException)
+					{
+						continue;
+					}
+
+					inputs.Add(input);
+					guards.UnionWith((host is ShippedHost shipped ? shipped.Log : ((RecordingHost)host).Log).Where(static call => call.StartsWith('g')));
+				}
+
+				if (inputs.Count == 0)
+					continue;
+
+				var title   = "Shipped-" + name + "-" + entry;
+				var answers = guards.Order(StringComparer.Ordinal).ToList();
+
+				foreach (var (target, printed) in new[]
+				{
+					("TypeScript",             Slices.TypeScript(title, program, entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true)),
+					("TypeScript in machines", Slices.TypeScript(title, program, entry, inputs, guardAnswers: answers, frames: SliceFrames.All, said: true)),
+					("C",                      Slices.InC(title, program, entry, inputs, guardAnswers: answers, said: true)),
 				})
 				{
-					Assert.Equal(expected.Count, answers.Count);
+					Assert.Equal(expected.Count, printed.Count);
 
 					for (var i = 0; i < expected.Count; i++)
-						if (RecorderContractTests.Printed(program, answers[i]) is var printed && printed != expected[i] && apart.Count < 40)
-							apart.Add($"{name}.{entry} {Twin.Quoted(inputs[i])} in {target}: {printed}, the evaluator {expected[i]}");
+						if (RecorderContractTests.Printed(program, printed[i]) is var said && said != expected[i] && apart.Count < 40)
+							apart.Add($"{name}.{entry} {Twin.Quoted(inputs[i])} in {target}: {said}, the evaluator {expected[i]}");
 
 					read += expected.Count;
 				}
@@ -174,21 +267,36 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"read {read}"));
 
-		Assert.True(read > 60_000, "read " + read);
-		Assert.True(apart.Count == 0, string.Join("\n", apart));
+		return (read, apart);
+	}
+
+	/// <summary>Whether a function and every function it calls were lowered whole: nothing in them is opaque.</summary>
+	static bool Whole(IrFunction function, HashSet<IrFunction> seen)
+	{
+		return !seen.Add(function) || function.Complete && Whole(function.Body, seen);
+
+		static bool Whole(IrStmt stmt, HashSet<IrFunction> seen)
+		{
+			return stmt switch
+			{
+				IrStmt.Opaque  => false,
+				IrStmt.Call call => ShippedParityTests.Whole(call.Target, seen),
+				_              => stmt.Children.All(child => Whole(child, seen)),
+			};
+		}
 	}
 
 	/// <summary>What the evaluator says of a text, read quietly first: that it is read, or where it is refused and the sets in order.</summary>
-	static string Evaluated(IrProgram program, string entry, string input)
+	static string Evaluated(IrProgram program, IIrHost host, string entry, string input)
 	{
-		var said = new IrEvaluator(program, new RecordingHost()).ParseQuietlyFirst(entry, input).Outcome;
+		var said = new IrEvaluator(program, host).ParseQuietlyFirst(entry, input).Outcome;
 
 		return said.Accepted
 			? "A"
 			: "R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => RecorderContractTests.Set(program, index)));
 	}
 
-	static void Compare(IrProgram program, MethodInfo method, string entry, string input, Tally tally)
+	static void Compare(IrProgram program, Func<IIrHost> host, MethodInfo method, string entry, string input, Tally tally)
 	{
 		object match;
 
@@ -212,7 +320,13 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 		try
 		{
-			(ours, _, _) = new IrEvaluator(program, new RecordingHost()).ParseQuietlyFirst(entry, input);
+			(ours, _, _) = new IrEvaluator(program, host()).ParseQuietlyFirst(entry, input);
+		}
+		catch (UnansweredFragmentException)
+		{
+			tally.Unanswered++;
+
+			return;
 		}
 		catch (Exception thrown) when (thrown is IrStepsExceeded or IrContractViolation or InvalidOperationException or NotSupportedException)
 		{
@@ -249,8 +363,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 			return;
 		}
 
+		// A guard's set in the parser's spelling, whatever its message.
 		var kept = RecordSiteParityTests.Kept(first, tied).ToString();
-		var said = RecordSiteParityTests.Said(ours).ToString();
+		var said = new RecordSiteParityTests.Sets([.. ours.SaidSets.Select(index => new[] { RecorderContractTests.Set(program, index) })]).ToString();
 
 		if (kept != said)
 		{

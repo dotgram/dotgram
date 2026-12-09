@@ -1313,8 +1313,25 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				var named = call.Names >= 0 ? Named() : 0;
 				var gaveAt = _refusedAt;
 				var gaveTied = _said.Count == 0 || _said[0] < 0 ? -1 : _said.Count - 1;
+				var builds   = _sites.BuildsForGuard(call);
+				var unbuilt  = _unbuilt;
 
-				if (!Run(call.Target, out var value))
+				if (builds)
+					_unbuilt = 0;
+
+				bool read;
+				object? value;
+
+				try
+				{
+					read = Run(call.Target, out value);
+				}
+				finally
+				{
+					_unbuilt = unbuilt;
+				}
+
+				if (!read)
 				{
 					_p = at;
 
@@ -1340,8 +1357,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				if (call.GivesBack && _refusedAt <= _p && _refusedAt >= at)
 					Gave(gaveAt, gaveTied);
 
-				// Inside a look nothing is built, so there is nothing to take.
-				if (call.Into is { } into && _unbuilt == 0)
+				// Inside a look nothing is built, so there is nothing to take — but what a guard is handed.
+				if (call.Into is { } into && (_unbuilt == 0 || builds))
 				{
 					if (call.Appends)
 						Add(frame, into, value);
