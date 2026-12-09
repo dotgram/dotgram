@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.RegularExpressions;
 
 using DotGram.Generation;
 using DotGram.Grammar;
@@ -27,6 +28,11 @@ namespace DotGram.Tests;
 /// words where the guard says no, the token there or not — that reading asks the guard first, as it
 /// is written; and where the token is not asked for first at all: before a guard handed a built
 /// value, and in a grammar read over characters.
+/// </para>
+/// <para>
+/// The same where what follows the guard is a rule, or one of several tokens, that a few tokens
+/// begin: the question is then asked as a door asks it. Not where many tokens begin it — an operand
+/// after an operator is there nearly every time, and the question would only be one more to ask.
 /// </para>
 /// </remarks>
 public sealed class GuardTokenFirstTests
@@ -58,6 +64,37 @@ public sealed class GuardTokenFirstTests
 	const string Call = Words +
 		"""
 		Start : @string = name: Lexical.Word & when @(Callable(name)) on fail "Expected a callable name." & '(' & ')' => @("call " + name)
+		parse Start
+		""";
+
+	/// <summary>The test a quiet reading makes before the guard where one of a few tokens has to follow it, as it is written.</summary>
+	static readonly Regex FewFirst = new(@"if \(failure\.Quiet\)\s*\{\s*var open\d+ = ", RegexOptions.CultureInvariant);
+
+	/// <summary>A call whose brackets are a rule of their own, which two tokens begin.</summary>
+	const string Ruled = Words +
+		"""
+		Start : @string
+			= name: Lexical.Word & when @(Callable(name)) & a: Arguments => @("call " + name + a)
+			| name: Lexical.Word => @("name " + name)
+		Arguments : @string = '(' & ')' => @("()") | '[' & ']' => @("[]")
+		parse Start
+		""";
+
+	/// <summary>That call and nothing else, so that what a refusal says is this rule's to say.</summary>
+	const string RuledCall = Words +
+		"""
+		Start : @string = name: Lexical.Word & when @(Callable(name)) on fail "Expected a callable name." & a: Arguments => @("call " + name + a)
+		Arguments : @string = '(' & ')' => @("()") | '[' & ']' => @("[]")
+		parse Start
+		""";
+
+	/// <summary>The same before what five tokens begin: more than a few.</summary>
+	const string Wide = Words +
+		"""
+		Start : @string
+			= name: Lexical.Word & when @(Callable(name)) & Opening => @("call " + name)
+			| name: Lexical.Word => @("name " + name)
+		Opening = '(' | '[' | '{' | '<' | '+'
 		parse Start
 		""";
 
@@ -111,6 +148,71 @@ public sealed class GuardTokenFirstTests
 		Assert.Equal(position, match.Position);
 		Assert.Equal(error, match.Error);
 		Assert.Equal(asks, Asks(type));
+	}
+
+	[Theory]
+	[InlineData("f()", "call f()", 1)]    // one of the two tokens is there: the guard is asked, once
+	[InlineData("f [ ]", "call f[]", 1)]
+	[InlineData("f", "name f", 0)]        // neither is: the call is given up without the guard
+	[InlineData("no", "name no", 0)]
+	public void The_guard_is_asked_only_where_a_token_that_begins_the_rule_after_it_stands(string input, string value, int asks)
+	{
+		var (type, source) = Compiled(Ruled, Host, lexical: true);
+
+		Assert.Matches(FewFirst, source);
+
+		var match = Read(type, input);
+
+		Assert.True(match.IsSuccess, match.Error);
+		Assert.Equal(value, match.Value);
+		Assert.Equal(asks, Asks(type));
+	}
+
+	[Theory]
+	// The guard says no with a bracket there: both readings ask it, and the refusal is its words.
+	[InlineData("no()", 2, "Expected a callable name.", 2)]
+	// It says no and no bracket is there: the quiet reading left for the token, and the reading that says
+	// the refusal asks the guard first, as it is written.
+	[InlineData("no x", 3, "Expected a callable name.", 1)]
+	public void A_refusal_before_a_rule_is_said_as_the_grammar_is_written(string input, int position, string error, int asks)
+	{
+		var (type, source) = Compiled(RuledCall, Host, lexical: true);
+
+		Assert.Matches(FewFirst, source);
+
+		var match = Read(type, input);
+
+		Assert.False(match.IsSuccess);
+		Assert.Equal(position, match.Position);
+		Assert.Equal(error, match.Error);
+		Assert.Equal(asks, Asks(type));
+	}
+
+	[Fact]
+	public void A_refusal_of_the_rule_after_the_guard_is_the_rule_s()
+	{
+		// The guard says yes and no bracket is there: what is wanted is the rule.
+		var (type, _) = Compiled(RuledCall, Host, lexical: true);
+		var match     = Read(type, "f x");
+
+		Assert.False(match.IsSuccess);
+		Assert.Equal(2, match.Position);
+		Assert.Equal("Expected Arguments.", match.Error);
+		Assert.Equal(1, Asks(type));
+	}
+
+	[Fact]
+	public void Before_what_many_tokens_begin_the_guard_is_asked_where_it_stands()
+	{
+		var (type, source) = Compiled(Wide, Host, lexical: true);
+
+		Assert.DoesNotMatch(FewFirst, source);
+		Assert.DoesNotContain(TokenFirst, source, StringComparison.Ordinal);
+
+		var match = Read(type, "f");
+
+		Assert.Equal("name f", match.Value);
+		Assert.Equal(1, Asks(type));
 	}
 
 	[Fact]
