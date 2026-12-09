@@ -211,6 +211,44 @@ public sealed class ParseCostHarnessTests
 		Hold(ParseCostFamilies.SharedPrefixControls(direct).Append(ParseCostFamilies.StandingControl(direct)).Single(one => one.Name == name));
 	}
 
+	/// <summary>
+	/// A grammar whose refusal turns exponential late: up to 32 units the fixed run of 33 cannot be read and the cheap
+	/// alternative answers; from 33 on the repetition of runs behind it reads what is left in every way it can be cut.
+	/// Nothing before 64 units foretells it, and no recognizer of the host is called, so only the cap of the work the
+	/// generated parser counts stops the reading at 64: it is flagged, and the test ends.
+	/// </summary>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void An_exponential_that_starts_late_is_stopped_by_the_cap_of_the_work(bool direct)
+	{
+		var subject = new CostSubject(
+			"ambiguous repetition", "a fixed run before a repetition of runs, or any run", "T = (('a'){33} & ('a'+)* | 'a'*) & 'b'\nparse T\n",
+			Direct: direct, Pumps: [new CostPump("", "a", "", "", "b")], Exponential: true);
+
+		Hold(subject);
+	}
+
+	/// <summary>
+	/// A nest of atomic groups that keep their records, read by the engine: each commit looks at a record once over the
+	/// whole parse, counted by the records it looked at (<c>PassedOver</c>), so the nest is read in work linear in its
+	/// depth. A commit that looked again at every record the groups inside it had committed costs the square of the depth,
+	/// and is flagged here at the declared degree 1.
+	/// </summary>
+	[Fact]
+	public void A_nest_of_commits_is_read_in_linear_work()
+	{
+		const string grammar = """
+			trivia = { ' '* }
+			Start : @int = t: T & eof => @(t)
+			T : @int = '(' & first: T & { (',' & more: T)* } & ')' => @(first + more.Length + 1)
+			         | 'x' => @(0)
+			parse Start
+			""";
+
+		Hold(new CostSubject("commit walk", "a nest of atomic tails, in the engine", grammar + "\n", Entry: "Start", Degree: 1, Direct: false, Pumps: [new CostPump("", "(x, ", "x", ")", "")]));
+	}
+
 	public static TheoryData<string> Tolerated()
 	{
 		var data = new TheoryData<string>();
@@ -240,8 +278,8 @@ public sealed class ParseCostHarnessTests
 	}
 
 	/// <summary>Random grammars of rules that stand still and call one another, a few of each seed, read within degree 3.</summary>
+	/// <remarks>One seed here, which reads its exponential grammars up to the cap; the slow grid reads eight in both readings.</remarks>
 	[Theory]
-	[InlineData(1)]
 	[InlineData(2)]
 	public void A_random_grammar_of_standing_rules_reads_within_its_degree(int seed)
 	{

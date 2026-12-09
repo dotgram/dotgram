@@ -123,6 +123,9 @@ public sealed class GeneratorCostGrowthTests
 			{
 				ClassName      = "Probe",
 				Direct         = direct,
+
+				// The walk counts its steps only where the counters are asked for.
+				CountRules     = true,
 				SymbolResolver = PermissiveSymbolResolver.Instance,
 				CSharpScanner  = RoslynCSharpScanner.Instance,
 			});

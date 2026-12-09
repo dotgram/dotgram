@@ -54,13 +54,18 @@ public sealed class ParseCostHarnessVerdictTests
 		Assert.False(squareOver);
 	}
 
-	/// <summary>A constant ratio above 1.3 a unit is exponential to the additive ladder; a polynomial's falling ratio is not.</summary>
+	/// <summary>
+	/// A constant ratio above 1.3 a unit, more than the declared degree allows there, is exponential to the additive
+	/// ladder; a polynomial's falling ratio is not, nor a polynomial with a constant whose ratio holds for a few small
+	/// units, nor a ratio under 1.3.
+	/// </summary>
 	[Fact]
-	public void The_additive_ladder_flags_a_constant_ratio_only()
+	public void The_additive_ladder_flags_a_constant_ratio_the_degree_cannot_reach()
 	{
-		Assert.NotNull(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(10, 5).Select(static k => 1L << k)]));
-		Assert.Null(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(5, 5).Select(static k => (long)k * k * k)]));
-		Assert.Null(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(10, 5).Select(static k => (long)Math.Pow(1.25, k) * 1000)]));
+		Assert.NotNull(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(10, 5).Select(static k => 1L << k)], start: 10, degree: 3));
+		Assert.Null(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(5, 5).Select(static k => (long)k * k * k)], start: 5, degree: 3));
+		Assert.Null(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(1, 5).Select(static k => 100L * k * k * k + 1000)], start: 1, degree: 3));
+		Assert.Null(ParseCostHarness.AdditiveExponential([.. Enumerable.Range(10, 5).Select(static k => (long)Math.Pow(1.25, k) * 1000)], start: 10, degree: 3));
 	}
 
 	/// <summary>
@@ -76,6 +81,9 @@ public sealed class ParseCostHarnessVerdictTests
 	[InlineData("k + 1.12^k at degree 2", 2, true, "increment exponent")]
 	[InlineData("k + 1.05^k at degree 3", 3, false, null)]
 	[InlineData("2^k at degree 3", 3, true, "exponential")]
+	[InlineData("100k^3 + 1000 at degree 3", 3, false, null)]
+	[InlineData("13000k^2 at degree 2", 2, false, null)]
+	[InlineData("k^3 + 1000k^2 at degree 2", 2, false, null)]
 	public void A_series_is_flagged_by_the_check_meant_for_it(string series, int degree, bool flagged, string? by)
 	{
 		Func<int, long> cost = series switch
@@ -86,6 +94,12 @@ public sealed class ParseCostHarnessVerdictTests
 			"10k + 1.28^k at degree 3"               => static k => 10L * k + (long)Math.Pow(1.28, k),
 			"k + 1.12^k at degree 2"                 => static k => k + (long)Math.Pow(1.12, k),
 			"k + 1.05^k at degree 3"                 => static k => k + (long)Math.Pow(1.05, k),
+			"100k^3 + 1000 at degree 3"              => static k => 100L * k * k * k + 1000,
+			"13000k^2 at degree 2"                   => static k => 13_000L * k * k,
+
+			// What a finite ladder cannot tell: a cube under a large square reads as the square up to 64 units (the
+			// largest increment exponent is about 2.05), and passes at degree 2. Held here as the limit it is.
+			"k^3 + 1000k^2 at degree 2"              => static k => (long)k * k * k + 1000L * k * k,
 			_                                        => static k => 1L << k,
 		};
 
