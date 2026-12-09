@@ -429,9 +429,11 @@ since a reading the rest of the input needed is no longer offered: `{('a' | 'a' 
 refuses `aa`. Writing the repetition so that every text has one reading keeps the language:
 `'a'+` for `('a' | 'a' & 'a')+`, `'x'*` for `('x'+)*` (which reads nothing too), `X+` for
 `(X+)+`, `Cfws? & (Word & Cfws?)+`. Braces where nothing after the repetition can need a
-turn read again; the rewriting where it may. The warning is exact for what it can see and
-blind past a call to a recursive or braced rule, which it reads as one opaque step, so no
-warning is not a proof; and a look of more than one character or a `when` that removes one of
+turn read again; the rewriting where it may. The warning is exact for what it can see. It
+reads braces as what they hold where they read one way inside — literals and classes ending in
+at most one run of one class, read to its end — so `T+` over `T = { ['a'..'z']+ } | any` is
+told; past other braces and past a call to a recursive rule it is blind, and reads each as one
+opaque step, so no warning is not a proof; and a look of more than one character or a `when` that removes one of
 the readings is not seen to, so a warning there may be wrong — the docs row has the details.
 Raise it to an error, alone of the warnings, with `<WarningsAsErrors>GRAM4052</WarningsAsErrors>`
 or `dotnet_diagnostic.GRAM4052.severity = error` (diagnostics.md).

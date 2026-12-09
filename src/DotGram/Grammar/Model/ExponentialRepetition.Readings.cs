@@ -167,7 +167,7 @@ static partial class ExponentialRepetition
 				var (one, other) = _pairs[at];
 
 				if (apart && _final[one] && _final[other])
-					return Spelled(state, parent);
+					return Spelled(state, parent, out _);
 
 				foreach (var (to, both) in _edges[at])
 				{
@@ -303,7 +303,7 @@ static partial class ExponentialRepetition
 		{
 			var name = _automaton.Letters[letter].Name;
 
-			return new Readings(Shown.Crossed, Spelled(at, parent), name, beside, Hosted: name.Length > 0 && name[0] == '@');
+			return new Readings(Shown.Crossed, Spelled(at, parent, out _), name, beside, Hosted: name.Length > 0 && name[0] == '@');
 		}
 	}
 }
