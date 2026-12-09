@@ -1616,7 +1616,20 @@ sealed class SlicePrinter
 					Line(Int(gaveTied, Runtime("gaveTied", "")));
 				}
 
+				// A value a guard is handed is built whatever the reading around it builds.
+				var builds  = _sites.BuildsForGuard(call);
+				var unbuilt = builds ? Temp("ub") : "";
+
+				if (builds)
+				{
+					Line(Int(unbuilt, Member("unbuilt")));
+					Line($"{Member("unbuilt")} = 0;");
+				}
+
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
+
+				if (builds)
+					Line($"{Member("unbuilt")} = {unbuilt};");
 
 				// A machine further down may have outgrown the array of numbers and left another in its place.
 				if (_machine is not null && (_machines.Contains(call.Target) || _reach[call.Target].Overlaps(_machines)))
@@ -1641,9 +1654,11 @@ sealed class SlicePrinter
 
 				if (call.Into is { } into)
 				{
+					var when = builds ? "" : $"if ({Member("unbuilt")} == 0) ";
+
 					Line(call.Appends
-						? C ? $"if (P->unbuilt == 0) {Slot(into)} = list_add(P, {Slot(into)}, P->rv);" : $"if (P.unbuilt == 0) ({Slot(into)} ??= []).push(P.rv);"
-						: $"if ({Member("unbuilt")} == 0) {Slot(into)} = {Member("rv")};");
+						? C ? $"{when}{Slot(into)} = list_add(P, {Slot(into)}, P->rv);" : $"{when}({Slot(into)} ??= []).push(P.rv);"
+						: $"{when}{Slot(into)} = {Member("rv")};");
 				}
 
 				_indent--;
@@ -2350,6 +2365,8 @@ sealed class SlicePrinter
 				var gaveFrom = call.GivesBack ? recorded ? at : FrameNumber() : "";
 				var gaveAt   = call.GivesBack ? FrameNumber() : "";
 				var gaveTied = call.GivesBack ? FrameNumber() : "";
+				var builds   = _sites.BuildsForGuard(call);
+				var unbuilt  = builds ? FrameNumber() : "";
 
 				// Where the call refused records something of its own, the position it was made at and how many
 				// sets tied there before it are kept; otherwise not, as whatever takes a failure puts its own back.
@@ -2373,10 +2390,20 @@ sealed class SlicePrinter
 					Line($"{gaveTied} = {Runtime("gaveTied", "")};");
 				}
 
+				// A value a guard is handed is built whatever the reading around it builds.
+				if (builds)
+				{
+					Line($"{unbuilt} = P.unbuilt;");
+					Line("P.unbuilt = 0;");
+				}
+
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
 				Line("return p;");
 				Place(back);
+
+				if (builds)
+					Line($"P.unbuilt = {unbuilt};");
 
 				if (recorded)
 				{
@@ -2397,9 +2424,11 @@ sealed class SlicePrinter
 
 				if (call.Into is { } into)
 				{
+					var when = builds ? "" : "if (P.unbuilt == 0) ";
+
 					Line(call.Appends
-						? $"if (P.unbuilt == 0) ({Slot(into)} ??= []).push(P.rv);"
-						: $"if (P.unbuilt == 0) {Slot(into)} = P.rv;");
+						? $"{when}({Slot(into)} ??= []).push(P.rv);"
+						: $"{when}{Slot(into)} = P.rv;");
 				}
 
 				break;
