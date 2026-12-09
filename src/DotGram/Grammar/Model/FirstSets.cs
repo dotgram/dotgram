@@ -75,6 +75,94 @@ static class FirstSets
 	public sealed record First(
 		bool Anything, bool Nothing, IReadOnlyList<CharRange> Ranges, bool Ends = false, bool Stops = false)
 	{
+		/// <summary>
+		/// An experiment of a measurement (PhaseMetrics.Experiment, bits 128 and 256), never a build's: the sets met
+		/// while one fixed point is worked out, each numbered by what it holds, and what two of them answered to
+		/// one another kept by the pair of numbers. A set is compared range by range once, where it is numbered;
+		/// after that the same question of the same two sets is a lookup.
+		/// </summary>
+		internal sealed class Table
+		{
+			sealed class Identity : IEqualityComparer<First>
+			{
+				public bool Equals(First? x, First? y)
+				{
+					return ReferenceEquals(x, y);
+				}
+
+				public int GetHashCode(First value)
+				{
+					return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value);
+				}
+			}
+
+			sealed class Contents : IEqualityComparer<First>
+			{
+				public bool Equals(First? x, First? y)
+				{
+					return ReferenceEquals(x, y) || x is not null && y is not null && Same(x, y);
+				}
+
+				public int GetHashCode(First value)
+				{
+					unchecked
+					{
+						var hash = (value.Anything ? 1 : 0) | (value.Nothing ? 2 : 0) | (value.Ends ? 4 : 0) | (value.Stops ? 8 : 0);
+
+						for (var at = 0; at < value.Ranges.Count; at++)
+							hash = (hash * 31 + value.Ranges[at].From) * 31 + value.Ranges[at].To;
+
+						return hash;
+					}
+				}
+			}
+
+			readonly Dictionary<First, int> _byIdentity = new(new Identity());
+			readonly Dictionary<First, int> _byContents = new(new Contents());
+			readonly List<First>            _sets       = [];
+
+			internal readonly Dictionary<long, bool>  Covered    = [];
+			internal readonly Dictionary<long, bool>  Overlapped = [];
+			internal readonly Dictionary<long, First> Joined     = [];
+			internal readonly Dictionary<long, First> Met        = [];
+
+			/// <summary>Whether Or and And are kept as well as the two questions (bit 256).</summary>
+			internal bool Keeps;
+
+			internal long Asked, Answered;
+
+			internal int Count => _sets.Count;
+
+			internal int Of(First set)
+			{
+				if (_byIdentity.TryGetValue(set, out var number))
+					return number;
+
+				if (!_byContents.TryGetValue(set, out number))
+				{
+					number = _sets.Count;
+
+					_byContents.Add(set, number);
+					_sets.Add(set);
+				}
+
+				_byIdentity.Add(set, number);
+
+				return number;
+			}
+
+			internal static long Pair(int one, int other)
+			{
+				return ((long)one << 32) | (uint)other;
+			}
+		}
+
+		/// <summary>The table of the fixed point under way on this thread, or null (see <see cref="Table"/>).</summary>
+		[ThreadStatic] internal static Table? Kept;
+
+		/// <summary>Counts of a measurement: how often each operation of a set ran, and over how many ranges.</summary>
+		internal static long Ors, OrsCovered, OrsMerged, Ands, CoversAsked, OverlapsAsked, CharsMade, MaximalAsked, MaximalRanges, RangesMerged;
+
 		public static readonly First All  = new(true,  false, []);
 		public static readonly First None = new(false, true,  []);
 
@@ -114,6 +202,8 @@ static class FirstSets
 #endif
 		public static First Chars(IEnumerable<CharRange> ranges, bool ends = false)
 		{
+			CharsMade++;
+
 			var merged = Normalized(ranges);
 
 			return merged.Count == 0 && !ends ? None : new First(false, false, merged, ends);
@@ -199,6 +289,38 @@ static class FirstSets
 #endif
 		public First Or(First other)
 		{
+			if (Kept is { Keeps: true } table)
+			{
+				var pair = Table.Pair(table.Of(this), table.Of(other));
+
+				table.Asked++;
+
+				if (table.Joined.TryGetValue(pair, out var known))
+				{
+					table.Answered++;
+
+					return known;
+				}
+
+				Kept = null;
+
+				try
+				{
+					return table.Joined[pair] = OrOf(other);
+				}
+				finally
+				{
+					Kept = table;
+				}
+			}
+
+			return OrOf(other);
+		}
+
+		First OrOf(First other)
+		{
+			Ors++;
+
 			if (Anything || other.Anything) return All;
 
 			// The stop rides beside the characters and the end, joined as they are.
@@ -209,9 +331,21 @@ static class FirstSets
 			if (other.Nothing)              return this;
 
 			if (Ends == (Ends || other.Ends) && Covers(other))
+			{
+				OrsCovered++;
+
 				return this;
+			}
+
 			if (other.Ends == (Ends || other.Ends) && other.Covers(this))
+			{
+				OrsCovered++;
+
 				return other;
+			}
+
+			OrsMerged++;
+			RangesMerged += Ranges.Count + other.Ranges.Count;
 
 			// Both sorted, so merged in order rather than appended and sorted again — into a
 			// list kept for the thread, for the reason `Normalized` keeps one.
@@ -284,6 +418,38 @@ static class FirstSets
 #endif
 		public First And(First other)
 		{
+			if (Kept is { Keeps: true } table)
+			{
+				var pair = Table.Pair(table.Of(this), table.Of(other));
+
+				table.Asked++;
+
+				if (table.Met.TryGetValue(pair, out var known))
+				{
+					table.Answered++;
+
+					return known;
+				}
+
+				Kept = null;
+
+				try
+				{
+					return table.Met[pair] = AndOf(other);
+				}
+				finally
+				{
+					Kept = table;
+				}
+			}
+
+			return AndOf(other);
+		}
+
+		First AndOf(First other)
+		{
+			Ands++;
+
 			if (other.Anything)           return this;
 			if (Anything)                 return other;
 			if (Nothing || other.Nothing) return None;
@@ -325,6 +491,29 @@ static class FirstSets
 #endif
 		public bool Covers(First other)
 		{
+			if (Kept is { } table)
+			{
+				var pair = Table.Pair(table.Of(this), table.Of(other));
+
+				table.Asked++;
+
+				if (table.Covered.TryGetValue(pair, out var known))
+				{
+					table.Answered++;
+
+					return known;
+				}
+
+				return table.Covered[pair] = CoversOf(other);
+			}
+
+			return CoversOf(other);
+		}
+
+		bool CoversOf(First other)
+		{
+			CoversAsked++;
+
 			if (Anything)
 				return true;
 
@@ -353,6 +542,29 @@ static class FirstSets
 #endif
 		public bool Overlaps(First other)
 		{
+			if (Kept is { } table)
+			{
+				var pair = Table.Pair(table.Of(this), table.Of(other));
+
+				table.Asked++;
+
+				if (table.Overlapped.TryGetValue(pair, out var known))
+				{
+					table.Answered++;
+
+					return known;
+				}
+
+				return table.Overlapped[pair] = OverlapsOf(other);
+			}
+
+			return OverlapsOf(other);
+		}
+
+		bool OverlapsOf(First other)
+		{
+			OverlapsAsked++;
+
 			if (Nothing  || other.Nothing)  return false;
 			if (Anything || other.Anything) return true;
 
@@ -384,6 +596,9 @@ static class FirstSets
 #endif
 		static IReadOnlyList<CharRange> Maximal(IReadOnlyList<CharRange> ranges)
 		{
+			MaximalAsked++;
+			MaximalRanges += ranges.Count;
+
 			for (var at = 0; at < ranges.Count; at++)
 			{
 				var range = ranges[at];

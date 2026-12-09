@@ -426,11 +426,41 @@ sealed partial class Machine
 	/// </summary>
 	List<(ResultMember Member, IReadOnlyList<int> Slots)> GuardMembers(RuleSymbol rule, Node.Guard guard)
 	{
-		var layout = CaptureLayout.Of(
-			_graph.Bodies[rule],
-			other => _graph.BuildsValue(other),
-			_graph.Folds.TryGetValue(rule, out var fold) ? fold.Loop : null,
-			_graph.LiftedBody);
+		PhaseMetrics.Count("GuardMembers: asked");
+
+		// An experiment of a measurement (PhaseMetrics.Experiment, bit 32): worked out once a guard of a rule
+		// and kept for the machine; bit 16 holds each answer kept against one worked out again.
+		if ((PhaseMetrics.Experiment & 32) == 0)
+			return GuardMembersOf(rule, guard);
+
+		if (!_guardMembersKept.TryGetValue(rule, out var kept))
+			_guardMembersKept[rule] = kept = new(NodeIdentity.Instance);
+
+		if (!kept.TryGetValue(guard, out var members))
+			kept[guard] = members = GuardMembersOf(rule, guard);
+		else if ((PhaseMetrics.Experiment & 16) != 0)
+		{
+			var again = GuardMembersOf(rule, guard);
+			var same  = again.Count == members.Count;
+
+			for (var i = 0; same && i < again.Count; i++)
+				same = again[i].Member.Name == members[i].Member.Name && ReferenceEquals(again[i].Member.Rule, members[i].Member.Rule) &&
+					again[i].Member.IsSequence == members[i].Member.IsSequence && again[i].Member.IsOptional == members[i].Member.IsOptional &&
+					again[i].Member.Slots.SequenceEqual(members[i].Member.Slots) && again[i].Slots.SequenceEqual(members[i].Slots);
+
+			if (!same)
+				throw new InvalidOperationException($"The members a guard of '{rule.Name}' is handed differ from those kept.");
+		}
+
+		return members;
+	}
+
+	readonly Dictionary<RuleSymbol, Dictionary<Node, List<(ResultMember Member, IReadOnlyList<int> Slots)>>> _guardMembersKept = [];
+
+	List<(ResultMember Member, IReadOnlyList<int> Slots)> GuardMembersOf(RuleSymbol rule, Node.Guard guard)
+	{
+		var layout = LayoutOf(_graph, rule, folded: true);
+		var fold   = _graph.Folds.TryGetValue(rule, out var folding) ? folding : null;
 		var before  = layout.Before(guard);
 		var visible = new List<(ResultMember, IReadOnlyList<int>)>();
 

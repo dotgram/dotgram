@@ -56,9 +56,7 @@ sealed partial class Machine
 		if (_guardMembers.TryGetValue(rule, out var known))
 			return known;
 
-		var layout  = CaptureLayout.Of(
-			_graph.Bodies[rule], other => _graph.BuildsValue(other),
-			lifted: _graph.LiftedBody);
+		var layout  = LayoutOf(_graph, rule, folded: false);
 		var members = new List<ResultMember>();
 
 		foreach (var slot in layout.Slots)
@@ -93,11 +91,7 @@ sealed partial class Machine
 
 		var call = NodeWalk.Descendants(_graph.Bodies[lift.Parent])
 			.First(node => node is Node.Call(var called, _) && called == rule);
-		var layout = CaptureLayout.Of(
-			_graph.Bodies[owner],
-			other => _graph.BuildsValue(other),
-			_graph.Folds.TryGetValue(owner, out var fold) ? fold.Loop : null,
-			_graph.LiftedBody);
+		var layout = LayoutOf(_graph, owner, folded: true);
 
 		return offset + layout.Before(call);
 	}

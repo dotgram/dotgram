@@ -1175,6 +1175,26 @@ sealed class RecognitionGraph(
 	/// </summary>
 	internal Dictionary<Node, FirstSets.First?>? BeforeRepeat { get; set; }
 
+	readonly Dictionary<RuleSymbol, CaptureLayout> _layouts       = [];
+	readonly Dictionary<RuleSymbol, CaptureLayout> _layoutsFolded = [];
+
+	/// <summary>
+	/// Where a rule's captures are, by what this graph says builds a value (<see cref="BuildsValue"/>), with a
+	/// rule lifted out of an element numbered where it is called; <paramref name="folded"/>, with the rule's
+	/// fold loop known for what it is. A memo, not model state: the layout is a function of the body, and
+	/// every machine of a file, and every guard of a rule, asked for it again.
+	/// </summary>
+	internal CaptureLayout LayoutOf(RuleSymbol rule, bool folded)
+	{
+		var layouts = folded ? _layoutsFolded : _layouts;
+
+		if (!layouts.TryGetValue(rule, out var layout))
+			layouts[rule] = layout = CaptureLayout.Of(
+				Bodies[rule], BuildsValue, folded && Folds.TryGetValue(rule, out var fold) ? fold.Loop : null, LiftedBody);
+
+		return layout;
+	}
+
 	ContinuationCache? _continuations;
 	int _uncachedContinuations = 256;
 

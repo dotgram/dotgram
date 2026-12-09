@@ -617,9 +617,7 @@ sealed partial class Machine
 
 		foreach (var rule in _rules)
 		{
-			var layout = CaptureLayout.Of(
-				graph.Bodies[rule], other => graph.BuildsValue(other),
-				lifted: graph.LiftedBody);
+			var layout = LayoutOf(graph, rule, folded: false);
 			var factories = CSharpEmitter.FactoriesOf(graph, _results, rule);
 			if (BufferedBytes) factories = factories.Select(factory => factory with { Method = factory.BytesMethod }).ToArray();
 
@@ -831,6 +829,23 @@ sealed partial class Machine
 			CompileRules();
 	}
 
+	/// <summary>
+	/// Where a rule's captures are (<see cref="CaptureLayout.Of"/>). An experiment of a measurement
+	/// (PhaseMetrics.Experiment, bit 32): worked out once a rule of the graph, for every machine and every
+	/// asker; without the bit, at every asking, as it was.
+	/// </summary>
+	static CaptureLayout LayoutOf(RecognitionGraph graph, RuleSymbol rule, bool folded)
+	{
+		PhaseMetrics.Count("CaptureLayout: asked by a machine");
+
+		if ((PhaseMetrics.Experiment & 32) != 0)
+			return graph.LayoutOf(rule, folded);
+
+		return CaptureLayout.Of(
+			graph.Bodies[rule], other => graph.BuildsValue(other),
+			folded && graph.Folds.TryGetValue(rule, out var fold) ? fold.Loop : null, graph.LiftedBody);
+	}
+
 	bool _rulesCompiled;
 
 	/// <summary>Emits rule states once, after the emitter has selected the final machines.</summary>
@@ -931,9 +946,7 @@ sealed partial class Machine
 			// A guard of a rule lifted out of an element reads the members of the rule it was
 			// lifted from (§8.2), numbered there.
 			var rule   = graph.ValueOwner(own);
-			var layout = CaptureLayout.Of(
-				graph.Bodies[rule], other => graph.BuildsValue(other),
-				graph.Folds.TryGetValue(rule, out var fold) ? fold.Loop : null, graph.LiftedBody);
+			var layout = LayoutOf(graph, rule, folded: true);
 
 			foreach (var node in NodeWalk.Descendants(graph.Bodies[own]))
 			{
@@ -4601,11 +4614,8 @@ sealed partial class Machine
 				// whose slots it keeps, and of them only what its own call captured (§8.2).
 				var own    = _owners[node];
 				var rule   = _graph.ValueOwner(own);
-				var layout = CaptureLayout.Of(
-					_graph.Bodies[rule],
-					other => _graph.BuildsValue(other),
-					_graph.Folds.TryGetValue(rule, out var fold) ? fold.Loop : null,
-					_graph.LiftedBody);
+				var layout = LayoutOf(_graph, rule, folded: true);
+				var fold   = _graph.Folds.TryGetValue(rule, out var folding) ? folding : null;
 				var before = layout.Before(node);
 				var from   = SlotsLent(own) is { } lentAt ? lentAt - _captureOffsets[rule] : 0;
 				var frame  = FrameOf(own);
@@ -4614,9 +4624,7 @@ sealed partial class Machine
 				// be in a rule written for the part: the enclosing rule's repetition is not around it.
 				var shape  = ReferenceEquals(own, rule)
 					? null
-					: CaptureLayout.Of(
-						_graph.Bodies[own], other => _graph.BuildsValue(other),
-						lifted: _graph.LiftedBody);
+					: LayoutOf(_graph, own, folded: false);
 				var guard      = _guards++;
 				var method     = Tag.Named("RecognizeGuard", guard);
 				var key        = Tag.Named("RecognizeGuardKey", guard);

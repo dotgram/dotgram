@@ -31,9 +31,7 @@ sealed partial class Machine
 	{
 		if (!_bindingLayouts.TryGetValue(rule, out var layout))
 		{
-			layout = CaptureLayout.Of(
-				_graph.Bodies[rule], other => _graph.BuildsValue(other),
-				lifted: _graph.LiftedBody);
+			layout = LayoutOf(_graph, rule, folded: false);
 
 			_bindingLayouts[rule] = layout;
 		}

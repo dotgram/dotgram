@@ -403,6 +403,41 @@ static class SharedRecursion
 
 		/// <summary>Whether that rule itself was.</summary>
 		public bool Self { get; set; }
+
+		/// <summary>
+		/// Whether the letter is ranges and nothing else — no end, no stop, not anything, not nothing, sorted and
+		/// apart — so that it meets another such letter exactly where their ranges overlap: 1 where it is, 2 where
+		/// it is not, 0 before it is asked (<see cref="Joined"/>).
+		/// </summary>
+		public byte Plain { get; set; }
+	}
+
+	/// <summary>
+	/// The steps of one side of a pair state, laid out so that the steps whose letter can meet a given
+	/// letter are found without comparing every one: an experiment of a measurement (PhaseMetrics.Experiment,
+	/// bit 512).
+	/// </summary>
+	/// <remarks>
+	/// Two plain letters meet exactly where a range of one overlaps a range of the other. The ranges of every
+	/// plain step are kept sorted by where they begin, with the furthest end among those before each, so the
+	/// ranges overlapping one range are read backwards from the last that begins at or before its end until
+	/// none before can reach its beginning. A step whose letter is not plain is compared with every letter,
+	/// as it was.
+	/// </remarks>
+	sealed class Joined
+	{
+		/// <summary>The ranges of the plain steps, by where they begin; each with the step it is of.</summary>
+		public char[] From = [], To = [], Furthest = [];
+		public int[]  Step = [];
+
+		/// <summary>The steps whose letter is not plain, in order.</summary>
+		public int[] Others = [];
+
+		/// <summary>For each step, how many steps before it have a letter: its place in the count of work.</summary>
+		public int[] Place = [];
+
+		/// <summary>How many steps have a letter.</summary>
+		public int Lettered;
 	}
 
 	/// <summary>
@@ -660,6 +695,129 @@ static class SharedRecursion
 
 		long _work;
 
+		/// <summary>Counts of a measurement: the states read, the pairs of letters compared, and those that met.</summary>
+		long _statesRead, _lettersCompared, _lettersMet, _stepsOne, _stepsOther;
+
+		/// <summary>The steps of a side laid out to be joined (<see cref="Joined"/>), by the steps: one expansion is read in many states.</summary>
+		readonly Dictionary<Step[], Joined> _joins = [];
+
+		/// <summary>The steps found for one letter, kept for the next.</summary>
+		readonly List<int> _found = [];
+
+		static bool IsPlain(Step step)
+		{
+			if (step.Plain == 0)
+				step.Plain = step.Letter is { Ends: false, Stops: false, Anything: false, Nothing: false } letter && Maximal(letter.Ranges)
+					? (byte)1
+					: (byte)2;
+
+			return step.Plain == 1;
+		}
+
+		Joined JoinOf(Step[] steps)
+		{
+			if (_joins.TryGetValue(steps, out var join))
+				return join;
+
+			join = new Joined { Place = new int[steps.Length] };
+
+			var ranges = new List<(char From, char To, int Step)>();
+			var others = new List<int>();
+
+			for (var at = 0; at < steps.Length; at++)
+			{
+				join.Place[at] = join.Lettered;
+
+				if (steps[at].Letter is not { } letter)
+					continue;
+
+				join.Lettered++;
+
+				if (!IsPlain(steps[at]))
+				{
+					others.Add(at);
+
+					continue;
+				}
+
+				for (var range = 0; range < letter.Ranges.Count; range++)
+					ranges.Add((letter.Ranges[range].From, letter.Ranges[range].To, at));
+			}
+
+			ranges.Sort(static (one, other) => one.From != other.From ? one.From.CompareTo(other.From) : one.Step.CompareTo(other.Step));
+
+			join.From     = new char[ranges.Count];
+			join.To       = new char[ranges.Count];
+			join.Furthest = new char[ranges.Count];
+			join.Step     = new int[ranges.Count];
+			join.Others   = [.. others];
+
+			var furthest = '\0';
+
+			for (var at = 0; at < ranges.Count; at++)
+			{
+				join.From[at] = ranges[at].From;
+				join.To[at]   = ranges[at].To;
+				join.Step[at] = ranges[at].Step;
+
+				if (ranges[at].To > furthest)
+					furthest = ranges[at].To;
+
+				join.Furthest[at] = furthest;
+			}
+
+			return _joins[steps] = join;
+		}
+
+		/// <summary>The steps of a side a plain letter can meet, in order: those whose ranges overlap its own, and those that are not plain.</summary>
+		List<int> Meeting(Joined join, FirstSets.First letter)
+		{
+			var found = _found;
+
+			found.Clear();
+
+			for (var range = 0; range < letter.Ranges.Count; range++)
+			{
+				var from = letter.Ranges[range].From;
+				var to   = letter.Ranges[range].To;
+
+				// The last range that begins at or before the end of this one.
+				var low  = 0;
+				var high = join.From.Length;
+
+				while (low < high)
+				{
+					var middle = (low + high) >> 1;
+
+					if (join.From[middle] <= to)
+						low = middle + 1;
+					else
+						high = middle;
+				}
+
+				for (var at = low - 1; at >= 0 && join.Furthest[at] >= from; at--)
+					if (join.To[at] >= from)
+						found.Add(join.Step[at]);
+			}
+
+			found.AddRange(join.Others);
+
+			if (found.Count > 1)
+			{
+				found.Sort();
+
+				var kept = 1;
+
+				for (var at = 1; at < found.Count; at++)
+					if (found[at] != found[kept - 1])
+						found[kept++] = found[at];
+
+				found.RemoveRange(kept, found.Count - kept);
+			}
+
+			return found;
+		}
+
 		public Result Run()
 		{
 			foreach (var woven in graph.Trivia.Values)
@@ -779,6 +937,14 @@ static class SharedRecursion
 						}
 				}
 			}
+
+			PhaseMetrics.Count("SharedRecursion: states read", _statesRead);
+			PhaseMetrics.Count("SharedRecursion: steps of the first side", _stepsOne);
+			PhaseMetrics.Count("SharedRecursion: steps of the second side", _stepsOther);
+			PhaseMetrics.Count("SharedRecursion: letters compared", _lettersCompared);
+			PhaseMetrics.Count("SharedRecursion: letters met", _lettersMet);
+			PhaseMetrics.Count("SharedRecursion: rests", _rests.Count);
+			PhaseMetrics.Count("SharedRecursion: rests expanded", _expanded.Count);
 
 			return new Result(found, rules.Count, cycles, recursive, choices, pairs, pastStates, pastDepth, _callsCut, _work, _effort, _pastSpread, pastEffort, incomplete);
 		}
@@ -946,6 +1112,13 @@ static class SharedRecursion
 					var one   = Expand(state.A);
 					var other = Expand(state.B);
 
+					_statesRead++;
+					_stepsOne   += one.Length;
+					_stepsOther += other.Length;
+
+					// Bit 512: the second side laid out once, where it is wide enough to be worth it.
+					var join = (PhaseMetrics.Experiment & 512) != 0 && other.Length >= 4 ? JoinOf(other) : null;
+
 					foreach (var a in one)
 					{
 						if (a.Letter is null)
@@ -954,18 +1127,66 @@ static class SharedRecursion
 						var inA       = InCycle(a, component, rule);
 						var forbidOne = state.ForbidA.Or(a.Forbidden);
 
-						foreach (var b in other)
+						// Every step of the other side, as it was; or, for a plain letter, only those it can meet,
+						// with the work counted as though each had been compared: a letter that cannot meet
+						// another added one to the count and nothing else.
+						var meeting = join is not null && IsPlain(a) ? Meeting(join, a.Letter) : null;
+						var before  = _work;
+						var allowed = Math.Max(0, _effort - before);
+						var width   = meeting?.Count ?? other.Length;
+
+						for (var index = 0; index <= width; index++)
 						{
+							if (index == width)
+							{
+								if (meeting is not null)
+								{
+									// What the letters passed over would have added, and the cut among them.
+									if (join!.Lettered > allowed)
+									{
+										_work = before + allowed + 1;
+
+										return Told();
+									}
+
+									_work = before + join.Lettered;
+								}
+
+								break;
+							}
+
+							var b = other[meeting is null ? index : meeting[index]];
+
 							if (b.Letter is null)
 								continue;
 
-							if (++_work > _effort)
-								return Told();
+							if (meeting is null)
+							{
+								if (++_work > _effort)
+									return Told();
+							}
+							else
+							{
+								var place = join!.Place[meeting[index]];
+
+								if (place >= allowed)
+								{
+									_work = before + allowed + 1;
+
+									return Told();
+								}
+
+								_work = before + place + 1;
+							}
 
 							var joint = Meet(a.Letter, b.Letter);
 
+							_lettersCompared++;
+
 							if (joint.Nothing)
 								continue;
+
+							_lettersMet++;
 
 							var entered   = inA && InCycle(b, component, rule);
 							var self      = entered && a.Self && b.Self;

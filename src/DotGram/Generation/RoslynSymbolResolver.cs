@@ -928,12 +928,71 @@ sealed class RoslynSymbolResolver(
 		if (_types.TryGetValue(qualifiedName, out var known))
 			return known;
 
-		var resolved = ResolveType(qualifiedName);
+		DotGram.Grammar.PhaseMetrics.Count("Shell: types asked");
+
+		// An experiment of a measurement (PhaseMetrics.Experiment, bit 64): a name whose last part no assembly
+		// of the compilation gives a type is no type however it is qualified, and is answered without asking the
+		// compilation once for every way it could be. Bit 16 asks all the same, and holds the two together.
+		var named = Named(qualifiedName);
+
+		if (!named)
+			DotGram.Grammar.PhaseMetrics.Count("Shell: types no assembly names");
+
+		INamedTypeSymbol? resolved;
+
+		if (!named && (DotGram.Grammar.PhaseMetrics.Experiment & 64) != 0)
+		{
+			resolved = null;
+
+			if ((DotGram.Grammar.PhaseMetrics.Experiment & 16) != 0 && ResolveType(qualifiedName) is { } found)
+				throw new InvalidOperationException($"'{qualifiedName}' is {found.ToDisplayString()}, and no assembly was found to name it.");
+		}
+		else
+			resolved = ResolveType(qualifiedName);
+
+		DotGram.Grammar.PhaseMetrics.Count(resolved is null ? "Shell: types not found" : "Shell: types found");
 
 		// Both hits and misses belong to this resolver's fixed compilation and host.
 		_types.Add(qualifiedName, resolved);
 
 		return resolved;
+	}
+
+	/// <summary>The names of the types of a compilation's assembly and of every assembly it references, without their arity.</summary>
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Compilation, HashSet<string>> TypeNames = new();
+
+	/// <summary>
+	/// Whether an assembly of the compilation has a type by the last part of a name, generic or not: where
+	/// none has, no way of qualifying the name finds one.
+	/// </summary>
+	bool Named(string qualifiedName)
+	{
+		var name  = Keywords.TryGetValue(qualifiedName, out var framework) ? framework : qualifiedName;
+		var last  = Math.Max(name.LastIndexOf('.'), name.LastIndexOf('+')) + 1;
+		var tick  = name.IndexOf('`', last);
+		var names = TypeNames.GetValue(_compilation, static compilation =>
+		{
+			var all = new HashSet<string>(StringComparer.Ordinal);
+
+			void Add(IAssemblySymbol assembly)
+			{
+				foreach (var one in assembly.TypeNames)
+				{
+					var arity = one.IndexOf('`');
+
+					all.Add(arity < 0 ? one : one.Substring(0, arity));
+				}
+			}
+
+			Add(compilation.Assembly);
+
+			foreach (var reference in compilation.SourceModule.ReferencedAssemblySymbols)
+				Add(reference);
+
+			return all;
+		});
+
+		return names.Contains(tick < 0 ? name.Substring(last) : name.Substring(last, tick - last));
 	}
 
 	INamedTypeSymbol? ResolveType(string qualifiedName)

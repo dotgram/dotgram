@@ -177,6 +177,8 @@ static class FollowSets
 #endif
 		public Continuation Or(Continuation other)
 		{
+			Joined++;
+
 			var joined = new Continuation(Plain.Or(other.Plain), AfterSeam.Or(other.AfterSeam), Lead.Or(other.Lead));
 
 			if (Behind is not null || other.Behind is not null)
@@ -193,6 +195,8 @@ static class FollowSets
 #endif
 		public bool Covers(Continuation other)
 		{
+			Covered++;
+
 			return Plain.Covers(other.Plain) && AfterSeam.Covers(other.AfterSeam) && Lead.Covers(other.Lead) &&
 				(Behind is null && other.Behind is null ||
 					BeginsAfterRefused.Covers(other.BeginsAfterRefused) && other.RefusedBehind.Covers(RefusedBehind)) &&
@@ -249,6 +253,9 @@ static class FollowSets
 			return Surface with { View = new Split(Stop) };
 		}
 	}
+
+	/// <summary>Counts of a measurement: the joins and comparisons of continuations, and what Precedes was asked and worked out.</summary>
+	internal static long Joined, Covered, PrecedesAsked, PrecedesComputed, PrecedesUncached, PaddingSets;
 
 	/// <summary>A continuation held by reference, where another one keeps it as its view.</summary>
 	internal sealed class Split(Continuation value)
@@ -398,7 +405,15 @@ static class FollowSets
 		}
 
 		/// <summary>The padding as a set of characters; nothing where there is none.</summary>
-		public FirstSets.First PaddingSet => Padding is null ? FirstSets.First.None : FirstSets.First.Chars(Decode(Padding));
+		public FirstSets.First PaddingSet
+		{
+			get
+			{
+				PaddingSets++;
+
+				return Padding is null ? FirstSets.First.None : FirstSets.First.Chars(Decode(Padding));
+			}
+		}
 
 		static string? Pad(string? one, string? other)
 		{
@@ -487,9 +502,87 @@ static class FollowSets
 
 		PhaseMetrics.Begin("FollowSets.Settle");
 
-		var follow = graph.FollowByRule = Settle(graph);
+		var counts = new[]
+		{
+			FirstSets.First.Ors, FirstSets.First.OrsCovered, FirstSets.First.OrsMerged, FirstSets.First.Ands, FirstSets.First.CoversAsked,
+			FirstSets.First.OverlapsAsked, FirstSets.First.CharsMade, FirstSets.First.MaximalAsked, FirstSets.First.MaximalRanges,
+			FirstSets.First.RangesMerged, Joined, Covered, PrecedesAsked, PrecedesComputed, PrecedesUncached, PaddingSets,
+		};
+
+		// Bits 128 and 256: the sets of this settling numbered, and their answers to one another kept (FirstSets.First.Table).
+		var table = (PhaseMetrics.Experiment & (128 | 256)) != 0
+			? new FirstSets.First.Table { Keeps = (PhaseMetrics.Experiment & 256) != 0 }
+			: null;
+
+		FirstSets.First.Kept = table;
+
+		IReadOnlyDictionary<RuleSymbol, Continuation> follow;
+
+		try
+		{
+			follow = graph.FollowByRule = Settle(graph, PhaseMetrics.Experiment);
+		}
+		finally
+		{
+			FirstSets.First.Kept = null;
+		}
+
+		if (table is not null)
+		{
+			PhaseMetrics.Count("FollowSets: sets numbered", table.Count);
+			PhaseMetrics.Count("FollowSets: questions of two sets", table.Asked);
+			PhaseMetrics.Count("FollowSets: questions answered from the table", table.Answered);
+		}
+
+		var names = new[]
+		{
+			"First.Or", "First.Or covered", "First.Or merged", "First.And", "First.Covers", "First.Overlaps", "First.Chars", "First.Maximal",
+			"First.Maximal ranges", "First.Or ranges merged", "Continuation.Or", "Continuation.Covers", "Precedes asked", "Precedes computed",
+			"Precedes uncached", "Lead.PaddingSet",
+		};
+
+		var now = new[]
+		{
+			FirstSets.First.Ors, FirstSets.First.OrsCovered, FirstSets.First.OrsMerged, FirstSets.First.Ands, FirstSets.First.CoversAsked,
+			FirstSets.First.OverlapsAsked, FirstSets.First.CharsMade, FirstSets.First.MaximalAsked, FirstSets.First.MaximalRanges,
+			FirstSets.First.RangesMerged, Joined, Covered, PrecedesAsked, PrecedesComputed, PrecedesUncached, PaddingSets,
+		};
+
+		for (var i = 0; i < names.Length; i++)
+			PhaseMetrics.Count("FollowSets: " + names[i], now[i] - counts[i]);
 
 		PhaseMetrics.End();
+
+		// An experiment of a measurement (PhaseMetrics.Experiment, bit 16): the walk as it was, held against
+		// the one the other bits ask for. Never a build's.
+		if ((PhaseMetrics.Experiment & 16) != 0 && (PhaseMetrics.Experiment & (4 | 8)) != 0)
+		{
+			var plain = Settle(graph, 0);
+
+			if (plain.Count != follow.Count)
+				throw new InvalidOperationException("The follow sets differ in how many rules they hold.");
+
+			var differing = new List<string>();
+			var halves    = new Dictionary<string, int>();
+
+			foreach (var pair in plain)
+				if (!follow.TryGetValue(pair.Key, out var other) || !Same(pair.Value, other))
+				{
+					var where = Differing(pair.Value, other);
+
+					halves[where] = halves.TryGetValue(where, out var seen) ? seen + 1 : 1;
+
+					if (where != "View(null)" || differing.Count < 1)
+						differing.Insert(0, $"'{pair.Key.Name}' in {where}: plain {Shown(pair.Value)} / asked {Shown(other)}");
+				}
+
+			if (differing.Count > 0)
+				throw new InvalidOperationException(
+					$"The follow sets differ between the two walks ({(graph.OverKinds ? "kinds" : "characters")}, {graph.Rules.Count} rules): " +
+					string.Join(", ", halves.Select(static one => $"{one.Value} in {one.Key}")) + ". " + string.Join(" ;; ", differing.Take(4)));
+
+			PhaseMetrics.Count("FollowSets: settlings checked against the plain walk");
+		}
 
 		return follow;
 	}
@@ -540,7 +633,130 @@ static class FollowSets
 		}
 	}
 
-	static IReadOnlyDictionary<RuleSymbol, Continuation> Settle(RecognitionGraph graph)
+	/// <summary>Which halves of two continuations differ, for the self-check of an experiment.</summary>
+	static string Differing(Continuation one, Continuation other)
+	{
+		var halves = new List<string>();
+
+		if (!Same(one.Plain, other.Plain))               halves.Add("Plain");
+		if (!Same(one.AfterSeam, other.AfterSeam))       halves.Add("AfterSeam");
+		if (!one.Lead.Equals(other.Lead))                halves.Add("Lead");
+		if (!Same(one.BeginsBehind, other.BeginsBehind)) halves.Add("BeginsBehind");
+		if (!Same(one.Behind, other.Behind))             halves.Add("Behind");
+
+		if (!(ReferenceEquals(one.View, other.View) || one.View is not null && other.View is not null && Same(one.View.Value, other.View.Value)))
+			halves.Add(one.View is null || other.View is null ? "View(null)" : "View(" + Differing(one.View.Value, other.View.Value) + ")");
+
+		return string.Join("+", halves);
+	}
+
+	static string Shown(FirstSets.First? first)
+	{
+		if (first is null)
+			return "null";
+
+		var text = new System.Text.StringBuilder();
+
+		text.Append(first.Anything ? "ANY" : first.Nothing ? "NONE" : "");
+
+		foreach (var range in first.Ranges.Take(12))
+			text.Append(range.From == range.To ? $"[{(int)range.From:x}]" : $"[{(int)range.From:x}-{(int)range.To:x}]");
+
+		if (first.Ranges.Count > 12)
+			text.Append($"..{first.Ranges.Count}");
+
+		return text.Append(first.Ends ? "$" : "").Append(first.Stops ? "!" : "").ToString();
+	}
+
+	static string Shown(Continuation one)
+	{
+		return $"{{P {Shown(one.Plain)} S {Shown(one.AfterSeam)} L {(one.Lead.IsUnknown ? "?" : one.Lead.IsNothing ? "0" : (one.Lead.Rule?.Name ?? one.Lead.Literal ?? "end") + (one.Lead.Ends ? "$" : "") + (one.Lead.Still ? "~" : "") + (one.Lead.Padding is null ? "" : "+pad"))} BB {Shown(one.BeginsBehind)} B {Shown(one.Behind)}{(one.View is null ? "" : " V " + Shown(one.View.Value))}}}";
+	}
+
+	/// <summary>Whether two continuations say the same, half by half: what the contents are, not which lists hold them.</summary>
+	static bool Same(Continuation one, Continuation other)
+	{
+		return Same(one.Plain, other.Plain) && Same(one.AfterSeam, other.AfterSeam) && one.Lead.Equals(other.Lead) &&
+			Same(one.BeginsBehind, other.BeginsBehind) && Same(one.Behind, other.Behind) &&
+			(ReferenceEquals(one.View, other.View) ||
+				one.View is not null && other.View is not null && Same(one.View.Value, other.View.Value));
+	}
+
+	static bool Same(FirstSets.First? one, FirstSets.First? other)
+	{
+		return ReferenceEquals(one, other) || one is not null && other is not null && FirstSets.Same(one, other);
+	}
+
+	/// <summary>
+	/// The rules in an order that puts a rule before the rules it calls, as far as a grammar that calls
+	/// round allows: the publications' rules first, in the order of the graph, then what each calls,
+	/// depth first, the order reversed (a reverse postorder of the call graph); then the rules nothing
+	/// published reaches, the same way.
+	/// </summary>
+	static List<RuleSymbol> CallersFirst(RecognitionGraph graph)
+	{
+		var order   = new List<RuleSymbol>(graph.Rules.Count);
+		var visited = new HashSet<RuleSymbol>();
+		var stack   = new Stack<(RuleSymbol Rule, IEnumerator<RuleSymbol> Calls)>();
+		var known   = new HashSet<RuleSymbol>(graph.Rules);
+
+		IEnumerable<RuleSymbol> Called(RuleSymbol rule)
+		{
+			if (graph.Bodies.TryGetValue(rule, out var body))
+				foreach (var node in NodeWalk.Descendants(body))
+					if (node is Node.Call(var called, _) && known.Contains(called))
+						yield return called;
+		}
+
+		void From(RuleSymbol root)
+		{
+			if (!visited.Add(root))
+				return;
+
+			stack.Push((root, Called(root).GetEnumerator()));
+
+			while (stack.Count > 0)
+			{
+				var (rule, calls) = stack.Peek();
+
+				if (calls.MoveNext())
+				{
+					if (visited.Add(calls.Current))
+						stack.Push((calls.Current, Called(calls.Current).GetEnumerator()));
+
+					continue;
+				}
+
+				stack.Pop();
+				order.Add(rule);
+			}
+		}
+
+		// Postorder of everything, the roots taken last to first so that the reversal puts the first root first.
+		var roots = new List<RuleSymbol>();
+
+		foreach (var publication in graph.Publications)
+			if (known.Contains(publication.Rule))
+				roots.Add(publication.Rule);
+
+		foreach (var rule in graph.Rules)
+			roots.Add(rule);
+
+		for (var i = roots.Count - 1; i >= 0; i--)
+			From(roots[i]);
+
+		order.Reverse();
+
+		return order;
+	}
+
+	/// <param name="graph">The grammar.</param>
+	/// <param name="experiment">
+	/// An experiment of a measurement, never a build's (PhaseMetrics.Experiment). Bit 4: a walk of a body
+	/// that tells a node what the walk before told it goes no further under that node. Bit 8: the rules are
+	/// walked callers first, the earliest rule in that order that has something new each time.
+	/// </param>
+	static IReadOnlyDictionary<RuleSymbol, Continuation> Settle(RecognitionGraph graph, int experiment)
 	{
 		var follow = new Dictionary<RuleSymbol, Continuation>();
 
@@ -635,6 +851,24 @@ static class FollowSets
 		var queue = new Queue<RuleSymbol>(graph.Rules);
 		var queued = new HashSet<RuleSymbol>(graph.Rules);
 
+		// Bit 4: what each node of a rule's body was told the last time the rule was walked, in the order the
+		// walk meets them, and where what stands under the node ends in that list.
+		var tapes = (experiment & 4) != 0 ? new Dictionary<RuleSymbol, List<(Continuation After, int End)>>() : null;
+		List<(Continuation After, int End)>? tape = null;
+		var at = 0;
+
+		// Bit 8: the rules by their place callers first, and which of them have something new to say.
+		var ordered = (experiment & 8) != 0 ? CallersFirst(graph) : null;
+		var place   = new Dictionary<RuleSymbol, int>();
+		var pending = new SortedSet<int>();
+
+		if (ordered is not null)
+			for (var i = 0; i < ordered.Count; i++)
+			{
+				place[ordered[i]] = i;
+				pending.Add(i);
+			}
+
 		// Whether an atomic group in the body being walked tells its contents that nothing
 		// after the group can fail (Continuation.Committed): over characters always; over
 		// kinds only in a rule marked `?`, the one place something gives a turn back there.
@@ -648,9 +882,19 @@ static class FollowSets
 
 		PhaseMetrics.Count("FollowSets: rules", graph.Rules.Count);
 
-		while (queue.Count > 0)
+		while (ordered is null ? queue.Count > 0 : pending.Count > 0)
 		{
-			var rule = queue.Dequeue();
+			RuleSymbol rule;
+
+			if (ordered is null)
+				rule = queue.Dequeue();
+			else
+			{
+				var least = pending.Min;
+
+				pending.Remove(least);
+				rule = ordered[least];
+			}
 
 			PhaseMetrics.Count("FollowSets: rule walks");
 
@@ -658,7 +902,21 @@ static class FollowSets
 			commits = !graph.OverKinds || rule.GivesBack;
 
 			if (graph.Bodies.TryGetValue(rule, out var body))
+			{
+				if (tapes is not null)
+				{
+					if (!tapes.TryGetValue(rule, out tape))
+						tapes[rule] = tape = [];
+					else
+						PhaseMetrics.Count("FollowSets: rule walks again");
+
+					at = 0;
+				}
+
 				Contribute(body, follow[rule], SeamOf(rule, graph));
+
+				tape = null;
+			}
 		}
 
 		void Contribute(Node node, Continuation after, RuleSymbol? seam)
@@ -676,6 +934,55 @@ static class FollowSets
 				return;
 			}
 
+			if (tape is null)
+			{
+				PhaseMetrics.Count("FollowSets: nodes told");
+				Tell(node, after, seam);
+
+				return;
+			}
+
+			var mine = at;
+
+			if (mine < tape.Count)
+			{
+				var last = tape[mine];
+
+				// Told what it was told: every call under it is told what it was, and what a rule is
+				// followed by only grows, so each of them still covers that.
+				if (Same(last.After, after))
+				{
+					at = last.End;
+
+					PhaseMetrics.Count("FollowSets: nodes not told again", last.End - mine);
+
+					return;
+				}
+
+				tape[mine] = (after, last.End);
+				at         = mine + 1;
+
+				PhaseMetrics.Count("FollowSets: nodes told");
+				PhaseMetrics.Count("FollowSets: nodes told again");
+				Tell(node, after, seam);
+
+				if (at != last.End)
+					throw new InvalidOperationException("A body was walked another way the second time.");
+
+				return;
+			}
+
+			tape.Add((after, 0));
+			at = mine + 1;
+
+			PhaseMetrics.Count("FollowSets: nodes told");
+			Tell(node, after, seam);
+
+			tape[mine] = (after, at);
+		}
+
+		void Tell(Node node, Continuation after, RuleSymbol? seam)
+		{
 			switch (node)
 			{
 				case Node.Call(var called, _):
@@ -692,7 +999,12 @@ static class FollowSets
 
 					follow[called] = held.Or(told);
 					if (queued.Add(called))
-						queue.Enqueue(called);
+					{
+						if (ordered is null)
+							queue.Enqueue(called);
+						else
+							pending.Add(place[called]);
+					}
 
 					return;
 				}
@@ -800,13 +1112,24 @@ static class FollowSets
 			return surface with { View = new Split(taught) };
 		}
 
+		PrecedesAsked++;
+
 		var cache = graph.Continuations;
 		if (cache is null)
+		{
+			PrecedesUncached++;
+
 			return ComputePrecedes(node, after, graph, seam);
+		}
 
 		var key = cache.Of(node, after, seam);
 		if (!cache.Precedes.TryGetValue(key, out var result))
+		{
+			PrecedesComputed++;
+
 			cache.Precedes[key] = result = ComputePrecedes(node, after, graph, seam);
+		}
+
 		return result;
 	}
 

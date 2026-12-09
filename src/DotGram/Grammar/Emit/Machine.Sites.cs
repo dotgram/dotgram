@@ -186,10 +186,7 @@ sealed partial class Machine
 				if (!found)
 					continue;
 
-				var layout = CaptureLayout.Of(
-					_graph.Bodies[called],
-					other => _graph.BuildsValue(other),
-					lifted: _graph.LiftedBody);
+				var layout = LayoutOf(_graph, called, folded: false);
 				var slots  = new Dictionary<Node, int>(NodeIdentity.Instance);
 				var nested = _graph.Recursive.Contains(rule);
 
