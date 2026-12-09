@@ -817,15 +817,15 @@ static partial class Build
 		static Ast.NumericLiteralKind Numeric(string text)
 		{
 			// A signed number, where the grammar reads one as a literal: the sign says nothing of the kind.
-			text = text.TrimStart('+', '-', ' ', '\t');
+			var digits = text.AsSpan().TrimStart("+- \t".AsSpan());
 
-			if (text.Length > 0 && !char.IsDigit(text[0]) && text[0] != '.')
+			if (digits.Length > 0 && !char.IsDigit(digits[0]) && digits[0] != '.')
 				return Ast.NumericLiteralKind.Money;
 
-			if (text.IndexOfAny(['e', 'E']) >= 0)
+			if (digits.IndexOfAny('e', 'E') >= 0)
 				return Ast.NumericLiteralKind.Approximate;
 
-			return text.Contains('.') ? Ast.NumericLiteralKind.Decimal : Ast.NumericLiteralKind.DecimalInteger;
+			return digits.IndexOf('.') >= 0 ? Ast.NumericLiteralKind.Decimal : Ast.NumericLiteralKind.DecimalInteger;
 		}
 
 		/// <summary>A word that stands where a value does: <c>USER</c>, <c>CURRENT_USER</c>, <c>VALUE</c> and the rest.</summary>
