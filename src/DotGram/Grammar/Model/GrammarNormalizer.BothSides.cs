@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 using DotGram.Grammar.Binding;
 
@@ -27,8 +28,11 @@ namespace DotGram.Grammar.Model;
 /// </remarks>
 sealed partial class GrammarNormalizer
 {
-	/// <summary>Whether <see cref="EndsThrough"/> may read <see cref="_nullable"/>: worked out once, when first asked.</summary>
-	bool _bothSidesNullable;
+	/// <summary>
+	/// The rules that may read nothing where a recognizer of the host may stand: worked out once, when first asked, from
+	/// <see cref="_nullable"/>.
+	/// </summary>
+	HashSet<RuleSymbol>? _bothSidesStanding;
 
 	/// <summary>
 	/// The calls by which <paramref name="step"/> may end with <paramref name="rule"/> itself, from the call the step ends
@@ -40,11 +44,11 @@ sealed partial class GrammarNormalizer
 	/// </remarks>
 	List<RuleSymbol>? EndsThrough(Node step, RuleSymbol rule)
 	{
-		if (!_bothSidesNullable)
+		if (_bothSidesStanding is null)
 		{
 			ComputeNullability();
 
-			_bothSidesNullable = true;
+			_bothSidesStanding = StandingForBothSides();
 		}
 
 		return Ends(step);
@@ -87,7 +91,7 @@ sealed partial class GrammarNormalizer
 						if (Ends(operands[i]) is { } found)
 							return found;
 
-						if (!IsNullable(operands[i]))
+						if (!MayReadNothing(operands[i]))
 							return null;
 					}
 
@@ -143,7 +147,7 @@ sealed partial class GrammarNormalizer
 					return Only(marked);
 
 				// One turn of the body read as the call, the others, where there must be more, read empty.
-				case Node.Repeat(var repeated, var min, var max) when max != 0 && (min <= 1 || IsNullable(repeated)):
+				case Node.Repeat(var repeated, var min, var max) when max != 0 && (min <= 1 || MayReadNothing(repeated)):
 					return Only(repeated);
 
 				case Node.Counted(var counted, _, _):
@@ -179,11 +183,39 @@ sealed partial class GrammarNormalizer
 		bool Around(IReadOnlyList<Node> operands, int at)
 		{
 			for (var i = 0; i < operands.Count; i++)
-				if (i != at && !IsNullable(operands[i]))
+				if (i != at && !MayReadNothing(operands[i]))
 					return false;
 
 			return true;
 		}
+	}
+
+	/// <summary>
+	/// Whether a part may read nothing, a recognizer of the host that may stand counted as reading nothing: the check for
+	/// left recursion takes one at its word that it consumes, but where <c>@Ws</c> stands, <c>O = @Ws &amp; E</c> is read
+	/// as <c>E</c> as surely as <c>O = 'm'? &amp; E</c> is. One that always moves reads (<see cref="FirstSets"/>, hosts).
+	/// </summary>
+	bool MayReadNothing(Node node)
+	{
+		return FirstSets.Nullable(node, _bothSidesStanding!.Contains, _boundBodies, hosts: true);
+	}
+
+	/// <summary>The rules that may read nothing, a recognizer of the host that may stand counted as reading nothing.</summary>
+	HashSet<RuleSymbol> StandingForBothSides()
+	{
+		var standing = new HashSet<RuleSymbol>(_nullable.Where(static one => one.Value).Select(static one => one.Key));
+
+		for (var changed = true; changed; )
+		{
+			changed = false;
+
+			foreach (var rule in _rules)
+				if (!standing.Contains(rule) && _bodies.TryGetValue(rule, out var body) &&
+					FirstSets.Nullable(body, standing.Contains, _boundBodies, hosts: true))
+					changed |= standing.Add(rule);
+		}
+
+		return standing;
 	}
 
 	/// <summary>

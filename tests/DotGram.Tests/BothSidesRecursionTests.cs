@@ -52,6 +52,9 @@ public sealed class BothSidesRecursionTests
 	[InlineData("T = E & ';'\nE = 'n' | E & '+' & E & 'x'?\nparse T", "its trailing call of 'E' may be the last thing it reads")]
 	[InlineData("T = E & ';'\nE : @int = l: E & '+' & r: O => @(l + r) | 'n' => @(1)\nO : @int = e: E => @(e)\nparse T", "'O' at its end may be read as nothing but 'E'")]
 	[InlineData("T = E & ';'\nE = E & '+' & O << 1 | 'n'\nO = E\nparse T", "'O' at its end may be read as nothing but 'E'")]
+	[InlineData("T = E & ';'\nE = 'n' | E & '+' & O\nO = @Ws & E\nparse T", "'O' at its end may be read as nothing but 'E'")]
+	[InlineData("T = E & ';'\nE = 'n' | E & '+' & O\nO = W & E\nW = @Ws\nparse T", "'O' at its end may be read as nothing but 'E'")]
+	[InlineData("T = E & ';'\nE = E & '+' & O << 1 | 'n'\nO = @Ws & E\nparse T", "'O' at its end may be read as nothing but 'E'")]
 	[InlineData("T = E & ';'\nE : @string = E & '+' & O | 'n'\nO : @string = o: E => @(o)\nparse T", "'O' at its end may be read as nothing but 'E'")]
 	[InlineData("T = E & ';'\nE : string[] = E & '+' & O | 'n'\nO : string[] = E\nparse T", "'O' at its end may be read as nothing but 'E'")]
 	public void A_step_that_may_end_with_its_own_rule_through_other_rules_is_refused(string grammar, string through)
@@ -78,6 +81,8 @@ public sealed class BothSidesRecursionTests
 	[InlineData("T = E & ';'\nE = 'n' | E & '+' & O\nO = { E }\nparse T")]
 	[InlineData("T = E & ';'\nE = 'n' | E & '+' & O\nO = 'm' & E\nparse T")]
 	[InlineData("T = E & ';'\nE = E & '+' & E << 1 | E & '*' & E << 2 | '(' & E & ')' | 'n'\nparse T")]
+	[InlineData("T = E & ';'\nE = E & '+' & E & when @(true) << 1 | 'n'\nparse T")]
+	[InlineData("T = E & ';'\nE = P | E & '+' & P\nP = 'n' | @Ws & '(' & E & ')'\nparse T")]
 	public void A_step_that_cannot_end_with_its_own_rule_alone_compiles(string grammar)
 	{
 		Assert.DoesNotContain(Compiled(grammar).Diagnostics, static one => one.Severity == GramSeverity.Error);

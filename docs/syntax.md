@@ -1511,7 +1511,8 @@ Three things are rejected when the grammar is built:
   changes none of that: `E = E & '+' & E & when @(…)` is refused the same, and so is
   `E = E & '+' & E & 'x'?`, which may end with the `E`. Nor does a rule between hide it:
   `E = E & '+' & O` is refused where `O` may be read as nothing but `E` — `O = E`,
-  `O = E | 'x'`, `O = 'm'? & E`, `O = O & '*' & E | E`, or through more rules — since the
+  `O = E | 'x'`, `O = 'm'? & E`, `O = @Ws & E` (a recognizer that may read nothing),
+  `O = O & '*' & E | E`, or through more rules — since the
   alternative then reads as `E & '+' & E`. Besides grouping the other way, such a rule reads
   an input it refuses in every grouping, which takes longer than any power of the input.
   Write the operands at the next level down, or say what you mean with §4.3.1. A rule
