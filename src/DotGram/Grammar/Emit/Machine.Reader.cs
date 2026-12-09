@@ -2692,6 +2692,9 @@ sealed partial class Machine
 
 		void EmitInside(Writer code, Node node, FollowSets.Continuation following, bool loaded)
 		{
+			// Whatever is written from here, the guard written before it is no longer the last thing written.
+			_guardLast = false;
+
 			// An alternative of a rule written with binding powers is entered only at a
 			// strength it allows. Refused without a word: what could not be entered here was
 			// never expected here, and the alternatives after it still can be.
@@ -2761,6 +2764,9 @@ sealed partial class Machine
 						if (Recovering(parts[i]) is (Node.Repeat recovering, RecoveryRead read) && read.Continuation.Count > 0)
 						{
 							EmitRecovering(code, recovering, read, following);
+
+							// A guard the sequence ends with was written inside the repetition's own blocks.
+							_guardLast = false;
 
 							break;
 						}
@@ -2905,6 +2911,7 @@ sealed partial class Machine
 
 				case Node.Guard guard:
 					EmitGuard(code, guard, loaded ? _guardRefuses : null);
+					_guardLast = true;
 					break;
 
 				// A mark is a record of its own: it goes with the log wherever the log is put
@@ -2920,9 +2927,11 @@ sealed partial class Machine
 					break;
 				}
 
+				// Where what was read ends with a guard, the record is written straight after it, in
+				// the block the guard is in, and may take a run the guard was handed (_guardRuns).
 				case Node.Construct(var built, _):
 					Emit(code, built, following, loaded);
-					EmitRecord(code, machine._constructs[node]);
+					EmitRecord(code, machine._constructs[node], _guardLast);
 					break;
 
 				case Node.Bind(var binding, var bound, _):
@@ -2952,6 +2961,12 @@ sealed partial class Machine
 			{
 				code.Line($"ceiled = {after};");
 			}
+
+			// A guard stays the last thing written through the sequences it ends, which write their
+			// parts one after another in one block, and through nothing else: any other node may
+			// have written it inside a block of its own, which has closed by now.
+			if (node is not (Node.Guard or Node.Sequence))
+				_guardLast = false;
 		}
 
 		/// <summary>
@@ -3202,7 +3217,12 @@ sealed partial class Machine
 		}
 
 		/// <summary>The rule's record: which arm wrote it, and each member the factory names.</summary>
-		void EmitRecord(Writer code, int factory)
+		/// <param name="guarded">
+		/// Whether a guard is the last thing written before the record, in the block the record
+		/// is written in: what it was handed of a gathered member still stands, and the record
+		/// takes it (<see cref="_guardRuns"/>).
+		/// </param>
+		void EmitRecord(Writer code, int factory, bool guarded = false)
 		{
 			// An alternative that only hands its operand up writes no record of its own, and
 			// the operand's is the value: for a folded rule that is what the step after it
@@ -3234,7 +3254,9 @@ sealed partial class Machine
 						member, First("a", "a", member.Slots), First("a", "b", member.Slots),
 						_guardTexts.TryGetValue(member.Member.Name, out var cut) ? cut : null),
 					MemberShape.Pieces  => machine.Carrier.Collect(member, Refs, true),
-					MemberShape.Records => machine.Carrier.Collect(member, Refs, member.Member.Element is not null),
+					MemberShape.Records => machine.Carrier.Collect(
+						member, Refs, member.Member.Element is not null,
+						guarded && _guardRuns.TryGetValue(member.Member.Name, out var run) ? run : null),
 					_                   => machine.Carrier.PutRecord(
 						member, machine.Carrier.FirstRecord(member.Slots, member.Member.Rule!)),
 				});
@@ -7011,6 +7033,8 @@ sealed partial class Machine
 			var accumulator = machine.GuardAccumulator(rule, guard);
 			var members     = machine.GuardMembers(rule, guard);
 
+			_guardRuns.Clear();
+
 			// A value the guard names is built already on a carrier that builds as it reads, and
 			// what a construction under it threw is thrown now, where the tape would build it.
 			if (machine.GuardAsksValue(rule, guard))
@@ -7124,7 +7148,8 @@ sealed partial class Machine
 
 				// Gathered turn by turn on the tape, and collected here the way the rule's end
 				// would collect them.
-				machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null);
+				if (machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null) is { } of)
+					_guardRuns[member.Name] = (handed, of);
 			}
 
 			if (selection is null)
@@ -7349,6 +7374,21 @@ sealed partial class Machine
 
 		/// <summary>Those locals' declarations, for the method's start.</summary>
 		readonly List<string> _hoisted = [];
+
+		/// <summary>
+		/// The gathered members the guard written last was handed as arrays, by name: the local
+		/// holding each, and what the carrier said it is of (<see cref="ValueCarrier.Gathered"/>).
+		/// The rule's record takes one instead of collecting the member again where the guard is
+		/// the last thing written before it (<see cref="_guardLast"/>).
+		/// </summary>
+		readonly Dictionary<string, (string Local, string Of)> _guardRuns = new(StringComparer.Ordinal);
+
+		/// <summary>
+		/// Whether a guard is the last thing this method wrote, and in the block being written:
+		/// set where a guard has been written, and cleared where any other node begins or ends,
+		/// a sequence's end excepted (<see cref="EmitInside"/>).
+		/// </summary>
+		bool _guardLast;
 
 		/// <summary>A record's value as a guard sees it.</summary>
 		string ValueAt(RuleSymbol rule, string record)
