@@ -8411,7 +8411,9 @@ sealed partial class Machine
 
 		for (var at = target; at != skipped && _dispatcherSaid.TryGetValue(at, out var passed) && _dispatchers.TryGetValue(at, out var link); at = link.Target)
 		{
-			_refusalListSteps++;
+			if (CountsRules)
+				_refusalListSteps++;
+
 			said.AddRange(Displays(passed));
 		}
 
@@ -9782,7 +9784,8 @@ sealed partial class Machine
 	/// <summary>
 	/// For a test that holds the walks of what a refusal lists to a count of steps against the size of a grammar, rather
 	/// than to a clock: the nodes <see cref="Lead"/> was asked of and the links <see cref="SkipRecord"/> passed over since
-	/// the test last set it. Not a setting; nothing written depends on it.
+	/// the test last set it, counted only where the grammar is compiled with its counters (<see cref="CountsRules"/>), so
+	/// that an ordinary compilation does not write it. Not a setting; nothing written depends on it.
 	/// </summary>
 	/// <remarks>
 	/// One count for the process and not a thread's: a walk deep enough goes on on a thread of its own (DeepStack). A
@@ -9807,7 +9810,8 @@ sealed partial class Machine
 	/// </remarks>
 	void Lead(Node node, List<string> items, HashSet<RuleSymbol> said)
 	{
-		_refusalListSteps++;
+		if (CountsRules)
+			_refusalListSteps++;
 
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)

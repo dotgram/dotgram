@@ -58,6 +58,21 @@ sealed partial class Machine
 
 		writer.Line("#if DOTGRAM_COUNTS");
 		writer.Line($"{counter}++;");
+		CountLimit(writer);
+		writer.Line("#endif");
+	}
+
+	/// <summary>
+	/// Asks the host whether the counted work has passed what a test allows a reading, where a test that counts compiles
+	/// with <c>DOTGRAM_COUNTS_LIMIT</c> as well and declares <c>static void CountLimit()</c>, which throws past its limit:
+	/// a reading whose work grows past any bound is stopped in the middle by its own count, and not by a clock. Written
+	/// inside the <c>DOTGRAM_COUNTS</c> block of a rule's entry and of every step a counter counts.
+	/// </summary>
+	/// <param name="writer">Where the count is being written.</param>
+	internal static void CountLimit(Writer writer)
+	{
+		writer.Line("#if DOTGRAM_COUNTS_LIMIT");
+		writer.Line("CountLimit();");
 		writer.Line("#endif");
 	}
 
