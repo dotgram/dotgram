@@ -76,7 +76,16 @@ sealed class GramGenerator : IIncrementalGenerator
 		var found = context.SyntaxProvider.ForAttributeWithMetadataName(
 			GramAttribute,
 			static (node, _) => node is ClassDeclarationSyntax,
-			static (candidate, _) => Host.All(candidate))
+			static (candidate, _) =>
+			{
+				PhaseMetrics.Begin("Shell: hosts read");
+
+				var all = Host.All(candidate);
+
+				PhaseMetrics.End();
+
+				return all;
+			})
 			.SelectMany(static (all, _) => all);
 
 		// The version of C# the project compiles, where it is one a generated parser cannot be
@@ -204,12 +213,30 @@ sealed class GramGenerator : IIncrementalGenerator
 		var asked = hosts
 			.Combine(files)
 			.Select(static (input, _) => (Host: input.Left, Files: Candidates(input.Left, input.Right)))
-			.Select(static (input, _) => AskedSafely(input.Host, input.Files.Items))
+			.Select(static (input, _) =>
+			{
+				PhaseMetrics.Begin("Shell: asked");
+
+				var asked = AskedSafely(input.Host, input.Files.Items);
+
+				PhaseMetrics.End();
+
+				return asked;
+			})
 			.WithTrackingName(AskedStage);
 
 		var answered = asked
 			.Combine(context.CompilationProvider)
-			.Select(static (input, _) => AnswerSafely(input.Left, input.Right))
+			.Select(static (input, _) =>
+			{
+				PhaseMetrics.Begin("Shell: answered");
+
+				var answered = AnswerSafely(input.Left, input.Right);
+
+				PhaseMetrics.End();
+
+				return answered;
+			})
 			.WithTrackingName(AnsweredStage);
 
 		var reportingAsked = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
@@ -312,8 +339,17 @@ sealed class GramGenerator : IIncrementalGenerator
 			Caching.On);
 
 		var compiled = answered.Combine(reporting).Combine(counting).Combine(positional).Combine(caching)
-			.Select(static (input, _) => CompileCached(
-				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right))
+			.Select(static (input, _) =>
+			{
+				PhaseMetrics.Begin("Shell: compiled");
+
+				var compiled = CompileCached(
+					input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right);
+
+				PhaseMetrics.End();
+
+				return compiled;
+			})
 			.WithTrackingName(CompiledStage);
 
 		// Each parser beside where its host is written. The lookup runs for every parser whenever
@@ -329,10 +365,26 @@ sealed class GramGenerator : IIncrementalGenerator
 		// `#line` — a pass over the text, where a host that moved has any (Parser.PlacedAt). A
 		// grammar from a `.gram` file has none, and its text is handed on as it is.
 		var placed = located
-			.Select(static (input, _) => input.Parser.PlacedAt(input.Site))
+			.Select(static (input, _) =>
+			{
+				PhaseMetrics.Begin("Shell: placed");
+
+				var placed = input.Parser.PlacedAt(input.Site);
+
+				PhaseMetrics.End();
+
+				return placed;
+			})
 			.WithTrackingName(PlacedStage);
 
-		context.RegisterSourceOutput(placed, static (production, parser) => parser.Deliver(production));
+		context.RegisterSourceOutput(placed, static (production, parser) =>
+		{
+			PhaseMetrics.Begin("Shell: delivered");
+
+			parser.Deliver(production);
+
+			PhaseMetrics.End();
+		});
 
 		// The types a host with several readings has written once for all of them, from what each
 		// reading says it needs: known only once every reading is compiled, so joined here, where
@@ -1756,12 +1808,20 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		// The compile alone runs on a stack of its own (DeepStack.Entry): what it reads was gathered
 		// before, and what it answers is reported to Roslyn after, on this thread.
+		PhaseMetrics.Begin("Host " + host.HintName);
+
 		var result = DeepStack.Entry(() => GramCompiler.Compile(text, options));
+
+		PhaseMetrics.End();
 
 		timer?.Stop();
 
+		PhaseMetrics.Begin("Shell: diagnostics placed");
+
 		foreach (var diagnostic in result.Diagnostics)
 			reports.Add(PlacedIn(grammar, text, diagnostic));
+
+		PhaseMetrics.End();
 
 		return new Parser(
 			host.Key,

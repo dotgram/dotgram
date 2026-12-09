@@ -39,9 +39,19 @@ static partial class GramCompiler
 	{
 		// The author's own text, the grammars the host included after it and the library are
 		// three texts: what one leaves open is not closed by the next.
-		return GramParser.Parse(GramLexer.TokenizeIn(
+		PhaseMetrics.Begin("Lex");
+
+		var tokens = GramLexer.TokenizeIn(
 			language, StandardLibrary.SplicedOnto(grammarText), CutsOf(own, cuts), grammarText.Length,
-			language.ForLibrary));
+			language.ForLibrary);
+
+		PhaseMetrics.Next("Parse");
+
+		var parsed = GramParser.Parse(tokens);
+
+		PhaseMetrics.End();
+
+		return parsed;
 	}
 
 	/// <summary>Where each text of its own begins in a joined one: the host's own cut, and the given ones.</summary>
@@ -82,17 +92,32 @@ static partial class GramCompiler
 		// known before anything is compiled where the options say it; the rest is known from the plan,
 		// and where it is not all readers the grammar is compiled again as though there were no copies,
 		// so that the file is the one it would have been.
+		PhaseMetrics.Begin("Compile");
+
 		if (Settles(options))
 		{
 			var settled = Compile(language, grammarText, options, settle: true, told: null, out var dropped);
 
+			PhaseMetrics.End();
+
 			if (dropped is null)
 				return settled;
 
-			return Compile(language, grammarText, options, settle: false, dropped, out _);
+			// The grammar compiled a second time, without the copies the first compile made and dropped.
+			PhaseMetrics.Begin("Compile.Again");
+
+			var again = Compile(language, grammarText, options, settle: false, dropped, out _);
+
+			PhaseMetrics.End();
+
+			return again;
 		}
 
-		return Compile(language, grammarText, options, settle: false, told: null, out _);
+		var compiled = Compile(language, grammarText, options, settle: false, told: null, out _);
+
+		PhaseMetrics.End();
+
+		return compiled;
 	}
 
 	/// <summary>
@@ -134,7 +159,12 @@ static partial class GramCompiler
 		if (language.TextUnit != TextUnit.Utf16CodeUnit)
 			throw new NotSupportedException($"A parser over {language.TextUnit} is not generated: every stage reads UTF-16 code units.");
 
+		PhaseMetrics.Size("grammar characters", grammarText.Length);
+		PhaseMetrics.Begin("Read");
+
 		var parsed = Read(language, grammarText, options.Own, options.Cuts);
+
+		PhaseMetrics.Next("Bind");
 
 		diagnostics.AddRange(parsed.Diagnostics);
 
@@ -145,9 +175,15 @@ static partial class GramCompiler
 
 		options.Bound?.Invoke(model);
 
+		PhaseMetrics.Next("Normalize");
+
 		var graph = GrammarNormalizer.NormalizeIn(
 			model, language, options.PositionalFollow, options.PositionalFollowSplit, options.CollapseForwarders, settle,
 			options.NarrowBehindWords);
+
+		PhaseMetrics.End();
+		PhaseMetrics.Size("rules", graph.Rules.Count);
+		PhaseMetrics.Size("nodes", NodeCount(graph));
 
 		// What the publications ask for alone says that some machine will not be a reader over a string.
 		var readersOnly = graph.Settled.Count > 0;
@@ -181,6 +217,8 @@ static partial class GramCompiler
 
 		DropStandingRefusedWhereRefused(diagnostics, parsed);
 
+		PhaseMetrics.Begin("FirstSets.Unsettled");
+
 		// What a rule begins with goes round for ever on some grammars rather than settling — rings
 		// of rules that lead with one another, which are refused for that already. Where nothing
 		// else refused the grammar, this does: its answers were cut off, not worked out.
@@ -192,6 +230,8 @@ static partial class GramCompiler
 				unsettled.Declaration?.At.Position ?? 0,
 				unsettled.Declaration?.At.Length ?? 0,
 				GramSeverity.Error));
+
+		PhaseMetrics.End();
 
 		// What the grammar asked for and cannot have, said where the asking is (§6.3).
 		// After normalization because it is a question about the graph, and only when the
@@ -216,11 +256,15 @@ static partial class GramCompiler
 						"The byte input form returns byte[], which is not assignable to the publication type.",
 						contract.At.Position, contract.At.Length, GramSeverity.Error));
 
+			PhaseMetrics.Begin("Retention.Check");
 			diagnostics.AddRange(Retention.Check(graph));
+			PhaseMetrics.Next("FirstSets.Check");
 			diagnostics.AddRange(FirstSets.Check(graph));
 
 			// What the emitter would write twice into the class, which only the author can rename.
+			PhaseMetrics.Next("NameClashes");
 			diagnostics.AddRange(language.NameClashes(graph, options));
+			PhaseMetrics.End();
 		}
 
 		// Every stage runs even after an earlier one failed — a grammar with one bad rule
@@ -249,13 +293,27 @@ static partial class GramCompiler
 				"for it (docs/syntax.md §6.3).",
 				segmented.Position, segmented.Length, GramSeverity.Error));
 
+		PhaseMetrics.Begin("Cut");
+
 		var lexical = options.Lexical && !HasErrors(diagnostics) ? Cut(graph, diagnostics, language) : null;
+
+		PhaseMetrics.End();
+
+		if (lexical is not null)
+		{
+			PhaseMetrics.Size("syntax rules", lexical.Syntax.Rules.Count);
+			PhaseMetrics.Size("syntax nodes", NodeCount(lexical.Syntax));
+		}
 
 		// A rule that can come back to itself through a recognizer that does not move, said of the graph
 		// over characters: in a grammar cut in two its terminals are read over them by the tokenizer, and
 		// its syntactic half calls no recognizer (GRAM5004 keeps a cut from one).
+		PhaseMetrics.Begin("Reentry.Check");
+
 		if (!HasErrors(diagnostics))
 			diagnostics.AddRange(Reentry.Check(graph));
+
+		PhaseMetrics.Next("TriviaOverlap.Check");
 
 		// Trivia that gives back characters a class beside it also reads: exponential on a refused
 		// input. Over characters only — a grammar cut in two reads its trivia with a scanner, which
@@ -263,17 +321,23 @@ static partial class GramCompiler
 		if (lexical is null && !HasErrors(diagnostics))
 			diagnostics.AddRange(TriviaOverlap.Check(graph));
 
+		PhaseMetrics.Next("ExponentialRepetition.Report");
+
 		// A repetition that can read one run of text in two ways: a refused input is read again
 		// for every way the run can be cut. Over characters, and in a grammar cut in two over the
 		// kinds of the rules that give back what they read.
 		if (!HasErrors(diagnostics))
 			diagnostics.AddRange(ExponentialRepetition.Report(graph, lexical));
 
+		PhaseMetrics.Next("SharedRecursion.Check");
+
 		// An ordered choice that reads a nested instance of its own recursion before it can be refused:
 		// a nest of them is read once per alternative at every level. What the analysis finds decides
 		// which rules' successes the readers remember (Machine.Memo.cs), and the emitter says of each
 		// choice whether they do (GRAM4054).
 		var searched = options.AnalyseSharedRecursion && !HasErrors(diagnostics) ? SharedRecursion.Check(graph, lexical, options.SharedRecursionScale) : null;
+
+		PhaseMetrics.Next("FirstSets.Committed");
 
 		if (searched is not null)
 		{
@@ -290,6 +354,8 @@ static partial class GramCompiler
 		// backtracking, and over kinds a reading that fits is the one that stands.
 		if (lexical is not null && !HasErrors(diagnostics))
 			diagnostics.AddRange(FirstSets.Committed(lexical.Syntax, lexical.Inventory));
+
+		PhaseMetrics.End();
 
 		// A terminal that is nothing but `@M` has no beginning the automaton could stop on, so
 		// the lexer asks the host at the start of every token. Correct and a call a token; the
@@ -321,8 +387,15 @@ static partial class GramCompiler
 
 		// Nothing where the plan refused what the grammar asks of the target: that is said, and no
 		// parser is written.
+		PhaseMetrics.Begin("Emit");
+
 		if (!HasErrors(diagnostics) && language.Emit(lexical?.Syntax ?? graph, options, context) is { } text)
+		{
+			PhaseMetrics.Size("characters written", text.Length);
 			sources.Add(new GeneratedSource(language.SourceName(options, 0), text));
+		}
+
+		PhaseMetrics.End();
 
 		if (context.LeftTheReaders)
 		{
@@ -334,6 +407,13 @@ static partial class GramCompiler
 		for (var part = 0; part < sourceParts.Count; part++)
 			sources.Add(new GeneratedSource(language.SourceName(options, part + 1), sourceParts[part]));
 
+		PhaseMetrics.Begin("NamesOf");
+
+		var names = sources.Count == 0 ? null : language.NamesOf(
+			lexical?.Syntax ?? graph, lexical is null ? [] : [graph, lexical.Source], options);
+
+		PhaseMetrics.End();
+
 		return new GramCompilation(sources, OnePerPosition(diagnostics))
 		{
 			NormalizedRuleCount = graph.Rules.Count,
@@ -343,9 +423,20 @@ static partial class GramCompiler
 			Plan = context.Plan,
 			Printed = context.Printed,
 			Graph = graph,
-			Names = sources.Count == 0 ? null : language.NamesOf(
-				lexical?.Syntax ?? graph, lexical is null ? [] : [graph, lexical.Source], options),
+			Names = names,
 		};
+	}
+
+	/// <summary>How many nodes the bodies of a graph hold, for what a measurement is held against.</summary>
+	static long NodeCount(RecognitionGraph graph)
+	{
+		var nodes = 0L;
+
+		foreach (var body in graph.Bodies.Values)
+			foreach (var _ in NodeWalk.Descendants(body))
+				nodes++;
+
+		return nodes;
 	}
 
 	/// <summary>
