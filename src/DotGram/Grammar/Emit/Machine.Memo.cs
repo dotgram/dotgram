@@ -958,6 +958,9 @@ sealed partial class Machine
 	/// <summary>Scratch (memo prototype): how many alternatives remember.</summary>
 	int _partMemos;
 
+	/// <summary>Scratch (memo prototype): whether a turn of a climbing rule's loop remembers where it failed, keyed with the strength.</summary>
+	internal static bool PrototypeTurnMemo;
+
 	/// <summary>
 	/// Scratch (memo prototype): whether what fails or succeeds inside a look is remembered for asks made inside a
 	/// look: a class of its own, since nothing is recorded there and an answer taken there owes no record.
@@ -997,11 +1000,18 @@ sealed partial class Machine
 	/// <summary>
 	/// Scratch (memo prototype): an alternative written as a method of its own, taking nothing but where it begins,
 	/// in a rule whose answer stands, remembers where it failed: its failure there is a function of the place alone,
-	/// whatever the carrier, since a failure leaves nothing behind on any.
+	/// whatever the carrier, since a failure leaves nothing behind on any. And, with <see cref="PrototypeTurnMemo"/>,
+	/// a turn of a climbing rule's loop, which is handed the value so far and the strength: its failure is a function
+	/// of the place and the strength where no tail of the rule has a guard to read the value so far (<see cref="Ceils"/>),
+	/// so it is keyed with the strength. On the tape it is handed where the rule's records begin too, which only says
+	/// where what it writes goes: a failure writes nothing the caller does not put back.
 	/// </summary>
 	string PartMemoised(RuleSymbol rule, string taken, string part, bool tape)
 	{
-		if (!PrototypePartMemo || !OverKinds || tape || !Memoises || Tracing is not null || taken.Length > 0 ||
+		var turn = PrototypeTurnMemo && taken.Length > 0 && _graph.Climbing.ContainsKey(rule) && !Ceils(rule) &&
+			System.Text.RegularExpressions.Regex.IsMatch(taken, "^, ref [^,]+ fold, int power(, int refs)?$");
+
+		if (!PrototypePartMemo || !OverKinds || tape || !Memoises || Tracing is not null || taken.Length > 0 && !turn ||
 			!part.Contains("return -1;", StringComparison.Ordinal) ||
 			!_memo.Keys.Any(one => part.Contains(ReaderOf(one) + "(", StringComparison.Ordinal)))
 			return part;
@@ -1016,6 +1026,33 @@ sealed partial class Machine
 		var id   = (shared ? 0 : _partMemos++).ToString(System.Globalization.CultureInfo.InvariantCulture);
 		var text = new System.Text.StringBuilder();
 
+		// Scratch (memo prototype), a control only (`lookasrecorded`): what fails inside a look is written into the
+		// recorded class, and so is served outside a look too.
+		var recorded = LookMemo && Breaks("lookasrecorded");
+
+		if (turn)
+		{
+			// Scratch (memo prototype), a control only (`nostrength`): the strength is out of the turn's key.
+			var power = Breaks("nostrength") ? "0" : "power";
+
+			text.Append("// Failed here already in this reading, at this strength (memo prototype).\n");
+			text.Append($"if (ways.TurnFailed({id}, {power}, pos - memoAt, false))\n\treturn -1;\n\n");
+
+			if (LookMemo)
+				text.Append($"if (failure.Looking > 0 && ways.TurnFailed({id}, {power}, pos - memoAt, true))\n\treturn -1;\n\n");
+
+			text.Append(part.Replace("return -1;", "goto PartFailed;"));
+			text.Append("\nPartFailed:\n");
+			text.Append(
+				recorded ? $"ways.TurnFail({id}, {power}, pos - memoAt, false);\n" :
+				LookMemo ? $"ways.TurnFail({id}, {power}, pos - memoAt, failure.Looking > 0);\n" :
+				_looks ? $"if (failure.Looking == 0) ways.TurnFail({id}, {power}, pos - memoAt, false);\n" :
+				$"ways.TurnFail({id}, {power}, pos - memoAt, false);\n");
+			text.Append("return -1;\n");
+
+			return text.ToString();
+		}
+
 		text.Append("// Failed here already in this reading (memo prototype).\n");
 		text.Append($"var partBits = ways.PartBits[{id}];\n");
 		text.Append("if (partBits != null && (partBits[(pos - memoAt) >> 6] & (1UL << ((pos - memoAt) & 63))) != 0)\n\treturn -1;\n\n");
@@ -1025,10 +1062,8 @@ sealed partial class Machine
 
 		text.Append(part.Replace("return -1;", "goto PartFailed;"));
 		text.Append("\nPartFailed:\n");
-		// Scratch (memo prototype), a control only (`lookasrecorded`): what fails inside a look is written into the
-		// recorded class, and so is served outside a look too.
 		text.Append(
-			LookMemo && Breaks("lookasrecorded") ? $"ways.PartFail({id}, pos - memoAt);\n" :
+			recorded ? $"ways.PartFail({id}, pos - memoAt);\n" :
 			LookMemo ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt); else ways.PartLookFail({id}, pos - memoAt);\n" :
 			_looks ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt);\n" : $"ways.PartFail({id}, pos - memoAt);\n");
 		text.Append("return -1;\n");

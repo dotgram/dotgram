@@ -75,6 +75,7 @@ static int Dump(string[] args)
 
 	DotGram.Grammar.Emit.Machine.PrototypePartMemo = flags.Contains("partmemo");
 	DotGram.Grammar.Emit.Machine.PrototypeLookMemo = flags.Contains("lookmemo");
+	DotGram.Grammar.Emit.Machine.PrototypeTurnMemo = flags.Contains("turnmemo");
 	DotGram.Grammar.Emit.Machine.PrototypeBreak    = flags.FirstOrDefault(static one => one.StartsWith("break=", StringComparison.OrdinalIgnoreCase))?.Substring(6) ?? "";
 
 	var result = GramCompiler.Compile(text, options);
