@@ -45,7 +45,7 @@ sealed class ExecutionPlan
 	/// <summary>
 	/// The rules of <see cref="CompiledInPlace"/> the machine writes where they are called: those whose
 	/// expansion stays within <see cref="Expanded"/> nodes and within <see cref="Copies"/> times the
-	/// bodies it is made of.
+	/// bodies it is made of, and that no rule receives past <see cref="Received"/> times what it is made of.
 	/// </summary>
 	/// <remarks>
 	/// Apart from <see cref="CompiledInPlace"/>, which the analyses read as what the grammar means to
@@ -263,6 +263,33 @@ sealed class ExecutionPlan
 	/// </remarks>
 	const int Copies = 64;
 
+	/// <summary>
+	/// How many times over a rule that keeps its boundary may be written what it is made of — its own body and that of
+	/// every rule written into it, each counted once.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <see cref="Expanded"/> and <see cref="Copies"/> hold a rule that is written into its callers. A rule that keeps its
+	/// boundary receives every such rule it calls, at every call, and nothing held the sum: forty calls of a rule that
+	/// comes to three thousand nodes were a hundred and twenty thousand nodes in one method, fourteen megabytes of C# on
+	/// which the C# compiler ran out of memory, where ten calls had taken it three gigabytes. Past this many times what
+	/// it is made of, the rule written into it that comes to the most keeps a boundary of its own
+	/// (<see cref="Relieve"/>): a call costs a frame, and costs least against the largest body.
+	/// </para>
+	/// <para>
+	/// Twice <see cref="Copies"/>, since a rule may well receive two rules that each come to that, and asked only of a
+	/// rule written out past <see cref="Unmeasured"/> nodes. Measured over every grammar of this repository: the one rule
+	/// past that many is the T-SQL grammar's <c>KeyStatement</c>, 32,150 nodes from 1,495, which is 21 times, and the most
+	/// of any rule is 51 times, <c>ExecuteBody</c> at 12,352 nodes. So nothing they generate moves.
+	/// </para>
+	/// </remarks>
+	const int Received = 128;
+
+	/// <summary>
+	/// How many nodes a rule that keeps its boundary may be written out to without being held to <see cref="Received"/>.
+	/// </summary>
+	const int Unmeasured = 1 << 14;
+
 	/// <summary>Takes out of <paramref name="inPlace"/> each rule whose expansion nests past <see cref="Nested"/>.</summary>
 	/// <remarks>
 	/// Callees first — the order the call graph's components come out in — so that a rule is
@@ -309,7 +336,8 @@ sealed class ExecutionPlan
 
 	/// <summary>
 	/// The rules of <paramref name="inPlace"/> whose expansion comes to at most <see cref="Expanded"/> nodes, and at most
-	/// <see cref="Copies"/> times the bodies it is made of, as written by the machine.
+	/// <see cref="Copies"/> times the bodies it is made of, as written by the machine — less those a rule that keeps its
+	/// boundary would be written out past <see cref="Received"/> by.
 	/// </summary>
 	/// <remarks>Callees first, as <see cref="Bound"/> is, so that a rule is measured by what is written into it.</remarks>
 	static HashSet<RuleSymbol> Small(RecognitionGraph graph, HashSet<RuleSymbol> inPlace)
@@ -325,7 +353,11 @@ sealed class ExecutionPlan
 			foreach (var rule in component)
 			{
 				if (!inPlace.Contains(rule))
+				{
+					Relieve(graph, rule, small, measured, pending);
+
 					continue;
+				}
 
 				var size = 0;
 				var own  = 0;
@@ -348,12 +380,13 @@ sealed class ExecutionPlan
 						pending.Push(child);
 				}
 
-				if (size > Expanded)
-					continue;
-
 				// What it is made of counts its own body at least, so most rules are settled without walking the rest.
-				if (size > Copies * own && size > Copies * MadeOf(graph, rule, measured))
+				if (size > Expanded || size > Copies * own && size > Copies * MadeOf(graph, rule, measured))
+				{
+					Relieve(graph, rule, small, measured, pending);
+
 					continue;
+				}
 
 				small.Add(rule);
 				measured[rule] = size;
@@ -363,10 +396,59 @@ sealed class ExecutionPlan
 	}
 
 	/// <summary>
+	/// Holds a rule that keeps its boundary to <see cref="Received"/>: while it is written out past that, the rule
+	/// written into it that comes to the most is taken out of <paramref name="small"/>, and is called from then on
+	/// wherever it stands.
+	/// </summary>
+	/// <remarks>
+	/// In the rule's own turn, callees first, and once. A rule taken out makes every rule it was written into smaller,
+	/// those measured before it among them: they were within their bounds with it, and are the more so without.
+	/// </remarks>
+	static void Relieve(
+		RecognitionGraph graph, RuleSymbol rule, HashSet<RuleSymbol> small, Dictionary<RuleSymbol, int> measured, Stack<Node> pending)
+	{
+		if (!graph.Bodies.TryGetValue(rule, out var body))
+			return;
+
+		while (true)
+		{
+			var         written = 0L;
+			RuleSymbol? largest = null;
+
+			pending.Push(body);
+
+			while (pending.Count > 0)
+			{
+				var node = pending.Pop();
+
+				written++;
+
+				if (node is Node.Call(var called, _) && measured.TryGetValue(called, out var below))
+				{
+					written += below;
+
+					if (largest is null || below > measured[largest])
+						largest = called;
+				}
+
+				foreach (var child in node.Children)
+					pending.Push(child);
+			}
+
+			if (written <= Unmeasured || largest is null || written <= (long)Received * MadeOf(graph, rule, measured))
+				return;
+
+			small.Remove(largest);
+			measured.Remove(largest);
+		}
+	}
+
+	/// <summary>
 	/// The nodes of a rule's body and of the body of every rule written into it, however deep, each body counted once.
 	/// </summary>
 	/// <remarks>
-	/// Each body is written into the expansion at least once, so this walks no more than <see cref="Expanded"/> nodes.
+	/// Each body is written into the expansion at least once, so this walks no more nodes than the expansion comes to:
+	/// <see cref="Expanded"/> at most for a rule written into its callers.
 	/// </remarks>
 	static int MadeOf(RecognitionGraph graph, RuleSymbol rule, Dictionary<RuleSymbol, int> written)
 	{

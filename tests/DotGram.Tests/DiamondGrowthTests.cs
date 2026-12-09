@@ -239,4 +239,44 @@ public sealed class DiamondGrowthTests
 
 		Assert.Null(Climb(ladder, depth => GeneratedSize(family, depth, direct)));
 	}
+
+	/// <summary>
+	/// What is written into one rule grows with its calls and not with what each call would copy. A rule that comes to
+	/// three thousand nodes and is called forty times by one rule keeps a boundary of its own: written out forty times
+	/// it was a hundred and twenty thousand nodes in one method, fourteen megabytes the C# compiler ran out of memory
+	/// on. A few calls are copies still.
+	/// </summary>
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void A_rule_one_rule_calls_many_times_is_written_once(bool direct)
+	{
+		const int depth = 8;
+
+		long Written(int calls)
+		{
+			var grammar = Rules("host diamond", depth) +
+				string.Create(CultureInfo.InvariantCulture, $"Start = {string.Join(" & ", Enumerable.Repeat($"B{depth}", calls))} & eof\nparse Start\n");
+			var result  = GramCompiler.Compile(grammar, new GramCompilerOptions
+			{
+				ClassName      = "Probe",
+				Direct         = direct,
+				SymbolResolver = PermissiveSymbolResolver.Instance,
+				CSharpScanner  = RoslynCSharpScanner.Instance,
+			});
+
+			Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+			return result.Sources.Sum(static one => (long)one.Text.Length);
+		}
+
+		var once   = Written(1);
+		var twice  = Written(2);
+		var forty  = Written(40);
+		var eighty = Written(80);
+
+		Assert.True(twice > once * 3 / 2, $"two calls are two copies: {once:N0}, {twice:N0}");
+		Assert.True(forty < once * 2, $"forty calls are forty calls: {once:N0}, {forty:N0}");
+		Assert.True(eighty - forty < once / 4, $"and eighty are forty more: {forty:N0}, {eighty:N0}");
+	}
 }
