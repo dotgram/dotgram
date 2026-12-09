@@ -391,6 +391,9 @@ static class IrVerifier
 
 				if (dispatch.Unless is { } unless)
 					Unless(unless);
+
+				if (dispatch.Past is { } seam)
+					Visit(seam);
 			}
 
 			if (choice.Gate is { } gate)

@@ -119,11 +119,9 @@ public sealed class FoldTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// Every refusal said as the generated parser says it: the sets in their order, and the words. But for the
-	/// calculator with its spacing, whose operators stand after the spacing each tail begins with: the reader
-	/// tells them apart by the item past that seam and says them as one set where none begins, which the tree
-	/// does not lower (a choice dispatched past the seam is read in order, each operator saying itself). Those
-	/// refusals are counted, and held to stand at the same place and name the same items.
+	/// Every refusal said as the generated parser says it: the sets in their order, and the words. The calculator
+	/// with its spacing tells its operators apart by the item past the spacing each tail begins with, and says them
+	/// as one set where none begins there.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Folding))]
@@ -134,7 +132,6 @@ public sealed class FoldTests(ITestOutputHelper output)
 		var rule    = Graphs.Of(fixture.Grammar).Publications.First(one => one.MethodName == fixture.Entry).Rule.Name;
 		var apart   = new List<string>();
 		var refused = 0;
-		var seam    = 0;
 
 		foreach (var input in Inputs(name))
 		{
@@ -151,14 +148,6 @@ public sealed class FoldTests(ITestOutputHelper output)
 			var kept = RecordSiteParityTests.Kept(first, tied).ToString();
 			var said = new RecordSiteParityTests.Sets([.. ours.SaidSets.Select(index => new[] { RecorderContractTests.Set(program, index) })]).ToString();
 
-			if (name == "Calculator" && !ours.Accepted && ours.Position == theirs.Position && kept != said &&
-				Items(first, tied).SetEquals(ours.SaidSets.SelectMany(index => program.ExpectedItems[index])))
-			{
-				seam++;
-
-				continue;
-			}
-
 			if (ours.Accepted || ours.Position != theirs.Position || kept != said)
 			{
 				apart.Add($"{Twin.Quoted(input)}: the parser at {theirs.Position} lists {kept}, the tree {(ours.Accepted ? "reads it" : "at " + ours.Position.ToString(CultureInfo.InvariantCulture) + " lists " + said)}");
@@ -172,7 +161,7 @@ public sealed class FoldTests(ITestOutputHelper output)
 				apart.Add($"{Twin.Quoted(input)}: the parser says {Twin.Quoted(error ?? "null")}, the tree {Twin.Quoted(message)}");
 		}
 
-		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"refused {refused}, past the seam {seam}, apart {apart.Count}"));
+		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"refused {refused}, apart {apart.Count}"));
 
 		Assert.True(refused > 100, "refused " + refused);
 		Assert.True(apart.Count == 0, string.Join("\n", apart.Take(30)));
@@ -254,11 +243,5 @@ public sealed class FoldTests(ITestOutputHelper output)
 		output.WriteLine(string.Join(" ", steps));
 
 		Assert.True(steps[2] < 4.5 * steps[1] && steps[1] < 4.5 * steps[0], string.Join(" ", steps));
-	}
-
-	/// <summary>The items the generated parser kept of a refusal, whatever set each stood in.</summary>
-	static HashSet<string> Items(string[]? first, string[][]? tied)
-	{
-		return [.. (first ?? []).Concat((tied ?? []).SelectMany(static one => one))];
 	}
 }
