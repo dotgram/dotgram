@@ -37,18 +37,56 @@ static class Ladders
 		new("50 quotes deep, n lines", "n lines under 50 markers", n => Repeat(Repeat("> ", 50) + "text\n", n), Deep),
 	];
 
+	static readonly Case[] Python =
+	[
+		new("python: blocks nested by indentation", "line i is i spaces and 'if x:', then 'pass' (the input is n*n/2)", n => string.Concat(Enumerable.Range(0, n).Select(static i => new string(' ', i) + "if x:\n")) + new string(' ', n) + "pass\n", Wide),
+		new("python: comments at column 0 under n blocks", "n nested blocks, then n*n/8 lines of comment at column 0, then a statement", n => string.Concat(Enumerable.Range(0, n).Select(static i => new string(' ', i) + "if x:\n")) + new string(' ', n) + "pass\n" + Repeat("# c\n", n * n / 8) + "x\n", Wide),
+		new("python: blank lines under n blocks", "n nested blocks, then n*n/8 blank lines, then a statement in the innermost", n => string.Concat(Enumerable.Range(0, n).Select(static i => new string(' ', i) + "if x:\n")) + new string(' ', n) + "pass\n" + Repeat("\n", n * n / 8) + new string(' ', n) + "x\n", Wide),
+		new("python: 20 blocks deep, n statements", "n statements under 20 blocks", n => string.Concat(Enumerable.Range(0, 20).Select(static i => new string(' ', i) + "if x:\n")) + Repeat(new string(' ', 20) + "x = f(1, [2,\n3])\n", n), Deep),
+	];
+
+	/// <summary>A grammar of the probe in a reading: how it is run, and the parser its counters are read from.</summary>
+	sealed record Runner(Reading Reading, Compiled Compiled, Func<string, Layout?> Run);
+
+	static Runner MarkdownRunner(string here, Reading reading, bool counts)
+	{
+		var parser = MdParser.Of(here, reading, counts, quiet: true);
+
+		return new Runner(reading, parser.Compiled, text =>
+		{
+			var layout = parser.LayoutOf(new Shadow(text, 4));
+
+			return parser.Run(text, layout) is null ? null : layout;
+		});
+	}
+
+	static Runner PythonRunner(string here, Reading reading, bool counts)
+	{
+		var parser = PyParser.Of(here, reading, counts, quiet: true);
+
+		return new Runner(reading, parser.Compiled, text =>
+		{
+			var layout = new Layout(text);
+
+			return parser.Run(text, layout) is null ? null : layout;
+		});
+	}
+
 	public static int Run(string here, string[] args)
 	{
-		var which = args.Length > 0 ? args[0] : "";
-		var cases = Markdown.Where(one => which.Length == 0 || one.Name.Contains(which, StringComparison.Ordinal)).ToList();
+		var which  = args.Length > 0 ? args[0] : "";
+		var python = which.StartsWith("python", StringComparison.Ordinal);
+		var cases  = (python ? Python : Markdown).Where(one => which.Length == 0 || one.Name.Contains(which, StringComparison.Ordinal)).ToList();
 
-		var counted = MdParser.Of(here, new Reading(true, DotGram.Grammar.CarrierKind.Immediate), counts: true, quiet: true);
-		var engine  = MdParser.Of(here, new Reading(false, DotGram.Grammar.CarrierKind.Deferred), counts: true, quiet: true);
+		Func<Reading, bool, Runner> make = python ? (reading, counts) => PythonRunner(here, reading, counts) : (reading, counts) => MarkdownRunner(here, reading, counts);
+
+		var counted = make(new Reading(true, DotGram.Grammar.CarrierKind.Immediate), true);
+		var engine  = make(new Reading(false, DotGram.Grammar.CarrierKind.Deferred), true);
 		var timed   = new[]
 		{
-			MdParser.Of(here, new Reading(true, DotGram.Grammar.CarrierKind.Immediate), quiet: true),
-			MdParser.Of(here, new Reading(true, DotGram.Grammar.CarrierKind.Deferred), quiet: true),
-			MdParser.Of(here, new Reading(false, DotGram.Grammar.CarrierKind.Deferred), quiet: true),
+			make(new Reading(true, DotGram.Grammar.CarrierKind.Immediate), false),
+			make(new Reading(true, DotGram.Grammar.CarrierKind.Deferred), false),
+			make(new Reading(false, DotGram.Grammar.CarrierKind.Deferred), false),
 		};
 
 		var bad = 0;
@@ -60,7 +98,7 @@ static class Ladders
 				{
 					var text = one.Make(one.Sizes[0]);
 
-					Deeply(() => parser.Run(text, MdParser.LayoutOf(new Shadow(text, 4))));
+					Deeply(() => parser.Run(text));
 				}
 
 		foreach (var one in cases)
@@ -89,12 +127,11 @@ static class Ladders
 				// Counted, by methods.
 				counted.Compiled.Counters();
 
-				var layout = MdParser.LayoutOf(new Shadow(text, 4));
-				var nodes  = Deeply(() => counted.Run(text, layout));
+				var layout = Deeply(() => counted.Run(text));
 
-				if (nodes is null)
+				if (layout is null)
 				{
-					Console.WriteLine($"  refused at {size}: {counted.Why(text, MdParser.LayoutOf(new Shadow(text, 4)))}");
+					Console.WriteLine($"  refused at {size}");
 					bad++;
 
 					break;
@@ -112,13 +149,11 @@ static class Ladders
 				// Counted, on the engine.
 				engine.Compiled.Counters();
 
-				var onEngine = MdParser.LayoutOf(new Shadow(text, 4));
-
-				Deeply(() => engine.Run(text, onEngine));
+				var onEngine = Deeply(() => engine.Run(text));
 
 				rows[6].Values.Add(engine.Compiled.Counters().Sum(static pair => pair.Value));
 
-				if (onEngine.Lines != layout.Lines || onEngine.Tries != layout.Tries)
+				if (onEngine is null || onEngine.Lines != layout.Lines || onEngine.Tries != layout.Tries)
 					rows[6] = (rows[6].Name + " (layout counts differ)", rows[6].Values, true);
 
 				for (var index = 0; index < timed.Length; index++)
@@ -128,10 +163,9 @@ static class Ladders
 
 					for (var run = 0; run < 5; run++)
 					{
-						var fresh = MdParser.LayoutOf(new Shadow(text, 4));
 						var watch = Stopwatch.StartNew();
 
-						Deeply(() => parser.Run(text, fresh));
+						Deeply(() => parser.Run(text));
 
 						best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
 					}
@@ -184,30 +218,30 @@ static class Ladders
 	/// <summary>One case at the sizes given, a line a size as it is read: for looking at a rung that does not come back.</summary>
 	public static int One(string here, string[] args)
 	{
-		var one     = Markdown.First(found => found.Name.Contains(args[0], StringComparison.Ordinal));
+		var one     = Markdown.Concat(Python).First(found => found.Name.Contains(args[0], StringComparison.Ordinal));
 		var direct  = args.Length < 2 || args[1] != "engine";
-		var counted = MdParser.Of(here, new Reading(direct, DotGram.Grammar.CarrierKind.Immediate), counts: true, quiet: true);
+		var reading = new Reading(direct, DotGram.Grammar.CarrierKind.Immediate);
+		var counted = one.Name.StartsWith("python", StringComparison.Ordinal) ? PythonRunner(here, reading, true) : MarkdownRunner(here, reading, true);
 
 		foreach (var size in args.Skip(2).Select(static text => int.Parse(text, CultureInfo.InvariantCulture)))
 		{
-			var text   = one.Make(size);
-			var layout = MdParser.LayoutOf(new Shadow(text, 4));
+			var text = one.Make(size);
 
 			counted.Compiled.Counters();
 
 			var watch    = Stopwatch.StartNew();
-			var nodes    = Deeply(() => counted.Run(text, layout));
+			var layout   = Deeply(() => counted.Run(text));
 			var counters = counted.Compiled.Counters();
 			var top      = string.Join(", ", counters.OrderByDescending(static pair => pair.Value).Take(6).Select(static pair => $"{pair.Key.Replace("CountEntered_DotGram_", "")}={pair.Value}"));
 
-			Console.WriteLine($"{one.Name} n={size} {(nodes is null ? "REFUSED" : "ok")} {watch.Elapsed.TotalMilliseconds:0.0} ms, entries {counters.Sum(static pair => pair.Value)}, layout lines {layout.Lines} tries {layout.Tries}; top: {top}");
+			Console.WriteLine($"{one.Name} n={size} {(layout is null ? "REFUSED" : "ok")} {watch.Elapsed.TotalMilliseconds:0.0} ms, entries {counters.Sum(static pair => pair.Value)}, layout lines {layout?.Lines} tries {layout?.Tries}; top: {top}");
 		}
 
 		return 0;
 	}
 
 	/// <summary>Runs a reading on a thread with room for a deep tree of the probe's own: the generated reader takes its own stacks.</summary>
-	static T Deeply<T>(Func<T> read)
+	public static T Deeply<T>(Func<T> read)
 	{
 		T result = default!;
 		Exception? thrown = null;

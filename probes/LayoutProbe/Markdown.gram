@@ -271,3 +271,4 @@ TitleRun(stop) : @Seg = (?!stop & [^ '\\' | '\n' | '\r'] | '\\' & [^ '\n' | '\r'
                         => @(new Seg(parserSpan.Start, parserSpan.Length))
 
 parse Document
+positional parse QuoteMark as ReadQuoteMark

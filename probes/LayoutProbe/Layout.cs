@@ -32,6 +32,12 @@ public sealed class Layout
 	/// <summary>A prefix written as a rule of the grammar: from a position to where it ended, or -1.</summary>
 	public Func<int, int>[] Rules = [];
 
+	/// <summary>
+	/// For a ladder that shows what they are for: a blank line is asked of every indentation container in
+	/// turn, and nothing is kept about the last line break.
+	/// </summary>
+	public static bool Plain = Environment.GetEnvironmentVariable("LAYOUT_PLAIN") == "1";
+
 	// ---- the open containers --------------------------------------------------------------------
 
 	/// <summary>The columns an indentation container asks of every later line, or -1 for one whose prefix is a rule.</summary>
@@ -414,7 +420,7 @@ public sealed class Layout
 	/// <summary>Works out what the line break at a position answers for the open containers, unless it is what was kept.</summary>
 	void Line(int at)
 	{
-		if (_break == at && _depth <= _valid && _depth <= _computed)
+		if (!Plain && _break == at && _depth <= _valid && _depth <= _computed)
 		{
 			Kept++;
 
@@ -467,6 +473,16 @@ public sealed class Layout
 			}
 
 			// A blank line passes every indentation container up to the next one whose prefix is a rule.
+			if (EndsLine(spaces) && Plain)
+			{
+				Tries++;
+
+				position        = _whole[index] >= 0 && _whole[index] <= index ? spaces : Math.Min(position + _width[index], spaces);
+				_after[++index] = position;
+
+				continue;
+			}
+
 			if (EndsLine(spaces))
 			{
 				var stop = NextMarker(index);

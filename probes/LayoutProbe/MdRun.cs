@@ -11,6 +11,9 @@ sealed class MdParser
 	public required Func<string, Layout, Node[]?> Run { get; init; }
 	public required Func<string, Layout, string> Why { get; init; }
 
+	/// <summary>The grammar's <c>QuoteMark</c> read from a position: the prefix of a block quote, as the grammar wrote it.</summary>
+	public required Func<string, int, int> QuoteRule { get; init; }
+
 	public static MdParser Of(string here, Reading reading, bool counts = false, bool quiet = false)
 	{
 		var grammar  = File.ReadAllText(Path.Combine(here, "Markdown.gram"));
@@ -26,16 +29,22 @@ sealed class MdParser
 				Console.Error.WriteLine($"[{reading}]   {told}");
 		}
 
+		if (Environment.GetEnvironmentVariable("LAYOUT_SHOW") == "1")
+			foreach (var method in compiled.Host.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
+				if (method.Name.Contains("QuoteMark", StringComparison.Ordinal) && !method.Name.Contains("_DotGram", StringComparison.Ordinal))
+					Console.Error.WriteLine("  " + method);
+
 		return new MdParser
 		{
 			Reading  = reading,
 			Compiled = compiled,
 			Run      = compiled.Method<Func<string, Layout, Node[]?>>("Run"),
 			Why      = compiled.Method<Func<string, Layout, string>>("Why"),
+			QuoteRule = Environment.GetEnvironmentVariable("LAYOUT_SCANNER") == "1" ? QuoteMark : compiled.Method<Func<string, int, int>>("QuoteMarkAt"),
 		};
 	}
 
-	/// <summary>The prefix of a block quote, as a scanner would read the grammar's <c>QuoteMark</c>.</summary>
+	/// <summary>The prefix of a block quote written by hand, as a scanner of the grammar's <c>QuoteMark</c> would read it: for a ladder that compares the two.</summary>
 	public static int QuoteMark(string text, int position)
 	{
 		var at     = position;
@@ -58,14 +67,15 @@ sealed class MdParser
 		return at;
 	}
 
-	public static Layout LayoutOf(Shadow shadow)
+	public Layout LayoutOf(Shadow shadow)
 	{
 		var layout = new Layout(shadow.Text);
+		var rule   = QuoteRule;
 
 		if (Environment.GetEnvironmentVariable("LAYOUT_TRACE") == "1")
 			layout.Trace = [];
 
-		layout.Rules = [position => QuoteMark(layout.Text, position)];
+		layout.Rules = [position => rule(layout.Text, position)];
 
 		return layout;
 	}

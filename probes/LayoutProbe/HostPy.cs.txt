@@ -1,0 +1,31 @@
+// newline: a line break and the prefix of every open block.
+static bool NewLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.NewLine(ref position);
+}
+
+// lazyline: a line break the open blocks do not all continue.
+static bool LazyLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.LazyLine(ref position);
+}
+
+// within indent
+static bool OpenBlock(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.PushIndent(position);
+}
+
+public static PyStatement[]? Run(string text, Layout context)
+{
+	var match = TryParseFile(text, context);
+
+	return match.IsSuccess ? match.Value : null;
+}
+
+public static string Why(string text, Layout context)
+{
+	var match = TryParseFile(text, context);
+
+	return match.IsSuccess ? "" : match.Error + " at " + match.Position;
+}

@@ -42,3 +42,11 @@ public static string Why(string text, Layout context)
 
 	return match.IsSuccess ? "" : match.Error + " at " + match.Position;
 }
+
+// The prefix of a block quote read by the grammar's own rule, from a position: where it ended, or -1.
+public static int QuoteMarkAt(string text, int position)
+{
+	var at = position;
+
+	return TryReadQuoteMark(text, ref at, out _) ? at : -1;
+}

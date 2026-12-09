@@ -17,6 +17,9 @@ try
 		case "docs":
 			return MdRun.Docs(here, args[1], args[2]);
 
+		case "python":
+			return PyRun.Docs(here, args[1], args[2], args[3..]);
+
 		case "ladder":
 			return Ladders.Run(here, args[1..]);
 
