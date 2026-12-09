@@ -24,6 +24,7 @@ namespace TokenGate;
 ///                                                 difference and every control row aimed at its family has one
 ///   tokens random [seed] [grammars] [inputs] [dir] grammars drawn from a pool of alternatives, design against no memo
 ///   tokens grammars dir                           writes the families' grammars
+///   tokens answer family carrier input…           what each variant of a family answers, in full
 /// </remarks>
 static class Gate
 {
@@ -52,6 +53,10 @@ static class Gate
 
 			return 0;
 		}
+
+		// tokens answer <family> <carrier> <input>…: what each variant of a family answers, in full.
+		if (args.Length > 3 && args[1] == "answer")
+			return Answers(args[2], args[3], args.Skip(4).ToArray());
 
 		var name  = args.Length > 1 ? args[1] : "all";
 		var seed  = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 1;
@@ -98,6 +103,26 @@ static class Gate
 			Console.WriteLine("  " + failure);
 
 		return 1;
+	}
+
+	/// <summary>What the parser with no memo, the design and each control of a family answer to the inputs given.</summary>
+	static int Answers(string name, string carrier, string[] inputs)
+	{
+		var family = Families.All().Single(one => one.Name == name);
+		var flags  = new List<(string Name, string Flags)> { ("nomemo", "nomemo"), ("design", DesignFlags) };
+
+		foreach (var control in family.Controls.Concat(family.Informational))
+			flags.Add(("break=" + control.Split('@')[0], DesignFlags + " break=" + control.Split('@')[0]));
+
+		foreach (var (variant, set) in flags)
+		{
+			var parser = Parser.Load(family.Grammar, family.Host, carrier, set, out var why);
+
+			foreach (var input in inputs)
+				Console.WriteLine($"{family.Name} {carrier} {variant} [{input}]: {(parser is null ? "refused by the generator: " + why : parser.Answer(input).Said)}");
+		}
+
+		return 0;
 	}
 
 	/// <summary>One family on every carrier it names: its rows, and what the gate holds against them.</summary>
