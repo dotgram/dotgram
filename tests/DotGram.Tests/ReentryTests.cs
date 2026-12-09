@@ -340,7 +340,7 @@ public sealed class ReentryTests
 	}
 
 	/// <summary>Says every recognizer reads the input view and the context.</summary>
-	sealed class ContextResolver : ISymbolResolver
+	internal sealed class ContextResolver : ISymbolResolver
 	{
 		public static readonly ContextResolver Instance = new();
 

@@ -4206,9 +4206,14 @@ ordinary C# rules.
   rules §4.7 names, where it succeeded and what it built — and answers the next entry there
   without reading it again (§6.5), which holds only if asking again could not have answered
   otherwise. A hook may still read `context` by that name, which the generator
-  can see: a rule that reaches one is read again every time. State reached any other way — a
-  static field, a context kept somewhere else — it cannot see, and a check that reads it may be
-  answered with a failure remembered from before the state changed.
+  can see: a rule that reaches one is read again every time. So is what a rule that only
+  forwards others (§4.3) comes to twice — written twice among its alternatives, or through two
+  rules it forwards to: where any `when`, `switch`, `=>` or recognizer of the grammar is handed
+  `context`, it is read once for every way to it, in the order written; where none is, a second
+  reading from the same place could only fail as the first did, and may be left out. State
+  reached any other way — a static field, a context kept somewhere else — the generator cannot
+  see, and a check that reads it may be answered with a failure remembered from before the
+  state changed, or not asked a second time at all.
 - When a `=>` construction runs is the carrier's (§6.8). Carried immediately — the default
   for a grammar that names no carrier — it runs as its alternative is read: also for a path
   ordered choice later abandons, and for the prefix of a refused input, so its code must be

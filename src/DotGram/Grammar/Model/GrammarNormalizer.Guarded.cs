@@ -252,7 +252,8 @@ sealed partial class GrammarNormalizer
 		// context. Read as written, as it always was, and told so by GRAM5021.
 		var reaching = Reaching(rule, callers);
 
-		if (_context is not null || _model.Context is not null)
+		// Declared by this grammar or by one it is built on: the type handed to the parse is not worked out yet.
+		if (DeclaresContext())
 		{
 			Kept(rule, "the grammar declares a 'context', which a recognizer or a construction may read and write");
 

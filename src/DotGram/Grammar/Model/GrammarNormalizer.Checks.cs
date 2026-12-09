@@ -868,17 +868,82 @@ sealed partial class GrammarNormalizer
 	/// <summary>Whether the C# a rule writes, a `=>` or a guard, names <c>context</c>: the methods built from it are handed the grammar's context.</summary>
 	bool WritesContext(RuleSymbol rule)
 	{
-		return NodeWalk.Descendants(_bodies[rule]).Any(node => node switch
-		{
-			Node.Construct(_, Construction.Expression { Text: var text }) => Names(text),
-			Node.Guard(var text, _) => Names(text),
-			Node.Choice { Selection: { } selection } => Names(selection.Selector.Text),
-			_ => false,
-		});
+		return NodeWalk.Descendants(_bodies[rule]).Any(NamesContext);
+	}
 
-		bool Names(string text)
+	/// <summary>
+	/// Whether a node is C# the author wrote that names <c>context</c>: a `=>`, a guard, a condition's or a selector.
+	/// </summary>
+	bool NamesContext(Node node)
+	{
+		return node switch
 		{
-			return CodeReads(text, "context");
+			Node.Construct(_, Construction.Expression { Text: var text }) => CodeReads(text, "context"),
+			Node.Guard(var text, _)                                         => CodeReads(text, "context"),
+			Node.Condition(var test, _)                                     => Runs(test).Any(text => CodeReads(text, "context")),
+			Node.Choice { Selection: { } selection }                        => CodeReads(selection.Selector.Text, "context"),
+			_                                                               => false,
+		};
+	}
+
+	/// <summary>
+	/// Whether anything the grammar runs while it reads is handed its context (docs/syntax.md §7.7): a `=>`, a guard or a
+	/// selector that names it, where a grammar of the composition declares one, or a recognizer of the host that takes it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The context is the one thing a reading writes that a reading given up does not put back, and the one thing a hook
+	/// may answer from besides its arguments and the text (§7.2). Where nothing is handed it, what is read from one place
+	/// under the same captures and marks is read the same however often it is asked; where a hook is, a second reading may
+	/// find what the first one wrote.
+	/// </para>
+	/// <para>
+	/// Asked of every rule, whether a publication reaches it or not, and of what a recovery reads to find its place again:
+	/// a yes for a rule nothing reads costs a source read twice where once would do, and a no would cost an answer. A name
+	/// spelled <c>context</c> where no grammar declares one is a capture of the author's, and is handed nothing.
+	/// </para>
+	/// </remarks>
+	bool HandsContext()
+	{
+		// Found once, such a hook is not looked for again: the passes copy and move what the author wrote, and a rule
+		// nothing reaches is dropped only after the last of these questions. A no is asked again, of the bodies as they
+		// then stand.
+		if (_handsContext)
+			return true;
+
+		var declared = DeclaresContext();
+
+		foreach (var rule in _rules)
+		{
+			if (!_bodies.TryGetValue(rule, out var body))
+				continue;
+
+			foreach (var node in NodeWalk.Reading(body, _recoveries))
+				if (node is Node.External { UsesContext: true } || declared && NamesContext(node))
+					return _handsContext = true;
+		}
+
+		return false;
+	}
+
+	/// <summary>Whether a hook that is handed the context has been found (<see cref="HandsContext"/>).</summary>
+	bool _handsContext;
+
+	/// <summary>
+	/// Whether a grammar of the composition declares a context: the one being compiled, or one it is built on.
+	/// </summary>
+	/// <remarks>
+	/// Asked of what binding recorded, a declaration a namespace, and not of the type handed to the parse, which is worked
+	/// out last (<see cref="ReconcileContexts"/>): a pass that runs before that would read no context where only an
+	/// included grammar declares one.
+	/// </remarks>
+	bool DeclaresContext()
+	{
+		return Declares(_model.Root);
+
+		static bool Declares(GrammarNamespace ns)
+		{
+			return ns.Context is not null || ns.Nested.Any(Declares);
 		}
 	}
 

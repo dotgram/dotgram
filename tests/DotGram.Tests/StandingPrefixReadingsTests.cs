@@ -296,6 +296,68 @@ public sealed class StandingPrefixReadingsTests
 		}).Diagnostics;
 	}
 
+	/// <summary>
+	/// A context declared only by a grammar this one is built on is a context all the same: the rule is read as written
+	/// and told so, and builds what it builds where the grammar that publishes it declares the context. Once the
+	/// declaration was looked for at the root alone, and a rule of an included grammar whose constructions count in the
+	/// context was read as the left recursion it is without the recognizer: 12 for <c>ab</c>, where the same rules under
+	/// a declaration at the root built 23 — a construction on a reading given up has counted too.
+	/// </summary>
+	[Fact]
+	public void A_context_declared_only_by_an_included_grammar_keeps_the_rule_as_written()
+	{
+		const string rules     = "A : @int = 'a' => @(context.Next()) | @Still & l: A & 'b' => @(l * 10 + context.Next())\n";
+		const string publishes = "T : @int = a: Base.A & eof => @(a)\nparse T\n";
+		const string host      = """
+			public sealed class Ctx { public int Count; public int Next() { return ++Count; } }
+			static bool Still(System.ReadOnlySpan<char> s, ref int p) { return true; }
+			""";
+
+		static (IReadOnlyList<GramDiagnostic> Told, Assembly Parser) Built(string own, string included)
+		{
+			var (joined, map) = GrammarSplice.Join(new GrammarSplice.Part(own, null, null), [new GrammarSplice.Part(included, "Base", null)]);
+
+			var options = new GramCompilerOptions
+			{
+				ClassName      = "Probe",
+				Direct         = true,
+				Carrier        = CarrierKind.Immediate,
+				SymbolResolver = PermissiveSymbolResolver.Instance,
+				CSharpScanner  = RoslynCSharpScanner.Instance,
+			};
+
+			options.Own  = own.Length;
+			options.Cuts = GrammarSplice.Cuts(joined, map.Segments.Skip(1).Select(static one => (one.Start, one.Length)));
+
+			var result = GramCompiler.Compile(joined, options);
+
+			EmittedCode.Quiet(result.Diagnostics);
+
+			return (result.Diagnostics, EmittedCode.Compile(result.Sources[0].Text, className: "Probe", declarationMembers: host, sourceParts: result.Sources.Skip(1).Select(static one => one.Text)));
+		}
+
+		static string Read(Assembly parser, string input)
+		{
+			var context = Activator.CreateInstance(parser.GetType("Probe+Ctx")!);
+			var method  = parser.GetType("Probe")!.GetMethods().Single(static one =>
+				one.Name == "TryParseT" && one.GetParameters() is [{ ParameterType: var text }, { ParameterType.Name: "Ctx" }] && text == typeof(string));
+			var match   = method.Invoke(null, [input, context])!;
+
+			return $"{match.GetType().GetProperty("IsSuccess")!.GetValue(match)} {match.GetType().GetProperty("Value")!.GetValue(match)}";
+		}
+
+		var atRoot   = Built("using Base;\ncontext : @Ctx\n" + publishes, rules);
+		var included = Built("using Base;\n" + publishes, "context : @Ctx\n" + rules);
+
+		Assert.Equal("True 23", Read(atRoot.Parser, "ab"));
+
+		foreach (var input in new[] { "a", "ab", "abb", "b" })
+			Assert.Equal(Read(atRoot.Parser, input), Read(included.Parser, input));
+
+		foreach (var told in new[] { atRoot.Told, included.Told })
+			Assert.Contains(told, static one => one.Id == "GRAM5021" && one.Message.Contains("the grammar declares a 'context'", StringComparison.Ordinal));
+	}
+
 	static T Unchecked<T>(Func<T> build)
 	{
 		var was = Reentry.Unchecked;
