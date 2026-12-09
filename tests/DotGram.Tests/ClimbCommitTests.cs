@@ -1,0 +1,316 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+
+using DotGram.Grammar;
+using DotGram.Grammar.Binding;
+using DotGram.Grammar.Model;
+using DotGram.Grammar.Parsing;
+using DotGram.Language;
+
+using Xunit;
+
+namespace DotGram.Tests;
+
+/// <summary>
+/// A call of a climbing rule read committed, as <c>{ }</c> reads it, where nothing after the call can
+/// begin a turn of the rule's loop: every input is answered as without the braces and as the
+/// reference interpreter answers it, and a long chain refused after its last term is read in rule
+/// entries linear in its length.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The shape is the calculator published bare, <c>e: Expr &amp; ';'</c>: before, a chain of n operators
+/// refused at a <c>)</c> was read again from its start once for every operator, and rule entries grew
+/// with n².
+/// </para>
+/// <para>
+/// The braces change nothing only because the loop around an operand never takes what the operand
+/// gave back: the ceiling forbids it. Without ceilings the same text is read in other groupings that
+/// end where the first did, and a guard after the call may accept one of them that the braces never
+/// offer it. The test that turns the ceilings off and finds the parsers then disagree holds the pass
+/// to that premise.
+/// </para>
+/// </remarks>
+public sealed class ClimbCommitTests
+{
+	/// <param name="Committed">Whether the pass is expected to brace a call: the parsers with and without it differ in text.</param>
+	/// <param name="Chains">Chains for the ladder: a term with its operator, repeated, then the last term and a refused ')'.</param>
+	sealed record Row(string Name, string Grammar, string[] Pieces, bool Committed, (string Turn, string Last)[] Chains);
+
+	const string Calculator = """
+		trivia = { ' '* }
+
+		Value : @int = d: { ['0'..'9']+ } => @(int.Parse(d))
+
+		Expr : @int = left: Expr & '+' & right: Expr  << 1 => @(left + right)
+		            | left: Expr & '-' & right: Expr  << 1 => @(left - right)
+		            | left: Expr & '*' & right: Expr  << 2 => @(left * right)
+		            | left: Expr & '/' & right: Expr  << 2 => @(right == 0 ? 0 : left / right)
+		            | left: Expr & '^' & right: Expr  >> 3 => @(left * right + 1)
+		            | '-' & operand: Expr             >> 3 => @(-operand)
+		            | '(' & inner: Expr & ')'              => @(inner)
+		            | value: Value                         => @(value)
+
+		""";
+
+	static readonly Row[] Rows =
+	[
+		new("the calculator published bare", Calculator + """
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["1", "23", "+", "-", "*", "/", "^", "(", ")", ";", " "], true,
+			[("1^", "1"), ("1+", "1"), ("1 * ", "1"), ("-1^", "1")]),
+
+		new("two strengths, no trivia", """
+			Expr  = Expr & '+' & Expr << 1 | Expr & '*' & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "+", "*", ";", ")"], true,
+			[("1+", "1"), ("1*", "1"), ("1+1*", "1")]),
+
+		new("one operator to the right", """
+			Expr  = Expr & '^' & Expr >> 1 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "^", ";", ")"], true,
+			[("1^", "1")]),
+
+		new("keywords", """
+			wordboundary = ['a'..'z' | 'A'..'Z']
+			trivia = { ' '* }
+
+			Expr  = Expr & "OR" & Expr << 1 | Expr & "AND" & Expr << 2 | "NOT" & Expr >> 3
+			      | '(' & Expr & ')' | ['a'..'z']
+			Start = Expr & ';'
+			""", ["a", "b", " OR ", " AND ", "NOT ", "(", ")", ";", " "], true,
+			[("a OR ", "a"), ("a AND ", "a"), ("NOT a AND ", "a")]),
+
+		new("a climb read inside another", """
+			Cmp   = Cmp & '<' & Cmp << 1 | Sum
+			Sum   = Sum & '+' & Sum << 1 | Sum & '*' & Sum << 2 | ['0'..'9'] | '(' & Cmp & ')'
+			Start = Cmp & ';'
+			""", ["1", "+", "*", "<", "(", ")", ";"], true,
+			[("1<", "1"), ("1+", "1"), ("1*1<", "1")]),
+
+		new("a guard after the call reads its value", Calculator + """
+			Start : @int = e: Expr & when @(e == 13) & ';' => @(e)
+			""", ["2", "3", "6", "*", "^", "+", "(", ")", ";", "2*3^2"], true,
+			[("2*", "3")]),
+
+		new("what follows begins with an operator", Calculator + """
+			Start : @int = e: Expr & ('+' & '!')? & ';' => @(e)
+			""", ["1", "+", "*", "!", ";", ")"], false, []),
+
+		new("operators of two strengths begin alike", """
+			Expr  = Expr & '-' & Expr << 1 | Expr & "->" & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "-", "->", ">", ";", ")"], false, []),
+
+		new("a guard in a tail", """
+			Expr  : @int = l: Expr & '+' & r: Expr & when @(r < 5) << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["1", "7", "+", ";", ")"], false, []),
+	];
+
+	public static TheoryData<string> Names => new(Rows.Select(static row => row.Name));
+
+	public static TheoryData<string> Braced => new(Rows.Where(static row => row.Chains.Length > 0).Select(static row => row.Name));
+
+	/// <summary>
+	/// Every input answered with the braces as without them — whether, how far, the value and the
+	/// message — by methods and by the engine, and accepted or refused as the reference interpreter
+	/// says; and the braces put in exactly where the row says they are.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Names))]
+	public void Every_input_is_answered_as_without_the_braces_and_as_the_reference_answers_it(string name)
+	{
+		var row     = Rows.Single(one => one.Name == name);
+		var grammar = row.Grammar + "\nparse Start\n";
+		var graph   = Normalized(grammar);
+		var start   = graph.Rules.First(static rule => rule.Name == "Start");
+		// The reference interpreter has no guards: a row with one is held to the parser without the braces only.
+		var guarded = row.Grammar.Contains("when", StringComparison.Ordinal);
+		var differ  = Differences(row, grammar, ceilings: true, reference: guarded ? null : (graph, start));
+
+		Assert.True(differ.Count == 0, string.Join("\n", differ));
+
+		foreach (var direct in new[] { true, false })
+		{
+			var braced = Source(grammar, direct, counts: false, commit: true) != Source(grammar, direct, counts: false, commit: false);
+
+			Assert.True(braced == row.Committed, $"{name}, {(direct ? "reader" : "engine")}: braced {braced}, expected {row.Committed}");
+		}
+	}
+
+	/// <summary>
+	/// With the ceilings turned off the parser reads the same text in other groupings that end where the
+	/// first did, and the guard after the call accepts one the braces never offer it: the parsers with and
+	/// without the braces disagree, so the differential above sees a pass whose premise is broken.
+	/// </summary>
+	[Fact]
+	public void Without_ceilings_the_braces_change_an_answer_and_the_differential_sees_it()
+	{
+		var row     = Rows.Single(static one => one.Name == "a guard after the call reads its value");
+		var grammar = row.Grammar + "\nparse Start\n";
+		var differ  = Differences(row, grammar, ceilings: false, reference: null);
+
+		TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(3)));
+
+		Assert.NotEmpty(differ);
+	}
+
+	/// <summary>
+	/// A long chain refused at a ')' after its last term: read in rule entries linear in its length with
+	/// the braces, and in entries that grow with its square without them.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Braced))]
+	public void A_long_chain_refused_after_its_last_term_is_read_in_entries_linear_in_its_length(string name)
+	{
+		var row     = Rows.Single(one => one.Name == name);
+		var grammar = row.Grammar + "\nparse Start\n";
+		var with    = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: true), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
+		var without = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: false), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
+		var failed  = new List<string>();
+
+		foreach (var chain in row.Chains)
+		{
+			var braced = Ladder(with, chain);
+			var bare   = Ladder(without, chain);
+			var line   = $"{name}, \"{chain.Turn}\": with the braces {string.Join(", ", braced)}; without them {string.Join(", ", bare)}";
+
+			TestContext.Current.SendDiagnosticMessage(line);
+
+			if (!Growth(braced).All(static ratio => ratio <= 2.3) || !Growth(bare).All(static ratio => ratio >= 3.5))
+				failed.Add(line);
+		}
+
+		Assert.True(failed.Count == 0, "linear with the braces and quadratic without them, expected:\n" + string.Join("\n", failed));
+	}
+
+	static List<string> Differences(Row row, string grammar, bool ceilings, (RecognitionGraph Graph, RuleSymbol Start)? reference)
+	{
+		var differ = new List<string>();
+
+		foreach (var direct in new[] { true, false })
+		{
+			var braced = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: true, ceilings: ceilings));
+			var bare   = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: false, ceilings: ceilings));
+			var door   = direct ? "reader" : "engine";
+
+			foreach (var input in Inputs(row))
+			{
+				var got      = Answer(braced, input);
+				var expected = Answer(bare, input);
+
+				if (got != expected && differ.Count < 10)
+					differ.Add($"{row.Name}, {door}, \"{input}\": without the braces {expected} | with them {got}");
+
+				if (reference is not { } held)
+					continue;
+
+				var parses = ReferenceInterpreter.Parses(held.Graph, held.Start, input);
+
+				if (!got.StartsWith(parses ? "True" : "False", StringComparison.Ordinal) && differ.Count < 10)
+					differ.Add($"{row.Name}, {door}, \"{input}\": the reference says {parses}, the parser {got}");
+			}
+		}
+
+		return differ;
+	}
+
+	/// <summary>The rule entries of a chain of 64, 128, 256 and 512 turns, refused at a ')' after its last term.</summary>
+	static long[] Ladder(Assembly parser, (string Turn, string Last) chain)
+	{
+		return [.. new[] { 64, 128, 256, 512 }.Select(n => Entries(parser, string.Concat(Enumerable.Repeat(chain.Turn, n)) + chain.Last + ")"))];
+	}
+
+	static IEnumerable<double> Growth(long[] ladder)
+	{
+		for (var i = 1; i < ladder.Length; i++)
+			yield return (double)ladder[i] / ladder[i - 1];
+	}
+
+	/// <summary>Everything a publication answers, as one line: whether, how far, the value and the message.</summary>
+	static string Answer(Assembly assembly, string input)
+	{
+		var match = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+		return $"{match.IsSuccess} {match.Position} {match.Value} {match.Error}";
+	}
+
+	/// <summary>The entries to every rule, reading one input that is refused.</summary>
+	static long Entries(Assembly assembly, string input)
+	{
+		var type     = assembly.GetType("Grammar")!;
+		var counters = new[] { type }
+			.Concat(type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
+			.SelectMany(static one => one.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+			.Where(static field => field.FieldType == typeof(long) && field.Name.StartsWith("CountEntered_", StringComparison.Ordinal))
+			.ToList();
+
+		Assert.NotEmpty(counters);
+
+		foreach (var counter in counters)
+			counter.SetValue(null, 0L);
+
+		Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+
+		return counters.Sum(static one => (long)one.GetValue(null)!);
+	}
+
+	/// <summary>Every piece alone and around a term, a few known shapes, and random runs of the pieces.</summary>
+	static IEnumerable<string> Inputs(Row row)
+	{
+		var random = new Random(20261210 + row.Name.Length);
+		var made   = new HashSet<string>(StringComparer.Ordinal)
+		{
+			"", "1;", "1+2*3;", "2*3^2;", "(2*3)^2;", "2*(3^2);", "1-2-3;", "1^2^3;", "-1^2;", "1+;", "1+1)", "(1;",
+			"a OR b AND c;", "NOT a OR b;", "a OR;", "1<1+1*1;", "(1<1)*1;", "1->1-1;", "1+7+1;", "1+1+!;",
+		};
+
+		foreach (var piece in row.Pieces)
+		{
+			made.Add(piece);
+			made.Add(piece + ";");
+			made.Add("1" + piece + "1;");
+		}
+
+		for (var i = 0; i < 1200; i++)
+		{
+			var built = new StringBuilder();
+
+			for (var length = random.Next(1, 9); length > 0; length--)
+				built.Append(row.Pieces[random.Next(row.Pieces.Length)]);
+
+			made.Add(built.ToString());
+		}
+
+		return made;
+	}
+
+	static string Source(string grammar, bool direct, bool counts, bool commit, bool ceilings = true)
+	{
+		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			ClassName        = "Grammar",
+			CSharpScanner    = RoslynCSharpScanner.Instance,
+			Direct           = direct,
+			CountRules       = counts,
+			CommitClimbCalls = commit,
+			WriteCeilings    = ceilings,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		return Assert.Single(result.Sources).Text;
+	}
+
+	static RecognitionGraph Normalized(string text)
+	{
+		return GrammarNormalizer.Normalize(
+			GrammarBinder.Bind(
+				GramParser.Parse(GramLexer.Tokenize(text, RoslynCSharpScanner.Instance)).File));
+	}
+}

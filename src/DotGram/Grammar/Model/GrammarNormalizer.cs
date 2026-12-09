@@ -223,10 +223,11 @@ sealed partial class GrammarNormalizer
 	/// change only the parser printed); not by a question about the graph itself.
 	/// </param>
 	/// <param name="behind">What <see cref="RecognitionGraph.NarrowsBehind"/> says.</param>
+	/// <param name="commitClimbs">Whether calls of climbing rules are read committed where that changes no answer (<see cref="CommitClimbCalls"/>).</param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
 		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
-		bool behind = true)
+		bool behind = true, bool commitClimbs = false)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -241,6 +242,7 @@ sealed partial class GrammarNormalizer
 			_positionalFollow = positionalFollow,
 			_positionalSplit  = positionalSplit,
 			_behind           = behind,
+			_commitClimbs     = commitClimbs,
 		};
 
 		normalizer.Collect(model.Root);
@@ -392,6 +394,10 @@ sealed partial class GrammarNormalizer
 		// emitted; before pruning, which drops a rule every call of which went to its copy.
 		if (settle)
 			normalizer.SettleRunTails();
+
+		// After the copies, which are made from the bodies as written: braces around a call change what
+		// follows inside it and nothing a copy was proved against.
+		normalizer.CommitClimbCalls();
 
 		normalizer.Prune();
 
