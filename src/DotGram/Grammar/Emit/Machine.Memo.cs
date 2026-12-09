@@ -991,7 +991,7 @@ sealed partial class Machine
 
 	/// <summary>
 	/// The strength test a rule's failure bit is asked and set behind, as C#: at strength zero for a rule that climbs,
-	/// none for one that does not (and, in the scratch, none under the control <c>nostrength</c>).
+	/// none for one that does not (and, in the scratch, none under the controls <c>nostrength</c> and <c>nostrengthrule</c>).
 	/// </summary>
 	string Strength(RuleSymbol rule)
 	{
