@@ -777,7 +777,7 @@ sealed class SlicePrinter
 				Line(slots[i].Kind switch
 				{
 					IrSlotKind.List  => $"P->kv[{b} + {at}] = (Val){{ V_LIST, {slot} == NULL ? 0 : {slot}->count, 0, {slot} }};",
-					IrSlotKind.Value => $"P->kv[{b} + {at}] = {slot};",
+					IrSlotKind.Value or IrSlotKind.Folded => $"P->kv[{b} + {at}] = {slot};",
 					_                => $"P->kv[{b} + {at}] = (Val){{ V_NONE, {slot}, 0, NULL }};",
 				});
 			}
@@ -811,7 +811,7 @@ sealed class SlicePrinter
 				Line(slots[i].Kind switch
 				{
 					IrSlotKind.List  => $"{slot} = (List *)P->kv[{b} + {at}].ptr; if ({slot} != NULL) rt_shorten(P, {slot}, P->kv[{b} + {at}].from);",
-					IrSlotKind.Value => $"{slot} = P->kv[{b} + {at}];",
+					IrSlotKind.Value or IrSlotKind.Folded => $"{slot} = P->kv[{b} + {at}];",
 					_                => $"{slot} = P->kv[{b} + {at}].from;",
 				});
 			}
@@ -1093,6 +1093,11 @@ sealed class SlicePrinter
 
 		Line(C ? "const int32_t len = P->len;" : "const len = P.len;");
 		Line(C ? "uint16_t c = 0;" : "let c = 0;");
+
+		// A function with binding powers takes the strength its call put in the register, before it calls anything.
+		if (function.Strength is { } strength)
+			Line(C ? $"const int32_t {Slot(strength)} = P->strength;" : $"const {Slot(strength)} = P.strength;");
+
 		Step();
 
 		foreach (var slot in Slots(function.Body).Distinct().OrderBy(static slot => slot.Index))
@@ -1269,7 +1274,7 @@ sealed class SlicePrinter
 
 			if (inFrame)
 			{
-				kept[i] = slot.Kind == IrSlotKind.Value ? FrameValue() : FrameNumber();
+				kept[i] = slot.Kind is IrSlotKind.Value or IrSlotKind.Folded ? FrameValue() : FrameNumber();
 
 				Line(slot.Kind == IrSlotKind.List
 					? $"{kept[i]} = {Slot(slot)} === undefined ? -1 : {Slot(slot)}.length;"
@@ -1283,7 +1288,7 @@ sealed class SlicePrinter
 			Line(slot.Kind switch
 			{
 				IrSlotKind.List  => C ? $"int32_t {kept[i]} = {Slot(slot)} == NULL ? -1 : {Slot(slot)}->count;" : $"const {kept[i]} = {Slot(slot)} === undefined ? -1 : {Slot(slot)}.length;",
-				IrSlotKind.Value => C ? $"Val {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
+				IrSlotKind.Value or IrSlotKind.Folded => C ? $"Val {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
 				_                => C ? $"int32_t {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
 			});
 		}
@@ -1403,6 +1408,10 @@ sealed class SlicePrinter
 
 		if (repeat.DoorShort >= 0)
 			Line($"\tif ({turns} < {least}{(repeat.DoorShortFurthest ? "" : $" && !{Member("silent")}")}) {{ {Refuse("p", repeat.DoorShort)} }}");
+
+		// A fold's loop notes what could have gone on where its door shuts.
+		if (repeat.Tails >= 0)
+			Line($"\t{(repeat.TailsFurthest ? "" : $"if (!{Member("silent")}) ")}{{ {Refuse("p", repeat.Tails)} }}");
 
 		Line("\t" + stop);
 		Line("}");
@@ -1626,6 +1635,9 @@ sealed class SlicePrinter
 					Line(Int(unbuilt, Member("unbuilt")));
 					Line($"{Member("unbuilt")} = 0;");
 				}
+
+				if (call.Strength >= 0)
+					Line($"{Member("strength")} = {call.Strength.ToString(CultureInfo.InvariantCulture)};");
 
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
 
@@ -1978,6 +1990,9 @@ sealed class SlicePrinter
 					Line("{");
 					_indent++;
 					Line($"if (!({Member("cursor")} > {segment} && {Runtime("retry", segment)}{Charged(start)})) {fail}");
+					if (_function!.Strength is { } strength)
+						Line($"{Member("strength")} = {Slot(strength)};");
+
 					Line($"return {Name(_function!)}_r(P, {start}, {(replay.Defers ? Runtime("retried", u) : "0")});");
 					_indent--;
 					Line("}");
@@ -2037,6 +2052,16 @@ sealed class SlicePrinter
 					: $"({Slot(append.List)} ??= []).push({Expression(append.Value)});");
 
 				break;
+
+			// An operator tried only at a level the reading may take here; where it may not, nothing is said.
+			case IrStmt.Climb climb:
+			{
+				var level = climb.Level.ToString(CultureInfo.InvariantCulture);
+
+				Line($"if ({level} < {Slot(climb.Strength)}{(climb.Ceiling is { } ceiling ? $" || {level} >= {Slot(ceiling)}" : "")}) {fail}");
+
+				break;
+			}
 
 			case IrStmt.Guard guard:
 			{
@@ -2249,6 +2274,9 @@ sealed class SlicePrinter
 		foreach (var slot in Slots(function.Body).Distinct().OrderBy(static slot => slot.Index))
 			_places.Add(slot, slot.Kind is IrSlotKind.Position or IrSlotKind.Rebound ? FrameNumber() : FrameValue());
 
+		if (function.Strength is { } strength)
+			_places.Add(strength, FrameNumber());
+
 		var index = function.Index.ToString(CultureInfo.InvariantCulture);
 
 		Line($"function {Name(function)}_m(P: Runtime, p: number): number");
@@ -2277,6 +2305,11 @@ sealed class SlicePrinter
 		Line("{");
 		_indent += 2;
 		Place(0);
+
+		// A function with binding powers keeps the strength its call put in the register, before it calls anything.
+		if (function.Strength is { } given)
+			Line($"{Slot(given)} = P.strength;");
+
 		Flat(function.Body, -1);
 
 		if (function.Result is { } result)
@@ -2399,6 +2432,10 @@ sealed class SlicePrinter
 				}
 
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
+
+				if (call.Strength >= 0)
+					Line($"P.strength = {call.Strength.ToString(CultureInfo.InvariantCulture)};");
+
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
 				Line("return p;");
 				Place(back);

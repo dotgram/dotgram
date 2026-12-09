@@ -98,6 +98,9 @@ typedef struct Parser
 	/* Inside a look: nothing is recorded, and nothing is built. */
 	int32_t quiet, unbuilt;
 
+	/* The strength a function with binding powers is called at: put here by its call, taken at its entry. */
+	int32_t strength;
+
 	int32_t refusedAt;
 	int32_t refused[64];
 	int32_t refusedCount;
