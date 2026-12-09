@@ -708,12 +708,14 @@ static class FollowSets
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 			if (DeepStack.Low)
 			{
-				DeepStack.Run(() =>
-				{
-					Contribute(node, after, seam);
+				DeepStack.Run(
+					static state =>
+					{
+						state.Contribute(state.Node, state.After, state.Seam);
 
-					return true;
-				});
+						return true;
+					},
+					(Contribute: (Action<Node, Continuation, RuleSymbol?>)Contribute, Node: node, After: after, Seam: seam));
 
 				return;
 			}
@@ -825,7 +827,9 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Precedes(node, after, graph, seam));
+			return DeepStack.Run(
+				static state => Precedes(state.Node, state.After, state.Graph, state.Seam),
+				(Node: node, After: after, Graph: graph, Seam: seam));
 
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
@@ -874,7 +878,8 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => LeadOf(node, after, graph));
+			return DeepStack.Run(
+				static state => LeadOf(state.Node, state.After, state.Graph), (Node: node, After: after, Graph: graph));
 
 		if (AtEnd(node, graph))
 			return Lead.Ending;
@@ -1050,6 +1055,12 @@ static class FollowSets
 			{
 				var turn = Precedes(body, new Continuation(made.Plain, FirstSets.First.All), graph, seam);
 
+				// Where neither the turn nor, past a run that may take none, what follows it narrows
+				// anything, every character is left the plain half: what NarrowedBehind would say of
+				// the sets below, without working them out.
+				if (turn.Behind is null && (min > 0 || after.Behind is null))
+					return made with { BeginsBehind = null, Behind = null };
+
 				return min == 0
 					? made.NarrowedBehind(
 						turn.BeginsAfterRefused.Or(after.BeginsAfterRefused), turn.RefusedBehind.And(after.RefusedBehind))
@@ -1060,7 +1071,9 @@ static class FollowSets
 				return made with { BeginsBehind = null, Behind = null };
 
 			default:
-				return FirstSets.Nullable(node, graph)
+				// What follows narrows nothing, so neither does a node that may read nothing before it:
+				// asked first, since the first set below is worked out afresh for every node it is asked of.
+				return after.Behind is not null && FirstSets.Nullable(node, graph)
 					? made.NarrowedBehind(FirstSets.Precedes(node, after.BeginsAfterRefused, graph), after.RefusedBehind)
 					: made with { BeginsBehind = null, Behind = null };
 		}

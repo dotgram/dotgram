@@ -105,6 +105,21 @@ static class DeepStack
 	}
 
 	/// <summary>
+	/// <see cref="Run{T}(Func{T})"/> for a walk that hands its arguments over as <paramref name="state"/>
+	/// rather than capturing them.
+	/// </summary>
+	/// <remarks>
+	/// A lambda that captures a method's parameters has the compiler allocate its closure as the method
+	/// enters, at every call and not only at the one whose stack is low. A walk that asks
+	/// <see cref="Low"/> at every node it visits pays that at every node; with a static lambda and the
+	/// arguments as state, only a walk that moves allocates anything.
+	/// </remarks>
+	public static T Run<TState, T>(Func<TState, T> work, TState state)
+	{
+		return Run(() => work(state));
+	}
+
+	/// <summary>
 	/// The stack a host's entry runs the generator's own work on (<see cref="Entry{T}"/>): a quarter of
 	/// a gigabyte in a 64-bit process, sixteen megabytes in a 32-bit one, reserved and committed only
 	/// as it is used.

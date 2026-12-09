@@ -381,6 +381,7 @@ static partial class CSharpEmitter
 			CountsRules           = options.CountRules,
 			ConstructionsMayThrow = options.ConstructionsMayThrow,
 			RemembersRunEnds      = options.RememberRunEnds,
+			SettlesNullableLast   = options.SettleNullableLast,
 		};
 
 		// And what the machines over the file's own input add, which a buffered machine does not.

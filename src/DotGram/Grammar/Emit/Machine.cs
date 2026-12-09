@@ -604,7 +604,7 @@ sealed partial class Machine
 		_ownsExpectedSets = settings.ExpectedSets is null;
 		_expectedUsed     = _expectedSets.Used;
 		_graph            = graph;
-		_proofs           = new WriteProofs(graph);
+		_proofs           = new WriteProofs(graph, settings.SettlesNullableLast);
 		_results          = settings.BufferedBytes ? results.ForBytes() : results;
 		_rules            = settings.Only ?? graph.Rules;
 		_guardValues      = HasTypedGuards(graph);

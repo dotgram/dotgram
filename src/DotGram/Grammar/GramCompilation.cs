@@ -242,6 +242,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.NarrowBehindWords"/>
 	public bool NarrowBehindWords { get => Grammar.NarrowBehindWords; set => Grammar.NarrowBehindWords = value; }
 
+	/// <inheritdoc cref="GrammarOptions.SettleNullableLast"/>
+	public bool SettleNullableLast { get => Grammar.SettleNullableLast; set => Grammar.SettleNullableLast = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -380,6 +383,14 @@ sealed class GrammarOptions
 	/// the parser without it, which answers every input alike.
 	/// </summary>
 	public bool NarrowBehindWords { get; set; } = true;
+
+	/// <summary>
+	/// Whether a choice whose last alternative may read nothing is proved to need no way back where no
+	/// other alternative can begin with what the last one or what follows the choice begins with
+	/// (<c>WriteProofs.NullableLast</c>). On by default and not offered in the attribute; off is for a
+	/// test that holds the parser with the proof to the parser without it, which answers every input alike.
+	/// </summary>
+	public bool SettleNullableLast { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,
