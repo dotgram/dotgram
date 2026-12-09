@@ -58,6 +58,50 @@ sealed partial class Machine
 
 		writer.Line("#if DOTGRAM_COUNTS");
 		writer.Line($"{counter}++;");
+		CountLimit(writer);
 		writer.Line("#endif");
+	}
+
+	/// <summary>
+	/// Asks the host whether the counted work has passed what a test allows a reading, where a test that counts compiles
+	/// with <c>DOTGRAM_COUNTS_LIMIT</c> as well and declares <c>static void CountLimit()</c>, which throws past its limit:
+	/// a reading whose work grows past any bound is stopped in the middle by its own count, and not by a clock. Written
+	/// inside the <c>DOTGRAM_COUNTS</c> block of a rule's entry and of every step a counter counts.
+	/// </summary>
+	/// <param name="writer">Where the count is being written.</param>
+	internal static void CountLimit(Writer writer)
+	{
+		writer.Line("#if DOTGRAM_COUNTS_LIMIT");
+		writer.Line("CountLimit();");
+		writer.Line("#endif");
+	}
+
+	/// <summary>
+	/// The counter of an engine's steps: every rule it calls, every failure it goes back from, and every entry its walks
+	/// up the calls look at to ask whether a rule stands again where it stood (Machine.Reentry.cs). The direct reader's
+	/// entry counters say what a reading by methods cost; this says it of the engine, which has none.
+	/// </summary>
+	string Stepped => Tag.Named("Stepped");
+
+	/// <summary>Declares <see cref="Stepped"/>, where an engine is written with its counters.</summary>
+	/// <param name="file">Where the engine's own fields are written.</param>
+	void DeclareStepped(Writer file)
+	{
+		if (!CountsRules)
+			return;
+
+		file.Line("#if DOTGRAM_COUNTS");
+		file.Line("// The rules the engine called and the failures it went back from, for a test that counts them;");
+		file.Line("// compiled only under DOTGRAM_COUNTS, which no project defines, and not a supported setting.");
+		file.Line($"internal static long {Stepped} = 0;");
+		file.Line("#endif");
+		file.Line();
+	}
+
+	/// <summary>Counts a step of the engine (<see cref="Stepped"/>): a call of a rule, or a failure gone back from.</summary>
+	/// <param name="writer">Where the call or the failure is being written.</param>
+	void CountStep(Writer writer)
+	{
+		CountScanned(writer, Stepped);
 	}
 }

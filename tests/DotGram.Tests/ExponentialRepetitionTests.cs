@@ -556,12 +556,14 @@ public sealed class ExponentialRepetitionTests
 	/// counted: a nest of written-out counts is given up once it has more letters than a repetition
 	/// may, and a run of looks whose ways to read nothing multiply, two at every look, once its
 	/// entries are past the budget — each turn of it is read in two to the sixteen ways, and it is
-	/// not told: past the budget is not proof.
+	/// not told: past the budget is not proof. The work is held from above as well, to about three times what it was
+	/// measured at (6,858 and 65,676 steps): a budget that stopped being checked while the automaton is built, or a
+	/// build that went back to multiplying its ways, passes it at once.
 	/// </summary>
 	[Theory]
-	[InlineData("R = ((((((('a'){8}){8}){8}){8}){8}){8})* & 'b'\nparse R\n", 1_000)]
-	[InlineData(null, 1 << 16)]
-	public void The_work_of_building_a_repetition_is_bounded_and_counted(string? grammar, int least)
+	[InlineData("R = ((((((('a'){8}){8}){8}){8}){8}){8})* & 'b'\nparse R\n", 1_000, 20_000)]
+	[InlineData(null, 1 << 16, 200_000)]
+	public void The_work_of_building_a_repetition_is_bounded_and_counted(string? grammar, int least, int most)
 	{
 		grammar ??= "R = ('x' & " +
 			string.Join(" & ", Enumerable.Range(0, 16).Select(static i => $"(?!'{(char)('a' + i)}' | ?!'{(char)('A' + i)}')")) +
@@ -579,6 +581,7 @@ public sealed class ExponentialRepetitionTests
 		Assert.Empty(result.Found);
 		Assert.True(bytes < 16 << 20, $"{bytes} bytes allocated");
 		Assert.True(steps >= least, $"{steps} steps: the work done is counted");
+		Assert.True(steps <= most, $"{steps} steps, against at most {most}: the work is bounded while the automaton is built");
 		TestContext.Current.SendDiagnosticMessage($"{steps} steps, {bytes} bytes, {watch.Elapsed.TotalMilliseconds:F1} ms");
 	}
 

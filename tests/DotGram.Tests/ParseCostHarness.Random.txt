@@ -1,0 +1,23 @@
+﻿# The rounds of the random family of rules that stand still and call one another that are left out because they are
+# exponential without standing still too: grammars over characters no diagnostic tells of, tolerated until the memo
+# over characters like the shapes of ParseCostHarness.Exponential.txt. ParseCostFamilies.HoldRandom holds the rounds it
+# leaves out to these: a new one, or one that is no longer exponential, fails it.
+#
+# grid | seed | reading | rounds, in order
+short | 2 | methods | 7
+slow | 1 | methods | 32, 62, 90, 91, 94
+slow | 2 | methods | 7, 33
+slow | 3 | methods | 52
+slow | 4 | methods | 60
+slow | 5 | methods | 13, 15
+slow | 6 | methods | 6, 14, 61, 79, 107
+slow | 7 | methods | 0, 51
+slow | 8 | methods | 15
+slow | 1 | engine | 16, 52
+slow | 2 | engine | 
+slow | 3 | engine | 10
+slow | 4 | engine | 5, 43, 44, 51
+slow | 5 | engine | 15, 45
+slow | 6 | engine | 
+slow | 7 | engine | 152
+slow | 8 | engine | 60
