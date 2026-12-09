@@ -230,6 +230,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			.Select(static (input, _) =>
 			{
 				PhaseMetrics.Begin("Shell: answered");
+				PhaseMetrics.Count("Shell: questions", input.Left.Questions.Items.IsDefault ? 0 : input.Left.Questions.Items.Length);
 
 				var answered = AnswerSafely(input.Left, input.Right);
 

@@ -365,6 +365,9 @@ sealed partial class Machine
 
 		_settledFor = publications;
 
+		PhaseMetrics.Begin("Settle");
+		PhaseMetrics.Begin("Rules, back edges, guards, arms");
+
 		var rules = DirectRules(publications);
 
 		BackEdges(publications);
@@ -373,12 +376,16 @@ sealed partial class Machine
 
 		_directRules = rules;
 
+		PhaseMetrics.Count("Reader: rules", rules.Count);
+
 		// Observe which rules open a way without retaining provisional source. Keep the
 		// traversal: it also creates helpers and gathers state needed before carrier selection.
 		var opens = new HashSet<RuleSymbol>();
 
 		// The flagged alternatives the readers count around (Machine.Memo.cs), known before they are rendered.
 		ChoosePending(rules);
+
+		PhaseMetrics.Next("Readers rendered to be analysed");
 
 		foreach (var rule in rules)
 		{
@@ -391,6 +398,8 @@ sealed partial class Machine
 			if (reader.ObservedOpen)
 				opens.Add(rule);
 		}
+
+		PhaseMetrics.Next("Opens, gates, memo");
 
 		SettlePending();
 
@@ -415,6 +424,9 @@ sealed partial class Machine
 		// sides, so that the readers are written against the report that has them.
 		_demands = null;
 		(Carrier as ImmediateCarrier)?.Resettled();
+
+		PhaseMetrics.End();
+		PhaseMetrics.End();
 	}
 
 	/// <summary>

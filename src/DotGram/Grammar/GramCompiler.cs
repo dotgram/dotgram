@@ -341,6 +341,11 @@ static partial class GramCompiler
 
 		if (searched is not null)
 		{
+			PhaseMetrics.Size("SharedRecursion: choices", searched.Choices);
+			PhaseMetrics.Size("SharedRecursion: pairs", searched.Pairs);
+			PhaseMetrics.Size("SharedRecursion: work", searched.Work);
+			PhaseMetrics.Size("SharedRecursion: pairs past states", searched.PastStates);
+
 			options.SharedRecursionSearched?.Invoke(searched);
 
 			if (searched.Incomplete.Count > 0)
@@ -575,7 +580,13 @@ static partial class GramCompiler
 
 		// Errors and not a reason: a grammar asked to be read over tokens is not quietly read over
 		// characters because a binding stands in it (TerminalInventory.BoundTextRefusals).
-		if (TerminalInventory.BoundTextRefusals(graph) is { Count: > 0 } refusals)
+		PhaseMetrics.Begin("BoundTextRefusals");
+
+		var refusals = TerminalInventory.BoundTextRefusals(graph);
+
+		PhaseMetrics.End();
+
+		if (refusals is { Count: > 0 })
 		{
 			foreach (var refusal in refusals)
 				diagnostics.Add(refusal);
@@ -583,7 +594,11 @@ static partial class GramCompiler
 			return null;
 		}
 
+		PhaseMetrics.Begin("LexicalSplit.Of");
+
 		var split = LexicalSplit.Of(graph);
+
+		PhaseMetrics.End();
 
 		if (split is null)
 		{
@@ -616,7 +631,13 @@ static partial class GramCompiler
 		// call, and trivia no scanner can read — a choice whose ways cannot be told apart by
 		// where they begin — was skipped by nothing at all: every space reached the syntax as
 		// input no token reads, and the parser refused what it was written to read.
-		if (!language.ScansSeam(split))
+		PhaseMetrics.Begin("ScansSeam");
+
+		var scans = language.ScansSeam(split);
+
+		PhaseMetrics.End();
+
+		if (!scans)
 		{
 			Say("`trivia` cannot be read by committing to its first reading, and the seam " +
 				"between tokens is skipped by a scanner that does (§4.5). A rule in it that reaches " +

@@ -125,12 +125,22 @@ sealed class LexicalSplit
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
 
+		PhaseMetrics.Begin("TerminalInventory.Of");
+
 		var inventory = TerminalInventory.Of(graph);
+
+		PhaseMetrics.End();
 
 		if (!inventory.Applies || inventory.Blocked.Count > 0)
 			return null;
 
-		return new Rewriter(graph, inventory).Split();
+		PhaseMetrics.Begin("LexicalSplit.Split");
+
+		var split = new Rewriter(graph, inventory).Split();
+
+		PhaseMetrics.End();
+
+		return split;
 	}
 
 	sealed class Rewriter(RecognitionGraph graph, TerminalInventory inventory)

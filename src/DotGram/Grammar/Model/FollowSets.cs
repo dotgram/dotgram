@@ -470,7 +470,16 @@ static class FollowSets
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
 
-		return graph.FollowByRule ??= Settle(graph);
+		if (graph.FollowByRule is { } settled)
+			return settled;
+
+		PhaseMetrics.Begin("FollowSets.Settle");
+
+		var follow = graph.FollowByRule = Settle(graph);
+
+		PhaseMetrics.End();
+
+		return follow;
 	}
 
 	/// <summary>
@@ -625,9 +634,13 @@ static class FollowSets
 		foreach (var (body, after, seam) in entries)
 			Contribute(body, after, seam);
 
+		PhaseMetrics.Count("FollowSets: rules", graph.Rules.Count);
+
 		while (queue.Count > 0)
 		{
 			var rule = queue.Dequeue();
+
+			PhaseMetrics.Count("FollowSets: rule walks");
 
 			queued.Remove(rule);
 			commits = !graph.OverKinds || rule.GivesBack;

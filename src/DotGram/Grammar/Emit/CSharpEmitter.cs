@@ -570,6 +570,10 @@ static partial class CSharpEmitter
 			return new(compiled.Publications.SelectMany(publication => Reaches(graph, publication.Rule)));
 		}
 
+		PhaseMetrics.Size("publications", graph.Publications.Count);
+		PhaseMetrics.Size("publication groups", groups.Count);
+		PhaseMetrics.Size("machines after joining", candidates.Count);
+		PhaseMetrics.Size("machines read by methods", candidates.Count(static compiled => compiled.Direct));
 		PhaseMetrics.Next("CompileRules");
 
 		foreach (var compiled in candidates)
