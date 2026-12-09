@@ -125,6 +125,69 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
 	}
 
+	/// <summary>
+	/// The same grammars printed as parsers — in TypeScript, calling the language and as machines, and in
+	/// C — with a host that builds nothing: each says of every one of the same texts what the evaluator
+	/// says, whether it is read, where it is refused and the sets it lists there in their order. So what
+	/// the shipped parser of a publication its readers read answers is what a parser printed from the
+	/// tree in another language answers.
+	/// </summary>
+	[Fact]
+	public void ThePrintedParsersReadTheUnguardedShippedGrammarsAsTheEvaluator()
+	{
+		var apart = new List<string>();
+		var read  = 0;
+
+		foreach (var name in Unguarded)
+		{
+			var graph   = Graphs.Of(Graphs.WebGrammar(name + ".cs"));
+			var program = IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true));
+			var inputs  = Inputs(name);
+
+			foreach (var publication in graph.Publications.Where(static one => one.Kind == PublishKind.Parse))
+			{
+				var entry = publication.MethodName;
+
+				if (!program.Entries.TryGetValue(entry, out var function) || !function.Complete)
+					continue;
+
+				var expected = inputs.Select(input => Evaluated(program, entry, input)).ToList();
+				var title    = "Shipped-" + name + "-" + entry;
+
+				foreach (var (target, answers) in new[]
+				{
+					("TypeScript",             Slices.TypeScript(title, program, entry, inputs, frames: SliceFrames.None, said: true)),
+					("TypeScript in machines", Slices.TypeScript(title, program, entry, inputs, frames: SliceFrames.All, said: true)),
+					("C",                      Slices.InC(title, program, entry, inputs, said: true)),
+				})
+				{
+					Assert.Equal(expected.Count, answers.Count);
+
+					for (var i = 0; i < expected.Count; i++)
+						if (RecorderContractTests.Printed(program, answers[i]) is var printed && printed != expected[i] && apart.Count < 40)
+							apart.Add($"{name}.{entry} {Twin.Quoted(inputs[i])} in {target}: {printed}, the evaluator {expected[i]}");
+
+					read += expected.Count;
+				}
+			}
+		}
+
+		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"read {read}"));
+
+		Assert.True(read > 60_000, "read " + read);
+		Assert.True(apart.Count == 0, string.Join("\n", apart));
+	}
+
+	/// <summary>What the evaluator says of a text, read quietly first: that it is read, or where it is refused and the sets in order.</summary>
+	static string Evaluated(IrProgram program, string entry, string input)
+	{
+		var said = new IrEvaluator(program, new RecordingHost()).ParseQuietlyFirst(entry, input).Outcome;
+
+		return said.Accepted
+			? "A"
+			: "R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => RecorderContractTests.Set(program, index)));
+	}
+
 	static void Compare(IrProgram program, MethodInfo method, string entry, string input, Tally tally)
 	{
 		object match;

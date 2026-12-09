@@ -1915,9 +1915,14 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		return false;
 	}
 
-	static bool Same(char one, char other, bool ignoreCase)
+	/// <summary>
+	/// Whether an input item is the one a text asks for: itself, or, where the text ignores case, one of the
+	/// characters the generator says that character of the text reads (<see cref="CaseFold"/>) — never what a
+	/// runtime's own casing would make of it.
+	/// </summary>
+	static bool Same(char read, char asked, bool ignoreCase)
 	{
-		return one == other || ignoreCase && char.ToUpperInvariant(one) == char.ToUpperInvariant(other);
+		return read == asked || ignoreCase && CaseFold.Of(asked).Contains(read);
 	}
 
 	static void Set(object?[] frame, IrSlot slot, object? value)

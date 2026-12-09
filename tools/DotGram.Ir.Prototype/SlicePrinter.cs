@@ -1183,6 +1183,34 @@ sealed class SlicePrinter
 	}
 
 	/// <summary>
+	/// A text that ignores case as the three texts an input is read against a character at a time: at each
+	/// place the characters the generator says the text's own reads there (<see cref="CaseFold.Of"/>), which
+	/// are at most three, the first said again where there are fewer.
+	/// </summary>
+	string Folded(string text)
+	{
+		var each = new char[3][];
+
+		for (var i = 0; i < 3; i++)
+			each[i] = new char[text.Length];
+
+		for (var at = 0; at < text.Length; at++)
+		{
+			var reads = CaseFold.Of(text[at]);
+
+			if (reads.Count > 3)
+				throw new NotSupportedException("The slice reads a character that ignores case against three at most.");
+
+			for (var i = 0; i < 3; i++)
+				each[i][at] = reads[i < reads.Count ? i : 0];
+		}
+
+		var spelled = string.Join(", ", each.Select(one => C ? Literal(new string(one)) : Quote(new string(one))));
+
+		return C ? spelled + ", " + text.Length.ToString(CultureInfo.InvariantCulture) : spelled;
+	}
+
+	/// <summary>
 	/// The set a dispatched choice says where it refuses, where one group is led by a guard (<see cref="IrUnless"/>):
 	/// the guard asked, but not on the reading that records only how far it got.
 	/// </summary>
@@ -1469,12 +1497,13 @@ sealed class SlicePrinter
 
 			case IrStmt.MatchText literal:
 			{
-				if (literal.IgnoreCase)
-					throw new NotSupportedException("The slice prints no text that ignores case.");
-
 				var length = literal.Text.Length.ToString(CultureInfo.InvariantCulture);
 
 				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
+
+				// A text that ignores case is read against the characters the generator says each of its own reads
+				// (CaseFold), never against what the target's own casing makes of the input.
+				var folded = literal.IgnoreCase ? Folded(literal.Text) : null;
 
 				if (literal.Run is { } run)
 				{
@@ -1482,7 +1511,7 @@ sealed class SlicePrinter
 					// furthest, the literals that agree there; on the reading that records only how far, where it began.
 					var agreed = Temp("d");
 
-					Line($"if (!{Runtime("starts", "p, " + spelled)})");
+					Line(folded is null ? $"if (!{Runtime("starts", "p, " + spelled)})" : $"if ({Runtime("agreeFolded", "p, " + folded)} != {length})");
 					Line("{");
 					_indent++;
 
@@ -1491,6 +1520,25 @@ sealed class SlicePrinter
 					Line(Refuse($"({Member("silent")} ? p : p + {agreed})", said));
 					Line(fail);
 					_indent--;
+					Line("}");
+					Line($"p += {length};");
+
+					break;
+				}
+
+				if (folded is not null)
+				{
+					var read  = Temp("d");
+					var where = Temp("a");
+
+					Line("{");
+					Line("\t" + Int(read, Runtime("agreeFolded", "p, " + folded)));
+					Line($"\tif ({read} != {length})");
+					Line("\t{");
+					Line("\t\t" + Int(where, "p + " + read));
+					Line($"\t\t{Refuse(where, literal.Expected)}");
+					Line($"\t\t{fail}");
+					Line("\t}");
 					Line("}");
 					Line($"p += {length};");
 

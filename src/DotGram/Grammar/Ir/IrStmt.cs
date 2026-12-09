@@ -40,7 +40,12 @@ abstract record IrStmt
 	/// <summary>One input item in (or, negated, outside) a set of ranges.</summary>
 	public sealed record MatchSet(IReadOnlyList<CharRange> Ranges, bool IsNegated, int Expected) : IrStmt;
 
-	/// <summary>A fixed run of input items. A refusal is recorded where the input first disagrees.</summary>
+	/// <summary>
+	/// A fixed run of input items. A refusal is recorded where the input first disagrees. Where it ignores
+	/// case, each item of the text reads the characters the generator says it reads (<see cref="CaseFold"/>):
+	/// itself and its partners in case, and never what the casing of the runtime a parser is printed for
+	/// would make of the input.
+	/// </summary>
 	public sealed record MatchText(string Text, bool IgnoreCase, int Expected) : IrStmt
 	{
 		/// <summary>

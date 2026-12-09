@@ -65,7 +65,7 @@ public sealed class RecorderContractTests
 	}
 
 	/// <summary>One set as compared: a guard's as <c>&lt;guard&gt;</c>, as the targets spell guards apart.</summary>
-	static string Set(IrProgram program, int index)
+	internal static string Set(IrProgram program, int index)
 	{
 		return index == IrEvaluator.Truncated ? "<cut>" : program.Guarding.Contains(index) ? "<guard>" : program.Expected[index];
 	}
@@ -111,7 +111,7 @@ public sealed class RecorderContractTests
 	}
 
 	/// <summary>What a printed parser says of it, in the same words.</summary>
-	static string Printed(IrProgram program, SliceAnswer answer)
+	internal static string Printed(IrProgram program, SliceAnswer answer)
 	{
 		if (answer.Head.StartsWith('A'))
 			return "A";

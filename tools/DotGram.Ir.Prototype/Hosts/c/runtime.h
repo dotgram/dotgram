@@ -989,6 +989,25 @@ RT_HOT int32_t rt_agree(Parser *P, int32_t at, const uint16_t *literal, int32_t 
 	return agreed;
 }
 
+/* How far the input agrees with a text that ignores case: at each place one of the three characters the
+   text reads there, as the generator said them. The whole of it where it is matched. */
+RT_HOT int32_t rt_agreeFolded(Parser *P, int32_t at, const uint16_t *one, const uint16_t *two, const uint16_t *three, int32_t length)
+{
+	int32_t agreed = 0;
+
+	while (agreed < length && at + agreed < P->len)
+	{
+		uint16_t unit = P->text[at + agreed];
+
+		if (unit != one[agreed] && unit != two[agreed] && unit != three[agreed])
+			break;
+
+		agreed++;
+	}
+
+	return agreed;
+}
+
 RT_INLINE bool rt_same(Parser *P, int32_t from, int32_t at, int32_t length)
 {
 	return memcmp(P->text + from, P->text + at, sizeof(uint16_t) * (size_t)length) == 0;
