@@ -183,6 +183,7 @@ static class Reentry
 			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
 			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
 			var succeed  = cycle.Recognizers.Count > 1 ? "succeed" : "succeeds";
+			var marked   = MarkedElsewhere(cycle.Recognizers, graph);
 
 			// A counted cycle that is not a chain is refused, whatever else was said of it.
 			if (unchained is not null)
@@ -200,7 +201,8 @@ static class Reentry
 					$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} {succeed} without " +
 					"moving (docs/syntax.md §7.2), and its cycle is not a chain, the one shape whose count alone adds no more than a " +
 					$"power of the input to a refusal: {unchained.Reason}. Read as it is written, a refused input could " +
-					$"take time that grows faster than any power of its length, so the rule is refused.{unbounded}{Fixes(unchained)}",
+					$"take time that grows faster than any power of its length, so the rule is refused.{unbounded}" +
+					$"{Fixes(unchained)}{marked}",
 					at?.Position ?? 0,
 					at?.Length ?? 0,
 					GramSeverity.Error));
@@ -245,13 +247,37 @@ static class Reentry
 				$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} " +
 				$"{succeed} without moving, which a recognizer may do (docs/syntax.md §7.2). {said} Written as a " +
 				"repetition — 'Frames = @ReadFrame* & eof' for 'Frames = @ReadFrame & Frames | eof' — the rule needs " +
-				"no such check.",
+				$"no such check.{marked}",
 				at?.Position ?? 0,
 				at?.Length ?? 0,
 				GramSeverity.Info));
 		}
 
 		return told;
+	}
+
+	/// <summary>
+	/// What is said of the recognizers a cycle stands through that another site of the grammar marks to read something
+	/// (<c>@Op:+</c>): the site on the cycle is not marked, and may be meant to be. Empty where none is.
+	/// </summary>
+	static string MarkedElsewhere(IReadOnlyCollection<string> standing, RecognitionGraph graph)
+	{
+		var marked = new SortedSet<string>(StringComparer.Ordinal);
+
+		foreach (var body in graph.Bodies.Values)
+			foreach (var node in NodeWalk.Descendants(body))
+				if (node is Node.External { Least: > 0, Name: var name } && standing.Contains(name))
+					marked.Add(name);
+
+		if (marked.Count == 0)
+			return "";
+
+		var names = Joined([.. marked.Select(static name => "@" + name)]);
+		var marks = Joined([.. marked.Select(static name => $"'@{name}:+'")]);
+
+		return marked.Count == 1
+			? $" {names} is marked to read something at another site: where it reads something here too, mark this site, {marks}."
+			: $" {names} are marked to read something at other sites: where they read something here too, mark these sites, {marks}.";
 	}
 
 	static Facts Of(RecognitionGraph graph)
@@ -821,10 +847,12 @@ static class Reentry
 		foreach (var part in Parts(site.Path).Before)
 			foreach (var node in NodeWalk.Descendants(part))
 			{
-				if (node is Node.External external)
+				// A site marked to read something cannot stand, so it is not the hook the rule comes back past.
+				if (node is Node.External { Least: 0 } external)
 					return external.ToString();
 
-				if (node is Node.Call(var callee, _) && graph.Externals.TryGetValue(callee, out var name))
+				if (node is Node.Call(var callee, _) && graph.Externals.TryGetValue(callee, out var name) &&
+					graph.Bodies[callee] is Node.External { Least: 0 })
 					return "@" + name;
 			}
 
@@ -1016,13 +1044,17 @@ static class Reentry
 		};
 	}
 
-	/// <summary>A reading with every recognizer of the host standing: each reads nothing.</summary>
+	/// <summary>
+	/// A reading with every recognizer of the host standing: each reads nothing, but one whose site is marked to read
+	/// something, which cannot stand.
+	/// </summary>
 	static Node Standing(Node node, RecognitionGraph graph)
 	{
 		return node switch
 		{
-			Node.External                                                    => Node.Empty.Instance,
-			Node.Call(var callee, { Count: 0 }) when graph.Externals.ContainsKey(callee) => Node.Empty.Instance,
+			Node.External { Least: 0 } => Node.Empty.Instance,
+			Node.Call(var callee, { Count: 0 }) when graph.Externals.ContainsKey(callee) &&
+				graph.Bodies.TryGetValue(callee, out var body) && body is Node.External { Least: 0 } => Node.Empty.Instance,
 			Node.Sequence(var nodes)  => new Node.Sequence([.. nodes.Select(part => Standing(part, graph))]),
 			Node.Choice choice        => choice.Rebuild([.. choice.Nodes.Select(part => Standing(part, graph))]),
 			Node.Capture capture      => capture with { Body = Standing(capture.Body, graph) },
@@ -1077,7 +1109,7 @@ static class Reentry
 
 		var instead = Spaces(hook)
 			? $" Or read the white space as a braced 'trivia' ('trivia = {{ [' ']* }}') and drop {hook}."
-			: $" Or, where {hook} always reads something, read that in the grammar instead.";
+			: $" Or, where {hook} always reads something, say so at this site, '{hook}:+', or read that in the grammar instead.";
 
 		return $" Move {hook} after the call back, in front of what follows it — '{moved}' — and the rule reads as ordinary left " +
 			$"recursion (§4.3).{instead} Or, keeping {hook} where it stands: {keeping}";
@@ -1355,9 +1387,10 @@ static class Reentry
 		{
 			var node = pending.Pop();
 
-			if (node is Node.External(var name))
+			if (node is Node.External(var name) site)
 			{
-				found.Add(name);
+				if (site.Least == 0)
+					found.Add(name);
 
 				continue;
 			}
@@ -1365,7 +1398,10 @@ static class Reentry
 			if (node is Node.Call(var callee, _))
 			{
 				if (graph.Externals.TryGetValue(callee, out var external))
-					found.Add(external);
+				{
+					if (graph.Bodies.TryGetValue(callee, out var only) && only is Node.External { Least: 0 })
+						found.Add(external);
+				}
 				else if (seen.Add(callee) && graph.Bodies.TryGetValue(callee, out var body) && FirstSets.MayStandStill(body, graph))
 					pending.Push(body);
 

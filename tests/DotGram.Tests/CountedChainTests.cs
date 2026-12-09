@@ -179,7 +179,7 @@ public sealed class CountedChainTests
 	[InlineData("Nested", "Move @Ws after the call back, in front of what follows it — 'g: G & @Ws & '+' & …'")]
 	[InlineData("Nested", "Or read the white space as a braced 'trivia' ('trivia = { [' ']* }') and drop @Ws.")]
 	[InlineData("Nested", "calls 'd: D' in")]
-	[InlineData("AliasSides", "where @Still always reads something, read that in the grammar instead")]
+	[InlineData("AliasSides", "where @Still always reads something, say so at this site, '@Still:+', or read that in the grammar instead")]
 	[InlineData("Inner", "calls 'B' in '@Still & A & B', which is a rule that counts")]
 	[InlineData("C14", "where @Wa, @Wb, @Wc and @Ws succeed without moving")]
 	[InlineData("C13", "'X & (sep? & X)*'")]

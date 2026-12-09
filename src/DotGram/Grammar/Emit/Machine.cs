@@ -2287,7 +2287,8 @@ sealed partial class Machine
 	/// the parameters of this reader cannot hide. A recognizer asked whether it stands
 	/// (<see cref="Node.External.Stands"/>) is read from a copy of the position and compared with
 	/// it, and consumes nothing either way; one taken only where it moves (<see cref="Node.External.Moves"/>)
-	/// is read where it is and refused where it stood.
+	/// is read where it is and refused where it stood; one whose site marks its read length (<see cref="Node.External.Least"/>)
+	/// is read where it is and throws where it read less.
 	/// </remarks>
 	string ExternalCall(Node.External external, string position, string? value = null, string? valueType = null)
 	{
@@ -2307,6 +2308,15 @@ sealed partial class Machine
 			var asked = ExternalCall(external with { Moves = false }, position, value, valueType);
 
 			return $"({position} is var {from} && {asked} && {position} != {from})";
+		}
+
+		// Read where it is, and held to the site's mark: a success that read less than the mark says throws.
+		if (external.Least > 0)
+		{
+			var from  = $"from{_stills++}";
+			var asked = ExternalCall(external with { Least = 0 }, position, value, valueType);
+
+			return $"({position} is var {from} && {asked} && {CSharpEmitter.HeldToMark(external, $"{position} - {from}")})";
 		}
 
 		var view       = $"ParserInput<{(BufferedBytes ? "byte" : "char")}>";

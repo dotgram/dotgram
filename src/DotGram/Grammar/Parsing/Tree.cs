@@ -268,7 +268,15 @@ abstract record Expr : ILocated
 	/// </remarks>
 	public sealed record Number(int Value) : Expr;
 
-	public sealed record Reference(bool IsHost, string Name, IReadOnlyList<TypeRef> TypeArguments) : Expr;
+	public sealed record Reference(bool IsHost, string Name, IReadOnlyList<TypeRef> TypeArguments) : Expr
+	{
+		/// <summary>
+		/// The fewest items a recognizer of the host reads on every success, as its read-length mark says:
+		/// 1 for <c>@Op:+</c> or <c>@{Op:+}</c>, 0 where nothing is marked.
+		/// </summary>
+		public int Least { get; init; }
+	}
+
 	public sealed record Call     (Reference Target, IReadOnlyList<Expr> Arguments)                  : Expr;
 
 	public sealed record Quantified(
@@ -507,7 +515,7 @@ static class Dump
 			Expr.ElementSet(true, _) => "ElementSet (negated)",
 			Expr.ElementSet(false, _) => "ElementSet",
 			Expr.HostFragment(var text) => $"CSharp {Quote(text)}",
-			Expr.Reference(var isHost, var name, _) => $"Reference{(isHost ? " (C#)" : "")} {Quote(name)}",
+			Expr.Reference(var isHost, var name, _) reference => $"Reference{(isHost ? " (C#)" : "")} {Quote(name)}{(reference.Least > 0 ? " :+" : "")}",
 			Expr.Call => "Call",
 
 			Expr.Quantified(_, var kind, var min, var minName, var max, var maxName) quantified => kind switch

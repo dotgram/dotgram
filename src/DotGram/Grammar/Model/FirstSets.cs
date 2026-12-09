@@ -2633,8 +2633,8 @@ static class FirstSets
 	}
 
 	/// <param name="hosts">
-	/// Whether a recognizer of the host may match nothing (<see cref="StandsStill"/>); otherwise it
-	/// is taken at its word, that it consumes.
+	/// Whether a recognizer of the host may match nothing (<see cref="StandsStill"/>), unless its site marks that it
+	/// reads something (<see cref="Node.External.Least"/>); otherwise it is taken at its word, that it consumes.
 	/// </param>
 	static bool Nullable(
 		Node node, Func<RuleSymbol, bool> rule, RecognitionGraph? graph, Func<TextBinding, IEnumerable<Node>>? bound,
@@ -2649,7 +2649,7 @@ static class FirstSets
 			Node.Empty or Node.Guard or Node.Lookahead or Node.Behind or Node.Glue or Node.Reading => true,
 			Node.Literal(var text) => text.Length == 0,
 			Node.Element => false,
-			Node.External external => external.Stands is not null || hosts && !external.Moves,
+			Node.External external => external.Stands is not null || hosts && !external.Moves && external.Least == 0,
 			Node.Atomic(var body) => Nullable(body, rule, graph, bound, hosts),
 			Node.Marked(var body, _) => Nullable(body, rule, graph, bound, hosts),
 			Node.Capture(_, var captured) => Nullable(captured, rule, graph, bound, hosts),

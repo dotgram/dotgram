@@ -103,6 +103,13 @@ sealed class GramParser
 	public const string SequenceAlias        = "GRAM2026";
 
 	/// <summary>
+	/// A recognizer's read-length mark that is malformed or misplaced: <c>@Op:*</c> (written <c>@{Op:*}</c>),
+	/// <c>@Op:{3}</c>, a marked hook repeated without braces (<c>@Op:++</c> for <c>@{Op:+}+</c>), braces after
+	/// <c>@</c> without a mark, or a mark where a value goes.
+	/// </summary>
+	public const string ReadLengthMark       = "GRAM2027";
+
+	/// <summary>
 	/// The deepest the parser goes into what nests: an operand inside another (a group, braces, a
 	/// lookahead, a capture, a binding, a call's arguments, a rebinding, a switch), a condition's
 	/// parentheses, a C# type's arguments, a namespace inside another — one level each, so a group
@@ -1451,7 +1458,7 @@ sealed class GramParser
 			}
 		}
 
-		var left = ParseValue();
+		var left = ParseValue(unmarkable: null);
 
 		ReadPastQuantifierOfSide();
 
@@ -1491,7 +1498,7 @@ sealed class GramParser
 		if (negated)
 			Take();
 
-		var right = ParseValue();
+		var right = ParseValue(unmarkable: null);
 
 		ReadPastQuantifierOfSide();
 
@@ -1981,7 +1988,7 @@ sealed class GramParser
 
 			case TokenKind.At:
 			case TokenKind.Identifier:
-				return ParseReferenceOrCall();
+				return ParseReferenceOrCall(unmarkable: null);
 
 			case TokenKind.BindingName:
 				RefuseReservedName(Current, "a binding");
@@ -2208,15 +2215,19 @@ sealed class GramParser
 	}
 
 	/// <summary>A value position — <c>=&gt;</c> and <c>when</c> take these.</summary>
-	Expr ParseValue()
+	/// <param name="unmarkable">
+	/// Why a read-length mark cannot stand here, said where one does; null where one may, as on a side of
+	/// <c>is</c>, which is a recognizer.
+	/// </param>
+	Expr ParseValue(string? unmarkable = MarkOnValue)
 	{
-		return At(TokenKind.At) || At(TokenKind.Identifier) ? ParseReferenceOrCall() : ParsePrimary();
+		return At(TokenKind.At) || At(TokenKind.Identifier) ? ParseReferenceOrCall(unmarkable) : ParsePrimary();
 	}
 
-	Expr ParseReferenceOrCall()
+	Expr ParseReferenceOrCall(string? unmarkable = MarkOnValue)
 	{
 		var start     = Current.Position;
-		var reference = ParseReference();
+		var reference = ParseReference(unmarkable);
 
 		if (!At(TokenKind.OpenParen))
 			return reference;
@@ -2256,10 +2267,18 @@ sealed class GramParser
 		}
 	}
 
-	Expr.Reference ParseReference()
+	/// <param name="unmarkable">
+	/// Why a read-length mark cannot stand here, said where one does (<see cref="ReadLengthMark"/>); null where a
+	/// recognizer of the host is read and one may.
+	/// </param>
+	Expr.Reference ParseReference(string? unmarkable = MarkOnValue)
 	{
 		var start         = Current.Position;
 		var isHost        = TakeIf(TokenKind.At);
+
+		// `@{Op:+}`: braces after `@` hold a hook and its read length, and nothing else (§2).
+		if (isHost && At(TokenKind.OpenBrace))
+			return ParseBracedMark(start, unmarkable);
 
 		if (!isHost && Next.Kind != TokenKind.Dot && At(TokenKind.Identifier))
 			RefuseReservedOperand(Current);
@@ -2293,7 +2312,174 @@ sealed class GramParser
 			}
 		}
 
-		return new Expr.Reference(isHost, name, typeArguments) { At = From(start) };
+		var reference = new Expr.Reference(isHost, name, typeArguments) { At = From(start) };
+
+		if (!isHost || !AtMark())
+			return reference;
+
+		var least = ParseMark(name, braced: false);
+
+		// A quantifier glued to a mark would read as more of the mark — `@Op:++`, `@Op:+*` — so a marked hook that is
+		// repeated is braced, and the quantifier stands outside, as it does after any operand.
+		if (At(TokenKind.Question) || At(TokenKind.Star) || At(TokenKind.Plus) || AtCount())
+		{
+			var quantifier = At(TokenKind.OpenBrace) ? "{n}" : Current.Kind.Spelling();
+
+			Report(
+				ReadLengthMark,
+				$"A marked hook that is repeated is written in braces, the quantifier outside them: " +
+				$"'@{{{name}:+}}{quantifier}'. Glued to the mark, the quantifier would read as more of the mark.",
+				new Location(Current.Position, Math.Max(Current.Length, 1)));
+		}
+
+		return Unmarkable(reference with { At = From(start), Least = least }, start, unmarkable);
+	}
+
+	/// <summary>What is said of a mark where a value goes: a value reads nothing, so it has no length to mark.</summary>
+	const string MarkOnValue =
+		"A read length marks a recognizer of the host, and this is a value, which reads nothing: leave the mark out.";
+
+	/// <summary>What is said of a mark in an element set, whose test reads one item whenever it holds.</summary>
+	const string MarkOnElement =
+		"A recognizer in an element set tests one item, which it always reads: leave the mark out.";
+
+	/// <summary>
+	/// Whether a read-length mark follows a recognizer of the host: a colon glued to one of the glyphs a mark may
+	/// begin with. Nothing else has a colon there followed by these — a publication's <c>parse @X : @T</c> has a type
+	/// after it, and a type never begins so — so the publication form keeps its colon.
+	/// </summary>
+	bool AtMark()
+	{
+		return At(TokenKind.Colon) && Next.Kind is TokenKind.Plus or TokenKind.Star or TokenKind.Question or TokenKind.OpenBrace;
+	}
+
+	/// <summary>
+	/// The mark after the colon of <c>@Op:+</c>, read from the colon on: the fewest items the hook reads on a success.
+	/// <c>+</c> is a read length; <c>*</c>, the default said aloud, is one only in braces (<c>@{Op:*}</c>), where it
+	/// cannot be a repetition slipped in by a stray colon. The rest are said where they stand and read as no mark.
+	/// </summary>
+	int ParseMark(string name, bool braced)
+	{
+		var at = Current.Position;
+
+		Take();                                     // `:`
+
+		if (TakeIf(TokenKind.Plus))
+			return 1;
+
+		if (TakeIf(TokenKind.Star))
+		{
+			if (braced)
+				return 0;
+
+			Report(
+				ReadLengthMark,
+				$"'@{name}:*' says what '@{name}' says already, that the hook may read nothing: leave the mark out, or " +
+				$"say it in braces, '@{{{name}:*}}'. A repetition is '@{name}*'.",
+				From(at));
+
+			return 0;
+		}
+
+		if (At(TokenKind.OpenBrace))
+		{
+			Take();
+
+			while (Current.Kind is TokenKind.Integer or TokenKind.Comma or TokenKind.Identifier or TokenKind.LengthName)
+				Take();
+
+			TakeIf(TokenKind.CloseBrace);
+
+			Report(
+				ReadLengthMark,
+				$"A read length is '+' only: '@{name}:+' reads at least one item on every success. An exact length is " +
+				$"not a mark yet; a repetition is '@{name}{{n}}'.",
+				From(at));
+
+			return 0;
+		}
+
+		Take();                                     // `?`
+
+		Report(
+			ReadLengthMark,
+			$"A read length is '+' only: '@{name}:+' reads at least one item on every success. An optional hook is " +
+			$"'@{name}?'.",
+			From(at));
+
+		return 0;
+	}
+
+	/// <summary>
+	/// <c>@{Op:+}</c> or <c>@{Op:*}</c>, read from the brace on: the one place braces follow <c>@</c>. Razor's block of C# is not
+	/// written in a grammar (§2), so anything else in them is said as that.
+	/// </summary>
+	Expr.Reference ParseBracedMark(int start, string? unmarkable)
+	{
+		Take();                                     // `{`
+
+		if (!At(TokenKind.Identifier) ||
+			Next.Kind is not (TokenKind.Colon or TokenKind.Dot or TokenKind.Less or TokenKind.CloseBrace))
+		{
+			Report(
+				ReadLengthMark,
+				"Braces after '@' hold a hook and its read length, '@{Op:+}', and nothing else: a block of C# is not " +
+				"written in a grammar (docs/syntax.md §2). Write the C# in the partial class and call it, or write a value " +
+				"as '@(…)'.",
+				From(start));
+
+			var open = 1;
+
+			while (!AtEnd && open > 0)
+			{
+				if (At(TokenKind.OpenBrace))
+					open++;
+				else if (At(TokenKind.CloseBrace))
+					open--;
+
+				Take();
+			}
+
+			return new Expr.Reference(true, "", []) { At = From(start) };
+		}
+
+		var name          = ExpectQualifiedName();
+		var typeArguments = new List<TypeRef>();
+
+		if (TakeIf(TokenKind.Less))
+		{
+			do
+				typeArguments.Add(ParseType());
+			while (TakeIf(TokenKind.Comma));
+
+			Expect(TokenKind.Greater);
+		}
+
+		var marked = AtMark();
+		var least  = marked ? ParseMark(name, braced: true) : 0;
+
+		Expect(TokenKind.CloseBrace);
+
+		// Braces always hold a mark, so that '@{Op:*}' is never a slip for something else.
+		if (!marked)
+			Report(
+				ReadLengthMark,
+				$"Braces after '@' hold a hook and its read length: '@{{{name}:+}}' (reads something on every success) or " +
+				$"'@{{{name}:*}}' (may read nothing). Without a mark the hook is written '@{name}'.",
+				From(start));
+
+		return Unmarkable(new Expr.Reference(true, name, typeArguments) { At = From(start), Least = least }, start, unmarkable);
+	}
+
+	/// <summary>A marked reference where a mark cannot stand: said, and read without the mark.</summary>
+	Expr.Reference Unmarkable(Expr.Reference reference, int start, string? unmarkable)
+	{
+		if (unmarkable is null || reference.Least == 0)
+			return reference;
+
+		Report(ReadLengthMark, unmarkable, From(start));
+
+		return reference with { Least = 0 };
 	}
 
 	Expr ParseElementSet()
@@ -2334,7 +2520,7 @@ sealed class GramParser
 
 				case TokenKind.At:
 				case TokenKind.Identifier:
-					items.Add(new Elem.Ref(ParseReference()) { At = From(itemStart) });
+					items.Add(new Elem.Ref(ParseReference(MarkOnElement)) { At = From(itemStart) });
 					break;
 
 				default:
