@@ -492,6 +492,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Arg(int pos)
 			{
 				var p = pos;
@@ -741,6 +742,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Comment(int pos)
 			{
 				var p = pos;
@@ -863,6 +865,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Std_Quoted_0(int pos)
 			{
 				var p = pos;
@@ -952,6 +955,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart4_Std_Quoted_0(int pos)
 			{
 				var p = pos;
@@ -981,6 +985,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
@@ -2588,6 +2593,7 @@ namespace DotGram.Snapshots
 				Untied_DotGram(more, tied);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		static int NamedBefore_DotGram(ref Failure failure, int at)
 		{
 			return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)

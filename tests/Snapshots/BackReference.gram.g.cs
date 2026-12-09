@@ -2574,6 +2574,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eol(int pos)
 			{
 				var p = pos;
@@ -4795,6 +4796,7 @@ namespace DotGram.Snapshots
 			Refuse_DotGram(ref failure, at, expected);
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		static int NamedBefore_DotGram(ref Failure failure, int at)
 		{
 			return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)
