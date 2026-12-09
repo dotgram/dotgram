@@ -102,9 +102,15 @@ sealed partial class Machine
 	/// </summary>
 	bool Trivial(RuleSymbol rule)
 	{
+		return Trivial(_graph.Bodies[rule]);
+	}
+
+	/// <summary>The same of what a rule or a part of one reads.</summary>
+	static bool Trivial(Node read)
+	{
 		var leaves = 0;
 
-		foreach (var node in NodeWalk.Descendants(_graph.Bodies[rule]))
+		foreach (var node in NodeWalk.Descendants(read))
 		{
 			switch (node)
 			{
@@ -658,7 +664,13 @@ sealed partial class Machine
 						file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 					}
 					else
+					{
 						file.Line($"/// <summary>One alternative of <c>{rule.Name}</c>, read where it stood.</summary>");
+
+						// A token or a few, called from one place: compiled there (ReaderWriter.Small).
+						if (reader.Small.Contains(name))
+							file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+					}
 
 					using (file.Block($"public int {name}(int pos{taken})"))
 					{
@@ -2308,6 +2320,20 @@ sealed partial class Machine
 
 		/// <summary>The parts only a failure reaches, written out of line (<see cref="EmitRecovering"/>).</summary>
 		public HashSet<string> Cold { get; } = [];
+
+		/// <summary>
+		/// The parts that are a token or a few tokens and nothing else (<see cref="Machine.Trivial(Node)"/>),
+		/// written to be compiled where they are called.
+		/// </summary>
+		/// <remarks>
+		/// A part is called from one place, so compiling it there writes nothing twice; and what such a
+		/// part is — the token a look asks for, an alternative that is one key word — is a test a person
+		/// would have written where it stands. The JIT does it on its own while the method that calls
+		/// has room left in what it may inline, which depends on everything else in that method: a
+		/// change to another line of <c>Identifier</c> in SQL:2023 left the one token its look asks for
+		/// behind a call, at every identifier of a query.
+		/// </remarks>
+		public HashSet<string> Small { get; } = [];
 
 		/// <summary>Whether the provisional method or any of its parts writes an open way.</summary>
 		public bool ObservedOpen { get; private set; }
@@ -4933,10 +4959,14 @@ sealed partial class Machine
 
 			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings), written));
 
+			if (Trivial(part))
+				Small.Add(name);
+
 			foreach (var made in apart.Parts)
 				Parts.Add(made);
 
 			Cold.UnionWith(apart.Cold);
+			Small.UnionWith(apart.Small);
 
 			var undo = new System.Text.StringBuilder();
 
