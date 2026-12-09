@@ -50,7 +50,7 @@ sealed partial class GrammarNormalizer
 		var vias    = new Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>();
 		var nearest = new Dictionary<RuleSymbol, int>();
 
-		foreach (var pair in Transparent(vias))
+		foreach (var pair in Transparent(vias, collapsed: false))
 		{
 			if (pair.Key.OnFail is not { } said)
 				continue;
@@ -78,8 +78,12 @@ sealed partial class GrammarNormalizer
 	/// Where it is asked for, filled with what stands between each rule and each of its sources, in
 	/// the same order: the forwarding rules a resolved chain went through, outermost first.
 	/// </param>
+	/// <param name="collapsed">
+	/// Whether the calls are being replaced: a rule that would then be read otherwise than it is written is left out
+	/// (<see cref="Resolved"/>). Not where only what forwards to what is asked.
+	/// </param>
 	Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> Transparent(
-		Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>? vias = null)
+		Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>? vias, bool collapsed)
 	{
 		// Whose calls can be replaced, and by the choice of which sources.
 		var transparent = new Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>>();
@@ -119,7 +123,7 @@ sealed partial class GrammarNormalizer
 			return transparent;
 
 		// A transparent rule may forward to another: the chains are resolved as Forwarders resolves its own.
-		return Resolved(transparent, vias);
+		return Resolved(transparent, vias, collapsed);
 	}
 
 	/// <summary>
@@ -128,7 +132,7 @@ sealed partial class GrammarNormalizer
 	void CollapseTransparent()
 	{
 		var vias        = new Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>();
-		var transparent = Transparent(vias);
+		var transparent = Transparent(vias, collapsed: true);
 
 		if (transparent.Count == 0)
 			return;

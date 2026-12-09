@@ -56,19 +56,22 @@ public sealed class DiamondGrowthTests
 	/// <param name="topDown">Whether the rules are declared from the top down rather than from the base up.</param>
 	internal static string Rules(string family, int depth, bool topDown = false)
 	{
-		var lines = new List<string>
+		var handed = family.EndsWith(Handed, StringComparison.Ordinal);
+		var shape  = handed ? family.Substring(0, family.Length - Handed.Length) : family;
+		var guard  = handed ? " & when @(context.On)" : "";
+		var lines  = new List<string>
 		{
-			family switch
+			shape switch
 			{
-				"valued forwarders" => "B0 : @string = 'a' => @(\"a\") | 'b' => @(\"b\")",
+				"valued forwarders" => $"B0 : @string = 'a'{guard} => @(\"a\") | 'b' => @(\"b\")",
 				"host diamond"      => "B0 = @Ws & 'a' | 'b'",
-				_                   => "B0 = 'a' | 'b'",
+				_                   => $"B0 = 'a'{guard} | 'b'",
 			},
 		};
 
 		for (var level = 1; level <= depth; level++)
 		{
-			lines.Add(family switch
+			lines.Add(shape switch
 			{
 				"valued forwarders" => string.Create(CultureInfo.InvariantCulture, $"B{level} : @string = x: B{level - 1} => @(x) | y: B{level - 1} => @(y)"),
 				"host diamond"      => string.Create(CultureInfo.InvariantCulture, $"B{level} = B{level - 1} & 'x' | B{level - 1} & 'y'"),
@@ -79,8 +82,14 @@ public sealed class DiamondGrowthTests
 		if (topDown)
 			lines.Reverse();
 
-		return string.Join("\n", lines) + "\n";
+		return (handed ? "context : @Ctx\n" : "") + string.Join("\n", lines) + "\n";
 	}
+
+	/// <summary>
+	/// What a family's name ends with where its base has a guard that is handed the grammar's context: every way down is
+	/// then a reading the grammar asks for, and what is held is that none of them is written out.
+	/// </summary>
+	const string Handed = ", context";
 
 	/// <summary>The bytes this thread allocates normalizing the family with its top published.</summary>
 	static long NormalizerBytes(string family, int depth, bool topDown)
@@ -175,11 +184,17 @@ public sealed class DiamondGrowthTests
 		{ "forwarders", true },
 		{ "valued forwarders", false },
 		{ "valued forwarders", true },
+		{ "forwarders" + Handed, false },
+		{ "forwarders" + Handed, true },
+		{ "valued forwarders" + Handed, false },
+		{ "valued forwarders" + Handed, true },
 	};
 
 	/// <summary>
 	/// The normalizer resolves each forwarding rule of a diamond once, in either order of declaration: its memory grows
-	/// with the depth to sixty-four levels, where once it was two to the depth and was out of reach by thirty.
+	/// with the depth to sixty-four levels, where once it was two to the depth and was out of reach by thirty. The same
+	/// where a hook is handed the context and every way down is read: a rule that reaches a source twice is then left a
+	/// rule, and no list holds a source once a way.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Forwarders))]
@@ -199,6 +214,10 @@ public sealed class DiamondGrowthTests
 		{ "valued forwarders", false },
 		{ "host diamond", true },
 		{ "host diamond", false },
+		{ "forwarders" + Handed, true },
+		{ "forwarders" + Handed, false },
+		{ "valued forwarders" + Handed, true },
+		{ "valued forwarders" + Handed, false },
 	};
 
 	/// <summary>

@@ -5,6 +5,7 @@ using System.Reflection;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
+using DotGram.Grammar.Emit;
 using DotGram.Grammar.Model;
 using DotGram.Language;
 
@@ -28,7 +29,8 @@ namespace DotGram.Tests;
 /// The context is what that does not hold of (§7.7): a hook handed it may read and write it, and no reading given up
 /// puts it back. A second reading of the source may then find what the first one wrote, or a source between the two, or
 /// what was read after either, and read on where the first did not. So where any hook of the grammar is handed the
-/// context, every way to a source stays an alternative, in the order the grammar wrote them.
+/// context, every way to a source is read, in the order the grammar wrote them: the forwarding rule is left a rule, read
+/// as it is written, and a left recursion made direct through it has a step for every way back.
 /// </para>
 /// </remarks>
 public sealed class ForwardedTwiceTests
@@ -158,35 +160,45 @@ public sealed class ForwardedTwiceTests
 	/// <summary>
 	/// The second way to a source is left out exactly where no hook is handed the context: none is declared, or the one
 	/// declared is named by nothing, or what is named <c>context</c> is a capture of the author's where none is declared.
-	/// A hook that is handed it keeps both ways wherever in the grammar it stands, on the way to the source or not: a
-	/// guard, a construction, a selector, a recognizer of the host that takes it, and one a recovery finds its place by.
+	/// There the rule is written into its caller as the one source. A hook that is handed the context keeps both ways,
+	/// wherever in the grammar it stands, on the way to the source or not — a guard, a construction, a selector, a
+	/// recognizer of the host that takes it, and one a recovery finds its place by: the rule is left a rule, which its
+	/// caller calls, and reads its source twice as it is written.
 	/// </summary>
 	[Theory]
-	[InlineData("", false, 1)]
-	[InlineData("context : @Ctx\n", false, 1)]
-	[InlineData("Elsewhere : @string = context: 'e' => @(context)\nparse Elsewhere\n", false, 1)]
-	[InlineData("context : @Ctx\nElsewhere = 'e' & when @(context.On)\nparse Elsewhere\n", false, 2)]
-	[InlineData("context : @Ctx\nElsewhere : @bool = 'e' => @(context.On)\nparse Elsewhere\n", false, 2)]
-	[InlineData("context : @Ctx\nElsewhere = switch @(context.On ? 1 : 0) { case 1: 'e' default: 'f' }\nparse Elsewhere\n", false, 2)]
-	[InlineData("context : @Ctx\nElsewhere = 'e' & @Probed\nparse Elsewhere\n", true, 2)]
-	[InlineData("context : @Ctx\nElsewhere = 'e'* recover @Probed & eof\nparse Elsewhere\n", true, 2)]
-	[InlineData("Elsewhere = 'e' & @Probed\nparse Elsewhere\n", false, 1)]
-	public void The_second_way_to_a_source_is_left_out_only_where_no_hook_is_handed_the_context(string before, bool taken, int ways)
+	[InlineData("", false, false)]
+	[InlineData("context : @Ctx\n", false, false)]
+	[InlineData("Elsewhere : @string = context: 'e' => @(context)\nparse Elsewhere\n", false, false)]
+	[InlineData("context : @Ctx\nElsewhere = 'e' & when @(context.On)\nparse Elsewhere\n", false, true)]
+	[InlineData("context : @Ctx\nElsewhere : @bool = 'e' => @(context.On)\nparse Elsewhere\n", false, true)]
+	[InlineData("context : @Ctx\nElsewhere = switch @(context.On ? 1 : 0) { case 1: 'e' default: 'f' }\nparse Elsewhere\n", false, true)]
+	[InlineData("context : @Ctx\nElsewhere = 'e' & @Probed\nparse Elsewhere\n", true, true)]
+	[InlineData("context : @Ctx\nElsewhere = 'e'* recover @Probed & eof\nparse Elsewhere\n", true, true)]
+	[InlineData("Elsewhere = 'e' & @Probed\nparse Elsewhere\n", false, false)]
+	public void The_second_way_to_a_source_is_left_out_only_where_no_hook_is_handed_the_context(string before, bool taken, bool handed)
 	{
 		var graph = Graph(before + Twice, taken ? ReentryTests.ContextResolver.Instance : null);
-		var start = graph.Rules.Single(static rule => rule.Name == "Start");
 
-		Assert.Equal(ways, NodeWalk.Descendants(graph.Bodies[start]).Count(static node => node is Node.Call { Rule.Name: "S" }));
+		if (handed)
+		{
+			Assert.Equal(["F"], Called(graph, "Start", "F", "S"));
+			Assert.Equal(["S", "S"], Called(graph, "F", "F", "S"));
+		}
+		else
+		{
+			Assert.Equal(["S"], Called(graph, "Start", "F", "S"));
+		}
 	}
 
 	/// <summary>
-	/// A diamond of forwarding rules comes to its base once where nothing is handed the context, and once for every way
-	/// down where a hook is: two to its depth, each a reading the grammar asks for.
+	/// A diamond of forwarding rules comes to its base once where nothing is handed the context. Where a hook is, every
+	/// way down is read, two to its depth of them — and none is written out: each rule of the diamond is left a rule that
+	/// calls the one below twice, as it is written, so that what is generated grows with the rules and not with the ways.
 	/// </summary>
 	[Theory]
-	[InlineData(false, 1)]
-	[InlineData(true, 16)]
-	public void A_diamond_keeps_every_way_down_only_where_a_hook_is_handed_the_context(bool handed, int ways)
+	[InlineData(false)]
+	[InlineData(true)]
+	public void A_diamond_keeps_every_way_down_only_where_a_hook_is_handed_the_context(bool handed)
 	{
 		const int depth = 4;
 
@@ -197,9 +209,71 @@ public sealed class ForwardedTwiceTests
 			$"context : @Ctx\nB0 : @string = 'a'{guard} => @(\"a\") | 'b' => @(\"b\")\n{rules}" +
 			string.Create(CultureInfo.InvariantCulture, $"Start : @string = b: B{depth} & eof => @(b)\nparse Start\n"),
 			null);
-		var start = graph.Rules.Single(static rule => rule.Name == "Start");
 
-		Assert.Equal(ways, NodeWalk.Descendants(graph.Bodies[start]).Count(static node => node is Node.Call { Rule.Name: "B0" }));
+		string[] diamond = [.. Enumerable.Range(0, depth + 1).Select(static level => string.Create(CultureInfo.InvariantCulture, $"B{level}"))];
+
+		if (!handed)
+		{
+			Assert.Equal(["B0"], Called(graph, "Start", diamond));
+
+			return;
+		}
+
+		Assert.Equal([diamond[depth]], Called(graph, "Start", diamond));
+
+		for (var level = depth; level > 0; level--)
+			Assert.Equal([diamond[level - 1], diamond[level - 1]], Called(graph, diamond[level], diamond));
+	}
+
+	/// <summary>
+	/// The question the forwarding rules are resolved by is asked while the grammar is normalized, of the nodes as they
+	/// then stand; what the parser hands its context to is decided later, of the finished graph, by a test of the
+	/// emitter's own (<c>Machine.NamesContext</c>). The first has to say yes wherever the second does, or a second way
+	/// is left out under a hook that is handed the context. Held over every grammar of the repository that names a
+	/// context, and over the shapes above: a forwarding rule added to each, which reaches its source twice, is left a
+	/// rule wherever the emitter hands the context to anything.
+	/// </summary>
+	[Fact]
+	public void The_second_way_is_kept_wherever_the_emitter_hands_the_context_over()
+	{
+		const string added = "\nZzS : @string = 'z' => @(\"z\")\nZzF : @string = s: ZzS => @(s) | t: ZzS => @(t)\nZzStart : @string = f: ZzF & eof => @(f)\nparse ZzStart\n";
+
+		var grammars = ExponentialRepetitionTests.Grammars(SourceRoot.Directory)
+			.Where(static grammar => grammar.Text.Contains("context", StringComparison.Ordinal) ||
+				grammar.Included.Any(static one => one.Text.Contains("context", StringComparison.Ordinal)))
+			.Concat(Shapes.Select(static shape => new ExponentialRepetitionTests.CorpusGrammar(shape.Name, "context : @Ctx\n" + shape.Rules + "\nparse Start\n", [], [false])))
+			.ToList();
+		var handed   = 0;
+
+		foreach (var grammar in grammars)
+			foreach (var lexical in grammar.Modes)
+			{
+				var graph = ExponentialRepetitionTests.Built(grammar with { Text = grammar.Text + added }, lexical, out _);
+
+				// A grammar the added rules do not fit, a fixture that is refused on purpose among them.
+				if (graph.Diagnostics.Any(static one => one.Severity == GramSeverity.Error) || graph.Rules.All(static rule => rule.Name != "ZzStart"))
+					continue;
+
+				var emitter = graph.Rules.Any(rule =>
+					graph.Bodies.TryGetValue(rule, out var body) && NodeWalk.Reading(body, graph).Any(node => Machine.NamesContext(graph, node)));
+
+				if (!emitter)
+					continue;
+
+				handed++;
+
+				Assert.True(Called(graph, "ZzStart", "ZzF", "ZzS") is ["ZzF"], $"{grammar.Name}: the emitter hands the context over, and the second way to a source was left out.");
+			}
+
+		Assert.True(handed >= Shapes.Length, $"Only {handed} grammars hand their context to anything; the walk over the repository is broken.");
+	}
+
+	/// <summary>The rules of <paramref name="among"/> a rule's body calls, in the order it calls them.</summary>
+	static string[] Called(RecognitionGraph graph, string rule, params string[] among)
+	{
+		var body = graph.Bodies[graph.Rules.Single(one => one.Name == rule)];
+
+		return [.. NodeWalk.Descendants(body).OfType<Node.Call>().Select(static call => call.Rule.Name).Where(among.Contains)];
 	}
 
 	/// <summary>The graph a grammar normalizes to, with what the host answers about its recognizers.</summary>
