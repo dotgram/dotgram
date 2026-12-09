@@ -396,8 +396,10 @@ sealed partial class GrammarNormalizer
 			normalizer.SettleRunTails();
 
 		// After the copies, which are made from the bodies as written: braces around a call change what
-		// follows inside it and nothing a copy was proved against.
-		normalizer.CommitClimbCalls();
+		// follows inside it and nothing a copy was proved against. Not where a context or a state is
+		// declared: a construction of a reading the braces drop may have written to it.
+		if ((normalizer._context ?? model.Context) is null && (normalizer._state ?? model.State) is null)
+			normalizer.CommitClimbCalls();
 
 		normalizer.Prune();
 

@@ -12,6 +12,12 @@ sealed partial class GrammarNormalizer
 	bool _commitClimbs;
 
 	/// <summary>
+	/// For one test only: <see cref="Committable"/> does not ask that a prefix read its operand at the
+	/// highest power the rule reads one at, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> PrefixPowersUnasked = new();
+
+	/// <summary>
 	/// Reads a call of a climbing rule committed, as <c>{ }</c> would, where nothing after the call
 	/// can begin where a turn of the rule's loop begins.
 	/// </summary>
@@ -27,27 +33,40 @@ sealed partial class GrammarNormalizer
 	/// <para>
 	/// They change nothing where every reading of the call but its first ends where a turn begins
 	/// and what follows the call cannot begin there. The first holds of a rule that satisfies
-	/// <see cref="Committable"/>: a turn its own loop gives back leaves the reading at that turn's
-	/// start; an operand read at power r takes only operators of strength r or more, and the
-	/// alternative it ends leaves the next turn a ceiling of r, which takes only operators weaker
-	/// than r — so the loop around an operand can never take what the operand gave back, no turn
-	/// of another strength begins with the same character, and that loop stops there too; and
-	/// every other part of the rule has one reading, or is a call proved the same way and followed
-	/// by nothing that can begin a turn of its own. The second is <see cref="Determinism.NeverGivesBack"/>
-	/// asked of the loop under what follows the call, which is the question of where a turn begins
-	/// and what can stand there, seam and look behind included.
+	/// <see cref="Committable"/>. A turn its own loop gives back leaves the reading at that turn's
+	/// start. An operand read at power r takes only operators of strength r or more, and so does
+	/// everything read inside it, at any depth outside parentheses: a tail reads its operand at its
+	/// own strength or one above, and every prefix reads its operand at the highest power the rule
+	/// reads one at, which is never below r. So whatever an operand gives back, at any depth, is an
+	/// operator of strength r or more, and every loop between it and the operand's own alternative
+	/// carries a ceiling of r or less, which takes only weaker ones: none of them takes it, no turn
+	/// of another strength begins with the same character, and the reading ends there. A prefix that
+	/// read its operand lower would let its operand take a weak operator inside a strong operand,
+	/// and give it back to a loop further out, which takes it: a second reading, grouped otherwise,
+	/// ending where the first did, which a guard after the call reading the value tells apart
+	/// (<c>'-' &amp; o: Expr &gt;&gt; 1</c> under <c>'*' … &lt;&lt; 3</c>, <c>1*-1+1</c>). Every other part of
+	/// the rule has one reading, or is a call proved the same way and followed by nothing that can
+	/// begin a turn of its own. The second is <see cref="Determinism.NeverGivesBack"/> asked of the
+	/// loop under what follows the call, which is the question of where a turn begins and what can
+	/// stand there, seam and look behind included.
 	/// </para>
 	/// <para>
-	/// So a committed call drops only readings that what follows it would refuse at their end:
-	/// the verdict, the end and the value are the first reading's either way. The readings dropped
-	/// read again only text the first reading read, and a turn the ceiling refuses reads nothing,
-	/// so nothing they refuse stands further than the first reading's own refusals.
+	/// So a committed call drops only readings that end where a turn begins, which what follows it
+	/// refuses there whatever their value: the verdict, the end and the value are the first reading's
+	/// either way. The readings dropped read again only text the first reading read, and a turn the
+	/// ceiling refuses reads nothing, so nothing they refuse stands further than the first reading's
+	/// own refusals.
 	/// </para>
 	/// <para>
 	/// Calls are wrapped only in rules that do not climb themselves: a call inside a climbing rule
 	/// is read under the committed call of that rule, whose braces drop its ways as well. A call a
-	/// publication makes is not in a body and stays as it was. Over characters only, and not in a
-	/// grammar that recovers.
+	/// publication makes is not in a body and stays as it was. Over characters only, not in a grammar
+	/// that recovers, and not in one with a <c>context</c> or a <c>state</c>, whose constructions a
+	/// reading dropped would have run against it.
+	/// </para>
+	/// <para>
+	/// The checks that read no follow set run first, and the follow sets are worked out only for a
+	/// grammar where some rule passes them.
 	/// </para>
 	/// </remarks>
 	void CommitClimbCalls()
@@ -57,6 +76,17 @@ sealed partial class GrammarNormalizer
 			return;
 
 		var graph  = Settling();
+		var proved = new Dictionary<RuleSymbol, Node.Repeat>();
+
+		// What a rule can be asked without its follow: its shape, what it reaches, its ceilings and
+		// powers, and what its tails begin with.
+		foreach (var rule in _rules)
+			if (Loop(rule) is { } loop && Shaped(rule, graph))
+				proved[rule] = loop;
+
+		if (proved.Count == 0)
+			return;
+
 		var follow = FollowSets.Of(graph);
 
 		// The climbing rules that qualify, with their loops. A rule may read another one, and the two
@@ -64,12 +94,6 @@ sealed partial class GrammarNormalizer
 		// with the others assumed to: every climbing rule at first, and those that do not given up
 		// until none is. Each reading of one is a finite tree, and what is assumed of a rule read
 		// inside it is assumed of a smaller tree, so the assumption is the induction's.
-		var proved = new Dictionary<RuleSymbol, Node.Repeat>();
-
-		foreach (var rule in _rules)
-			if (Loop(rule) is { } loop)
-				proved[rule] = loop;
-
 		for (var shrank = true; shrank;)
 		{
 			shrank = false;
@@ -115,49 +139,46 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
-	/// Whether every reading of a climbing rule but the first ends where a turn of its loop begins
-	/// (<see cref="CommitClimbCalls"/>), the rules of <paramref name="proved"/> taken to qualify.
+	/// What <see cref="Committable"/> asks that needs no follow set: nothing the rule reaches reads
+	/// state or the host (<see cref="Plain"/>); every alternative that may end with an operand leaves
+	/// the loop a ceiling (one operand, at one power); every prefix reads its operand at the highest
+	/// power any operand is read at; and tails of different strengths begin, past the seam, with
+	/// different characters.
 	/// </summary>
-	/// <remarks>
-	/// What is asked: the rule climbs, with a loop of tails, and its body is what comes before the
-	/// loop and then the loop; it reads no guard, no recognizer of the host and no count anywhere it
-	/// reaches; every alternative that may end with an operand leaves the loop a ceiling (one
-	/// operand, at one power); tails of different strengths begin, past the seam, with different
-	/// characters; and every part of it but the operands has one reading where it stands
-	/// (<see cref="OneReading"/>).
-	/// </remarks>
-	bool Committable(
-		RuleSymbol rule, RecognitionGraph graph, IReadOnlyDictionary<RuleSymbol, FollowSets.Continuation> follow,
-		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved)
+	bool Shaped(RuleSymbol rule, RecognitionGraph graph)
 	{
-		var loop     = proved[rule];
-		var levels   = _climbing[rule];
-		var body     = _bodies[rule];
-		var sequence = (Node.Sequence)body;
+		var levels = _climbing[rule];
+		var body   = _bodies[rule];
+		var seam   = FollowSets.SeamOf(rule, graph);
 
 		if (!Plain(rule, graph))
 			return false;
 
-		var seam     = FollowSets.SeamOf(rule, graph);
-		var operands = new HashSet<Node>(NodeIdentity.Instance);
-
 		// Every alternative that may end with an operand leaves a ceiling: the power it read it at.
+		var highest  = int.MinValue;
+		var prefixes = new List<int>();
+
 		foreach (var node in NodeWalk.Descendants(body))
 		{
 			if (!_ceilings.TryGetValue(node, out var ceiling))
 				continue;
 
-			var (last, _) = LastReads(node, rule);
-
-			if (last.Count == 0)
+			if (LastReads(node, rule).Calls.Count == 0)
 				continue;
 
 			if (ceiling < 0)
 				return false;
 
-			foreach (var call in last)
-				operands.Add(call);
+			highest = Math.Max(highest, ceiling);
+
+			if (!levels.ContainsKey(node))
+				prefixes.Add(ceiling);
 		}
+
+		// The powers never drop down an operand: a prefix reads its operand at the highest power any is
+		// read at, so nothing inside an operand read at r takes an operator weaker than r.
+		if (!PrefixPowersUnasked.Value && prefixes.Any(power => power < highest))
+			return false;
 
 		// Tails of two strengths cannot begin with one character past the seam: what an operand gave
 		// back is not taken by a weaker turn of the loop around it.
@@ -174,6 +195,30 @@ sealed partial class GrammarNormalizer
 
 			begins.Add((tail.Value, first));
 		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Whether every reading of a climbing rule but the first ends where a turn of its loop begins
+	/// (<see cref="CommitClimbCalls"/>), the rules of <paramref name="proved"/> taken to qualify: they
+	/// passed <see cref="Shaped"/>, and every part of the rule but the operands has one reading where
+	/// it stands (<see cref="OneReading"/>).
+	/// </summary>
+	bool Committable(
+		RuleSymbol rule, RecognitionGraph graph, IReadOnlyDictionary<RuleSymbol, FollowSets.Continuation> follow,
+		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved)
+	{
+		var loop     = proved[rule];
+		var body     = _bodies[rule];
+		var sequence = (Node.Sequence)body;
+		var seam     = FollowSets.SeamOf(rule, graph);
+		var operands = new HashSet<Node>(NodeIdentity.Instance);
+
+		foreach (var node in NodeWalk.Descendants(body))
+			if (_ceilings.ContainsKey(node))
+				foreach (var call in LastReads(node, rule).Calls)
+					operands.Add(call);
 
 		var afterTurn = FollowSets.Precedes(loop, follow[rule], graph, seam);
 

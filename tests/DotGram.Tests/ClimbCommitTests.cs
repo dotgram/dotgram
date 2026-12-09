@@ -38,7 +38,26 @@ public sealed class ClimbCommitTests
 {
 	/// <param name="Committed">Whether the pass is expected to brace a call: the parsers with and without it differ in text.</param>
 	/// <param name="Chains">Chains for the ladder: a term with its operator, repeated, then the last term and a refused ')'.</param>
-	sealed record Row(string Name, string Grammar, string[] Pieces, bool Committed, (string Turn, string Last)[] Chains);
+	/// <param name="Positional">Whether <c>Start</c> is published <c>positional</c>, and read from a place as well as whole.</param>
+	sealed record Row(
+		string Name, string Grammar, string[] Pieces, bool Committed, (string Turn, string Last)[] Chains, bool Positional = false)
+	{
+		/// <summary>The grammar with its publication.</summary>
+		public string Published => Grammar + (Positional ? "\npositional parse Start\n" : "\nparse Start\n");
+	}
+
+	/// <summary>
+	/// A prefix that reads its operand below the strongest operand, <c>'-' &amp; o: Expr &gt;&gt; 1</c> under the 4 of
+	/// <c>*</c>: inside <c>1*-…</c> the prefix takes <c>+1</c>, gives it back, and the loop that read <c>*</c> takes it —
+	/// the same text grouped <c>(1*-1)+1</c>, ending where <c>1*-(1+1)</c> did.
+	/// </summary>
+	const string WeakPrefix = """
+		Expr : @int = l: Expr & '+' & r: Expr << 2 => @(l + r)
+		            | l: Expr & '*' & r: Expr << 3 => @(l * r)
+		            | '-' & o: Expr >> 1 => @(-o)
+		            | d: ['0'..'9'] => @(int.Parse(d))
+
+		""";
 
 	const string Calculator = """
 		trivia = { ' '* }
@@ -97,6 +116,29 @@ public sealed class ClimbCommitTests
 			""", ["2", "3", "6", "*", "^", "+", "(", ")", ";", "2*3^2"], true,
 			[("2*", "3")]),
 
+		new("a prefix weaker than an operand, with a guard after the call", WeakPrefix + """
+			Start : @int = e: Expr & when @(e == 0) & ';' => @(e)
+			""", ["1", "2", "+", "*", "-", ";", ")", "1*-1+1;", "2*-1+2;"], false, []),
+
+		new("a prefix weaker than an operand, nothing reading the value", WeakPrefix + """
+			Start : @int = e: Expr & ';' & ';' => @(e)
+			""", ["1", "2", "+", "*", "-", ";", ")", "1*-1+1;"], false, []),
+
+		new("a prefix at the highest power, with a guard after the call", WeakPrefix.Replace("'-' & o: Expr >> 1", "'-' & o: Expr >> 4") + """
+			Start : @int = e: Expr & when @(e == 0) & ';' => @(e)
+			""", ["1", "2", "+", "*", "-", ";", ")", "1*-1+1;", "2*-1+2;"], true,
+			[("1+", "1"), ("-1*", "1")]),
+
+		new("a rule that says what it expected", Calculator.Replace("Expr : @int =", "Expr : @int on fail \"Expected an expression.\" =") + """
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["1", "+", "*", "^", "(", ")", ";", " "], true,
+			[("1^", "1")]),
+
+		new("published positional", Calculator + """
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["1", "+", "*", "^", "(", ")", ";", " "], true,
+			[("1+", "1")], Positional: true),
+
 		new("what follows begins with an operator", Calculator + """
 			Start : @int = e: Expr & ('+' & '!')? & ';' => @(e)
 			""", ["1", "+", "*", "!", ";", ")"], false, []),
@@ -126,7 +168,7 @@ public sealed class ClimbCommitTests
 	public void Every_input_is_answered_as_without_the_braces_and_as_the_reference_answers_it(string name)
 	{
 		var row     = Rows.Single(one => one.Name == name);
-		var grammar = row.Grammar + "\nparse Start\n";
+		var grammar = row.Published;
 		var graph   = Normalized(grammar);
 		var start   = graph.Rules.First(static rule => rule.Name == "Start");
 		// The reference interpreter has no guards: a row with one is held to the parser without the braces only.
@@ -152,12 +194,40 @@ public sealed class ClimbCommitTests
 	public void Without_ceilings_the_braces_change_an_answer_and_the_differential_sees_it()
 	{
 		var row     = Rows.Single(static one => one.Name == "a guard after the call reads its value");
-		var grammar = row.Grammar + "\nparse Start\n";
+		var grammar = row.Published;
 		var differ  = Differences(row, grammar, ceilings: false, reference: null);
 
 		TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(3)));
 
 		Assert.NotEmpty(differ);
+	}
+
+	/// <summary>
+	/// With a prefix that reads its operand below the strongest operand let through, the call is braced and
+	/// the guard after it no longer sees the second grouping (<c>1*-1+1;</c> accepted without the braces,
+	/// refused with them): the differential sees a pass that leaves out the condition on prefixes.
+	/// </summary>
+	[Fact]
+	public void With_a_weak_prefix_let_through_the_braces_change_an_answer_and_the_differential_sees_it()
+	{
+		var row = Rows.Single(static one => one.Name == "a prefix weaker than an operand, with a guard after the call");
+
+		GrammarNormalizer.PrefixPowersUnasked.Value = true;
+
+		try
+		{
+			var braced = Source(row.Published, direct: true, counts: false, commit: true) != Source(row.Published, direct: true, counts: false, commit: false);
+			var differ = Differences(row, row.Published, ceilings: true, reference: null);
+
+			TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(3)));
+
+			Assert.True(braced, "the call should be braced once the condition is left out");
+			Assert.NotEmpty(differ);
+		}
+		finally
+		{
+			GrammarNormalizer.PrefixPowersUnasked.Value = false;
+		}
 	}
 
 	/// <summary>
@@ -169,7 +239,7 @@ public sealed class ClimbCommitTests
 	public void A_long_chain_refused_after_its_last_term_is_read_in_entries_linear_in_its_length(string name)
 	{
 		var row     = Rows.Single(one => one.Name == name);
-		var grammar = row.Grammar + "\nparse Start\n";
+		var grammar = row.Published;
 		var with    = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: true), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
 		var without = EmittedCode.Compile(Source(grammar, direct: true, counts: true, commit: false), "Grammar", symbols: ["DOTGRAM_COUNTS"]);
 		var failed  = new List<string>();
@@ -193,11 +263,11 @@ public sealed class ClimbCommitTests
 	{
 		var differ = new List<string>();
 
-		foreach (var direct in new[] { true, false })
+		foreach (var (direct, carrier) in Doors)
 		{
-			var braced = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: true, ceilings: ceilings));
-			var bare   = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: false, ceilings: ceilings));
-			var door   = direct ? "reader" : "engine";
+			var braced = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: true, ceilings: ceilings, carrier: carrier));
+			var bare   = EmittedCode.Compile(Source(grammar, direct, counts: false, commit: false, ceilings: ceilings, carrier: carrier));
+			var door   = (direct ? "reader" : "engine") + ", " + carrier;
 
 			foreach (var input in Inputs(row))
 			{
@@ -206,6 +276,11 @@ public sealed class ClimbCommitTests
 
 				if (got != expected && differ.Count < 10)
 					differ.Add($"{row.Name}, {door}, \"{input}\": without the braces {expected} | with them {got}");
+
+				// From a place as well: the second character, where the input has one.
+				if (row.Positional && input.Length > 1 && Answer(braced, input, 1) is var fromGot && Answer(bare, input, 1) is var fromExpected &&
+					fromGot != fromExpected && differ.Count < 10)
+					differ.Add($"{row.Name}, {door}, \"{input}\" from 1: without the braces {fromExpected} | with them {fromGot}");
 
 				if (reference is not { } held)
 					continue;
@@ -230,6 +305,23 @@ public sealed class ClimbCommitTests
 	{
 		for (var i = 1; i < ladder.Length; i++)
 			yield return (double)ladder[i] / ladder[i - 1];
+	}
+
+	/// <summary>The renderings every input is read by: the reader and the engine, each with both carriers.</summary>
+	static readonly (bool Direct, CarrierKind Carrier)[] Doors =
+	[
+		(true,  CarrierKind.Immediate),
+		(true,  CarrierKind.Deferred),
+		(false, CarrierKind.Immediate),
+		(false, CarrierKind.Deferred),
+	];
+
+	/// <summary>What a positional publication answers read from <paramref name="at"/>, as one line.</summary>
+	static string Answer(Assembly assembly, string input, int at)
+	{
+		var match = assembly.GetType("Grammar")!.GetMethod("TryParseStart", [typeof(string), typeof(int)])!.Invoke(null, [input, at])!;
+
+		return string.Join(" ", new[] { "IsSuccess", "Position", "Value", "Error" }.Select(name => match.GetType().GetProperty(name)!.GetValue(match)));
 	}
 
 	/// <summary>Everything a publication answers, as one line: whether, how far, the value and the message.</summary>
@@ -268,6 +360,7 @@ public sealed class ClimbCommitTests
 		{
 			"", "1;", "1+2*3;", "2*3^2;", "(2*3)^2;", "2*(3^2);", "1-2-3;", "1^2^3;", "-1^2;", "1+;", "1+1)", "(1;",
 			"a OR b AND c;", "NOT a OR b;", "a OR;", "1<1+1*1;", "(1<1)*1;", "1->1-1;", "1+7+1;", "1+1+!;",
+			"1*-1+1;", "2*-1+2;", "1*-1+1;;", "-1*1+1;", "1+-1*1;",
 		};
 
 		foreach (var piece in row.Pieces)
@@ -290,7 +383,8 @@ public sealed class ClimbCommitTests
 		return made;
 	}
 
-	static string Source(string grammar, bool direct, bool counts, bool commit, bool ceilings = true)
+	static string Source(
+		string grammar, bool direct, bool counts, bool commit, bool ceilings = true, CarrierKind carrier = CarrierKind.Auto)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -300,6 +394,7 @@ public sealed class ClimbCommitTests
 			CountRules       = counts,
 			CommitClimbCalls = commit,
 			WriteCeilings    = ceilings,
+			Carrier          = carrier,
 		});
 
 		EmittedCode.Quiet(result.Diagnostics);
