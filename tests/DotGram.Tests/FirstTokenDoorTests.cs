@@ -10,8 +10,8 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// A call the token in hand cannot begin is not made where nothing would come of it: by the quiet
-/// reading, before an alternative tried in order. What is answered, and where and how a refusal is
-/// said, stay as they were.
+/// reading before an alternative tried in order, and by either reading before the subject of a
+/// look. What is answered, and where and how a refusal is said, stay as they were.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -19,7 +19,9 @@ namespace DotGram.Tests;
 /// name was a call of each alternative that refused at its first token; in the SQL grammars a
 /// fifth to a half of all the calls a reader made were of that kind. The quiet reading keeps only
 /// how far it got, so it tests the token first; the reading that records, which runs only to say a refusal, calls every
-/// alternative from where the quiet reading got, so that a message names everything it named.
+/// alternative from where the quiet reading got, so that a message names everything it named. A
+/// look records nothing, so its subject is not called where it cannot begin — except at the end of
+/// the input, where running out is said.
 /// </para>
 /// <para>
 /// Held here: that the doors are written, and not where they would change how often code of the
@@ -69,6 +71,19 @@ public sealed class FirstTokenDoorTests
 			| '[' & m: Name & ']' & t: Tail   => @("[" + m + "]" + t)
 			| none                            => @("")
 		Bang  : @string = '!' & t: Tail => @("!" + t)
+		parse Start
+		""";
+
+	/// <summary>A name that is not a keyword followed by a name, said by a look whose subject is more than a token.</summary>
+	const string Looked = Words +
+		"""
+		Start   : @string = ?!Keyword & n: Name & t: Tail & ';' => @(n + t)
+		Keyword           = ("if"i | "do"i) & Name
+		Name    : @string = w: Lexical.Word => @(w)
+		Tail    : @string
+			= '.' & m: Name & t: Tail       => @("." + m + t)
+			| '[' & m: Name & ']' & t: Tail => @("[" + m + "]" + t)
+			| none                          => @("")
 		parse Start
 		""";
 
@@ -124,6 +139,22 @@ public sealed class FirstTokenDoorTests
 
 		Assert.Equal<(bool, object?, string?, long)>((taken, value, error, position), Read(type, input));
 		Assert.Equal(asks, Asks(type));
+	}
+
+	[Theory]
+	[InlineData("a;",    true,  "a",   0, null)]
+	[InlineData("ifa;",  true,  "ifa", 0, null)]
+	[InlineData("if;",   true,  "if",  0, null)]
+	[InlineData("if a;", false, null,  0, "Input does not match 'Start'.")] // the look holds: refused where it stands
+	[InlineData("a b",   false, null,  2, "Expected '.', '[' or ';'.")]
+	[InlineData("if",    false, null,  2, "Expected '.', '[' or ';'.")]
+	[InlineData("",      false, null,  0, "Expected Name.")]                // at the end the subject is asked as before
+	public void A_look_answers_as_it_did(string input, bool taken, string? value, long position, string? error)
+	{
+		var (type, source) = Reader(Looked, "");
+
+		Assert.Contains(") ? ReadPart", source, StringComparison.Ordinal);
+		Assert.Equal<(bool, object?, string?, long)>((taken, value, error, position), Read(type, input));
 	}
 
 	static (Type Type, string Source) Reader(string grammar, string host)

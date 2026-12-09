@@ -4644,6 +4644,9 @@ sealed partial class Machine
 				if (known is { IsKnown: true } && first.IsKnown && first.Covers(known))
 					continue;
 
+				if (OpensToAll(first))
+					continue;
+
 				if (machine.RunsCodeBeforeItsFirstItem(alternatives[i]))
 					continue;
 
@@ -4665,6 +4668,15 @@ sealed partial class Machine
 			}
 
 			return tests;
+		}
+
+		/// <summary>
+		/// Whether a door on these tokens would open to every token there is — `any`, whose look is
+		/// `eof` — and so is no door: a test asked for nothing.
+		/// </summary>
+		static bool OpensToAll(FirstSets.First first)
+		{
+			return first.Ranges is [{ From: '\0', To: '\uFFFF' }];
 		}
 
 		/// <summary>
@@ -7475,6 +7487,44 @@ sealed partial class Machine
 			return machine.Carrier.ValueOf(rule, record);
 		}
 
+		/// <summary>
+		/// The test that the token in hand can begin a look's subject, asked before the subject is
+		/// called; null where there is none to ask.
+		/// </summary>
+		/// <remarks>
+		/// A subject that cannot begin with the token refuses at its first item, and that is all
+		/// it does: nothing is recorded inside a look, by either reading, and having read nothing
+		/// it cannot have run out of input. So the look's answer is known without the call — as a
+		/// case label already answers a negative look whose subject it excludes. Not where the
+		/// first sets cannot decide the subject, where the token is already known to be one it
+		/// can begin with, where the subject runs code of the host or looks around before its
+		/// first item (<see cref="Machine.RunsCodeBeforeItsFirstItem"/>,
+		/// <see cref="Machine.LooksBeforeItsFirstItem"/>), where it is a call of a rule the JIT
+		/// writes into the caller (<see cref="QuietDoors"/>), nor in a trace build, whose sink is
+		/// told every reading as it was.
+		/// </remarks>
+		string? LookDoor(Node inside, bool loaded)
+		{
+			if (machine.Tracing is not null || machine.Decidable(inside) is not { Ends: false } first)
+				return null;
+
+			if (loaded && _dispatched is { IsKnown: true } chosen && first.IsKnown && first.Covers(chosen))
+				return null;
+
+			if (OpensToAll(first))
+				return null;
+
+			if (machine.RunsCodeBeforeItsFirstItem(inside) || machine.LooksBeforeItsFirstItem(inside))
+				return null;
+
+			if (Bare(inside) is { } bare && machine.Trivial(bare.Rule))
+				return null;
+
+			_character = true;
+
+			return machine.RangesTest(first.Ranges, machine.Tabulate);
+		}
+
 		void EmitLookahead(Writer code, Node node, bool positive, Node inside, bool loaded = false)
 		{
 			// A negative look whose subject cannot begin with any token the case label
@@ -7557,6 +7607,24 @@ sealed partial class Machine
 					code.Then("continue;");
 					code.Line();
 					code.Line("break;");
+				}
+			}
+			else if (LookDoor(inside, loaded) is { } admits)
+			{
+				// Asked only where the token in hand can begin the subject: elsewhere the subject
+				// refuses at its first item, and inside a look a refusal is recorded nowhere. At the
+				// end of the input it is asked as before, for what running out there says.
+				if (loaded)
+				{
+					code.Line($"var {seen} = ({admits}) ? {call} : -1;");
+				}
+				else
+				{
+					var open = $"open{_doors++}";
+
+					code.Line($"var {open} = {machine.RawWithin("p")};");
+					code.Line($"if ({open}) c = {machine.ReadAt("p")};");
+					code.Line($"var {seen} = !{open} || ({admits}) ? {call} : -1;");
 				}
 			}
 			else
