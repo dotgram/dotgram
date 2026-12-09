@@ -37,6 +37,9 @@ sealed record SliceAnswer(string Head, List<string> Log)
 	/// </summary>
 	public string? Said { get; init; }
 
+	/// <summary>Where the parser was asked for it (<see cref="Slices.TypeScript"/>'s <c>messageOf</c>) and refused: the message it said.</summary>
+	public string? Message { get; init; }
+
 	/// <summary>
 	/// Whether a printed parser's host calls are the evaluator's: the same, or where both restarted,
 	/// the evaluator's calls up to the restart, the printed parser's calls after the trip, then the
@@ -254,20 +257,24 @@ static class Slices
 		long[]?      counts = null;
 		long?        after  = null;
 		string?      said   = null;
+		string?      words  = null;
 
 		foreach (var line in output.Split('\n'))
 		{
 			if (line == ".")
 			{
-				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said });
+				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said, Message = words });
 				head   = null;
 				log    = [];
 				counts = null;
 				after  = null;
 				said   = null;
+				words  = null;
 			}
 			else if (line.StartsWith("S ", StringComparison.Ordinal))
 				said = line[2..];
+			else if (line.StartsWith("M ", StringComparison.Ordinal))
+				words = string.Concat(line[2..].Chunk(4).Select(static unit => (char)int.Parse(unit, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
 			else if (line.StartsWith("C ", StringComparison.Ordinal))
 				after = long.Parse(line[2..], CultureInfo.InvariantCulture);
 			else if (line.StartsWith("L ", StringComparison.Ordinal))
@@ -286,19 +293,24 @@ static class Slices
 	/// <param name="guardAnswers">What each guard answers, a line a call, for the recording host.</param>
 	/// <param name="stackKilobytes">The stack V8 may use, where not its default (about a megabyte).</param>
 	/// <param name="systemStackKilobytes">The stack the process is given, where not the system's default.</param>
+	/// <param name="messageOf">The rule a refusal that names nothing is said not to match, where the refusal's message is asked for.</param>
 	public static List<SliceAnswer> TypeScript(
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string host = "recording.ts", IEnumerable<string>? guardAnswers = null, string? throwOn = null,
 		int? stackKilobytes = null, int? systemStackKilobytes = null, SliceFrames frames = SliceFrames.Recursive, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false, bool said = false, SliceReading reading = SliceReading.QuietFirst)
+		bool noCutCheck = false, bool said = false, SliceReading reading = SliceReading.QuietFirst, string? messageOf = null)
 	{
 		var (node, environment) = Node;
 
 		var directory = Workspace(name, "ts");
 
-		if (counted || anyOwner || noCutCheck || said)
+		if (counted || anyOwner || noCutCheck || said || messageOf is not null)
 		{
 			var more = new Dictionary<string, string>(environment);
+
+			// Say a refusal's message too, naming this rule where the refusal names nothing.
+			if (messageOf is not null)
+				more["IR_MESSAGE"] = messageOf;
 
 			// Say the sets in order, read as asked.
 			if (said)
