@@ -314,7 +314,7 @@ static class Demand
 	/// Whether the C# names the identifier: what the scanner found free in it where the graph has
 	/// a scanner's answer, and the spelling, as a substring, where it has none.
 	/// </summary>
-	static bool Names(RecognitionGraph graph, string text, string name)
+	internal static bool Names(RecognitionGraph graph, string text, string name)
 	{
 		return graph.FreeNames.TryGetValue(text, out var free)
 			? free.Contains(name)

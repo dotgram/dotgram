@@ -1103,8 +1103,8 @@ sealed class RecognitionGraph(
 	/// </summary>
 	public bool SettlesRegroupings { get; init; }
 
-	/// <summary>The repetitions <see cref="Regrouping"/> settles, once worked out. A memo, not model state.</summary>
-	internal HashSet<Node>? Regrouped { get; set; }
+	/// <summary>What <see cref="Regrouping"/> found, once worked out. A memo, not model state.</summary>
+	internal Regrouping.Report? Regrouped { get; set; }
 
 	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two

@@ -718,7 +718,7 @@ static class FollowSets
 
 						// The repetition taken apart takes no turn where it follows: what stands before it is
 						// followed by what follows it.
-						if (origin is null || !TakenApart(Regrouping.Bare(parts[i], graph)))
+						if (origin is null || !TakenApart(Regrouping.Bare(parts[i])))
 							next = Precedes(parts[i], next, graph, seam);
 					}
 

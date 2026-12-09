@@ -109,12 +109,17 @@ static class Determinism
 	{
 		var cache = graph.Continuations;
 		if (cache is null)
-			return ComputeNeverGivesBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
+			return ComputeNeverGivesBack(repeat, following, graph, seam);
 		var key = cache.Of(repeat, following, seam);
 		if (!cache.NeverGivesBack.TryGetValue(key, out var result))
-			cache.NeverGivesBack[key] = result =
-				ComputeNeverGivesBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
+			cache.NeverGivesBack[key] = result = ComputeNeverGivesBack(repeat, following, graph, seam);
 		return result;
+	}
+
+	static bool ComputeNeverGivesBack(
+		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
+	{
+		return GivesNothingBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
 	}
 
 	/// <summary>
@@ -123,12 +128,6 @@ static class Determinism
 	/// repetition other than itself.
 	/// </summary>
 	internal static bool GivesNothingBack(
-		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
-	{
-		return ComputeNeverGivesBack(repeat, following, graph, seam);
-	}
-
-	static bool ComputeNeverGivesBack(
 		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
 	{
 		var body = repeat.Body;
