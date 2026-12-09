@@ -1,0 +1,357 @@
+using System.Globalization;
+using System.Text;
+
+namespace MemoModel;
+
+/// <summary>
+/// One family: a grammar aimed at one ingredient of a key, the inputs that tell, and the control that leaves the
+/// ingredient out. The design has to answer as the plain machine does on every one; the control has not.
+/// </summary>
+sealed record Family(string Name, string Class, string Ingredient, string Control, string Rules, string[] Inputs);
+
+static partial class C0Gate
+{
+	/// <summary>Every node of a body counted, and the one at a number replaced.</summary>
+	static Node Replaced(Node node, ref int at, Func<Node, Node> with)
+	{
+		if (at-- == 0)
+			return with(node);
+
+		switch (node)
+		{
+			case Seq seq:
+			{
+				var items = new Node[seq.Items.Length];
+
+				for (var i = 0; i < items.Length; i++)
+					items[i] = Replaced(seq.Items[i], ref at, with);
+
+				return new Seq(items);
+			}
+
+			case Alt alt:
+			{
+				var items = new Node[alt.Alts.Length];
+
+				for (var i = 0; i < items.Length; i++)
+					items[i] = Replaced(alt.Alts[i], ref at, with);
+
+				return new Alt(items);
+			}
+
+			case Rep rep:      return new Rep(Replaced(rep.Body, ref at, with), rep.Min, rep.Max);
+			case Look look:    return new Look(Replaced(look.Body, ref at, with), look.Positive);
+			case Atomic group: return new Atomic(Replaced(group.Body, ref at, with));
+			default:           return C0Lift.Copy(node);
+		}
+	}
+
+	static int Size(Node node)
+	{
+		switch (node)
+		{
+			case Seq seq:      return 1 + seq.Items.Sum(Size);
+			case Alt alt:      return 1 + alt.Alts.Sum(Size);
+			case Rep rep:      return 1 + Size(rep.Body);
+			case Look look:    return 1 + Size(look.Body);
+			case Atomic group: return 1 + Size(group.Body);
+			default:           return 1;
+		}
+	}
+
+	/// <summary>A grammar near another: one part of one rule written otherwise, the rest as it was.</summary>
+	static Grammar Near(Grammar g, Random random, string alphabet)
+	{
+		var bodies = g.Bodies.Select(C0Lift.Copy).ToList();
+		var rule   = random.Next(bodies.Count);
+		var at     = random.Next(Size(bodies[rule]));
+		var rules  = bodies.Count;
+		var small  = new Profile { Depth = 1 };
+
+		Node Leaf()
+		{
+			switch (random.Next(6))
+			{
+				case 0:  return new CallN(random.Next(rules));
+				case 1:  return new Host(random.Next(2));
+				case 2:  return new Lit(alphabet[random.Next(alphabet.Length)].ToString() + alphabet[random.Next(alphabet.Length)]);
+				default: return new Lit(alphabet[random.Next(alphabet.Length)].ToString());
+			}
+		}
+
+		bodies[rule] = Replaced(bodies[rule], ref at, node =>
+		{
+			switch (random.Next(11))
+			{
+				case 0:  return Leaf();
+				case 1:  return new Seq([C0Lift.Copy(node), Leaf()]);
+				case 2:  return new Seq([Leaf(), C0Lift.Copy(node)]);
+				case 3:  return new Alt([C0Lift.Copy(node), Leaf()]);
+				case 4:  return new Alt([Leaf(), C0Lift.Copy(node)]);
+				case 5:  return new Rep(C0Lift.Copy(node), random.Next(3), random.Next(3) == 0 ? 2 + random.Next(2) : int.MaxValue);
+				case 6:  return new Rep(C0Lift.Copy(node), 0, 1);
+				case 7:  return new Look(C0Lift.Copy(node), random.Next(2) == 0);
+				case 8:  return new Atomic(C0Lift.Copy(node));
+				case 9:  return node is Rep rep ? new Rep(C0Lift.Copy(rep.Body), random.Next(3), random.Next(2) == 0 ? Math.Max(1, random.Next(4)) : int.MaxValue) : new Seq([C0Lift.Copy(node), C0Lift.Copy(node)]);
+				default: return node is Alt alt && alt.Alts.Length > 1 ? new Alt([.. alt.Alts.Reverse().Select(C0Lift.Copy)]) : C0Gen.Node(random, small, 1, rules, false);
+			}
+		});
+
+		// A repetition written with fewer at most than at least is none.
+		return Built(g.Names, bodies.Select(Sound).ToList());
+	}
+
+	static Node Sound(Node node)
+	{
+		switch (node)
+		{
+			case Seq seq:      return new Seq([.. seq.Items.Select(Sound)]);
+			case Alt alt:      return new Alt([.. alt.Alts.Select(Sound)]);
+			case Rep rep:      return new Rep(Sound(rep.Body), rep.Min, Math.Max(rep.Max, Math.Max(1, rep.Min)));
+			case Look look:    return new Look(Sound(look.Body), look.Positive);
+			case Atomic group: return new Atomic(Sound(group.Body));
+			default:           return node;
+		}
+	}
+
+	/// <summary>The characters a grammar's literals and sets are written with, and a space.</summary>
+	static string Alphabet(Grammar g)
+	{
+		var chars = new SortedSet<char> { ' ' };
+
+		void Walk(Node node)
+		{
+			switch (node)
+			{
+				case Lit lit:      chars.UnionWith(lit.Text); break;
+				case Cls cls:      chars.UnionWith(cls.Chars.Length > 4 ? cls.Chars[..2] : cls.Chars); break;
+				case Seq seq:      foreach (var item in seq.Items) Walk(item); break;
+				case Alt alt:      foreach (var item in alt.Alts) Walk(item); break;
+				case Rep rep:      Walk(rep.Body); break;
+				case Look look:    Walk(look.Body); break;
+				case Atomic group: Walk(group.Body); break;
+			}
+		}
+
+		foreach (var body in g.Bodies)
+			Walk(body);
+
+		return new string([.. chars]);
+	}
+
+	/// <summary>An input near one that tells: a part of it repeated, a character taken away or put in; or any text of the alphabet.</summary>
+	static string NearInput(string[] witnesses, string alphabet, Random random)
+	{
+		if (witnesses.Length == 0 || random.Next(3) == 0)
+		{
+			var chars = new char[random.Next(13)];
+
+			for (var at = 0; at < chars.Length; at++)
+				chars[at] = alphabet[random.Next(alphabet.Length)];
+
+			return new string(chars);
+		}
+
+		var text = new StringBuilder(witnesses[random.Next(witnesses.Length)]);
+
+		for (var edits = random.Next(4); edits > 0 && text.Length < 24; edits--)
+		{
+			var at = random.Next(text.Length + 1);
+
+			switch (random.Next(4))
+			{
+				case 0:
+					if (text.Length > 0)
+						text.Remove(Math.Min(at, text.Length - 1), 1);
+
+					break;
+
+				case 1:
+					text.Insert(at, alphabet[random.Next(alphabet.Length)]);
+
+					break;
+
+				default:
+					if (text.Length > 0)
+					{
+						var from  = Math.Min(at, text.Length - 1);
+						var width = 1 + random.Next(Math.Min(3, text.Length - from));
+
+						text.Insert(from, string.Concat(Enumerable.Repeat(text.ToString(from, width), 1 + random.Next(3))));
+					}
+
+					break;
+			}
+		}
+
+		return text.ToString();
+	}
+
+	// c0 families [seed] [grammars near each] [inputs a grammar] [name]
+	//     every family: the design on its inputs, the control on them, the generator's parsers on them, and the
+	//     generator aimed at it (grammars near the family's, inputs near the ones that tell)
+	static int FamiliesRun(string[] args)
+	{
+		var seed    = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 1;
+		var near    = args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 300;
+		var inputs  = args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 30;
+		var only    = args.Length > 5 ? args[5] : "";
+		var failed  = 0;
+		var chosen  = Families.Where(family => only.Length == 0 || family.Name == only).ToArray();
+		var parsed  = chosen.Select(static family => C0Text.Parse(family.Rules)).ToArray();
+		var reals   = C0Farm.Build(parsed, find: true, out var context);
+
+		Console.WriteLine("| family | class | ingredient | control | the design on its inputs | the control on them | generator's parsers | aimed: grammars, readings | design differs | control differs | control over the limit |");
+		Console.WriteLine("|---|---|---|---|---|---|---|---|---:|---:|---:|");
+
+		for (var f = 0; f < chosen.Length; f++)
+		{
+			var family = chosen[f];
+			var g      = parsed[f];
+			var real   = reals[f];
+
+			// The inputs that tell.
+			var same  = 0;
+			var tells = 0;
+
+			foreach (var input in family.Inputs)
+			{
+				var text = input == "-" ? "" : input;
+				var ok   = true;
+				var told = false;
+
+				foreach (var find in new[] { false, true })
+				{
+					if (Answers(g, text, "", find) is not var (plain, withMemo) || plain != withMemo)
+						ok = false;
+					else if (family.Control.Length > 0 && Answers(g, text, family.Control, find) is var (_, broken) && broken != plain && broken != "over the limit")
+						told = true;
+				}
+
+				if (ok)
+					same++;
+
+				if (told)
+					tells++;
+			}
+
+			// The generator's parsers on the same inputs, where it takes the grammar as written.
+			var parsers = real.Rewritten ? "read as left recursion" : real.RefusedMethods is { } why ? "refused: " + why.Split(':')[0] : "";
+
+			if (parsers.Length == 0)
+			{
+				var agree = 0;
+
+				foreach (var input in family.Inputs)
+				{
+					var text  = input == "-" ? "" : input;
+					var plain = new Machine(g, text, armed: false, HuntLimit).Parse();
+					var found = new Machine(g, text, armed: false, HuntLimit).Find();
+					var good  = true;
+
+					foreach (var (parse, find) in new[] { (real.ParseMethods, real.FindMethods), (real.ParseEngine, real.FindEngine) })
+					{
+						if (parse == null)
+							continue;
+
+						var answer = new RealAnswer(parse(text), false, text.Length);
+						var search = new RealAnswer(find!(text), true, text.Length);
+
+						good &= answer.Accepted == plain.Accepted && (!answer.Accepted || answer.Derivation == plain.Derivation);
+						good &= search.Accepted == found.Accepted && (!search.Accepted || search.Start == found.Start && search.End == found.End && search.Derivation == found.Derivation);
+					}
+
+					if (good)
+						agree++;
+				}
+
+				parsers = string.Create(CultureInfo.InvariantCulture, $"same {agree}/{family.Inputs.Length}");
+			}
+
+			// The generator aimed at the family.
+			var random   = C0Gen.Of(seed, f);
+			var alphabet = Alphabet(g);
+			var grammars = 0;
+			var readings = 0L;
+			var design   = 0L;
+			var control  = 0L;
+			var over     = 0L;
+			var slower   = 0L;
+			string? first = null;
+
+			for (var one = 0; one < near; one++)
+			{
+				Grammar mutant;
+
+				try
+				{
+					mutant = one == 0 ? g : Near(Near(g, random, alphabet), random, alphabet);
+				}
+				catch (InvalidOperationException)
+				{
+					continue;
+				}
+
+				grammars++;
+
+				var seen = new HashSet<string>(StringComparer.Ordinal);
+
+				for (var turn = 0; turn < inputs; turn++)
+				{
+					var text = NearInput(family.Inputs.Select(static input => input == "-" ? "" : input).ToArray(), alphabet, random);
+
+					if (!seen.Add(text))
+						continue;
+
+					foreach (var find in new[] { false, true })
+					{
+						if (Answers(mutant, text, "", find) is not var (plain, armed))
+							continue;
+
+						// The memo past the step limit where the plain machine was not: read again with ten times the
+						// steps, and counted apart (the memo did not answer otherwise, it worked more).
+						if (armed == "over the limit")
+						{
+							slower++;
+
+							if (Answers(mutant, text, "", find, 10) is var (_, again))
+								armed = again;
+						}
+
+						readings++;
+
+						if (plain != armed)
+						{
+							design++;
+							first ??= $"DESIGN DIFFERS on {C0Text.Show(mutant)} input '{text}'{(find ? " (search)" : "")}: plain {plain} | with the memo {armed}";
+						}
+
+						if (family.Control.Length == 0 || Answers(mutant, text, family.Control, find) is not var (_, broken))
+							continue;
+
+						if (broken == "over the limit")
+							over++;
+						else if (broken != plain)
+							control++;
+					}
+				}
+			}
+
+			var good0 = same == family.Inputs.Length && design == 0 && (family.Control.Length == 0 || tells > 0);
+
+			if (!good0)
+				failed++;
+
+			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {family.Name} | {family.Class} | {family.Ingredient} | {(family.Control.Length == 0 ? "—" : family.Control)} | same {same}/{family.Inputs.Length} | {(family.Control.Length == 0 ? "—" : $"differs {tells}/{family.Inputs.Length}")} | {parsers} | {grammars}, {readings} | {design}{(slower > 0 ? $" ({slower} read in more steps with the memo than the limit, the plain machine under it)" : "")} | {(family.Control.Length == 0 ? "—" : control.ToString(CultureInfo.InvariantCulture))} | {(family.Control.Length == 0 ? "—" : over.ToString(CultureInfo.InvariantCulture))} |{(good0 ? "" : " **FAILS**")}"));
+
+			if (first != null)
+				Console.WriteLine("    " + first);
+		}
+
+		context?.Unload();
+
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"c0 families seed {seed}: {chosen.Length} families, {near} grammars near each x {inputs} inputs; {failed} FAIL (the design differs somewhere, or a control differs nowhere on its own inputs)"));
+
+		return failed == 0 ? 0 : 1;
+	}
+}

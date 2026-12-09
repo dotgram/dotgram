@@ -26,6 +26,7 @@ switch (args[0])
 	case "dump": return Dump(args);
 	case "run":  return Run(args);
 	case "diff": return Diff(args);
+	case "c0":   return MemoModel.C0Gate.Run(args);
 	// model ladder <name> <sizes> <plain|armed|dedup> | model diff <grammars> <seed> [inputs] | model pump <grammars> <seed> [inputs]
 	case "model":
 		return args[1] == "ladder"

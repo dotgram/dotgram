@@ -59,6 +59,18 @@ sealed class Atomic(Node body) : Node
 	public readonly Node Body = body;
 }
 
+/// <summary>
+/// A call whose value a guard reads when it has answered: the reading is taken only where the guard holds of what
+/// the call read, and where it does not the call is asked for its next reading.
+/// </summary>
+sealed class Guarded(CallN call, int kind) : Node
+{
+	public readonly CallN Call = call;
+
+	/// <summary>What is asked of the call's derivation: 0 its events are even in number, 1 they are no multiple of three, 2 its first alternatives taken are even in number.</summary>
+	public readonly int Kind = kind;
+}
+
 /// <summary>A recognizer of the host: 0 stands still and succeeds, 1 skips spaces and succeeds, 2 reads one of "+-" or fails.</summary>
 sealed class Host(int kind) : Node
 {
@@ -71,6 +83,12 @@ sealed class Grammar
 	public readonly List<Node> Bodies = [];
 	public int Root;
 	public bool[] Counted = [];
+
+	/// <summary>
+	/// The rules that come back to themselves where they stand with nothing left to read after the call back: an entry
+	/// of one where a live entry of it stands is read exactly as that one, and fails at once. The others are counted.
+	/// </summary>
+	public bool[] Marked = [];
 	public int[] Component = [];
 	public int[][] ComponentRules = [];
 	public int Nodes;
@@ -165,6 +183,69 @@ sealed class Grammar
 		}
 
 		ComponentRules = [.. components];
+		Marked         = new bool[n];
+
+		// A component is cut at once where every call back into it that can be reached without moving is the last
+		// thing its alternative reads, and stands in no look, group, or repetition that may turn again.
+		if (!Semantics.Legacy)
+			foreach (var members in ComponentRules)
+			{
+				var cut = true;
+
+				foreach (var member in members)
+					cut &= Passes(Bodies[member], Component[member], nulls, last: true, reads: false, inside: false);
+
+				if (cut)
+					foreach (var member in members)
+						Marked[member] = true;
+			}
+	}
+
+	/// <summary>
+	/// Whether every call into a component that a node reaches without moving passes on what follows it unchanged.
+	/// <paramref name="last"/>: nothing is written after the node in its alternative; <paramref name="reads"/>: something
+	/// after it has to read; <paramref name="inside"/>: it stands in a look, a group or a repetition that may turn again.
+	/// </summary>
+	bool Passes(Node node, int component, bool[] nulls, bool last, bool reads, bool inside)
+	{
+		switch (node)
+		{
+			case CallN call:
+				return Component[call.Rule] != component || !inside && !reads && last;
+
+			// A guard reads what the call answered: the call does not pass on what follows it unchanged.
+			case Guarded guarded:
+				return Component[guarded.Call.Rule] != component;
+
+			case Seq seq:
+			{
+				var after = new bool[seq.Items.Length];
+				var then  = reads;
+
+				for (var i = seq.Items.Length - 1; i >= 0; i--)
+				{
+					after[i] = then;
+					then    |= !Nullable(seq.Items[i], nulls);
+				}
+
+				for (var i = 0; i < seq.Items.Length; i++)
+				{
+					if (!Passes(seq.Items[i], component, nulls, last && i == seq.Items.Length - 1, after[i], inside))
+						return false;
+
+					if (!Nullable(seq.Items[i], nulls))
+						break;
+				}
+
+				return true;
+			}
+
+			case Alt alt:    return alt.Alts.All(item => Passes(item, component, nulls, last, reads, inside));
+			case Rep rep:    return Passes(rep.Body, component, nulls, last && rep.Max == 1, reads, inside || rep.Max != 1);
+			case Look look:  return Passes(look.Body, component, nulls, false, reads, true);
+			case Atomic one: return Passes(one.Body, component, nulls, false, reads, true);
+			default:         return true;
+		}
 	}
 
 	static void Number(Node node, ref int id)
@@ -184,6 +265,7 @@ sealed class Grammar
 			case Rep rep:    Number(rep.Body, ref id); break;
 			case Look look:  Number(look.Body, ref id); break;
 			case Atomic one: Number(one.Body, ref id); break;
+			case Guarded g:  Number(g.Call, ref id); break;
 		}
 	}
 
@@ -199,6 +281,7 @@ sealed class Grammar
 			case Alt alt:    return alt.Alts.Any(item => Nullable(item, nulls));
 			case Rep rep:    return rep.Min == 0 || Nullable(rep.Body, nulls);
 			case CallN call: return nulls[call.Rule];
+			case Guarded g:  return nulls[g.Call.Rule];
 			case Look:       return true;
 			case Atomic one: return Nullable(one.Body, nulls);
 			default:         throw new InvalidOperationException();
@@ -225,6 +308,7 @@ sealed class Grammar
 				break;
 			case Rep rep:    Standing(rep.Body, nulls, calls); break;
 			case CallN call: calls.Add(call.Rule); break;
+			case Guarded g:  calls.Add(g.Call.Rule); break;
 			case Look look:  Standing(look.Body, nulls, calls); break;
 			case Atomic one: Standing(one.Body, nulls, calls); break;
 		}
@@ -235,7 +319,7 @@ sealed class Grammar
 		var text = new StringBuilder();
 
 		for (var r = 0; r < Bodies.Count; r++)
-			text.Append(Names[r]).Append(Counted[r] ? "*" : "").Append(" = ").Append(Show(Bodies[r], 0)).Append('\n');
+			text.Append(Names[r]).Append(Counted[r] ? Marked[r] ? "!" : "*" : "").Append(" = ").Append(Show(Bodies[r], 0)).Append('\n');
 
 		return text.ToString();
 	}
@@ -252,6 +336,7 @@ sealed class Grammar
 			case Alt alt:    return Wrap(string.Join(" | ", alt.Alts.Select(item => Show(item, 0))), level > 0);
 			case Rep rep:    return Show(rep.Body, 2) + (rep.Min == 0 && rep.Max == 1 ? "?" : rep.Min == 0 && rep.Max == int.MaxValue ? "*" : rep.Min == 1 && rep.Max == int.MaxValue ? "+" : "{" + rep.Min + "," + (rep.Max == int.MaxValue ? "" : rep.Max.ToString(CultureInfo.InvariantCulture)) + "}");
 			case CallN call: return Names[call.Rule];
+			case Guarded g:  return Names[g.Call.Rule] + "~" + g.Kind;
 			case Look look:  return (look.Positive ? "?=" : "?!") + Show(look.Body, 2);
 			case Atomic one: return "{ " + Show(one.Body, 0) + " }";
 			default:         throw new InvalidOperationException();
@@ -302,11 +387,72 @@ sealed class Outcome
 	public long Steps;
 	public bool Gave;       // over the step limit
 	public long Cells, Ends, Marks;
+	public long Back, Kept;
+	public long[] Tripped = [];
 
 	public string Answer => Gave ? "gave up" : (Accepted ? "ok " + Start + ".." + End + " " + Derivation : "no") + " far=" + Furthest + " {" + Expected + "}";
 }
 
 sealed class GaveUp : Exception;
+
+/// <summary>What the generator's parsers do that the first model did otherwise, kept switchable so that the difference can be shown.</summary>
+static class Semantics
+{
+	/// <summary>
+	/// The first model's rule (MODEL_LEGACY=1): past the fewest, a turn that ends where it began is a reading that
+	/// failed, and the turn is asked for its next. The generator's parsers end the repetition there instead, and
+	/// take an option's turn whatever it read.
+	/// </summary>
+	public static readonly bool Legacy = Environment.GetEnvironmentVariable("MODEL_LEGACY") == "1";
+
+	public static bool EndsWhenStill(Rep rep)
+	{
+		return Legacy || rep.Max != 1;
+	}
+}
+
+/// <summary>What a guard asks of what a call read: a function of the call's derivation, so that two readings to one end can be told apart.</summary>
+static class Values
+{
+	/// <summary>Whether the guard holds of the events from <paramref name="last"/> back to, and not with, <paramref name="enter"/>.</summary>
+	public static bool Holds(int kind, Tr? last, Tr? enter)
+	{
+		var events = 0;
+		var firsts = 0;
+
+		for (var one = last; one != enter; one = one!.Prev)
+		{
+			if (one!.Kind == 3)
+				throw new InvalidOperationException("a guard was asked of a served call that was not read again");
+
+			events++;
+
+			if (one.Kind == 2 && one.B == 0)
+				firsts++;
+		}
+
+		return kind switch
+		{
+			0 => events % 2 == 0,
+			1 => events % 3 != 0,
+			_ => firsts % 2 == 0,
+		};
+	}
+}
+
+static class Texts
+{
+	/// <summary>How many characters of a literal the text holds at a place before the first that differs: a literal refuses there, as the generator's parsers say it.</summary>
+	public static int Common(string text, int p, string literal)
+	{
+		var at = 0;
+
+		while (at < literal.Length && p + at < text.Length && text[p + at] == literal[at])
+			at++;
+
+		return at;
+	}
+}
 
 /// <summary>The reference: readings by continuations, as written, with no memo of anything.</summary>
 sealed class Reference(Grammar g, string text, long limit)
@@ -318,6 +464,15 @@ sealed class Reference(Grammar g, string text, long limit)
 	int _furthest = -1;
 	readonly SortedSet<int> _expected = [];
 	int _looking;
+
+	/// <summary>
+	/// The other sentence for a guard: it is shown the first reading of each place its call ends at, and no later
+	/// reading that ends there. The memo answers so by itself; the parser without one would have to be made to.
+	/// </summary>
+	public bool FirstOfEachEnd;
+
+	/// <summary>How many readings a guard was asked of, and how many of them it refused.</summary>
+	public long Asked, Refused;
 
 	public const int EndWanted = 1_000_000;
 
@@ -381,6 +536,19 @@ sealed class Reference(Grammar g, string text, long limit)
 			_expected.Add(what);
 	}
 
+	/// <summary>A refusal that names nothing (a negative look, an entry cut): the place alone is told, as the generator's parsers tell it.</summary>
+	void Place(int p)
+	{
+		if (_looking > 0 || Semantics.Legacy)
+			return;
+
+		if (p > _furthest)
+		{
+			_furthest = p;
+			_expected.Clear();
+		}
+	}
+
 	bool Call(int rule, int p, Tr? tr, Func<int, Tr?, bool> k)
 	{
 		var sp = _standPos[rule];
@@ -390,8 +558,13 @@ sealed class Reference(Grammar g, string text, long limit)
 		{
 			if (sp == p + 1)
 			{
-				if (sc > _n - p)
+				// Cut at once where the rule is marked; else counted, one deeper than the input left plus one fails.
+				if (g.Marked[rule] || sc > _n - p)
+				{
+					Place(p);
+
 					return false;
+				}
 
 				_standCnt[rule] = sc + 1;
 			}
@@ -439,7 +612,7 @@ sealed class Reference(Grammar g, string text, long limit)
 				if (p + lit.Text.Length <= _n && string.CompareOrdinal(text, p, lit.Text, 0, lit.Text.Length) == 0)
 					return k(p + lit.Text.Length, tr);
 
-				Record(p, node.Id);
+				Record(p + Texts.Common(text, p, lit.Text), node.Id);
 
 				return false;
 
@@ -493,6 +666,29 @@ sealed class Reference(Grammar g, string text, long limit)
 			case CallN call:
 				return Call(call.Rule, p, tr, k);
 
+			case Guarded guarded:
+			{
+				var shown = FirstOfEachEnd ? new HashSet<int>() : null;
+
+				return Call(guarded.Call.Rule, p, tr, (e, t) =>
+				{
+					if (shown != null && !shown.Add(e))
+						return false;
+
+					Asked++;
+
+					if (!Values.Holds(guarded.Kind, t, tr))
+					{
+						Refused++;
+						Place(e);
+
+						return false;
+					}
+
+					return k(e, t);
+				});
+			}
+
 			case Look look:
 			{
 				_looking++;
@@ -500,6 +696,10 @@ sealed class Reference(Grammar g, string text, long limit)
 				var ok = Run(look.Body, p, tr, static (_, _) => true);
 
 				_looking--;
+
+				// A look that refuses names nothing: its place alone is told.
+				if (ok != look.Positive)
+					Place(p);
 
 				return ok == look.Positive && k(p, tr);
 			}
@@ -533,16 +733,32 @@ sealed class Reference(Grammar g, string text, long limit)
 		if (count < rep.Max)
 		{
 			var start = p;
+			var stood = false;
 
 			if (Run(rep.Body, p, tr, (e, t) =>
 			{
-				// Past the fewest, a turn that ends where it began is not taken.
-				if (e == start && count >= rep.Min)
-					return false;
+				// Past the fewest, a turn that ends where it began is not taken and ends the repetition: its other
+				// readings are not asked for. The search of the turn is stopped here, and the repetition is left
+				// below. An option's one turn is a turn whatever it read.
+				if (e == start && count >= rep.Min && Semantics.EndsWhenStill(rep))
+				{
+					if (Semantics.Legacy)
+						return false;
+
+					stood = true;
+
+					return true;
+				}
 
 				return RunRep(rep, e, count + 1, t, k);
 			}))
-				return true;
+			{
+				if (!stood)
+					return true;
+
+				// Left where the turn began, with nothing of the turn kept.
+				return k(p, tr);
+			}
 		}
 
 		return count >= rep.Min && k(p, tr);
@@ -560,6 +776,9 @@ sealed class Cell(int rule, int start, string kappa)
 	public bool Complete;
 	public long Returns;
 	public HashSet<(long, long)>? Marks;
+
+	/// <summary>An answer of the rule was not kept (the memo was over its limit): the list is never called complete.</summary>
+	public bool Lost;
 }
 
 /// <summary>A frame of what is still to be read: persistent, so that a way back holds it as it was.</summary>
@@ -574,6 +793,8 @@ sealed class K
 	public Cell? Cell;      // call: what it generates into, null where it is read plainly
 	public int Gen = -1;    // call: where its sentinel is among the ways
 	public Cell? Outer;     // call: the cell the caller generates into
+	public int Exit = -1;   // repetition: where the way out pushed before this turn is among the ways, -1 where none was
+	public Tr? Enter;       // guard: the events as they were before its call
 	public int Wanted = -1; // done: the end a rebuilt reading must have
 }
 
@@ -622,6 +843,34 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	public bool Rebuild = true;
 	public bool DedupOnly;   // armed without the marks inside a rule: for the positive control
 
+	/// <summary>
+	/// The most cells, answers and marks kept together, or -1 where there is no most. Past it nothing more is
+	/// remembered and the reading goes on: what is kept still answers, a call with no cell is read plainly, an answer
+	/// that is not kept is handed on all the same, and no list that lost one is ever called complete.
+	/// </summary>
+	public long Cap = -1;
+
+	/// <summary>Whether the marks of a reading-again are kept once the memo is over its limit (they are dropped when its search ends).</summary>
+	public bool CapWanted = true;
+
+	long _kept;
+
+	bool Full => Cap >= 0 && _kept >= Cap;
+
+	/// <summary>How much was remembered at the most: cells, answers and marks.</summary>
+	public long Kept => _kept;
+
+	/// <summary>
+	/// The work that went back over text: where a way back is taken, how far the position went back, plus one.
+	/// What the reading is armed by where it passes a budget.
+	/// </summary>
+	public long Back;
+
+	/// <summary>The steps at which <see cref="Back"/> first passed each budget asked for (<see cref="Budgets"/>), -1 where it never did.</summary>
+	public long[] Tripped = [];
+
+	public long[] Budgets = [];
+
 	/// <summary>How a served call is read again: bounded (by what is remembered, with marks by the wanted end), or plainly.</summary>
 	public bool RebuildPlain = Environment.GetEnvironmentVariable("MODEL_REBUILD") == "plain";
 
@@ -635,6 +884,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	{
 		return Guarded(() => From(0, whole: true));
 	}
+
+	/// <summary>What was remembered, for an oracle to hold to the sets of ends.</summary>
+	public IEnumerable<Cell> AllCells => _cells.Values;
 
 	/// <summary>The first place the root reads from, trying each start in turn: what is remembered is kept across the starts.</summary>
 	public Outcome Find()
@@ -672,6 +924,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		outcome.Cells    = _cells.Count;
 		outcome.Ends     = _cells.Values.Sum(static cell => (long)cell.Ends.Count);
 		outcome.Marks    = _cells.Values.Sum(static cell => (long)(cell.Marks?.Count ?? 0)) + _failed.Count;
+		outcome.Back     = Back;
+		outcome.Tripped  = Tripped;
+		outcome.Kept     = _kept;
 
 		return outcome;
 	}
@@ -697,6 +952,23 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		}
 
 		return outcome;
+	}
+
+	/// <summary>The events after a point, served calls written out: what a guard is asked of.</summary>
+	Tr? ExpandedSince(Tr? last, Tr? enter)
+	{
+		Tr? tail = null;
+		var events = new List<Tr>();
+
+		for (var one = last; one != enter; one = one!.Prev)
+			events.Add(one!);
+
+		events.Reverse();
+
+		foreach (var one in events)
+			tail = new Tr(tail, one.Kind, one.A, one.B, one.Stand);
+
+		return Expanded(tail);
 	}
 
 	/// <summary>Served calls written out: each is the first reading of its rule from its place that ends where it was served to.</summary>
@@ -730,6 +1002,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 				sub._cells       = _cells;
 				sub._failed      = _failed;
 				sub._wantedOfAll = _wantedOfAll ??= [];
+				sub.Cap          = Cap;
+				sub.CapWanted    = CapWanted;
+				sub._kept        = _kept;
 			}
 
 			var read  = sub.Reread(one.A, one.B, stand.AsSpan(0, stand.Length - 1).ToArray(), end);
@@ -737,6 +1012,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			RereadCount++;
 
 			_steps += sub._steps;
+			_kept   = Math.Max(_kept, sub._kept);
 
 			if (read == null)
 				throw new InvalidOperationException($"a served reading of rule {one.A} from {one.B} to {end} was not found again");
@@ -799,6 +1075,19 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			_expected.Add(what);
 	}
 
+	/// <summary>A refusal that names nothing (a negative look, an entry cut): the place alone is told, as the generator's parsers tell it.</summary>
+	void Place(int p)
+	{
+		if (_look > 0 || Semantics.Legacy)
+			return;
+
+		if (p > _furthest)
+		{
+			_furthest = p;
+			_expected.Clear();
+		}
+	}
+
 	string Kappa(int rule, int p, int[] stand)
 	{
 		if (!g.Counted[rule])
@@ -836,7 +1125,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 							continue;
 						}
 
-						Record(_p, node.Id);
+						Record(_p + Texts.Common(text, _p, lit.Text), node.Id);
 
 						break;
 
@@ -940,6 +1229,12 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 						break;
 					}
 
+					case Guarded guarded:
+						_k   = new K { Kind = 6, Node = guarded, Enter = _tr, Next = _k };
+						node = guarded.Call;
+
+						continue;
+
 					case Look look:
 						Push(new Entry { Kind = 2, Node = look });
 						_k = new K { Kind = 4, Node = look, Start = _ways.Count - 1, Next = _k };
@@ -1011,9 +1306,21 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 				{
 					var rep = (Rep)k.Node!;
 
-					// Past the fewest, a turn that ends where it began is not taken.
-					if (_p == k.Start && k.Index >= rep.Min)
-						break;
+					// Past the fewest, a turn that ends where it began is not taken and ends the repetition: what it
+					// opened goes, the way out its head pushed with it, and the repetition is left where the turn
+					// began. Its other readings are not asked for. An option's one turn is a turn whatever it read.
+					if (_p == k.Start && k.Index >= rep.Min && Semantics.EndsWhenStill(rep))
+					{
+						if (Semantics.Legacy)
+							break;
+
+						var way = _ways[k.Exit];
+
+						Drop(k.Exit);
+						Restore(way);
+
+						continue;
+					}
 
 					var count = k.Index + 1;
 
@@ -1064,12 +1371,21 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 							break;
 						}
 
-						cell.Index[_p] = cell.Ends.Count;
-						cell.Ends.Add(_p);
-						gen.Aux++;
+						if (Full)
+						{
+							// Not kept, and handed on all the same: the list has lost an answer and is never complete.
+							cell.Lost = true;
+						}
+						else
+						{
+							cell.Index[_p] = cell.Ends.Count;
+							cell.Ends.Add(_p);
+							gen.Aux++;
+							_kept++;
 
-						if (Broken == "eager")
-							cell.Complete = true;
+							if (Broken == "eager")
+								cell.Complete = true;
+						}
 					}
 
 					_stand = k.Saved!;
@@ -1086,18 +1402,39 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					var look = (Look)k.Node!;
 					var mark = _ways[k.Start];
 
-					_ways.RemoveRange(k.Start, _ways.Count - k.Start);
+					Drop(k.Start);
 					Restore(mark);
 
 					if (look.Positive)
 						continue;
 
+					Place(_p);
+
 					break;
+				}
+
+				case 6:
+				{
+					// The call answered: the guard is asked of what it read. A call that was served is read again for
+					// it, within bounds: that is the first reading that ends here, and the only one the guard is shown.
+					var guarded = (Guarded)k.Node!;
+					var read    = armed ? ExpandedSince(_tr, k.Enter) : _tr;
+
+					if (!Values.Holds(guarded.Kind, read, armed ? null : k.Enter))
+					{
+						Place(_p);
+
+						break;
+					}
+
+					_k = k.Next;
+
+					continue;
 				}
 
 				default:
 					// The group read: the ways it opened are dropped, and what it read stands.
-					_ways.RemoveRange(k.Start, _ways.Count - k.Start);
+					Drop(k.Start);
 					_k = k.Next;
 
 					continue;
@@ -1117,16 +1454,19 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	{
 		if (count < rep.Max)
 		{
+			var exit = -1;
+
 			if (count >= rep.Min)
 			{
 				var saved = _k;
 
 				_k = outer;
 				Push(new Entry { Kind = 1 });
-				_k = saved;
+				_k   = saved;
+				exit = _ways.Count - 1;
 			}
 
-			_k   = new K { Kind = 2, Node = rep, Index = count, Start = _p, Next = outer };
+			_k   = new K { Kind = 2, Node = rep, Index = count, Start = _p, Next = outer, Exit = exit };
 			node = rep.Body;
 
 			return true;
@@ -1148,6 +1488,22 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		if (Broken == "wantedcoarse")
 			sig = (sig.Item1, (long)_p << 32);
 
+		// The reading-again's marks without the bit "a turn began here", the counts kept.
+		if (Broken == "wantednoturn")
+		{
+			long state = 17;
+
+			for (var up = rest; up != null && up.Kind != 3; up = up.Next)
+				if (up.Kind == 2)
+				{
+					var rep = (Rep)up.Node!;
+
+					state = state * 31 + Math.Min(up.Index, rep.Max == int.MaxValue ? rep.Min : rep.Max);
+				}
+
+			sig = (sig.Item1, ((long)_p << 32) ^ state);
+		}
+
 		if (_wantedFailed!.Contains(sig))
 		{
 			CutByWanted++;
@@ -1155,7 +1511,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			return false;
 		}
 
-		Push(new Entry { Kind = 7, Sig = sig });
+		Push(new Entry { Kind = Full && !CapWanted ? 8 : 7, Sig = sig });
 
 		return true;
 	}
@@ -1205,7 +1561,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			return false;
 		}
 
-		Push(new Entry { Kind = 6, Cell = cell, Sig = sig, Returns = cell.Returns });
+		Push(new Entry { Kind = Full ? 8 : 6, Cell = cell, Sig = sig, Returns = cell.Returns });
 
 		return true;
 	}
@@ -1225,7 +1581,14 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		var key = (rule, _p, Broken == "nokappa" ? "" : Kappa(rule, _p, _stand), Broken != "nolook" && _look > 0);
 
 		if (!_cells.TryGetValue(key, out var cell))
+		{
+			// Over the limit nothing new is remembered: the rule is read as it would be without the memo.
+			if (Full)
+				return Begin(rule, null, call, ref node) ? 1 : 0;
+
 			_cells[key] = cell = new Cell(rule, _p, key.Item3);
+			_kept++;
+		}
 
 		if (cell.Ends.Count > 0)
 		{
@@ -1254,12 +1617,13 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 			if (sp == _p + 1)
 			{
-				if (sc > _n - _p)
+				if (g.Marked[rule] || sc > _n - _p)
 				{
 					if (cell != null)
 						cell.Complete = true;
 
 					CutByCount++;
+					Place(_p);
 
 					return false;
 				}
@@ -1328,6 +1692,49 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		_cur   = entry.Cur;
 	}
 
+	/// <summary>Everything from a marked place was read: the place is remembered, unless nothing more is.</summary>
+	void Marked(Entry entry)
+	{
+		var cell = entry.Cell!;
+
+		// Over the limit, and where the cell lost an answer a reading through here may have ended at: not remembered.
+		if (Full || cell.Lost)
+			return;
+
+		_kept++;
+
+		// No reading of the rule came through here: nothing can, whatever entered the rule.
+		if (cell.Returns == entry.Returns)
+			_failed.Add((entry.Sig.Item1, entry.Sig.Item2, entry.P == cell.Start && Broken != "nokappaplace" ? cell.Kappa : "", Broken != "nolook" && entry.Look > 0));
+		else if (Broken == "globalmarks")
+			_failed.Add((entry.Sig.Item1, entry.Sig.Item2, "", entry.Look > 0));
+		else
+			(cell.Marks ??= []).Add(entry.Sig);
+	}
+
+	/// <summary>
+	/// The ways from a place on are given up: a look answered, a group was read, a turn stood still. What they
+	/// would have said had they been exhausted is not said: a place given up is not marked read, and a rule whose
+	/// reading was given up is not called complete. The two controls say it all the same.
+	/// </summary>
+	void Drop(int from)
+	{
+		if (Broken is "abandonmarks" or "abandoncomplete")
+			for (var at = _ways.Count - 1; at >= from; at--)
+			{
+				var entry = _ways[at];
+
+				if (Broken == "abandonmarks" && entry.Kind == 6)
+					Marked(entry);
+				else if (Broken == "abandonmarks" && entry.Kind == 7)
+					_wantedFailed!.Add(entry.Sig);
+				else if (Broken == "abandoncomplete" && entry.Kind == 4)
+					entry.Cell!.Complete = true;
+			}
+
+		_ways.RemoveRange(from, _ways.Count - from);
+	}
+
 	/// <summary>The latest way back taken: 1 where a node is to be read, 2 where a frame is returned to, 0 where none is left.</summary>
 	int Fail(ref Node node)
 	{
@@ -1336,6 +1743,16 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			var entry = _ways[^1];
 
 			_ways.RemoveAt(_ways.Count - 1);
+
+			// A way that is taken up again (a choice's next alternative, a repetition left, a look answered).
+			if (entry.Kind <= 2 && Budgets.Length > 0)
+			{
+				Back += Math.Max(0, _p - entry.P) + 1;
+
+				for (var at = 0; at < Budgets.Length; at++)
+					if (Tripped[at] < 0 && Back > Budgets[at])
+						Tripped[at] = _steps;
+			}
 
 			switch (entry.Kind)
 			{
@@ -1366,6 +1783,8 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					if (!((Look)entry.Node!).Positive)
 						return 2;
 
+					Place(_p);
+
 					continue;
 
 				case 3:
@@ -1375,6 +1794,10 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					// Everything from this place was read, and none of it ended where the reading has to.
 					_wantedFailed!.Add(entry.Sig);
 
+					continue;
+
+				case 8:
+					// A place that was not to be marked (the memo over its limit): nothing to say of it.
 					continue;
 
 				case 4:
@@ -1392,8 +1815,11 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 						return 2;
 					}
 
-					cell.Complete = true;
-					Completed++;
+					if (!cell.Lost)
+					{
+						cell.Complete = true;
+						Completed++;
+					}
 
 					continue;
 				}
@@ -1427,19 +1853,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 				}
 
 				default:
-				{
-					var cell = entry.Cell!;
-
-					// No reading of the rule came through here: nothing can, whatever entered the rule.
-					if (cell.Returns == entry.Returns)
-						_failed.Add((entry.Sig.Item1, entry.Sig.Item2, entry.P == cell.Start && Broken != "nokappaplace" ? cell.Kappa : "", Broken != "nolook" && entry.Look > 0));
-					else if (Broken == "globalmarks")
-						_failed.Add((entry.Sig.Item1, entry.Sig.Item2, "", entry.Look > 0));
-					else
-						(cell.Marks ??= []).Add(entry.Sig);
+					Marked(entry);
 
 					continue;
-				}
 			}
 		}
 
