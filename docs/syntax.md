@@ -737,6 +737,13 @@ before the lookahead (`GRAM4006`): the lookahead is a reading of its own and is 
 A guard reads nothing, so it needs no lookahead around it — `?=(when @(g))` is `when @(g)`,
 and `?!(when @(g))` is `when @(!(g))`.
 
+Nor is a guard certain to run on a path that is tried. Where the token that stands next is
+none that could follow the guard, the path fails whatever the guard would answer, and a
+reading that records nothing — the quiet reading of §6 — may leave the path there without
+calling the guard. A reading that says what it refused calls the guard where it is written, so
+the words of a refusal do not depend on this. A guard is asked a question; it is never told
+that something happened (§7.2).
+
 If the guard names a capture whose value is built by `=>`, that value has to exist before
 the guard can be called. The parser builds it at that point and caches it on the current
 derivation. Acceptance reuses exactly the same value; the construction is not called a
@@ -4074,7 +4081,9 @@ ordinary C# rules.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects
-  that require rollback.
+  that require rollback. A `when` guard may also be left uncalled on a path that fails
+  without it: in a quiet reading, where the token that stands next could not follow the
+  guard (§3.6). Its code may count neither on how often it is called nor on being called.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
   changes while the input is read. The same holds of a `=>` construction whose value such a
