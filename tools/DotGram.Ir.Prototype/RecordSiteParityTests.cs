@@ -46,7 +46,7 @@ public sealed class RecordSiteParityTests
 	}
 
 	/// <summary>The sets a refusal says, each as its items, a guard spelled as the readings spell it.</summary>
-	sealed record Sets(List<string[]> Each)
+	internal sealed record Sets(List<string[]> Each)
 	{
 		public override string ToString()
 		{
@@ -85,7 +85,7 @@ public sealed class RecordSiteParityTests
 	}
 
 	/// <summary>What the generated parser kept of a refusal, set by set in its order.</summary>
-	static Sets Kept(string[]? first, string[][]? tied)
+	internal static Sets Kept(string[]? first, string[][]? tied)
 	{
 		var sets = new List<string[]>();
 
@@ -99,7 +99,7 @@ public sealed class RecordSiteParityTests
 	}
 
 	/// <summary>What the evaluator said: one set a label, as the comparison of the refusal spike takes it.</summary>
-	static Sets Said(IrOutcome outcome)
+	internal static Sets Said(IrOutcome outcome)
 	{
 		return new Sets([.. outcome.Said.Select(static one => new[] { Item(one) })]);
 	}
