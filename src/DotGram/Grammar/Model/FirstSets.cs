@@ -109,6 +109,9 @@ static class FirstSets
 		/// each, and the fixed point in <c>FollowSets</c> stops growing only because a union
 		/// of the same sets is the same list rather than a longer spelling of it.
 		/// </remarks>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public static First Chars(IEnumerable<CharRange> ranges, bool ends = false)
 		{
 			var merged = Normalized(ranges);
@@ -116,6 +119,9 @@ static class FirstSets
 			return merged.Count == 0 && !ends ? None : new First(false, false, merged, ends);
 		}
 
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		internal static IReadOnlyList<CharRange> Normalized(IEnumerable<CharRange> ranges)
 		{
 			// Worked in a list kept for the thread and handed back as an array of exactly what
@@ -188,6 +194,9 @@ static class FirstSets
 		public bool IsKnown => !Anything && !Nothing;
 
 		/// <summary>Both, for a place either could begin.</summary>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public First Or(First other)
 		{
 			if (Anything || other.Anything) return All;
@@ -270,6 +279,9 @@ static class FirstSets
 		/// unknown operand — <c>?="@(" &amp; text: @CSharp</c> begins with <c>'@'</c>,
 		/// whatever the external would say for itself.
 		/// </remarks>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public First And(First other)
 		{
 			if (other.Anything)           return this;
@@ -308,6 +320,9 @@ static class FirstSets
 
 		/// <summary>Whether this says everything that one does.</summary>
 		/// <remarks>What a fixed point is reached by: nothing new was said this time round.</remarks>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public bool Covers(First other)
 		{
 			if (Anything)
@@ -333,6 +348,9 @@ static class FirstSets
 			return true;
 		}
 
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public bool Overlaps(First other)
 		{
 			if (Nothing  || other.Nothing)  return false;
@@ -361,6 +379,9 @@ static class FirstSets
 		/// walks above need. Lists built here already are, and are returned as they are; a
 		/// <see cref="First"/> built by hand from a public constructor may not be.
 		/// </summary>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		static IReadOnlyList<CharRange> Maximal(IReadOnlyList<CharRange> ranges)
 		{
 			for (var at = 0; at < ranges.Count; at++)
@@ -1571,6 +1592,9 @@ static class FirstSets
 	}
 
 	/// <summary>Both, where both are known; not known where either is not.</summary>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	static First? Or(First? one, First? other)
 	{
 		return one is null || other is null || one.Anything || other.Anything ? null : one.Or(other);
@@ -2114,6 +2138,9 @@ static class FirstSets
 	/// would never have stopped. <see cref="First.Normalized"/> sorts and merges, so equal
 	/// sets really do have equal sequences.
 	/// </remarks>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	public static bool Same(First one, First other)
 	{
 		if (one.Anything != other.Anything || one.Nothing != other.Nothing || one.Ends != other.Ends ||
@@ -2387,6 +2414,9 @@ static class FirstSets
 	/// together — the direction that admits too much, and so proves too little, rather than
 	/// the one that proves something false.
 	/// </remarks>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	public static First Precedes(Node node, First after, RecognitionGraph graph)
 	{
 		var first = Of(node, graph);

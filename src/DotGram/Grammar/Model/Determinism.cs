@@ -812,7 +812,12 @@ static class Determinism
 			{
 				// Out of a rule: taken off the path, as the recursion did on its way back up.
 				case QuestionKind.Leave:
-					asked[question.Rule!].RemoveAt(asked[question.Rule!].Count - 1);
+					// An experiment of a measurement (PhaseMetrics.Experiment, bit 2): what was asked stays asked for
+					// the rest of the walk, so a rule of a cycle met again under the same continuation, in another
+					// place, is not walked again. The walk is one conjunction: a question it has left answered yes,
+					// or the walk would have ended.
+					if ((PhaseMetrics.Experiment & 2) == 0)
+						asked[question.Rule!].RemoveAt(asked[question.Rule!].Count - 1);
 
 					continue;
 

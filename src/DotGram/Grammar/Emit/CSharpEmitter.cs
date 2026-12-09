@@ -577,7 +577,14 @@ static partial class CSharpEmitter
 		PhaseMetrics.Next("CompileRules");
 
 		foreach (var compiled in candidates)
+		{
+			// An experiment of a measurement, never a build's: the states of a machine the readers are
+			// written for are compiled and not printed, and this asks what is left without them.
+			if (compiled.Direct && (PhaseMetrics.Experiment & 1) != 0)
+				continue;
+
 			compiled.Machine.CompileRules();
+		}
 
 		PhaseMetrics.Next("Buffered machines");
 		AddBufferedMachines(graph, results, candidates, options, basis, overKinds, diagnostics);

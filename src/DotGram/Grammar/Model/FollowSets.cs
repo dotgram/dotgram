@@ -172,6 +172,9 @@ static class FollowSets
 				: this with { BeginsBehind = begins, Behind = behind };
 		}
 
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public Continuation Or(Continuation other)
 		{
 			var joined = new Continuation(Plain.Or(other.Plain), AfterSeam.Or(other.AfterSeam), Lead.Or(other.Lead));
@@ -185,6 +188,9 @@ static class FollowSets
 				: joined with { View = new Split(Taught.Or(other.Taught)) };
 		}
 
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public bool Covers(Continuation other)
 		{
 			return Plain.Covers(other.Plain) && AfterSeam.Covers(other.AfterSeam) && Lead.Covers(other.Lead) &&
@@ -348,6 +354,9 @@ static class FollowSets
 		public bool IsNothing => _kind == 1;
 
 		/// <summary>The join: what is known of two ways in at once.</summary>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public Lead Or(Lead other)
 		{
 			if (IsNothing)  return other;
@@ -424,6 +433,9 @@ static class FollowSets
 		/// so a test that answered "no" to two values whose join is the first of them would
 		/// send the walk round for ever.
 		/// </summary>
+#if DOTGRAM_HOT
+		[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 		public bool Covers(Lead other)
 		{
 			return IsUnknown || other.IsNothing ||
@@ -766,6 +778,9 @@ static class FollowSets
 	/// rule is told about its callers has to agree with what the compiler works out inside
 	/// them, or a repetition would be held to something nobody meant.
 	/// </remarks>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	public static Continuation Precedes(
 		Node node, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
@@ -950,6 +965,9 @@ static class FollowSets
 		return first.IsKnown && !first.Ends ? first : null;
 	}
 
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	static Continuation ComputePrecedes(
 		Node node, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
@@ -979,6 +997,9 @@ static class FollowSets
 	/// narrowed there at all.
 	/// </para>
 	/// </remarks>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	static Continuation Behind(Node node, Continuation made, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
 		if (graph.OverKinds || AtEnd(node, graph))
@@ -1013,6 +1034,9 @@ static class FollowSets
 	}
 
 	/// <summary>The two character halves, which is what this answered before there was a third.</summary>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	static Continuation Characters(
 		Node node, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
@@ -1164,6 +1188,9 @@ static class FollowSets
 	}
 
 	/// <summary>The plain half alone, as it always was.</summary>
+#if DOTGRAM_HOT
+	[System.Runtime.CompilerServices.MethodImpl((System.Runtime.CompilerServices.MethodImplOptions)512)] // AggressiveOptimization: an experiment of a measurement
+#endif
 	public static FirstSets.First Plainly(Node node, FirstSets.First after, RecognitionGraph graph)
 	{
 		if (graph is null)

@@ -50,6 +50,12 @@ static class PhaseMetrics
 	/// </summary>
 	internal static Action<string, bool>? Boundary;
 
+	/// <summary>
+	/// Switches of a measurement's experiments, a bit each: what a step costs is asked by leaving it out.
+	/// Never set by a build; what is compiled with a bit set is not a parser anyone is given.
+	/// </summary>
+	internal static int Experiment;
+
 	/// <summary>Every tree a thread has begun, for the report.</summary>
 	static readonly List<Tree> Trees = [];
 

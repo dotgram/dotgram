@@ -53,6 +53,12 @@
 		<DefineConstants>$(DefineConstants);DOTGRAM_PHASES</DefineConstants>
 	</PropertyGroup>
 
+	<!-- An experiment of a measurement: the kernels of the first and follow sets compiled optimized at once
+	     (`-p:DotGramHot=true`), for what a first compilation in a process pays in unoptimized code. -->
+	<PropertyGroup Condition="'$(DotGramHot)' == 'true'">
+		<DefineConstants>$(DefineConstants);DOTGRAM_HOT</DefineConstants>
+	</PropertyGroup>
+
 	<PropertyGroup Label="Enabled Polyfills">
 		<!-- netstandard2.0 is forced on us by Roslyn; these bring back the modern
 		     types without adding a runtime dependency — Meziantou.Polyfill is itself
