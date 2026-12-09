@@ -975,7 +975,7 @@ sealed partial class Machine
 	/// (the probe's <c>break=</c>): <c>lookasrecorded</c> (a failure inside a look goes to the recorded class),
 	/// <c>nostrength</c> (a climbing rule's bit is asked and set at every strength), <c>lookends</c> (the scratch's
 	/// own success half inside a look), <c>sharedpart</c> (every remembered alternative shares one bit),
-	/// <c>noranout</c> (a hit does not write again how far the unit read).
+	/// <c>nostrengthrule</c> (only the rule's bit at every strength, the turn's keeps it).
 	/// </summary>
 	internal static string PrototypeBreak = "";
 
@@ -994,7 +994,7 @@ sealed partial class Machine
 	/// </summary>
 	string Strength(RuleSymbol rule)
 	{
-		return _graph.Climbing.ContainsKey(rule) && !Breaks("nostrength") ? "power == 0 && " : "";
+		return _graph.Climbing.ContainsKey(rule) && !Breaks("nostrength") && !Breaks("nostrengthrule") ? "power == 0 && " : "";
 	}
 
 	/// <summary>
