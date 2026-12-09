@@ -11,9 +11,10 @@
 		<OutputType>Exe</OutputType>
 	</PropertyGroup>
 
-	<!-- Throw-away evidence, and deliberately outside DotGram.slnx: a sketch of a neutral execution
-	     tree between the recognition graph and the printed parser, an evaluator that holds its
-	     contracts, and printers of it for TypeScript and C. Its tests run node and gcc, which the
+	<!-- Throw-away evidence, and deliberately outside DotGram.slnx: a lowering of the recognition
+	     graph into the generator's execution tree (src/DotGram/Grammar/Ir, which the generator
+	     itself does not yet make or print), an evaluator that holds the tree's contracts, a check
+	     of its shape, and printers of it for TypeScript and C. Its tests run node and gcc, which the
 	     build servers do not have, so it is built and run by path; a test that needs a tool that is
 	     absent is skipped. Nothing here ships and nothing else references it. -->
 

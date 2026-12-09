@@ -385,10 +385,26 @@ sealed partial class IrLowering
 		var following = _follow.TryGetValue(rule, out var known) ? known : FollowSets.Continuation.All;
 		var lowered   = Lower(body, following, []);
 
-		function.Body      = new IrStmt.Scope(_slots, lowered);
+		// A slot has one lifetime: where a scope inside the body declares it — the start of a text a
+		// capture cuts — the function's own scope does not declare it again.
+		var inside = new HashSet<IrSlot>(ReferenceEqualityComparer.Instance);
+
+		Declared(lowered, inside);
+
+		function.Body      = new IrStmt.Scope([.. _slots.Where(slot => !inside.Contains(slot))], lowered);
 		function.Result    = _result;
 		function.SlotCount = _slots.Count;
 		function.Complete  = _complete;
+	}
+
+	/// <summary>The slots the scopes of a statement declare.</summary>
+	static void Declared(IrStmt stmt, HashSet<IrSlot> into)
+	{
+		if (stmt is IrStmt.Scope scope)
+			into.UnionWith(scope.Slots);
+
+		foreach (var child in stmt.Children)
+			Declared(child, into);
 	}
 
 	bool Valued(RuleSymbol rule)
