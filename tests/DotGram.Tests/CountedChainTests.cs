@@ -141,6 +141,16 @@ public sealed class CountedChainTests
 		("BracesApart", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ({ 'b' & 'c' } | 'x' & 'c')\nparse T", null),
 		("BracesThenRun", "X = { 'b' & 'c' }\nT = A & 'z'\nA = 'a' & when @(true) | @Still & A & X & 'b'*\nparse T", null),
 		("WideCountAlone", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & 'b' & 'c'{9}\nparse T", null),
+
+		// A turn of a repetition that is one test of one character is one reading of it, whichever of its alternatives
+		// would read the character: the parser writes one test and keeps no way back into the choice.
+		("OneCharacterTurns", "W = 'b' | ['b'..'c']\nG = 'a' & when @(true) | @Still & G & '+' & (W | 'b')+\nparse G", null),
+
+		// A recognizer the call back is read past read nothing where the rule was entered, and asked there again, where
+		// another alternative begins with it, reads nothing again: that alternative is read without it. Any other
+		// recognizer an alternative begins with reads whatever it reads, here the 'b' the first alternative reads.
+		("HookLeadsBase", "N = ['0'..'9']+\nA = N & when @(true) | @Ws & A & '+' & N | @Ws & '(' & N & ')'\nparse A", null),
+		("OtherHookLeadsBase", "T = A & 'z'\nA = 'b' & 'x' & when @(true) | @SkipB & 'x' | @Still & A & 'c'\nparse T", Reentry.Unchained.Recognizer),
 	];
 
 	/// <summary>A shape with the base last and with the base first: the same cycle, the same answer.</summary>
@@ -280,6 +290,7 @@ public sealed class CountedChainTests
 	[InlineData("HookAfterRun", "having read ['0'..'9'], 'G' may go on with @Ws or with ['0'..'9']")]
 	[InlineData("BracesBeside", "'A' may go on with { \"bc\" } or with 'b', and { \"bc\" }, braces that keep one reading whatever follows them, may read just what the other way reads")]
 	[InlineData("BracedRule", "'A' may go on with 'X' or with 'b'")]
+	[InlineData("OtherHookLeadsBase", "where it begins, 'A' may go on with @SkipB or with 'b'")]
 	[InlineData("Recursive", "'A' reads 'P', a rule that calls itself, which the build cannot follow to the characters it reads")]
 	[InlineData("Recursive", "or keep one reading of it with braces, '{ P }', where it is called")]
 	[InlineData("BackReference", "reads the back-reference '$q', whose text is whatever its binding read")]
@@ -379,6 +390,8 @@ public sealed class CountedChainTests
 	[InlineData("SeamsMeet", false)]
 	[InlineData("BracedRecursive", true)]
 	[InlineData("BracedRecursive", false)]
+	[InlineData("OneCharacterTurns", true)]
+	[InlineData("OneCharacterTurns", false)]
 	public void A_chain_past_recognizers_and_braces_refuses_in_quadratic_work(string name, bool direct)
 	{
 		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
@@ -389,6 +402,7 @@ public sealed class CountedChainTests
 			"CommentTrivia"    => terms => new StringBuilder().Insert(0, "1 /*c*/ + // d\n ", terms).ToString(),
 			"SeamsMeet"        => terms => new StringBuilder().Insert(0, "1 /*c*/ + /*d*/ /*e*/ ", terms).ToString(),
 			"BracedRecursive"  => terms => new StringBuilder().Insert(0, "x+", terms).ToString() + "!",
+			"OneCharacterTurns" => terms => "a" + new StringBuilder().Insert(0, "+bb", terms).ToString() + "!",
 			_                  => terms => new StringBuilder().Insert(0, "1+", terms).ToString(),
 		};
 
@@ -444,6 +458,7 @@ public sealed class CountedChainTests
 		static bool Tick(System.ReadOnlySpan<char> read) { return Tick(read.Length); }
 		static bool Tick(int length) { Ends[length] = Ends.TryGetValue(length, out var count) ? count + 1 : 1; return false; }
 		static bool Still(System.ReadOnlySpan<char> input, ref int p) { return true; }
+		static bool Stay(System.ReadOnlySpan<char> input, ref int p) { return true; }
 		static bool SkipB(System.ReadOnlySpan<char> input, ref int p) { if (p < input.Length && input[p] == 'b') p++; return true; }
 		static bool TakeB(System.ReadOnlySpan<char> input, ref int p) { if (p < input.Length && input[p] == 'b') { p++; return true; } return false; }
 		static bool RunB(System.ReadOnlySpan<char> input, ref int p) { while (p < input.Length && input[p] == 'b') p++; return true; }
@@ -510,6 +525,49 @@ public sealed class CountedChainTests
 	}
 
 	/// <summary>
+	/// Counted cycles through two rules, made up likewise: each rule calls the other past a recognizer that stands and
+	/// reads some of <see cref="Parts"/> after the call, or nothing; the second rule has a base of its own or none; and a
+	/// base begins, in some, with a recognizer the calls are read past — which reads nothing there — or with one that may
+	/// read.
+	/// </summary>
+	static IEnumerable<string> MadeUpRounds(int count)
+	{
+		string[] first  = ["'a'", "'a'+", "{ 'a'+ }", "@Still & 'a'", "@Stay & 'a'", "@SkipB & 'a'", "@TakeB", "'a' & 'b'?", "Y"];
+		string[] second = ["", "", "'c' | ", "'a' & 'c' | ", "@Still & 'c' | ", "@Stay & 'b' | ", "@SkipB & 'c' | ", "{ 'b' & 'c' } | ", "X | ", "'b' | "];
+		string[] trivia = ["", "", "", "trivia = { ['_']* }\n", "trivia = ['_']*\n"];
+
+		var random = new Random(20261210);
+		var seen   = new HashSet<string>();
+
+		string Part()
+		{
+			return Parts[random.Next(Parts.Length)];
+		}
+
+		string After()
+		{
+			return random.Next(5) switch
+			{
+				0 => "",
+				1 => $" & {Part()} & {Part()}",
+				2 => $" & ({Part()} | {Part()})",
+				_ => $" & {Part()}",
+			};
+		}
+
+		while (seen.Count < count)
+		{
+			var spaced = trivia[random.Next(trivia.Length)];
+			var cycle  = $"T = x: A & when @(Tick(x))\nA = {first[random.Next(first.Length)]} & when @(true) | @Still & B{After()}\nB = {second[random.Next(second.Length)]}@Stay & A{After()}\nparse T";
+			var words  = cycle.Split(' ', '(', ')', '{', '}', '&', '|', '\n');
+			var text   = spaced + string.Concat(Named.Where(rule => words.Contains(rule.Name)).Select(static rule => rule.Rule + "\n")) + cycle;
+
+			if (seen.Add(text))
+				yield return text;
+		}
+	}
+
+	/// <summary>
 	/// How often at most the cycle hands its caller a reading that ends at one place, on any input up to a length, as a
 	/// multiple of how often it hands over its shortest reading — a base alone, read one way, and handed over once each
 	/// time the input is read, which a refused one is more than once.
@@ -549,14 +607,16 @@ public sealed class CountedChainTests
 	/// something read after its call back, hands its caller one reading for each end, on every input of up to six
 	/// characters of its alphabet — that is what "reads no text in two ways" has to mean for the count to cost no more
 	/// than it says. And the family holds what the test is for: cycles the build refuses for what they read that hand
-	/// out several readings of one end once the chain test is taken away.
+	/// out several readings of one end once the chain test is taken away. Through one rule, and through two.
 	/// </summary>
-	[Fact]
-	public void A_chain_hands_its_caller_one_reading_for_each_end()
+	[Theory]
+	[InlineData(false, 15, 10)]
+	[InlineData(true, 10, 15)]
+	public void A_chain_hands_its_caller_one_reading_for_each_end(bool rounds, int fewestChains, int fewestMultiplied)
 	{
 		var (chains, refused, multiplied) = (0, 0, 0);
 
-		foreach (var grammar in MadeUp(120))
+		foreach (var grammar in rounds ? MadeUpRounds(120) : MadeUp(120))
 		{
 			var alphabet = grammar.Contains("trivia", StringComparison.Ordinal) ? "abc_" : "abc";
 			var result   = Compiled(grammar, chainTest: true);
@@ -593,10 +653,10 @@ public sealed class CountedChainTests
 			}
 		}
 
-		TestContext.Current.SendDiagnosticMessage($"{chains} chains with one reading for each end; {refused} refused for what they read, {multiplied} of them with several readings of one end within five characters");
+		TestContext.Current.SendDiagnosticMessage($"{(rounds ? "two rules" : "one rule")}: {chains} chains with one reading for each end; {refused} refused for what they read, {multiplied} of them with several readings of one end within five characters");
 
-		Assert.True(chains >= 15, $"Only {chains} of the made-up cycles are chains: the family no longer holds what it is for.");
-		Assert.True(multiplied >= 10, $"Only {multiplied} of the made-up cycles the build refuses read a text in two ways: the family no longer holds what it is for.");
+		Assert.True(chains >= fewestChains, $"Only {chains} of the made-up cycles are chains: the family no longer holds what it is for.");
+		Assert.True(multiplied >= fewestMultiplied, $"Only {multiplied} of the made-up cycles the build refuses read a text in two ways: the family no longer holds what it is for.");
 	}
 
 	/// <summary>The parenthesised operand of a chain's shape, with the hook moved after the call back: ordinary left recursion.</summary>
