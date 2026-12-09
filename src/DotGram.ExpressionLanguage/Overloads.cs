@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -33,7 +34,7 @@ public static partial class ExpressionParser
 
 		var chosen = Chose(
 			Methods(target.Type, name, instance: true, arguments, scope), arguments,
-			$"'{target.Type.Name}' has no method '{name}'");
+			new Missing("'{0}' has no method '{1}'", target.Type, name));
 
 		return Expression.Call(target, (MethodInfo)chosen.Member, chosen.Arguments);
 	}
@@ -46,7 +47,7 @@ public static partial class ExpressionParser
 
 		var chosen = Chose(
 			Methods(type, name, instance: false, arguments, scope), arguments,
-			$"'{type.Name}' has no method '{name}'");
+			new Missing("'{0}' has no method '{1}'", type, name));
 
 		return Expression.Call((MethodInfo)chosen.Member, chosen.Arguments);
 	}
@@ -91,7 +92,7 @@ public static partial class ExpressionParser
 		if (arguments.Length == 0 && type.IsValueType)
 			return Expression.New(type);
 
-		var chosen = Chose(Constructing(type, arguments, scope), arguments, $"'{type.Name}' has no constructor");
+		var chosen = Chose(Constructing(type, arguments, scope), arguments, new Missing("'{0}' has no constructor", type, null));
 
 		return Expression.New((ConstructorInfo)chosen.Member, chosen.Arguments);
 	}
@@ -114,11 +115,28 @@ public static partial class ExpressionParser
 	/// <see cref="Passed"/> says what it is handed, and working the second out apart from the
 	/// first is how two callers come to disagree about the same call.
 	/// </remarks>
-	static Resolution Chose(List<Candidate> found, Expression[] arguments, string missing)
+	static Resolution Chose(List<Candidate> found, Expression[] arguments, Missing missing)
 	{
 		var chosen = Resolved(found, arguments, missing);
 
 		return new Resolution(chosen.Member, Passed(chosen, arguments));
+	}
+
+	/// <summary>What a refusal says when there was nothing to choose from, put into words only when it is said.</summary>
+	/// <param name="Format">The words, the type's name standing for <c>{0}</c> and the member's for <c>{1}</c>.</param>
+	/// <param name="Type">The type the member was looked for on, where the words name one.</param>
+	/// <param name="Name">The member's name, where the words name one.</param>
+	/// <remarks>
+	/// Every call is resolved and almost none is refused, so the text is not made until a refusal
+	/// needs it: made beforehand, it was an allocation and a format on every call of every reading.
+	/// </remarks>
+	readonly record struct Missing(string Format, Type? Type, string? Name)
+	{
+		/// <summary>The words, with the names put in.</summary>
+		public string Text()
+		{
+			return string.Format(CultureInfo.InvariantCulture, Format, Type?.Name, Name);
+		}
 	}
 
 	/// <summary>One way a call could be read: the member, and the form its arguments take.</summary>
@@ -419,21 +437,64 @@ public static partial class ExpressionParser
 	/// found beside the one hiding it.
 	/// </remarks>
 	/// <exception cref="InvalidOperationException">No candidate, or two that neither is better than.</exception>
-	static Candidate Resolved(List<Candidate> found, Expression[] arguments, string missing)
+	static Candidate Resolved(List<Candidate> found, Expression[] arguments, Missing missing)
 	{
-		var standing = found.FindAll(one => !found.Exists(other =>
-			other.Member.DeclaringType != one.Member.DeclaringType &&
-			one.Member.DeclaringType!.IsAssignableFrom(other.Member.DeclaringType)));
+		// One candidate is the common answer, and it is the one: nothing a type more derived
+		// declared stands in front of it, and nothing is there to be better than it.
+		if (found.Count == 1)
+			return found[0];
+
+		// Written as loops rather than as predicates over the lists: a call is resolved for every
+		// call a text makes, and the predicates were closures allocated on each of them. Most
+		// calls find all their candidates on one type, and then every one of them stands and no
+		// second list is made.
+		var standing = found;
+
+		foreach (var one in found)
+			if (Hidden(one, found))
+			{
+				standing = new List<Candidate>(found.Count);
+
+				foreach (var kept in found)
+					if (!Hidden(kept, found))
+						standing.Add(kept);
+
+				break;
+			}
 
 		foreach (var one in standing)
-			if (standing.TrueForAll(other => other.Equals(one) || Compared(one, other, arguments) > 0))
+		{
+			var best = true;
+
+			foreach (var other in standing)
+				if (!other.Equals(one) && Compared(one, other, arguments) <= 0)
+				{
+					best = false;
+					break;
+				}
+
+			if (best)
 				return one;
+		}
 
 		if (standing.Count == 0)
-			throw new InvalidOperationException($"{missing} taking ({Listing(arguments)}).");
+			throw new InvalidOperationException($"{missing.Text()} taking ({Listing(arguments)}).");
 
 		throw new InvalidOperationException(
 			$"The call is ambiguous between '{standing[0].Member}' and '{standing[1].Member}'.");
+
+		// Whether a type more derived than the one declaring it declared another of the candidates.
+		static bool Hidden(Candidate one, List<Candidate> found)
+		{
+			foreach (var other in found)
+				if (other.Member.DeclaringType != one.Member.DeclaringType &&
+					one.Member.DeclaringType!.IsAssignableFrom(other.Member.DeclaringType))
+				{
+					return true;
+				}
+
+			return false;
+		}
 	}
 
 	/// <summary>Which of two candidates is the better function member, as C# decides it.</summary>

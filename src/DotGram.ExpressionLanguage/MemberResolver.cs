@@ -81,7 +81,7 @@ public static partial class ExpressionParser
 			if (arguments is null)
 				throw new ArgumentNullException(nameof(arguments));
 
-			var missing = $"'{target.Type.Name}' has no method '{name}'";
+			var missing = new Missing("'{0}' has no method '{1}'", target.Type, name);
 
 			if (Methods(target.Type, name, instance: true, arguments, Scope) is { Count: > 0 } own)
 				return Chose(own, arguments, missing);
@@ -93,7 +93,7 @@ public static partial class ExpressionParser
 			arguments.CopyTo(extended, 1);
 
 			if (Extensions(name, extended, Scope, _imports, _statics, _defaults) is { Count: > 0 } found)
-				return Chose(found, extended, $"nothing extends '{target.Type.Name}' with '{name}'");
+				return Chose(found, extended, new Missing("nothing extends '{0}' with '{1}'", target.Type, name));
 
 			// Neither, which is said in the words the language has always used for a method
 			// that is not there — the empty list is what says there was nothing to choose from.
@@ -121,7 +121,7 @@ public static partial class ExpressionParser
 			foreach (var one in _statics ?? [])
 				found.AddRange(Methods(one, name, instance: false, arguments, Scope));
 
-			return Chose(found, arguments, $"nothing brought in by a `using static` has a method '{name}'");
+			return Chose(found, arguments, new Missing("nothing brought in by a `using static` has a method '{1}'", null, name));
 		}
 
 		/// <summary>A call on a type: the static method C# would choose for these arguments.</summary>
@@ -131,7 +131,7 @@ public static partial class ExpressionParser
 				? throw new ArgumentNullException(nameof(type))
 				: Chose(
 					Methods(type, name, instance: false, arguments, Scope), arguments,
-					$"'{type.Name}' has no method '{name}'");
+					new Missing("'{0}' has no method '{1}'", type, name));
 		}
 
 		/// <summary>The constructor C# would choose for these arguments.</summary>
@@ -144,7 +144,7 @@ public static partial class ExpressionParser
 		{
 			return type is null
 				? throw new ArgumentNullException(nameof(type))
-				: Chose(Constructing(type, arguments, Scope), arguments, $"'{type.Name}' has no constructor");
+				: Chose(Constructing(type, arguments, Scope), arguments, new Missing("'{0}' has no constructor", type, null));
 		}
 
 		/// <summary>The indexer C# would choose for these indices.</summary>
@@ -159,7 +159,7 @@ public static partial class ExpressionParser
 				? throw new ArgumentNullException(nameof(target))
 				: Chose(
 					Indexers(target.Type, indices, Scope), indices,
-					$"'{target.Type.Name}' has no indexer");
+					new Missing("'{0}' has no indexer", target.Type, null));
 		}
 
 		/// <summary>A delegate's <c>Invoke</c>, with the arguments it takes.</summary>

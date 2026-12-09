@@ -2784,7 +2784,7 @@ public static partial class ExpressionParser
 		{
 			var arguments = elements[at].Arguments;
 			var chosen    = Resolved(
-				Methods(type, "Add", instance: true, arguments, scope), arguments, $"'{type.Name}' has no method 'Add'");
+				Methods(type, "Add", instance: true, arguments, scope), arguments, new Missing("'{0}' has no method '{1}'", type, "Add"));
 
 			added[at] = Expression.ElementInit((MethodInfo)chosen.Member, Passed(chosen, arguments));
 		}

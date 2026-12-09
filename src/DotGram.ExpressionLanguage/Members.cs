@@ -145,7 +145,7 @@ public static partial class ExpressionParser
 		if (target.Type.IsArray)
 			return Expression.ArrayIndex(target, Converted(at, typeof(int)));
 
-		var chosen = Chose(Indexers(target.Type, at, scope), at, $"'{target.Type.Name}' has no indexer");
+		var chosen = Chose(Indexers(target.Type, at, scope), at, new Missing("'{0}' has no indexer", target.Type, null));
 
 		return Expression.Property(target, (PropertyInfo)chosen.Member, chosen.Arguments);
 	}
