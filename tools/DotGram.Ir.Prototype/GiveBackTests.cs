@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 
+using DotGram.Grammar.Ir;
+
 using Xunit;
 
 namespace DotGram.Ir.Prototype;

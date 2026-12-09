@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Threading;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 namespace DotGram.Ir.Prototype;
@@ -1053,10 +1054,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	public const string TruncatedItem = "\u0001";
 
 	/// <summary>An expected set no refusal records (<see cref="IrStmt.MatchSet.Expected"/> and the rest).</summary>
-	public const int Unrecorded = -1;
+	public const int Unrecorded = IrStmt.Unrecorded;
 
 	/// <summary>A refusal recorded where it stands that names nothing, as a look the generated reader refuses with says nothing.</summary>
-	public const int Nothing = -2;
+	public const int Nothing = IrStmt.Nothing;
 
 	/// <summary>
 	/// A choice's set recorded where the call that begins its widest part refused at the same place, as the
@@ -1990,5 +1991,40 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			default:
 				throw new ArgumentOutOfRangeException(nameof(expr));
 		}
+	}
+}
+
+/// <summary>How a run of literals a choice ends with reads an input (<see cref="IrRun"/>).</summary>
+static class IrRunReading
+{
+	/// <summary>How far the input agrees with the run at a place: the most any literal agrees with it.</summary>
+	public static int Agreed(this IrRun run, string text, int at)
+	{
+		var most = 0;
+
+		foreach (var one in run.Texts)
+		{
+			var agreed = 0;
+
+			while (agreed < one.Length && at + agreed < text.Length && text[at + agreed] == one[agreed])
+				agreed++;
+
+			most = Math.Max(most, agreed);
+		}
+
+		return most;
+	}
+
+	/// <summary>The set said where the input agrees with the run this far.</summary>
+	public static int Said(this IrRun run, string text, int at, int agreed)
+	{
+		if (agreed == 0)
+			return run.All;
+
+		foreach (var (prefix, expected) in run.Narrowed)
+			if (prefix.Length == agreed && string.CompareOrdinal(text, at, prefix, 0, agreed) == 0)
+				return expected;
+
+		throw new InvalidOperationException("A run agreed with a prefix none of its literals begins with.");
 	}
 }

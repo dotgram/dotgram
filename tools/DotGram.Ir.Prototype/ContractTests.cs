@@ -1,5 +1,6 @@
 ﻿using System;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 using Xunit;

@@ -1,5 +1,7 @@
 ﻿using System;
 
+using DotGram.Grammar.Ir;
+
 using Xunit;
 
 namespace DotGram.Ir.Prototype;
