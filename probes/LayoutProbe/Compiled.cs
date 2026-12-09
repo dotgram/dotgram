@@ -89,6 +89,7 @@ sealed class Compiled
 			Direct         = reading.Direct,
 			Carrier        = reading.Carrier,
 			Trace          = trace,
+			CountRules     = counts,
 		});
 
 		var told = result.Diagnostics
@@ -185,7 +186,9 @@ sealed class Compiled
 	static void Collect(Type type, Dictionary<string, long> counters)
 	{
 		foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
-			if (field.Name.StartsWith("Count", StringComparison.Ordinal) && field.FieldType == typeof(long))
+			if (field.FieldType == typeof(long) && !field.IsInitOnly && !field.IsLiteral &&
+				(field.Name.StartsWith("Count", StringComparison.Ordinal) || field.Name.Contains("Searched", StringComparison.Ordinal) ||
+				field.Name.Contains("PassedOver", StringComparison.Ordinal) || field.Name.Contains("Scanned", StringComparison.Ordinal)))
 			{
 				var key = type.Name + "." + field.Name;
 

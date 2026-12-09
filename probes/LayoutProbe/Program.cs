@@ -17,6 +17,12 @@ try
 		case "docs":
 			return MdRun.Docs(here, args[1], args[2]);
 
+		case "ladder":
+			return Ladders.Run(here, args[1..]);
+
+		case "one":
+			return Ladders.One(here, args[1..]);
+
 		default:
 			Console.Error.WriteLine("usage: LayoutProbe toy");
 

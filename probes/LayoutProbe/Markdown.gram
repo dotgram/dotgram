@@ -30,6 +30,22 @@ Entry : @Node? = BlankRest | Block
 
 Block : @Node = Quote | Atx | Fence | Html | Break | List | Code | Leaf
 
+// The body of a list item whose bullet is `c`, where it begins on the marker's own line. What stands
+// after the marker was already found not to be a thematic break of that character, when the marker
+// was read, so the item's first block is not asked again: asked at every marker of `- - - - x`, the
+// question would read the rest of the line once per marker.
+BlocksAfter(c) : @Node[] = EntryAfter(c) & (@NewLine & Entry)*
+
+EntryAfter(c) : @Node? = BlankRest | BlockAfter(c)
+
+BlockAfter(c) : @Node = Quote | Atx | Fence | Html | BreakAfter(c) | ListAfter(c) | Code | Leaf
+
+BreakAfter(c) : @Node = ?!(' '{0,3} & c) & b: Break => @(b)
+
+ListAfter(c) : @Node = items: ItemsAfter(c) => @(Md.List(parserSpan.Start, parserSpan.Length, items))
+
+ItemsAfter(c) : @Node[] = BulletItems(c, none) | Items
+
 End       = ?=eol | eof
 BlankRest = ' '* & End
 
@@ -52,44 +68,43 @@ QuoteMark = ' '{0,3} & '>' & ' '?
 // Lists: items of one bullet, or of one delimiter, with blank lines between them at most.
 List : @Node = items: Items => @(Md.List(parserSpan.Start, parserSpan.Length, items))
 
-Items : @Node[] = BulletItems('-') | BulletItems('+') | BulletItems('*') | OrderedItems('.') | OrderedItems(')')
+Items : @Node[] = BulletItems('-', NotBreak) | BulletItems('+', none) | BulletItems('*', NotBreak)
+                | OrderedItems('.') | OrderedItems(')')
 
-BulletItems(c)  : @Node[] = BulletItem(c) & (ItemGap & BulletItem(c))*
-OrderedItems(d) : @Node[] = OrderedItem(d) & (ItemGap & OrderedItem(d))*
+BulletItems(c, first) : @Node[] = BulletItem(c, first) & (ItemGap & BulletItem(c, NotBreak))*
+OrderedItems(d)       : @Node[] = OrderedItem(d) & (ItemGap & OrderedItem(d))*
+
+NotBreak = ?!BreakLine
 
 ItemGap = (@NewLine & BlankRest)* & @NewLine
 
 // A list item: `Marker & Gap & (Blocks within indent)`. The indentation asked of later lines is the
 // column the body begins at.
-BulletItem(c) : @Node = v: Scoped(BulletIn(c)) => @(v)
+BulletItem(c, check) : @Node = v: Scoped(BulletIn(c, check)) => @(v)
 
-BulletIn(c) : @Node
-	// one to four columns after the marker, and then text
-	= ?!BreakLine & m: BulletMark(c) & { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: Blocks
+BulletIn(c, check) : @Node
+	= check & m: ($o: BulletMark(c))
+	  & ( // one to four columns after the marker, and then text
+	      { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: BlocksAfter(c)
+	      // five or more: one column belongs to the marker, the rest is the body's (indented code)
+	    | ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: BlocksAfter(c)
+	      // nothing after the marker: the body begins on the next line, one column past the marker, unless that line is blank
+	    | ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
+	      // an empty item
+	    | ' '* & End )
 	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
-	// five or more: one column belongs to the marker, the rest is the body's (indented code)
-	| ?!BreakLine & m: BulletMark(c) & ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: Blocks
-	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
-	// nothing after the marker: the body begins on the next line, one column past the marker, unless that line is blank
-	| ?!BreakLine & m: ($o: BulletMark(c)) & ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
-	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, kids))
-	// an empty item
-	| ?!BreakLine & m: BulletMark(c) & ' '* & End
-	  => @(Md.Bullet(parserSpan.Start, parserSpan.Length, m, null))
 
 BulletMark(c) = ' '{0,3} & c
 
 OrderedItem(d) : @Node = v: Scoped(OrderedIn(d)) => @(v)
 
 OrderedIn(d) : @Node
-	= m: OrderedMark(d) & { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: Blocks
+	= m: ($o: OrderedMark(d))
+	  & ( { ' '{1,4} } & ?!' ' & ?!End & @OpenItem & kids: Blocks
+	    | ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: Blocks
+	    | ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
+	    | ' '* & End )
 	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
-	| m: OrderedMark(d) & ' ' & ?="    " & ?!BlankRest & @OpenItem & kids: Blocks
-	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
-	| m: ($o: OrderedMark(d)) & ' '* & End & @NewLine & ' '{#o} & ' ' & ?!BlankRest & @OpenItem & kids: Blocks
-	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, kids))
-	| m: OrderedMark(d) & ' '* & End
-	  => @(Md.Ordered(parserSpan.Start, parserSpan.Length, m, null))
 
 OrderedMark(d) = ' '{0,3} & ['0'..'9']{1,9} & d
 
@@ -137,7 +152,7 @@ AtxStart = '#'{1,6} & (' ' | End)
 // Thematic breaks.
 Break : @Node = BreakLine => @(Md.Break(parserSpan.Start, parserSpan.Length))
 
-BreakLine = ' '{0,3} & ( ('*' & ' '*){3,} | ('-' & ' '*){3,} | ('_' & ' '*){3,} ) & End
+BreakLine = ' '{0,3} & ( { ('*' & ' '*){3,} } | { ('-' & ' '*){3,} } | { ('_' & ' '*){3,} } ) & End
 
 // HTML blocks: seven ways to begin, each with its way to end.
 Html : @Node = l: HtmlLines => @(Md.Lines("Html", parserSpan.Start, parserSpan.Length, l))
