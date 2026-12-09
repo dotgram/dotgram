@@ -4389,6 +4389,15 @@ file.Line("return spare;");
 					file.Line();
 				}
 
+				// Nearly every token is of none of the kinds a measuring begins from, and was asked
+				// about each of them in turn: ten comparisons a token where a grammar has ten such
+				// terminals. One test of the range those kinds span answers for all of them at once;
+				// a kind inside the range that is none of them goes through the chain as it did.
+				var measurable = lexical.Inventory.Continued
+					.SelectMany(static one => one.Shared.Prepend(one.Kind).Concat(one.Extended.Select(static pair => pair.Kind)))
+					.ToList();
+
+				using (measurable.Count > 2 ? file.Block($"if ((uint)(kind - {measurable.Min()}) <= {measurable.Max() - measurable.Min()}u)") : null)
 				foreach (var continuation in lexical.Inventory.Continued)
 				{
 					var begun = string.Join(" || ", continuation.Shared.Prepend(continuation.Kind).Select(static one => $"kind == {one}"));
