@@ -1058,28 +1058,73 @@ static class LexerEmitter
 			? "internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)"
 			: $"static int Lex_DotGram{tag}(global::System.ReadOnlySpan<char> text, int pos, out int kind)");
 
+		// Two loops. The first reads the characters the rows hold, which is every character of an
+		// ordinary input, and has no call in it: what it reads from — the tables, taken into locals
+		// once — and what it keeps — the state, the place, the last accept — then all stay in
+		// registers. Written as one loop, the call a character outside its state's row makes (the
+		// chains of `Part`) stood inside it, and across a call only five registers survive: the
+		// place and the accept went to the stack on every character, and the four tables were
+		// loaded from their fields again on every character. A character no row holds hands the
+		// reading on, as it stands, to the second loop, which is the loop as it was.
+		var table = $"Lex_DotGram{tag}";
+		var on    = $"{table}_On";
+		var zero  = Rows.All(static one => one.Low == 0);
+
 		using (text.Braces())
 		{
-			text.Line("var state = 0;");
-			text.Line("var end   = pos;");
-			text.Line("var found = 0;");
-			text.Line("var p     = pos;");
+			text.Line("// A place before the text is left to the loop that reads it there, and is refused by the text.");
+			text.Line("if (pos < 0)");
+
+			using (text.Indent())
+				text.Line($"return {on}(text, pos, 0, pos, 0, out kind);");
+
+			text.Line();
+			text.Line($"var states    = {table}_States;");
+			text.Line($"var cells     = {table}_Cells;");
+
+			if (Class is not null)
+				text.Line($"var classes   = {table}_Class;");
+
+			text.Line($"var accepting = {table}_Accepts;");
+			text.Line($"var running   = {table}_Running;");
+			text.Line("var state     = 0;");
+			text.Line("var end       = pos;");
+			text.Line("var found     = 0;");
+			text.Line("var p         = pos;");
 			text.Line();
 
-			using (text.Braces("while (p < text.Length)", ""))
+			using (text.Braces("while ((uint)p < (uint)text.Length)", ""))
 			{
-				Step();
+				text.Line("var c = text[p];");
 
+				// Where every row sits at zero, which is every machine over ASCII, the row's place
+				// is not read at all: the character is its own column.
+				var column = zero ? "c" : "at";
+
+				if (!zero)
+				{
+					text.Line("var row = states[state];");
+					text.Line("var at  = c - (int)(row >> 32);");
+				}
+
+				text.Line();
+				text.Line("// A character its state's row does not hold: the reading goes on where a state may ask anything of it.");
+				text.Line(zero ? $"if (c >= {Reach})" : $"if ((uint)at >= {Reach}u)");
+
+				using (text.Indent())
+					text.Line($"return {on}(text, p, state, end, found, out kind);");
+
+				text.Line();
+				text.Line(
+					$"var next = cells[{(zero ? "(int)states[state]" : "(int)row")} + " +
+					$"{(Class is null ? column : $"classes[{column}]")}];");
 				text.Line();
 				text.Line("if (next < 0)");
 
 				using (text.Indent())
-					text.Line("goto Done;");
+					text.Line("break;");
 
 				text.Line();
-				text.Line("var again = next == state;");
-				text.Line();
-				text.Line("state = next;");
 				text.Line("p++;");
 				text.Line();
 
@@ -1096,6 +1141,75 @@ static class LexerEmitter
 				// and left at once is all cost. The trade is against how long a token is: a name
 				// of one letter pays it, and `customer_id` is read a fifth faster, `1000` and a
 				// quoted string likewise. Four or five characters is where it turns.
+				text.Line("// A run of one class, which the row above already decided.");
+				text.Line("if (next == state)");
+
+				using (text.Braces())
+				{
+					text.Line($"var over = {table}_Runs[state] << 8;");
+					text.Line();
+
+					using (text.Braces("while ((uint)p < (uint)text.Length)", ""))
+					{
+						text.Line("var ahead = text[p];");
+						text.Line();
+						text.Line($"if (ahead > {Reach * 2 - 1} || running[over + ahead] == 0)");
+
+						using (text.Indent())
+							text.Line("break;");
+
+						text.Line();
+						text.Line("p++;");
+					}
+				}
+
+				text.Line("else");
+
+				using (text.Indent())
+					text.Line("state = next;");
+
+				text.Line();
+				text.Line("var accepts = accepting[state];");
+				text.Line();
+				text.Line("if (accepts != 0)");
+
+				using (text.Braces())
+				{
+					text.Line("end   = p;");
+					text.Line("found = accepts;");
+				}
+			}
+
+			text.Line();
+			text.Line("kind = found;");
+			text.Line();
+			text.Line("return end;");
+		}
+
+		text.Line();
+		text.Line("/// <summary>");
+		text.Line("/// The same token read on from a character outside its state's row: every state's every way on.");
+		text.Line("/// </summary>");
+		text.Line($"static int {on}(global::System.ReadOnlySpan<char> text, int p, int state, int end, int found, out int kind)");
+
+		using (text.Braces())
+		{
+			using (text.Braces("while (p < text.Length)", ""))
+			{
+				Step();
+
+				text.Line();
+				text.Line("if (next < 0)");
+
+				using (text.Indent())
+					text.Line("goto Done;");
+
+				text.Line();
+				text.Line("var again = next == state;");
+				text.Line();
+				text.Line("state = next;");
+				text.Line("p++;");
+				text.Line();
 				text.Line("// A run of one class, which the row above already decided.");
 				text.Line("if (again)");
 
