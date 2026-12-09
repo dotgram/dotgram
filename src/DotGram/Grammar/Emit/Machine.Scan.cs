@@ -499,13 +499,28 @@ sealed partial class Machine
 
 	/// <summary>
 	/// The test, of the character in <c>c</c>, of the one class the trivia <paramref name="owner"/> is spaced with
-	/// is a run of — <c>trivia = { [' ' | '\t']* }</c>, what most grammars that space at all write — where a call
-	/// of <paramref name="called"/> is that trivia; null for any other call and any other trivia.
+	/// is a run of, where a call of <paramref name="called"/> is that trivia; null for any other call and any other
+	/// trivia.
 	/// </summary>
 	/// <remarks>
-	/// Such a trivia's method is one loop that records nothing, wherever it stops: the reader writes that loop
-	/// where the seam is woven, as a person writing the parser would, and the method is not called. A trace
-	/// build calls it, to tell its sink the rule was entered.
+	/// <para>
+	/// A run of one class is what most grammars that space at all are spaced with, and they spell it many ways:
+	/// <c>{ ' '* }</c>, <c>[' ' | '\t']*</c>, <c>Std.Spacing?</c>, <c>{ Blank* }</c> where <c>Blank</c> is itself
+	/// a run. Each of them reads the longest run of the class there is and records nothing, wherever it stops: a
+	/// turn is asked only where a character of the class stands, and the trivia says nothing of what it did not
+	/// read (docs/syntax.md §7.5). The reader writes that loop where the seam is woven, as a person writing the
+	/// parser would, and the method is not called.
+	/// </para>
+	/// <para>
+	/// Read in braces, the first reading is the only one there is. Read bare, a repetition may be asked for a
+	/// shorter reading by what follows the seam, and leaves a way to it wherever that could not be proved
+	/// impossible; the method is then more than a loop, and is called as it always was. What was proved is what
+	/// the plan holds, so while the machine is still being planned a bare run is called too.
+	/// </para>
+	/// <para>
+	/// Not a class that asks the host, which would be asked as often but not from where it was; and not in a
+	/// trace build or a counted one, which are told of every rule entered.
+	/// </para>
 	/// </remarks>
 	internal string? SeamRun(RuleSymbol owner, RuleSymbol called)
 	{
@@ -515,10 +530,81 @@ sealed partial class Machine
 		if (!_graph.Trivia.TryGetValue(owner, out var woven) || woven is not Node.Call(var seam, { Count: 0 }) || !seam.Equals(called))
 			return null;
 
-		return _graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic(Node.Repeat(var turn, 0, null)) &&
-			turn is Node.Element { References.Count: 0 } && RunTest(turn) is { } test && test != "true"
-				? test
-				: null;
+		if (!_graph.Bodies.TryGetValue(called, out var body) || HoldsWhatNeverReads(called))
+			return null;
+
+		var bare = new List<Node.Repeat>();
+
+		if (SeamTurn(body, bare) is not { } turn || RunTest(turn) is not { } test || test == "true")
+			return null;
+
+		foreach (var repeat in bare)
+			if (ReadsSeamBareRunsByMethod.Value || Plan?.Writes?.Agreed(null, repeat, 0) is not { WritesAWay: false })
+				return null;
+
+		return test;
+	}
+
+	/// <summary>
+	/// Whether a seam that is a run of one class written outside braces is still read by its method, as it was
+	/// before every spelling of such a run was written in place (<see cref="SeamRun"/>): set only by a harness
+	/// that measures the spellings apart.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ReadsSeamBareRunsByMethod = new();
+
+	/// <summary>
+	/// What one turn of a trivia's body is, where the body is a run of that turn and nothing else — <c>X*</c>,
+	/// or <c>(X+)?</c> and <c>(X+)*</c> with the inner run named or written — in braces or bare; null for any
+	/// other body. <paramref name="bare"/> takes every repetition of it that no braces hold.
+	/// </summary>
+	Node? SeamTurn(Node body, List<Node.Repeat> bare)
+	{
+		var held = false;
+
+		if (Unwrapped(body, ref held, calls: false) is not Node.Repeat(var turn, 0, var most) outer || most is not (null or 1))
+			return null;
+
+		if (!held)
+			bare.Add(outer);
+
+		if (Unwrapped(turn, ref held, calls: true) is Node.Repeat(var each, 1, null) inner)
+		{
+			if (!held)
+				bare.Add(inner);
+
+			return each;
+		}
+
+		return most is null ? turn : null;
+
+		// What a node is under its braces and, for a turn, under the rules that name it.
+		Node Unwrapped(Node node, ref bool braced, bool calls)
+		{
+			for (var depth = 0; depth < 8; depth++)
+				switch (node)
+				{
+					case Node.Atomic(var inside):
+						braced = true;
+						node   = inside;
+
+						break;
+
+					case Node.Sequence(var parts) when parts.Count == 1:
+						node = parts[0];
+
+						break;
+
+					case Node.Call(var rule, { Count: 0 }) when calls && _graph.Bodies.TryGetValue(rule, out var named):
+						node = named;
+
+						break;
+
+					default:
+						return node;
+				}
+
+			return node;
+		}
 	}
 
 	/// <summary>
