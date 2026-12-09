@@ -911,7 +911,7 @@ sealed partial class GrammarNormalizer
 		if (_handsContext)
 			return true;
 
-		var declared = Declares(_model.Root);
+		var declared = DeclaresContext();
 
 		foreach (var rule in _rules)
 		{
@@ -924,15 +924,28 @@ sealed partial class GrammarNormalizer
 		}
 
 		return false;
+	}
+
+	/// <summary>Whether a hook that is handed the context has been found (<see cref="HandsContext"/>).</summary>
+	bool _handsContext;
+
+	/// <summary>
+	/// Whether a grammar of the composition declares a context: the one being compiled, or one it is built on.
+	/// </summary>
+	/// <remarks>
+	/// Asked of what binding recorded, a declaration a namespace, and not of the type handed to the parse, which is worked
+	/// out last (<see cref="ReconcileContexts"/>): a pass that runs before that would read no context where only an
+	/// included grammar declares one.
+	/// </remarks>
+	bool DeclaresContext()
+	{
+		return Declares(_model.Root);
 
 		static bool Declares(GrammarNamespace ns)
 		{
 			return ns.Context is not null || ns.Nested.Any(Declares);
 		}
 	}
-
-	/// <summary>Whether a hook that is handed the context has been found (<see cref="HandsContext"/>).</summary>
-	bool _handsContext;
 
 	/// <summary>Why a capture or a parameter may not be called <c>context</c> where the grammar declares one (GRAM4012).</summary>
 	static string ContextNameMessage(string what)
