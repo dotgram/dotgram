@@ -609,6 +609,10 @@ sealed partial class Machine
 		_rules            = settings.Only ?? graph.Rules;
 		_guardValues      = HasTypedGuards(graph);
 
+		PhaseMetrics.Count("Machine: made");
+		PhaseMetrics.Count("Machine: rules of the machines made", _rules.Count);
+		PhaseMetrics.Begin("Machine: layouts and slots");
+
 		var doors = Doors.ByRule(graph.Rules, graph.Bodies);
 
 		foreach (var rule in _rules)
@@ -755,7 +759,11 @@ sealed partial class Machine
 			_entries[rule] = Reserve(out _);
 		}
 
+		PhaseMetrics.Next("ExecutionPlan.Of");
+
 		_plan    = ExecutionPlan.Of(graph);
+
+		PhaseMetrics.Next("Machine: uses and value types");
 
 		foreach (var rule in _rules)
 			if (graph.Bodies.TryGetValue(rule, out var checking))
@@ -803,6 +811,8 @@ sealed partial class Machine
 			UsesReading = true;
 
 		CollectValueTypes();
+
+		PhaseMetrics.End();
 
 		// What follows each rule, before any of them is compiled. A body is compiled once and
 		// called from everywhere, so what it is told has to be the union over its callers —

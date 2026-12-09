@@ -934,8 +934,12 @@ static class Determinism
 						}
 					}
 
+					PhaseMetrics.Count("Determinism: calls asked");
+
 					if (Entered(rule, question.Following))
 						break;
+
+					PhaseMetrics.Count("Determinism: rules walked");
 
 					open.Push(new Question(QuestionKind.Leave, null, question.Following, Rule: rule));
 
