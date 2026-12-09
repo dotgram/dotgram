@@ -222,21 +222,22 @@ public sealed class GeneratorCostGrowthTests
 
 	/// <summary>
 	/// The walks of what a refusal lists over a diamond whose base calls a recognizer of the host
-	/// (<c>B0 = @Ws &amp; 'a' | 'b'</c>), so that no rule of it is read as one lexeme and said by its name: two to the
-	/// depth today, as far as twelve levels (131,010 steps and five seconds), and nearly flat after, where the generator
-	/// stops writing the rules into one another. Held as it is, flagged, so that a fix shows here.
+	/// (<c>B0 = @Ws &amp; 'a' | 'b'</c>), so that no rule of it is read as one lexeme and said by its name: within the
+	/// degree the analyses are held to, since a small rule is written into its callers only while its copy stays a small
+	/// multiple of what it copies, and keeps a boundary of its own past that. Written out into one another down every
+	/// path, the rules took two to the depth, as far as twelve levels (131,010 steps and five seconds).
 	/// </summary>
 	[Fact]
-	public void What_a_refusal_lists_over_a_diamond_of_host_calls_is_exponential_today()
+	public void What_a_refusal_lists_over_a_diamond_of_host_calls_is_polynomial()
 	{
-		int[] ladder = [3, 6, 12];
+		int[] ladder = [3, 6, 12, 24];
 
 		var counts = ladder.Select(depth => RefusalListWork("host diamond", depth)).ToList();
 		var said   = string.Join(", ", ladder.Select((depth, at) => string.Create(CultureInfo.InvariantCulture, $"{depth}: {counts[at]:N0}")));
 
 		TestContext.Current.SendDiagnosticMessage($"refusal lists, host diamond: {said}");
 
-		Assert.NotNull(ParseCostHarness.Exceeds("refusal lists, host diamond", ladder, counts, Degree));
+		Assert.Null(ParseCostHarness.Exceeds("refusal lists, host diamond", ladder, counts, Degree));
 	}
 
 	/// <summary>
@@ -258,15 +259,15 @@ public sealed class GeneratorCostGrowthTests
 	}
 
 	/// <summary>
-	/// The normalizer over a diamond of forwarders is exponential in its depth today: the forwarding rules are resolved
-	/// down every path, four times the memory for every two levels — twenty-eight levels take a minute and seven
-	/// gigabytes, thirty-two do not finish. Held as it is, flagged, so that a fix shows here: then this is turned into a
-	/// polynomial bound like the rest. A diamond whose alternatives read something besides the call is not affected.
+	/// The normalizer over a diamond of forwarders works within the degree the analyses are held to, as over a chain of
+	/// as many rules: each forwarding rule is resolved once. Resolved down every path, it was exponential in the depth,
+	/// four times the memory for every two levels — twenty-eight levels took a minute and seven gigabytes, thirty-two did
+	/// not finish.
 	/// </summary>
 	[Fact]
-	public void The_normalizer_over_a_diamond_of_forwarders_is_exponential_today()
+	public void The_normalizer_over_a_diamond_of_forwarders_is_polynomial()
 	{
-		int[] ladder = [5, 10, 20];
+		int[] ladder = [5, 10, 20, 40];
 
 		// Once before, so that what the first call allocates of its own is not read as the work of the smallest.
 		NormalizerWork("chain", 5);
@@ -277,7 +278,7 @@ public sealed class GeneratorCostGrowthTests
 
 		TestContext.Current.SendDiagnosticMessage($"normalizer, forwarders / chain: {said}");
 
-		Assert.NotNull(ParseCostHarness.Exceeds("normalizer, forwarders", ladder, counts, Degree));
+		Assert.Null(ParseCostHarness.Exceeds("normalizer, forwarders", ladder, counts, Degree));
 		Assert.Null(ParseCostHarness.Exceeds("normalizer, chain", ladder, chain, Degree));
 	}
 

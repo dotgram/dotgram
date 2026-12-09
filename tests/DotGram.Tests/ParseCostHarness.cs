@@ -30,6 +30,11 @@ namespace DotGram.Tests;
 /// Whether it is held to be flagged: a control, which proves the harness sees the growth, or a shape tolerated as
 /// exponential, which fails the day it stops being.
 /// </param>
+/// <param name="Unchained">
+/// Whether it is compiled with the chain test taken away (<see cref="DotGram.Grammar.Model.Reentry.ChainTestDisabledForTesting"/>):
+/// a counted cycle that is no chain, which the build refuses, compiled and counted as it would be without that test. Only
+/// for a control, which has to be read to show that the harness flags what such a cycle costs.
+/// </param>
 sealed record CostSubject(
 	string Family,
 	string Name,
@@ -40,7 +45,8 @@ sealed record CostSubject(
 	bool Lexical = false,
 	bool Memo = true,
 	IReadOnlyList<CostPump>? Pumps = null,
-	bool Exponential = false)
+	bool Exponential = false,
+	bool Unchained = false)
 {
 	public override string ToString()
 	{
@@ -239,17 +245,30 @@ static class ParseCostHarness
 	/// <summary>The generated C# of a grammar, compiled with its counters, or why there is none.</summary>
 	public static (byte[]? Image, string? Refusal) Compile(CostSubject subject)
 	{
-		var result = GramCompiler.Compile(subject.Grammar, new GramCompilerOptions
+		var was = DotGram.Grammar.Model.Reentry.ChainTestDisabledForTesting;
+
+		GramCompilation result;
+
+		try
 		{
-			ClassName        = "Probe",
-			Direct           = subject.Direct,
-			Lexical          = subject.Lexical,
-			CountRules       = true,
-			MemoiseFailures  = subject.Memo,
-			MemoiseSuccesses = subject.Memo,
-			SymbolResolver   = PermissiveSymbolResolver.Instance,
-			CSharpScanner    = RoslynCSharpScanner.Instance,
-		});
+			DotGram.Grammar.Model.Reentry.ChainTestDisabledForTesting = was || subject.Unchained;
+
+			result = GramCompiler.Compile(subject.Grammar, new GramCompilerOptions
+			{
+				ClassName        = "Probe",
+				Direct           = subject.Direct,
+				Lexical          = subject.Lexical,
+				CountRules       = true,
+				MemoiseFailures  = subject.Memo,
+				MemoiseSuccesses = subject.Memo,
+				SymbolResolver   = PermissiveSymbolResolver.Instance,
+				CSharpScanner    = RoslynCSharpScanner.Instance,
+			});
+		}
+		finally
+		{
+			DotGram.Grammar.Model.Reentry.ChainTestDisabledForTesting = was;
+		}
 
 		if (result.Diagnostics.FirstOrDefault(static one => one.Severity == GramSeverity.Error) is { } error)
 			return (null, $"{error.Id} {error.Message}");

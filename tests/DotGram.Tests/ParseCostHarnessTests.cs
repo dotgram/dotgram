@@ -158,7 +158,7 @@ public sealed class ParseCostHarnessTests
 	[MemberData(nameof(Controls))]
 	public void A_counted_rule_that_is_no_chain_is_flagged(int index, bool direct)
 	{
-		Hold(new CostSubject("reentry grid", $"grid #{index}, an optional letter after the call back", Grid[index], Direct: direct, Exponential: true));
+		Hold(new CostSubject("reentry grid", $"grid #{index}, an optional letter after the call back", Grid[index], Direct: direct, Exponential: true, Unchained: true));
 	}
 
 	public static TheoryData<string, bool> WrittenShapes()
@@ -312,7 +312,7 @@ public sealed class ParseCostHarnessTests
 					continue;
 
 				var chain  = Chain(Grid[at]);
-				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? Degree(Grid[at]) : 3, Direct: direct));
+				var report = ParseCostHarness.Read(new CostSubject("reentry grid", $"grid #{at}", Grid[at], Degree: chain ? Degree(Grid[at]) : 3, Direct: direct, Unchained: !chain));
 
 				lines.Add(string.Create(CultureInfo.InvariantCulture,
 					$"#{at} {(direct ? "methods" : "engine")} {(chain ? "chain" : Control(Grid[at]) ? "control" : "other")} " +

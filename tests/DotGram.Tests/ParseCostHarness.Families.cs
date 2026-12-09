@@ -104,7 +104,7 @@ static class ParseCostFamilies
 	{
 		return new CostSubject(
 			"random standing", "a counted rule read on both sides of an operator", "T = G & eof\nG = 'a' | @Still & G & '+' & G\nparse T\n",
-			Direct: direct, Pumps: [Run("a", "+a", "")], Exponential: true);
+			Direct: direct, Pumps: [Run("a", "+a", "")], Exponential: true, Unchained: true);
 	}
 
 	/// <summary>
