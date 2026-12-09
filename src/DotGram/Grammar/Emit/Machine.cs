@@ -2208,6 +2208,17 @@ sealed partial class Machine
 		// compiles its locations in tells none.
 		var gapped = host.LocationTakesGap;
 
+		// A value of a class is told through the location type itself, and one of a struct, or of a
+		// type nothing says is a class, through a method generic over the value, handed by reference
+		// so that the struct is told on the value it is returned as and not on a boxed copy of it. The
+		// generic one, written for every value, was one body for all the classes: what a class's
+		// `Locate` is was looked up from the type handed in at every call, and then called through
+		// that — between one and two per cent of what reading an ordinary T-SQL statement takes,
+		// where a call through the interface is one stub. The walk's offers hand by reference
+		// whatever the value is.
+		var classes = _offered.Where(IsReferenceType).ToList();
+		var others  = _offered.Count > classes.Count || _offeredInWalk.Count > 0;
+
 		foreach (var type in _offered)
 		{
 			helper.Line("/// <summary>A located value told where it was written, where the reading asked.</summary>");
@@ -2217,7 +2228,9 @@ sealed partial class Machine
 			{
 				// Below nought where the reading did not ask.
 				helper.Line("if (locating >= 0)");
-				helper.Then($"{Tag.Named("Locate")}(ref made, locating{handed}, from, length);");
+				helper.Then(classes.Contains(type)
+					? $"{Tag.Named("Locate")}(made, locating{handed}, from, length);"
+					: $"{Tag.Named("Locate")}(ref made, locating{handed}, from, length);");
 				helper.Line();
 				helper.Line("return made;");
 			}
@@ -2225,15 +2238,42 @@ sealed partial class Machine
 			helper.Line();
 		}
 
-		helper.Line("/// <summary>");
-		helper.Line("/// Where a run of tokens stood, and where the text between it and the token before it");
-		helper.Line("/// began: the end of that token, or where the reading began where it is the first.");
-		helper.Line("/// </summary>");
+		if (classes.Count > 0)
+		{
+			Summary();
 
-		// Generic over the value, handed by reference, so that a struct is told on the value it is
-		// returned as and not on a boxed copy of it.
-		using (helper.Block(
-			$"static void {Tag.Named("Locate")}<T>(ref T made, int floor{tokens}, int from, int length) where T : {located}"))
+			using (helper.Block(
+				$"static void {Tag.Named("Locate")}({located} made, int floor{tokens}, int from, int length)"))
+			{
+				Told();
+			}
+
+			if (others)
+				helper.Line();
+		}
+
+		if (others)
+		{
+			Summary();
+
+			using (helper.Block(
+				$"static void {Tag.Named("Locate")}<T>(ref T made, int floor{tokens}, int from, int length) where T : {located}"))
+			{
+				Told();
+			}
+		}
+
+		return helper.ToString();
+
+		void Summary()
+		{
+			helper.Line("/// <summary>");
+			helper.Line("/// Where a run of tokens stood, and where the text between it and the token before it");
+			helper.Line("/// began: the end of that token, or where the reading began where it is the first.");
+			helper.Line("/// </summary>");
+		}
+
+		void Told()
 		{
 			// A rule may hand back null for what was not written, and null is no value made.
 			helper.Line("if (made is null)");
@@ -2271,8 +2311,6 @@ sealed partial class Machine
 				helper.Line($"made.Locate(began, ended - began{gap});");
 			}
 		}
-
-		return helper.ToString();
 	}
 
 	/// <summary>How many recognizers asked whether they stand this machine has written, for the locals that hold their copies.</summary>
