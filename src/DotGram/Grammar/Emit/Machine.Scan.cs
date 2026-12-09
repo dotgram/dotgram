@@ -546,28 +546,41 @@ sealed partial class Machine
 		var holds = false;
 
 		foreach (var reached in _graph.Reaches(rule).Append(rule))
-		{
-			if (!_graph.Bodies.TryGetValue(reached, out var body))
-				continue;
-
-			foreach (var node in NodeWalk.Descendants(body))
-				if (node is Node.Element { References.Count: > 0 } ||
-					node is Node.Sequence or Node.Call && !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).Nothing)
-				{
-					holds = true;
-					break;
-				}
-
-			if (holds)
+			if (HoldsItself(reached))
+			{
+				holds = true;
 				break;
-		}
+			}
 
 		_holdsNever[rule] = holds;
 
 		return holds;
+
+		// Asked of each body once: a rule is reached from many, and the answer is the body's own.
+		bool HoldsItself(RuleSymbol one)
+		{
+			if (_holdsNeverItself.TryGetValue(one, out var said))
+				return said;
+
+			var found = false;
+
+			if (_graph.Bodies.TryGetValue(one, out var body))
+				foreach (var node in NodeWalk.Descendants(body))
+					if (node is Node.Element { References.Count: > 0 } ||
+						node is Node.Sequence or Node.Call && !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).Nothing)
+					{
+						found = true;
+						break;
+					}
+
+			_holdsNeverItself[one] = found;
+
+			return found;
+		}
 	}
 
 	readonly Dictionary<RuleSymbol, bool> _holdsNever = [];
+	readonly Dictionary<RuleSymbol, bool> _holdsNeverItself = [];
 
 	/// <summary>The rules a reader scans first in a quiet reading: the scanners a machine read by methods writes out.</summary>
 	readonly HashSet<RuleSymbol> _scannedQuietly = [];
