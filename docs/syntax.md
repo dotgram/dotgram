@@ -1508,8 +1508,15 @@ Three things are rejected when the grammar is built:
   cannot settle it: the leading `E` would be the accumulator and the trailing one
   would take everything to the right, so what is written left-associative would parse
   right-associative. A guard or a lookahead after the trailing `E` reads nothing and
-  changes none of that: `E = E & '+' & E & when @(…)` is refused the same. Write the
-  operands at the next level down, or say what you mean with §4.3.1.
+  changes none of that: `E = E & '+' & E & when @(…)` is refused the same, and so is
+  `E = E & '+' & E & 'x'?`, which may end with the `E`. Nor does a rule between hide it:
+  `E = E & '+' & O` is refused where `O` may be read as nothing but `E` — `O = E`,
+  `O = E | 'x'`, `O = 'm'? & E`, `O = O & '*' & E | E`, or through more rules — since the
+  alternative then reads as `E & '+' & E`. Besides grouping the other way, such a rule reads
+  an input it refuses in every grouping, which takes longer than any power of the input.
+  Write the operands at the next level down, or say what you mean with §4.3.1. A rule
+  that always reads something of its own before the call (`P = 'let' & E`, `'(' & E & ')'`)
+  is not this, and nor are braces around the call (`O = { E }`).
 
 A recognizer of the host is taken at its word that it consumes, so a rule that reaches itself
 only past one, `Sum = Num | @Ws & Sum & '+' & Num`, is none of these and compiles. But a

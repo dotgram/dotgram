@@ -403,7 +403,10 @@ Refused: indirect left recursion **except through rules that only forward**, whi
 one shape of it that is not arbitrary and is rewritten (`GrammarNormalizer.Recursion`); a
 rule whose every alternative is left-recursive, which has nothing to start from; and an
 alternative recursive on both sides, which ordered choice cannot settle — `-1-2` under
-`E = E & '-' & E` answered 1 rather than -3 until that was checked.
+`E = E & '-' & E` answered 1 rather than -3 until that was checked. Also through the rules
+the alternative ends with, where one of them may be read as nothing but the rule
+(`E = E & '+' & O` over `O = E | 'x'`), which until 0.4.0 compiled, grouped to the right and read
+a refused input in every grouping.
 
 ## Binding powers
 
