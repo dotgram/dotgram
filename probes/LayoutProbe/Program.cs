@@ -26,6 +26,19 @@ try
 		case "one":
 			return Ladders.One(here, args[1..]);
 
+		case "check":
+		{
+			// Compiles a grammar file as it stands and says what the generator told of it.
+			var compiled = Compiled.Of(File.ReadAllText(args[1]), "Checked", "", new Reading(true, DotGram.Grammar.CarrierKind.Immediate));
+
+			foreach (var told in compiled.Told)
+				Console.WriteLine(told);
+
+			Console.WriteLine("compiles");
+
+			return 0;
+		}
+
 		default:
 			Console.Error.WriteLine("usage: LayoutProbe toy");
 
