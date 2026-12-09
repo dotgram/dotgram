@@ -244,19 +244,27 @@ sealed partial class GrammarNormalizer
 		};
 
 		normalizer.Collect(model.Root);
+		PhaseMetrics.Begin("LowerAll");
 		normalizer.LowerAll();
+		PhaseMetrics.End();
 
 		// Right after lowering, for the same reason as the checks below: it asks about the rules as
 		// the author declared them, before a specialization or a clone is made of any.
+		PhaseMetrics.Begin("CheckSpacedLexemes");
 		normalizer.CheckSpacedLexemes();
+		PhaseMetrics.End();
 
 		// Straight after lowering: whether every route to a reference bound its text is a
 		// question about the routes the author wrote, and every pass below may reshape them.
+		PhaseMetrics.Begin("CheckBoundTexts");
 		normalizer.CheckBoundTexts();
+		PhaseMetrics.End();
 
 		// And for the same reason, whether a `recover` sits where no recovery is planned for it: a
 		// pass that rebuilds a repetition may leave it without the recovery it had.
+		PhaseMetrics.Begin("CheckLookaheadRecoveries");
 		normalizer.CheckLookaheadRecoveries();
+		PhaseMetrics.End();
 
 		// Here and not with the other checks, which run at the end: this one asks what the
 		// author wrote, and by the end several passes have rewritten the calls it would be
@@ -264,7 +272,9 @@ sealed partial class GrammarNormalizer
 		// through a publication; `CollapseTransparent` replaces a call to a rule that only
 		// forwards with what it forwarded, and the rule it emptied is then reached by
 		// nothing. Neither is anything an author did, and neither is worth reporting.
+		PhaseMetrics.Begin("CheckUnused");
 		normalizer.CheckUnused();
+		PhaseMetrics.End();
 
 		// All three before RewriteLeftRecursion(), for the reason already there — a
 		// clone's self-call must resolve to the clone before left-recursion rewriting
@@ -274,131 +284,229 @@ sealed partial class GrammarNormalizer
 		// composes on top of the header. A publication's own `with` goes last, since it is
 		// the more locally written and composes on top of whatever the namespace already
 		// did to the rule it publishes.
+		PhaseMetrics.Begin("SpecializeWithSitesAndNamespaces");
 		normalizer.SpecializeWithSitesAndNamespaces();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("SpecializePublicationWith");
 		normalizer.SpecializePublicationWith();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RefuseLateWith");
 		normalizer.RefuseLateWith();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RefuseNestedPairs");
 		normalizer.RefuseNestedPairs();
+		PhaseMetrics.End();
 
 		// After all three substitutions, so that what a condition reads is what this parser
 		// will be, and before anything rewrites the shape of a rule.
+		PhaseMetrics.Begin("DecideIntersections");
 		normalizer.DecideIntersections();
+		PhaseMetrics.End();
 
 		// Group factories need their contextual type before recursion introduces its
 		// own nested constructions, which remain part of the enclosing fold.
+		PhaseMetrics.Begin("ComputeTypes");
 		normalizer.ComputeTypes();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("LowerGroupValues");
 		normalizer.LowerGroupValues();
+		PhaseMetrics.End();
 
 		// A rule that comes back to itself past a prefix that may stand is split as written, before its value is decided: the
 		// rules it is split into are decided as any rule is (GrammarNormalizer.Guarded.cs).
 		// Before the guarded left recursion is split, which asks whether every alternative builds a value: in a rule whose
 		// value may be absent, an alternative beside a `=>` that yields nothing yields null.
+		PhaseMetrics.Begin("RealiseAbsentAlternatives");
 		normalizer.RealiseAbsentAlternatives();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RewriteGuardedLeftRecursion");
 		normalizer.RewriteGuardedLeftRecursion();
+		PhaseMetrics.End();
 
 		// Once every type is known, and the groups that build a value have become rules: one decision per rule, before
 		// anything rewrites a body (GrammarNormalizer.RuleValues.cs). A span, an operand and a construction are written
 		// before the left-recursive rules are rewritten, which makes a fold of the construction on each alternative.
+		PhaseMetrics.Begin("CheckLookaheadCaptures");
 		normalizer.CheckLookaheadCaptures();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("DecideValues");
 		normalizer.DecideValues();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RefuseUnfoldedTypedCaptures");
 		normalizer.RefuseUnfoldedTypedCaptures();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RealiseBeforeRecursion");
 		normalizer.RealiseBeforeRecursion();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("RewriteLeftRecursion");
 		normalizer.RewriteLeftRecursion();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("ComputeNullability");
 		normalizer.ComputeNullability();
+		PhaseMetrics.End();
 
 		// After the types, for the same reason as the two passes below it feeds: a
 		// whole-body value-returning external recognizer is §4.1 case 3's pass-through
 		// applied to a producer ComputeTypes never sees (its Declaration is null).
+		PhaseMetrics.Begin("ProduceFromExternals");
 		normalizer.ProduceFromExternals();
+		PhaseMetrics.End();
 
 		// After the types and before the results: it reads what each rule's type is and
 		// writes captures the results are then computed from (§4.1 case 2).
+		PhaseMetrics.Begin("CollectSequences");
 		normalizer.CollectSequences();
+		PhaseMetrics.End();
 
 		// After the types and before the results, the same as the sequence rewrite above: it writes captures that the
 		// results are then computed from (§4.1's string).
+		PhaseMetrics.Begin("RealiseJoins");
 		normalizer.RealiseJoins();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("SpellSpans");
 		normalizer.SpellSpans();
+		PhaseMetrics.End();
 
 		// After the types — valuedness is what tells a collected thing from the inside
 		// of a lexeme — and after the sequence captures exist, so the implicit capture
 		// of a collection is inside the seam it gets here.
+		PhaseMetrics.Begin("SpaceLists");
 		normalizer.SpaceLists();
+		PhaseMetrics.End();
 
 		// After the seams are all in, because this takes some of them back out: §4.5 weaves
 		// trivia into the rules that trivia is made of, which is a rule woven with itself
 		// and says nothing (GrammarNormalizer.Trivia.cs).
+		PhaseMetrics.Begin("UnweaveTrivia");
 		normalizer.UnweaveTrivia();
+		PhaseMetrics.End();
 
 		// Before the results are computed from the captures, so that they are computed
 		// from the hoisted shape: a capture repeated is recorded once, around the loop,
 		// wherever the join of the turns is the extent of the repetition.
+		PhaseMetrics.Begin("HoistTextCaptures");
 		normalizer.HoistTextCaptures();
+		PhaseMetrics.End();
 
 		// After the pass-throughs exist and before the results are computed from the
 		// captures: a call to a rule that only forwards becomes the choice it forwarded.
 		// What the forwarding rule said about its refusal is handed on first, as a builder:
 		// the collapse itself only changes the shape (D14).
+		PhaseMetrics.Begin("SaysThroughForwarders");
 		normalizer.SaysThroughForwarders();
+		PhaseMetrics.End();
 
 		if (collapse)
+		{
+			PhaseMetrics.Begin("CollapseTransparent");
 			normalizer.CollapseTransparent();
+			PhaseMetrics.End();
+		}
 
+		PhaseMetrics.Begin("ComputeResults");
 		normalizer.ComputeResults();
+		PhaseMetrics.End();
 
 		// After the results: what a rebinding's replacement must be compatible with is the
 		// result each rule was just worked out to have.
+		PhaseMetrics.Begin("CheckRebindingReplacements");
 		normalizer.CheckRebindingReplacements();
+		PhaseMetrics.End();
 
 		// After the results and the constructors, which are what a value is held to: whether what a
 		// construction hands back can be the type it is declared to give.
+		PhaseMetrics.Begin("CheckNamedTypes");
 		normalizer.CheckNamedTypes();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("CheckConstructionTypes");
 		normalizer.CheckConstructionTypes();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("CheckConstructorArguments");
 		normalizer.CheckConstructorArguments();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("CheckRecognizersInHostCode");
 		normalizer.CheckRecognizersInHostCode();
+		PhaseMetrics.End();
 
+		PhaseMetrics.Begin("Check");
 		normalizer.Check();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("CheckSegmentedText");
 		normalizer.CheckSegmentedText();
+		PhaseMetrics.End();
 
 		// After the checks, which read the grammar as it was written, and before the fold, which
 		// then sees each turn begin past the seam, as every analysis after it does: the same
 		// reading, with the seam no longer read at a turn's head and read again after it.
+		PhaseMetrics.Begin("HoistSeams");
 		normalizer.HoistSeams();
+		PhaseMetrics.End();
 
 		// After the checks, because the grammar is checked as it was written and the fold
 		// makes a shape the author may not: a construction after a head shared with its
 		// neighbours. Before the two below, which only read what binding recorded.
+		PhaseMetrics.Begin("Factor");
 		normalizer.Factor();
+		PhaseMetrics.End();
 
 		// What the fold declined to share, said once it has run: the fold changes the shape and
 		// says nothing, and what it could not do is a check on the graph it leaves (D14).
+		PhaseMetrics.Begin("ReportDeclines");
 		normalizer.ReportDeclines();
+		PhaseMetrics.End();
 
 		// Last, and reading only what binding recorded: which contract each grammar in the
 		// composition declared, and whether one type can be seen through all of them.
+		PhaseMetrics.Begin("ReconcileContexts");
 		normalizer.ReconcileContexts();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("ReconcileState");
 		normalizer.ReconcileState();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("DecideRewind");
 		normalizer.DecideRewind();
+		PhaseMetrics.End();
 
 		// Last of all, because what it drops is what nothing else left a way to.
+		PhaseMetrics.Begin("CheckPublicationTypes");
 		normalizer.CheckPublicationTypes();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("LowerYieldPublications");
 		normalizer.LowerYieldPublications();
+		PhaseMetrics.End();
 
 		// After everything that rewrites a body, so that what it lifts is final and every instance
 		// is lifted on its own; it only moves a node into a rule of its own.
+		PhaseMetrics.Begin("LiftNestedRecoveries");
 		normalizer.LiftNestedRecoveries();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("LiftTabledSyncs");
 		normalizer.LiftTabledSyncs();
+		PhaseMetrics.End();
 
 		// After every pass that rewrites or makes a rule, so that a copy is made of the body as it is
 		// emitted; before pruning, which drops a rule every call of which went to its copy.
 		if (settle)
+		{
+			PhaseMetrics.Begin("SettleRunTails");
 			normalizer.SettleRunTails();
+			PhaseMetrics.End();
+		}
 
+		PhaseMetrics.Begin("Prune");
 		normalizer.Prune();
+		PhaseMetrics.End();
 
 		// After pruning, because a rule nothing reaches is never emitted, and a mark in one
 		// breaks nothing.
+		PhaseMetrics.Begin("CheckMarksHaveState");
 		normalizer.CheckMarksHaveState();
+		PhaseMetrics.End();
+		PhaseMetrics.Begin("CheckSuppliedNamesAreHandedOver");
 		normalizer.CheckSuppliedNamesAreHandedOver();
+		PhaseMetrics.End();
+
+		PhaseMetrics.Begin("Graph");
 
 		var located = Locating(normalizer, Imports(model.Root));
 
@@ -426,7 +534,7 @@ sealed partial class GrammarNormalizer
 
 		normalizer.CheckLocatedAreNotNullable(located, Imports(model.Root));
 
-		return new RecognitionGraph(
+		var graph = new RecognitionGraph(
 			normalizer._rules,
 			normalizer._bodies,
 			normalizer._nullable,
@@ -491,6 +599,10 @@ sealed partial class GrammarNormalizer
 			PositionalSplit  = positionalFollow && positionalSplit,
 			NarrowsBehind    = behind,
 		};
+
+		PhaseMetrics.End();
+
+		return graph;
 	}
 
 	/// <summary>

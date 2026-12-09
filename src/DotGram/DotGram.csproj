@@ -47,6 +47,12 @@
 		<DefineConstants>$(DefineConstants.Replace('DEBUG', ''))</DefineConstants>
 	</PropertyGroup>
 
+	<!-- The generator's own phases measured (Grammar/PhaseMetrics.cs): compiled in only where a build asks,
+	     `-p:DotGramPhases=true`, and never in a package. -->
+	<PropertyGroup Condition="'$(DotGramPhases)' == 'true'">
+		<DefineConstants>$(DefineConstants);DOTGRAM_PHASES</DefineConstants>
+	</PropertyGroup>
+
 	<PropertyGroup Label="Enabled Polyfills">
 		<!-- netstandard2.0 is forced on us by Roslyn; these bring back the modern
 		     types without adding a runtime dependency — Meziantou.Polyfill is itself

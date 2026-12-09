@@ -80,6 +80,9 @@ static class DeepStack
 		var thrown  = default(ExceptionDispatchInfo);
 		var ambient = Ambient.Current;
 
+		// What a probe of one thread does not see: the work of a walk from here on is another thread's.
+		PhaseMetrics.Count("moved to another stack");
+
 		var thread = new Thread(
 			() =>
 			{

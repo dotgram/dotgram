@@ -48,4 +48,7 @@ sealed partial class Ambient
 
 	/// <summary>The bindings a question of the first sets is inside, so that one reaching itself is not walked again.</summary>
 	public HashSet<TextBinding>? InsideBindings;
+
+	/// <summary>The phases this thread's work is measured in, where it is measured (<see cref="PhaseMetrics"/>).</summary>
+	public PhaseMetrics.Tree? Phases;
 }

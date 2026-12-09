@@ -283,6 +283,8 @@ static partial class CSharpEmitter
 		var sharedChoices = context?.SharedChoices;
 		var carrier       = options.Carrier;
 
+		PhaseMetrics.Begin("Setup");
+
 		// What this file gathers as it is written: the masks of categories it tests (CategoryTests)
 		// and the methods that call the author's (HostCall).
 		Ambient.Current.Emission = new EmissionScope();
@@ -401,6 +403,8 @@ static partial class CSharpEmitter
 			SharedChoices     = sharedChoices,
 		};
 
+		PhaseMetrics.Next("Machines");
+
 		foreach (var group in groups)
 		{
 			var tag = groups.Count > 1 && group.Rule is not null ? new MachineTag("", IdentifierOf(group.Rule)) : MachineTag.None;
@@ -484,6 +488,8 @@ static partial class CSharpEmitter
 			});
 		}
 
+		PhaseMetrics.Next("Joined and shared");
+
 		// A publication whose rule another machine already reaches is read by that machine,
 		// entered at its own rule, rather than by a second copy of everything it reaches.
 		Joined(graph, candidates, overKinds);
@@ -564,11 +570,16 @@ static partial class CSharpEmitter
 			return new(compiled.Publications.SelectMany(publication => Reaches(graph, publication.Rule)));
 		}
 
+		PhaseMetrics.Next("CompileRules");
+
 		foreach (var compiled in candidates)
 			compiled.Machine.CompileRules();
 
+		PhaseMetrics.Next("Buffered machines");
 		AddBufferedMachines(graph, results, candidates, options, basis, overKinds, diagnostics);
+		PhaseMetrics.Next("Positional machines");
 		AddPositionalMachines(graph, results, candidates, woven, directAllowed);
+		PhaseMetrics.Next("Valuing machine");
 
 		// A machine the reader refused is the jump machine's, and a target without jumps has none:
 		// said at the publication, with what the reader said of it. A refusal of the plan, so that
@@ -695,6 +706,8 @@ static partial class CSharpEmitter
 		// Every machine numbers a value type by where it sits in one list, because the parser
 		// they share holds one table per entry. The union is only knowable once they all
 		// exist, so it is handed back to each of them before a line is rendered.
+		PhaseMetrics.Next("Value tables");
+
 		var tables = ValueTables(candidates, valuing);
 
 		foreach (var compiled in candidates)
@@ -702,6 +715,8 @@ static partial class CSharpEmitter
 
 		valuing?.ShareValueTables(tables);
 		Machine.ShareAdaptiveStores(candidates.Where(static compiled => compiled.Direct).Select(static compiled => compiled.Machine), options.ValueStorage);
+
+		PhaseMetrics.Next("Planned");
 
 		// The plan: what every machine of the file is, read and carried as, decided once and before
 		// a line is printed. What follows prints it and decides none of it again.
@@ -715,6 +730,8 @@ static partial class CSharpEmitter
 		// — an engine (a jump or a flat machine), one over a buffer, one read from a position, the one
 		// that values tokens — and a copy, told less of what follows it, may be printed another way
 		// there and refused in other words. The compiler then compiles the grammar without the copies.
+		PhaseMetrics.End();
+
 		if (context is { ReadersOnly: true } && (valuing is not null || printed.Exists(NotAReader)))
 		{
 			context.LeftTheReaders = true;
@@ -727,6 +744,8 @@ static partial class CSharpEmitter
 		// What the target cannot read is said, and not printed: no parser comes out for it.
 		if (plan.Refused)
 			return null;
+
+		PhaseMetrics.Begin("Print head and publications");
 
 		// The printer: everything after this writes the file, from the plan.
 		var machines = printed;
@@ -923,6 +942,8 @@ static partial class CSharpEmitter
 		}
 
 
+		PhaseMetrics.Next("Print result types and factories");
+
 		foreach (var rule in results.Built)
 		{
 			EmitResultType(
@@ -1037,10 +1058,14 @@ static partial class CSharpEmitter
 		var streamedParts = new Dictionary<(RuleSymbol Rule, int Stage), (string Name, int Entry)>();
 		var streamedSyncs = new Dictionary<RuleSymbol, (string Name, int Entry)>();
 
+		PhaseMetrics.Next("Print recognizers");
+
 		foreach (var compiled in machines)
 			EmitRecognizers(
 				file, graph, results, compiled,
 				continuationProbes, streamedParts, streamedSyncs, overKinds);
+
+		PhaseMetrics.Next("Print streaming, extras and support");
 
 
 		// `parse` demands the input end. Asking the rule and then checking would leave it
@@ -1468,11 +1493,15 @@ static partial class CSharpEmitter
 		// seam it skips between them, and the loop that puts the two together. Written here
 		// rather than beside the publications because every publication of a split grammar
 		// calls the same one.
+		PhaseMetrics.Next("Print lexical half");
+
 		if (lexical is not null)
 		{
 			file.Write(Lexical(lexical, valuing, utf8, expectedSets, plan.Machines.Single(static one => one.Name == SeamPlanName)));
 			file.Line();
 		}
+
+		PhaseMetrics.Next("Print runtime, stores and reports");
 
 		// One runtime for the file however many machines there are: the arena, the value
 		// tables and the links are the parser's, not a machine's, and a machine that lowered
@@ -1648,6 +1677,8 @@ static partial class CSharpEmitter
 
 		// The sets every machine's refusals name, last: what a machine writes a call to is known
 		// only once all of them are written, the lexical half's included.
+		PhaseMetrics.Next("Print expected sets");
+
 		if (expectedSets.Render(utf8) is { Length: > 0 } sets)
 		{
 			file.Line();
@@ -1657,6 +1688,9 @@ static partial class CSharpEmitter
 		while (scope.Count > 0)
 			scope.Pop().Dispose();
 
+		PhaseMetrics.Next("Text passes");
+		PhaseMetrics.Begin("Numbered");
+
 		// Every value table the machines named by its type, said as its number in the one
 		// order they all share — which is only known now (Machine.TableName).
 		var written = Numbered(file.ToString(), tables);
@@ -1665,13 +1699,16 @@ static partial class CSharpEmitter
 		// nothing written calls them: a machine compiled once and written another way, or a seam
 		// read only by its scanners, keeps what the compile it did not use asked for. Before the
 		// suppressions, which are decided by what assigns a field.
+		PhaseMetrics.Next("Unwalked");
 		written = Unwalked(written, separated);
+		PhaseMetrics.Next("Suppressed");
 
 		// And the suppressions, which could not be decided where the fields were written: a
 		// field is emitted where the capability is present, and its suppression is needed only
 		// where no assignment site was emitted. Observed rather than derived (Assigned), and
 		// answered here because this is the earliest the answer exists.
 		written = Suppressed(written);
+		PhaseMetrics.Next("Told and overseen");
 
 		// A mark stands for a state whose final name was not known when it was written, and
 		// `Settle` puts the name in. One that reaches here would be a control character in
@@ -1750,8 +1787,15 @@ static partial class CSharpEmitter
 		if (valuing is { Printed: false })
 			throw new InvalidOperationException("The plan holds the machine that reads a token again, and nothing of it was printed.");
 
+		PhaseMetrics.Next("Finished");
+
 		// Last, so that every offset taken in the text above is an offset in the text it was taken in.
-		return Finished(written, options.Checks, options.Steps);
+		var finished = Finished(written, options.Checks, options.Steps);
+
+		PhaseMetrics.End();
+		PhaseMetrics.End();
+
+		return finished;
 	}
 
 	/// <summary>
