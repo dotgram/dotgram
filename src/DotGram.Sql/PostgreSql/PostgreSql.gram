@@ -1660,8 +1660,10 @@ BareStmt : @Statement
 
 // gram.y stmtmulti: statements each ended by `;` or by the end of the text, with empty statements
 // between them — `;;` and a text of semicolons alone are read, as the server reads them.
-StmtMulti      : @Statement[] = ';'* & s: StmtTerminated* => @(s ?? System.Array.Empty<Statement>())
-StmtTerminated : @Statement   = s: Stmt & (';'+ | eof) => @(s)
+// A run of one valueless thing has no seam between its turns (§4.5), so the semicolons are spaced
+// by hand: `SELECT 1; ;` is two terminators with a space between them.
+StmtMulti      : @Statement[] = (trivia & ';')* & s: StmtTerminated* => @(s ?? System.Array.Empty<Statement>())
+StmtTerminated : @Statement   = s: Stmt & ((trivia & ';')+ | eof) => @(s)
 
 // ── The entry points ────────────────────────────────────────────────────────
 //

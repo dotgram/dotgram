@@ -614,8 +614,10 @@ Reserved = ("ABSOLUTE"i | "ACTION"i | "ADD"i | "ALL"i | "ALLOCATE"i | "ALTER"i |
 // number with its sign, which is the literal's (§5.3's <signed numeric literal>), any other literal, and
 // `NULL`, which the tree has a node for though the standard calls it a <null specification>. A data type is
 // what a cast's target can be.
-SqlText      : @Statement[] = ';'* & s: SqlStatement* => @(s ?? System.Array.Empty<Statement>())
-SqlStatement : @Statement   = s: DirectSelect & (';'+ | eof) => @(s)
+// A run of one valueless thing has no seam between its turns (§4.5), so the semicolons are spaced
+// by hand: `SELECT 1; ;` is two terminators with a space between them.
+SqlText      : @Statement[] = (trivia & ';')* & s: SqlStatement* => @(s ?? System.Array.Empty<Statement>())
+SqlStatement : @Statement   = s: DirectSelect & ((trivia & ';')+ | eof) => @(s)
 
 Value : @LiteralValue
     = s: ['+' | '-']? & t: UnsignedNumericLiteral => @(Nodes.NumericLiteral(s + t))

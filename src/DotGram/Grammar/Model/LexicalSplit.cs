@@ -41,7 +41,7 @@ namespace DotGram.Grammar.Model;
 /// business, and `docs/internal/design/lexical-adt-design.md` carries the design and its measurements.
 /// </para>
 /// </remarks>
-sealed class LexicalSplit
+sealed partial class LexicalSplit
 {
 	LexicalSplit(
 		RecognitionGraph syntax,
@@ -133,11 +133,12 @@ sealed class LexicalSplit
 		return new Rewriter(graph, inventory).Split();
 	}
 
-	sealed class Rewriter(RecognitionGraph graph, TerminalInventory inventory)
+	sealed partial class Rewriter(RecognitionGraph graph, TerminalInventory inventory)
 	{
 		readonly HashSet<RuleSymbol> _lexical = Lexicals(graph, inventory);
 		readonly HashSet<string>     _sets    = [.. inventory.Sets.Select(set => set.Name)];
 		readonly HashSet<RuleSymbol> _valued  = Values(graph, inventory);
+		readonly HashSet<RuleSymbol> _seams   = [.. graph.Trivia.Values.OfType<Node.Call>().Select(call => call.Rule)];
 
 		/// <summary>
 		/// The terminals that build a value, worked out before anything is rewritten.
@@ -210,6 +211,7 @@ sealed class LexicalSplit
 			var blocked = new List<string>();
 			var valued  = new List<RuleSymbol>();
 			var bare    = new List<RuleSymbol>();
+			var syntax  = new List<RuleSymbol>();
 
 			foreach (var rule in graph.Rules)
 			{
@@ -259,8 +261,11 @@ sealed class LexicalSplit
 				}
 
 				rules.Add(rule);
+				syntax.Add(rule);
 				bodies[rule] = Rewrite(body, rule, blocked);
 			}
+
+			Glued(syntax, bodies, blocked);
 
 			var results = Kept(graph.Results, rules);
 
@@ -269,7 +274,7 @@ sealed class LexicalSplit
 
 			GrammarNormalizer.FactorCommittedPrefixes(graph, rules, bodies, results);
 
-			var syntax = new RecognitionGraph(
+			var machine = new RecognitionGraph(
 				rules,
 				bodies,
 				Kept(graph.Nullable, rules),
@@ -325,7 +330,7 @@ sealed class LexicalSplit
 			};
 
 			return new LexicalSplit(
-				syntax,
+				machine,
 				graph,
 				[.. graph.Trivia.Values.OfType<Node.Call>().Select(call => call.Rule).Distinct()],
 				valued,
@@ -543,8 +548,13 @@ sealed class LexicalSplit
 					if (_sets.Contains(called.Name) && inventory.SetOf(called.Name) is { } set)
 						return Testing(set.Ranges);
 
-					// Trivia and the boundary reach here as calls to rules the syntactic
-					// machine no longer holds; both matched only whitespace or nothing.
+					// The seam is kept as a mark for as long as it takes to see where it was
+					// missing (LexicalSplit.Gaps.cs), and goes with the rest of the lexer.
+					if (_seams.Contains(called))
+						return Seam;
+
+					// The boundary reaches here as a call to a rule the syntactic machine no
+					// longer holds; it matched only nothing.
 					if (_lexical.Contains(called))
 						return Node.Empty.Instance;
 

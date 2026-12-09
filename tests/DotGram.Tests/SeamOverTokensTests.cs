@@ -1,0 +1,165 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+using DotGram.Generation;
+using DotGram.Grammar;
+using DotGram.Language;
+
+using Xunit;
+
+namespace DotGram.Tests;
+
+/// <summary>
+/// A grammar read over tokens accepts what it accepts over characters, where the reading over
+/// characters crosses no seam between two tokens (docs/syntax.md §4.5): between the turns of a
+/// run of one valueless thing, across a <c>~</c>, in a namespace without trivia. The scanner
+/// skips the trivia before any token is made, so over tokens a gap is something the syntactic
+/// machine has to ask about where no seam stood.
+/// </summary>
+/// <remarks>
+/// <para>
+/// Each grammar is compiled both ways and every input is read by both: the answer, and for a
+/// match where it began and its value, must be the same. Where a refusal is said is not
+/// compared: over tokens it is said in tokens. Nor are the spaces at the end of a value: over
+/// characters a rule whose last seam stands before something that read nothing (<c>Word &amp;
+/// Word*</c> against <c>ab </c>) has read the spaces as its own, and over tokens it ended with
+/// its last token, which is a question about extents and not about which inputs are read.
+/// </para>
+/// <para>
+/// The terminals are braced, so that over characters a lexeme is read whole as the lexer reads
+/// it (§4.5): <c>Word{2}</c> over characters could otherwise read <c>ab</c> as two words, which
+/// longest match never does, and that is a difference of tokenizing rather than of seams.
+/// </para>
+/// </remarks>
+public sealed class SeamOverTokensTests
+{
+	const string Terminals =
+		"""
+		trivia = { ' '* }
+		namespace Lexical
+		{
+			trivia = none
+			Word = { ['a'..'z']+ }
+			Num  = { ['0'..'9']+ }
+		}
+
+		""";
+
+	/// <summary>Each grammar, as its <c>Start</c> and the rules beside it.</summary>
+	static readonly Dictionary<string, string> Grammars = new()
+	{
+		["a run"]                         = "Start = Lexical.Word*\n",
+		["a run of one or more"]          = "Start = Lexical.Word+\n",
+		["a count"]                       = "Start = Lexical.Word{2}\n",
+		["a bounded run"]                 = "Start = Lexical.Word{1,3}\n",
+		["a run of a choice"]             = "Start = (Lexical.Word | Lexical.Num)*\n",
+		["a run of a choice with a mark"] = "Start = (Lexical.Word | '-')*\n",
+		["a run of marks"]                = "Start = ('-' | '+')* & Lexical.Word\n",
+		["a run after a seam"]            = "Start = '(' & Lexical.Word* & ')'\n",
+		["a run after a word"]            = "Start = Lexical.Word & Lexical.Word*\n",
+		["a run before a seam"]           = "Start = Lexical.Word* & ';'\n",
+		["a run in a rule after a seam"]  = "Rest = Lexical.Word*\nStart = '(' & Rest\n",
+		["a run of a rule"]               = "W = Lexical.Word\nStart = W*\n",
+		["a run of a rule of a choice"]   = "W = Lexical.Word | Lexical.Num\nStart = '(' & W* & ')'\n",
+		["a run of a sequence"]           = "Start = (Lexical.Word & Lexical.Num)*\n",
+		["a run of a glued sequence"]     = "Start = (Lexical.Word ~ Lexical.Num)*\n",
+		["a spaced run"]                  = "Start = Lexical.Word & (trivia & Lexical.Word)*\n",
+		["a glue"]                        = "Start = Lexical.Word ~ Lexical.Num\n",
+		["a glue between marks"]          = "Start = '-' ~ '-' & Lexical.Word\n",
+		["a captured run"]                = "Start : @string = w: Lexical.Word* => @(string.Join(\"|\", w))\n",
+		["a namespace without trivia"]    = "namespace N\n{\n\ttrivia = none\n\tPair = Lexical.Word & ':' & Lexical.Num\n}\nStart = N.Pair & ';'\n",
+	};
+
+	static readonly string[] Inputs =
+	[
+		"", "ab", "a b", "a  b c", "ab cd", "abc", " ab", "ab ", "a1", "a 1", "1a", "1 a", "a1b2", "a1 b2", "a 1b",
+		"(ab)", "(a b)", "( a b )", "(a 1)", "(a1)", "ab;", "ab ;", "a b;", "-a", "- a", "--a", "- -a", "-+a", "- +a",
+		"a-b", "a - b", "a--b", "ab:1;", "ab :1;", "ab: 1;", "ab:1 ;",
+	];
+
+	public static TheoryData<string> Names => [.. Grammars.Keys];
+
+	/// <summary>Over tokens as over characters: the same answers, and the same matches.</summary>
+	[Theory]
+	[MemberData(nameof(Names))]
+	public void Tokens_read_the_language_characters_read(string name)
+	{
+		var source     = Terminals + Grammars[name] + "parse Start\n";
+		var characters = Compile(source, lexical: false);
+		var tokens     = Compile(source, lexical: true);
+
+		foreach (var input in Inputs)
+			Assert.Equal((input, Read(characters, input)), (input, Read(tokens, input)));
+	}
+
+	/// <summary>
+	/// A token reached tight on one way and past a seam on another cannot be told apart over
+	/// tokens: <c>'(' &amp; Word? ~ Num</c> over characters reads <c>( 1</c>, the seam after the
+	/// bracket being the last thing crossed where the word is not there, and <c>(a 1</c> not.
+	/// Such a grammar is read over characters, and says so.
+	/// </summary>
+	[Fact]
+	public void A_glue_beside_what_may_be_empty_is_read_over_characters()
+	{
+		var source = Terminals + "Start = '(' & Lexical.Word? ~ Lexical.Num\nparse Start\n";
+		var result = GramCompiler.Compile(source, Options(lexical: true));
+
+		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5004" && one.Message.Contains("before Num"));
+
+		var tokens = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
+		Assert.True(Read(tokens, "( 1").IsSuccess);
+		Assert.True(Read(tokens, "(a1").IsSuccess);
+		Assert.False(Read(tokens, "(a 1").IsSuccess);
+	}
+
+	/// <summary>Over tokens the turns of an unspaced run of words meet without a gap (§4.5's <c>Several</c>).</summary>
+	[Fact]
+	public void A_run_of_words_stops_at_a_space_over_tokens()
+	{
+		var tokens = Compile(Terminals + "Start = Lexical.Word*\nparse Start\n", lexical: true);
+
+		Assert.True(Read(tokens, "abcd").IsSuccess);
+		Assert.False(Read(tokens, "ab cd").IsSuccess);
+	}
+
+	// ── Helpers ─────────────────────────────────────────────────────────────────
+
+	static GramCompilerOptions Options(bool lexical)
+	{
+		return new GramCompilerOptions
+		{
+			ClassName     = "Grammar",
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Lexical       = lexical,
+		};
+	}
+
+	/// <summary>The grammar compiled one way; over tokens it must have been split.</summary>
+	static Assembly Compile(string grammar, bool lexical)
+	{
+		var result = GramCompiler.Compile(grammar, Options(lexical));
+
+		// Not every grammar calls both terminals (GRAM4018); anything else, a GRAM5004 over tokens above all, fails.
+		EmittedCode.Quiet(result.Diagnostics, "GRAM4018");
+
+		return EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+	}
+
+	/// <summary>Whether <c>Start</c> matched, and for a match where it began and its value, without the spaces at its end.</summary>
+	static (bool IsSuccess, long Position, string? Value) Read(Assembly assembly, string input)
+	{
+		var match = assembly.GetType("Grammar")!.GetMethod("TryParseStart", [typeof(string)])!.Invoke(null, [input])!;
+
+		object? Property(string name)
+		{
+			return match.GetType().GetProperty(name)!.GetValue(match);
+		}
+
+		return (bool)Property("IsSuccess")!
+			? (true, (long)Property("Position")!, Property("Value")?.ToString()?.TrimEnd(' '))
+			: (false, 0, null);
+	}
+}
