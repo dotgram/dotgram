@@ -194,6 +194,7 @@ public sealed class ExpectedTablesTests
 		{
 			Lexical = true, Utf8Literals = utf8, CSharpScanner = RoslynCSharpScanner.Instance,
 		});
+
 		EmittedCode.Quiet(compiled.Diagnostics);
 
 		var source = Assert.Single(compiled.Sources).Text;
