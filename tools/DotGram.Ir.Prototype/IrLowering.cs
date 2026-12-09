@@ -80,6 +80,7 @@ sealed partial class IrLowering
 	IrSlot?                            _strength;
 	IrSlot?                            _ceiling;
 	List<string>                       _accumulators = [];
+	IrSlot?                            _start;
 
 	/// <summary>The write decisions of every machine of the plan that has readers.</summary>
 	readonly IReadOnlyList<WriteDecisions> _decisions;
@@ -305,6 +306,7 @@ sealed partial class IrLowering
 			entry.SlotCount = 2;
 			entry.Decides   = false;
 			entry.Complete  = whole;
+			entry.Reading   = publication.Reading;
 
 			_program.Functions.Add(entry);
 			_program.Entries[publication.MethodName] = entry;
@@ -360,6 +362,7 @@ sealed partial class IrLowering
 		var function = _functions[rule];
 
 		_rule     = rule;
+		_start    = null;
 		_seam     = FollowSets.SeamOf(rule, _graph);
 		_slots    = [];
 		_members  = new(StringComparer.Ordinal);
@@ -445,6 +448,10 @@ sealed partial class IrLowering
 
 		if (_ceiling is not null)
 			lowered = new IrStmt.Block([new IrStmt.Assign(_ceiling, new IrExpr.Number(int.MaxValue)), lowered]);
+
+		// Where a fragment reads the text the rule has read, the rule keeps where it began.
+		if (_start is not null)
+			lowered = new IrStmt.Block([new IrStmt.Assign(_start, IrExpr.Position.Instance), lowered]);
 
 		// A slot has one lifetime: where a scope inside the body declares it — the start of a text a
 		// capture cuts — the function's own scope does not declare it again.
@@ -735,6 +742,9 @@ sealed partial class IrLowering
 
 			case Node.Construct construct:
 				return Constructed(construct, following, assigned);
+
+			case Node.Reading reading:
+				return new IrStmt.Reading(reading.Readings);
 
 			case Node.Call { Arguments.Count: > 0 }:
 				return Unsupported(node, "a call with arguments");
@@ -1269,10 +1279,13 @@ sealed partial class IrLowering
 		return slot.Kind == IrSlotKind.List ? new IrExpr.Items(slot) : new IrExpr.Slot(slot);
 	}
 
+	/// <summary>What a fragment is handed: each capture it names, and <c>parserText</c> as the text the rule has read so far.</summary>
 	IReadOnlyList<IrExpr> Arguments(IrFragment fragment)
 	{
-		return [.. fragment.Parameters.Select(name => Read(_members[name]))];
+		return [.. fragment.Parameters.Select(name => name == ParserText ? new IrExpr.Text(_start ??= NewSlot("start", IrSlotKind.Position, null)) : Read(_members[name]))];
 	}
+
+	const string ParserText = "parserText";
 
 	[GeneratedRegex(@"^\s*\(?\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)?\s*$")]
 	private static partial Regex OneName();
@@ -1306,6 +1319,10 @@ sealed partial class IrLowering
 
 		// A tail of a fold takes the value so far first: it is what the rule's own call on its left built.
 		parameters.InsertRange(0, _accumulators.Where(name => names.Contains(name) && !parameters.Contains(name)));
+
+		// And a fragment that reads the text the rule has read takes it last.
+		if (names.Contains(ParserText))
+			parameters.Add(ParserText);
 
 		var namesParser = names.Any(static name => name.StartsWith("parser", StringComparison.Ordinal) || name == "context");
 

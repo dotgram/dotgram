@@ -101,6 +101,9 @@ typedef struct Parser
 	/* The strength a function with binding powers is called at: put here by its call, taken at its entry. */
 	int32_t strength;
 
+	/* Which reading the publication being read is: the parts other readings keep fail here. */
+	int32_t reading;
+
 	int32_t refusedAt;
 	int32_t refused[64];
 	int32_t refusedCount;

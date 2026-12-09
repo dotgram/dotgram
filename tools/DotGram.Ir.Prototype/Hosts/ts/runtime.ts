@@ -18,6 +18,9 @@ export class Runtime
 	// The strength a function with binding powers is called at: put here by its call, taken at its entry.
 	strength = 0;
 
+	// Which reading the publication being read is: the parts other readings keep fail here.
+	reading = 0;
+
 	// The furthest refusal, as the generated C# parser keeps it (Refuse_DotGram and the rest), sets told
 	// apart by their number as the C# parser tells its arrays apart by reference: the position; the sets
 	// recorded there, once each (what the head line prints); and the sets as said, the first and then

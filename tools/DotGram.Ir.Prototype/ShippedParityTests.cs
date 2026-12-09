@@ -76,16 +76,17 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// The grammars of DotGram.Web that ask guards, read through the tree with the shipped parser's own
 	/// constructions and guards as its host (<see cref="ShippedHost"/>): every value the tree builds is the
 	/// one the shipped parser builds, so every guard answers over it as the shipped one does. Held as the
-	/// unguarded grammars are. A publication that reaches a fragment naming what the parser supplies, which
-	/// the tree does not hand its host, is counted where it reaches one and held elsewhere.
+	/// unguarded grammars are: all fifteen publications, the text a guard reads as <c>parserText</c> and the
+	/// parts only one reading of a publication keeps included. A fragment naming anything else the parser
+	/// supplies, which the tree does not hand its host, would be counted where it is reached; none is.
 	/// </summary>
 	[Fact]
 	public void TheTreeReadsTheGuardedShippedGrammarsAsTheirParsersDo()
 	{
 		var (entries, all, apart, samples) = Held(Guarded, "shipped-guarded-parity", static (program, name) => ShippedHost.Bind(program, name + ".cs"));
 
-		Assert.True(entries >= 12, "entries " + entries);
-		Assert.True(all.Read > 5_000 && all.Refused > 2_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
+		Assert.True(entries == 15 && all.Unanswered == 0, string.Create(CultureInfo.InvariantCulture, $"entries {entries}, not answered {all.Unanswered}"));
+		Assert.True(all.Read > 30_000 && all.Refused > 20_000, string.Create(CultureInfo.InvariantCulture, $"read {all.Read}, refused {all.Refused}"));
 		Assert.True(apart.Count == 0, string.Join("\n", apart) + "\n" + samples);
 	}
 
