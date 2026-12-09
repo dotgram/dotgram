@@ -3863,6 +3863,83 @@ static partial class CSharpEmitter
 				bits[at >> 6] |= 1UL << (at & 63);
 				PartUsed = true;
 			}
+
+			/// <summary>Scratch (memo prototype): what failed and what succeeded inside a look, for asks made inside a look.</summary>
+			internal ulong[] MemoLook = new ulong[0];
+
+			internal ulong[]?[] PartLookBits = new ulong[]?[0];
+
+			internal int[]?[] LookEnds = new int[]?[0];
+
+			internal int LookTokens;
+
+			internal bool LookUsed;
+
+			internal void LookRoom(int rules, int tokens)
+			{
+				if (LookUsed)
+				{
+					global::System.Array.Clear(MemoLook, 0, MemoLook.Length);
+					global::System.Array.Clear(PartLookBits, 0, PartLookBits.Length);
+					global::System.Array.Clear(LookEnds, 0, LookEnds.Length);
+				}
+
+				if (LookEnds.Length < rules)
+					LookEnds = new int[]?[rules];
+
+				LookUsed   = false;
+				LookTokens = tokens;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal void LookFail(int at, ulong bit)
+			{
+				if (MemoLook.Length < Memo.Length)
+					MemoLook = new ulong[Memo.Length];
+
+				if ((uint)at < (uint)MemoLook.Length)
+					MemoLook[at] |= bit;
+
+				LookUsed = true;
+			}
+
+			internal bool LookFailed(int at, ulong bit)
+			{
+				return LookUsed && (uint)at < (uint)MemoLook.Length && (MemoLook[at] & bit) != 0;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal void PartLookFail(int part, int at)
+			{
+				if (PartLookBits.Length < PartBits.Length)
+					PartLookBits = new ulong[]?[PartBits.Length];
+
+				var bits = PartLookBits[part] ??= new ulong[(PartTokens + 63) / 64];
+
+				bits[at >> 6] |= 1UL << (at & 63);
+				LookUsed = true;
+			}
+
+			internal bool PartLookFailed(int part, int at)
+			{
+				return LookUsed && part < PartLookBits.Length && PartLookBits[part] is { } bits && (bits[at >> 6] & (1UL << (at & 63))) != 0;
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+			internal void LookEnd(int rule, int at, int end)
+			{
+				var ends = LookEnds[rule] ??= new int[LookTokens];
+
+				if ((uint)at < (uint)ends.Length)
+					ends[at] = end + 1;
+
+				LookUsed = true;
+			}
+
+			internal int LookEndOf(int rule, int at)
+			{
+				return LookUsed && LookEnds[rule] is { } ends && (uint)at < (uint)ends.Length ? ends[at] - 1 : -1;
+			}
 			// </memo>
 			// <kept>
 			/// <summary>

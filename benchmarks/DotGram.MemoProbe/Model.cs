@@ -598,8 +598,15 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 {
 	readonly int _n = text.Length;
 	readonly List<Entry> _ways = [];
-	readonly Dictionary<(int, int, string, bool), Cell> _cells = [];
-	readonly HashSet<(long, long, string, bool)> _failed = [];
+	Dictionary<(int, int, string, bool), Cell> _cells = [];
+	HashSet<(long, long, string, bool)> _failed = [];
+
+	// A served call read again for its derivation: the end its reading must have, the places found to lead to no
+	// reading with that end, and whether the next rule entered is the one read again (read, not served).
+	int _wanted = -1;
+	HashSet<(long, long)>? _wantedFailed;
+	HashSet<(long, long)>? _wantedOfAll;   // the control "wantedshared": one set for every reading-again of a reading
+	bool _readNext;
 	long _steps;
 	int _furthest = -1;
 	readonly SortedSet<int> _expected = [];
@@ -615,11 +622,14 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	public bool Rebuild = true;
 	public bool DedupOnly;   // armed without the marks inside a rule: for the positive control
 
+	/// <summary>How a served call is read again: bounded (by what is remembered, with marks by the wanted end), or plainly.</summary>
+	public bool RebuildPlain = Environment.GetEnvironmentVariable("MODEL_REBUILD") == "plain";
+
 	/// <summary>One ingredient of the memo left out, to see that the differential tells: the control of the differential itself.</summary>
 	public static string Broken = Environment.GetEnvironmentVariable("MODEL_BREAK") ?? "";
 
 	/// <summary>How often each path of the memo was taken, over every machine: that a differential reached them at all.</summary>
-	public static long ServedFirst, ServedNext, SwitchedAtReturn, SwitchedAtEnd, ServedThenRead, Duplicates, CutByCell, CutByPlace, Completed, CutByCount, RereadCount;
+	public static long ServedFirst, ServedNext, SwitchedAtReturn, SwitchedAtEnd, ServedThenRead, Duplicates, CutByCell, CutByPlace, Completed, CutByCount, RereadCount, CutByWanted;
 
 	public Outcome Parse()
 	{
@@ -712,7 +722,16 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 			var stand = one.Stand!;
 			var end   = stand[^1];
-			var sub   = new Machine(g, text, armed: false, limit) { Rebuild = false };
+			var sub   = new Machine(g, text, armed: !RebuildPlain, limit - _steps) { Rebuild = false, RebuildPlain = RebuildPlain };
+
+			// Read again with what is remembered: the rules it calls are served as they were, and read again in their turn.
+			if (!RebuildPlain)
+			{
+				sub._cells       = _cells;
+				sub._failed      = _failed;
+				sub._wantedOfAll = _wantedOfAll ??= [];
+			}
+
 			var read  = sub.Reread(one.A, one.B, stand.AsSpan(0, stand.Length - 1).ToArray(), end);
 
 			RereadCount++;
@@ -721,6 +740,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 			if (read == null)
 				throw new InvalidOperationException($"a served reading of rule {one.A} from {one.B} to {end} was not found again");
+
+			if (!RebuildPlain)
+				read = Expanded(read);
 
 			var inner = new List<Tr>();
 
@@ -743,9 +765,16 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		_p     = start;
 		_stand = stand;
 		_tr    = null;
-		_look  = 1;
+		_look  = armed ? 0 : 1;
 		_cur   = null;
 		_k     = new K { Kind = 0, Wanted = end };
+
+		if (armed)
+		{
+			_wanted       = end;
+			_wantedFailed = Broken == "wantedshared" ? _wantedOfAll! : [];
+			_readNext     = true;
+		}
 
 		return Run(Calling(rule)) ? _tr : null;
 	}
@@ -960,7 +989,8 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					var seq = (Seq)k.Node!;
 
 					// Where what was just read can be read in more than one way, this place can be reached again.
-					if (armed && !DedupOnly && _cur != null && seq.Items[k.Index - 1] is Alt or Rep or CallN && !Arrive(seq.Id, k.Index, k.Next))
+					if (armed && !DedupOnly && seq.Items[k.Index - 1] is Alt or Rep or CallN &&
+						!(_cur != null ? Arrive(seq.Id, k.Index, k.Next) : _wanted < 0 || ArriveWanted(seq.Id, k.Index, k.Next)))
 						break;
 
 					if (k.Index == seq.Items.Length)
@@ -987,7 +1017,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 					var count = k.Index + 1;
 
-					if (armed && !DedupOnly && _cur != null && !Arrive(rep.Id, -1 - (Broken == "nocountclass" ? 0 : Math.Min(count, rep.Max == int.MaxValue ? rep.Min : rep.Max)), k.Next))
+					var head = -1 - (Broken == "nocountclass" ? 0 : Math.Min(count, rep.Max == int.MaxValue ? rep.Min : rep.Max));
+
+					if (armed && !DedupOnly && !(_cur != null ? Arrive(rep.Id, head, k.Next) : _wanted < 0 || ArriveWanted(rep.Id, Broken == "wantedcoarse" ? -1 : head, k.Next)))
 						break;
 
 					if (Turn(rep, count, k.Next, ref node))
@@ -1105,13 +1137,33 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		return false;
 	}
 
-	/// <summary>A place inside a rule that more than one way can lead to: false where everything from here was read already.</summary>
-	bool Arrive(int slot, int index, K? rest)
+	/// <summary>
+	/// A place inside the rule that is read again for its derivation: false where nothing from here ends where the
+	/// reading has to. Kept for this one reading-again, so nothing of who called the rule is in it.
+	/// </summary>
+	bool ArriveWanted(int slot, int index, K? rest)
 	{
-		var cell = _cur!;
+		var sig = Signature(slot, index, rest);
 
-		// What the rest of the rule's body is told beside the place: the turns of the repetitions around it, as far
-		// as they are counted, and whether a turn began here.
+		if (Broken == "wantedcoarse")
+			sig = (sig.Item1, (long)_p << 32);
+
+		if (_wantedFailed!.Contains(sig))
+		{
+			CutByWanted++;
+
+			return false;
+		}
+
+		Push(new Entry { Kind = 7, Sig = sig });
+
+		return true;
+	}
+
+	/// <summary>What the rest of a rule's body is told at a place: the place, the position, and the state of the repetitions around it.</summary>
+	(long, long) Signature(int slot, int index, K? rest)
+	{
+		// The turns of the repetitions around it, as far as they are counted, and whether a turn began here.
 		long state = 17;
 
 		for (var up = rest; up != null && up.Kind != 3; up = up.Next)
@@ -1126,7 +1178,14 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					state = state * 31 + (up.Start == _p ? 1 : 0);
 			}
 
-		var sig = (((long)slot << 32) | (uint)(index + 1_000_000), ((long)_p << 32) ^ state);
+		return (((long)slot << 32) | (uint)(index + 1_000_000), ((long)_p << 32) ^ state);
+	}
+
+	/// <summary>A place inside a rule that more than one way can lead to: false where everything from here was read already.</summary>
+	bool Arrive(int slot, int index, K? rest)
+	{
+		var cell = _cur!;
+		var sig  = Signature(slot, index, rest);
 
 		// Everything from here was read, and what it answered is in the cell: a reading did come through here.
 		if (cell.Marks != null && cell.Marks.Contains(sig))
@@ -1156,8 +1215,12 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	{
 		var call = node;
 
-		if (!armed)
+		if (!armed || _readNext)
+		{
+			_readNext = false;
+
 			return Begin(rule, null, call, ref node) ? 1 : 0;
+		}
 
 		var key = (rule, _p, Broken == "nokappa" ? "" : Kappa(rule, _p, _stand), Broken != "nolook" && _look > 0);
 
@@ -1306,6 +1369,12 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					continue;
 
 				case 3:
+					continue;
+
+				case 7:
+					// Everything from this place was read, and none of it ended where the reading has to.
+					_wantedFailed!.Add(entry.Sig);
+
 					continue;
 
 				case 4:

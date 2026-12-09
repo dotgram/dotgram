@@ -667,6 +667,7 @@ sealed partial class Machine
 		if (_kept.TryGetValue(rule, out var cell) && body.Contains("return p;", StringComparison.Ordinal))
 		{
 			KeptAsked(file, rule, slot, cell, body);
+			LookAsked(file, rule, slot, body);
 
 			return;
 		}
@@ -701,6 +702,42 @@ sealed partial class Machine
 		}
 
 		file.Line();
+		LookAsked(file, rule, slot, body);
+	}
+
+	/// <summary>
+	/// Scratch (memo prototype): inside a look, a rule that failed here inside a look fails again, and one that
+	/// succeeded here inside a look ends where it ended: nothing is recorded there.
+	/// </summary>
+	/// <remarks>
+	/// Known wrong: the end is handed to every ask inside a look, also to one that builds — a guard inside the look
+	/// that reads the rule's value is handed none, and on the deferred carrier refuses what the parser without this
+	/// accepts. What is kept inside a look has to hold the value with the end, and an end alone may answer only an
+	/// ask that builds nothing.
+	/// </remarks>
+	void LookAsked(Writer file, RuleSymbol rule, int slot, string body)
+	{
+		if (!LookMemo)
+			return;
+
+		var power = _graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "";
+
+		using (file.Block($"if ({power}failure.Looking > 0)"))
+		{
+			file.Line($"if (ways.LookFailed({MemoIndex(slot)}, {MemoBit(slot)}))");
+			file.Then("return -1;");
+
+			if (body.Contains("return p;", StringComparison.Ordinal))
+			{
+				file.Line();
+				file.Line($"var lookEnd = ways.LookEndOf({slot}, pos - memoAt);");
+				file.Line();
+				file.Line("if (lookEnd >= 0)");
+				file.Then("return lookEnd;");
+			}
+		}
+
+		file.Line();
 	}
 
 	/// <summary>
@@ -723,11 +760,22 @@ sealed partial class Machine
 		// body is the rule succeeding at p, and a body with none never succeeds.
 		var kept = _kept.TryGetValue(rule, out var cell) && body.Contains(Succeeded, StringComparison.Ordinal);
 
-		file.Write(Tracing is null ? (kept ? body.Replace(Refused, "goto Failed;").Replace(Succeeded, "goto Kept;") : body.Replace(Refused, "goto Failed;")) : body);
+		// Scratch (memo prototype): a success inside a look leaves through one place too, where its end is kept for asks inside a look.
+		var looked = LookMemo && !kept && body.Contains(Succeeded, StringComparison.Ordinal);
+
+		file.Write(Tracing is null ? (kept ? body.Replace(Refused, "goto Failed;").Replace(Succeeded, "goto Kept;") : looked ? body.Replace(Refused, "goto Failed;").Replace(Succeeded, "goto Looked;") : body.Replace(Refused, "goto Failed;")) : body);
 		file.Line();
 
 		if (kept)
 			KeptLeft(file, rule, cell, body);
+
+		if (looked)
+		{
+			file.Line("Looked:");
+			file.Line($"if ({(_graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "")}failure.Looking > 0) ways.LookEnd({slot}, pos - memoAt, p);");
+			file.Line("return p;");
+			file.Line();
+		}
 
 		file.Line("Failed:");
 
@@ -798,8 +846,23 @@ sealed partial class Machine
 			{
 				header.Line("// Nothing a look refuses is recorded; a reading outside it that met the bit would record");
 				header.Line("// nothing either, and what was expected there would go unsaid.");
-				header.Line("if (failure.Looking > 0)");
-				header.Then("return;");
+
+				// Scratch (memo prototype): what fails inside a look is remembered for asks inside a look.
+				if (PrototypeLookMemo && Tracing is null && OverKinds)
+				{
+					using (header.Block("if (failure.Looking > 0)"))
+					{
+						header.Line($"ways.LookFail((pos - memoAt) * {MemoWords} + word, bit);");
+						header.Line();
+						header.Line("return;");
+					}
+				}
+				else
+				{
+					header.Line("if (failure.Looking > 0)");
+					header.Then("return;");
+				}
+
 				header.Line();
 			}
 
@@ -823,6 +886,15 @@ sealed partial class Machine
 	int _partMemos;
 
 	/// <summary>
+	/// Scratch (memo prototype): whether what fails or succeeds inside a look is remembered for asks made inside a
+	/// look: a class of its own, since nothing is recorded there and an answer taken there owes no record.
+	/// </summary>
+	internal static bool PrototypeLookMemo;
+
+	/// <summary>Scratch (memo prototype): the look class is written only where a look is and nothing is traced.</summary>
+	bool LookMemo => PrototypeLookMemo && _looks && Tracing is null && OverKinds;
+
+	/// <summary>
 	/// Scratch (memo prototype): an alternative written as a method of its own, taking nothing but where it begins,
 	/// in a rule whose answer stands, remembers where it failed: its failure there is a function of the place alone,
 	/// whatever the carrier, since a failure leaves nothing behind on any.
@@ -840,9 +912,15 @@ sealed partial class Machine
 		text.Append("// Failed here already in this reading (memo prototype).\n");
 		text.Append($"var partBits = ways.PartBits[{id}];\n");
 		text.Append("if (partBits != null && (partBits[(pos - memoAt) >> 6] & (1UL << ((pos - memoAt) & 63))) != 0)\n\treturn -1;\n\n");
+
+		if (LookMemo)
+			text.Append($"if (failure.Looking > 0 && ways.PartLookFailed({id}, pos - memoAt))\n\treturn -1;\n\n");
+
 		text.Append(part.Replace("return -1;", "goto PartFailed;"));
 		text.Append("\nPartFailed:\n");
-		text.Append(_looks ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt);\n" : $"ways.PartFail({id}, pos - memoAt);\n");
+		text.Append(
+			LookMemo ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt); else ways.PartLookFail({id}, pos - memoAt);\n" :
+			_looks ? $"if (failure.Looking == 0) ways.PartFail({id}, pos - memoAt);\n" : $"ways.PartFail({id}, pos - memoAt);\n");
 		text.Append("return -1;\n");
 
 		return text.ToString();
@@ -856,6 +934,9 @@ sealed partial class Machine
 
 		if (PrototypePartMemo)
 			file.Line($"ways.PartRoom({_partMemos}, text.Length - pos + 1);");
+
+		if (PrototypeLookMemo)
+			file.Line($"ways.LookRoom({_memo.Count}, text.Length - pos + 1);");
 
 		if (Keeps)
 			file.Line($"ways.KeepRoom({_kept.Count}, text.Length - pos + 1);");
@@ -976,6 +1057,11 @@ sealed partial class Machine
 		when.Add($"p - pos >= {KeptSpan}");
 
 		file.Line("Kept:");
+
+		// Scratch (memo prototype): inside a look the end alone is kept, for asks inside a look.
+		if (LookMemo)
+			file.Line($"if ({(_graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "")}failure.Looking > 0) ways.LookEnd({_memo[rule]}, pos - memoAt, p);");
+
 		file.Line($"if ({string.Join(" && ", when)}) Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, p, {value});");
 		file.Line("return p;");
 		file.Line();

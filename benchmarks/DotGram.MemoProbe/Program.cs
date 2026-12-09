@@ -25,10 +25,13 @@ switch (args[0])
 {
 	case "dump": return Dump(args);
 	case "run":  return Run(args);
-	// model ladder <name> <sizes> <plain|armed|dedup> | model diff <grammars> <seed> [inputs]
+	case "diff": return Diff(args);
+	// model ladder <name> <sizes> <plain|armed|dedup> | model diff <grammars> <seed> [inputs] | model pump <grammars> <seed> [inputs]
 	case "model":
 		return args[1] == "ladder"
 			? MemoModel.Driver.Ladder(args[2], args[3].Split(',').Select(static one => int.Parse(one, CultureInfo.InvariantCulture)).ToArray(), args.Length > 4 ? args[4] : "armed")
+			: args[1] == "pump"
+			? MemoModel.Driver.Pump(int.Parse(args[2], CultureInfo.InvariantCulture), int.Parse(args[3], CultureInfo.InvariantCulture), args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 20)
 			: MemoModel.Driver.Differential(int.Parse(args[2], CultureInfo.InvariantCulture), int.Parse(args[3], CultureInfo.InvariantCulture), args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 30);
 	default:     return Usage();
 }
@@ -71,6 +74,7 @@ static int Dump(string[] args)
 	}
 
 	DotGram.Grammar.Emit.Machine.PrototypePartMemo = flags.Contains("partmemo");
+	DotGram.Grammar.Emit.Machine.PrototypeLookMemo = flags.Contains("lookmemo");
 
 	var result = GramCompiler.Compile(text, options);
 
@@ -194,6 +198,97 @@ static int Run(string[] args)
 	}
 
 	return 0;
+}
+
+// diff <dir A> <dir B> <method> <seed> <count> <alphabet, tokens separated by |> <max tokens> : random inputs through both, compared.
+static int Diff(string[] args)
+{
+	var method   = args[3];
+	var seed     = int.Parse(args[4], CultureInfo.InvariantCulture);
+	var count    = int.Parse(args[5], CultureInfo.InvariantCulture);
+	var alphabet = args[6].Split('|');
+	var longest  = int.Parse(args[7], CultureInfo.InvariantCulture);
+	var a        = Load(args[1], method);
+	var b        = Load(args[2], method);
+	var random   = new Random(seed);
+	var differ   = 0;
+	var accepted = 0;
+	var shown    = 0;
+
+	for (var i = 0; i < count; i++)
+	{
+		var length = 1 + random.Next(longest);
+		var text   = new StringBuilder();
+
+		for (var t = 0; t < length; t++)
+			text.Append(alphabet[random.Next(alphabet.Length)]).Append(random.Next(4) == 0 ? " " : "");
+
+		var input = text.ToString();
+		var one   = Answer(a, input);
+		var other = Answer(b, input);
+
+		if (one.StartsWith("ok", StringComparison.Ordinal))
+			accepted++;
+
+		if (one != other)
+		{
+			differ++;
+
+			if (shown++ < 12)
+				Console.WriteLine($"DIFF on [{input}]\n  A: {one}\n  B: {other}");
+		}
+	}
+
+	Console.WriteLine($"seed={seed} inputs={count} accepted={accepted} different={differ}");
+
+	return differ == 0 ? 0 : 1;
+}
+
+static MethodInfo Load(string directory, string method)
+{
+	var parse = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
+	var trees = new List<SyntaxTree> { CSharpSyntaxTree.ParseText("public partial class Grammar { }", parse) };
+
+	foreach (var path in Directory.GetFiles(directory, "*.cs").OrderBy(static path => path, StringComparer.Ordinal))
+		trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(path), parse, path, Encoding.UTF8));
+
+	var compilation = CSharpCompilation.Create(
+		"DotGram.MemoProbe.Emitted" + Guid.NewGuid().ToString("N"),
+		trees,
+		Basic.Reference.Assemblies.Net100.References.All,
+		new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, allowUnsafe: true));
+
+	using var image = new MemoryStream();
+
+	var emitted = compilation.Emit(image);
+
+	if (!emitted.Success)
+		throw new InvalidOperationException(string.Join("\n", emitted.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error).Take(10)));
+
+	image.Position = 0;
+
+	var assembly = new AssemblyLoadContext("probe" + Guid.NewGuid().ToString("N"), isCollectible: true).LoadFromStream(image);
+
+	return assembly.GetType("Grammar")!.GetMethod(method, [typeof(string)]) ?? throw new InvalidOperationException($"no {method}(string)");
+}
+
+static string Answer(MethodInfo entry, string input)
+{
+	try
+	{
+		var match   = entry.Invoke(null, [input])!;
+		var matched = match.GetType();
+		var success = (bool)matched.GetProperty("IsSuccess")!.GetValue(match)!;
+		var error   = (string?)matched.GetProperty("Error")!.GetValue(match);
+		var at      = Convert.ToInt64(matched.GetProperty("Position")!.GetValue(match), CultureInfo.InvariantCulture);
+		var value   = success && matched.GetProperty("Value") is { } property ? Convert.ToString(property.GetValue(match), CultureInfo.InvariantCulture) : null;
+
+		return success ? "ok " + value : "no at=" + at + " " + error;
+	}
+	catch (TargetInvocationException thrown)
+	{
+		return "threw " + thrown.InnerException!.GetType().Name + ": " + thrown.InnerException.Message;
+	}
 }
 
 static class Ladders

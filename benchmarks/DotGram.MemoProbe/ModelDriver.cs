@@ -140,6 +140,40 @@ static class Driver
 
 				return (b.Done("T"), n => string.Concat(Enumerable.Repeat("ab ", n)), true, @"find: W & ' ' & W & 'x'; W = [ab]+");
 
+			// An accepted input whose derivation holds a served call that is not the rule's first reading.
+			// Start = Xs & 'c' | Xs & M & eof; Xs = ('a' | 'aa')+; M = 'a' & M & 'b' | 'ab'. Input a^(n) a^(n) b^(n).
+			case "rebuild":
+				b.Def("Start", b.A(b.S(b.R("Xs"), b.L("c")), b.S(b.R("Xs"), b.R("M"), b.End())));
+				b.Def("Xs", b.Plus(b.A(b.L("a"), b.L("aa"))));
+				b.Def("M", b.A(b.S(b.L("a"), b.R("M"), b.L("b")), b.L("ab")));
+
+				return (b.Done("Start"), n => new string('a', n) + new string('a', n) + new string('b', n), false, "Start = Xs & 'c' | Xs & M & eof; Xs = ('a' | 'aa')+; M = 'a' & M & 'b' | 'ab'");
+
+			// The same with the run across two calls: the served call is a rule of rules.
+			case "rebuild2":
+				b.Def("Start", b.A(b.S(b.R("P"), b.L("c")), b.S(b.R("P"), b.R("M"), b.End())));
+				b.Def("P", b.S(b.R("X"), b.Opt(b.R("P"))));
+				b.Def("X", b.A(b.L("a"), b.L("aa")));
+				b.Def("M", b.A(b.S(b.L("a"), b.R("M"), b.L("b")), b.L("ab")));
+
+				return (b.Done("Start"), n => new string('a', n) + new string('a', n) + new string('b', n), false, "Start = P & 'c' | P & M & eof; P = X & P?; X = 'a' | 'aa'; M = 'a' & M & 'b' | 'ab'");
+
+			// A served call read again, whose rule comes to one place with two counts of a counted repetition: the first
+			// cannot leave the repetition there and the second can. Start = X & 'c' | X & 'aab'; X = ('aa' | 'a'){2,}.
+			case "wanted-count":
+				b.Def("Start", b.A(b.S(b.R("X"), b.L("c")), b.S(b.R("X"), b.L("aab"))));
+				b.Def("X", new Rep(b.A(b.L("aa"), b.L("a")), 2, int.MaxValue));
+
+				return (b.Done("Start"), n => new string('a', 2 * n + 2) + "b", false, "Start = X & 'c' | X & 'aab'; X = ('aa' | 'a'){2,}");
+
+			// Two served calls of one rule read again in one reading, to different ends: what the first search found
+			// to lead nowhere leads to the end of the second. Start = X & X & 'c' | X & X & 'b'; X = 'a'+.
+			case "wanted-two":
+				b.Def("Start", b.A(b.S(b.R("X"), b.R("X"), b.L("c")), b.S(b.R("X"), b.R("X"), b.L("b"))));
+				b.Def("X", b.Plus(b.L("a")));
+
+				return (b.Done("Start"), n => new string('a', n + 2) + "b", false, "Start = X & X & 'c' | X & X & 'b'; X = 'a'+");
+
 			default:
 				throw new ArgumentException($"no model grammar '{name}'");
 		}
@@ -159,7 +193,7 @@ static class Driver
 			var text    = input(n);
 			var machine = new Machine(g, text, armed: mode != "plain", limit: long.Parse(Environment.GetEnvironmentVariable("MODEL_LIMIT") ?? "400000000", CultureInfo.InvariantCulture))
 			{
-				Rebuild   = false,
+				Rebuild   = Environment.GetEnvironmentVariable("MODEL_REBUILD") is "1" or "plain",
 				DedupOnly = mode == "dedup",
 			};
 
@@ -172,6 +206,15 @@ static class Driver
 
 			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{name} {mode} n={n} len={text.Length} {(outcome.Gave ? "GAVE UP" : outcome.Accepted ? "ok" : "no")} steps={outcome.Steps} x{ratio} cells={outcome.Cells} ends={outcome.Ends} marks={outcome.Marks} ms={watch.ElapsedMilliseconds}"));
 
+			// MODEL_CHECK=1: the answer, derivation included, held to the reference and to the plain machine where they end.
+			if (Environment.GetEnvironmentVariable("MODEL_CHECK") == "1" && !find && !outcome.Gave)
+			{
+				var reference = new Reference(g, text, 20_000_000).Parse();
+				var plain     = new Machine(g, text, armed: false, 20_000_000).Parse();
+
+				Console.WriteLine($"  held to the reference: {(reference.Gave ? "over its limit" : reference.Answer == outcome.Answer ? "same" : "DIFFERENT")}; to the plain machine: {(plain.Gave ? "over its limit" : plain.Answer == outcome.Answer ? "same" : "DIFFERENT")}");
+			}
+
 			if (outcome.Gave)
 				break;
 
@@ -182,6 +225,9 @@ static class Driver
 	}
 
 	// ── The differential ───────────────────────────────────────────────────────────────────
+
+	/// <summary>How many choices in a hundred begin every alternative with a call of one rule (MODEL_SHARE).</summary>
+	static readonly int Share = int.Parse(Environment.GetEnvironmentVariable("MODEL_SHARE") ?? "0", CultureInfo.InvariantCulture);
 
 	static Node Random(Random random, int depth, int rules, bool inRep)
 	{
@@ -207,7 +253,18 @@ static class Driver
 			return new Seq([.. Enumerable.Range(0, 2 + random.Next(2)).Select(_ => Random(random, depth - 1, rules, inRep))]);
 
 		if (roll < 65)
+		{
+			// Biased (MODEL_SHARE percent of the choices): every alternative begins with a call of the same rule, so
+			// that a later alternative is served what an earlier one read. Nothing is drawn for it where it is off.
+			if (Share > 0 && random.Next(100) < Share)
+			{
+				var shared = random.Next(rules);
+
+				return new Alt([.. Enumerable.Range(0, 2 + random.Next(2)).Select(_ => (Node)new Seq([new CallN(shared), Random(random, depth - 1, rules, inRep)]))]);
+			}
+
 			return new Alt([.. Enumerable.Range(0, 2 + random.Next(2)).Select(_ => Random(random, depth - 1, rules, inRep))]);
+		}
 
 		if (roll < 82)
 		{
@@ -236,13 +293,13 @@ static class Driver
 	static Grammar RandomGrammar(Random random)
 	{
 		var g     = new Grammar();
-		var rules = 2 + random.Next(3);
+		var rules = 2 + random.Next(int.Parse(Environment.GetEnvironmentVariable("MODEL_RULES") ?? "3", CultureInfo.InvariantCulture));
 
 		for (var r = 0; r < rules; r++)
 			g.Rule("R" + r.ToString(CultureInfo.InvariantCulture));
 
 		for (var r = 0; r < rules; r++)
-			g.Bodies[r] = Random(random, 3, rules, false);
+			g.Bodies[r] = Random(random, int.Parse(Environment.GetEnvironmentVariable("MODEL_DEPTH") ?? "3", CultureInfo.InvariantCulture), rules, false);
 
 		g.Root = 0;
 		g.Finish();
@@ -252,7 +309,7 @@ static class Driver
 
 	static string RandomInput(Random random)
 	{
-		var length = random.Next(11);
+		var length = random.Next(int.Parse(Environment.GetEnvironmentVariable("MODEL_MAXLEN") ?? "10", CultureInfo.InvariantCulture) + 1);
 		var chars  = new char[length];
 
 		for (var at = 0; at < length; at++)
@@ -270,6 +327,15 @@ static class Driver
 		var different = 0;
 		var counted   = 0;
 		var served    = 0L;
+		var beyond    = 0;
+		var armedOver = 0;
+		var dedupOver = 0;
+		var again     = 0L;
+		var recognise = 0L;
+		var plainly   = 0L;
+		var plainOver = 0;
+		var worst     = 0.0;
+		var worstWhat = "";
 		const long Limit = 300_000;
 
 		for (var one = 0; one < grammars; one++)
@@ -284,39 +350,95 @@ static class Driver
 				var text      = RandomInput(random);
 				var reference = new Reference(g, text, Limit).Parse();
 
-				if (reference.Gave)
+				var plain = new Machine(g, text, armed: false, Limit * 50).Parse();
+
+				// Past the reference's limit the plain machine is the reference: it runs fifty times as far.
+				var past = reference.Gave;
+
+				if (past)
+				{
+					if (plain.Gave)
+					{
+						skipped++;
+
+						continue;
+					}
+
+					reference = plain;
+				}
+
+				// A control that breaks an ingredient can lose a served reading: that is a different answer, not a crash.
+				var armed = Held(() => new Machine(g, text, armed: true, Limit * 50).Parse());
+				var dedup = Held(() => new Machine(g, text, armed: true, Limit * 50) { DedupOnly = true }.Parse());
+
+				var plainFind = new Machine(g, text, armed: false, Limit * 50).Find();
+				var armedFind = Held(() => new Machine(g, text, armed: true, Limit * 50).Find());
+
+				// The plain machine past its own limit where the reference was not: nothing to hold the others to.
+				if (plain.Gave)
 				{
 					skipped++;
 
 					continue;
 				}
 
-				var plain = new Machine(g, text, armed: false, Limit * 50).Parse();
-				var armed = new Machine(g, text, armed: true, Limit * 50).Parse();
-				var dedup = new Machine(g, text, armed: true, Limit * 50) { DedupOnly = true }.Parse();
+				// The machine with the memo past the limit where the plain one was not: a reading the memo makes worse.
+				if (armed.Gave)
+				{
+					armedOver++;
 
-				var plainFind = new Machine(g, text, armed: false, Limit * 50).Find();
-				var armedFind = new Machine(g, text, armed: true, Limit * 50).Find();
+					if (armedOver <= 3)
+					{
+						Console.WriteLine($"OVER THE LIMIT WITH THE MEMO grammar {one} input '{text}' (plain: {plain.Steps} steps):");
+						Console.Write(g.Show());
+					}
+
+					continue;
+				}
+
+				// The control without marks is exponential by design: past the limit it is left out, not the reading.
+				if (dedup.Gave)
+					dedupOver++;
 
 				compared++;
 				served += armed.Ends;
 
+				if (past)
+					beyond++;
+
 				if (reference.Accepted)
 					accepted++;
+
+				// What reading the served calls again costs: the same reading with the memo and no derivation, and
+				// the derivation read again plainly, as a search with no memo.
+				if (armed.Accepted)
+				{
+					var bare  = Held(() => new Machine(g, text, armed: true, Limit * 50) { Rebuild = false }.Parse());
+					var plaid = Held(() => new Machine(g, text, armed: true, Limit * 50) { RebuildPlain = true }.Parse());
+
+					recognise += bare.Steps;
+					again     += armed.Steps - bare.Steps;
+
+					if (plaid.Gave)
+						plainOver++;
+					else
+						plainly += plaid.Steps - bare.Steps;
+
+					var ratio = (double)armed.Steps / Math.Max(1, bare.Steps);
+
+					if (ratio > worst)
+					{
+						worst     = ratio;
+						worstWhat = string.Create(CultureInfo.InvariantCulture, $"grammar {one} input '{text}': {bare.Steps} steps to recognise, {armed.Steps} with the served calls read again, {(plaid.Gave ? "over the limit" : plaid.Steps.ToString(CultureInfo.InvariantCulture))} read again plainly");
+					}
+				}
 
 				var bad =
 					reference.Answer != plain.Answer ? "reference/plain" :
 					plain.Answer != armed.Answer ? "plain/armed" :
-					plain.Answer != dedup.Answer ? "plain/dedup" :
+					!dedup.Gave && plain.Answer != dedup.Answer ? "plain/dedup" :
 					!plainFind.Gave && plainFind.Answer != armedFind.Answer ? "find plain/armed" :
 					null;
-
-				if (plain.Gave || armed.Gave || dedup.Gave)
-				{
-					skipped++;
-
-					continue;
-				}
 
 				if (bad == null)
 					continue;
@@ -337,9 +459,178 @@ static class Driver
 			}
 		}
 
-		Console.WriteLine($"paths: served first {Machine.ServedFirst}, served next {Machine.ServedNext}, switched at a return {Machine.SwitchedAtReturn}, switched at the end {Machine.SwitchedAtEnd}, served then read on {Machine.ServedThenRead}, duplicates {Machine.Duplicates}, cut by a cell's mark {Machine.CutByCell}, cut by a place {Machine.CutByPlace}, completed {Machine.Completed}, cut by the count {Machine.CutByCount}, served readings read again {Machine.RereadCount}");
-		Console.WriteLine($"differential seed {seed}: {grammars} grammars ({counted} with a counted rule), {compared} readings compared, {accepted} accepted, {skipped} skipped over the limit, {served} answers remembered, {different} DIFFERENT");
+		Console.WriteLine($"paths: served first {Machine.ServedFirst}, served next {Machine.ServedNext}, switched at a return {Machine.SwitchedAtReturn}, switched at the end {Machine.SwitchedAtEnd}, served then read on {Machine.ServedThenRead}, duplicates {Machine.Duplicates}, cut by a cell's mark {Machine.CutByCell}, cut by a place {Machine.CutByPlace}, completed {Machine.Completed}, cut by the count {Machine.CutByCount}, served readings read again {Machine.RereadCount}, cut while reading again {Machine.CutByWanted}");
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"reading again: {recognise} steps to recognise the accepted readings, {again} more with their served calls read again within bounds, {plainly} more with them read again plainly ({plainOver} of those over the limit); the worst within bounds x{worst:0.00}: {worstWhat}"));
+		Console.WriteLine($"differential seed {seed}: {grammars} grammars ({counted} with a counted rule), {compared} readings compared ({beyond} of them past the reference's limit, held to the plain machine), {accepted} accepted, {skipped} not compared (the plain machine over its limit), {armedOver} over the limit with the memo only, {dedupOver} compared without the control that has no marks (over its limit), {served} answers remembered, {different} DIFFERENT");
 
-		return different == 0 ? 0 : 1;
+		return different == 0 && armedOver == 0 ? 0 : 1;
+	}
+
+	/// <summary>
+	/// What reading the served calls again costs on inputs long enough to show a degree: an accepted input of a random
+	/// grammar with one or two of its characters repeated 8 and 32 times, both read with the memo, with and without
+	/// the derivation; the growth of the steps from the one to the other, and the plain machine's answer where it ends.
+	/// </summary>
+	internal static int Pump(int grammars, int seed, int inputs)
+	{
+		var random    = new Random(seed);
+		var pairs     = 0;
+		var over      = 0;
+		var overBare  = 0;
+		var held      = 0;
+		var different = 0;
+		var bins      = new int[7];
+		var worst     = 0.0;
+		var worstWhat = "";
+		var share     = 0.0;
+		var shareWhat = "";
+		const long Limit = 20_000_000;
+
+		for (var one = 0; one < grammars; one++)
+		{
+			var g    = RandomGrammar(random);
+			var seen = new HashSet<string>(StringComparer.Ordinal);
+
+			for (var turn = 0; turn < inputs; turn++)
+			{
+				var text = RandomInput(random);
+
+				if (text.Length == 0)
+					continue;
+
+				var at    = random.Next(text.Length);
+				var width = 1 + random.Next(Math.Min(2, text.Length - at));
+
+				if (!new Machine(g, text, armed: true, 300_000) { Rebuild = false }.Parse().Accepted)
+					continue;
+
+				// One case looked at closely (MODEL_PUMP_ONE=grammar,turn): its grammar and a ladder of repeats.
+				if (Environment.GetEnvironmentVariable("MODEL_PUMP_ONE") == string.Create(CultureInfo.InvariantCulture, $"{one},{turn}"))
+				{
+					Console.WriteLine($"grammar {one} turn {turn} seed {seed}, '{text}' with {width} at {at} repeated:");
+					Console.Write(g.Show());
+
+					foreach (var times in new[] { 2, 4, 8, 16, 32, 64, 128 })
+					{
+						var pumped = Pumped(text, at, width, times);
+						var bare   = new Machine(g, pumped, armed: true, Limit * 20) { Rebuild = false }.Parse();
+						var read   = bare.Gave ? bare : new Machine(g, pumped, armed: true, Limit * 20).Parse();
+						var unarmed = new Machine(g, pumped, armed: false, Limit).Parse();
+
+						Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  repeated {times}: {pumped.Length} characters, {(bare.Gave ? "over the limit" : bare.Accepted ? "ok" : "no")}, {bare.Steps} steps to recognise, {(read.Gave ? "over the limit" : read.Steps.ToString(CultureInfo.InvariantCulture))} with the derivation, {(unarmed.Gave ? "over the limit" : unarmed.Steps.ToString(CultureInfo.InvariantCulture))} plain, cells {bare.Cells} ends {bare.Ends} marks {bare.Marks}"));
+
+						if (bare.Gave)
+							break;
+					}
+
+					return 0;
+				}
+
+				var small = Pumped(text, at, width, 8);
+				var large = Pumped(text, at, width, 32);
+
+				if (!seen.Add(small))
+					continue;
+
+				var bareSmall = new Machine(g, small, armed: true, Limit) { Rebuild = false }.Parse();
+				var bareLarge = new Machine(g, large, armed: true, Limit) { Rebuild = false }.Parse();
+
+				if (bareSmall.Gave || bareLarge.Gave)
+				{
+					overBare++;
+
+					if (overBare <= 12)
+						Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"over the limit recognising: grammar {one} turn {turn}, '{text}' with {width} at {at} repeated: {small.Length} characters {(bareSmall.Gave ? "over" : bareSmall.Steps.ToString(CultureInfo.InvariantCulture))}, {large.Length} characters over"));
+
+					continue;
+				}
+
+				if (!bareSmall.Accepted || !bareLarge.Accepted)
+					continue;
+
+				var readSmall = new Machine(g, small, armed: true, Limit).Parse();
+				var readLarge = new Machine(g, large, armed: true, Limit).Parse();
+
+				if (readSmall.Gave || readLarge.Gave)
+				{
+					over++;
+
+					if (over <= 3)
+					{
+						Console.WriteLine($"OVER THE LIMIT READING AGAIN grammar {one} input '{large}' ({bareLarge.Steps} steps to recognise):");
+						Console.Write(g.Show());
+					}
+
+					continue;
+				}
+
+				pairs++;
+
+				// The degree the steps grow with between the two lengths, the derivation included.
+				var degree = Math.Log((double)readLarge.Steps / readSmall.Steps) / Math.Log((double)large.Length / small.Length);
+
+				bins[degree < 1.25 ? 0 : degree < 1.75 ? 1 : degree < 2.25 ? 2 : degree < 2.75 ? 3 : degree < 3.25 ? 4 : degree < 4.25 ? 5 : 6]++;
+
+				if (degree > worst)
+				{
+					worst     = degree;
+					worstWhat = string.Create(CultureInfo.InvariantCulture, $"grammar {one} turn {turn} seed {seed}, '{text}' with {width} at {at} repeated: {small.Length} characters {bareSmall.Steps} steps to recognise and {readSmall.Steps} with the derivation, {large.Length} characters {bareLarge.Steps} and {readLarge.Steps}");
+				}
+
+				// How much the reading-again adds to the recognition, at the larger length.
+				var added = (double)(readLarge.Steps - bareLarge.Steps) / bareLarge.Steps;
+
+				if (added > share)
+				{
+					share     = added;
+					shareWhat = string.Create(CultureInfo.InvariantCulture, $"grammar {one} turn {turn} seed {seed}, '{text}' with {width} at {at} repeated: {large.Length} characters, {bareLarge.Steps} steps to recognise and {readLarge.Steps} with the derivation");
+				}
+
+				// The plain machine where it ends: the same answer, derivation included.
+				var plain = new Machine(g, large, armed: false, Limit).Parse();
+
+				if (plain.Gave)
+					continue;
+
+				held++;
+
+				if (plain.Answer == readLarge.Answer)
+					continue;
+
+				different++;
+
+				if (different <= 3)
+				{
+					Console.WriteLine($"DIFFERENT grammar {one} input '{large}':");
+					Console.Write(g.Show());
+					Console.WriteLine("  plain: " + plain.Answer);
+					Console.WriteLine("  armed: " + readLarge.Answer);
+				}
+			}
+		}
+
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"steepest x^{worst:0.00}: {worstWhat}"));
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"reading again adds most +{share * 100:0}%: {shareWhat}"));
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"pump seed {seed}: {grammars} grammars, {pairs} accepted inputs at two lengths (a part repeated 8 and 32 times), degree of the steps with the derivation: under 1.25: {bins[0]}, to 1.75: {bins[1]}, to 2.25: {bins[2]}, to 2.75: {bins[3]}, to 3.25: {bins[4]}, to 4.25: {bins[5]}, above: {bins[6]}; {over} over the limit reading again, {overBare} over the limit recognising; {held} of the longer held to the plain machine, {different} DIFFERENT"));
+
+		return different == 0 && over == 0 ? 0 : 1;
+	}
+
+	/// <summary>A machine's answer, or one that differs from every other where a control made the machine lose a reading.</summary>
+	static Outcome Held(Func<Outcome> read)
+	{
+		try
+		{
+			return read();
+		}
+		catch (InvalidOperationException) when (Machine.Broken.Length > 0)
+		{
+			return new Outcome { Derivation = "a served reading was not found again" };
+		}
+	}
+
+	static string Pumped(string text, int at, int width, int times)
+	{
+		return text[..at] + string.Concat(Enumerable.Repeat(text.Substring(at, width), times)) + text[(at + width)..];
 	}
 }
