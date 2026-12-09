@@ -4775,10 +4775,12 @@ static partial class CSharpEmitter
 		/// many sets have tied there.
 		/// </summary>
 		/// <remarks>
-		/// Out of line because only a reading that records asks, the one a refused input is read by. Written where
-		/// it is asked, it was the same three conditions before every such call, two per cent of the text T-SQL's
-		/// parser is written in; the reading every input pays for asks whether it is quiet and nothing more, as it did.
+		/// Written once: where it is asked it was the same three conditions before every such call, more than one
+		/// per cent of the text T-SQL's parser is written in. Still compiled where it is asked, so that the reading
+		/// that records, which a refused input is read by, pays no call for it; the reading every input pays for
+		/// asks whether it is quiet and nothing more, as it did.
 		/// </remarks>
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		static int NamedBefore_DotGram(ref Failure failure, int at)
 		{
 			return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)

@@ -3680,8 +3680,8 @@ sealed partial class Machine
 			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
 			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
 			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said —
-			// by a reading that asks out of line (NamedBefore_DotGram), so that the question is written once and not
-			// before every such call. A machine with no quiet reading asks in place, as every reading of it would.
+			// by a reading that asks through a method (NamedBefore_DotGram), so that the question is written once
+			// and not before every such call. A machine with no quiet reading asks in place, as it did.
 			var before = machine.Quiets
 				? $"var {stood} = failure.Quiet ? -1 : {NamedBeforeMethod}(ref failure, p);"
 				: $"var {stood} = failure.Position < p || " +
