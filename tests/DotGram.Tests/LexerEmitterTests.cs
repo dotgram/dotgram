@@ -367,7 +367,151 @@ public sealed class LexerEmitterTests
 			parse Start
 			""");
 
-		Assert.Contains("if (c >= ", source, StringComparison.Ordinal);
+		// Asked of the chain alone: the scanner's first loop compares every character with the
+		// end of the rows, which says nothing of a category.
+		var chain = source[source.IndexOf("static int Lex_DotGram_Part0(", StringComparison.Ordinal)..];
+
+		Assert.Contains("if (c >= ", chain, StringComparison.Ordinal);
+	}
+
+	/// <summary>The scanner reads every text as the machine it was written from does.</summary>
+	/// <remarks>
+	/// <para>
+	/// The scanner is two loops. The first reads the characters its states' rows hold, with the
+	/// tables in locals and no call inside it; a character no row holds hands the reading on, as
+	/// it stands, to the second, which asks the chain. Neither the hand-over nor where it happens
+	/// may show: so every text of up to three pieces, from every place in it, is held to a walk of
+	/// the automaton itself, which knows nothing of rows, classes, runs or chains.
+	/// </para>
+	/// <para>
+	/// Three machines, for the three ways a row is read: rows at zero indexed by the character,
+	/// rows at zero indexed by its class (a table past <c>Roomy</c>, here two hundred and fifty
+	/// keywords), and rows that sit where a Cyrillic alphabet is. The pieces are what tells the
+	/// paths apart: keywords and their prefixes, a run long enough to be taken as one, characters
+	/// inside the run's table and above ASCII, characters past it, and what begins no token.
+	/// </para>
+	/// </remarks>
+	[Theory]
+	[InlineData("direct")]
+	[InlineData("classes")]
+	[InlineData("shifted")]
+	public void The_scanner_reads_what_the_machine_reads(string rows)
+	{
+		var grammar = rows switch
+		{
+			"direct"  => Mixed(8),
+			"classes" => Mixed(250),
+			_         =>
+				"""
+				trivia = ' '*
+				namespace Lexical
+				{
+					trivia = none
+					Word   = ['а'..'я'] & ['а'..'я' | '0'..'9']*
+					Number = ['0'..'9'] & ['0'..'9']*
+				}
+				Start = ("если" | "ещё") & Lexical.Word & '=' & Lexical.Number & eof
+				parse Start
+				""",
+		};
+
+		var machine   = Machine(grammar);
+		var source    = LexerEmitter.Emit(machine);
+		var (_, scan) = Built(grammar);
+
+		Assert.Equal(rows == "classes", source.Contains("Lex_DotGram_Class", StringComparison.Ordinal));
+		Assert.Equal(rows == "shifted", source.Contains("var at  = c - (int)(row >> 32);", StringComparison.Ordinal));
+
+		string[] pieces =
+		[
+			"w", "wa", "waaqxzvbn", "waaqxzvbnz", "set", "zzzzzzzz", "_", "9", "1.5", ".", "\"", "<", "<=", " ",
+			"é", "ÿ", "\u0100", "я", "если", "ещё", "√", "\uD83D\uDE00", "#",
+		];
+
+		var texts = new List<string> { "" };
+
+		foreach (var one in pieces)
+		{
+			texts.Add(one);
+
+			foreach (var two in pieces)
+			{
+				texts.Add(one + two);
+
+				foreach (var three in pieces)
+					texts.Add(one + two + three);
+			}
+		}
+
+		foreach (var text in texts)
+			for (var at = 0; at <= text.Length; at++)
+				Assert.Equal(Walked(machine, text, at), scan(text, at));
+
+		// And a place before the text is refused by the text itself, as it was when there was one loop.
+		var thrown = Assert.Throws<System.Reflection.TargetInvocationException>(() => scan("w", -1));
+
+		Assert.IsType<IndexOutOfRangeException>(thrown.InnerException);
+	}
+
+	/// <summary>Keywords over a Unicode identifier, numbers, an operator and its prefix, and a quoted text.</summary>
+	static string Mixed(int words)
+	{
+		var keywords = new System.Text.StringBuilder("\"set\"");
+
+		// The words of The_scanner_is_divided_by_what_it_costs: long and mostly distinct, so that
+		// two hundred and fifty of them are more rows than a direct table holds.
+		for (var i = 0; i < words; i++)
+		{
+			keywords
+				.Append(" | \"w")
+				.Append((char)('a' + i % 26))
+				.Append((char)('a' + i / 26 % 26))
+				.Append("qxzvbn\"");
+		}
+
+		return
+			"wordboundary = [\\p{L} | \\p{Nd} | '_']\n" +
+			"trivia = { ' '* }\n" +
+			"namespace Lexical\n" +
+			"{\n" +
+			"\ttrivia = none\n" +
+			"\tName   = [\\p{L} | '_'] & [\\p{L} | \\p{Nd} | '_']*\n" +
+			"\tDigits = ['0'..'9'] & ['0'..'9']*\n" +
+			"\tNumber = Digits & ('.' & Digits)?\n" +
+			"\tText   = '\"' & [^ '\"']* & '\"'\n" +
+			"}\n" +
+			"Word  = " + keywords + "\n" +
+			"Start = Word* & Lexical.Name & '<' & \"<=\" & Lexical.Number & Lexical.Text\n" +
+			"parse Start\n";
+	}
+
+	/// <summary>The longest token of the automaton from a place, by its own table of atoms.</summary>
+	static (int Kind, int End) Walked(LexicalAutomaton machine, string text, int at)
+	{
+		var state = 0;
+		var kind  = 0;
+		var end   = at;
+
+		for (var p = at; p < text.Length; p++)
+		{
+			var atom = -1;
+
+			for (var i = 0; i < machine.Atoms.Count && atom < 0; i++)
+				if (text[p] >= machine.Atoms[i].From && text[p] <= machine.Atoms[i].To)
+					atom = i;
+
+			var next = atom < 0 ? -1 : machine.Next[state][atom];
+
+			if (next < 0)
+				break;
+
+			state = next;
+
+			if (machine.Accepts[state] >= 0)
+				(kind, end) = (machine.Accepts[state] + 1, p + 1);
+		}
+
+		return (kind, end);
 	}
 
 	static string Emitted(string grammar, bool utf8 = false)
