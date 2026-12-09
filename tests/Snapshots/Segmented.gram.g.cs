@@ -521,7 +521,7 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				a1 = p;
-				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq1 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q1 = Read_Comment(p);
 				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
@@ -556,7 +556,7 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				a2 = p;
-				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq1 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 				var q1 = Read_Std_Quoted_0(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(2), nq1, false);
 				if (q1 < 0) return -1;
@@ -2569,6 +2569,13 @@ namespace DotGram.Snapshots
 
 			if (more != null && more.Count > tied)
 				Untied_DotGram(more, tied);
+		}
+
+		static int NamedBefore_DotGram(ref Failure failure, int at)
+		{
+			return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)
+				? -1
+				: failure.ExpectedMore?.Count ?? 0;
 		}
 
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

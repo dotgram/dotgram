@@ -47,6 +47,12 @@ sealed partial class Machine
 	/// <summary>The refusal recorder the emitted readers call.</summary>
 	const string Refusing = "Refuse_DotGram";
 
+	/// <summary>
+	/// The support method that says how much is named at a place before a call of a rule said by its name,
+	/// asked by a reading that records (ReaderWriter.Lexeme); written where some reader names it.
+	/// </summary>
+	internal const string NamedBeforeMethod = "NamedBefore_DotGram";
+
 	/// <summary>The seams of the grammar and every rule they reach: read, by the engine, without recording what they refuse.</summary>
 	internal HashSet<RuleSymbol> SeamReached => _seamReached ??= ReachedFromSeams();
 
@@ -3630,10 +3636,13 @@ sealed partial class Machine
 
 			// Nothing named here before the call, the furthest refusal short of here or naming nothing yet, is -1:
 			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
-			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
-			var before =
-				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
-				"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
+			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said —
+			// by a reading that asks out of line (NamedBefore_DotGram), so that the question is written once and not
+			// before every such call. A machine with no quiet reading asks in place, as every reading of it would.
+			var before = machine.Quiets
+				? $"var {stood} = failure.Quiet ? -1 : {NamedBeforeMethod}(ref failure, p);"
+				: $"var {stood} = failure.Position < p || " +
+					"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
 
 			return (before, () =>
 			{
