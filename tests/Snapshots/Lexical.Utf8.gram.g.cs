@@ -853,6 +853,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb_1 = values.Count1;
 					while (true)
 					{
@@ -909,6 +910,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					if ((uint)p >= (uint)text.Length)
 					{
 						RefusedSet_DotGram(ref failure, p, 1);
@@ -923,6 +925,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var a0 = -1;
 					var b0 = -1;
 					string r1 = default!;
@@ -973,6 +976,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var a0 = -1;
 					var b0 = -1;
 					var a2 = -1;
@@ -1017,6 +1021,7 @@ namespace DotGram.Snapshots
 				public int ReadPart0_Expression(int pos, int a0, int b0)
 				{
 					var p = pos;
+					var text = this.text;
 					var a1 = -1;
 					var b1 = -1;
 					if ((uint)p >= (uint)text.Length || text[p] != '\u0006')
@@ -1040,6 +1045,7 @@ namespace DotGram.Snapshots
 				public int RecWholeRead_Program(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					var rb_1 = values.Count1;
 					var q0 = Read_Program(p);
 					if (q0 < 0) return -1;

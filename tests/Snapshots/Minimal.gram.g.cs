@@ -5855,6 +5855,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int fold = default!;
 				var ceiling = int.MaxValue;
 				var ceiled  = ceiling;
@@ -5943,6 +5944,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Sum(int pos, ref int fold, int power, int ceiling, ref int ceiled)
 			{
 				var p = pos;
+				var text = this.text;
 				int r1 = default!;
 				if (1 < power || 1 >= ceiling)
 					return -1;
@@ -5984,6 +5986,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Sum(int pos, int power)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Sum(p, power);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -7974,6 +7977,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
