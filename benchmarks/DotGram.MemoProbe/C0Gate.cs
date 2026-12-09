@@ -56,6 +56,9 @@ static partial class C0Gate
 			case "doors":
 				return Doors(args);
 
+			case "told":
+				return Told(args);
+
 			case "caps":
 				return Caps(args);
 

@@ -266,6 +266,27 @@ static class C0Farm
 		return reals;
 	}
 
+	/// <summary>What the generator says of a grammar, as it is written out for it: every diagnostic, once.</summary>
+	public static List<(string Id, string Severity, string Message)> Diagnostics(Grammar g, bool engine)
+	{
+		var options = new GramCompilerOptions
+		{
+			ClassName      = "Told",
+			Direct         = !engine,
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		};
+
+		var result = GramCompiler.Compile(C0Convert.ToGram(g, find: false), options);
+		var told   = new List<(string, string, string)>();
+
+		foreach (var diagnostic in result.Diagnostics)
+			if (!told.Any(one => one.Item1 == diagnostic.Id && one.Item3 == diagnostic.Message))
+				told.Add((diagnostic.Id, diagnostic.Severity.ToString(), diagnostic.Message));
+
+		return told;
+	}
+
 	/// <summary>A parser that throws answers with what it threw: that is an answer to compare, not the farm's failure.</summary>
 	static Func<string, string> Guarded(Func<string, string> ask)
 	{

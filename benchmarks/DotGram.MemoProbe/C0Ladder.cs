@@ -47,6 +47,23 @@ static partial class C0Gate
 		return 0;
 	}
 
+	// c0 told [name]     what the generator says of every door today: the diagnostics the memo changes the meaning of
+	static int Told(string[] args)
+	{
+		var only = args.Length > 2 ? args[2] : "";
+
+		foreach (var door in DoorList.Where(door => !door.Find && (only.Length == 0 || door.Name == only)).DistinctBy(static door => door.Rules))
+		{
+			Console.WriteLine($"## {door.Name}: {C0Text.Show(C0Text.Parse(door.Rules))}");
+
+			foreach (var (id, severity, message) in C0Farm.Diagnostics(C0Text.Parse(door.Rules), engine: false))
+				if (id is not ("GRAM5012" or "GRAM4016" or "GRAM5022"))
+					Console.WriteLine($"  {id} {severity}: {(message.Length > 330 ? message[..330] + "…" : message)}");
+		}
+
+		return 0;
+	}
+
 	static void Climb(Door door, List<string>? rows)
 	{
 		var g = C0Text.Parse(door.Rules);
