@@ -4319,6 +4319,11 @@ sealed partial class Machine
 
 			var tried = $"q{_calls++}";
 
+			// Whether c holds the token in hand, and what it is known to be one of where that is
+			// known: the alternatives' quiet doors below test it, and need not where it can only pass.
+			var inHand = loaded;
+			var known  = loaded ? _dispatched : null;
+
 			// Where the token in hand can begin none of the alternatives, the choice is
 			// refused here and as one thing — the expectation the rendering beside this one
 			// reports — rather than alternative by alternative, each recording its own
@@ -4345,6 +4350,9 @@ sealed partial class Machine
 					Refused(code, whole);
 
 				code.Line();
+
+				inHand = true;
+				known  = gate;
 			}
 
 			// A choice that is one run of text, where no shorter text can be wanted by what
@@ -4413,12 +4421,39 @@ sealed partial class Machine
 
 					opened = code.Block("");
 				}
+
+				inHand = true;
+				known  = Doorway(alternatives.Take(alternatives.Count - 1));
 			}
 
 			// Where the last alternatives are all text, the last of them refuses for all of
 			// them where they have all failed (RefusedRun).
 			var closing = Closing(alternatives, following);
 			var apart   = new PushedApart(this);
+			var shut    = QuietDoors(alternatives, known);
+
+			if (Array.Exists(shut, static test => test is not null))
+			{
+				if (!inHand)
+				{
+					var open = $"open{_doors++}";
+
+					code.Line($"var {open} = {machine.RawWithin("p")};");
+					code.Line();
+
+					using (code.Block($"if ({open})"))
+						code.Line($"c = {machine.ReadAt("p")};");
+
+					code.Line();
+
+					for (var i = 0; i < shut.Length; i++)
+						if (shut[i] is { } test)
+							shut[i] = $"{open} && ({test})";
+				}
+
+				if (shut[0] is not null)
+					code.Line($"var {tried} = -1;");
+			}
 
 			for (var i = 0; i < alternatives.Count - 1; i++)
 			{
@@ -4426,8 +4461,18 @@ sealed partial class Machine
 
 				var (part, undo, _, leaves) = Called(alternatives[i], following, Quiet(closing, alternatives, i));
 
-				// The first attempt is made; each after it, only where the one before failed.
-				using (i == 0 ? null : code.Block($"if ({tried} < 0)"))
+				// The first attempt is made, where its door lets it; each after it, only where the
+				// one before failed.
+				var admit = shut[i] is { } can ? Admitted(can, alternatives[i]) : null;
+				var guard = (i == 0, admit) switch
+				{
+					(true, null)  => null,
+					(true, _)     => $"if ({admit})",
+					(false, null) => $"if ({tried} < 0)",
+					_             => $"if ({tried} < 0 && ({admit}))",
+				};
+
+				using (guard is null ? null : code.Block(guard))
 				{
 					// What an alternative that failed wrote is not the rule's: what it
 					// pushed, the record written after it would collect, and what it
@@ -4464,7 +4509,7 @@ sealed partial class Machine
 					foreach (var line in raised)
 						code.Line(line);
 
-					code.Line(i == 0 ? $"var {tried} = {part};" : $"{tried} = {part};");
+					code.Line(i == 0 && shut[0] is null ? $"var {tried} = {part};" : $"{tried} = {part};");
 
 					foreach (var line in restored)
 						code.Line(line);
@@ -4558,6 +4603,80 @@ sealed partial class Machine
 			_character = true;
 
 			return machine.RangesTest(whole.Ranges, machine.Tabulate);
+		}
+
+		/// <summary>
+		/// For each alternative of a choice tried in order but the last, the test that the token
+		/// in hand can begin it, which the quiet reading asks before it calls the alternative;
+		/// null where there is none to ask.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A call that cannot begin with the token in hand refuses where it stands, and that is
+		/// all it does — in the SQL grammars, a fifth to a half of the calls a reader makes. The
+		/// quiet reading keeps only how far it got, and the choice goes on from the same place:
+		/// the parse either reads on or fails at a test at or past it that does run, so leaving
+		/// the call out changes nothing it answers. The reading that records makes every call as
+		/// before, and so says every refusal as before — except below where the quiet reading got
+		/// (<see cref="FromTheQuiet"/>), where what it would say is wiped when the furthest
+		/// refusal moves on. This is the door a repetition's turn already has.
+		/// </para>
+		/// <para>
+		/// Not for an alternative the first sets cannot decide, nor where the token is already
+		/// known to be one it can begin with (the case label or the door above it said so), nor
+		/// where it runs code of the host before its first item
+		/// (<see cref="Machine.RunsCodeBeforeItsFirstItem"/>): a guard is called as often as it
+		/// was. Not in a trace build, whose sink is told every reading as it was.
+		/// </para>
+		/// </remarks>
+		string?[] QuietDoors(IReadOnlyList<Node> alternatives, FirstSets.First? known)
+		{
+			var tests = new string?[alternatives.Count - 1];
+
+			if (!machine.Quiets || machine.Tracing is not null)
+				return tests;
+
+			for (var i = 0; i < tests.Length; i++)
+			{
+				if (machine.Decidable(alternatives[i]) is not { Ends: false } first)
+					continue;
+
+				if (known is { IsKnown: true } && first.IsKnown && first.Covers(known))
+					continue;
+
+				if (machine.RunsCodeBeforeItsFirstItem(alternatives[i]))
+					continue;
+
+				// A call of a rule that is a token or a few is written into the caller by the JIT,
+				// and what it begins with is the test the door would ask again.
+				if (Bare(alternatives[i]) is { } bare && machine.Trivial(bare.Rule))
+					continue;
+
+				// Nor before the first alternative where what it may begin with is too wide for a
+				// few comparisons (Tabulated): a name, mostly, which is what stands there as often
+				// as not, so that the door is a lookup paid on the common path, and a method the JIT
+				// wrote into its caller grows past what it will (T-SQL's `NamePartName`, +2 % on
+				// every statement).
+				if (i == 0 && first.Ranges.Count >= Tabulated)
+					continue;
+
+				_character = true;
+				tests[i]   = machine.RangesTest(first.Ranges, machine.Tabulate);
+			}
+
+			return tests;
+		}
+
+		/// <summary>
+		/// Whether an alternative behind a quiet door (<see cref="QuietDoors"/>) is called: where
+		/// the token in hand can begin it, and in the reading that records — from where the quiet
+		/// reading got, where that is kept.
+		/// </summary>
+		string Admitted(string test, Node alternative)
+		{
+			return FromTheQuiet(alternative)
+				? $"({test}) || (!failure.Quiet && p >= failure.Doors)"
+				: $"({test}) || !failure.Quiet";
 		}
 
 		/// <summary>The tokens that can begin one of the alternatives, or null where the first sets cannot say.</summary>

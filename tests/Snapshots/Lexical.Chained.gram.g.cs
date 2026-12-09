@@ -998,7 +998,18 @@ namespace DotGram.Snapshots
 								a0 = p;
 								p += 1;
 								b0 = p;
-								var q0 = ReadPart0_Expression(p, a0, b0);
+								var open0 = (uint)p < (uint)text.Length;
+
+								if (open0)
+								{
+									c = text[p];
+								}
+
+								var q0 = -1;
+								if ((open0 && (c == '\u0006')) || (!failure.Quiet && p >= failure.Doors))
+								{
+									q0 = ReadPart0_Expression(p, a0, b0);
+								}
 								if (q0 < 0)
 								{
 									if (unbuilt == 0) last1 = New1_DotGram_Expression((a0 < 0 ? null : Text_DotGram(parserSource, parserStarts, parserLengths, a0, b0 - a0))!);
