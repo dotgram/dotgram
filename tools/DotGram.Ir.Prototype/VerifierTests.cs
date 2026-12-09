@@ -83,12 +83,11 @@ public sealed class VerifierTests
 	}
 
 	/// <summary>
-	/// How much of the grammars DotGram.Web ships the tree holds: every function of every one whole, but
-	/// one grammar's, whose two readings of a rule under a setting of its own are not lowered. What a
-	/// printer of another language can be asked to print of the library, before any host code is written.
+	/// How much of the grammars DotGram.Web ships the tree holds: every function of every one whole. What
+	/// a printer of another language can be asked to print of the library, before any host code is written.
 	/// </summary>
 	[Fact]
-	public void TheShippedWebGrammarsAreHeldWholeButOne()
+	public void TheShippedWebGrammarsAreHeldWhole()
 	{
 		var left = new List<string>();
 		var read = 0;
@@ -110,7 +109,7 @@ public sealed class VerifierTests
 		}
 
 		Assert.Equal(13, read);
-		Assert.Equal(["Rfc8288: 1 of 15 (Reading 2)"], left);
+		Assert.Empty(left);
 	}
 
 	/// <summary>Every grammar DotGram.Web carries in an attribute, by the name of its file.</summary>

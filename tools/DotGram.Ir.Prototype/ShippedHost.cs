@@ -49,8 +49,9 @@ sealed class UnansweredFragmentException(string message) : Exception(message);
 /// <para>
 /// Every call is written down as <see cref="RecordingHost"/> writes it, a guard with its answer, so
 /// the guards' answers can be handed to the parsers printed in other languages, whose recording
-/// hosts answer from them. A fragment that names what the parser supplies (<c>parserText</c>,
-/// <c>parserSpan</c>) is not answered: the tree hands its host no such thing.
+/// hosts answer from them. <c>parserText</c> is the text the rule has read, which the tree hands a fragment
+/// that names it; anything else the parser supplies (<c>parserSpan</c>, <c>context</c>) is not answered: the
+/// tree hands its host no such thing.
 /// </para>
 /// </remarks>
 sealed partial class ShippedHost : IIrHost
@@ -98,13 +99,13 @@ sealed partial class ShippedHost : IIrHost
 			var candidates = lines.Where(one => one.Line == line && one.IsGuard == fragment.IsGuard).Select(static one => one.Method).ToList();
 
 			// The copies of one guard hold one text; two fragments on one line are told apart by what they take.
-			var method = candidates.FirstOrDefault(one => one.GetParameters().Select(static parameter => parameter.Name!).Where(static name => !IsSupplied(name)).SequenceEqual(fragment.Parameters))
+			var method = candidates.FirstOrDefault(one => one.GetParameters().Select(static parameter => parameter.Name!).Where(name => !IsSupplied(name) || fragment.Parameters.Contains(name)).Order(StringComparer.Ordinal).SequenceEqual(fragment.Parameters.Order(StringComparer.Ordinal)))
 				?? throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture,
 					$"{file}: no method of the shipped parser was lifted out of {fragment.Name} `{fragment.Text}` on line {line} ({candidates.Count} there)."));
 
 			var parameters = method.GetParameters();
 			var from       = parameters.Select(parameter => fragment.Parameters.ToList().IndexOf(parameter.Name!)).ToArray();
-			var unanswered = parameters.FirstOrDefault(static parameter => IsSupplied(parameter.Name!))?.Name;
+			var unanswered = parameters.FirstOrDefault(parameter => IsSupplied(parameter.Name!) && !fragment.Parameters.Contains(parameter.Name!))?.Name;
 
 			binding.Lifted[fragment.Id] = new Lifted(Caller(method), parameters, from, unanswered);
 		}

@@ -120,6 +120,12 @@ abstract record IrStmt
 	public sealed record Climb(int Level, IrSlot Strength, IrSlot? Ceiling) : IrStmt;
 
 	/// <summary>
+	/// Whether the publication being read keeps what follows: <paramref name="Readings"/> holds a bit for each
+	/// reading (<see cref="IrFunction.Reading"/>) that does. Where it does not, the step fails, naming nothing.
+	/// </summary>
+	public sealed record Reading(ulong Readings) : IrStmt;
+
+	/// <summary>
 	/// The first alternative that reads, each from where the choice began. An alternative that
 	/// fails leaves nothing behind: the position and the slots of <paramref name="Resets"/> for it
 	/// are put back.

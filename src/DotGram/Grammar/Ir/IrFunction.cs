@@ -50,6 +50,12 @@ sealed class IrFunction(int index, string name)
 	/// (<see cref="IrStmt.Call.Strength"/>); null for every other.
 	/// </summary>
 	public IrSlot? Strength { get; set; }
+
+	/// <summary>
+	/// For a function that reads a publication, which of the grammar's readings it is read in (the rules a publication
+	/// rebinds with <c>with</c>): what an <see cref="IrStmt.Reading"/> under it asks. 0 for every other.
+	/// </summary>
+	public int Reading { get; set; }
 }
 
 /// <summary>

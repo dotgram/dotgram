@@ -172,6 +172,9 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	int    _p;
 	int    _quiet;
 	int    _unbuilt;
+
+	// Which reading the publication being read is (IrFunction.Reading).
+	int    _reading;
 	int    _refusedAt;
 
 	readonly SortedSet<int> _refused = [];
@@ -857,6 +860,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	IrOutcome Read(string entry, string input)
 	{
 		var function = program.Entries[entry];
+
+		_reading = function.Reading;
 
 		_resumes = _configured || _startResuming;
 		_budget  = _second && SecondReadingBudget is { } second ? second : RestartBudget;
@@ -1774,6 +1779,15 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				Add(frame, append.List, Eval(append.Value, frame));
 
 				return true;
+
+			// A part kept by other publications than the one being read: it fails, naming nothing.
+			case IrStmt.Reading reading:
+				if (_reading < 64 && (reading.Readings >> _reading & 1UL) != 0)
+					return true;
+
+				Refuse(_p, IrStmt.Nothing);
+
+				return false;
 
 			// An operator at a level the reading may not take here: not read, and nothing said.
 			case IrStmt.Climb climb:

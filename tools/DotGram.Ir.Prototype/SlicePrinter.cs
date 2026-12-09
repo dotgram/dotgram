@@ -581,7 +581,7 @@ sealed class SlicePrinter
 			{
 				var read = Name(function) + (_entersTwins && Twinned(function) ? "_r(P, 0, 0)" : "(P, 0)");
 
-				Line($"\tif (strcmp(entry, \"{entry}\") == 0) return {(_budget ? $"rt_first(P, {read}, entry)" : read)};");
+				Line($"\tif (strcmp(entry, \"{entry}\") == 0) {{ P->reading = {function.Reading.ToString(CultureInfo.InvariantCulture)}; return {(_budget ? $"rt_first(P, {read}, entry)" : read)}; }}");
 			}
 
 			Line("\treturn -2;");
@@ -597,7 +597,7 @@ sealed class SlicePrinter
 			Line("\t{");
 
 			foreach (var (entry, function) in _program.Entries)
-				Line($"\t\tcase \"{entry}\": return {Name(function)}(P, 0);");
+				Line($"\t\tcase \"{entry}\": P.reading = {function.Reading.ToString(CultureInfo.InvariantCulture)}; return {Name(function)}(P, 0);");
 
 			Line("\t\tdefault: throw new Error(\"No entry \" + entry);");
 			Line("\t}");
@@ -2063,6 +2063,16 @@ sealed class SlicePrinter
 					: $"({Slot(append.List)} ??= []).push({Expression(append.Value)});");
 
 				break;
+
+			// A part kept by other publications than the one being read: it fails, naming nothing.
+			case IrStmt.Reading reading:
+			{
+				var kept = Enumerable.Range(0, 64).Where(index => (reading.Readings >> index & 1UL) != 0).Select(index => $"{Member("reading")} == {index.ToString(CultureInfo.InvariantCulture)}").ToList();
+
+				Line($"if (!({(kept.Count == 0 ? "false" : string.Join(" || ", kept))})) {{ {Refuse("p", IrStmt.Nothing)} {fail} }}");
+
+				break;
+			}
 
 			// An operator tried only at a level the reading may take here; where it may not, nothing is said.
 			case IrStmt.Climb climb:
