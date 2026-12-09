@@ -422,17 +422,41 @@ static class LexerEmitter
 				text.Line($"var decoded = new {type}[count];");
 				text.Line("var at      = 0;");
 				text.Line("var value   = 0;");
+				text.Line("var times   = 0;");
 				text.Line();
 
 				using (text.Braces("for (var i = 0; i < cells.Length; i++)"))
 				{
-					text.Line($"value = value << {SpelledNumbers.Bits} | cells[i] & {(1 << SpelledNumbers.Bits) - 1};");
+					text.Line("var one = cells[i];");
+					text.Line();
+					text.Line("// A digit: how many times the cell written after it stands.");
+
+					using (text.Braces($"if (one < 0x{SpelledNumbers.Letter:X2})"))
+					{
+						text.Line("times = times * 10 + one - '0';");
+						text.Line();
+						text.Line("continue;");
+					}
+
+					text.Line();
+					text.Line($"// A letter: a digit of the cell plus one, in base {SpelledNumbers.Radix}; an upper-case one is its last.");
+					text.Line($"value = value * {SpelledNumbers.Radix} + (one & 31) - 1;");
 					text.Line();
 
-					using (text.Braces($"if (cells[i] < 0x{SpelledNumbers.More:X2})"))
+					using (text.Braces($"if (one < 0x{SpelledNumbers.More:X2})"))
 					{
-						text.Line(Wide ? "decoded[at++] = value - 1;" : "decoded[at++] = (short)(value - 1);");
+						text.Line(Wide ? "var cell = value - 1;" : "var cell = (short)(value - 1);");
+						text.Line();
+						text.Line("decoded[at++] = cell;");
+						text.Line();
+						text.Line("for (; times > 1; times--)");
+
+						using (text.Indent())
+							text.Line("decoded[at++] = cell;");
+
+						text.Line();
 						text.Line("value = 0;");
+						text.Line("times = 0;");
 					}
 				}
 
@@ -477,8 +501,8 @@ static class LexerEmitter
 	[ThreadStatic] static IReadOnlyList<int>? Kinds;
 
 	/// <summary>
-	/// The cells as one UTF-8 string literal, each the cell plus one in groups of
-	/// <see cref="SpelledNumbers.Bits"/> bits, the highest first, and then how many cells there are.
+	/// The cells as one UTF-8 string literal, each the cell plus one in letters, a run of one cell
+	/// written once behind its length, and then how many cells there are.
 	/// </summary>
 	/// <remarks>
 	/// The spelling is <see cref="SpelledNumbers"/>'s: exact for every cell, narrow or wide.
@@ -487,7 +511,7 @@ static class LexerEmitter
 	{
 		var line = text.OpenLine();
 
-		SpelledNumbers.Append(line, cells, utf8: true);
+		SpelledNumbers.AppendRuns(line, cells, utf8: true);
 
 		line.Append(", ").Append(cells.Count.ToString(CultureInfo.InvariantCulture)).Append(");");
 		text.CloseLine();

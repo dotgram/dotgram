@@ -1828,22 +1828,41 @@ namespace DotGram.Snapshots
 			};
 
 			static readonly short[] Lex_DotGram_Cells = Lex_DotGram_Decode(
-				"@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@B@@@@CCCCCCCCCC@D@E@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@F@FFFFFFFFFFFGFFFFFFFFFFFFFF@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@HHHHHHHHHH@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@IIIIIIIIII@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@I@IIIIIIIIIIIIIIIIIIIIIIIIII@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@IIIIIIIIII@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@I@IIIIJIIIIIIIIIIIIIIIIIIIII@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@IIIIIIIIII@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@I@IIIIIIIIIIIIIIIIIIIKIIIIII@@@@@"u8, 768);
+				"43AC4A10DAEAF33AGA11GH14G181A10I118A10J37AJA26J53A10J37AJA4JK21J53A10J37AJA19JL6J5A"u8, 768);
 
 			static short[] Lex_DotGram_Decode(global::System.ReadOnlySpan<byte> cells, int count)
 			{
 				var decoded = new short[count];
 				var at      = 0;
 				var value   = 0;
+				var times   = 0;
 
 				for (var i = 0; i < cells.Length; i++)
 				{
-					value = value << 5 | cells[i] & 31;
+					var one = cells[i];
 
-					if (cells[i] < 0x60)
+					// A digit: how many times the cell written after it stands.
+					if (one < 0x40)
 					{
-						decoded[at++] = (short)(value - 1);
+						times = times * 10 + one - '0';
+
+						continue;
+					}
+
+					// A letter: a digit of the cell plus one, in base 26; an upper-case one is its last.
+					value = value * 26 + (one & 31) - 1;
+
+					if (one < 0x60)
+					{
+						var cell = (short)(value - 1);
+
+						decoded[at++] = cell;
+
+						for (; times > 1; times--)
+							decoded[at++] = cell;
+
 						value = 0;
+						times = 0;
 					}
 				}
 
@@ -3056,7 +3075,7 @@ namespace DotGram.Snapshots
 
 			static string[] ExpectedDecoded_DotGram(int id)
 			{
-				var data = "ACIKMOQSUWY\u005C\u005Ea@BAFBCDEFBEBGBDBBBHBCBFBICBCBJBKCJK"u8;
+				var data = "BDJLNPRTVXZbCbEbGCBGCDEFGCFCHCECCCICDCGCJDCDCKCLDKL"u8;
 				var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[14], null) ?? ExpectedBuilt_DotGram!;
 				var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 					{
@@ -3084,8 +3103,8 @@ namespace DotGram.Snapshots
 					{
 						value = 0;
 						while (data[at] >= 0x60)
-							value = value << 5 | data[at++] & 0x1F;
-						value = (value << 5 | data[at++] & 0x1F) - 1;
+							value = value * 26 + data[at++] - 'a';
+						value = value * 26 + data[at++] - 'A' - 1;
 						starts[i] = value;
 					}
 
@@ -3098,8 +3117,8 @@ namespace DotGram.Snapshots
 				at = starts[id];
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 
 				var set = new string[value];
 
@@ -3107,8 +3126,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					set[i] = items[value];
 				}
 

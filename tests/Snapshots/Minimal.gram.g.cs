@@ -11069,7 +11069,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEILNPTWY\u005B\u005D\u005FaAaCaEaGaIaMaOaQaSaUaWaYa\u005Ba\u005Da\u005FbAbDbFbHbJbLbNbPbRbTbWbZb\u005Dc@cCcFcIcLBABBDCDECCDBDBEDDCECDCBFBCBGBHBIBJBKBLBMDKLMBNBOBPBQBRBSBTBUBVBWCVWBXBYBZB\u005BB\u005CB\u005DB\u005EB\u005FBa@BaABaBBaCBaDBaEBaFBaGCaFaG";
+			var data = "BDFJMOQUXZbBbDbFbHbJbLbNbPbTbVbXbZcBcDcFcHcJcLcNcQcScUcXdAdDdGdJdMdPdSdVdYeBeEeHeKCBCCEDEFDDECECFEEDFDEDCGCDCHCICJCKCLCMCNELMNCOCPCQCRCSCTCUCVCWCXDWXCYCZCbACbBCbCCbDCbECbFCbGCbHCbICbJCbKCbLCbMCbNDbMbN";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[46], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -11125,8 +11125,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -11139,8 +11139,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -11148,8 +11148,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 
