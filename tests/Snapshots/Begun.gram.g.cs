@@ -4338,10 +4338,27 @@ namespace DotGram.Snapshots
 
 			while (true)
 			{
-				var skipped = ScanSeam_DotGram_trivia(text, p);
+				while ((uint)p < (uint)text.Length)
+				{
+					var ahead = text[p];
 
-				if (skipped > p)
-					p = skipped;
+					if (ahead == '\n' || ahead == ' ')
+					{
+						p++;
+
+						continue;
+					}
+
+					if (ahead >= 128 || ahead == '-')
+					{
+						var skipped = ScanSeam_DotGram_trivia(text, p);
+
+						if (skipped > p)
+							p = skipped;
+					}
+
+					break;
+				}
 
 				if (p >= text.Length)
 					break;
