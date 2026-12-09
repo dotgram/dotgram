@@ -954,20 +954,53 @@ namespace DotGram.ExpressionLanguage;
 	// The guard at the end records the extent, which is what a name written inside it
 	// resolves against. It runs while the text is read (§8.1); a `=>` would be too late,
 	// because a use inside the block is built before the block is.
+	//
+	// The lines are read one way whether or not a `;` ends them. Written as statements and then
+	// an optional expression, the last expression was read twice whenever no `;` followed it —
+	// once as a statement that found no `;`, and again as the block's value — and so was every
+	// block inside it: a lambda whose body ends with a value, nested in another one, cost twice
+	// what the one inside it did. An expression line is read once, and a `;` or the closing brace
+	// after it is what lets it stand.
 	Block : @Expression
-		= '{' & statements: Statement* & value: Expression? & '}'
+		= '{' & lines: Line* & '}'
 		& when @(context.Scoped(parserSpan))
-		=> @(context.Block(statements, parserSpan, value))
+		=> @(context.Block(lines, parserSpan, null))
+
+	// One line of a block: a statement, or the expression the block is worth, which nothing but
+	// the closing brace may follow. Either is one of the block's lines to `Expression.Block`, which
+	// is worth its last whatever that is, so nothing more is said of it.
+	//
+	// The last of the three ways after an expression never matches, since the one before it would
+	// have: it is there so that a refusal at that place names the closing brace, as it did when
+	// the block read its value apart. A lookahead refuses without a word.
+	Line : @Expression
+		= s: Unexpressed                      => @(s)
+		| e: Expression & (';' | ?='}' | '}') => @(e)
 
 	Statement : @Expression
+		= s: Unexpressed       => @(s)
+		| s: Expression & ';'  => @(s)
+
+	// Every statement but an expression and its `;`, which `Line` reads apart.
+	//
+	// An `if` here is a statement, and a `;` after one whose last branch is a bare expression
+	// is that branch's own: `if (c) x = 1; else x = 2;`. `If` hands that `;` back rather than
+	// reading it, because where a value is wanted it belongs to what follows; the guard asks
+	// whether the `if` just read ended so (`If`, below).
+	Unexpressed : @Expression
+		= s: Simple                                          => @(s)
+		| s: Block                                           => @(s)
+		| s: If & (when @(context.Bare(parserSpan)) & ';')?  => @(s)
+		| s: Control                                         => @(s)
+
+	// The statements that are no expression and hold no other statement: a declaration, a
+	// `return`, a jump. Each ends with its own `;`.
+	Simple : @Expression
 		= s: Local             => @(s)
 		| s: InferredUnsettled => @(s)
 		| s: Inferred          => @(s)
 		| s: Return            => @(s)
-		| s: Block             => @(s)
-		| s: Control           => @(s)
 		| s: Jump & ';'        => @(s)
-		| s: Expression & ';'  => @(s)
 
 	Local : @Expression
 		= type: Type & name: Identifier & when @(context.Declare(type, name, parserSpan)) on fail "Expected a name not declared before."
@@ -994,8 +1027,14 @@ namespace DotGram.ExpressionLanguage;
 	// first, so a real type named `var` still wins; a text may still call a variable `var`;
 	// and what tells the two apart is a guard over the word, which is all a contextual
 	// keyword has ever been.
+	//
+	// The guard asks everything that tells this declaration from the two others that begin with
+	// the same words, before the initializer is read: where `var` is a type, `Local` reads it, as
+	// C# does; where the body is read before its lambda has types, `InferredUnsettled` does. Asked
+	// only after the initializer, as they were, a declaration the other refused at its end — a
+	// missing `;` — was read again here, and every declaration nested in its initializer with it.
 	Inferred : @Expression
-		= inferred: Word & when @(inferred == "var") on fail "Expected a type."
+		= inferred: Word & when @(inferred == "var" && !context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & '=' & value: Value & ';'
 		& when @(ExpressionParser.Inferable(value) && context.Declare(value.Type, name, parserSpan)) on fail "Expected a new name with a value of a known type."
 		=> @(ExpressionParser.Implied(context.Named(name, parserSpan), value))
@@ -1009,7 +1048,7 @@ namespace DotGram.ExpressionLanguage;
 	// first guard and `Inferred` reads the declaration. A rule of its own for the reason
 	// `Inferred` is one.
 	InferredUnsettled : @Expression
-		= inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan)) on fail "Expected a type."
+		= inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & '=' & Value & ';'
 		& when @(context.Declare(typeof(object), name, parserSpan)) on fail "Expected a name not declared before."
 		=> @(Expression.Empty())
@@ -1041,12 +1080,20 @@ namespace DotGram.ExpressionLanguage;
 	Value : @Expression on fail "Expected an expression."
 		= b: Block => @(b) | c: IfValue => @(c) | c: Control => @(c) | e: Expression => @(e)
 
+	// An `if` where a value is wanted: the one rule an `if` is read by in both places, and the
+	// guards asking what it is here (`If`, below) — whether it is a value at all, and whether
+	// the `;` after it is its own. A rule of its own so that `Value` only hands on what its ways
+	// built, as it did before the two were one.
+	IfValue : @Expression
+		= c: If & when @(context.Valued(parserSpan)) on fail "Expected a value after 'else', not a declaration."
+		& (when @(context.Owns(parserSpan)) & ';')?
+		=> @(c)
+
 	// A loop and a switch stand under a mark of their own (§7.8), and so does everything read
 	// inside them: that is how a `break` finds what it leaves, and the construct finds the same
 	// label, since it is built under the same mark. `for` places its own, after its initializer.
 	Control : @Expression
 		= c: Try                                           => @(c)
-		| c: If                                            => @(c)
 		| c: While            with state @(Reading.Loop)   => @(c)
 		| c: DoWhile          with state @(Reading.Loop)   => @(c)
 		| c: For                                           => @(c)
@@ -1055,30 +1102,88 @@ namespace DotGram.ExpressionLanguage;
 		| c: ForeachInferred  with state @(Reading.Loop)   => @(c)
 		| c: Switch           with state @(Reading.Switch) => @(c)
 
-	// The branch is read once. Written as two alternatives — one with an `else`, one without —
-	// the test and the branch were read again whenever the `else` was not there, and every
-	// declaration in the branch was written down twice. What tells the two apart is whether an
-	// `else` follows, and a branch that is an expression has to have one: without it the `if`
-	// stands alone, which it can only as a statement.
+	// An `if`, in either of the two places it may stand, read once.
+	//
+	// The two places read it differently. As a statement its branches are statements:
+	// `if (c) x = 1; else x = 2;`. Where a value is wanted the branches are values first, so that
+	// the `;` after `else 0` in `int n = if (c) 1 else 0;` is the declaration's, and the
+	// statement's reading is taken only where the value's finds no `else`, or no value after one.
+	// Written as two rules, one per place, an `if` in a value position read its branch once as a
+	// value and, where that failed, again as a statement: an `if` as that branch, an expression,
+	// and everything nested in either, so a nest of them cost two or three times a level.
+	//
+	// Of a text both readings take, they take the same branches, and differ only at the end: a
+	// `;` right after a last branch that is a bare expression is the branch's own in a statement,
+	// and in a value only where the statement's reading was the one taken. So this rule reads the
+	// text once, leaves that `;` unread, and says how it ended; the place takes the `;` where it
+	// is the `if`'s (`Unexpressed`, `IfValue`), and a value position asks whether the text is a
+	// value at all (`Valued`). A guard at the end of each way records that (`Trails`, `Closes`,
+	// `Stands`, and the branch's own in `Otherwise`), and the guards after an inner `if` ask it
+	// before anything else is read.
+	//
+	// The ways are told apart by the first token of the branch: a block or a loop, an `if`, or
+	// neither. Where it is neither, one of the `Simple` statements is tried first and then an
+	// expression, which only a `;` or an `else` after it lets stand: a text both read — `var x =
+	// 1;` where `var` is also a variable — is the statement's, and the expression's reading of it
+	// is followed by neither. An `else` after the branch is followed by a value where the value's
+	// reading is taken (a branch without `;`, an inner `if` that is a value), and by a statement's
+	// branch otherwise (`Stands`).
 	If : @Expression
 		= "if" & '(' & test: Expression & ')'
-		& ( then: Statement & ("else" & otherwise: Branch)?
-		  | then: Expression & "else" & otherwise: Branch)
+		& ( then: Simple & (otherwise: Standing | Closed)
+		  | (then: Block | then: Control) & (otherwise: Valuing | Closed)
+		  | then: If
+		    & ( when @(context.Valued(parserSpan) && context.Owns(parserSpan)) & ';'
+		        & (otherwise: Valuing | Closed)
+		      | when @(context.Valued(parserSpan)) & otherwise: Valuing
+		      | when @(!context.Valued(parserSpan)) & otherwise: Standing
+		      | when @(context.Bare(parserSpan)) & ';' & (otherwise: Standing | Closed)
+		      | Closed)
+		  | then: Expression
+		    & ( ';' & (otherwise: Standing | Closed)
+		      | otherwise: Valuing))
 		=> @(otherwise is null ? Expression.IfThen(test, then) : ExpressionParser.Branched(test, then, otherwise))
 
-	// The same `if` where a value is wanted: its branches are values, so the `;` after
-	// `else 0` is the declaration's and not the branch's. Over kinds a rule's answer stands
-	// (§4), and a branch read as the statement `0;` would not hand the `;` back; statement
-	// position keeps the rule above, whose branches are statements first.
-	IfValue : @Expression
-		= "if" & '(' & test: Expression & ')' & then: Value & "else" & otherwise: Value
-		  => @(ExpressionParser.Branched(test, then, otherwise))
+	// An `else` and its branch, where the value's reading of the `if` is taken (`Valuing`), and
+	// where the statement's is (`Standing`, whose `;` after a bare expression is the `if`'s own
+	// wherever it stands).
+	Valuing : @Expression = "else" & o: Otherwise => @(o)
 
-	// A branch is a statement where one was written and an expression where one was: C#
-	// only has the first, and the second is what `int n = if (c) 1 else 2;` needs. The
-	// statement is tried first, so `if (c) x = 1; else x = 2;` reads its semicolons the
-	// way it looks like it should, and the bare form is what the parse falls back to.
-	Branch : @Expression = s: Statement => @(s) | s: Expression => @(s)
+	// An `if` that ends with no `else`, or with a branch that is no bare expression: a rule of its own
+	// so that the guard saying so is written once. It reads nothing, so where it is asked is where
+	// the `if` ends.
+	Closed = when @(context.Closes(parserSpan, false))
+
+	Standing : @Expression = "else" & o: Otherwise & when @(context.Stands(parserSpan)) => @(o)
+
+	// The branch after an `else`, which is a statement where one was written and an expression
+	// where one was: C# only has the first, and the second is what `int n = if (c) 1 else 2;`
+	// needs. A `Simple` statement is tried first, as a statement's branch tries it; a value's
+	// branch tries the expression first, and the two differ only on a text both read, where the
+	// expression's reading is followed by what no value position takes. `Shadowed` says whether
+	// this was such a text, and an `if` ending so is a statement only.
+	Otherwise : @Expression
+		= shadowed: Shadowed & s: Simple & when @(context.Closes(parserSpan, shadowed)) => @(s)
+		| b: Block & Closed                                                             => @(b)
+		| c: If                                                                         => @(c)
+		| c: Control & Closed                                                           => @(c)
+		| e: Expression & when @(context.Trails(parserSpan))                           => @(e)
+
+	// Whether an expression reads the beginning of the statement that follows: a name a
+	// variable has, a member of a type, or a static member a `using static` brought in. It is
+	// what an expression begins with where a declaration does, and builds nothing. Both ways
+	// read nothing, and the second only where the first refused: an optional that matched
+	// nothing would have handed on no value at all.
+	Shadowed : @bool = ?=Heads => @(true) | ?!Heads => @(false)
+
+	// The three beginnings `Shadowed` asks about, each the beginning an expression reads with the
+	// same question: `Name`'s, `Primary`'s type before a member, and a static member's. A recognizer
+	// that builds nothing, so what its guards ask about is the text it read.
+	Heads
+		= ?!Keyword & Word
+		& ( when @(context.Binds(parserText, parserSpan))
+		  | ('.' & NameOnly & when @(context.Nests(parserSpan)))* & when @(context.TypeAhead(parserText, parserSpan)) & '.' & NameOnly
+		  | when @(context.Statics() && context.Reads(parserText, parserSpan)))
 
 	// Which loop a `break` belongs to is the same question a name asks — which block is it
 	// written in — and it is answered the same way: the guard records the extent while the
@@ -1138,6 +1243,10 @@ namespace DotGram.ExpressionLanguage;
 	// written, and `var` is not known until the source is a tree with an element type to ask
 	// for. Two rules rather than two alternatives of one, because a capture only some
 	// alternatives make is nullable in every guard of the rule (§4.2).
+	//
+	// The two forms with `var` ask in their first guard what `Inferred` asks, for the reason it
+	// does: the source and the body were otherwise read again by the next of the three whenever
+	// one refused the text past them.
 	Foreach : @Expression
 		= "foreach" & '(' & type: Type & name: Identifier
 		& when @(context.Declare(type, name, parserSpan)) on fail "Expected a name not declared before."
@@ -1150,7 +1259,7 @@ namespace DotGram.ExpressionLanguage;
 				context.Exit(parserState, parserMarks), context.Again(parserState, parserMarks))))
 
 	ForeachInferred : @Expression
-		= "foreach" & '(' & inferred: Word & when @(inferred == "var") on fail "Expected a type."
+		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && !context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & "in" & source: Expression & ')'
 		& when @(ExpressionParser.Yielded(source) is { } item && context.Declare(item, name, parserSpan)) on fail "Expected a new name over a sequence of a known item type."
 		& body: Statement
@@ -1166,7 +1275,7 @@ namespace DotGram.ExpressionLanguage;
 	// the name stands as an `object` until the body is read again. The loop still records its
 	// scope, since what is declared inside it is looked up by it.
 	ForeachUnsettled : @Expression
-		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan)) on fail "Expected a type."
+		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & "in" & Expression & ')'
 		& when @(context.Declare(typeof(object), name, parserSpan)) on fail "Expected a name not declared before."
 		& Statement
@@ -2230,7 +2339,19 @@ public static partial class ExpressionParser
 				continue;
 			}
 
-			var match = read(input, part.At, part.Length, context);
+			// What a hole is read with is the reading's own state, so what that says of the last
+			// `if` read is put back after it (State.Ended).
+			var ended = context.Ended;
+			Match<Expression> match;
+
+			try
+			{
+				match = read(input, part.At, part.Length, context);
+			}
+			finally
+			{
+				context.Ended = ended;
+			}
 
 			if (!match.IsSuccess)
 			{
@@ -4488,6 +4609,91 @@ public static partial class ExpressionParser
 		/// delegate called as `f(x)` is called even where a `using static` offers an `f` that would
 		/// fit. So this guard runs only where the reading would otherwise have refused outright.
 		/// </remarks>
+		/// <summary>An `if` just read ended with a bare expression, whose `;` a statement takes.</summary>
+		/// <remarks>
+		/// <para>
+		/// The grammar reads an `if` once whether it stands as a statement or as a value, and the
+		/// two readings differ only in how it ends (`If`). What the place it stands in has to know
+		/// is said here by the guard at the end of the way the `if` took, and asked by the guard
+		/// right after it, before anything else is read: <see cref="Bare"/>, <see cref="Owns"/> and
+		/// <see cref="Valued"/>. It is a fact about the text that ends at that position, kept with
+		/// the position, so a record for another place answers nothing.
+		/// </para>
+		/// <para>
+		/// Not a value of the rule, which would say the same thing: a guard that asks for a value
+		/// has it built while the text is read, and on the tape that would build every `if` before
+		/// the parse has accepted.
+		/// </para>
+		/// </remarks>
+		internal bool Trails(SourceSpan span)
+		{
+			_ending = new Ending(span.End, Bare: true, Owned: false, Statement: false);
+
+			return true;
+		}
+
+		/// <summary>An `if` just read ended otherwise: with a block, a loop, a statement's own `;`.</summary>
+		/// <remarks>
+		/// <paramref name="shadowed"/> is true where the last branch is a statement that an
+		/// expression reads the beginning of (`Shadowed`): where a value is wanted, the expression
+		/// would have been read there and the text would not go on, so the `if` is a statement only.
+		/// </remarks>
+		internal bool Closes(SourceSpan span, bool shadowed)
+		{
+			_ending = new Ending(span.End, Bare: false, Owned: false, Statement: shadowed);
+
+			return true;
+		}
+
+		/// <summary>An `if` just read took the statement's way, which a value position takes as it is.</summary>
+		/// <remarks>
+		/// Its last branch was read as a statement's, so the `;` after a bare expression there is
+		/// the `if`'s own wherever it stands.
+		/// </remarks>
+		internal bool Stands(SourceSpan span)
+		{
+			_ending = new Ending(span.End, _ending.Bare, Owned: _ending.Bare, Statement: false);
+
+			return true;
+		}
+
+		/// <summary>Whether the `if` that ends here, standing as a statement, owns the `;` after it.</summary>
+		internal bool Bare(SourceSpan span)
+		{
+			return _ending.At == span.End && _ending.Bare;
+		}
+
+		/// <summary>Whether the `if` that ends here, standing where a value is wanted, owns the `;` after it.</summary>
+		internal bool Owns(SourceSpan span)
+		{
+			return _ending.At == span.End && _ending.Owned;
+		}
+
+		/// <summary>Whether the `if` that ends here is a value where one is wanted.</summary>
+		internal bool Valued(SourceSpan span)
+		{
+			return _ending.At != span.End || !_ending.Statement;
+		}
+
+		/// <summary>How the last `if` read ended: where, and the three things said of it.</summary>
+		internal readonly record struct Ending(int At, bool Bare, bool Owned, bool Statement);
+
+		/// <summary>The record above, kept across a reading of another part of the text.</summary>
+		/// <remarks>
+		/// A construction may read text again — a lambda's body once its types are known, a hole of an
+		/// interpolated string — and on the immediate carrier it runs between the guard that ends an
+		/// `if` and the guard after it that asks: an `if` whose last branch is a lambda is built, and
+		/// the body read, before the statement around it asks whether the `;` is the `if`'s. An `if`
+		/// in that body may end where the outer one does, so the reading puts back what it found.
+		/// </remarks>
+		internal Ending Ended
+		{
+			get { return _ending; }
+			set { _ending = value; }
+		}
+
+		Ending _ending = new(-1, Bare: false, Owned: false, Statement: false);
+
 		/// <summary>Whether a `using static` stands at all, asked before anything is read.</summary>
 		/// <remarks>
 		/// A guard that reads nothing may stand first in a way, and this one is here so that a text
@@ -4685,6 +4891,36 @@ public static partial class ExpressionParser
 			}
 
 			return true;
+		}
+
+		/// <summary>Whether a declaration beginning with this word declares a variable of the type it names.</summary>
+		/// <remarks>
+		/// What a type read where a declaration begins asks of its word (`NamedType`): that it names a
+		/// type, and that no variable of that name is in reach. Asked by the forms with `var`, which
+		/// stand aside where a type named `var` is what the text means, as in C#.
+		/// </remarks>
+		internal bool Typed(string name, SourceSpan at)
+		{
+			return !Binds(name, at) && Resolves(name);
+		}
+
+		/// <summary>Whether a dotted name read so far names a type a member may be read of.</summary>
+		/// <remarks>
+		/// What `NamedType` asks of a name with no type arguments where `Primary` reads a type before a
+		/// member — that its head is no variable, and that it is a type — asked of the text the name was
+		/// read as, whose parts may have spaces about their dots.
+		/// </remarks>
+		internal bool TypeAhead(string text, SourceSpan at)
+		{
+			if (text is null)
+				throw new ArgumentNullException(nameof(text));
+
+			var parts = text.Split('.');
+
+			for (var index = 0; index < parts.Length; index++)
+				parts[index] = parts[index].Trim();
+
+			return !Binds(parts[0], at) && Resolves(string.Join(".", parts));
 		}
 
 		/// <summary>Whether this name is a type here, asked while the text is read (§8.1).</summary>
@@ -5495,7 +5731,17 @@ public static partial class ExpressionParser
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
-				var match = read(text, body.At, body.Length, this);
+				var ended = Ended;
+				Match<Expression> match;
+
+				try
+				{
+					match = read(text, body.At, body.Length, this);
+				}
+				finally
+				{
+					Ended = ended;
+				}
 
 				if (!match.IsSuccess)
 					throw new FormatException(match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));
@@ -5867,10 +6113,10 @@ public static partial class ExpressionParser
 
 		/// <summary>Whether the same declaration is written down again after this one.</summary>
 		/// <remarks>
-		/// A declaration is read more than once where the text is: an `if` with no `else` reads
-		/// its branch as each of its two forms, and a body whose lambda had no types is read
-		/// before it has them and again after. That is one variable, not one per reading — the
-		/// one written last, which is the one <see cref="Find"/> hands every use of the name.
+		/// A declaration is read more than once where the text is: a body whose lambda had no
+		/// types is read before it has them and again after. That is one variable, not one per
+		/// reading — the one written last, which is the one <see cref="Find"/> hands every use of
+		/// the name.
 		/// </remarks>
 		bool Redeclared(List<Declaration> declared, int index)
 		{
