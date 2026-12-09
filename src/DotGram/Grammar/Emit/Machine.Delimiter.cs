@@ -337,8 +337,9 @@ sealed partial class Machine
 	UntilScan? ThroughTurns(Node body)
 	{
 		// A body that is itself a character, or a lookahead before a character, is a run or an
-		// until scan of its own, read elsewhere.
-		if (OneCharacter(body) is not null || body is not (Node.Choice or Node.Sequence))
+		// until scan of its own, read elsewhere. A call is read through as the rule it names is
+		// (CalledBody): `Segment = Pchar*`.
+		if (OneCharacter(body) is not null || body is not (Node.Choice or Node.Sequence) && CalledBody(body) is null)
 			return null;
 
 		var longest = 1;
@@ -350,8 +351,8 @@ sealed partial class Machine
 
 		// Only where the class is what the loop mostly reads: the other turns begin with a few
 		// characters, an escape. A class of a few characters beside alternatives that begin with
-		// many — `(Pchar | '/' | '?')*` with `Pchar` a rule of its own — would be tested at every
-		// turn and seldom read past one.
+		// many — `(Word | '/' | '?')*` with every turn of `Word` more than one character — would be
+		// tested at every turn and seldom read past one.
 		var others = 0;
 
 		if (FirstSets.Of(body, _graph) is not { IsKnown: true } begins)
@@ -390,6 +391,9 @@ sealed partial class Machine
 	{
 		if (OneCharacter(node) is { } one)
 			return one;
+
+		if (CalledBody(node) is { } called)
+			return Turns(called, ref longest, ref quiet);
 
 		switch (node)
 		{
@@ -459,6 +463,25 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// The body of the rule a node calls, where the plan could write the call in place; null for
+	/// anything else.
+	/// </summary>
+	/// <remarks>
+	/// Such a rule keeps nothing — no type, no members, no capture, no construction and no
+	/// recursion (<see cref="ExecutionPlan.CompiledInPlace"/>) — so a turn that reads one character
+	/// through it leaves nothing behind but the position, whether the call is written in place or
+	/// not. One the machine still calls says its own name where it refuses (<see cref="CanInline"/>),
+	/// or is past the ceiling on what is written in place; either way what it says, it says where it
+	/// refuses, and a turn passed over refused nothing. RFC 3986's <c>Pchar</c> is one, named in its
+	/// refusals and more than one character on <c>%</c>: <c>Segment = Pchar*</c> called it, and it
+	/// called <c>Unreserved</c>, for every letter of a path.
+	/// </remarks>
+	Node? CalledBody(Node node)
+	{
+		return node is Node.Call(var rule, { Count: 0 }) && _plan.CompiledInPlace.Contains(rule) ? _graph.Bodies[rule] : null;
+	}
+
+	/// <summary>
 	/// The characters trying a node reads first: what it begins with, and what the looks before its
 	/// first item begin with, which they read at a character the node cannot begin with.
 	/// </summary>
@@ -502,13 +525,19 @@ sealed partial class Machine
 	/// alternative whose own looks <see cref="Turns"/> answers for — looks at nothing before its
 	/// first item.
 	/// </summary>
+	/// <remarks>
+	/// A node that begins with nothing knows what it begins with too: it fails at every character,
+	/// which is all that is asked of it here. RFC 5322's strict parsers write the obsolete forms as
+	/// <c>Never = ?!any &amp; any</c>, and <c>Ctext = [...] | ObsNoWsCtl</c> with <c>Never</c> in
+	/// place of the obsolete class is still a class and an alternative that is never taken.
+	/// </remarks>
 	bool TriedAndRefused(Node node, ref int longest, bool looks = false)
 	{
 		// Asked whether the alternative reads alone at all; which reading may pass it over is
 		// asked of it again where it is taken (Turns).
 		var quiet = false;
 
-		return !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).IsKnown &&
+		return !FirstSets.Nullable(node, _graph) && !FirstSets.Of(node, _graph).Anything &&
 			OnlyRecognizes(node, ref longest) &&
 			(!LooksBeforeItsFirstItem(node, []) || looks && Turns(node, ref longest, ref quiet) is not null);
 	}

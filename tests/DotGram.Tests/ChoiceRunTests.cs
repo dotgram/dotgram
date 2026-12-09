@@ -39,8 +39,10 @@ public sealed class ChoiceRunTests
 	/// <param name="Reads">How the immediate reader passes over the turns: "class", "search", or null for either or neither.</param>
 	/// <param name="Slow">The slow side where it is not the grammar with the empty literal in.</param>
 	/// <param name="Reference">Whether the reference semantics read the grammar (they do not read Std's rules).</param>
+	/// <param name="Engine">Whether the engine reads it too, and not the readers alone.</param>
 	sealed record Row(
-		string Name, string Grammar, string Alphabet, string? Reads, string[] Inputs, string? Slow = null, bool Reference = true);
+		string Name, string Grammar, string Alphabet, string? Reads, string[] Inputs, string? Slow = null, bool Reference = true,
+		bool Engine = true);
 
 	static readonly Row[] Rows =
 	[
@@ -147,6 +149,64 @@ public sealed class ChoiceRunTests
 			"axq()", null,
 			["aaaq", "axaq", "q", "aaa", "xq", "(aq)"]),
 
+		// The choice is a rule's, called: RFC 3986's `Segment = Pchar*`, where `Pchar` reads one
+		// character on everything it begins with but `%`.
+		new("called choice",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar = ['a'..'z' | ':']{G} | '%' & Hex & Hex
+			Body  = Pchar*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)"]),
+
+		// And what it calls is a rule too, the class a rule of its own after an alternative: read
+		// through by the quiet reading alone, as the class second above.
+		new("called twice",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Plain = ['a'..'z']
+			Pchar = '%' & Hex & Hex | Plain{G} | ':'{G}
+			Path  = (Pchar | '/'{G})*
+			Start : @int = p: Path & ';' => @(p.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:/%0fG;()", "class",
+			[";", "a/b;", "a%0f/b;", "/%0f;", "a%0g;", "a/%0", "a%", "a/b", "(a/b;)"]),
+
+		// The rule says its own refusal, so the machine calls it rather than writing it in place.
+		// The readers alone: the engine declares no local for the turns of a repetition of such a
+		// rule where it is found or where the rule around it calls itself, read through or not.
+		new("called saying",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar on fail "Expected a path character." = ['a'..'z' | ':']{G} | '%' & Hex & Hex
+			Body  = Pchar+
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)"],
+			Engine: false),
+
+		// An alternative that begins with nothing is never taken, and fails at every character
+		// before or after the class: RFC 5322's strict `Ctext`, its obsolete class put out of use.
+		// The readers alone, which are what the strict parsers run: the engine's scanner writes
+		// code nothing reaches after `?!any` in a repeated choice, read through or not.
+		new("never taken",
+			"""
+			Never = ?!any & any
+			Ctext = ['a'..'z']{G} | Never
+			Body  = Ctext+
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab1;()", "class",
+			[";", "ab;", "a1;", "ab", "1", "(ab;)"],
+			Engine: false),
+
 		new("std escaped",
 			"""
 			Start : @int = e: Std.Escaped('"', '\\') => @(e.Length)
@@ -189,6 +249,9 @@ public sealed class ChoiceRunTests
 		foreach (var (carrier, direct) in new[]
 			{ (CarrierKind.Deferred, true), (CarrierKind.Immediate, true), (CarrierKind.Deferred, false), (CarrierKind.Immediate, false) })
 		{
+			if (!direct && !row.Engine)
+				continue;
+
 			var slow = Build(slowly + "\nparse Start\n", carrier, direct, null);
 
 			// The floor's loop and net8's search (NET8_0_OR_GREATER), both held to the loop.
@@ -216,6 +279,7 @@ public sealed class ChoiceRunTests
 			}
 		}
 
+		if (row.Engine)
 		{
 			var fast = Build(fastly + "\nparse Start\nfind Start\n", CarrierKind.Auto, direct: false, null);
 			var slow = Build(slowly + "\nparse Start\nfind Start\n", CarrierKind.Auto, direct: false, null);
