@@ -30,6 +30,12 @@ enum WriteProof
 
 	/// <summary>What follows the one-character stop the repetition is read past can never want a turn back.</summary>
 	NeverGivesBackPast,
+
+	/// <summary>
+	/// What follows the repetition could want a turn back only as the repetition itself, in another reading of its
+	/// rule, which would read the same text grouped the other way.
+	/// </summary>
+	Regrouped,
 }
 
 /// <summary>Whether a choice or a repetition writes a way on the tape, and the proof where it does not.</summary>

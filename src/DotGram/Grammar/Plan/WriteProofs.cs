@@ -52,9 +52,10 @@ sealed class WriteProofs(RecognitionGraph graph)
 	/// <summary>
 	/// Whether a repetition writes a way — and where it does not, the proof that settled it: as many
 	/// turns as it may take are the turns it must (<see cref="WriteProof.Fixed"/>), what follows can
-	/// never fail and want a turn back (<see cref="Determinism.NeverGivesBack"/>), or, where the turn
-	/// after a one-character stop is the one in question, what follows the stop cannot
-	/// (<see cref="Determinism.NeverGivesBackPast"/>).
+	/// never fail and want a turn back (<see cref="Determinism.NeverGivesBack"/>) — or could want one
+	/// only as the repetition itself in another reading of its rule (<see cref="WriteProof.Regrouped"/>) —
+	/// or, where the turn after a one-character stop is the one in question, what follows the stop
+	/// cannot (<see cref="Determinism.NeverGivesBackPast"/>).
 	/// </summary>
 	/// <param name="taught">What follows the repetition, as the proofs that ask whether it can fail read it.</param>
 	/// <param name="seam">The trivia of the rule it is read in, where it has some.</param>
@@ -65,8 +66,13 @@ sealed class WriteProofs(RecognitionGraph graph)
 		if (repeat.Max == repeat.Min)
 			return WriteDecision.By(WriteProof.Fixed);
 
+		// Told apart from the proof by what follows: a reader gives a turn back where the turn's own ways run
+		// out, and what takes it there is then not something that refuses at once (Regrouping).
 		if (Determinism.NeverGivesBack(repeat, taught, _graph, seam))
-			return WriteDecision.By(WriteProof.NeverGivesBack);
+			return WriteDecision.By(
+				Regrouping.Settles(repeat, _graph) && !Determinism.GivesNothingBack(repeat, taught, _graph, seam)
+					? WriteProof.Regrouped
+					: WriteProof.NeverGivesBack);
 
 		if (stopped is { } past && Determinism.NeverGivesBackPast(repeat, past.Stop, past.Beyond, _graph))
 			return WriteDecision.By(WriteProof.NeverGivesBackPast);

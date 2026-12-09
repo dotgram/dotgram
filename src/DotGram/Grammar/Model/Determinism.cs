@@ -98,17 +98,34 @@ static class Determinism
 	/// Where the plain sets overlap only on a word literal's characters, what stands before the
 	/// place decides (<see cref="BehindRefuses"/>).
 	/// </para>
+	/// <para>
+	/// And where what follows begins with what a turn begins with only because the repetition
+	/// follows itself, in another reading of its rule, a turn given back is one that reading
+	/// could only group the other way (<see cref="Regrouping"/>).
+	/// </para>
 	/// </remarks>
 	public static bool NeverGivesBack(
 		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
 	{
 		var cache = graph.Continuations;
 		if (cache is null)
-			return ComputeNeverGivesBack(repeat, following, graph, seam);
+			return ComputeNeverGivesBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
 		var key = cache.Of(repeat, following, seam);
 		if (!cache.NeverGivesBack.TryGetValue(key, out var result))
-			cache.NeverGivesBack[key] = result = ComputeNeverGivesBack(repeat, following, graph, seam);
+			cache.NeverGivesBack[key] = result =
+				ComputeNeverGivesBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
 		return result;
+	}
+
+	/// <summary>
+	/// <see cref="NeverGivesBack"/> asked of what follows as it is handed over and of nothing else: the proof by
+	/// what a turn and what follows it begin with, which <see cref="Regrouping"/> asks against what follows a
+	/// repetition other than itself.
+	/// </summary>
+	internal static bool GivesNothingBack(
+		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
+	{
+		return ComputeNeverGivesBack(repeat, following, graph, seam);
 	}
 
 	static bool ComputeNeverGivesBack(
@@ -627,7 +644,7 @@ static class Determinism
 	/// What each alternative reads past the seam it leads with — through what builds or names
 	/// it, which changes nothing about what is read — or null where one does not lead with it.
 	/// </summary>
-	static List<Node>? Rests(IReadOnlyList<Node> alternatives, RuleSymbol seam)
+	internal static List<Node>? Rests(IReadOnlyList<Node> alternatives, RuleSymbol seam)
 	{
 		var rests = new List<Node>(alternatives.Count);
 

@@ -474,6 +474,29 @@ static class FollowSets
 	}
 
 	/// <summary>
+	/// What may follow a repetition wherever it stands, other than a turn of the repetition itself: the same fixed
+	/// point, with that one repetition read as taking no further turn wherever it follows something — after a turn of
+	/// its own, and after what stands before it in its sequence.
+	/// </summary>
+	/// <remarks>
+	/// What a turn the repetition gave back could be wanted by, other than the repetition in another reading of its
+	/// rule: <see cref="Regrouping"/> says where that is the whole question, and asks this there and nowhere else. A
+	/// settled copy of the repetition is the repetition. Worked out when asked and kept nowhere: what follows a rule
+	/// (<see cref="Of"/>) is not this.
+	/// </remarks>
+	internal static Continuation Apart(Node.Repeat repeat, RecognitionGraph graph)
+	{
+		if (graph is null)
+			throw new ArgumentNullException(nameof(graph));
+
+		var after = Continuation.None;
+
+		Settle(graph, repeat, one => after = after.Or(one));
+
+		return after;
+	}
+
+	/// <summary>
 	/// The rules marked <c>?</c> an atomic group reaches: called inside the braces, directly or
 	/// through any rule, in any rule's body. Over kinds their follow is unknown
 	/// (<see cref="RecognitionGraph.UnsureFollows"/>).
@@ -519,9 +542,13 @@ static class FollowSets
 		}
 	}
 
-	static IReadOnlyDictionary<RuleSymbol, Continuation> Settle(RecognitionGraph graph)
+	/// <param name="apart">A repetition read as following nothing with a turn of its own (<see cref="Apart"/>), or null.</param>
+	/// <param name="stands">Told what follows <paramref name="apart"/> at each place it stands, each time that grows.</param>
+	static IReadOnlyDictionary<RuleSymbol, Continuation> Settle(
+		RecognitionGraph graph, Node.Repeat? apart = null, Action<Continuation>? stands = null)
 	{
 		var follow = new Dictionary<RuleSymbol, Continuation>();
+		var origin = apart is null ? null : graph.Original(apart);
 
 		foreach (var rule in graph.Rules)
 			follow[rule] = Continuation.None;
@@ -531,7 +558,8 @@ static class FollowSets
 		// follow is unknown, and stays so (RecognitionGraph.UnsureFollows).
 		var unsure = graph.OverKinds ? GivingBackInsideGroups(graph) : [];
 
-		graph.UnsureFollows = unsure;
+		if (apart is null)
+			graph.UnsureFollows = unsure;
 
 		foreach (var rule in unsure)
 			follow[rule] = Continuation.All;
@@ -636,6 +664,12 @@ static class FollowSets
 				Contribute(body, follow[rule], SeamOf(rule, graph));
 		}
 
+		// The repetition taken apart, or a settled copy of it.
+		bool TakenApart(Node node)
+		{
+			return node is Node.Repeat && ReferenceEquals(graph.Original(node), origin);
+		}
+
 		void Contribute(Node node, Continuation after, RuleSymbol? seam)
 		{
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
@@ -682,7 +716,10 @@ static class FollowSets
 					{
 						Contribute(parts[i], next, seam);
 
-						next = Precedes(parts[i], next, graph, seam);
+						// The repetition taken apart takes no turn where it follows: what stands before it is
+						// followed by what follows it.
+						if (origin is null || !TakenApart(Regrouping.Bare(parts[i], graph)))
+							next = Precedes(parts[i], next, graph, seam);
 					}
 
 					return;
@@ -704,6 +741,18 @@ static class FollowSets
 				// anything could follow it, and that "anything" walked back through
 				// every rule a value can name.
 				case Node.Repeat(var body, _, var max):
+					// A turn of the repetition taken apart is followed by what the repetition is, and by no
+					// turn of its own.
+					if (origin is not null && TakenApart(node))
+					{
+						if (ReferenceEquals(node, apart))
+							stands?.Invoke(after);
+
+						Contribute(body, after, seam);
+
+						return;
+					}
+
 					Contribute(
 						body,
 						max == 1 ? after : Precedes(body, after, graph, seam).Or(after),
