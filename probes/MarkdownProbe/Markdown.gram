@@ -1,0 +1,137 @@
+@using MdProbe;
+
+// A feasibility probe: a fragment of CommonMark 0.31.2 written as a grammar.
+//
+// Two phases, as the specification's own appendix describes. The block phase (Document) reads
+// lines into blocks; the inline phase (Inlines) reads the raw text of one paragraph or heading
+// into inline tokens. The inline phase leaves `*`/`_` runs as delimiter tokens; their pairing
+// (the delimiter-stack algorithm with the rule of 3) is done in C# afterwards.
+//
+// Block quotes are read by stripping their markers and reading the stripped text again
+// (a nested parse). A lazy continuation line is passed down marked with U+001F so the inner
+// reading takes it as paragraph continuation text only (never as a setext underline).
+//
+// The input is normalized by the host: line endings to '\n', and a final '\n' guaranteed.
+
+trivia = none
+
+// ---- Block phase ----------------------------------------------------------------------
+
+Document : @Block[] = { Block* } & eof
+
+Block : @Block? = BlankLine | Atx | Thematic | Quote | Indented | Para
+
+Ws        = [' ' | '\t']
+Indent3   = ' '{0,3}
+BlankLine = Ws* & '\n'
+Rest      = [^ '\n']*
+Lazy      = '\u001F'
+
+// What may interrupt a paragraph, and so is never a continuation or lazy line.
+Interrupt    = AtxLine | ThematicLine | Indent3 & '>' | FenceStart | BulletStart | OrderedStart
+AtxLine      = Indent3 & '#'{1,6} & (Ws | '\n')
+ThematicLine = Indent3 & ( ('*' & Ws*){3,} | ('-' & Ws*){3,} | ('_' & Ws*){3,} ) & '\n'
+FenceStart   = Indent3 & ("```" | "~~~")
+BulletStart  = Indent3 & ['-' | '+' | '*'] & Ws+ & [^ ' ' | '\t' | '\n']
+OrderedStart = Indent3 & '1' & ['.' | ')'] & Ws+ & [^ ' ' | '\t' | '\n']
+
+// ATX headings
+Atx : @Block = Indent3 & h: { '#'{1,6} } & ?!'#' & body: AtxBody & '\n' => @(new Heading(h.Length, body))
+
+AtxBody : @string = { Ws+ & '#'* & Ws* } & ?='\n'  => @("")
+                  | Ws+ & t: AtxText & AtxEnd       => @(t)
+                  | Ws* & ?='\n'                    => @("")
+
+AtxText = { (?!AtxEnd & [^ '\n'])+ }
+AtxEnd  = (Ws+ & '#'+)? & Ws* & ?='\n'
+
+// Thematic breaks
+Thematic : @Block = ThematicLine => @(new ThematicBreak())
+
+// Block quotes: markers stripped, lazy lines marked, the result read again as a document.
+Quote : @Block = t: QuoteText => @(Md.Quote(t))
+
+QuoteText : @string = { QItem+ }
+QItem     : @string = QParaLine & { LazyLine* } | QLine
+QMark     : @string = Indent3 & '>' & ' '? => @("")
+QLine     : @string = QMark & Rest & '\n'
+QParaLine : @string = QMark & ?=Paraish & Rest & '\n'
+
+// After the markers of nested quotes, a line that opens or continues a paragraph.
+Paraish = { (Indent3 & '>' & ' '?)* } & Lazy? & Indent3 & ?!Ws & ?!'\n' & ?!Interrupt
+
+LazyLine : @string = Lazy? & ?!BlankLine & ?!Interrupt & r: Rest & '\n' => @("\u001F" + r + "\n")
+
+// Indented code: four spaces stripped, blank lines inside kept.
+Indented : @Block = t: CodeText => @(new CodeBlock(t))
+
+CodeText      : @string = CodeLine & ({ BlankCodeLine* } & CodeLine)*
+CodeMark      : @string = "    " => @("")
+CodeLine      : @string = CodeMark & Rest & '\n'
+BlankCodeLine : @string = Strip4 & Ws* & '\n'
+Strip4        : @string = ' '{0,4} => @("")
+
+// Paragraphs and setext headings: one reading, the underline decides.
+Para : @Block = lines: ParaLines & u: Underline => @(Md.Leaf(lines, u))
+
+ParaLines : @string[] = FirstLine & { ContLine* }
+FirstLine : @string   = Lazy? & Ws* & t: NonBlank & '\n' => @(t)
+ContLine  : @string   = Lazy & Ws* & t: NonBlank & '\n'                                 => @(t)
+                      | ?!Interrupt & ?!SetextLine & Ws* & t: NonBlank & '\n'           => @(t)
+NonBlank  = [^ ' ' | '\t' | '\n'] & Rest
+
+Underline : @int = Indent3 & '='+ & Ws* & '\n' => @(1)
+                 | Indent3 & '-'+ & Ws* & '\n' => @(2)
+                 | none                        => @(0)
+SetextLine = Indent3 & ('='+ | '-'+) & Ws* & '\n'
+
+// ---- Inline phase ---------------------------------------------------------------------
+
+Inlines : @Inline[] = { Inl* } & eof
+
+Inl : @Inline = Escaped | Code | Break | Spaces | Delim | Txt | Other
+
+Punct = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
+
+Escaped : @Inline = '\\' & c: Punct => @(new Text(c))
+
+// A code span closes on a backtick run of exactly the opening length; a run with no
+// closer is literal text.
+Code : @Inline = { $q: '`'+ } & body: (?!($q & ?!'`') & ({ '`'+ } | [^ '`']))* & $q & ?!'`' => @(Md.Code(body))
+               | run: { '`'+ }                                                                => @(new Text(run))
+
+Break : @Inline = { ' '{2,} } & '\n' & { ' '* } => @(new HardBreak())
+                | '\\' & '\n' & { ' '* }        => @(new HardBreak())
+                | ' '? & '\n' & { ' '* }        => @(new SoftBreak())
+
+Spaces : @Inline = { ' '+ } => @(new Text(parserText))
+
+Delim : @Inline = { '*'+ } => @(Md.Delim(parserInput, parserSpan.Start, parserSpan.Length))
+                | { '_'+ } => @(Md.Delim(parserInput, parserSpan.Start, parserSpan.Length))
+
+Txt   : @Inline = { [^ '\\' | '`' | '*' | '_' | '\n' | ' ']+ } => @(new Text(parserText))
+Other : @Inline = any                                       => @(new Text(parserText))
+
+// ---- Inline phase, emphasis as grammar (variant A) -------------------------------------
+//
+// The same tokens, but `*`/`_` pairing written as recursive rules. Flanking needs the
+// character before a run, which a grammar cannot look back at: zero-width recognizers in C#
+// (@CanOpen, @CanClose) answer it for the run that contains the current position.
+
+PInlines : @Inline[] = { PInl* } & eof
+
+PInl : @Inline = Escaped | Code | Break | Spaces | Emph | Txt | Other
+
+Emph : @Inline = Strong('*') | Strong('_') | Em('*') | Em('_')
+
+Strong(c) : @Inline = @CanOpen & c & c & kids: StrongBody(c) & @CanClose & c & c => @(new Emph(true, kids))
+Em(c)     : @Inline = @CanOpen & c & kids: EmBody(c) & @CanClose & c & ?!(c & ?!c & @CanClose) => @(new Emph(false, kids))
+
+StrongBody(c) : @Inline[] = { (?!(@CanClose & c & c) & (Em(c) | NotDelim(c)))+ }
+EmBody(c)     : @Inline[] = { (Strong(c) | ?!(@CanClose & c) & NotDelim(c))+ }
+
+NotDelim(c) : @Inline = ?!c & PInl
+
+parse Document
+parse Inlines
+parse PInlines
