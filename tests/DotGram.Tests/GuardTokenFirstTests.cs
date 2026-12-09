@@ -193,7 +193,8 @@ public sealed class GuardTokenFirstTests
 	{
 		// The guard says yes and no bracket is there: what is wanted is the rule.
 		var (type, _) = Compiled(RuledCall, Host, lexical: true);
-		var match     = Read(type, "f x");
+
+		var match = Read(type, "f x");
 
 		Assert.False(match.IsSuccess);
 		Assert.Equal(2, match.Position);
