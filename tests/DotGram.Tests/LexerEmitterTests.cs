@@ -390,19 +390,34 @@ public sealed class LexerEmitterTests
 	/// paths apart: keywords and their prefixes, a run long enough to be taken as one, characters
 	/// inside the run's table and above ASCII, characters past it, and what begins no token.
 	/// </para>
+	/// <para>
+	/// And each with its tables written both ways: as numbers, and in letters that are read into
+	/// the same arrays when the class is first used — the rows of the states, what each accepts,
+	/// what it runs over and the bits of the sets past ASCII, where a machine is large enough for
+	/// that to be the shorter (<c>LexerEmitter.Spelt</c>). The Cyrillic machine is too small, so a
+	/// fourth, of sixty Cyrillic keywords, holds the rows that do not begin at zero to it.
+	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData("direct")]
-	[InlineData("classes")]
-	[InlineData("shifted")]
-	public void The_scanner_reads_what_the_machine_reads(string rows)
+	[InlineData("direct",  false)]
+	[InlineData("classes", false)]
+	[InlineData("shifted", false)]
+	[InlineData("direct",  true)]
+	[InlineData("classes", true)]
+	[InlineData("shifted", true)]
+	[InlineData("windows", false)]
+	[InlineData("windows", true)]
+	public void The_scanner_reads_what_the_machine_reads(string rows, bool letters)
 	{
+		// Sixty words of five letters, a different pair at their end each.
+		var words = string.Join(" | ", Enumerable.Range(0, 60).Select(static i => $"\"сло{(char)('а' + i % 30)}{(char)('а' + i / 30)}\""));
+
 		var grammar = rows switch
 		{
 			"direct"  => Mixed(8),
 			"classes" => Mixed(250),
 			_         =>
-				"""
+				$$"""
 				trivia = ' '*
 				namespace Lexical
 				{
@@ -410,24 +425,32 @@ public sealed class LexerEmitterTests
 					Word   = ['а'..'я'] & ['а'..'я' | '0'..'9']*
 					Number = ['0'..'9'] & ['0'..'9']*
 				}
-				Start = ("если" | "ещё") & Lexical.Word & '=' & Lexical.Number & eof
+				Start = ("если" | "ещё"{{(rows == "windows" ? " | " + words : "")}}) & Lexical.Word & '=' & Lexical.Number & eof
 				parse Start
 				""",
 		};
 
 		var machine = Machine(grammar);
-		var source  = LexerEmitter.Emit(machine);
+		var source  = LexerEmitter.Emit(machine, utf8: letters);
 
-		var (_, scan) = Built(grammar);
+		var (_, scan) = Built(grammar, utf8: letters);
 
 		Assert.Equal(rows == "classes", source.Contains("Lex_DotGram_Class", StringComparison.Ordinal));
-		Assert.Equal(rows == "shifted", source.Contains("var at  = c - (int)(row >> 32);", StringComparison.Ordinal));
+		Assert.Equal(rows is "shifted" or "windows", source.Contains("var at  = c - (int)(row >> 32);", StringComparison.Ordinal));
 
-		string[] pieces =
-		[
-			"w", "wa", "waaqxzvbn", "waaqxzvbnz", "set", "zzzzzzzz", "_", "9", "1.5", ".", "\"", "<", "<=", " ",
-			"é", "ÿ", "\u0100", "я", "если", "ещё", "√", "\uD83D\uDE00", "#",
-		];
+		// In letters where the machine is large enough, and as numbers everywhere else.
+		Assert.Equal(letters && rows != "shifted", source.Contains("_States = Lex_DotGram_Rows(\"", StringComparison.Ordinal));
+		Assert.Equal(letters && rows != "shifted", source.Contains("_Accepts = Lex_DotGram_Numbers(\"", StringComparison.Ordinal));
+		Assert.Equal(letters && rows != "shifted", source.Contains("_Runs = Lex_DotGram_Bytes(\"", StringComparison.Ordinal));
+		Assert.Equal(!letters || rows == "shifted", source.Contains("static readonly long[] Lex_DotGram_States =\r\n", StringComparison.Ordinal));
+
+		string[] pieces = rows == "windows"
+			? ["сло", "слоаа", "слоэб", "слояб", "если", "ещё", "я", "9", "=", " ", "w", "é", "\u0100", "#"]
+			:
+			[
+				"w", "wa", "waaqxzvbn", "waaqxzvbnz", "set", "zzzzzzzz", "_", "9", "1.5", ".", "\"", "<", "<=", " ",
+				"é", "ÿ", "\u0100", "я", "если", "ещё", "√", "\uD83D\uDE00", "#",
+			];
 
 		var texts = new List<string> { "" };
 

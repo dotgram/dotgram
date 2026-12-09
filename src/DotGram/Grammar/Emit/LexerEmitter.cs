@@ -103,6 +103,9 @@ static class LexerEmitter
 
 		Scanner(body, machine, tag, lows);
 
+		// Known only now: which sets past ASCII the scanner asked for, each eight kilobytes of bits.
+		Spelt = utf8 && (machine.Next.Count >= SpeltStates || Bounds.Count > 0);
+
 		var text = new Writer();
 
 		Runs(text, machine, tag);
@@ -110,10 +113,136 @@ static class LexerEmitter
 		text.Line();
 		Table(text, tag);
 		Sets(text, tag);
+
+		if (Spelt)
+			Decoders(text, tag);
+
 		text.Line();
 		text.Add(body);
 
 		return text.ToString();
+	}
+
+	/// <summary>
+	/// Whether the tables beside the cells — each state's row, what it accepts, what it runs over,
+	/// the bits of the sets past ASCII — are written as the cells are, in letters, and decoded when
+	/// the class is first used (<see cref="SpelledNumbers"/>).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Written as numbers they were a tenth of what SQL-92's parser is written in, and nearly half
+	/// of a small tokenized grammar's: a set past ASCII is 8,192 bytes, nearly all of them 0 or
+	/// 255, at three or four characters each. In letters a run of one number is written once, and
+	/// a state's row is said by its number among the rows, which are all one width, and not by
+	/// where its cells begin.
+	/// </para>
+	/// <para>
+	/// Where the cells are a UTF-8 literal (<see cref="Utf8"/>), and the machine is large enough
+	/// that the three methods that read the letters cost less than the letters save: one with a
+	/// set past ASCII, or of <see cref="SpeltStates"/> states.
+	/// </para>
+	/// </remarks>
+	[ThreadStatic] static bool Spelt;
+
+	/// <summary>The states from which a machine's tables are written in letters whatever else it has (<see cref="Spelt"/>).</summary>
+	const int SpeltStates = 64;
+
+	/// <summary>What reads the tables written in letters: numbers, the same as bytes, and the rows of the states.</summary>
+	static void Decoders(Writer text, string tag)
+	{
+		text.Line();
+		text.Line("/// <summary>The numbers a table is written as, out of the letters, once, when the class is first used.</summary>");
+
+		using (text.Braces($"static int[] Lex_DotGram{tag}_Numbers(global::System.ReadOnlySpan<byte> spelled, int count)"))
+		{
+			text.Line("var decoded = new int[count];");
+			text.Line("var at      = 0;");
+			text.Line("var value   = 0;");
+			text.Line("var times   = 0;");
+			text.Line();
+
+			using (text.Braces("for (var i = 0; i < spelled.Length; i++)"))
+			{
+				text.Line("var one = spelled[i];");
+				text.Line();
+				text.Line("// A digit: how many times the number written after it stands.");
+
+				using (text.Braces($"if (one < 0x{SpelledNumbers.Letter:X2})"))
+				{
+					text.Line("times = times * 10 + one - '0';");
+					text.Line();
+					text.Line("continue;");
+				}
+
+				text.Line();
+				text.Line($"// A letter: a digit of the number plus one, in base {SpelledNumbers.Radix}; an upper-case one is its last.");
+				text.Line($"value = value * {SpelledNumbers.Radix} + (one & 31) - 1;");
+				text.Line();
+
+				using (text.Braces($"if (one < 0x{SpelledNumbers.More:X2})"))
+				{
+					text.Line("decoded[at++] = value - 1;");
+					text.Line();
+					text.Line("for (; times > 1; times--)");
+
+					using (text.Indent())
+						text.Line("decoded[at++] = value - 1;");
+
+					text.Line();
+					text.Line("value = 0;");
+					text.Line("times = 0;");
+				}
+			}
+
+			text.Line();
+			text.Line("return decoded;");
+		}
+
+		text.Line();
+		text.Line("/// <summary>The same for a table of bytes.</summary>");
+
+		using (text.Braces($"static byte[] Lex_DotGram{tag}_Bytes(global::System.ReadOnlySpan<byte> spelled, int count)"))
+		{
+			text.Line($"var numbers = Lex_DotGram{tag}_Numbers(spelled, count);");
+			text.Line("var decoded = new byte[count];");
+			text.Line();
+			text.Line("for (var i = 0; i < count; i++)");
+
+			using (text.Indent())
+				text.Line("decoded[i] = (byte)numbers[i];");
+
+			text.Line();
+			text.Line("return decoded;");
+		}
+
+		text.Line();
+		text.Line("/// <summary>Each state's row: where its cells begin, from its number among the rows, and the character it begins from.</summary>");
+
+		using (text.Braces($"static long[] Lex_DotGram{tag}_Rows(global::System.ReadOnlySpan<byte> rows, global::System.ReadOnlySpan<byte> lows, int count, int width)"))
+		{
+			text.Line($"var row     = Lex_DotGram{tag}_Numbers(rows, count);");
+			text.Line($"var low     = Lex_DotGram{tag}_Numbers(lows, count);");
+			text.Line("var decoded = new long[count];");
+			text.Line();
+			text.Line("for (var i = 0; i < count; i++)");
+
+			using (text.Indent())
+				text.Line("decoded[i] = (uint)(row[i] * width) | ((long)low[i] << 32);");
+
+			text.Line();
+			text.Line("return decoded;");
+		}
+	}
+
+	/// <summary>One table as letters behind the method that reads them: <c>= Lex_DotGram_Bytes("…"u8, 8192);</c>.</summary>
+	static void Spelled(Writer text, string declared, string reader, IReadOnlyList<int> numbers)
+	{
+		var line = text.OpenLine();
+
+		line.Append(declared).Append(" = ").Append(reader).Append('(');
+		SpelledNumbers.AppendRuns(line, numbers, utf8: true);
+		line.Append(", ").Append(numbers.Count.ToString(CultureInfo.InvariantCulture)).Append(");");
+		text.CloseLine();
 	}
 
 	/// <summary>
@@ -183,6 +312,15 @@ static class LexerEmitter
 
 		foreach (var (bits, at) in Bounds.Select((one, at) => (one, at)))
 		{
+			if (Spelt)
+			{
+				Spelled(
+					text, $"static readonly byte[] Lex_DotGram{tag}_High{at}", $"Lex_DotGram{tag}_Bytes",
+					[.. bits.Split(',').Select(static cell => int.Parse(cell, CultureInfo.InvariantCulture))]);
+
+				continue;
+			}
+
 			text.Line($"static readonly byte[] Lex_DotGram{tag}_High{at} =");
 
 			using (text.Braces("", ";"))
@@ -468,6 +606,30 @@ static class LexerEmitter
 		text.Line();
 		text.Line("/// <summary>Each state's row: where it begins in the cells, how wide, and from");
 		text.Line("/// which character.</summary>");
+
+		if (Spelt)
+		{
+			// Every row is as wide as every other, so where one begins is its number among them times
+			// that width: the number is what is written, a letter or two shorter for every state.
+			var width = Rows.Count == 0 ? 1 : order?.Count ?? Rows[0].Row.Length;
+
+			if (width == 0 || states.Exists(state => (state & uint.MaxValue) % width != 0))
+				width = 1;
+
+			var line = text.OpenLine();
+
+			line.Append("static readonly long[] Lex_DotGram").Append(tag).Append("_States = Lex_DotGram").Append(tag).Append("_Rows(");
+			SpelledNumbers.AppendRuns(line, [.. states.Select(state => (int)((state & uint.MaxValue) / width))], utf8: true);
+			line.Append(", ");
+			SpelledNumbers.AppendRuns(line, [.. states.Select(static state => (int)(state >> 32))], utf8: true);
+			line.Append(", ").Append(states.Count.ToString(CultureInfo.InvariantCulture))
+				.Append(", ").Append(width.ToString(CultureInfo.InvariantCulture)).Append(");");
+			text.CloseLine();
+			text.Line();
+
+			return;
+		}
+
 		text.Line($"static readonly long[] Lex_DotGram{tag}_States =");
 
 		using (text.Braces("", ";"))
@@ -965,6 +1127,13 @@ static class LexerEmitter
 	/// <summary>One byte array, wrapped at a readable width.</summary>
 	static void Bytes(Writer text, string name, IReadOnlyList<byte> values)
 	{
+		if (Spelt)
+		{
+			Spelled(text, $"static readonly byte[] {name}", $"Lex_DotGram{Tag}_Bytes", [.. values.Select(static one => (int)one)]);
+
+			return;
+		}
+
 		text.Line($"static readonly byte[] {name} =");
 
 		using (text.Braces("", ";"))
@@ -990,6 +1159,19 @@ static class LexerEmitter
 	static void Accepting(Writer text, LexicalAutomaton machine, string tag)
 	{
 		text.Line("/// <summary>The kind each state accepts, one-based; 0 where it accepts none.</summary>");
+
+		if (Spelt)
+		{
+			var kinds = new List<int>(machine.Next.Count);
+
+			for (var state = 0; state < machine.Next.Count; state++)
+				kinds.Add(machine.Accepts[state] < 0 ? 0 : Kinds is null ? machine.Accepts[state] + 1 : Kinds[machine.Accepts[state]]);
+
+			Spelled(text, $"static readonly int[] Lex_DotGram{tag}_Accepts", $"Lex_DotGram{tag}_Numbers", kinds);
+
+			return;
+		}
+
 		text.Line($"static readonly int[] Lex_DotGram{tag}_Accepts =");
 
 		using (text.Braces("", ";"))
