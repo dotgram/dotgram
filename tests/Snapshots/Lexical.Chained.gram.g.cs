@@ -1868,11 +1868,68 @@ namespace DotGram.Snapshots
 
 			internal static int Scan(global::System.ReadOnlySpan<char> text, int pos, out int kind)
 			{
-				var state = 0;
-				var end   = pos;
-				var found = 0;
-				var p     = pos;
+				// A place before the text is left to the loop that reads it there, and is refused by the text.
+				if (pos < 0)
+					return Lex_DotGram_On(text, pos, 0, pos, 0, out kind);
 
+				var states    = Lex_DotGram_States;
+				var cells     = Lex_DotGram_Cells;
+				var accepting = Lex_DotGram_Accepts;
+				var running   = Lex_DotGram_Running;
+				var state     = 0;
+				var end       = pos;
+				var found     = 0;
+				var p         = pos;
+
+				while ((uint)p < (uint)text.Length)
+				{
+					var c = text[p];
+
+					// A character its state's row does not hold: the reading goes on where a state may ask anything of it.
+					if (c >= 128)
+						return Lex_DotGram_On(text, p, state, end, found, out kind);
+
+					var next = cells[(int)states[state] + c];
+
+					if (next < 0)
+						break;
+
+					p++;
+
+					// A run of one class, which the row above already decided.
+					if (next == state)
+					{
+						var over = Lex_DotGram_Runs[state] << 8;
+
+						while ((uint)p < (uint)text.Length)
+						{
+							var ahead = text[p];
+
+							if (ahead > 255 || running[over + ahead] == 0)
+								break;
+
+							p++;
+						}
+					}
+					else
+						state = next;
+
+					var accepts = accepting[state];
+
+					if (accepts != 0)
+					{
+						end   = p;
+						found = accepts;
+					}
+				}
+
+				kind = found;
+
+				return end;
+			}
+
+			static int Lex_DotGram_On(global::System.ReadOnlySpan<char> text, int p, int state, int end, int found, out int kind)
+			{
 				while (p < text.Length)
 				{
 					var c    = text[p];
