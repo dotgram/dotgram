@@ -787,7 +787,7 @@ sealed partial class GrammarNormalizer
 
 		foreach (var step in steps)
 		{
-			if (EndsWith(step, rule))
+			if (EndsWith(step, rule) || EndsThrough(step, rule) is not null)
 				return "an alternative is recursive on both sides";
 
 			if (IsNullable(step))

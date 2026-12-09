@@ -970,6 +970,9 @@ The traps, in the order they are usually met:
   reaching itself through rules that do nothing but forward. Anything else is `GRAM4002`,
   so every postfix step belongs in **one** rule whose tail is a choice of the steps —
   `Member`, `Index` and `Apply` as three rules recurse through each other and are refused.
+  So is an alternative recursive on both sides, written in it (`E & '+' & E`) or reached
+  through a rule at its end that may be read as nothing but the rule (`E & '+' & O` over
+  `O = E | 'x'`): call the next level of precedence down there.
 - **A value parameter takes a value, not a reading.** `Digits(4)` and a literal of the
   parameter's type work; handing one something the parse produced does not.
 - **A capture may not sit inside a lookahead** (`GRAM4006`). Capture the lookahead itself:
