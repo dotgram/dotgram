@@ -4073,9 +4073,25 @@ ordinary C# rules.
      '+'?` is no chain, since `'+'?` may read nothing or something and so doubles the readings of
      each level, while `G = N | @Ws & H & '+' & N` with `H = G & '!'?` is one, the `'+'` read after
      the `'!'?` on the way round always reading;
-  5. read where its recognizers stand, the cycle reads no text in two ways: the build looks for such
-     a text as it does for `GRAM4052`, within a budget, and a text found, or the budget reached,
-     makes the cycle no chain. A text not found is no proof that there is none;
+  5. read where the recognizers before its call backs stand, the cycle reads no text in two ways,
+     and the build can show it. The search `GRAM4052` makes may miss; this one may not, so it
+     follows everything the cycle reads — each rule's other alternatives, what is read after the
+     call backs, and all of that as often as the cycle goes round — down to the characters: a class
+     that asks the host reads any character, a `switch` any of its cases, a count by a length as
+     many turns as come, the `trivia` woven at a seam what it reads. Two things are letters of
+     their own, since each answers once for a place and reads whatever it reads there: a recognizer
+     of the host, and braces, which keep one reading. Such a letter has to stand where every reading
+     comes to it. `A = 'a' & when … | @Still & A & ('b' | @SkipB & 'c')` is no chain, since `@SkipB`
+     may read the `b` the other alternative reads, and nor is `({ 'b' & 'c' } | 'b' & 'c')` after
+     the call back, or `@Ws` after a run of digits that can give a digit back to it;
+     `Sum = @Num & when … | @Ws & Sum & '+' & @Num` is one, since nothing else can be read where
+     either recognizer is. Of braces the build knows what they begin with, so only a way that
+     begins the same can be mixed up with them: braced `trivia`, comments and all, beside an
+     operator or a number is told apart by its first character, at one seam and at two that meet.
+     What the build cannot follow makes the cycle no chain, since what is not shown is not taken
+     for safe: a rule that calls itself (braces around the call, `{ Operand }`, keep one reading of
+     it and are a letter), a back-reference `$q`, a recognizer that is handed the `context`, a
+     repetition that recovers, and a search past its budget;
   6. besides its call back, nothing a rule of the cycle calls, anywhere in its body, comes back to a
      rule that counts, of this cycle or another: each level at a position would read it again, and
      each time it would enter a count afresh further on. `D = N | '(' & g: G & ')'` under
@@ -4108,7 +4124,16 @@ ordinary C# rules.
   always reads something, what it reads written in the grammar; and, keeping the hook where it
   stands, the fix that fits the condition — one common prefix for the alternatives, with the
   choice after the call (`@Ws & g: G & ('+' | '-') & …`), the operands at the next level down or
-  binding powers without the hook, a step that always reads or a repetition (`X & (sep? & X)*`). A cycle whose hook names the `context`, or in a
+  binding powers without the hook, a step that always reads or a repetition (`X & (sep? & X)*`),
+  a recognizer read where nothing else can be read in its place. A rewrite is named only where
+  the build has tried it: it rewrites the grammar's own text, in every alternative that comes
+  back, and offers the rewrite, showing the alternative as it would stand, where the grammar so
+  rewritten compiles. `E = 'a' | @Still & E & '+' & E` with the hook moved is recursive on both
+  sides, which §4.3 refuses, so it is told only to write its operands at the next level down; and
+  nor is a rewrite named where a rule of the cycle may end with a call that comes back into it
+  through another rule (`O = E` after the operator), which would compile and read every run of
+  operands in every grouping. A cycle refused for what it reads (5) is offered no rewrite either:
+  the repetition a rewrite would leave reads the same texts in the same ways. A cycle whose hook names the `context`, or in a
   grammar that recovers, cannot be read at a cost a power of the input bounds unless it is a chain,
   since no reading of it may be skipped; it is refused like any other. In 0.3.0 such a cycle went
   round wherever a refused input made it give up the recursive alternative, and ended only where

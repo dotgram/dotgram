@@ -22,6 +22,14 @@ namespace DotGram.Tests;
 /// refused (GRAM5021, an error), the message naming the condition it fails; a chain compiles as it did before the test,
 /// and its count adds at most the square of the input to what a refusal costs without it.
 /// </summary>
+/// <remarks>
+/// That the cycle reads no text in two ways is shown, not searched for: every part of what it reads is followed down to
+/// its characters, a recognizer of the host and braces have to stand where every reading comes to them, and what cannot
+/// be followed is refused. Held three ways here: by the shapes, each refused for its reason; by a family of generated
+/// cycles, of which every one the build takes hands its caller one reading for each end on every short input; and by
+/// ladders, quadratic for what the build takes and steeper than any power, with the chain test taken away, for what it
+/// refuses.
+/// </remarks>
 public sealed class CountedChainTests
 {
 	const string Digits = "D : @int = d: ['0'..'9']+ => @(int.Parse(d))";
@@ -35,7 +43,14 @@ public sealed class CountedChainTests
 		static bool Wb(System.ReadOnlySpan<char> input, ref int p) { return Skip(input, ref p, '\r'); }
 		static bool Wc(System.ReadOnlySpan<char> input, ref int p) { return Skip(input, ref p, '\n'); }
 		static bool Still(System.ReadOnlySpan<char> input, ref int p) { Calls++; return true; }
+		static bool SkipB(System.ReadOnlySpan<char> input, ref int p) { Calls++; if (p < input.Length && input[p] == 'b') p++; return true; }
+		static bool Num(System.ReadOnlySpan<char> input, ref int p) { Calls++; var start = p; while (p < input.Length && input[p] >= '0' && input[p] <= '9') p++; return p > start; }
+		static bool IsB(char c) { return c == 'b'; }
+		static bool Tick() { Calls++; return true; }
 		""";
+
+	/// <summary>Trivia that reads white space and comments, braced: the idiom of docs/syntax.md §4.5.</summary>
+	const string Comments = "trivia = { (Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))* }";
 
 	/// <summary>What a shape is: a chain (null), or the condition it fails.</summary>
 	static readonly (string Name, string Grammar, Reentry.Unchained? Fails)[] Shapes =
@@ -95,6 +110,37 @@ public sealed class CountedChainTests
 		("DocPrefixes", "N = ['0'..'9']+\nA = N & when @(true) | @Ws & A & '+' & N | @Wa & A & '-' & N\nparse A", Reentry.Unchained.Calls),
 		("DocStep", "N = ['0'..'9']+\nG = N | @Ws & G & '+'?\nparse G", Reentry.Unchained.Remainder),
 		("DocRound", "N = ['0'..'9']+\nG = N | @Ws & H & '+' & N\nH = G & '!'?\nparse G", null),
+
+		// What the cycle reads is followed down to its characters, so that no text read in two ways is passed over. A
+		// recognizer among it reads whatever it reads — the 'b' the other alternative reads, the digit a run gave back —
+		// and braces keep one reading, which may be the other alternative's; both have to stand where every reading comes
+		// to them. A rule that calls itself and a back-reference are not followed. A switch, a count by a length, a wide
+		// count, a class that asks the host and the trivia woven at a seam are read as what they hold. Each ends in a
+		// guard that counts, for the ladder that weighs what the refusal keeps out.
+		("HookReads", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ('b' | @SkipB & 'c') & when @(Tick())\nparse T", Reentry.Unchained.Recognizer),
+		("HookAfterRun", $"{Digits}\nG : @int = @Still & g: G & @Ws & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", Reentry.Unchained.Recognizer),
+		("BracesBeside", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ({ 'b' & 'c' } | 'b' & 'c') & when @(Tick())\nparse T", Reentry.Unchained.Recognizer),
+		("BracedRule", "X = { 'b' & 'c' }\nT = A & 'z'\nA = 'a' & when @(true) | @Still & A & (X | 'b' & 'c') & when @(Tick())\nparse T", Reentry.Unchained.Recognizer),
+		("Recursive", "P = 'x' | 'x' & '+' & P\nT = A & 'z'\nA = P & when @(true) | @Still & A & '+' & P & when @(Tick())\nparse T", Reentry.Unchained.Unfollowed),
+		("BackReference", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ($q: 'b' & $q | 'b' & 'b') & when @(Tick())\nparse T", Reentry.Unchained.Unfollowed),
+		("Switch", "X = switch @(0) { case 0: 'b' & 'c'  default: 'd' }\nT = A & 'z'\nA = 'a' & when @(true) | @Still & A & (X | 'b' & 'c') & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
+		("CountByLength", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ($q: 'b' & 'c'{#q} | 'b' & 'c') & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
+		("WideCount", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ('b'{9} | \"bbbbbbbbb\") & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
+		("HostClass", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ([@IsB] & 'c' | 'b' & 'c') & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
+		("SeamRun", "trivia = [' ']*\nT = A & 'z'\nA = 'a' & when @(true) | @Still ~ A & '+' & [' ']* & when @(Tick())\nparse T", Reentry.Unchained.TwoWays),
+
+		// And what is shown to read each text one way is a chain: recognizers that stand where nothing else can be read
+		// in their place; braced trivia that reads comments, at one seam and at two that meet; braces around a rule that
+		// calls itself, one answer for one place; braces told from the other alternative by their first character, and
+		// braces whose reading is shown by what they hold; a wide count written out.
+		("HookTokens", "G = @Num & when @(true) | @Ws & G & '+' & @Num\nparse G", null),
+		("HookTokensSpaced", "G = @Num & when @(true) | @Still & G & @Ws & '+' & @Ws & @Num\nparse G", null),
+		("CommentTrivia", $"{Comments}\n{Digits}\nG : @int = @Ws & g: G & '+' & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
+		("SeamsMeet", $"{Comments}\n{Digits}\nG : @int = @Ws & g: G & '+' & '-'? & d: D => @(g + d) | d: D & when @(d >= 0) => @(d)\nparse G", null),
+		("BracedRecursive", "P = 'x' | 'x' & '+' & P\nG = { P } & when @(true) | @Still & G & '+' & { P }\nparse G", null),
+		("BracesApart", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & ({ 'b' & 'c' } | 'x' & 'c')\nparse T", null),
+		("BracesThenRun", "X = { 'b' & 'c' }\nT = A & 'z'\nA = 'a' & when @(true) | @Still & A & X & 'b'*\nparse T", null),
+		("WideCountAlone", "T = A & 'z'\nA = 'a' & when @(true) | @Still & A & 'b' & 'c'{9}\nparse T", null),
 	];
 
 	/// <summary>A shape with the base last and with the base first: the same cycle, the same answer.</summary>
@@ -140,8 +186,22 @@ public sealed class CountedChainTests
 
 			Assert.Contains("its cycle is not a chain", error.Message, StringComparison.Ordinal);
 			Assert.Contains(Said[condition], error.Message, StringComparison.Ordinal);
-			Assert.Contains("the rule reads as ordinary left recursion (§4.3)", error.Message, StringComparison.Ordinal);
 			Assert.Empty(result.Sources);
+
+			// The hook moved after the call back is offered exactly where the grammar so rewritten compiles, and then the
+			// message shows the alternative as it would stand.
+			if (Moved.TryGetValue(name, out var moves))
+			{
+				Assert.Contains($"Move {moves[0].Hook} after the call back, in front of what follows it — '{moves[0].Shown}'", error.Message, StringComparison.Ordinal);
+				Assert.Contains("the rule reads as ordinary left recursion (§4.3)", error.Message, StringComparison.Ordinal);
+
+				var rewritten = moves.Aggregate(grammar, static (text, move) => text.Replace(move.Was, move.Is, StringComparison.Ordinal));
+
+				Assert.NotEqual(grammar, rewritten);
+				Assert.DoesNotContain(Compiled(rewritten, chainTest: true).Diagnostics, static one => one.Severity is GramSeverity.Error or GramSeverity.Warning);
+			}
+			else
+				Assert.DoesNotContain("ordinary left recursion", error.Message, StringComparison.Ordinal);
 
 			// Without the chain test the grammar compiles, counted, as it did before.
 			Assert.DoesNotContain(Compiled(grammar, chainTest: false).Diagnostics, static one => one.Severity == GramSeverity.Error);
@@ -162,24 +222,75 @@ public sealed class CountedChainTests
 	/// <summary>What the message says of each condition.</summary>
 	static readonly Dictionary<Reentry.Unchained, string> Said = new()
 	{
-		[Reentry.Unchained.Calls]     = "calls into its cycle",
-		[Reentry.Unchained.Nested]    = "besides its call back",
-		[Reentry.Unchained.Inside]    = "stands inside",
-		[Reentry.Unchained.Prefix]    = "may be read in more than one way",
-		[Reentry.Unchained.Remainder] = "may read nothing or something",
-		[Reentry.Unchained.TwoWays]   = "in two ways",
-		[Reentry.Unchained.Budget]    = "past its budget",
+		[Reentry.Unchained.Calls]      = "calls into its cycle",
+		[Reentry.Unchained.Nested]     = "besides its call back",
+		[Reentry.Unchained.Inside]     = "stands inside",
+		[Reentry.Unchained.Prefix]     = "may be read in more than one way",
+		[Reentry.Unchained.Remainder]  = "may read nothing or something",
+		[Reentry.Unchained.TwoWays]    = "in two ways",
+		[Reentry.Unchained.Recognizer] = "may go on with",
+		[Reentry.Unchained.Unfollowed] = "cannot follow",
+		[Reentry.Unchained.Budget]     = "past its budget",
 	};
+
+	/// <summary>
+	/// The shapes whose message offers the hook moved after the call back: where the hook stands before the call back in
+	/// each alternative that comes back, what it is written as there, what the message shows of the first, and the hook.
+	/// </summary>
+	/// <remarks>
+	/// Every other refused shape is offered no rewrite: moved, <c>Sides</c> is recursive on both sides, which §4.3
+	/// refuses (<see cref="A_rewrite_that_would_not_compile_is_not_offered"/>); <c>AliasSides</c> and
+	/// <c>AliasPrefix</c> would compile and come back on both sides all the same, through the rule that only forwards;
+	/// a step that may read nothing leaves the call back the last thing read; and a cycle refused for what it reads
+	/// reads the same in the repetition a rewrite would leave.
+	/// </remarks>
+	static readonly Dictionary<string, (string Was, string Is, string Shown, string Hook)[]> Moved = new()
+	{
+		["C14"]         = Prefixes("g: G", "d: D"),
+		["C14s"]        = Prefixes("g: G", "d: D"),
+		["Nested"]      = [("@Ws & g: G", "g: G & @Ws", "g: G & @Ws & '+' & d: D", "@Ws")],
+		["NestedFirst"] = [("@Ws & g: G", "g: G & @Ws", "g: G & @Ws & '+' & d: D", "@Ws")],
+		["TriviaRun"]   = [("@Ws & g: G", "g: G & @Ws", "g: G & @Ws & '+' & d: D", "@Ws")],
+		["Inner"]       = [("@Still & A & B", "A & @Still & B", "A & @Still & B", "@Still")],
+		["DocPrefixes"] = [("@Ws & A", "A & @Ws", "A & @Ws & '+' & N', and so in the other alternatives that come back: 'A & @Wa & '-' & N", "@Ws"), ("@Wa & A", "A & @Wa", "", "@Wa")],
+	};
+
+	/// <summary>The four prefixes of C14, each moved after its call back.</summary>
+	static (string, string, string, string)[] Prefixes(string back, string operand)
+	{
+		return
+		[
+			($"@Ws & {back}", $"{back} & @Ws", $"{back} & @Ws & '+' & {operand}', and so in the other alternatives that come back: '{back} & @Wa & '-' & {operand}", "@Ws"),
+			($"@Wa & {back}", $"{back} & @Wa", "", "@Wa"),
+			($"@Wb & {back}", $"{back} & @Wb", "", "@Wb"),
+			($"@Wc & {back}", $"{back} & @Wc", "", "@Wc"),
+		];
+	}
 
 	/// <summary>Each fix fits its shape: the operands on both sides, the prefixes that differ, the step that may read nothing, the text read two ways.</summary>
 	[Theory]
 	[InlineData("C12", "write the operands at the next level down")]
 	[InlineData("C11", "binding powers without the hook")]
 	[InlineData("C14", "one common prefix and choose after the call: '@Ws & g: G & ('+' | '-' | '*' | '/') & …'")]
-	[InlineData("Nested", "Move @Ws after the call back, in front of what follows it — 'g: G & @Ws & '+' & …'")]
+	[InlineData("Nested", "Move @Ws after the call back, in front of what follows it — 'g: G & @Ws & '+' & d: D'")]
+	[InlineData("C14", "'g: G & @Ws & '+' & d: D', and so in the other alternatives that come back: 'g: G & @Wa & '-' & d: D'")]
+	[InlineData("C14", "and drop @Ws and the hooks of the other alternatives.")]
+	[InlineData("HookReads", "having read 'a', 'A' may go on with @SkipB or with 'b', and what a recognizer of the host reads there the build cannot know")]
+	[InlineData("HookReads", "Read @SkipB where nothing else can be read in its place")]
+	[InlineData("HookAfterRun", "having read ['0'..'9'], 'G' may go on with @Ws or with ['0'..'9']")]
+	[InlineData("BracesBeside", "'A' may go on with { \"bc\" } or with 'b', and { \"bc\" }, braces that keep one reading whatever follows them, may read just what the other way reads")]
+	[InlineData("BracedRule", "'A' may go on with 'X' or with 'b'")]
+	[InlineData("Recursive", "'A' reads 'P', a rule that calls itself, which the build cannot follow to the characters it reads")]
+	[InlineData("Recursive", "or keep one reading of it with braces, '{ P }', where it is called")]
+	[InlineData("BackReference", "reads the back-reference '$q', whose text is whatever its binding read")]
+	[InlineData("Switch", "reads 'a' 'b' 'c' in two ways")]
+	[InlineData("CountByLength", "reads 'a' 'b' 'c' in two ways")]
+	[InlineData("HostClass", "reads 'a' 'b' 'c' in two ways")]
+	[InlineData("SeamRun", "reads 'a' '+' ' ' in two ways")]
 	[InlineData("Nested", "Or read the white space as a braced 'trivia' ('trivia = { [' ']* }') and drop @Ws.")]
 	[InlineData("Nested", "calls 'd: D' in")]
-	[InlineData("AliasSides", "where @Still always reads something, read that in the grammar instead")]
+	[InlineData("AliasSides", "write the operand at the next level down")]
+	[InlineData("Sides", "where @Still always reads something, read that in the grammar instead")]
 	[InlineData("Inner", "calls 'B' in '@Still & A & B', which is a rule that counts")]
 	[InlineData("C14", "where @Wa, @Wb, @Wc and @Ws succeed without moving")]
 	[InlineData("C13", "'X & (sep? & X)*'")]
@@ -194,6 +305,27 @@ public sealed class CountedChainTests
 		var error = Assert.Single(Compiled(grammar, chainTest: true).Diagnostics, static one => one.Id == Reentry.Reenters && one.Severity == GramSeverity.Error);
 
 		Assert.Contains(fix, error.Message, StringComparison.OrdinalIgnoreCase);
+	}
+
+	/// <summary>
+	/// A rewrite the grammar so rewritten would not compile under is not offered: with the hook moved after the call
+	/// back, a rule that comes back on both sides is left recursion §4.3 refuses, and the message says nothing of left
+	/// recursion, only the fix that fits.
+	/// </summary>
+	[Theory]
+	[InlineData("Sides", "@Still & E & '+' & E", "E & @Still & '+' & E")]
+	[InlineData("DocSides", "@Ws & E & '+' & E", "E & @Ws & '+' & E")]
+	[InlineData("C12", "@Ws & a: G & '+' & b: G", "a: G & @Ws & '+' & b: G")]
+	public void A_rewrite_that_would_not_compile_is_not_offered(string name, string was, string moved)
+	{
+		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
+
+		Assert.Contains(Compiled(grammar.Replace(was, moved, StringComparison.Ordinal), chainTest: true).Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		var error = Assert.Single(Compiled(grammar, chainTest: true).Diagnostics, static one => one.Id == Reentry.Reenters && one.Severity == GramSeverity.Error);
+
+		Assert.DoesNotContain("Move ", error.Message, StringComparison.Ordinal);
+		Assert.Contains("write the operands at the next level down", error.Message, StringComparison.OrdinalIgnoreCase);
 	}
 
 	/// <summary>A cycle that is no chain and whose hook names the context cannot be read in bounded time either, and says so.</summary>
@@ -229,6 +361,242 @@ public sealed class CountedChainTests
 		var work = Ladder(grammar, direct, "TryParseG", [250, 500, 1000, 2000, 4000], terms => new StringBuilder().Insert(0, "1+", terms).ToString());
 
 		Exponents(name, direct, work, 2.3);
+	}
+
+	/// <summary>
+	/// A chain whose cycle reads recognizers, braced trivia with comments, or braces around a rule that calls itself
+	/// refuses in work quadratic in the input, by methods and in the engine: what the build shows to read each text one
+	/// way reads it so.
+	/// </summary>
+	[Theory]
+	[InlineData("HookTokens", true)]
+	[InlineData("HookTokens", false)]
+	[InlineData("HookTokensSpaced", true)]
+	[InlineData("HookTokensSpaced", false)]
+	[InlineData("CommentTrivia", true)]
+	[InlineData("CommentTrivia", false)]
+	[InlineData("SeamsMeet", true)]
+	[InlineData("SeamsMeet", false)]
+	[InlineData("BracedRecursive", true)]
+	[InlineData("BracedRecursive", false)]
+	public void A_chain_past_recognizers_and_braces_refuses_in_quadratic_work(string name, bool direct)
+	{
+		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
+
+		Func<int, string> input = name switch
+		{
+			"HookTokensSpaced" => terms => new StringBuilder().Insert(0, "1 + ", terms).ToString(),
+			"CommentTrivia"    => terms => new StringBuilder().Insert(0, "1 /*c*/ + // d\n ", terms).ToString(),
+			"SeamsMeet"        => terms => new StringBuilder().Insert(0, "1 /*c*/ + /*d*/ /*e*/ ", terms).ToString(),
+			"BracedRecursive"  => terms => new StringBuilder().Insert(0, "x+", terms).ToString() + "!",
+			_                  => terms => new StringBuilder().Insert(0, "1+", terms).ToString(),
+		};
+
+		// A refusal goes as deep as the input is long, each level reads its comments again, and the comments make each
+		// term some twenty characters: the same square, of a longer input, from fewer terms.
+		int[] sizes = name is "CommentTrivia" or "SeamsMeet" ? [10, 20, 40, 80, 160] : [125, 250, 500, 1000, 2000];
+
+		Exponents(name, direct, Ladder(grammar, direct, "TryParseG", sizes, input), 2.3);
+	}
+
+	/// <summary>
+	/// What the chain test refuses for what a cycle reads, it refuses for cause: compiled with the test taken away, each
+	/// of these takes work that grows by a constant factor with every repeat of the text it reads in two ways, by methods
+	/// and in the engine — longer than any power of the input.
+	/// </summary>
+	[Theory]
+	[InlineData("HookReads", "bc")]
+	[InlineData("BracesBeside", "bc")]
+	[InlineData("BracedRule", "bc")]
+	[InlineData("Recursive", "+x")]
+	[InlineData("BackReference", "bb")]
+	[InlineData("Switch", "bc")]
+	[InlineData("CountByLength", "bc")]
+	[InlineData("WideCount", "bbbbbbbbb")]
+	[InlineData("HostClass", "bc")]
+	[InlineData("SeamRun", "+ ")]
+	public void What_is_refused_for_reading_a_text_two_ways_multiplies_without_the_test(string name, string twice)
+	{
+		var (_, grammar, _) = Shapes.Single(shape => shape.Name == name);
+
+		foreach (var direct in new[] { true, false })
+		{
+			var work = Ladder(
+				grammar, direct, "TryParseT", [3, 4, 5, 6, 7, 8],
+				repeats => (name == "Recursive" ? "x" : "a") + new StringBuilder().Insert(0, twice, repeats).ToString() + "!",
+				chainTest: false);
+
+			TestContext.Current.SendDiagnosticMessage($"{name} {(direct ? "methods" : "engine")}: {string.Join(", ", work)}");
+
+			for (var i = 1; i < work.Count; i++)
+				Assert.True(work[i] >= 1.7 * work[i - 1], $"{name} {(direct ? "methods" : "engine")}: the work does not multiply ({string.Join(", ", work)})");
+		}
+	}
+
+	/// <summary>
+	/// The host of the cycles made up below: recognizers that read a <c>b</c> where one stands, a run of them, exactly
+	/// one, or <c>bc</c>, and a guard that notes where the reading handed to it ended and refuses it, so that every
+	/// reading is handed over.
+	/// </summary>
+	const string Readings = """
+		public static readonly System.Collections.Generic.Dictionary<int, long> Ends = new System.Collections.Generic.Dictionary<int, long>();
+		static bool Tick(string read) { return Tick(read.Length); }
+		static bool Tick(System.ReadOnlySpan<char> read) { return Tick(read.Length); }
+		static bool Tick(int length) { Ends[length] = Ends.TryGetValue(length, out var count) ? count + 1 : 1; return false; }
+		static bool Still(System.ReadOnlySpan<char> input, ref int p) { return true; }
+		static bool SkipB(System.ReadOnlySpan<char> input, ref int p) { if (p < input.Length && input[p] == 'b') p++; return true; }
+		static bool TakeB(System.ReadOnlySpan<char> input, ref int p) { if (p < input.Length && input[p] == 'b') { p++; return true; } return false; }
+		static bool RunB(System.ReadOnlySpan<char> input, ref int p) { while (p < input.Length && input[p] == 'b') p++; return true; }
+		static bool TakeBC(System.ReadOnlySpan<char> input, ref int p) { if (p + 1 < input.Length && input[p] == 'b' && input[p + 1] == 'c') { p += 2; return true; } return false; }
+		static bool IsB(char c) { return c == 'b'; }
+		""";
+
+	/// <summary>What a made-up cycle reads after its call back, part by part: every kind of part, and those that read a <c>b</c> several of them.</summary>
+	static readonly string[] Parts =
+	[
+		"'b'", "'c'", "'b' & 'c'", "'b'?", "'b'*", "'b'+", "('b' | 'c')", "('b' | 'b' & 'c')", "'b'{2}", "'c'{9}",
+		"@SkipB", "@Still", "@TakeB", "@RunB", "@TakeBC",
+		"{ 'b' }", "{ 'b' & 'c' }", "{ 'b'* }", "{ 'b'+ }", "{ 'b' | 'b' & 'c' }", "{ 'b' & 'c' | 'b' }", "{ @SkipB }", "{ 'b'? }",
+		"X", "Y", "P", "{ P }", "{ Y }", "S", "[@IsB]", "$q: 'b' & 'c'{#q}", "$q: 'b' & $q", "any", "?='b'", "?!'b' & any", "?!'c'",
+	];
+
+	/// <summary>The rules the parts name.</summary>
+	static readonly (string Name, string Rule)[] Named =
+	[
+		("X", "X = { 'b' & 'c' }"),
+		("Y", "Y = 'b' | 'b' & 'c'"),
+		("P", "P = 'b' | 'b' & 'c' & P"),
+		("S", "S = switch @(0) { case 0: 'b'  default: 'c' }"),
+	];
+
+	/// <summary>
+	/// Counted cycles made up from <see cref="Parts"/> by a generator of a fixed seed: a base, a recognizer that stands,
+	/// the call back and one to three parts in a sequence or a choice, with trivia or without, glued or woven. The top
+	/// rule hands every reading of the cycle to a guard that notes its end and refuses it.
+	/// </summary>
+	static IEnumerable<string> MadeUp(int count)
+	{
+		string[] bases  = ["'a'", "'a'+", "('a' | 'b')", "@TakeB", "{ 'a'+ }", "'a' & 'b'?", "{ 'a' & 'b'* }", "Y"];
+		string[] trivia = ["", "", "trivia = { ['_']* }\n", "trivia = { ('_' | 'c' & '_')* }\n", "trivia = ['_']*\n"];
+
+		var random = new Random(20261209);
+		var seen   = new HashSet<string>();
+
+		string Part()
+		{
+			return Parts[random.Next(Parts.Length)];
+		}
+
+		while (seen.Count < count)
+		{
+			var after = random.Next(6) switch
+			{
+				0 => Part(),
+				1 => $"{Part()} & {Part()}",
+				2 => $"({Part()} | {Part()})",
+				3 => $"{Part()} & ({Part()} | {Part()})",
+				4 => $"({Part()} | {Part()}) & {Part()}",
+				_ => $"{Part()} & {Part()} & {Part()}",
+			};
+
+			var spaced = trivia[random.Next(trivia.Length)];
+			var cycle  = $"T = x: A & when @(Tick(x))\nA = {bases[random.Next(bases.Length)]} & when @(true) | @Still{(random.Next(4) == 0 ? " ~ " : " & ")}A & {after}\nparse T";
+			var words  = cycle.Split(' ', '(', ')', '{', '}', '&', '|', '\n');
+			var text   = spaced + string.Concat(Named.Where(rule => words.Contains(rule.Name)).Select(static rule => rule.Rule + "\n")) + cycle;
+
+			if (seen.Add(text))
+				yield return text;
+		}
+	}
+
+	/// <summary>
+	/// How often at most the cycle hands its caller a reading that ends at one place, on any input up to a length, as a
+	/// multiple of how often it hands over its shortest reading — a base alone, read one way, and handed over once each
+	/// time the input is read, which a refused one is more than once.
+	/// </summary>
+	static double MostReadingsOfOneEnd(GramCompilation compiled, string alphabet, int longest)
+	{
+		var parser = EmittedCode.Compile(compiled.Sources[0].Text, "Grammar", declarationMembers: Readings, sourceParts: compiled.Sources.Skip(1).Select(static one => one.Text));
+		var type   = parser.GetType("Grammar")!;
+		var ends   = (Dictionary<int, long>)type.GetField("Ends", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+		var parse  = type.GetMethod("TryParseT", [typeof(string)])!;
+		var most   = 0.0;
+
+		var inputs = new Queue<string>();
+
+		inputs.Enqueue("");
+
+		while (inputs.Count > 0)
+		{
+			var input = inputs.Dequeue();
+
+			if (input.Length < longest)
+				foreach (var item in alphabet)
+					inputs.Enqueue(input + item);
+
+			ends.Clear();
+			parse.Invoke(null, [input]);
+
+			if (ends.Count > 0)
+				most = Math.Max(most, (double)ends.Values.Max() / ends[ends.Keys.Min()]);
+		}
+
+		return most;
+	}
+
+	/// <summary>
+	/// Over a family of made-up counted cycles, by methods and in the engine: a cycle the build takes for a chain, with
+	/// something read after its call back, hands its caller one reading for each end, on every input of up to six
+	/// characters of its alphabet — that is what "reads no text in two ways" has to mean for the count to cost no more
+	/// than it says. And the family holds what the test is for: cycles the build refuses for what they read that hand
+	/// out several readings of one end once the chain test is taken away.
+	/// </summary>
+	[Fact]
+	public void A_chain_hands_its_caller_one_reading_for_each_end()
+	{
+		var (chains, refused, multiplied) = (0, 0, 0);
+
+		foreach (var grammar in MadeUp(120))
+		{
+			var alphabet = grammar.Contains("trivia", StringComparison.Ordinal) ? "abc_" : "abc";
+			var result   = Compiled(grammar, chainTest: true);
+			var errors   = result.Diagnostics.Where(static one => one.Severity == GramSeverity.Error).ToList();
+			var told     = result.Diagnostics.Where(static one => one.Id == Reentry.Reenters).ToList();
+
+			if (errors.Count == 0)
+			{
+				// Where nothing is read after the call back a level hands on the reading of the level below as its own,
+				// as often as the count lets it stand: no more than the levels, and not held to one here.
+				if (!told.Any(static one => one.Message.Contains("Every way back reads something after the call back", StringComparison.Ordinal)))
+					continue;
+
+				chains++;
+
+				foreach (var direct in new[] { true, false })
+				{
+					var most = MostReadingsOfOneEnd(direct ? result : Compiled(grammar, chainTest: true, direct), alphabet, 6);
+
+					Assert.True(most <= 1, $"{(direct ? "By methods" : "In the engine")} a chain hands its caller {most} readings of one end:\n{grammar}");
+				}
+
+				continue;
+			}
+
+			// Refused for what it reads: with the chain test taken away, does it hand out several readings of one end?
+			if (errors.Count == 1 && errors[0].Id == Reentry.Reenters &&
+				new[] { Said[Reentry.Unchained.TwoWays], Said[Reentry.Unchained.Recognizer], Said[Reentry.Unchained.Unfollowed] }.Any(said => errors[0].Message.Contains(said, StringComparison.Ordinal)))
+			{
+				refused++;
+
+				if (MostReadingsOfOneEnd(Compiled(grammar, chainTest: false), alphabet, 5) > 1)
+					multiplied++;
+			}
+		}
+
+		TestContext.Current.SendDiagnosticMessage($"{chains} chains with one reading for each end; {refused} refused for what they read, {multiplied} of them with several readings of one end within five characters");
+
+		Assert.True(chains >= 15, $"Only {chains} of the made-up cycles are chains: the family no longer holds what it is for.");
+		Assert.True(multiplied >= 10, $"Only {multiplied} of the made-up cycles the build refuses read a text in two ways: the family no longer holds what it is for.");
 	}
 
 	/// <summary>The parenthesised operand of a chain's shape, with the hook moved after the call back: ordinary left recursion.</summary>
@@ -281,18 +649,13 @@ public sealed class CountedChainTests
 	}
 
 	/// <summary>The work of refusing each input of a ladder: the reader's counters and the recognizers' calls.</summary>
-	static List<long> Ladder(string grammar, bool direct, string parse, int[] sizes, Func<int, string> input)
+	/// <param name="chainTest">Whether a cycle that is no chain is refused: false compiles it as it would be without the chain test.</param>
+	static List<long> Ladder(string grammar, bool direct, string parse, int[] sizes, Func<int, string> input, bool chainTest = true)
 	{
-		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
-		{
-			ClassName      = "Grammar",
-			Direct         = direct,
-			CountRules     = true,
-			SymbolResolver = PermissiveSymbolResolver.Instance,
-			CSharpScanner  = RoslynCSharpScanner.Instance,
-		});
+		var result = Compiled(grammar, chainTest, direct, countRules: true);
 
-		EmittedCode.Quiet(result.Diagnostics);
+		// A cycle compiled with the chain test taken away may be told what a repetition in it reads in two ways.
+		EmittedCode.Quiet(result.Diagnostics, chainTest ? [] : ["GRAM4051", "GRAM4052"]);
 
 		var parser   = EmittedCode.Compile(result.Sources[0].Text, "Grammar", declarationMembers: Host, sourceParts: result.Sources.Skip(1).Select(static one => one.Text), symbols: ["DOTGRAM_COUNTS"]);
 		var type     = parser.GetType("Grammar")!;
@@ -409,7 +772,7 @@ public sealed class CountedChainTests
 					foreach (var (rule, body) in graph.Bodies)
 						if (!rule.IsBuiltIn)
 						{
-							ExponentialRepetition.TwoReadings(graph, rule, body, out _);
+							ExponentialRepetition.TwoReadings(graph, rule, body);
 							asked++;
 						}
 
@@ -428,7 +791,7 @@ public sealed class CountedChainTests
 		return $"{result.Loops} {result.Skipped} {result.Opaque} {work}: " + string.Join("; ", result.Found.Select(static one => $"{one.Rule.Name} {one.Witness}"));
 	}
 
-	static GramCompilation Compiled(string grammar, bool chainTest)
+	static GramCompilation Compiled(string grammar, bool chainTest, bool direct = true, bool countRules = false)
 	{
 		var was = Reentry.ChainTestDisabledForTesting;
 
@@ -439,6 +802,8 @@ public sealed class CountedChainTests
 			return GramCompiler.Compile(grammar, new GramCompilerOptions
 			{
 				ClassName      = "Grammar",
+				Direct         = direct,
+				CountRules     = countRules,
 				SymbolResolver = PermissiveSymbolResolver.Instance,
 				CSharpScanner  = RoslynCSharpScanner.Instance,
 			});

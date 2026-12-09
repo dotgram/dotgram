@@ -106,14 +106,24 @@ static partial class GramCompiler
 	}
 
 	/// <summary>
+	/// A grammar compiled only to learn whether it compiles: a rewrite the build is about to suggest
+	/// (<see cref="Tried"/>). It is read, bound, normalized and checked as any grammar is, and nothing
+	/// is written, nobody is handed anything of it, and no rewrite of it is tried in turn.
+	/// </summary>
+	/// <param name="Own">Where the author's own text ends in it, where grammars were joined after it.</param>
+	/// <param name="Cuts">Where each further text of its own begins in it.</param>
+	sealed record Trial(int? Own, IReadOnlyList<int>? Cuts);
+
+	/// <summary>
 	/// The same, with settled copies or without; with them, nothing where a machine of the file is not a
 	/// reader over a string, and <paramref name="dropped"/> what the author is told of the copies that
 	/// were then dropped (<see cref="Dropped"/>), which the grammar compiled again without them says
 	/// as <paramref name="told"/>.
 	/// </summary>
+	/// <param name="trial">Where the grammar is a rewrite being tried, what says so; null for a grammar being compiled.</param>
 	static GramCompilation Compile(
 		ITargetLanguage language, string grammarText, GramCompilerOptions options, bool settle,
-		IReadOnlyList<GramDiagnostic>? told, out IReadOnlyList<GramDiagnostic>? dropped)
+		IReadOnlyList<GramDiagnostic>? told, out IReadOnlyList<GramDiagnostic>? dropped, Trial? trial = null)
 	{
 		dropped = null;
 
@@ -134,16 +144,21 @@ static partial class GramCompiler
 		if (language.TextUnit != TextUnit.Utf16CodeUnit)
 			throw new NotSupportedException($"A parser over {language.TextUnit} is not generated: every stage reads UTF-16 code units.");
 
-		var parsed = Read(language, grammarText, options.Own, options.Cuts);
+		// A rewrite being tried has its texts where the rewrite left them.
+		var own  = trial is null ? options.Own : trial.Own;
+		var cuts = trial is null ? options.Cuts : trial.Cuts;
+
+		var parsed = Read(language, grammarText, own, cuts);
 
 		diagnostics.AddRange(parsed.Diagnostics);
 
 		// Past the author's text is what was spliced on: what the host included, and after
 		// that the standard library, which Read put there. Each is a root of its own.
 		var model = GrammarBinder.BindIn(
-			parsed.File, language, Math.Min(options.Own ?? int.MaxValue, grammarText.Length));
+			parsed.File, language, Math.Min(own ?? int.MaxValue, grammarText.Length));
 
-		options.Bound?.Invoke(model);
+		if (trial is null)
+			options.Bound?.Invoke(model);
 
 		var graph = GrammarNormalizer.NormalizeIn(
 			model, language, options.PositionalFollow, options.PositionalFollowSplit, options.CollapseForwarders, settle,
@@ -254,8 +269,11 @@ static partial class GramCompiler
 		// A rule that can come back to itself through a recognizer that does not move, said of the graph
 		// over characters: in a grammar cut in two its terminals are read over them by the tokenizer, and
 		// its syntactic half calls no recognizer (GRAM5004 keeps a cut from one).
+		// A cycle it refuses is told the rewrites that mend it, and only those that do: each is tried on the
+		// grammar's own text first, which is this compilation run again over the rewritten text.
 		if (!HasErrors(diagnostics))
-			diagnostics.AddRange(Reentry.Check(graph));
+			diagnostics.AddRange(Reentry.Check(
+				graph, trial is null ? rewrite => Tried(language, grammarText, options, graph, rewrite) : null));
 
 		// Trivia that gives back characters a class beside it also reads: exponential on a refused
 		// input. Over characters only — a grammar cut in two reads its trivia with a scanner, which
@@ -273,7 +291,7 @@ static partial class GramCompiler
 		// a nest of them is read once per alternative at every level. What the analysis finds decides
 		// which rules' successes the readers remember (Machine.Memo.cs), and the emitter says of each
 		// choice whether they do (GRAM4054).
-		var searched = options.AnalyseSharedRecursion && !HasErrors(diagnostics) ? SharedRecursion.Check(graph, lexical, options.SharedRecursionScale) : null;
+		var searched = options.AnalyseSharedRecursion && trial is null && !HasErrors(diagnostics) ? SharedRecursion.Check(graph, lexical, options.SharedRecursionScale) : null;
 
 		if (searched is not null)
 		{
@@ -320,8 +338,8 @@ static partial class GramCompiler
 		};
 
 		// Nothing where the plan refused what the grammar asks of the target: that is said, and no
-		// parser is written.
-		if (!HasErrors(diagnostics) && language.Emit(lexical?.Syntax ?? graph, options, context) is { } text)
+		// parser is written. Nor for a rewrite being tried, of which only what is said is asked.
+		if (trial is null && !HasErrors(diagnostics) && language.Emit(lexical?.Syntax ?? graph, options, context) is { } text)
 			sources.Add(new GeneratedSource(language.SourceName(options, 0), text));
 
 		if (context.LeftTheReaders)
@@ -346,6 +364,156 @@ static partial class GramCompiler
 			Names = sources.Count == 0 ? null : language.NamesOf(
 				lexical?.Syntax ?? graph, lexical is null ? [] : [graph, lexical.Source], options),
 		};
+	}
+
+	/// <summary>
+	/// What a rewrite the build would suggest for a refused cycle leaves of the alternative it rewrites, where the
+	/// grammar so rewritten compiles; null where it does not, so that no message promises a fix the build itself
+	/// would refuse.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The rewrite is made in the grammar's text, in every alternative of the cycle's rules where a hook of the host
+	/// stands before a call back in one sequence: the hook is moved after the call, or dropped. Where it is dropped
+	/// and the grammar declares no <c>trivia</c> of its own, braced white space is declared for it.
+	/// </para>
+	/// <para>
+	/// Compiles: no error anywhere, and no warning said of the rule that holds the first alternative rewritten, which
+	/// is where a repetition the rewrite made, read in two ways, would be told (GRAM4052).
+	/// </para>
+	/// </remarks>
+	static string? Tried(
+		ITargetLanguage language, string grammarText, GramCompilerOptions options, RecognitionGraph graph, Reentry.Rewrite rewrite)
+	{
+		// How much of a rewritten alternative a message shows.
+		const int Brief = 60;
+
+		var own   = Math.Min(options.Own ?? int.MaxValue, grammarText.Length);
+		var edits = new List<(int From, int To, string Text, string Shown, Decl.Rule In)>();
+		var seen  = new HashSet<Decl.Rule>();
+
+		foreach (var rule in rewrite.Rules)
+		{
+			// Only in the author's own text: a rule of a grammar joined on is that grammar's to rewrite.
+			if (graph.Origin(rule).Declaration is not { } declaration || !seen.Add(declaration) || declaration.At.End > own)
+				continue;
+
+			Reorder(declaration.Body, declaration);
+		}
+
+		if (edits.Count == 0)
+			return null;
+
+		edits.Sort(static (one, other) => one.From.CompareTo(other.From));
+
+		var rewritten = grammarText;
+
+		for (var i = edits.Count - 1; i >= 0; i--)
+			rewritten = rewritten.Substring(0, edits[i].From) + edits[i].Text + rewritten.Substring(edits[i].To);
+
+		own += rewritten.Length - grammarText.Length;
+
+		if (rewrite.Drop && !graph.Rules.Any(static rule => rule is { Name: "trivia", IsBuiltIn: false }))
+			rewritten = rewritten.Substring(0, own) + "\ntrivia = { [' ']* }\n" + rewritten.Substring(own);
+
+		var moved  = rewritten.Length - grammarText.Length;
+		var trial  = new Trial(options.Own is null ? null : options.Own + moved, options.Cuts?.Select(cut => cut + moved).ToList());
+		var result = Compile(language, rewritten, options, settle: false, told: null, out _, trial);
+		var first  = edits[0];
+
+		foreach (var diagnostic in result.Diagnostics)
+			if (diagnostic.Severity == GramSeverity.Error ||
+				diagnostic.Severity == GramSeverity.Warning && diagnostic.Position == first.In.At.Position)
+			{
+				return null;
+			}
+
+		return first.Shown + (edits.Count > 1 ? "', and so in the other alternatives that come back: '" + edits[1].Shown : "");
+
+		// Every sequence under an alternative, not under a repetition, braces or a lookahead, in which a hook of
+		// the host stands before a call back.
+		void Reorder(Expr expression, Decl.Rule declaration)
+		{
+			switch (expression)
+			{
+				case Expr.Sequence(var operands):       Within(operands, declaration);     break;
+				case Expr.Glued(var operands):          Within(operands, declaration);     break;
+				case Expr.Construct(var pattern, _):    Reorder(pattern, declaration);     break;
+				case Expr.Bound(var body, _, _):        Reorder(body, declaration);        break;
+				case Expr.Group(var body):              Reorder(body, declaration);        break;
+
+				case Expr.Choice(var alternatives):
+					foreach (var alternative in alternatives)
+						Reorder(alternative, declaration);
+
+					break;
+
+				case Expr.Switch(_, var cases):
+					foreach (var one in cases)
+						Reorder(one.Body, declaration);
+
+					break;
+			}
+		}
+
+		void Within(IReadOnlyList<Expr> operands, Decl.Rule declaration)
+		{
+			var call = 0;
+
+			while (call < operands.Count && !Back(operands[call]))
+				call++;
+
+			if (call == operands.Count || !operands.Take(call).Any(Hosted))
+			{
+				foreach (var operand in operands)
+					Reorder(operand, declaration);
+
+				return;
+			}
+
+			var kept  = operands.Take(call).Where(static operand => !Hosted(operand)).Append(operands[call]);
+			var head  = string.Join(" & ", (rewrite.Drop ? kept : kept.Concat(operands.Take(call).Where(Hosted))).Select(Written));
+			var after = operands[call].At.End;
+			var shown = head + grammarText.Substring(after, operands[^1].At.End - after);
+
+			edits.Add((operands[0].At.Position, after, head, shown.Length <= Brief ? shown : shown.Substring(0, Brief) + " …", declaration));
+		}
+
+		string Written(Expr operand)
+		{
+			return grammarText.Substring(operand.At.Position, operand.At.Length);
+		}
+
+		// A call of a rule of the cycle, bare or under a label, a binding or a mark.
+		bool Back(Expr operand)
+		{
+			return operand switch
+			{
+				Expr.Capture(_, var labelled)                           => Back(labelled),
+				Expr.Bind(_, var bound)                                 => Back(bound),
+				Expr.Marked(var marked, _)                              => Back(marked),
+				Expr.Reference { IsHost: false, Name: var name }        => rewrite.Cycle.Contains(Last(name)),
+				Expr.Call({ IsHost: false, Name: var name }, _)         => rewrite.Cycle.Contains(Last(name)),
+				_                                                       => false,
+			};
+		}
+
+		// A recognizer of the host, bare or under a label.
+		static bool Hosted(Expr operand)
+		{
+			return operand switch
+			{
+				Expr.Capture(_, var labelled)       => Hosted(labelled),
+				Expr.Reference { IsHost: true }     => true,
+				_                                   => false,
+			};
+		}
+
+		// A name without the namespaces it is written under.
+		static string Last(string name)
+		{
+			return name.Substring(name.LastIndexOf('.') + 1);
+		}
 	}
 
 	/// <summary>

@@ -84,7 +84,10 @@ public sealed class StandingPrefixLevelTests
 
 		Assert.Equal("GRAM5021", refused.Id);
 		Assert.Equal(GramSeverity.Error, refused.Severity);
-		Assert.Contains("where @Op always reads something, read that in the grammar instead", refused.Message, StringComparison.Ordinal);
+		// The first thing it is told now: moved after the call back the rule would still come back on both sides, which
+		// the build has tried, so no rewrite is offered before it.
+		Assert.Contains("Where @Op always reads something, read that in the grammar instead", refused.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("Move @Op", refused.Message, StringComparison.Ordinal);
 
 		var result = Compile("@Op", chainTest: false);
 

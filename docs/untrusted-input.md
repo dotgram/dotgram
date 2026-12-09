@@ -41,7 +41,8 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   `GRAM5021` (a rule read as it is written past a recognizer that may not move: it compiles only where
   its cycle is a chain, [§7.2](syntax.md#72-what-the-c-side-must-guarantee) — each rule of it comes
   back from one place, read past one way, followed round the cycle by nothing or by something that
-  always reads, reading no text two ways, and calling nothing else that comes back to a rule that
+  always reads, reading no text two ways, which the build shows by following everything the cycle reads and refuses
+  where it cannot, and calling nothing else that comes back to a rule that
   counts — and its count then adds at most the square of the input left to what a refusal costs
   without it, the cube for a `find` over a text of refused starts; what the grammar costs without
   the count, the warnings above, stays what it is; any other such rule is an error). Read from a string, such a
