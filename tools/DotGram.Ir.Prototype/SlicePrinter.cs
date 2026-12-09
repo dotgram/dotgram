@@ -604,6 +604,7 @@ sealed class SlicePrinter
 			Line("}");
 			Line();
 			Line("export const expected: string[] = " + "[" + string.Join(", ", _program.Expected.Select(Quote)) + "];");
+			Line("export const items: string[][] = " + "[" + string.Join(", ", _program.ExpectedItems.Select(static items => "[" + string.Join(", ", items.Select(Quote)) + "]")) + "];");
 			Line("const setGuarding: boolean[] = [" + guarding.Replace("1", "true").Replace("0", "false") + "];");
 			Line("const setSpoken: boolean[] = [" + spoken.Replace("1", "true").Replace("0", "false") + "];");
 		}

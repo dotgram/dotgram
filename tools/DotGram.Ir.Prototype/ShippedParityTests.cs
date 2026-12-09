@@ -50,6 +50,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		public int Sets;
 		public int Threw;
 
+		/// <summary>Refusals listed alike whose messages differ.</summary>
+		public int Messages;
+
 		/// <summary>Texts the reading of which reached a fragment that names what the parser supplies: not read.</summary>
 		public int Unanswered;
 
@@ -93,7 +96,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 	/// <param name="hosts">The shipped parser's own host for a grammar; the recording host where null.</param>
 	(int Entries, Tally All, List<string> Apart, string Samples) Held(string[] names, string report, Func<IrProgram, string, ShippedHost.Binding?> hosts)
 	{
-		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tevaluator threw\tnot answered\n");
+		var rows    = new StringBuilder("grammar\tentry\tstrategy\tread\taccepted\trefused\tverdict differs\tplace differs\tsets differ\tmessages differ\tevaluator threw\tnot answered\n");
 		var samples = new StringBuilder();
 		var all     = new Tally();
 		var apart   = new List<string>();
@@ -124,11 +127,11 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				var strategy = RecordSiteParityTests.Strategy(new Cases.Fixture(grammar, parser, entry));
 
 				foreach (var input in inputs)
-					Compare(program, binding is null ? static () => new RecordingHost() : binding.Host, method, entry, input, tally);
+					Compare(program, binding is null ? static () => new RecordingHost() : binding.Host, method, entry, publication.Rule.Name, input, tally);
 
 				rows.Append(name).Append('\t').Append(entry).Append('\t').Append(strategy).Append('\t')
 					.Append(tally.Read).Append('\t').Append(tally.Accepted).Append('\t').Append(tally.Refused).Append('\t')
-					.Append(tally.Verdicts).Append('\t').Append(tally.Places).Append('\t').Append(tally.Sets).Append('\t').Append(tally.Threw).Append('\t')
+					.Append(tally.Verdicts).Append('\t').Append(tally.Places).Append('\t').Append(tally.Sets).Append('\t').Append(tally.Messages).Append('\t').Append(tally.Threw).Append('\t')
 					.Append(tally.Unanswered).Append('\n');
 
 				foreach (var one in tally.Apart.Take(12))
@@ -137,9 +140,9 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				entries++;
 
 				// Held: the verdict and the place always, the sets where the readers read the publication.
-				if (tally.Verdicts + tally.Places + tally.Threw + (strategy == "reader" ? tally.Sets : 0) > 0)
+				if (tally.Verdicts + tally.Places + tally.Threw + (strategy == "reader" ? tally.Sets + tally.Messages : 0) > 0)
 					apart.Add(string.Create(CultureInfo.InvariantCulture,
-						$"{name}.{entry} ({strategy}): verdict {tally.Verdicts}, place {tally.Places}, sets {tally.Sets}, threw {tally.Threw} of {tally.Read}"));
+						$"{name}.{entry} ({strategy}): verdict {tally.Verdicts}, place {tally.Places}, sets {tally.Sets}, messages {tally.Messages}, threw {tally.Threw} of {tally.Read}"));
 
 				all.Read       += tally.Read;
 				all.Accepted   += tally.Accepted;
@@ -147,13 +150,14 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				all.Verdicts   += tally.Verdicts;
 				all.Places     += tally.Places;
 				all.Sets       += tally.Sets;
+				all.Messages   += tally.Messages;
 				all.Threw      += tally.Threw;
 				all.Unanswered += tally.Unanswered;
 			}
 		}
 
 		rows.Append(string.Create(CultureInfo.InvariantCulture,
-			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Threw}\t{all.Unanswered}\n"));
+			$"all\t\t\t{all.Read}\t{all.Accepted}\t{all.Refused}\t{all.Verdicts}\t{all.Places}\t{all.Sets}\t{all.Messages}\t{all.Threw}\t{all.Unanswered}\n"));
 
 		output.WriteLine(rows.ToString());
 		output.WriteLine(samples.ToString());
@@ -220,32 +224,12 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 				if (!program.Entries.TryGetValue(entry, out var function) || !Whole(function, []))
 					continue;
 
-				var inputs   = new List<string>();
-				var expected = new List<string>();
-				var guards   = new HashSet<string>(StringComparer.Ordinal);
-
-				foreach (var input in texts)
-				{
-					IIrHost host = binding is null ? new RecordingHost() : binding.Host();
-
-					try
-					{
-						expected.Add(Evaluated(program, host, entry, input));
-					}
-					catch (UnansweredFragmentException)
-					{
-						continue;
-					}
-
-					inputs.Add(input);
-					guards.UnionWith((host is ShippedHost shipped ? shipped.Log : ((RecordingHost)host).Log).Where(static call => call.StartsWith('g')));
-				}
+				var (inputs, expected, answers) = Evaluated(program, binding, entry, texts);
 
 				if (inputs.Count == 0)
 					continue;
 
-				var title   = "Shipped-" + name + "-" + entry;
-				var answers = guards.Order(StringComparer.Ordinal).ToList();
+				var title = "Shipped-" + name + "-" + entry;
 
 				foreach (var (target, printed) in new[]
 				{
@@ -268,6 +252,130 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"read {read}"));
 
 		return (read, apart);
+	}
+
+	/// <summary>
+	/// What the TypeScript parser printed from the tree says of every refusal, in words: held to what the shipped
+	/// parser's own <c>Error</c> says, for every publication of DotGram.Web the tree reads whole and the generator
+	/// reads by its readers — the message said over the sets in the items the C# parser keeps of each, a rule's or
+	/// a guard's own words, a cut list and the words of a refusal that names nothing, all rendered by the runtime.
+	/// </summary>
+	[Fact]
+	public void ThePrintedTypeScriptSaysEveryRefusalInTheShippedParsersWords()
+	{
+		var rows    = new StringBuilder("grammar\tentry\tstrategy\trefused\tmessages differ\tnames nothing\tcut\tguards said no\n");
+		var apart   = new List<string>();
+		var refused = 0;
+
+		foreach (var name in Unguarded.Concat(Guarded))
+		{
+			var grammar = Graphs.WebGrammar(name + ".cs");
+			var graph   = Graphs.Of(grammar);
+			var program = IrLowering.Lower(graph, new IrLowering.Options(AsRecorded: true));
+			var parser  = typeof(DotGram.Web.JsonValue).Assembly.GetType("DotGram.Web." + name, throwOnError: true)!;
+			var binding = Guarded.Contains(name) ? ShippedHost.Bind(program, name + ".cs") : null;
+			var texts   = Inputs(name);
+
+			foreach (var publication in graph.Publications.Where(static one => one.Kind == PublishKind.Parse))
+			{
+				var entry = publication.MethodName;
+
+				if (!program.Entries.TryGetValue(entry, out var function) || !Whole(function, []) ||
+					parser.GetMethod("Try" + entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)]) is not { } method)
+				{
+					continue;
+				}
+
+				var (inputs, _, answers) = Evaluated(program, binding, entry, texts);
+
+				if (inputs.Count == 0)
+					continue;
+
+				var strategy = RecordSiteParityTests.Strategy(new Cases.Fixture(grammar, parser, entry));
+				var printed  = Slices.TypeScript("Words-" + name + "-" + entry, program, entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true, messageOf: publication.Rule.Name);
+				var said     = 0;
+				var differ   = 0;
+				var nothing  = 0;
+				var cut      = 0;
+				var no       = 0;
+
+				for (var i = 0; i < inputs.Count; i++)
+				{
+					object match;
+
+					try
+					{
+						match = method.Invoke(null, [inputs[i]])!;
+					}
+					catch (TargetInvocationException)
+					{
+						continue;
+					}
+
+					if ((bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)!)
+						continue;
+
+					var error = (string?)match.GetType().GetProperty("Error")!.GetValue(match);
+
+					said++;
+
+					// Which of the rarer ways of saying a refusal the corpus reaches.
+					nothing += error is "Expected more input." || error!.StartsWith("Input does not match", StringComparison.Ordinal) ? 1 : 0;
+					cut     += error.EndsWith(", among others.", StringComparison.Ordinal) ? 1 : 0;
+					no      += error.EndsWith(" said no.", StringComparison.Ordinal) ? 1 : 0;
+
+					if (printed[i].Message != error)
+					{
+						differ++;
+
+						if (strategy == "reader" && apart.Count < 40)
+							apart.Add($"{name}.{entry} {Twin.Quoted(inputs[i])}: TypeScript says {Twin.Quoted(printed[i].Message ?? "null")}, the parser {Twin.Quoted(error ?? "null")}");
+					}
+				}
+
+				rows.Append(string.Create(CultureInfo.InvariantCulture, $"{name}\t{entry}\t{strategy}\t{said}\t{differ}\t{nothing}\t{cut}\t{no}\n"));
+				refused += said;
+			}
+		}
+
+		output.WriteLine(rows.ToString());
+
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } folder)
+			File.WriteAllText(Path.Combine(folder, "shipped-messages.tsv"), rows.ToString());
+
+		Assert.True(refused > 25_000, "refused " + refused);
+		Assert.True(apart.Count == 0, string.Join("\n", apart));
+	}
+
+	/// <summary>
+	/// Every text of a grammar the evaluator can be asked about under the host, with what it says of each and the
+	/// answers its guards gave, as a printed parser's recording host takes them. A text whose reading reaches a
+	/// fragment naming what the parser supplies is left out.
+	/// </summary>
+	static (List<string> Inputs, List<string> Expected, List<string> Answers) Evaluated(IrProgram program, ShippedHost.Binding? binding, string entry, List<string> texts)
+	{
+		var inputs   = new List<string>();
+		var expected = new List<string>();
+		var guards   = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var input in texts)
+		{
+			IIrHost host = binding is null ? new RecordingHost() : binding.Host();
+
+			try
+			{
+				expected.Add(Evaluated(program, host, entry, input));
+			}
+			catch (UnansweredFragmentException)
+			{
+				continue;
+			}
+
+			inputs.Add(input);
+			guards.UnionWith((host is ShippedHost shipped ? shipped.Log : ((RecordingHost)host).Log).Where(static call => call.StartsWith('g')));
+		}
+
+		return (inputs, expected, [.. guards.Order(StringComparer.Ordinal)]);
 	}
 
 	/// <summary>Whether a function and every function it calls were lowered whole: nothing in them is opaque.</summary>
@@ -296,7 +404,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 			: "R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => RecorderContractTests.Set(program, index)));
 	}
 
-	static void Compare(IrProgram program, Func<IIrHost> host, MethodInfo method, string entry, string input, Tally tally)
+	static void Compare(IrProgram program, Func<IIrHost> host, MethodInfo method, string entry, string rule, string input, Tally tally)
 	{
 		object match;
 
@@ -371,6 +479,18 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 		{
 			tally.Sets++;
 			tally.Apart.Add($"{Twin.Quoted(input)}: at {position.ToString(CultureInfo.InvariantCulture)} the parser lists {kept}, the tree {said}");
+
+			return;
+		}
+
+		// And the words: the parser's message, and the one said over the tree's sets in the items the parser keeps of each.
+		var error   = (string?)type.GetProperty("Error")!.GetValue(match);
+		var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Position, input.Length));
+
+		if (error != message)
+		{
+			tally.Messages++;
+			tally.Apart.Add($"{Twin.Quoted(input)}: at {position.ToString(CultureInfo.InvariantCulture)} the parser says {Twin.Quoted(error ?? "null")}, the tree {Twin.Quoted(message)}");
 		}
 	}
 

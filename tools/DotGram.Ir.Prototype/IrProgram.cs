@@ -13,6 +13,12 @@ sealed class IrProgram
 	public List<IrFragment> Fragments { get; } = [];
 	public List<string>     Expected  { get; } = [];
 
+	/// <summary>
+	/// What each set holds, by the same number as <see cref="Expected"/>: the items the generated C# parser keeps of it,
+	/// as it keeps them — a rule's own words and a guard marked as it marks them — which a refusal's message is said in.
+	/// </summary>
+	public List<IReadOnlyList<string>> ExpectedItems { get; } = [];
+
 	/// <summary>The expected sets that are a guard's: said once at a place however often the guard is asked there.</summary>
 	public HashSet<int> Guarding { get; } = [];
 

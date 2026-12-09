@@ -431,10 +431,22 @@ sealed partial class IrLowering
 
 	int Expect(string label)
 	{
+		return Expect(label, [label]);
+	}
+
+	/// <summary>A set the plan records, by the items it holds.</summary>
+	int Expect(RecordSite site)
+	{
+		return Expect(Label(site), site.Items);
+	}
+
+	int Expect(string label, IReadOnlyList<string> items)
+	{
 		if (!_expected.TryGetValue(label, out var index))
 		{
 			_expected.Add(label, index = _program.Expected.Count);
 			_program.Expected.Add(label);
+			_program.ExpectedItems.Add(items);
 		}
 
 		return index;
@@ -592,7 +604,7 @@ sealed partial class IrLowering
 
 				return fragment is null
 					? Unsupported(node, "a guard the compiler wrote")
-					: new IrStmt.Guard(fragment, Arguments(fragment), Guarding(Expect(guard.OnFail ?? "when " + fragment.Name)));
+					: new IrStmt.Guard(fragment, Arguments(fragment), Guarding(Expect(guard.OnFail ?? "when " + fragment.Name, [Machine.Guarded(guard)])));
 			}
 
 			case Node.Construct construct:
@@ -606,7 +618,7 @@ sealed partial class IrLowering
 			case Node.Call call when Fact<TerminalSite>(call) is { } tested && FirstSets.Of(call, _graph) is { Ends: false, Nothing: false } one:
 				Asked(tested);
 
-				return new IrStmt.MatchSet(one.Ranges, false, tested.Records ? Expect(Label(tested)) : -1);
+				return new IrStmt.MatchSet(one.Ranges, false, tested.Records ? Expect(tested) : -1);
 
 			case Node.Call call:
 				return _functions.TryGetValue(call.Rule, out var target)
@@ -677,7 +689,7 @@ sealed partial class IrLowering
 
 		// A count whose bounds crossed as they were read stops at its most and says the turn it was owed.
 		if (_sites.Count > 0 && at is Node.Counted && Asked(Fact<ShortSite>(body), misses: false) is { } owed)
-			repeat = repeat with { Short = Expect(Label(owed)) };
+			repeat = repeat with { Short = Expect(owed) };
 
 		// Behind the door the reader shuts, no turn is read and nothing of it is said.
 		// A count's turns read one by one have their door where the turn is, as the reader keys it.
@@ -688,7 +700,7 @@ sealed partial class IrLowering
 				Door              = door.Begins,
 				DoorPastLeast     = door.PastFewest,
 				DoorQuietOnly     = door.QuietOnly,
-				DoorShort         = door.Items.Count > 0 ? Expect(Label(door)) : -1,
+				DoorShort         = door.Items.Count > 0 ? Expect(door) : -1,
 				DoorShortFurthest = door.Furthest,
 			};
 
@@ -803,13 +815,13 @@ sealed partial class IrLowering
 	/// <summary>The rule's own words a call records where the rule refused having read nothing, as the plan says; -1 for none.</summary>
 	int Saying(Node.Call call)
 	{
-		return Asked(Fact<MessageSite>(call), misses: false) is { } said ? Expect(Label(said)) : -1;
+		return Asked(Fact<MessageSite>(call), misses: false) is { } said ? Expect(said) : -1;
 	}
 
 	/// <summary>The name a call of a rule that reads one lexeme records where the rule refused having read nothing, as the plan says; -1 for none.</summary>
 	int Naming(Node.Call call)
 	{
-		return Asked(Fact<LexemeSite>(call), misses: false) is { } named ? Expect(Label(named)) : -1;
+		return Asked(Fact<LexemeSite>(call), misses: false) is { } named ? Expect(named) : -1;
 	}
 
 	/// <summary>Whether the plan's reader gives back what a call recorded where it matched (<see cref="GaveSite"/>).</summary>
@@ -831,7 +843,7 @@ sealed partial class IrLowering
 		if (_sites.Count == 0)
 			return null;
 
-		return Asked(Fact<T>(node)) is { } site ? site.Records ? Expect(Label(site)) : -1 : null;
+		return Asked(Fact<T>(node)) is { } site ? site.Records ? Expect(site) : -1 : null;
 	}
 
 	/// <summary>
@@ -850,7 +862,7 @@ sealed partial class IrLowering
 			null                       => null,
 			SilentSite { Records: true } => IrStmt.Nothing,
 			SilentSite                   => IrStmt.Unrecorded,
-			var said                     => Expect(Label(said)),
+			var said                     => Expect(said),
 		};
 	}
 
@@ -867,7 +879,7 @@ sealed partial class IrLowering
 		if (Fact<DispatchSite>(nodes[0], count) is { Seam: false } dispatch)
 		{
 			var over         = Fact<OverSite>(nodes[0], count);
-			var otherwise    = Expect(Label(dispatch));
+			var otherwise    = Expect(dispatch);
 			var alternatives = new List<IrStmt>();
 			var resets       = new List<IReadOnlyList<IrSlot>>();
 
@@ -885,7 +897,7 @@ sealed partial class IrLowering
 				// with. In a group of more the reader tries the members in order, as a choice of its own, and each
 				// guard says its own set: the plan names the place, and nothing there says it.
 				if (Asked(Fact<GuardedGroupSite>(nodes[members[0]], members.Count), misses: false) is { } guarded && members.Count == 1)
-					each[0] = GuardRefusing(each[0], Expect(Label(guarded)));
+					each[0] = GuardRefusing(each[0], Expect(guarded));
 
 				if (members.Count > 1)
 					Ran([.. members.Select(one => nodes[one])], each);
@@ -896,7 +908,7 @@ sealed partial class IrLowering
 						_options.AllResumable || (PlannedWay(nodes[members[0]], members.Count) ?? choice.Resumable));
 
 				if (g == dispatch.Called)
-					group = RefusingWith(group, otherwise, over is null ? -1 : Expect(Label(over)), unless);
+					group = RefusingWith(group, otherwise, over is null ? -1 : Expect(over), unless);
 
 				alternatives.Add(group);
 				resets.Add([.. members.SelectMany(one => choice.Resets[one]).Distinct()]);
@@ -919,10 +931,10 @@ sealed partial class IrLowering
 		choice = choice with { Alternatives = tried };
 
 		if (Asked(Fact<PredictedSite>(nodes[0], count), misses: false) is { } predicted)
-			return choice with { Gate = new IrGate(predicted.Begins, Expect(Label(predicted)), Empty: false) };
+			return choice with { Gate = new IrGate(predicted.Begins, Expect(predicted), Empty: false) };
 
 		if (Asked(Fact<OptionalSite>(nodes[0], count), misses: false) is { } optional)
-			return choice with { Gate = new IrGate(optional.Begins, Expect(Label(optional)), Empty: true) };
+			return choice with { Gate = new IrGate(optional.Begins, Expect(optional), Empty: true) };
 
 		// Not every choice is decided by its next item: one tried in order records nothing of its own.
 		return choice;
@@ -950,10 +962,10 @@ sealed partial class IrLowering
 			{
 				var items = Enumerable.Range(0, count).Where(i => texts[i].StartsWith(prefix, StringComparison.Ordinal)).Select(i => run.Items[i]);
 
-				narrowed.Add((prefix, Expect(string.Join(" | ", items))));
+				narrowed.Add((prefix, Expect(string.Join(" | ", items), [.. items])));
 			}
 
-		alternatives[^1] = last with { Run = new IrRun(texts, Expect(Label(run)), narrowed) };
+		alternatives[^1] = last with { Run = new IrRun(texts, Expect(run), narrowed) };
 	}
 
 	/// <summary>A block whose first step that reads is given <see cref="RefusingWith"/>: a capture's start before it reads nothing.</summary>
@@ -992,7 +1004,7 @@ sealed partial class IrLowering
 				var guard = LeadingGuard(alternatives[group[0]])
 					?? throw new InvalidOperationException("A group the plan says a guard leads begins with no guard.");
 
-				return new IrUnless(guard.Fragment, guard.Arguments, Expect(Label(site)));
+				return new IrUnless(guard.Fragment, guard.Arguments, Expect(site));
 			}
 
 		return null;

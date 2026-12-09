@@ -852,3 +852,74 @@ export class Runtime
 		return true;
 	}
 }
+
+// The words a refusal is said in, as the generated C# parser's Match<T>.Error says them over the sets it
+// kept: the sets as said, by number (the mark of a cut list as -3), each as the items the C# parser keeps
+// of it — a rule's own words marked with U+0000, a guard with U+0002 (its own words after a second U+0000).
+// Where they name nothing, what is said otherwise: that more input was wanted, or that the rule did not match.
+export function message(said: number[], items: string[][], otherwise: string): string
+{
+	const CUT = "\u0001";
+
+	let expected: string[] = [];
+
+	for (const one of said)
+		if (one === -3)
+			expected.push(CUT);
+		else if (one >= 0)
+			expected.push(...items[one]);
+
+	expected = unguarded(expected, CUT);
+
+	if (expected.length === 0)
+		return otherwise;
+
+	// A rule's own words are the whole answer.
+	for (const item of expected)
+		if (item.length > 0 && item.charCodeAt(0) === 0)
+			return item.substring(1);
+
+	const cut = expected.includes(CUT);
+	const named: string[] = [];
+
+	for (const item of expected)
+		if (item !== CUT && !named.includes(item))
+			named.push(item);
+
+	if (named.length === 0)
+		return "Expected many alternatives, among others.";
+
+	const among = cut ? ", among others." : ".";
+
+	return named.length === 1
+		? "Expected " + named[0] + among
+		: "Expected " + named.slice(0, named.length - 1).join(", ") + " or " + named[named.length - 1] + among;
+}
+
+// What is wanted without the guards that said no, where anything else is; where only guards are, the words
+// of the first that has its own, or that they said no.
+function unguarded(expected: string[], cut: string): string[]
+{
+	const isGuard = (item: string) => item.length > 0 && item.charCodeAt(0) === 2;
+
+	const guards = expected.filter(isGuard).length;
+	const others = expected.filter(item => !isGuard(item) && item !== cut).length;
+
+	if (guards === 0)
+		return expected;
+
+	if (others > 0)
+		return expected.filter(item => !isGuard(item));
+
+	for (const item of expected)
+		if (item.length > 1 && isGuard(item) && item.charCodeAt(1) === 0)
+			return [item.substring(1)];
+
+	const seen: string[] = [];
+
+	for (const item of expected)
+		if (isGuard(item) && !seen.includes(item))
+			seen.push(item);
+
+	return ["\u0000" + seen.map(item => item.substring(1)).join(" or ") + " said no."];
+}

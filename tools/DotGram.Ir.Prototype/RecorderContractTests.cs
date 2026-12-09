@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Reflection;
 
 using DotGram.Grammar.Ir;
 
@@ -201,6 +202,66 @@ public sealed class RecorderContractTests
 		}
 
 		Assert.True(refused > 0, "no input of " + name + " is refused");
+		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));
+	}
+
+	/// <summary>
+	/// Every refusal the printed TypeScript parser lists as the generated C# parser does, it says in the C# parser's
+	/// words: the message its runtime renders over the sets, in the items the C# parser keeps of each, is that parser's
+	/// <c>Error</c> — the rule's and the guard's own words, a guard that said no, a cut list, a refusal that names nothing.
+	/// </summary>
+	static readonly object Shapes = new();
+
+	[Theory]
+	[MemberData(nameof(Fixtures))]
+	public void EveryRefusalListedAlikeIsSaidInTheGeneratedParsersWords(string name)
+	{
+		var fixture = Cases.Fixtures[name];
+		var program = Lowered(fixture.Grammar);
+		var inputs  = InputsOf(name);
+		var rule    = Graphs.Of(fixture.Grammar).Publications.First(one => one.MethodName == fixture.Entry).Rule.Name;
+		var method  = fixture.Parser.GetMethod("Try" + fixture.Entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
+
+		var evaluated = inputs.Select(input => Evaluated(program, fixture, input, fixture.Guards)).ToList();
+		var answers   = evaluated.SelectMany(static one => one.Log).Where(static call => call.StartsWith('g')).Distinct().ToList();
+		var printed   = Slices.TypeScript("Words-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true, messageOf: rule);
+
+		var faults = new List<string>();
+		var said   = 0;
+		var shapes = new int[4];
+
+		for (var i = 0; i < inputs.Count; i++)
+		{
+			if (!printed[i].Head.StartsWith('R') || Printed(program, printed[i]) != Generated(fixture, inputs[i]))
+				continue;
+
+			object? match = null;
+
+			Twin.Record(() => match = method.Invoke(null, [inputs[i]]));
+
+			var error = (string?)match!.GetType().GetProperty("Error")!.GetValue(match);
+
+			said++;
+
+			// Which of the rarer ways of saying a refusal the fixture reaches: naming nothing, a cut list, guards that said no, an author's own words.
+			var shape = error is "Expected more input." || error!.StartsWith("Input does not match", StringComparison.Ordinal) ? 0
+				: error.EndsWith(", among others.", StringComparison.Ordinal) ? 1
+				: error.EndsWith(" said no.", StringComparison.Ordinal) ? 2
+				: error.StartsWith("Expected ", StringComparison.Ordinal) ? -1
+				: 3;
+
+			if (shape >= 0)
+				shapes[shape]++;
+
+			if (printed[i].Message != error)
+				faults.Add($"{Twin.Quoted(inputs[i])}: TypeScript says {Twin.Quoted(printed[i].Message ?? "null")}, C# {Twin.Quoted(error ?? "null")}");
+		}
+
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } report)
+			lock (Shapes)
+				File.AppendAllText(Path.Combine(report, "fixture-messages.tsv"), string.Create(CultureInfo.InvariantCulture, $"{name}\t{said}\t{shapes[0]}\t{shapes[1]}\t{shapes[2]}\t{shapes[3]}\n"));
+
+		Assert.True(said > 0, "no refusal of " + name + " is listed alike");
 		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));
 	}
 
