@@ -710,6 +710,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var rb_0 = values.Count0;
 					int r0 = default!;
 					var q0u = unbuilt; unbuilt = 0;
@@ -848,6 +849,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					int? r0 = default;
 					int? r1 = default;
 					if ((uint)p >= (uint)text.Length)
@@ -936,6 +938,7 @@ namespace DotGram.Snapshots
 				public int ReadPart0_Term(int pos, int start, int? r1)
 				{
 					var p = pos;
+					var text = this.text;
 					int? r2 = default;
 					var q0 = Read_trivia(p);
 					if (q0 < 0) return -1;
@@ -991,6 +994,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					while (true)
 					{
 						if ((uint)p >= (uint)text.Length)
@@ -1011,6 +1015,7 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
+					var text = this.text;
 					var a0 = -1;
 					var b0 = -1;
 					a0 = p;
@@ -1078,6 +1083,7 @@ namespace DotGram.Snapshots
 				public int ReadBody_More(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					int r0 = default!;
 					if ((uint)p >= (uint)text.Length || text[p] != '+')
 					{
@@ -1134,6 +1140,7 @@ namespace DotGram.Snapshots
 				public int RecWholeReadBody_Sum(int pos)
 				{
 					var p = pos;
+					var text = this.text;
 					var rb_0 = values.Count0;
 					var q0 = Read_trivia(p);
 					if (q0 < 0) return -1;

@@ -341,6 +341,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				while (true)
 				{
@@ -393,6 +394,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var a0 = -1;
 				var b0 = -1;
@@ -511,6 +513,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Item(int pos, int start)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var a4 = -1;
 				var b4 = -1;
@@ -549,6 +552,7 @@ namespace DotGram.Snapshots
 			public int Read_Token_Heredoc(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				if ((uint)p >= (uint)text.Length || text[p] != '\a')
 				{
@@ -564,6 +568,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Items(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var q0 = Read_Items(p);
 				if (q0 < 0) return -1;

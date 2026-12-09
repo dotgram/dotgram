@@ -2410,6 +2410,10 @@ sealed partial class Machine
 			if (_character)
 				Declare(machine.BufferedBytes ? "var c = 0;" : "var c = '\\0';");
 
+			// The input through a local of the method's own, where the method reads it (ReadsInput).
+			if (!machine.BufferedInput && !machine.BufferedBytes && ReadsInput(code.Since(prefix)))
+				Declare("var text = this.text;");
+
 			// The refs mark: where this method writes a record, and where the rule gathers
 			// and this is its body, which hands the mark to every part whether or not it
 			// writes one itself.
@@ -2499,6 +2503,45 @@ sealed partial class Machine
 			{
 				prefix = code.InsertLine(prefix, text);
 			}
+		}
+
+		/// <summary>
+		/// Whether a method's text reads the input where it stands — <c>text[p]</c>, <c>text.Length</c>,
+		/// a slice of it — and so begins by taking the reader's span into a local of its own.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The span is a field of the reader, and a reader's method reaches it through <c>this</c>:
+		/// its length and its first character's place are loaded from the reader again at every
+		/// token asked for, because a call between two of them might have written the reader. A
+		/// local the method fills once is two registers, which nothing but the method writes. That
+		/// is a load or two less for every token tested: about one per cent of the instructions
+		/// an SQL statement takes to parse, for one line a method.
+		/// </para>
+		/// <para>
+		/// Every method that reads the input, and not only one that reads it often: held to the
+		/// methods that ask for two tokens or more the gain was half, and for four or more a
+		/// sixth. A method that never reads it — one that only calls others — is written as it was.
+		/// Not over a buffer that reads on as it is asked, which is an object and a load either way.
+		/// </para>
+		/// </remarks>
+		static bool ReadsInput(string body)
+		{
+			for (var at = body.IndexOf("text", StringComparison.Ordinal); at >= 0; at = body.IndexOf("text", at + 4, StringComparison.Ordinal))
+			{
+				// `context[`, `parserText.` and the like are other names.
+				if (at > 0 && (char.IsLetterOrDigit(body[at - 1]) || body[at - 1] == '_'))
+					continue;
+
+				if (string.CompareOrdinal(body, at + 4, "[", 0, 1) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Length", 0, 7) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Slice(", 0, 7) == 0)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		/// <summary>

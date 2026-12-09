@@ -1879,6 +1879,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var a0 = -1;
 				var b0 = -1;
@@ -2008,6 +2009,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
@@ -2097,6 +2099,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_List_With1_Part2(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				var a1 = -1;
@@ -2126,6 +2129,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -2179,6 +2183,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With1(p);
 				if (q0 < 0) return -1;
@@ -2343,6 +2348,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var a0 = -1;
 				var b0 = -1;
@@ -2472,6 +2478,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
@@ -2561,6 +2568,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_List_Part1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				var a1 = -1;
@@ -2589,6 +2597,7 @@ namespace DotGram.Snapshots
 			public int Read_Sep(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ',')
 				{
 					RefusedSet_DotGram(ref failure, p, 5);
@@ -2636,6 +2645,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_List(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List(p);
 				if (q0 < 0) return -1;
@@ -2802,6 +2812,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int? r0 = default;
 				if ((uint)p >= (uint)text.Length)
 				{
@@ -2935,6 +2946,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
@@ -3003,6 +3015,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
@@ -3091,6 +3104,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Small(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Small(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -3282,6 +3296,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -3336,6 +3351,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int fold = default!;
 				int r0 = default!;
 				var nq0 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
@@ -3395,6 +3411,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Call(int pos, ref int fold)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram_Primary(text, p, "()", false, !failure.Quiet, true, ref failure);
@@ -3418,6 +3435,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
@@ -3484,6 +3502,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Primary(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Primary(p);
 				if (q0 < 0) return -1;
 				p = q0;
