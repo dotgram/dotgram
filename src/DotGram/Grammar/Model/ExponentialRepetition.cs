@@ -24,14 +24,16 @@ namespace DotGram.Grammar.Model;
 /// the edge back from the end of a turn to the start of the next, every edge counted as often
 /// as the body offers it, since two routes to the same letter are two readings for the
 /// backtracking even where the automaton has one edge. A letter is a character, a class or
-/// <c>any</c>, which overlap where their characters do; a braced group, a back-reference, an
-/// external recognizer, a <c>switch</c>, a call to a recursive or braced rule, or a call past
-/// the inlining budget is opaque, and overlaps only itself. Other calls are inlined; captures,
-/// bindings and marks are transparent; looks, guards and the trivia woven at a seam read
-/// nothing. A repetition is exponentially ambiguous exactly where two different paths lead
-/// from some state back to it over one word (Weber and Seidl): where the product of the
-/// trimmed automaton with itself has a strongly connected component holding a pair of one
-/// state and a pair of two, or holding an edge the automaton offers twice.
+/// <c>any</c>, which overlap where their characters do. Braces that read one way inside and end
+/// in at most one run of one class are read as what they hold, exactly: the run is read to its
+/// end, and a step out of the group reads nothing of the run's class (<see cref="Automaton.Exact"/>).
+/// Other braces, a back-reference, an external recognizer, a <c>switch</c>, a call to a
+/// recursive rule, or a call past the inlining budget is opaque, and overlaps only itself. Other
+/// calls are inlined; captures, bindings and marks are transparent; looks, guards and the trivia
+/// woven at a seam read nothing. A repetition is exponentially ambiguous exactly where two
+/// different paths lead from some state back to it over one word (Weber and Seidl): where the
+/// product of the trimmed automaton with itself has a strongly connected component holding a
+/// pair of one state and a pair of two, or holding an edge the automaton offers twice.
 /// </para>
 /// <para>
 /// Exact for what it models, and that is not the grammar: a look or a <c>when</c> that removes
@@ -78,7 +80,11 @@ static partial class ExponentialRepetition
 	/// <param name="Loop">The repetition.</param>
 	/// <param name="Witness">The shortest text it reads in two ways, in the grammar's notation.</param>
 	/// <param name="Walked">Every rule the repetition was found in: the rule itself and each clone a `with` made of it, so that a versioned grammar can say which of its publications read it.</param>
-	public sealed record Told(RuleSymbol Rule, Node Loop, string Witness, List<RuleSymbol> Walked);
+	/// <param name="Text">
+	/// The witness as characters, one for each letter, read there by both readings; null where a letter of it is no
+	/// character (an opaque one, or a kind).
+	/// </param>
+	public sealed record Told(RuleSymbol Rule, Node Loop, string Witness, List<RuleSymbol> Walked, string? Text = null);
 
 	/// <summary>What the analysis found, and how much of the grammar it could not see.</summary>
 	/// <param name="Found">The repetitions told, the innermost of each nest, each once.</param>
@@ -268,12 +274,13 @@ static partial class ExponentialRepetition
 			{
 				loops++;
 
-				var witness = context.Judge(place.Loop, rule, out var past);
+				var witness = context.Judge(place.Loop, rule, out var past, out var text);
 
 				if (past)
 					skipped++;
 
 				place.Witness = witness;
+				place.Text    = text;
 			}
 
 			// The innermost of a nest is told: a repetition around one that is told is
@@ -304,7 +311,7 @@ static partial class ExponentialRepetition
 				}
 				else
 				{
-					var one = new Told(origin, place.Loop, witness, [rule]);
+					var one = new Told(origin, place.Loop, witness, [rule], place.Text);
 
 					said[key] = one;
 					found.Add(one);
@@ -402,6 +409,8 @@ static partial class ExponentialRepetition
 		public int Parent { get; } = parent;
 
 		public string? Witness;
+
+		public string? Text;
 
 		public bool Covered;
 	}
@@ -680,9 +689,11 @@ static partial class ExponentialRepetition
 
 		/// <summary>The shortest text a repetition reads in two ways, or null where it reads each one way.</summary>
 		/// <param name="past">Whether it was past the budget, and so not told.</param>
-		public string? Judge(Node loop, RuleSymbol rule, out bool past)
+		/// <param name="text">The witness as characters, where each of its letters is characters (<see cref="Told.Text"/>).</param>
+		public string? Judge(Node loop, RuleSymbol rule, out bool past, out string? text)
 		{
 			past = false;
+			text = null;
 
 			var automaton = new Automaton(this, rule);
 			var whole     = Whole(loop);
@@ -722,7 +733,7 @@ static partial class ExponentialRepetition
 				return null;
 			}
 
-			return product.Witness();
+			return product.Witness(out text);
 		}
 
 		/// <summary>
@@ -902,6 +913,27 @@ static partial class ExponentialRepetition
 			return ranges.Count > most ? $"[{spelled} | …]" : $"[{spelled}]";
 		}
 
+		/// <summary>
+		/// One character both readings read there, the lowest that prints where there is one; null where a letter is not
+		/// characters (an opaque one, or a kind).
+		/// </summary>
+		public char? Sample(Letter one, Letter other)
+		{
+			if (inventory is not null || one.Reads is null || other.Reads is null)
+				return null;
+
+			var ranges = one.Reads.And(other.Reads).Ranges;
+
+			if (ranges.Count == 0)
+				return null;
+
+			foreach (var range in ranges)
+				if (range.To >= ' ')
+					return range.From > ' ' ? range.From : ' ';
+
+			return ranges[0].From;
+		}
+
 		/// <summary>A character as a grammar writes it, with what does not print written by its number.</summary>
 		static string Quoted(char value)
 		{
@@ -948,6 +980,12 @@ static partial class ExponentialRepetition
 
 		/// <summary>How many braces were made letters of their own (<see cref="Kept"/>).</summary>
 		public int Braces { get; private set; }
+
+		/// <summary>
+		/// The letters braces read as what they hold may end with (<see cref="Exact"/>): what a step out of one may read,
+		/// which is not what their run took, unless the step is to the run's own letter, going on.
+		/// </summary>
+		public Dictionary<int, (FirstSets.First Left, int Run)> Exits { get; } = [];
 
 		/// <summary>The work done building the automaton (<see cref="Building"/>).</summary>
 		public int Work { get; private set; }
@@ -1026,7 +1064,7 @@ static partial class ExponentialRepetition
 					return Repeated(repeat);
 
 				case Node.Atomic atomic:
-					return Braced(Opaqued(atomic, "{…}", atomic), atomic.Body);
+					return Exact(atomic.Body) ?? Braced(Opaqued(atomic, "{…}", atomic), atomic.Body);
 
 				case Node.Same same:
 					return Opaqued(same.Binding, same.ToString(), same);
@@ -1417,6 +1455,21 @@ static partial class ExponentialRepetition
 		/// </remarks>
 		Fragment Braced(Fragment opaque, Node body)
 		{
+			if (Ending(body, context.Followed) is not Node.Repeat { Max: null } run || OneClass(run.Body) is not { } taken)
+				return opaque;
+
+			Charge(opaque.Last.Count + opaque.Empty.Count);
+
+			return opaque with
+			{
+				Last  = [.. opaque.Last.Select(end => (end.Letter, end.Ways, Joined(end.Refused, taken)))],
+				Empty = [.. opaque.Empty.Select(route => (route.Ways, Joined(route.Refused, taken)))],
+			};
+		}
+
+		/// <summary>What a group's last reading part is, through what only names or builds it, and where <paramref name="deep"/> through calls and braces too.</summary>
+		Node Ending(Node body, bool deep)
+		{
 			var last    = body;
 			var entered = new HashSet<RuleSymbol>();
 
@@ -1444,31 +1497,122 @@ static partial class ExponentialRepetition
 						last = held;
 						continue;
 
-					case Node.Atomic(var held) when context.Followed:
+					case Node.Atomic(var held) when deep:
 						last = held;
 						continue;
 
-					case Node.Call(var called, { Count: 0 }) when context.Followed && entered.Add(called) &&
-						context.Graph.Bodies.TryGetValue(called, out var rule):
+					case Node.Call(var called, { Count: 0 }) when deep && entered.Add(called) && context.Graph.Bodies.TryGetValue(called, out var rule):
 						Charge(1);
 
 						last = rule;
 						continue;
 				}
 
-				break;
+				return last;
+			}
+		}
+
+		/// <summary>
+		/// Braces read as what they hold where that is exactly what they read, for a repetition's warning; null for any
+		/// other braces, which stay one opaque letter (<see cref="Braced"/>).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Braces keep the first reading of what they hold. Where that reads one way but for a run of one class at its
+		/// end (<see cref="OneWay"/>), and always reads something, the first reading is the one whose run is longest:
+		/// the group reads its text, and what follows it does not begin with the run's class. That is held on every step
+		/// out of the letters the group ends with, other than the run's own going on (<see cref="Exits"/>), and not on
+		/// the letter after it, which may be entered from elsewhere unheld. So every reading these braces have is a
+		/// reading here and nothing more is: <c>T+</c> over <c>T = { ['a'..'z']+ } | any</c> reads <c>ab</c> as the braced
+		/// run, or as <c>any</c> twice, and is told; <c>({ ['a'..'z']+ } &amp; any)+</c> reads every text one way, and is not.
+		/// </para>
+		/// <para>
+		/// Over characters only: over kinds a group stays one letter.
+		/// </para>
+		/// </remarks>
+		Fragment? Exact(Node body)
+		{
+			if (context.OverKinds || Letters.Count >= Positions || !OneWay(body, last: true, []))
+				return null;
+
+			var letters = Letters.Count;
+			var edges   = Edges.Count;
+			var opaque  = Opaque;
+
+			try
+			{
+				var read = Of(body);
+				var at   = Letters.Count - 1;
+				var run  = Ending(body, deep: true) is Node.Repeat { Max: null } loop ? OneClass(loop.Body) : null;
+
+				// Every part characters, something read, and the run, where there is one, the last letter, going round.
+				if (read.Empty.Count == 0 && Opaque == opaque && (run is null || Edges.Skip(edges).Any(edge => edge.From == at && edge.To == at)))
+				{
+					if (run is null)
+						return read;
+
+					Charge(read.Last.Count);
+
+					var left = Outside(run);
+
+					foreach (var (letter, _, _) in read.Last)
+						Exits[letter] = (left, at);
+
+					return read with { Last = [.. read.Last.Select(end => (end.Letter, end.Ways, Joined(end.Refused, run)))] };
+				}
+			}
+			catch (Overlong)
+			{
+				// Past the letters a call written out may add: one letter, as it was.
 			}
 
-			if (last is not Node.Repeat { Max: null } run || OneClass(run.Body) is not { } taken)
-				return opaque;
+			Letters.RemoveRange(letters, Letters.Count - letters);
+			Edges.RemoveRange(edges, Edges.Count - edges);
+			Opaque = opaque;
 
-			Charge(opaque.Last.Count + opaque.Empty.Count);
+			return null;
+		}
 
-			return opaque with
+		/// <summary>
+		/// Whether a part reads one text in one way wherever it is asked: literals, classes that do not ask the host,
+		/// and calls of rules that are such, one after another, with one run of one character or class where it is the
+		/// last thing read. A rule called twice is not looked into twice, and is no such part.
+		/// </summary>
+		bool OneWay(Node node, bool last, HashSet<RuleSymbol> entered)
+		{
+			switch (node)
 			{
-				Last  = [.. opaque.Last.Select(end => (end.Letter, end.Ways, Joined(end.Refused, taken)))],
-				Empty = [.. opaque.Empty.Select(route => (route.Ways, Joined(route.Refused, taken)))],
-			};
+				case Node.Literal { Text.Length: > 0 }:
+				case Node.Element { References.Count: 0 }:
+				case Node.Glue:
+					return true;
+
+				case Node.Sequence(var parts):
+				{
+					for (var i = 0; i < parts.Count; i++)
+						if (!OneWay(parts[i], last && i == parts.Count - 1, entered))
+							return false;
+
+					return parts.Count > 0;
+				}
+
+				case Node.Capture(_, var held):    return OneWay(held, last, entered);
+				case Node.Marked(var held, _):     return OneWay(held, last, entered);
+				case Node.Construct(var held, _):  return OneWay(held, last, entered);
+				case Node.Bind(_, var held, _):    return OneWay(held, last, entered);
+
+				// A turn that may take more than it must, read here as `+`, would read texts the run cannot.
+				case Node.Repeat { Max: null, Min: <= 1 } run:
+					return last && run.Body is Node.Element { References.Count: 0 } or Node.Literal { Text.Length: 1, IgnoreCase: false };
+
+				case Node.Call(var called, { Count: 0 }):
+					return
+						!context.Graph.Calls.Recurses(called) && !context.Seams.Contains(called) && entered.Add(called) &&
+						context.Graph.Bodies.TryGetValue(called, out var rule) && OneWay(rule, last, entered);
+
+				default:
+					return false;
+			}
 		}
 
 		/// <summary>Every character a set does not hold.</summary>
@@ -1662,7 +1806,7 @@ static partial class ExponentialRepetition
 				return Opaqued(called, called.Name, call);
 
 			if (body is Node.Atomic(var braced))
-				return Braced(Opaqued(called, called.Name, call), braced);
+				return Exact(braced) ?? Braced(Opaqued(called, called.Name, call), braced);
 
 			if (Letters.Count >= Positions)
 				return Opaqued(called, called.Name, call);
@@ -2044,6 +2188,28 @@ static partial class ExponentialRepetition
 			return overlaps;
 		}
 
+		/// <summary>
+		/// Whether two steps that read a character in common still do where one leaves braces read as what they hold:
+		/// it reads only what their run left (<see cref="Automaton.Exits"/>).
+		/// </summary>
+		bool Leaves(int one, int next, int other, int more)
+		{
+			if (_automaton.Exits.Count == 0 || !_automaton.Exits.ContainsKey(one) && !_automaton.Exits.ContainsKey(other))
+				return true;
+
+			return Entered(one, next).Reads is not { } a || Entered(other, more).Reads is not { } b || a.Overlaps(b);
+		}
+
+		/// <summary>A letter as a step from another reads it: what braces read exactly left, where the step leaves them.</summary>
+		Letter Entered(int from, int to)
+		{
+			var letter = _automaton.Letters[to];
+
+			return _automaton.Exits.TryGetValue(from, out var exit) && to != exit.Run && letter.Reads is { } reads
+				? letter with { Reads = reads.And(exit.Left) }
+				: letter;
+		}
+
 		int Pair(int one, int other, Queue<int> pending)
 		{
 			var key = (long)one * _count + other;
@@ -2084,7 +2250,7 @@ static partial class ExponentialRepetition
 							return false;
 						}
 
-						if (!Overlap(next, more))
+						if (!Overlap(next, more) || !Leaves(one, next, other, more))
 							continue;
 
 						// The same edge taken by both is one path, unless the automaton offers it twice.
@@ -2201,8 +2367,11 @@ static partial class ExponentialRepetition
 		/// The shortest text read from the start to the end of a turn on two paths, one of them
 		/// round the cycle that makes it exponential; null where there is no such cycle.
 		/// </summary>
-		public string? Witness()
+		/// <param name="text">The same as characters, where each of its letters is characters.</param>
+		public string? Witness(out string? text)
 		{
+			text = null;
+
 			if (_component is null || _exponential is null || !_exponential.Any(static one => one))
 				return null;
 
@@ -2224,7 +2393,7 @@ static partial class ExponentialRepetition
 				var (one, other) = _pairs[at];
 
 				if (apart && _final[one] && _final[other])
-					return Spelled(state, parent);
+					return Spelled(state, parent, out text);
 
 				foreach (var (to, both) in _edges[at])
 				{
@@ -2246,19 +2415,32 @@ static partial class ExponentialRepetition
 			return "…";
 		}
 
-		string Spelled(int state, int[] parent)
+		/// <summary>The letters of a path through the pairs, each as the step into it reads it; and as characters, where each is.</summary>
+		string Spelled(int state, int[] parent, out string? text)
 		{
 			var count   = _pairs.Count;
 			var letters = new List<string>();
+			var sample  = new List<char>();
+			var known   = true;
 
 			for (var at = state; parent[at] >= 0; at = parent[at])
 			{
-				var (one, other) = _pairs[at % count];
+				var (one, other)  = _pairs[at % count];
+				var (from, along) = _pairs[parent[at] % count];
+				var (read, again) = (Entered(from, one), Entered(along, other));
 
-				letters.Add(_context.Spelled(_automaton.Letters[one], _automaton.Letters[other]));
+				letters.Add(_context.Spelled(read, again));
+
+				if (_context.Sample(read, again) is { } item)
+					sample.Add(item);
+				else
+					known = false;
 			}
 
 			letters.Reverse();
+			sample.Reverse();
+
+			text = known ? string.Concat(sample) : null;
 
 			var written = string.Join(" ", letters);
 

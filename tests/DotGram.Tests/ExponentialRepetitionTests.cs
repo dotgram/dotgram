@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 
 using DotGram.Grammar;
@@ -28,43 +29,241 @@ namespace DotGram.Tests;
 /// </remarks>
 public sealed class ExponentialRepetitionTests
 {
+	/// <summary>Rules whose repetition in <c>R</c> reads a text in two ways, each with the witness it is told with.</summary>
+	static readonly (string Rules, string Witness)[] Shown =
+	[
+		("R = (('a' | 'a' & 'a')+)* & 'b'", "'a' 'a'"),
+		("R = ('x'+)* & 'b'",                "'x' 'x'"),
+		("R = ('x'+)+ & 'b'",                "'x' 'x'"),
+		("R = (\"xy\" | \"xy\")* & 'b'",     "'x' 'y'"),
+		("R = ('a' | 'a' & 'a')+ & 'b'",     "'a' 'a'"),
+
+		// Through a call: what a rule reads is read where it is called.
+		("X = 'x'+\nR = X* & 'b'", "'x' 'x'"),
+
+		// A bounded repetition inside is written out turn by turn, and still cuts two ways.
+		("R = ('x'{1,2})* & 'b'", "'x' 'x'"),
+
+		// A choice of two that can both read nothing is two ways to read nothing, between two letters.
+		("R = ('a' & ('b'? | 'c'?) & 'd')* & ';'", "'a' 'd'"),
+
+		// One character read by either of two rules is two readings where it is not the whole turn.
+		("X = 'x'\nY = 'x'\nR = ((X | Y) & 'z')* & 'b'", "'x' 'z'"),
+
+		// Trivia the author joined with `~` is no seam, and is read as any call is.
+		("trivia = 'a'*\nR = (trivia ~ 'a')* ~ 'b'", "'a' 'a'"),
+
+		// Braces that never succeed never commit: a count the input sets can fail after any reading.
+		("R = $q:{ 'q'+ } ~ ':' ~ { ('a' | 'a' & 'a'){#q,} } ~ 'b'", "'a' 'a'"),
+
+		// What follows a repetition inside braces or a look can fail, and asks for another reading.
+		("R = { (('a' | 'a' & 'a')+ & 'c')* } & 'b'", "'a' 'a'"),
+		("R = (?=(('a' | 'a' & 'a')+ & 'c')) & 'a'+ & 'b'", "'a' 'a'"),
+
+		// A line end read whole or as two: the shape of four examples' blank lines.
+		("R = ([' ']* & eol)* & '!'", "'\\r' '\\n'"),
+
+		// Braces that read one way inside are read as what they hold: their run read to its end, and beside them
+		// another way to read the same text. The Markdown study's shape, plain and through a rule with a parameter.
+		("T = { ['a'..'z']+ } | any\nR = T+ & '!'", "['a'..'z']"),
+		("T = { ['a'..'z']+ } | any\nP(c) = (?!c & T)+ & c\nR = P('!')", "['a'..'z']"),
+		("R = ({ \"ab\" } | 'a' & 'b')+ & '!'", "'a' 'b'"),
+		("C = { \"--\" & [^ '\\n']* }\nR = (C | any)+ & '!'", "'-' '-'"),
+		("W = { ['a'..'z'] & ['0'..'9']* }\nR = (W | ['a'..'z'] & ['0'..'9'])+ & '!'", "['a'..'z'] ['0'..'9']"),
+
+		// The witness is what both readings read at each step: after the braced run, only what the run left.
+		("W = { ['a'..'z']+ }\nR = (W & ['0'..'9' | 'a'..'z'] | ['a'..'z'] & ['0'..'9' | 'a'..'z'])+ & '!'", "['a'..'z'] ['0'..'9']"),
+	];
+
+	public static TheoryData<string, string> TwoWays()
+	{
+		var data = new TheoryData<string, string>();
+
+		foreach (var (rules, witness) in Shown)
+			data.Add(rules, witness);
+
+		return data;
+	}
+
 	[Theory]
-	[InlineData("R = (('a' | 'a' & 'a')+)* & 'b'", "'a' 'a'")]
-	[InlineData("R = ('x'+)* & 'b'",                "'x' 'x'")]
-	[InlineData("R = ('x'+)+ & 'b'",                "'x' 'x'")]
-	[InlineData("R = (\"xy\" | \"xy\")* & 'b'",     "'x' 'y'")]
-	[InlineData("R = ('a' | 'a' & 'a')+ & 'b'",     "'a' 'a'")]
-
-	// Through a call: what a rule reads is read where it is called.
-	[InlineData("X = 'x'+\nR = X* & 'b'", "'x' 'x'")]
-
-	// A bounded repetition inside is written out turn by turn, and still cuts two ways.
-	[InlineData("R = ('x'{1,2})* & 'b'", "'x' 'x'")]
-
-	// A choice of two that can both read nothing is two ways to read nothing, between two letters.
-	[InlineData("R = ('a' & ('b'? | 'c'?) & 'd')* & ';'", "'a' 'd'")]
-
-	// One character read by either of two rules is two readings where it is not the whole turn.
-	[InlineData("X = 'x'\nY = 'x'\nR = ((X | Y) & 'z')* & 'b'", "'x' 'z'")]
-
-	// Trivia the author joined with `~` is no seam, and is read as any call is.
-	[InlineData("trivia = 'a'*\nR = (trivia ~ 'a')* ~ 'b'", "'a' 'a'")]
-
-	// Braces that never succeed never commit: a count the input sets can fail after any reading.
-	[InlineData("R = $q:{ 'q'+ } ~ ':' ~ { ('a' | 'a' & 'a'){#q,} } ~ 'b'", "'a' 'a'")]
-
-	// What follows a repetition inside braces or a look can fail, and asks for another reading.
-	[InlineData("R = { (('a' | 'a' & 'a')+ & 'c')* } & 'b'", "'a' 'a'")]
-	[InlineData("R = (?=(('a' | 'a' & 'a')+ & 'c')) & 'a'+ & 'b'", "'a' 'a'")]
-
-	// A line end read whole or as two: the shape of four examples' blank lines.
-	[InlineData("R = ([' ']* & eol)* & '!'", "'\\r' '\\n'")]
+	[MemberData(nameof(TwoWays))]
 	public void A_repetition_that_cuts_two_ways_is_told(string rules, string witness)
 	{
 		var told = Assert.Single(Analyse(rules + "\nparse R\n").Found);
 
-		Assert.Equal("R", told.Rule.Name);
+		Assert.Equal(rules.Contains("P(c)", StringComparison.Ordinal) ? "P_0" : "R", told.Rule.Name);
 		Assert.Equal(witness, told.Witness);
+	}
+
+	/// <summary>
+	/// Every grammar these tests show a witness of in characters: the rows above, and those told below. The unbraced
+	/// address is not among them, since its witness has a letter of braces in it that is no character; nor is a count
+	/// by a length, which cannot be read apart from what binds the length.
+	/// </summary>
+	public static TheoryData<string> Witnessed()
+	{
+		var data = new TheoryData<string>();
+
+		// The count the input sets reads a length bound before it in its rule, and is not read alone.
+		foreach (var (rules, _) in Shown)
+			if (!rules.Contains("#q", StringComparison.Ordinal))
+				data.Add(rules + "\nparse R\n");
+
+		data.Add(SpacedWords);
+		data.Add(TemplateRun);
+		data.Add(DeadTurn);
+		data.Add("R = (\"xy\" | \"xy\"){2,} & 'b'\nparse R\n");
+		data.Add("R = (\"xy\" | \"xy\"){3,} & 'b'\nparse R\n");
+
+		return data;
+	}
+
+	/// <summary>
+	/// A warning that is not true fails a build that treats warnings as errors, so each witness these tests show is held
+	/// to the parser the grammar compiles to, by methods and in the engine: the repetition, read alone and every reading
+	/// of it refused, hands over at least two readings that end where the witness does. The engine takes a choice of
+	/// two equal literals for one, and reads <c>("xy" | "xy")</c> one way; methods, which a parser is compiled as unless
+	/// it needs the engine, read it both ways.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Witnessed))]
+	public void Every_witness_shown_is_read_two_ways_by_the_parser(string grammar)
+	{
+		var told = Assert.Single(Analyse(grammar).Found);
+
+		Assert.NotNull(told.Text);
+
+		foreach (var direct in grammar.Contains("\"xy\" | \"xy\"", StringComparison.Ordinal) ? new[] { true } : [true, false])
+		{
+			var readings = Readings(grammar, told, direct);
+
+			Assert.True(readings >= 2, $"{(direct ? "By methods" : "In the engine")} '{told.Loop}' reads \"{told.Text}\" in {readings} ways:\n{grammar}");
+		}
+	}
+
+	/// <summary>
+	/// The one false report pinned below, held the other way: the parser reads its witness once, since the look the
+	/// analysis takes as reading nothing removes the second reading.
+	/// </summary>
+	[Fact]
+	public void The_pinned_false_report_is_read_one_way_by_the_parser()
+	{
+		var told = Assert.Single(Analyse(LongLook).Found);
+
+		Assert.Equal(1, Readings(LongLook, told, direct: true));
+		Assert.Equal(1, Readings(LongLook, told, direct: false));
+	}
+
+	/// <summary>The probe's host: how many of the readings handed to it end at each length.</summary>
+	const string Probe = """
+		public static readonly System.Collections.Generic.Dictionary<int, long> Ends = new System.Collections.Generic.Dictionary<int, long>();
+		static bool Tick(string read) { return Tick(read.Length); }
+		static bool Tick(System.ReadOnlySpan<char> read) { return Tick(read.Length); }
+		static bool Tick(int length) { Ends[length] = Ends.TryGetValue(length, out var count) ? count + 1 : 1; return false; }
+		""";
+
+	/// <summary>
+	/// How many readings of the told repetition, read alone from the start of its witness's text, end where that text
+	/// does: a guard after it notes each one and refuses it, so that every reading is handed over. A refused input is
+	/// read more than once, and the count is taken for one of those times: as a multiple of how often one character,
+	/// read one way, is handed over by the same parser.
+	/// </summary>
+	static double Readings(string grammar, ExponentialRepetition.Told told, bool direct)
+	{
+		var probe    = $"{grammar}\nZz = x: {Written(told.Loop)} & when @(Tick(x))\nZo = x: any & when @(Tick(x))\nparse Zz\nparse Zo\n";
+		var compiled = GramCompiler.Compile(probe, new GramCompilerOptions
+		{
+			ClassName      = "Grammar",
+			Direct         = direct,
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.DoesNotContain(compiled.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		var parser = EmittedCode.Compile(compiled.Sources[0].Text, "Grammar", declarationMembers: Probe, sourceParts: compiled.Sources.Skip(1).Select(static one => one.Text));
+		var type   = parser.GetType("Grammar")!;
+		var ends   = (Dictionary<int, long>)type.GetField("Ends", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+
+		ends.Clear();
+		type.GetMethod("TryParseZo", [typeof(string)])!.Invoke(null, ["a"]);
+
+		var once = ends.TryGetValue(1, out var single) ? single : 0;
+
+		Assert.True(once > 0, $"One character was never handed over:\n{probe}");
+
+		ends.Clear();
+		type.GetMethod("TryParseZz", [typeof(string)])!.Invoke(null, [told.Text]);
+
+		return ends.TryGetValue(told.Text!.Length, out var readings) ? (double)readings / once : 0;
+	}
+
+	/// <summary>
+	/// A repetition written back in the grammar's notation, every group in parentheses, so that it reads the same
+	/// written alone in a rule of its own; the trivia woven at a seam is written as the call it is.
+	/// </summary>
+	static string Written(Node node)
+	{
+		switch (node)
+		{
+			case Node.Literal or Node.Element:
+				return node.ToString();
+
+			case Node.Sequence(var parts):
+			{
+				var text = new StringBuilder();
+
+				foreach (var part in parts)
+				{
+					if (part is Node.Glue)
+					{
+						text.Append(" ~ ");
+
+						continue;
+					}
+
+					if (text.Length > 0 && !text.ToString().EndsWith(" ~ ", StringComparison.Ordinal))
+						text.Append(" & ");
+
+					text.Append(Written(part));
+				}
+
+				return $"({text})";
+			}
+
+			case Node.Choice { Selection: null } choice:
+				return $"({string.Join(" | ", choice.Nodes.Select(Written))})";
+
+			case Node.Repeat(var body, var min, var max):
+			{
+				var turn = Written(body);
+
+				return (min, max) switch
+				{
+					(0, null) => $"({turn})*",
+					(1, null) => $"({turn})+",
+					(0, 1)    => $"({turn})?",
+					_         => $"({turn}){{{min},{max}}}",
+				};
+			}
+
+			case Node.Call(var called, { Count: 0 }):
+				return called.Name;
+
+			case Node.Atomic(var body):
+				return $"{{ {Written(body)} }}";
+
+			case Node.Lookahead(var positive, var body):
+				return $"{(positive ? "?=" : "?!")}{Written(body)}";
+
+			case Node.Capture(_, var body):    return Written(body);
+			case Node.Marked(var body, _):     return Written(body);
+			case Node.Construct(var body, _):  return Written(body);
+			case Node.Bind(_, var body, _):    return Written(body);
+
+			default:
+				throw new NotSupportedException($"'{node}' is not written back here.");
+		}
 	}
 
 	/// <summary>
@@ -74,30 +273,30 @@ public sealed class ExponentialRepetitionTests
 	[Fact]
 	public void Optional_space_on_both_sides_of_a_repeated_word_is_told()
 	{
-		var told = Assert.Single(Analyse(
-			"Cfws = ' '+\n" +
-			"W = { ['a'..'z']+ }\n" +
-			"R = (Cfws? & W & Cfws?)+ & ';'\n" +
-			"parse R\n").Found);
+		var told = Assert.Single(Analyse(SpacedWords).Found);
 
 		Assert.Equal("R", told.Rule.Name);
-		Assert.Equal("W ' ' W", told.Witness);
+		Assert.Equal("['a'..'z'] ' ' ['a'..'z']", told.Witness);
 	}
+
+	const string SpacedWords = "Cfws = ' '+\nW = { ['a'..'z']+ }\nR = (Cfws? & W & Cfws?)+ & ';'\nparse R\n";
 
 	/// <summary>A literal run of characters repeated inside a repetition: the URI template's shape before it was braced.</summary>
 	[Fact]
 	public void The_unbraced_template_literal_run_is_told()
 	{
-		var told = Assert.Single(Analyse(
-			"LiteralChar = ['a'..'z' | '0'..'9']\n" +
-			"Pct = '%' & ['0'..'9'] & ['0'..'9']\n" +
-			"Literals = (LiteralChar | Pct)+\n" +
-			"Part = Literals | '{' & ['a'..'z']+ & '}'\n" +
-			"R = Part* & eof\n" +
-			"parse R\n").Found);
+		var told = Assert.Single(Analyse(TemplateRun).Found);
 
 		Assert.Equal("R", told.Rule.Name);
 	}
+
+	const string TemplateRun =
+		"LiteralChar = ['a'..'z' | '0'..'9']\n" +
+		"Pct = '%' & ['0'..'9'] & ['0'..'9']\n" +
+		"Literals = (LiteralChar | Pct)+\n" +
+		"Part = Literals | '{' & ['a'..'z']+ & '}'\n" +
+		"R = Part* & eof\n" +
+		"parse R\n";
 
 	/// <summary>
 	/// An address's words without the braces the library puts on them: folding white space and
@@ -109,7 +308,7 @@ public sealed class ExponentialRepetitionTests
 		var told = Assert.Single(Analyse(Address(braced: false)).Found);
 
 		Assert.Equal("ObsPhrase", told.Rule.Name);
-		Assert.Equal("AtomText {…} AtomText", told.Witness);
+		Assert.Equal("['!' | '#' | '0'..'9' | …] {…} ['!' | …", told.Witness);
 	}
 
 	/// <summary>The same words as the library writes them, sealed: nothing is told.</summary>
@@ -197,6 +396,18 @@ public sealed class ExponentialRepetitionTests
 	// emitter leaves nothing to come back to, and the analysis asks it the same question.
 	[InlineData("X = 'x'\nY = 'x'\nR = (X | Y)* & 'b'")]
 	[InlineData("X = 'x'\nY = ['x'..'y']\nR = (X | Y)+ & 'b'")]
+
+	// Braces read as what they hold read their run to its end, so what follows them does not begin with its class:
+	// each of these reads every text one way. An ordered choice in braces keeps its first alternative, and is still
+	// one letter; braces that may read nothing are too.
+	[InlineData("R = ({ [' ']* } & any)+ & '!'")]
+	[InlineData("R = ({ ['a'..'z']+ } & any)+ & '!'")]
+	[InlineData("R = ({ ['a'..'z']+ })+ & '!'")]
+	[InlineData("R = ({ \"ab\" | 'a' } & 'b'?)+ & '!'")]
+	[InlineData("R = ({ ['a'..'z']+ } & ['0'..'9'])+ & '!'")]
+	[InlineData("R = ({ ['a'..'m']+ } & ['a'..'z'])+ & '!'")]
+	[InlineData("W = { \"ab\" & 'c'* }\nR = (W & ['a'..'c'])+ & '!'")]
+	[InlineData("D = ['0'..'9']+\nN = { '.' & D }\nR = (N & 'e'?)+ & '!'")]
 	public void A_repetition_that_cuts_one_way_is_not_told(string rules)
 	{
 		Assert.Empty(Analyse(rules + "\nparse R\n").Found);
@@ -220,10 +431,12 @@ public sealed class ExponentialRepetitionTests
 	[Fact]
 	public void The_inner_repetition_of_a_dead_turn_is_told_by_itself()
 	{
-		var told = Assert.Single(Analyse("R = ((\"xy\" | \"xy\")+ & ['b'..'a'] | 'z')* & eof\nparse R\n").Found);
+		var told = Assert.Single(Analyse(DeadTurn).Found);
 
 		Assert.Equal("(\"xy\" | \"xy\")+", told.Loop.ToString());
 	}
+
+	const string DeadTurn = "R = ((\"xy\" | \"xy\")+ & ['b'..'a'] | 'z')* & eof\nparse R\n";
 
 	/// <summary>The trivia woven between operands is GRAM4051's: it reads nothing here.</summary>
 	[Fact]
@@ -319,10 +532,12 @@ public sealed class ExponentialRepetitionTests
 	[Fact]
 	public void A_look_of_more_than_one_character_is_a_false_report()
 	{
-		var told = Assert.Single(Analyse("R = (?!\"aa\" & 'a' | \"aa\")+ & 'b'\nparse R\n").Found);
+		var told = Assert.Single(Analyse(LongLook).Found);
 
 		Assert.Equal("'a' 'a'", told.Witness);
 	}
+
+	const string LongLook = "R = (?!\"aa\" & 'a' | \"aa\")+ & 'b'\nparse R\n";
 
 	/// <summary>A call past the inlining budget is opaque and counted, and the repetition is still asked.</summary>
 	[Fact]
