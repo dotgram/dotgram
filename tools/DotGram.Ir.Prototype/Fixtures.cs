@@ -514,14 +514,13 @@ static class Grammars
 		""";
 
 	/// <summary>
-	/// A rule entered again at the same place while its earlier entry is still being read. Every
-	/// other way of reaching a rule again before reading anything is left recursion, which the
-	/// generator either folds into a loop or refuses (a guard, a look, an optional or repeated
-	/// prefix before the call alike); a recognizer of the host is taken at its word that it
-	/// moves, and may not. One that does not move answers the same at the same place, so the
-	/// recursion would never end; <see cref="ReentersAtOnceParser.Still"/> stops it by remembering
-	/// that it was asked, which the contract of a recognizer does not allow, to have a reading
-	/// that ends.
+	/// A rule that comes back to itself past a recognizer of the host. Every other way of reaching a
+	/// rule again before reading anything is left recursion, which the generator either folds into a
+	/// loop or refuses (a guard, a look, an optional or repeated prefix before the call alike); a
+	/// recognizer may succeed without moving, and where it does the rule is the same left recursion:
+	/// the generator says so to the author and reads it as one there, and as written where the
+	/// recognizer moves. <see cref="ReentersAtOnceParser.Still"/> stands still the first time it is
+	/// asked and fails after.
 	/// </summary>
 	public const string ReentersAtOnce = """
 		Start : @V = n: Nest & eof          => @(Twin.C(0, n))

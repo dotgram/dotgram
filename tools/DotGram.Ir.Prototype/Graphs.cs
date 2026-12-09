@@ -21,7 +21,9 @@ static class Graphs
 				GramParser.Parse(GramLexer.Tokenize(grammar, RoslynCSharpScanner.Instance)).File),
 			scanner: RoslynCSharpScanner.Instance);
 
-		if (graph.HasErrors)
+		// What the generator only tells an author — a rule that can come back to itself through a recognizer
+		// of the host that may not move — leaves the graph one to read.
+		if (graph.Diagnostics.Any(static one => one.Severity == GramSeverity.Error))
 			throw new InvalidOperationException(string.Join("\n", graph.Diagnostics));
 
 		return graph;
