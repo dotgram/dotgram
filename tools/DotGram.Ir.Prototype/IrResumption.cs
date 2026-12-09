@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 namespace DotGram.Ir.Prototype;

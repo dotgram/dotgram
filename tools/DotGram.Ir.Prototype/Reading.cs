@@ -2,6 +2,8 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 
+using DotGram.Grammar.Ir;
+
 namespace DotGram.Ir.Prototype;
 
 /// <summary>

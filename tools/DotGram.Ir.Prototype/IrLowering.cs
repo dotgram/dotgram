@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Text.RegularExpressions;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar;
 using DotGram.Grammar.Binding;
 using DotGram.Grammar.Emit;
@@ -19,7 +20,7 @@ namespace DotGram.Ir.Prototype;
 /// choices, repetitions with number or length bounds, looks, braces, calls, captures of a text
 /// or of a value, bindings and references to them, guards, and constructions written as host
 /// text, as a sequence or as one capture handed through. Everything else becomes an
-/// <see cref="IrStmt.Unsupported"/>, which is counted and never run.
+/// <see cref="IrStmt.Opaque"/>, which is counted and never run.
 /// </para>
 /// <para>
 /// Whether a choice or a repetition has to stay open is asked of the generator's plan: the
@@ -436,7 +437,7 @@ sealed partial class IrLowering
 		_program.UnsupportedNodes++;
 		Tally(what);
 
-		return new IrStmt.Unsupported(what);
+		return new IrStmt.Opaque(what);
 	}
 
 	IReadOnlyList<IrSlot> Resets(HashSet<IrSlot> assigned)
@@ -831,8 +832,8 @@ sealed partial class IrLowering
 		return Asked(site) switch
 		{
 			null                       => null,
-			SilentSite { Records: true } => -2,
-			SilentSite                   => -1,
+			SilentSite { Records: true } => IrStmt.Nothing,
+			SilentSite                   => IrStmt.Unrecorded,
 			var said                     => Expect(Label(said)),
 		};
 	}
