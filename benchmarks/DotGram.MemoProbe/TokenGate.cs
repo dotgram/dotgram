@@ -252,11 +252,13 @@ static class Gate
 /// <summary>One row of the gate: a family, a carrier and a variant, held to the parser with no memo.</summary>
 sealed class Row(string family, string carrier, string variant, string sites)
 {
-	internal const string Header = "family     carrier   variant                      inputs accepted    threw different raw-diff  sites / first difference";
+	internal const string Header = "family     carrier   variant                      inputs accepted    threw  starved different  verdict raw-diff  sites / first difference";
 
 	int _inputs;
 	int _accepted;
 	int _threw;
+	int _starved;
+	int _verdict;
 	int _raw;
 	string? _first;
 	string? _firstWitness;
@@ -274,6 +276,9 @@ sealed class Row(string family, string carrier, string variant, string sites)
 		if (baseline.Said.StartsWith("threw", StringComparison.Ordinal))
 			_threw++;
 
+		if (baseline.Said.StartsWith("Starved", StringComparison.Ordinal))
+			_starved++;
+
 		if (baseline.Raw != answer.Raw)
 		{
 			_raw++;
@@ -288,6 +293,10 @@ sealed class Row(string family, string carrier, string variant, string sites)
 
 		Different++;
 
+		// The verdict alone: accepted, refused (either way), or thrown.
+		if (Verdict(baseline.Said) != Verdict(answer.Said))
+			_verdict++;
+
 		var shown = $"[{input}]\n      no memo: {baseline.Said}\n      this:    {answer.Said}";
 
 		if (witness && _firstWitness is null)
@@ -296,9 +305,14 @@ sealed class Row(string family, string carrier, string variant, string sites)
 		_first ??= (witness ? "witness " : "random ") + shown;
 	}
 
+	static string Verdict(string said)
+	{
+		return said.StartsWith("Success", StringComparison.Ordinal) ? "accepted" : said.StartsWith("threw", StringComparison.Ordinal) ? "threw" : "refused";
+	}
+
 	public override string ToString()
 	{
-		var line = string.Create(CultureInfo.InvariantCulture, $"{family,-10} {carrier,-9} {variant,-28} {_inputs,6} {_accepted,8} {_threw,8} {Different,9} {_raw,8}  {sites}");
+		var line = string.Create(CultureInfo.InvariantCulture, $"{family,-10} {carrier,-9} {variant,-28} {_inputs,6} {_accepted,8} {_threw,8} {_starved,8} {Different,9} {_verdict,8} {_raw,8}  {sites}");
 
 		if (_firstWitness is not null)
 			line += "\n    first witness that differs: " + _firstWitness;
