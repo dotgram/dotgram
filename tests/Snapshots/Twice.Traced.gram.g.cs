@@ -1115,7 +1115,7 @@ namespace DotGram.Snapshots
 					var q1 = Read_trivia(p);
 					if (q1 < 0) return -1;
 					p = q1;
-					var nq2 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+					var nq2 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 					var q2 = Read_Digits(p);
 					if (q2 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(6), nq2, false);
 					if (q2 < 0) return -1;
@@ -5035,6 +5035,14 @@ namespace DotGram.Snapshots
 
 				Untied_DotGram(more, stood);
 				Refuse_DotGram(ref failure, at, expected);
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			static int NamedBefore_DotGram(ref Failure failure, int at)
+			{
+				return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)
+					? -1
+					: failure.ExpectedMore?.Count ?? 0;
 			}
 
 			static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

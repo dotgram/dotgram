@@ -740,7 +740,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -853,7 +853,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -936,7 +936,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1019,7 +1019,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1102,7 +1102,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1185,7 +1185,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1268,7 +1268,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1351,7 +1351,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1434,7 +1434,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1517,7 +1517,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1600,7 +1600,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1683,7 +1683,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1766,7 +1766,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1849,7 +1849,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -1932,7 +1932,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -2015,7 +2015,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -2098,7 +2098,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -2148,7 +2148,7 @@ namespace DotGram.Snapshots
 								var q0 = Read_trivia(p);
 								if (q0 < 0) return -1;
 								p = q0;
-								var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq1 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q1 = Read_Digits(p);
 								if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq1, false);
 								if (q1 < 0) return -1;
@@ -2183,7 +2183,7 @@ namespace DotGram.Snapshots
 								var q4 = Read_trivia(p);
 								if (q4 < 0) return -1;
 								p = q4;
-								var nq5 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+								var nq5 = failure.Quiet ? -1 : NamedBefore_DotGram(ref failure, p);
 								var q5 = Read_Digits(p);
 								if (q5 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(1), nq5, false);
 								if (q5 < 0) return -1;
@@ -4389,6 +4389,14 @@ namespace DotGram.Snapshots
 
 				Untied_DotGram(more, stood);
 				Refuse_DotGram(ref failure, at, expected);
+			}
+
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+			static int NamedBefore_DotGram(ref Failure failure, int at)
+			{
+				return failure.Position < at || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0)
+					? -1
+					: failure.ExpectedMore?.Count ?? 0;
 			}
 
 			static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
