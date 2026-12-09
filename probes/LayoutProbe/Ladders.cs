@@ -243,6 +243,10 @@ static class Ladders
 	/// <summary>Runs a reading on a thread with room for a deep tree of the probe's own: the generated reader takes its own stacks.</summary>
 	public static T Deeply<T>(Func<T> read)
 	{
+		// Where a run asks for it, on the caller's own stack: to see the generated reader take stacks of its own.
+		if (Environment.GetEnvironmentVariable("LAYOUT_MAIN") == "1")
+			return read();
+
 		T result = default!;
 		Exception? thrown = null;
 
