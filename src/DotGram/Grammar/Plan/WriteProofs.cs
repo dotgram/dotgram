@@ -31,6 +31,12 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 	readonly bool             _nullableLast = nullableLast;
 
 	/// <summary>
+	/// For one test only: <see cref="NullableLast"/> leaves out what follows the choice, so that the test
+	/// can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> FollowingUnasked = new();
+
+	/// <summary>
 	/// Whether a choice of <paramref name="alternatives"/>, followed by what begins with
 	/// <paramref name="following"/>, writes a way — and where it does not, the proof that settled it:
 	/// one run of text (<see cref="LiteralRun"/>), alternatives no two of which can hold at one place
@@ -85,7 +91,7 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 	/// </remarks>
 	public bool NullableLast(IReadOnlyList<Node> alternatives, FirstSets.First following)
 	{
-		if (!_nullableLast || alternatives.Count < 2 || !following.IsKnown)
+		if (!_nullableLast || alternatives.Count < 2 || !following.IsKnown && !FollowingUnasked.Value)
 			return false;
 
 		var last = alternatives[alternatives.Count - 1];
@@ -98,7 +104,7 @@ sealed class WriteProofs(RecognitionGraph graph, bool nullableLast = true)
 		if (lastFirst.Anything)
 			return false;
 
-		var after = lastFirst.Or(following);
+		var after = FollowingUnasked.Value ? lastFirst : lastFirst.Or(following);
 		var seen  = new List<FirstSets.First>(alternatives.Count - 1);
 
 		for (var i = 0; i < alternatives.Count - 1; i++)
