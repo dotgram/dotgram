@@ -2199,7 +2199,7 @@ AdHocServer : @Build.Values.Call
 
 AdHocObject : @string
 	= '.' & t: Quoted                                       => @(t)
-	| '.' & t: ('.'* & TSqlIdentifier & ('.'+ & TSqlIdentifier)*)    => @(t)
+	| '.' & t: ((trivia & '.')* & TSqlIdentifier & ((trivia & '.')+ & TSqlIdentifier)*)    => @(t)
 
 // The full-text rowsets, put to the engine some fifty times, and stricter than the predicates
 // they rank: a table by its name, and what is searched a column by its bare name, a list of
@@ -2242,8 +2242,8 @@ SearchTop : @Ast.Expression = ',' & ?=((Lexical.Digits | TSql.Variable) & ')') &
 // A statement and as many `;` after it as a text of statements takes, the engine reading the
 // empty ones: a statement cut out of a text may carry them, `… AS staging_data;\n;`.
 TSqlStatement : @Build.Statement
-	= (with: WithClause & ?!"WITH"i)? & s: StatementBody & ';'* => @(Build.Dml.Preceded(SqlList.OwnOrNull(with), s, new SqlSpan(parserSpan.Start, parserSpan.Length)))
-	| c: BareCall & ';'*                                        => @(c)
+	= (with: WithClause & ?!"WITH"i)? & s: StatementBody & (trivia & ';')* => @(Build.Dml.Preceded(SqlList.OwnOrNull(with), s, new SqlSpan(parserSpan.Start, parserSpan.Length)))
+	| c: BareCall & (trivia & ';')*                                        => @(c)
 
 StatementBody : @Build.Statement
 	= s: TSqlInsert       => @(s)
@@ -2562,9 +2562,13 @@ DefinitionStatement : @Build.Statement
 // answers go the other way and are not followed here: after a `DECLARE` whose last variable
 // has no value, `DECLARE @x INT`, and after `RAISERROR (…)` it reads the `WITH` without the
 // `;`.
+//
+// A run of one valueless thing has no seam between its turns (§4.5), so the runs of semicolons,
+// commas and dots in this grammar are spaced by hand: `SELECT 1; ;` is two terminators with a space
+// between them, as `WITH (, a = 1)` and `a. .b` have spaces where the server allows them.
 SqlText : @Build.Statement[]
 	= first: FirstPiece & rest: SqlPiece* => @(Syntax.Listed(first, rest))
-	| ';'* & s: SqlPiece*                 => @(s ?? System.Array.Empty<Build.Statement>())
+	| (trivia & ';')* & s: SqlPiece*      => @(s ?? System.Array.Empty<Build.Statement>())
 
 // The first statement of a text may be a procedure's call without the word — `sp_who`,
 // `dbo.p 1, @a OUTPUT` — which the engine reads there and nowhere else: after a `;`, after
@@ -2573,10 +2577,10 @@ SqlText : @Build.Statement[]
 // begins both.
 FirstPiece : @Build.Statement
 	= s: SqlPiece                      => @(s)
-	| c: BareCall & (';'+ | ?!"WITH"i) => @(c)
+	| c: BareCall & ((trivia & ';')+ | ?!"WITH"i) => @(c)
 
 SqlPiece : @Build.Statement
-	= (with: WithClause & ?!"WITH"i)? & s: StatementBody & (';'+ | ?!"WITH"i & ?!Unseparated)
+	= (with: WithClause & ?!"WITH"i)? & s: StatementBody & ((trivia & ';')+ | ?!"WITH"i & ?!Unseparated)
 		=> @(Build.Dml.Preceded(SqlList.OwnOrNull(with), s, new SqlSpan(parserSpan.Start, parserSpan.Length)))
 
 // A statement not ended by `;` is not followed by one whose first word is not reserved: the
@@ -2587,7 +2591,7 @@ SqlPiece : @Build.Statement
 // and a block's first statement is none of this: `BEGIN ENABLE TRIGGER t1 ON o1 END` is read.
 Unseparated = "ENABLE"i | "DISABLE"i | "RECEIVE"i | "THROW"i | "MOVE"i | "GET"i | "SEND"i
 
-StatementList : @Build.Statement[] = ';'* & { s: SqlPiece+ } => @(s)
+StatementList : @Build.Statement[] = (trivia & ';')* & { s: SqlPiece+ } => @(s)
 
 // `BEGIN TRY` and `BEGIN TRANSACTION` open with the same word as a block, so both stand
 // in front of it. A `CATCH` may hold nothing — `BEGIN TRY SELECT 1; END TRY BEGIN CATCH END
@@ -2610,7 +2614,7 @@ StatementBlock : @Build.Statement
 // as the end it is, rather than as no statement following, which read a whole statement to
 // refuse it and left every statement read where its reading is thrown away.
 AtomicBody : @Build.Statement[]
-	= "BEGIN"i & "ATOMIC"i & "WITH"i & atomic: AtomicOptions & body: StatementList & "END"i & { ';'* } & ?=eof
+	= "BEGIN"i & "ATOMIC"i & "WITH"i & atomic: AtomicOptions & body: StatementList & "END"i & { (trivia & ';')* } & ?=eof
 		=> @(new Build.Statement[] { Build.Procedural.Compound(SqlList.Own(body), SqlList.OwnOrNull(atomic)) })
 
 // ── A natively compiled block's options ─────────────────────────────────────
@@ -4200,7 +4204,7 @@ OptionValue : @Ast.Expression
 	= "NULL"i                                          => @(Build.Values.Null())
 	| "OFF"i                                           => @(Build.Values.Reference("OFF"))
 	| "ON"i                                            => @(Build.Values.Reference("ON"))
-	| t: ('(' & Lexical.UnsignedNumericLiteral+ & ')') => @(Build.Values.Reference(t))
+	| t: ('(' & (trivia & Lexical.UnsignedNumericLiteral)+ & ')') => @(Build.Values.Reference(t))
 	| '(' & a: Arguments & ')'                         => @(new Build.Values.Call("", SqlList.Own(a)))
 
 	// A run of words, which several protocols spell their settings with:
@@ -5153,10 +5157,12 @@ SelectivePath : @string
 		  | "REMOVE"i & TSqlIdentifier
 		  | PromotedPath) => @(t)
 
+// The hints are a list, spaced like one: a run of one valueless rule has no seam between its
+// turns (§4.5), and `SINGLETON AS SQL INT` is two hints with a space between them.
 PromotedPath : @string
-	= name: TSqlIdentifier & '=' & path: Lexical.CharacterStringLiteral & PathHint*
+	= name: TSqlIdentifier & '=' & path: Lexical.CharacterStringLiteral & (trivia & PathHint)*
 		=> @(name)
-	| path: Lexical.CharacterStringLiteral & PathHint*
+	| path: Lexical.CharacterStringLiteral & (trivia & PathHint)*
 		=> @(path)
 
 PathHint = "AS"i & "XQUERY"i & Lexical.CharacterStringLiteral? & PathLength?
@@ -6089,7 +6095,7 @@ EndpointTcpOption : @Build.Clause
 	| "LISTENER_IP"i & '=' & t: EndpointAddress & when @(t is not null && Syntax.IsAddress(t)) on fail "Expected an IP address."
 		=> @(new Build.Clause.Option("LISTENER_IP", Build.Values.Reference(Syntax.Compacted(t)), Build.Clause.None))
 
-EndpointAddress = '(' & (Lexical.UnsignedNumericLiteral | '.' | ':')+ & ')'
+EndpointAddress = '(' & (trivia & (Lexical.UnsignedNumericLiteral | '.' | ':'))+ & ')'
 
 // What it speaks, and each language its own list; an empty bracket is read for all four.
 EndpointFor : @Build.Clause.Option
@@ -6337,10 +6343,10 @@ LibraryWith = "WITH"i & '(' & "LANGUAGE"i & '=' & Quoted & ')'
 // rejection `VALUE` or `PERCENTAGE` and its numbers unsigned, with no exponent. Each once
 // (`Msg 46547`, "attempted to set the option multiple times"), and nothing else (`Msg 102`).
 ExternalTableWith : @Build.Clause[]
-	= "WITH"i & '(' & ','* & items: ExternalTableItem* & ')' & when @(Build.Rules.NamedOnce(null, items)) on fail "Expected each option once."
+	= "WITH"i & '(' & (trivia & ',')* & items: ExternalTableItem* & ')' & when @(Build.Rules.NamedOnce(null, items)) on fail "Expected each option once."
 		=> @(items ?? [])
 
-ExternalTableItem : @Build.Clause = o: ExternalTableOption & ','* => @(o)
+ExternalTableItem : @Build.Clause = o: ExternalTableOption & (trivia & ',')* => @(o)
 
 ExternalTableOption : @Build.Clause = ?=(ExternalTableSyntax & OptionEnds) & o: OptionSetting => @(o)
 
@@ -6363,10 +6369,10 @@ ExternalName = TSqlIdentifier & ?!'.'
 // once either way (`Msg 102`). `CONNECTION_OPTIONS` holding what S3 cannot use is read and then
 // objected to (`Msg 12708`, `12709`), which is the value.
 DataSourceBody : @Build.Clause[]
-	= "WITH"i & '(' & ','* & items: DataSourceItem* & ')' => @(items ?? [])
+	= "WITH"i & '(' & (trivia & ',')* & items: DataSourceItem* & ')' => @(items ?? [])
 	| "SET"i & first: DataSourceChange & (',' & rest: DataSourceChange)* => @(Syntax.Listed(first, rest))
 
-DataSourceItem : @Build.Clause = o: DataSourceOption & ','* => @(o)
+DataSourceItem : @Build.Clause = o: DataSourceOption & (trivia & ',')* => @(o)
 
 DataSourceOption : @Build.Clause = ?=(DataSourceSyntax & OptionEnds) & o: OptionSetting => @(o)
 
@@ -6394,12 +6400,12 @@ DataSourceShared
 // `FORMAT_OPTIONS = (…)` is `Msg 102`. A compression or an encoding this server does not know is
 // read and objected to (`Msg 46508`). `SERDE_METHOD` and `PARSER_VERSION` are Hadoop's and
 // Synapse's, and `JSON` Azure SQL Edge's.
-FileFormatWith = "WITH"i & '(' & ','* & (FileFormatOption & ','*)* & ')'
+FileFormatWith = "WITH"i & '(' & (trivia & ',')* & (FileFormatOption & (trivia & ',')*)* & ')'
 
 FileFormatOption
 	= "FORMAT_TYPE"i & '=' & ("DELIMITEDTEXT"i | "RCFILE"i | "ORC"i | "PARQUET"i | "DELTA"i | "JSON"i)
 	| ("DATA_COMPRESSION"i | "SERDE_METHOD"i) & '=' & Quoted
-	| "FORMAT_OPTIONS"i & '(' & ','* & (FormatOption & ','*)* & ')'
+	| "FORMAT_OPTIONS"i & '(' & (trivia & ',')* & (FormatOption & (trivia & ',')*)* & ')'
 
 // A delimited text's: strings, a first row as a whole number, and whether a missing value takes
 // its type's default, `TRUE` or `FALSE` — not `ON`, not `1`, not `'TRUE'`.

@@ -1891,6 +1891,16 @@ made, so two operands are two tokens whether or not anything stood between them 
 question is asked of the tokens themselves, each of which records where it began and how
 long it is. The same grammar reads the same language either way, which is the point.
 
+The question is asked wherever the reading over characters crosses no seam between two
+tokens, and not only where a `~` is written: between the turns of a run of one valueless
+thing, so that `Several = Word*` stops at the space in `ab cd` over tokens too, and between
+the operands of a rule declared where `trivia = none`. What counts is whether a seam lies
+between the two tokens on the way the parse took, so `'(' & Word? ~ Num` reads `( 1` — where
+there is no word, the seam after the bracket is the last thing crossed — and not `(a 1`. A
+grammar in which one token is reached past a seam on one way and with none on another, as
+`Num` is there, has no single answer for that place over tokens, and is read over characters
+with a `GRAM5004` that names the token.
+
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.
 
