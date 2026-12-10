@@ -72,11 +72,94 @@ public sealed class SeamOverTokensTests
 		["a namespace without trivia"]    = "namespace N\n{\n\ttrivia = none\n\tPair = Lexical.Word & ':' & Lexical.Num\n}\nStart = N.Pair & ';'\n",
 	};
 
+	/// <summary>
+	/// Grammars a review read both ways: looks, optionals beside a glue, a rule entered past a seam
+	/// and tight, runs nested in runs, recursion through a glue, counts, recoveries.
+	/// </summary>
+	static readonly Dictionary<string, string> Reviewed = new()
+	{
+		["look-run"]                = "Start = ?=(Lexical.Word | Lexical.Num){2} & Lexical.Word & Lexical.Num\n",
+		["look-run2"]               = "Start = ?!(Lexical.Word & Lexical.Num?){2} & Lexical.Word & Lexical.Num\n",
+		["both-ctx-plain"]          = "R = Lexical.Word\nStart = '(' & R & ')' | Lexical.Num ~ R & ';'\n",
+		["both-ctx-run-only-seam"]  = "R = Lexical.Word*\nStart = '(' & R & ')'\n",
+		["both-ctx-run-only-tight"] = "R = Lexical.Word*\nStart = Lexical.Num ~ R & ';'\n",
+		["opt-opt"]                 = "Start = '(' & Lexical.Word? ~ Lexical.Num? & ')'\n",
+		["sign-opt"]                = "Start = '=' & '-'? ~ Lexical.Num? & ';'\n",
+		["nest-2"]                  = "Start = '(' & ((Lexical.Word | Lexical.Num)+ | '-')+ & ')'\n",
+		["nest-4"]                  = "Start = '(' & ((((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ & ')'\n",
+		["nest-6"]                  = "Start = '(' & ((((((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ & ')'\n",
+		["nest-8"]                  = "Start = '(' & ((((((((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ & ')'\n",
+		["nest-10"]                 = "Start = '(' & ((((((((((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ & ')'\n",
+		["nest-12"]                 = "Start = '(' & ((((((((((((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ | Lexical.Num)+ | '-')+ & ')'\n",
+		["look-run3"]               = "Start = ?=((Lexical.Word | Lexical.Num)+ & ';') & Lexical.Word & Lexical.Num & ';'\n",
+		["look-run4"]               = "Start = ?!((Lexical.Word | Lexical.Num)+ & ';') & Lexical.Word & Lexical.Num & ';' | Lexical.Word & Lexical.Num & ';' & ';'\n",
+		["glue-poslook"]            = "Start = Lexical.Word ~ ?=Lexical.Num & Lexical.Num\n",
+		["glue-neglook"]            = "Start = Lexical.Word ~ ?!Lexical.Num & (Lexical.Num | ';')\n",
+		["glue-paren-look"]         = "Start = Lexical.Word ~ ?='(' & '(' & Lexical.Num & ')' | Lexical.Word & '(' & ';' & ')'\n",
+		["opt-glue"]                = "Start = '=' & '-'? ~ Lexical.Num\n",
+		["opt-glue-start"]          = "Start = '-'? ~ Lexical.Num\n",
+		["both-ctx-run"]            = "R = Lexical.Word*\nStart = '(' & R & ')' | Lexical.Num ~ R & ';'\n",
+		["both-ctx-opt"]            = "R = Lexical.Word?\nStart = '(' & R & ')' | Lexical.Num ~ R & ';'\n",
+		["right-rec"]               = "E = Lexical.Word ~ E | Lexical.Num\nStart = '(' & E & ')'\n",
+		["left-rec-glue"]           = "E = E ~ Lexical.Num | Lexical.Word\nStart = E\n",
+		["left-rec-seam"]           = "E = E & Lexical.Num | Lexical.Word\nStart = E\n",
+		["left-rec-run"]            = "E = E & '-' & Lexical.Word* | Lexical.Num\nStart = E\n",
+		["count-open"]              = "Start = Lexical.Word{2,}\n",
+		["count-0-2"]               = "Start = '(' & Lexical.Word{0,2} & ')'\n",
+		["opt-seam"]                = "Start = Lexical.Word ~ trivia? ~ Lexical.Num\n",
+		["explicit-trivia"]         = "Start = Lexical.Word ~ trivia ~ Lexical.Num\n",
+		["nested-run-seq"]          = "Start = (Lexical.Word+ & ';')*\n",
+		["captured-turn"]           = "Start : @string = '(' & (w: Lexical.Word)* & ')' => @(string.Join(\"|\", w))\n",
+		["switch-run"]              = "Start = n: Lexical.Num & switch @(n.Length) { case 1: Lexical.Word* default: Lexical.Word }\n",
+		["atomic-run"]              = "Start = '(' & { Lexical.Word* } & ')'\n",
+		["run-of-rule-opt"]         = "W = Lexical.Word & Lexical.Num?\nStart = W*\n",
+		["run-tail-opt"]            = "Start = (Lexical.Num & Lexical.Word?)*\n",
+		["choice-mixed"]            = "Start = (Lexical.Word | '(' & Lexical.Num & ')')*\n",
+		["recover-run"]             = "Start = '(' & Lexical.Word* recover ';' & ')'\n",
+		["look-in-run"]             = "Start = (?!Lexical.Num & Lexical.Word)*\n",
+		["look-tail"]               = "Start = Lexical.Word ~ ?!Lexical.Word\n",
+		["glue-into-call"]          = "R = Lexical.Num | '(' & Lexical.Word & ')'\nStart = Lexical.Word ~ R\n",
+		["star-then-glue"]          = "Start = Lexical.Word* ~ Lexical.Num\n",
+	};
+
+	/// <summary>The reviewed grammars that are read over characters, with GRAM5004, and why.</summary>
+	static readonly Dictionary<string, string> OverCharacters = new()
+	{
+		["opt-opt"]        = "an optional entered past a seam and tight, before another",
+		["sign-opt"]       = "the same with a mark",
+		["opt-glue"]       = "an optional mark before a glue, after a seam",
+		["opt-glue-start"] = "the same at the start of the text",
+		["opt-seam"]       = "an optional seam between two glues",
+		["star-then-glue"] = "a run before a glue: no turns past the seam, some tight",
+		["both-ctx-run"]   = "a rule that may read nothing, called past a seam and tight",
+		["both-ctx-opt"]   = "the same with an optional",
+		["recover-run"]    = "a run that recovers is not written out",
+		["nest-2"]         = "a run whose turn holds a run that would be written out too",
+		["nest-4"]         = "the same, deeper",
+		["nest-6"]         = "the same, deeper",
+		["nest-8"]         = "the same, deeper",
+		["nest-10"]        = "the same, deeper",
+		["nest-12"]        = "the same, deeper",
+	};
+
+	/// <summary>
+	/// The deepest of the nested runs are compiled and not read: they fall back to characters, and
+	/// what grows with their depth is the reading over characters. A review also timed sixteen
+	/// levels, which compiles for most of a minute in that reading and is left out.
+	/// </summary>
+	static readonly HashSet<string> CompiledOnly = ["nest-10", "nest-12"];
+
+	/// <summary>The reviewed grammars no reading accepts: a repetition whose turn may read nothing.</summary>
+	static readonly HashSet<string> Refused = ["look-run", "look-run2"];
+
 	static readonly string[] Inputs =
 	[
 		"", "ab", "a b", "a  b c", "ab cd", "abc", " ab", "ab ", "a1", "a 1", "1a", "1 a", "a1b2", "a1 b2", "a 1b",
-		"(ab)", "(a b)", "( a b )", "(a 1)", "(a1)", "ab;", "ab ;", "a b;", "-a", "- a", "--a", "- -a", "-+a", "- +a",
-		"a-b", "a - b", "a--b", "ab:1;", "ab :1;", "ab: 1;", "ab:1 ;",
+		"(ab)", "(a b)", "( a b )", "(a 1)", "(a1)", "ab;", "ab ;", "a b;", "-a", "- a", "--a", "- -a", "-+a",
+		"- +a", "a-b", "a - b", "a--b", "ab:1;", "ab :1;", "ab: 1;", "ab:1 ;", "=1", "= 1", "=-1", "= -1", "= - 1",
+		"-1", "- 1", "1", "()", "( )", "1ab;", "1 ab;", "1a b;", "1;", "a1 2", "a 1 2", "a12", "a(1)", "a (1)",
+		"a(;)", "a (;)", "ab;cd;", "ab cd;", "ab;cd ;", "(a;b)", "(a b;)", "a1b", "a1 b", "1a1b", "1 a 1 b", "a;",
+		"a ;", "a1;", "a 1;"
 	];
 
 	public static TheoryData<string> Names => [.. Grammars.Keys];
@@ -89,6 +172,43 @@ public sealed class SeamOverTokensTests
 		var source     = Terminals + Grammars[name] + "parse Start\n";
 		var characters = Compile(source, lexical: false);
 		var tokens     = Compile(source, lexical: true);
+
+		foreach (var input in Inputs)
+			Assert.Equal((input, Read(characters, input)), (input, Read(tokens, input)));
+	}
+
+	public static TheoryData<string> ReviewedNames => [.. Reviewed.Keys];
+
+	/// <summary>
+	/// The reviewed grammars: read the same both ways, or read over characters where the token
+	/// reading has no single answer, and said so; in time either way.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(ReviewedNames))]
+	public void Reviewed_grammars_read_the_same_both_ways(string name)
+	{
+		var source = Terminals + Reviewed[name] + "parse Start\n";
+		var result = GramCompiler.Compile(source, Options(lexical: true));
+
+		if (Refused.Contains(name))
+		{
+			Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM4001");
+			Assert.Contains(GramCompiler.Compile(source, Options(lexical: false)).Diagnostics, static one => one.Id == "GRAM4001");
+
+			return;
+		}
+
+		Assert.Equal(
+			OverCharacters.ContainsKey(name),
+			result.Diagnostics.Any(static one => one.Id == "GRAM5004"));
+
+		EmittedCode.Quiet(result.Diagnostics, "GRAM4018", "GRAM5004");
+
+		if (CompiledOnly.Contains(name))
+			return;
+
+		var characters = Compile(source, lexical: false);
+		var tokens     = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
 
 		foreach (var input in Inputs)
 			Assert.Equal((input, Read(characters, input)), (input, Read(tokens, input)));
