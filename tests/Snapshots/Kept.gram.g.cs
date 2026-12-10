@@ -2235,12 +2235,12 @@ namespace DotGram.Snapshots
 				0, 0, 0, 0, 0, 0, 0, 0,
 		};
 
-		static readonly int[] Lex_DotGram_Accepts =
+		static readonly byte[] Lex_DotGram_Accepts =
 		{
 				0, 1, 2, 3, 4, 5, 5,
 		};
 
-		static readonly short[] Lex_DotGram_Cells =
+		static readonly sbyte[] Lex_DotGram_Cells =
 		{
 				-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 				-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1, 2, -1, 3, -1, 4, -1,
@@ -2261,7 +2261,7 @@ namespace DotGram.Snapshots
 				-1, -1,
 		};
 
-		static readonly long[] Lex_DotGram_States =
+		static readonly int[] Lex_DotGram_States =
 		{
 				0, 128, 128, 128, 128, 256, 256,
 		};
@@ -2335,7 +2335,7 @@ namespace DotGram.Snapshots
 			{
 				var c    = text[p];
 				var row  = Lex_DotGram_States[state];
-				var at   = c - (int)(row >> 32);
+				var at   = (int)c;
 				int next;
 
 				if ((uint)at < 128u)
@@ -2390,7 +2390,7 @@ namespace DotGram.Snapshots
 			{
 				var c    = text[p];
 				var row  = Lex_DotGram_States[state];
-				var at   = c - (int)(row >> 32);
+				var at   = (int)c;
 				int next;
 
 				if ((uint)at < 128u)

@@ -91,7 +91,9 @@ sealed partial class Machine
 		var table = _prefixCount++;
 		var name  = Prefix(table);
 		var helper = new Writer(0);
-		helper.Line($"private static readonly int[] {Prefix(table, "Next")} = new int[]");
+		var cell = NarrowestType.Of(rows.SelectMany(static row => row));
+
+		helper.Line($"private static readonly {cell}[] {Prefix(table, "Next")} = new {cell}[]");
 		using (helper.Block(""))
 			foreach (var row in rows) helper.Line(string.Join(", ", row) + ",");
 		helper.Line(";");
@@ -184,12 +186,18 @@ sealed partial class Machine
 			Debug.Assert(members[r].Count > 0, "A row is on the way to at least one literal.");
 		}
 
-		helper.Line($"private static readonly int[] {Prefix(table, "Depth")} = new int[] {{ {string.Join(", ", depth)} }};");
-		helper.Line($"private static readonly int[] {Prefix(table, "Longest")} = new int[] {{ {string.Join(", ", longest)} }};");
-		helper.Line($"private static readonly int[][] {Prefix(table, "Members")} = new int[][]");
+		// Each as narrow as its numbers: a depth and a length are characters of a literal, a
+		// member the number of an alternative.
+		var deep   = NarrowestType.Of(depth);
+		var length = NarrowestType.Of(longest);
+		var member = NarrowestType.Of(0, prefixes.Length - 1);
+
+		helper.Line($"private static readonly {deep}[] {Prefix(table, "Depth")} = new {deep}[] {{ {string.Join(", ", depth)} }};");
+		helper.Line($"private static readonly {length}[] {Prefix(table, "Longest")} = new {length}[] {{ {string.Join(", ", longest)} }};");
+		helper.Line($"private static readonly {member}[][] {Prefix(table, "Members")} = new {member}[][]");
 		using (helper.Block(""))
 			foreach (var row in members)
-				helper.Line($"new int[] {{ {string.Join(", ", row)} }},");
+				helper.Line($"new {member}[] {{ {string.Join(", ", row)} }},");
 		helper.Line(";");
 
 		// The number of the set each alternative refuses with, which the miss below hands to the

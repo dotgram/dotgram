@@ -1822,17 +1822,17 @@ namespace DotGram.Snapshots
 					0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 			};
 
-			static readonly int[] Lex_DotGram_Accepts =
+			static readonly byte[] Lex_DotGram_Accepts =
 			{
 					0, 6, 3, 5, 4, 2, 2, 3, 2, 2, 1,
 			};
 
-			static readonly short[] Lex_DotGram_Cells = Lex_DotGram_Decode(
+			static readonly sbyte[] Lex_DotGram_Cells = Lex_DotGram_Decode(
 				"43AC4A10DAEAF33AGA11GH14G181A10I118A10J37AJA26J53A10J37AJA4JK21J53A10J37AJA19JL6J5A"u8, 768);
 
-			static short[] Lex_DotGram_Decode(global::System.ReadOnlySpan<byte> cells, int count)
+			static sbyte[] Lex_DotGram_Decode(global::System.ReadOnlySpan<byte> cells, int count)
 			{
-				var decoded = new short[count];
+				var decoded = new sbyte[count];
 				var at      = 0;
 				var value   = 0;
 				var times   = 0;
@@ -1854,7 +1854,7 @@ namespace DotGram.Snapshots
 
 					if (one < 0x60)
 					{
-						var cell = (short)(value - 1);
+						var cell = (sbyte)(value - 1);
 
 						decoded[at++] = cell;
 
@@ -1869,7 +1869,7 @@ namespace DotGram.Snapshots
 				return decoded;
 			}
 
-			static readonly long[] Lex_DotGram_States =
+			static readonly int[] Lex_DotGram_States =
 			{
 					0, 128, 256, 128, 128, 384, 512, 256, 384, 640, 384,
 			};
@@ -1943,7 +1943,7 @@ namespace DotGram.Snapshots
 				{
 					var c    = text[p];
 					var row  = Lex_DotGram_States[state];
-					var at   = c - (int)(row >> 32);
+					var at   = (int)c;
 					int next;
 
 					if ((uint)at < 128u)
@@ -1998,7 +1998,7 @@ namespace DotGram.Snapshots
 				{
 					var c    = text[p];
 					var row  = Lex_DotGram_States[state];
-					var at   = c - (int)(row >> 32);
+					var at   = (int)c;
 					int next;
 
 					if ((uint)at < 128u)
@@ -2026,9 +2026,7 @@ namespace DotGram.Snapshots
 				}
 			}
 
-			static readonly byte[] RecognizeClassSeam0_DotGram = { 0,0,0,0,0,0,0,0,0,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClassSeam1_DotGram = { 0,0,0,0,0,0,0,0,0,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+			static readonly byte[] RecognizeClassSeam0_DotGram = { 0,0,0,0,0,0,0,0,0,3,3,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
 			static int ScanSeam_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos)
 			{
@@ -2038,8 +2036,8 @@ namespace DotGram.Snapshots
 				L0_turn:
 				if ((uint)p >= (uint)text.Length) goto L1_done;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClassSeam1_DotGram[c] != 0)) goto L1_done;
-				if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L3_or;
+				if (!(c <= 255 && (RecognizeClassSeam0_DotGram[c] & 2) != 0)) goto L1_done;
+				if (!(c <= 255 && (RecognizeClassSeam0_DotGram[c] & 1) != 0)) goto L3_or;
 				p++;
 				goto L0_turn;
 				L3_or: ;

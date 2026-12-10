@@ -2915,7 +2915,8 @@ static partial class CSharpEmitter
 		if (listed)
 		{
 			text.Append("\t/// <summary>The tables this parse has written, each once, in the order of their first value.</summary>\n");
-			text.Append("\tinternal int[] Written = new int[").Append(valueTypes.Count).Append("];\n");
+			text.Append("\tinternal ").Append(NarrowestType.Of(0, valueTypes.Count - 1)).Append("[] Written = new ")
+				.Append(NarrowestType.Of(0, valueTypes.Count - 1)).Append('[').Append(valueTypes.Count).Append("];\n");
 			text.Append("\tinternal int WrittenCount;\n");
 		}
 
@@ -3056,7 +3057,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			text.Append("\t/// <summary>A value written at <paramref name=\"slot\"/> of a table: raises the table's mark past it, and lists the table where the mark was zero.</summary>\n");
 			text.Append("\tinternal void Wrote(int table, ref int mark, int slot)\n\t{\n");
 			text.Append("\t\tif (slot < mark) return;\n");
-			text.Append("\t\tif (mark == 0) Written[WrittenCount++] = table;\n");
+			text.Append("\t\tif (mark == 0) Written[WrittenCount++] = (").Append(NarrowestType.Of(0, valueTypes.Count - 1)).Append(")table;\n");
 			text.Append("\t\tmark = slot + 1;\n\t}\n");
 		}
 

@@ -98,7 +98,8 @@ sealed partial class Machine
 			if (listed)
 			{
 				text.Append("\t/// <summary>The stacks this parse has pushed onto, each once, in the order of their first value.</summary>\n");
-				text.Append("\tinternal int[] Written = new int[").Append(written.Count).Append("];\n");
+				text.Append("\tinternal ").Append(NarrowestType.Of(0, written.Count - 1)).Append("[] Written = new ")
+					.Append(NarrowestType.Of(0, written.Count - 1)).Append('[').Append(written.Count).Append("];\n");
 				text.Append("\tinternal int WrittenCount;\n\n");
 			}
 

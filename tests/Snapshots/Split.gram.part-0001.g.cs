@@ -86,7 +86,7 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S5;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S5;
 					}
 					if (lookahead < 0 && !failure.Quiet && p >= failure.Doors) goto S5;
 					goto Return;
@@ -1277,7 +1277,7 @@ namespace DotGram.Snapshots
 					if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 					{
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S116;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S116;
 					}
 					if (lookahead < 0 && !failure.Quiet && p >= failure.Doors) goto S116;
 					goto S113;
