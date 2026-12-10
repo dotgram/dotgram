@@ -933,7 +933,9 @@ sealed class RoslynSymbolResolver(
 		// An experiment of a measurement (PhaseMetrics.Experiment, bit 64): a name whose last part no assembly
 		// of the compilation gives a type is no type however it is qualified, and is answered without asking the
 		// compilation once for every way it could be. Bit 16 asks all the same, and holds the two together.
-		var named = Named(qualifiedName);
+		// Asked only where the experiment, its self-check or its count (bit 1024) is on: without them the
+		// resolver does what it did, and a measurement of it holds none of this.
+		var named = (DotGram.Grammar.PhaseMetrics.Experiment & (64 | 16 | 1024)) == 0 || Named(qualifiedName);
 
 		if (!named)
 			DotGram.Grammar.PhaseMetrics.Count("Shell: types no assembly names");
@@ -958,8 +960,29 @@ sealed class RoslynSymbolResolver(
 		return resolved;
 	}
 
-	/// <summary>The names of the types of a compilation's assembly and of every assembly it references, without their arity.</summary>
-	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Compilation, HashSet<string>> TypeNames = new();
+	/// <summary>
+	/// The names of the types an assembly declares, without their arity: kept by the assembly, which a
+	/// compilation made from another by changing its sources shares with it, so that the names of the
+	/// references are read once a process and not once a compilation.
+	/// </summary>
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IAssemblySymbol, HashSet<string>> TypeNames = new();
+
+	/// <summary>The sets of the assemblies a compilation references, in a row, found once a compilation.</summary>
+	static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Compilation, HashSet<string>[]> Referenced = new();
+
+	static HashSet<string> NamesOf(IAssemblySymbol assembly)
+	{
+		var all = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var one in assembly.TypeNames)
+		{
+			var arity = one.IndexOf('`');
+
+			all.Add(arity < 0 ? one : one.Substring(0, arity));
+		}
+
+		return all;
+	}
 
 	/// <summary>
 	/// Whether an assembly of the compilation has a type by the last part of a name, generic or not: where
@@ -967,32 +990,31 @@ sealed class RoslynSymbolResolver(
 	/// </summary>
 	bool Named(string qualifiedName)
 	{
-		var name  = Keywords.TryGetValue(qualifiedName, out var framework) ? framework : qualifiedName;
-		var last  = Math.Max(name.LastIndexOf('.'), name.LastIndexOf('+')) + 1;
-		var tick  = name.IndexOf('`', last);
-		var names = TypeNames.GetValue(_compilation, static compilation =>
+		var name   = Keywords.TryGetValue(qualifiedName, out var framework) ? framework : qualifiedName;
+		var last   = Math.Max(name.LastIndexOf('.'), name.LastIndexOf('+')) + 1;
+		var tick   = name.IndexOf('`', last);
+		var simple = tick < 0 ? name.Substring(last) : name.Substring(last, tick - last);
+
+		// The compilation's own assembly is new with every compilation, and small: its names are read each
+		// time; a reference's are kept by the reference.
+		var sets = Referenced.GetValue(_compilation, static compilation =>
 		{
-			var all = new HashSet<string>(StringComparer.Ordinal);
+			var references = compilation.SourceModule.ReferencedAssemblySymbols;
+			var row        = new HashSet<string>[references.Length + 1];
 
-			void Add(IAssemblySymbol assembly)
-			{
-				foreach (var one in assembly.TypeNames)
-				{
-					var arity = one.IndexOf('`');
+			row[0] = NamesOf(compilation.Assembly);
 
-					all.Add(arity < 0 ? one : one.Substring(0, arity));
-				}
-			}
+			for (var at = 0; at < references.Length; at++)
+				row[at + 1] = TypeNames.GetValue(references[at], static assembly => NamesOf(assembly));
 
-			Add(compilation.Assembly);
-
-			foreach (var reference in compilation.SourceModule.ReferencedAssemblySymbols)
-				Add(reference);
-
-			return all;
+			return row;
 		});
 
-		return names.Contains(tick < 0 ? name.Substring(last) : name.Substring(last, tick - last));
+		foreach (var set in sets)
+			if (set.Contains(simple))
+				return true;
+
+		return false;
 	}
 
 	INamedTypeSymbol? ResolveType(string qualifiedName)

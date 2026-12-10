@@ -769,6 +769,30 @@ static class SharedRecursion
 			return _joins[steps] = join;
 		}
 
+		/// <summary>
+		/// Counts so many comparisons of letters as the search counts them, one at a time, and says whether the
+		/// count went past the effort at one of them: the search stops there, with the count as it then stood.
+		/// </summary>
+		bool Compared(int letters)
+		{
+			if (letters <= 0)
+				return false;
+
+			// The first of them at which the count is past the effort.
+			var first = Math.Max(1, _effort - _work + 1);
+
+			if (first <= letters)
+			{
+				_work += first;
+
+				return true;
+			}
+
+			_work += letters;
+
+			return false;
+		}
+
 		/// <summary>The steps of a side a plain letter can meet, in order: those whose ranges overlap its own, and those that are not plain.</summary>
 		List<int> Meeting(Joined join, FirstSets.First letter)
 		{
@@ -1131,26 +1155,16 @@ static class SharedRecursion
 						// with the work counted as though each had been compared: a letter that cannot meet
 						// another added one to the count and nothing else.
 						var meeting = join is not null && IsPlain(a) ? Meeting(join, a.Letter) : null;
-						var before  = _work;
-						var allowed = Math.Max(0, _effort - before);
+						var counted = 0;
 						var width   = meeting?.Count ?? other.Length;
 
 						for (var index = 0; index <= width; index++)
 						{
 							if (index == width)
 							{
-								if (meeting is not null)
-								{
-									// What the letters passed over would have added, and the cut among them.
-									if (join!.Lettered > allowed)
-									{
-										_work = before + allowed + 1;
-
-										return Told();
-									}
-
-									_work = before + join.Lettered;
-								}
+								// The letters after the last that could meet, counted as the others were.
+								if (meeting is not null && Compared(join!.Lettered - counted))
+									return Told();
 
 								break;
 							}
@@ -1167,16 +1181,14 @@ static class SharedRecursion
 							}
 							else
 							{
+								// This letter, and those passed over since the last that could meet: each a
+								// comparison the search counted, and stopped at where the count went past its effort.
 								var place = join!.Place[meeting[index]];
 
-								if (place >= allowed)
-								{
-									_work = before + allowed + 1;
-
+								if (Compared(place + 1 - counted))
 									return Told();
-								}
 
-								_work = before + place + 1;
+								counted = place + 1;
 							}
 
 							var joint = Meet(a.Letter, b.Letter);
