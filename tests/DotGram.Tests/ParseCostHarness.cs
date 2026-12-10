@@ -283,6 +283,22 @@ static class ParseCostHarness
 		return (image, null);
 	}
 
+	/// <summary>
+	/// That a subject compiled with the chain test taken away (<see cref="CostSubject.Unchained"/>) is one the build
+	/// refuses: a control flagged as exponential shows what the chain test keeps out only while the build keeps it out.
+	/// Nothing for any other subject.
+	/// </summary>
+	public static void AssertRefusedByTheChainTest(CostSubject subject)
+	{
+		if (!subject.Unchained)
+			return;
+
+		var (_, refusal) = Compile(subject with { Unchained = false });
+
+		Assert.NotNull(refusal);
+		Assert.StartsWith("GRAM5021", refusal, StringComparison.Ordinal);
+	}
+
 	/// <summary>Compiles a grammar and reads it on every pump and every variant; the parser is let go of afterwards.</summary>
 	public static CostReport Read(CostSubject subject)
 	{

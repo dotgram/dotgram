@@ -332,6 +332,8 @@ public sealed class ParseCostHarnessTests
 
 	static void Hold(CostSubject subject)
 	{
+		ParseCostHarness.AssertRefusedByTheChainTest(subject);
+
 		var watch  = Stopwatch.StartNew();
 		var report = ParseCostHarness.Read(subject);
 

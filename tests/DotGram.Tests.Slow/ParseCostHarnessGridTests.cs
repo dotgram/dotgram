@@ -67,6 +67,9 @@ public sealed class ParseCostHarnessGridTests
 	public void A_written_shape_is_read_as_it_is_held(string name, bool direct)
 	{
 		var subject = Subjects(direct).Single(one => one.Name == name);
+
+		ParseCostHarness.AssertRefusedByTheChainTest(subject);
+
 		var report  = ParseCostHarness.Read(subject);
 
 		TestContext.Current.SendDiagnosticMessage(report.Describe());
