@@ -22,8 +22,6 @@ Examples	DotGram.Examples.Formats.FixParser.g.cs	0649
 Examples	DotGram.Examples.Formats.FixedWidth.Tape.g.cs	0649
 Examples	DotGram.Examples.Formats.FixedWidth.Tape.g.cs	CS0649 // a table nothing writes still declares the field
 Examples	DotGram.Examples.Formats.FixedWidth.g.cs	0649
-Examples	DotGram.Examples.Formats.HttpParser.g.cs	0649
-Examples	DotGram.Examples.Formats.IniParser.g.cs	0649
 Examples	DotGram.Examples.Formats.JsonParser.g.cs	0649
 Examples	DotGram.Examples.Formats.JsonParser.g.cs	RS1035 // Read only to hand the caller's cultures to the thread the reading moves to; nothing here formats by them.
 Examples	DotGram.Examples.Formats.JsonParser.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
@@ -35,7 +33,6 @@ Examples	DotGram.Examples.Formats.XmlParser.g.cs	RS1035 // Read only to hand the
 Examples	DotGram.Examples.Formats.XmlParser.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Examples	DotGram.Examples.Formats.XmlParser.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
 Examples	DotGram.Examples.Formats.XmlParser.g.cs	RS1035 // This thread's own cultures, put back before it waits for the next reading.
-Examples	DotGram.Examples.Formats.YamlLite.g.cs	0649
 Examples	DotGram.Examples.Languages.Filter.g.cs	0649
 Examples	DotGram.Examples.Languages.Filter.g.cs	RS1035 // Read only to hand the caller's cultures to the thread the reading moves to; nothing here formats by them.
 Examples	DotGram.Examples.Languages.Filter.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
@@ -79,12 +76,10 @@ QueryLanguage	DotGram.QueryLanguage.QlGrammar.g.cs	RS1035 // Read only to hand t
 QueryLanguage	DotGram.QueryLanguage.QlGrammar.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 QueryLanguage	DotGram.QueryLanguage.QlGrammar.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
 QueryLanguage	DotGram.QueryLanguage.QlGrammar.g.cs	RS1035 // This thread's own cultures, put back before it waits for the next reading.
-Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs	0649
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs	RS1035 // Read only to hand the caller's cultures to the thread the reading moves to; nothing here formats by them.
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs	RS1035 // This thread's own cultures, put back before it waits for the next reading.
-Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.g.cs	0649
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.g.cs	RS1035 // Read only to hand the caller's cultures to the thread the reading moves to; nothing here formats by them.
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Sql	DotGram.Sql.PostgreSql.PostgreSqlParser.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
@@ -98,7 +93,6 @@ Sql	DotGram.Sql.Standard.SqlStandardParser.g.cs	RS1035 // Read only to hand the 
 Sql	DotGram.Sql.Standard.SqlStandardParser.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Sql	DotGram.Sql.Standard.SqlStandardParser.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.
 Sql	DotGram.Sql.Standard.SqlStandardParser.g.cs	RS1035 // This thread's own cultures, put back before it waits for the next reading.
-Sql	DotGram.Sql.TransactSql.TransactSqlParser.g.cs	0649
 Sql	DotGram.Sql.TransactSql.TransactSqlParser.g.cs	RS1035 // Read only to hand the caller's cultures to the thread the reading moves to; nothing here formats by them.
 Sql	DotGram.Sql.TransactSql.TransactSqlParser.g.cs	RS1035 // Read only to put this thread's own cultures back afterwards; nothing here formats by them.
 Sql	DotGram.Sql.TransactSql.TransactSqlParser.g.cs	RS1035 // The caller's cultures, set on the thread that does the caller's work.

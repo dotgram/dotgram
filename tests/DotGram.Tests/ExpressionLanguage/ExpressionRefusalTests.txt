@@ -1484,7 +1484,7 @@
 "(int x) => new System.ValueTuple<int, int>(x, 1) with { Item2 = x, } with{ }" | accepted | same
 "(int x) => \"a\" with { Length = x }" | threw InvalidOperationException Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => \"a\" " | accepted | same
-"(int x) => \"a\" with " | NoMatch at 15: Expected '.', '?', '[', "switch", "is", "as", '+', '-', '<', '>', "||", "&&", '|', '^', '&', "==", "!=", "<=", ">=", '*', '/', '%', "??" or end of input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => \"a\" with " | Starved at 15: Expected '.', '?', '[', "switch", "is", "as", '+', '-', '<', '>', "||", "&&", '|', '^', '&', "==", "!=", "<=", ">=", '*', '/', '%', "??" or end of input. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => \"a\" with { Len" | Starved at 25: Expected '='. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => \"a\" with { Length =" | Starved at 30: Expected an expression. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => \"a\" with { Length = x }" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same

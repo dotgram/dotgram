@@ -469,6 +469,14 @@ refuses at the `x` wanting a digit rather than at the point wanting the end. A s
 gave input back to itself hands back how far it read when it matches too, and that place is
 recorded in the scanned rule's name, as its refusal is.
 
+**Known gap: a look that decides a commit on input that ran out.** Under an atomic group (`{ }`) a
+look decides which alternative the group commits to. Where it decided on input that ran out — a
+positive look that held although something in it ran out, a negative look that held because its body
+did — more input may commit the group the other way and be accepted, and the refusal after the commit
+should be `Starved` (§7.5). Every reading says `NoMatch` there: `{ ?!"xab" & 'x' | "xab" } & 'y'` refuses
+`xa` at 1, though `xaby` reads, and `{ 'a' & ?!"bcd" | "abcd" } & 'q'` refuses `ab` at 1, though
+`abcdq` reads. Without the braces both are `Starved` at 2.
+
 `Failure` now also carries `Expected` — §0/§11's first tier, built live beside
 `Position` rather than re-derived afterward: every literal or element test that fails
 records, before it jumps, an already-built display array naming itself; a new furthest

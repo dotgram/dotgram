@@ -1266,6 +1266,9 @@ static partial class CSharpEmitter
 		// failure carries and its refusals keep (Refuse_DotGram): the engine's `reach`.
 		var readsRecovery = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsRecovery);
 
+		// Whether a reader by methods holds a positive look, whose refusals inside it say how far they got.
+		var looked = machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsPositiveLooks);
+
 		// Two of the failure's fields exist only where something writes them, and the trace's helpers
 		// read them only where they exist.
 		var quietField = quiets || valuing is not null || machines.Exists(static compiled => compiled.Machine.Quiets);
@@ -1289,8 +1292,10 @@ static partial class CSharpEmitter
 				// syntax was all flat declared a failure its lexical half could not compile.
 				(moreField ? FailureFields.ExpectedMore : 0) |
 				(graph.Publications.Any(publication => publication.YieldRecovery) ? FailureFields.RecoveryOrdinal : 0) |
-				// A reader's refusals inside a lookahead are counted on the failure (Refuse_DotGram).
+				// A reader's refusals inside a lookahead are counted on the failure (Refuse_DotGram), and
+				// where it holds a positive look, how far they got (Machine.ReadsPositiveLooks).
 				(machines.Exists(static compiled => compiled.Direct) ? FailureFields.Looking : 0) |
+				(looked ? FailureFields.Looked : 0) |
 				// How many readings of the trivia a reading is inside, where a rule both the trivia and
 				// the grammar call records as the call stands (Machine.CountsSeam).
 				(machines.Exists(static compiled => compiled.Machine.CountsSeam) ? FailureFields.Seaming : 0) |
@@ -1529,7 +1534,7 @@ static partial class CSharpEmitter
 			// And its form for a parser that reads tokens.
 			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave)
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")

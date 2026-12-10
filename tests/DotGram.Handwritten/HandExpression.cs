@@ -405,6 +405,7 @@ public static class HandExpression
 			LambdaExpression? lambda;
 			int               end;
 			int               furthest;
+			int               ranOut;
 
 			try
 			{
@@ -412,6 +413,7 @@ public static class HandExpression
 
 				end      = reader.Lambda(0, out lambda);
 				furthest = reader.Furthest;
+				ranOut   = reader.RanOut;
 			}
 			catch (Exception refused) when (IsRefusal(refused))
 			{
@@ -423,6 +425,7 @@ public static class HandExpression
 
 				end      = reader.Lambda(0, out _);
 				furthest = reader.Furthest;
+				ranOut   = reader.RanOut;
 
 				if (end == tokens.Count)
 					throw;
@@ -437,6 +440,11 @@ public static class HandExpression
 			// inside its last token, a reading that got as far as that token wants more input.
 			if (end > furthest)
 				furthest = end;
+
+			// Refused where a look that ran out of tokens began: starved there (Reader.RanOut).
+			if (furthest == ranOut)
+				return ExpressionParser.Match<LambdaExpression>.Failed(
+					ExpressionParser.Outcome.Starved, "Expected more input.", tokens.Starts[furthest], null, null);
 
 			return furthest < tokens.Count - (tokens.Cut ? 1 : 0)
 				? ExpressionParser.Match<LambdaExpression>.Failed(
@@ -471,6 +479,7 @@ public static class HandExpression
 			Expression? value;
 			int         end;
 			int         furthest;
+			int         ranOut;
 
 			try
 			{
@@ -478,6 +487,7 @@ public static class HandExpression
 
 				end      = body ? reader.HeldBody(0, out value) : reader.Assignment(0, out value);
 				furthest = reader.Furthest;
+				ranOut   = reader.RanOut;
 			}
 			catch (Exception refused) when (IsRefusal(refused))
 			{
@@ -487,6 +497,7 @@ public static class HandExpression
 
 				end      = body ? reader.HeldBody(0, out _) : reader.Assignment(0, out _);
 				furthest = reader.Furthest;
+				ranOut   = reader.RanOut;
 
 				if (end >= 0)
 					throw;
@@ -496,6 +507,9 @@ public static class HandExpression
 
 			if (end >= 0)
 				return Match.Success(value!, at, end == 0 ? -at : Over(tokens, end) - at);
+
+			if (furthest == ranOut)
+				return Match.Failed(ExpressionParser.Outcome.Starved, "Expected more input.", tokens.Starts[furthest], null, null);
 
 			return furthest < tokens.Count - (tokens.Cut ? 1 : 0)
 				? Match.Failed(ExpressionParser.Outcome.NoMatch, "Input does not match.", tokens.Starts[furthest], null, null)
@@ -1869,6 +1883,7 @@ public static class HandExpression
 
 		bool _build = build;
 		int  _furthest;
+		int  _ranOut = -1;
 
 		// The tops of the two stacks a reading gathers on (Tokens.Values and Tokens.Taken).
 		int _values;
@@ -1887,6 +1902,12 @@ public static class HandExpression
 
 		/// <summary>The furthest token looked at.</summary>
 		public readonly int Furthest => _furthest;
+
+		/// <summary>
+		/// The furthest token where the look for the brace after `with` ran out of tokens, or -1: the grammar's
+		/// look is refused there for want of input, and a reading refused there is starved (§7.5).
+		/// </summary>
+		public readonly int RanOut => _ranOut;
 
 		byte Kind(int i)
 		{
@@ -3762,6 +3783,10 @@ public static class HandExpression
 
 				read = copied;
 			}
+
+			// `with` and then the end: its brace may still come, so the look asking for it ran out.
+			if (IsWord(Peek(read)) && Peek(read + 1) == End && Cut(read) == "with" && read > _ranOut)
+				_ranOut = read;
 
 			while (true)
 			{

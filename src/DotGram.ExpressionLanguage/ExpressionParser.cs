@@ -897,7 +897,14 @@ namespace DotGram.ExpressionLanguage;
 	// a guard that refuses has read its word, and a word after an operand is what most texts
 	// that go wrong there have — `a + b  c` would be refused past the `c` rather than at it.
 	// Where a brace does follow, another word is refused past itself, as a misspelled `_` arm is.
-	Change : @Setting[] = ?=(Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
+	// The look asks for the brace through a negative look, whose body running out at the end of
+	// the input is its own business: a word at the end is no `with` the input was cut short in,
+	// and is refused where it stands as input that was there. Only `with` itself, at the end, is
+	// asked for its brace in the open, and is refused as starved (§7.5): more input may hold it.
+	Change : @Setting[] = ?=(?!(Word & ?!'{') & Word & '{' | ?!(?!WithWord) & Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
+
+	// `with`, held to its spelling as `Change` holds it, for the look there to ask.
+	WithWord = w: Word & when @(w == "with")
 
 	// `new(…)` with the type left out, as C# leaves it out where the place it stands in says what
 	// it is: `List<int> list = new();`, `Next = new() { … }`, `M(new(1))`. Built once that place
