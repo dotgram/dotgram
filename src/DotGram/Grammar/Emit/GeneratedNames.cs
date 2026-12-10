@@ -58,8 +58,9 @@ static partial class CSharpEmitter
 		"Value", "Measure", "Reread", "RereadFor",
 
 		// A publication's: its buffered reader, its iterator, the form a segmented grammar reads its
-		// lines by and the Try beside it; a call into the host's code.
-		"Buf", "BufBytes", "BufMemory", "BufBytesMemory", "Iterate", "Own", "TryOwn", "Host#",
+		// lines by and the Try beside it; a call into the host's code; where an occurrence a `find`
+		// searches for can begin, and the items it searches for (FindStarts).
+		"Buf", "BufBytes", "BufMemory", "BufBytesMemory", "Iterate", "Own", "TryOwn", "Host#", "Starts", "Starting",
 
 		// The iterator a trace build hands the sink to, of a publication or of one of the forms above.
 		"Traced", "TracedOwn",
