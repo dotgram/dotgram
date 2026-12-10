@@ -4202,8 +4202,13 @@ ordinary C# rules.
   that require rollback.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
-  changes while the input is read. The same holds of a `=>` construction whose value such a
-  check reads: that value is built during recognition, and it may depend only on its captures
+  changes while the input is read. So a hook asked again at the same position answers the
+  same: the same verdict and, for a recognizer, the same end and value, however often and from
+  whichever rule it is asked there. The build counts on it: the check that a counted cycle is
+  a chain (above) takes one method at one place as one answer, and the bound it gives does not
+  hold where a recognizer keeps a cursor, or a cache that changes what it answers. The same
+  holds of a `=>` construction whose value such a check reads: that value is built during
+  recognition, and it may depend only on its captures
   and the text. A reader over tokens remembers where a recursive rule failed — and, for the
   rules §4.7 names, where it succeeded and what it built — and answers the next entry there
   without reading it again (§6.5), which holds only if asking again could not have answered
