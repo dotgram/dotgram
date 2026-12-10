@@ -164,15 +164,24 @@ public sealed class RegroupingTests
 
 		var work = new List<long>();
 
+		// With it: each doubling's increment at most a quadratic's and a margin. Asked after every size, before the next
+		// is read, so that a parser that reads every grouping again fails here by name and does not run for hours at
+		// the next size.
 		foreach (var size in new[] { 16, 32, 64, 128 })
+		{
 			work.Add(Work(settled, Input(size)));
 
-		// With it: each doubling's increment at most a quadratic's and a margin.
-		for (var i = 2; i < work.Count; i++)
-		{
-			var exponent = Math.Log2((double)(work[i] - work[i - 1]) / Math.Max(1, work[i - 1] - work[i - 2]));
+			var i = work.Count - 1;
 
-			Assert.True(exponent <= 2.3, $"increment exponent {exponent:F2} ({string.Join(", ", work)})");
+			if (i > 0)
+				Assert.True(work[i] <= 8 * work[i - 1], $"{work[i]} at {size} levels after {work[i - 1]} at {size / 2}");
+
+			if (i > 1)
+			{
+				var exponent = Math.Log2((double)(work[i] - work[i - 1]) / Math.Max(1, work[i - 1] - work[i - 2]));
+
+				Assert.True(exponent <= 2.3, $"increment exponent {exponent:F2} ({string.Join(", ", work)})");
+			}
 		}
 	}
 
