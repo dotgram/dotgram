@@ -186,7 +186,7 @@ namespace DotGram.Snapshots
 						continue;
 					}
 
-					yield return Match<string>.Success(input.Substring(start, end - start), start, end - start);
+					yield return Match<string>.Cut(input, start, end - start);
 
 					// A rule that matches nothing would otherwise find it for ever.
 					start = end > start ? end : start + 1;
@@ -223,7 +223,7 @@ namespace DotGram.Snapshots
 						continue;
 					}
 
-					yield return Match<string>.Success(input.Substring(start, end - start), start, end - start);
+					yield return Match<string>.Cut(input, start, end - start);
 
 					// A rule that matches nothing would otherwise find it for ever.
 					start = end > start ? end : start + 1;
@@ -2847,12 +2847,13 @@ namespace DotGram.Snapshots
 				string? otherwise)
 			{
 				Outcome    = outcome;
-				Value      = value;
+				_value     = value;
 				Position   = position;
 				Length     = length;
 				_expected  = expected;
 				_tied      = tied;
 				_otherwise = otherwise;
+				_cut       = null;
 			}
 
 			/// <summary>Whether there is a value.</summary>
@@ -2865,7 +2866,33 @@ namespace DotGram.Snapshots
 			public Outcome Outcome { get; }
 
 			/// <summary>What was recognized. Meaningless unless <c>IsSuccess</c>.</summary>
-			public T Value { get; }
+			/// <remarks>
+			/// The text of an occurrence a <c>find</c> found in a string is cut from the string here, where it is
+			/// asked for, and again on each ask: a caller that reads where the occurrences are and not what they
+			/// say pays for none of them.
+			/// </remarks>
+			public T Value
+			{
+				get
+				{
+					return _cut == null ? _value : (T)(object)_cut.Substring((int)Position, Length);
+				}
+			}
+
+			private readonly T _value;
+
+			private readonly string? _cut;
+
+			private Match(string cut, int position, int length)
+				: this(Outcome.Success, default!, position, length, null, null, null)
+			{
+				_cut = cut;
+			}
+
+			internal static Match<T> Cut(string input, int position, int length)
+			{
+				return new Match<T>(input, position, length);
+			}
 
 			/// <summary>
 			/// Why nothing was recognized, or null.
