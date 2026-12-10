@@ -249,7 +249,9 @@ public sealed class TokenReadingFindingsTests
 	/// Over characters the same, where the place is the same: <c>'a'*</c> there is a run of
 	/// characters, and the space between two of them ends it. The two alternatives' <c>'z'</c>
 	/// is printed as the class it is read as there, <c>['z']</c>, but by the engine where the end
-	/// is written in place, which is not what this holds.
+	/// is written in place, which is not what this holds. Over tokens too <c>'a'*</c> is a run of
+	/// one thing with no seam between its turns (§4.5), so on <c>"a a b"</c> it stops at the first
+	/// space, and the refusal is said where it is over characters.
 	/// </para>
 	/// </remarks>
 	[Theory]
@@ -259,7 +261,7 @@ public sealed class TokenReadingFindingsTests
 	[InlineData("a b",   1,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
 	[InlineData("a b",   1,    2,    "NoMatch at 2: Expected 'z' or end of input.", null)]
 	[InlineData("a b",   0,    2,    "accepted",                                    null)]
-	[InlineData("a a b", 0,    null, "NoMatch at 4: Expected 'z' or end of input.", "NoMatch at 2: Expected 'z' or end of input.")]
+	[InlineData("a a b", 0,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
 	[InlineData("a c b", 2,    null, "NoMatch at 2: Expected 'z' or end of input.", null)]
 	[InlineData("ab z",  null, null, "NoMatch at 1: Expected 'z' or end of input.", null)]
 	public void A_refusal_at_the_end_over_tokens_is_said_alike_in_every_rendering(string input, int? at, int? length, string said, string? saidOverCharacters)
@@ -686,15 +688,20 @@ public sealed class TokenReadingFindingsTests
 	/// Starved, where the refusal is at the end of the text: the repetition's next turn wanted
 	/// more (§7.5), as <c>{ Lex.Text* } &amp; Lex.Text</c> is starved over characters.
 	/// </para>
+	/// <para>
+	/// Not where a space stands between two texts: a run of one valueless thing has no seam
+	/// between its turns (§4.5), so the run stops at the space over tokens as over characters,
+	/// and the text after it is the rule's last.
+	/// </para>
 	/// </remarks>
 	[Theory]
 	[InlineData("Lex.Text* & Lex.Text",       "\"bc\"",           null, null, "Starved 4 0",  "Success 0 4")]
-	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\"",   2,    null, "Starved 10 0", "Success 2 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\" x",   0,    8,    "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\" x", 2,    8,    "Starved 10 0", "Success 2 8")]
-	[InlineData("Lex.Text+ & Lex.Text",       "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
-	[InlineData("Lex.Text{1,3} & Lex.Text",   "\"a\" \"bc\"",     null, null, "Starved 8 0",  "Success 0 8")]
+	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\"",     null, null, "Success 0 8",  "same")]
+	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\"",   2,    null, "Success 2 8",  "same")]
+	[InlineData("Lex.Text* & Lex.Text",       "\"a\" \"bc\" x",   0,    8,    "Success 0 8",  "same")]
+	[InlineData("Lex.Text* & Lex.Text",       "x \"a\" \"bc\" x", 2,    8,    "Success 2 8",  "same")]
+	[InlineData("Lex.Text+ & Lex.Text",       "\"a\" \"bc\"",     null, null, "Success 0 8",  "same")]
+	[InlineData("Lex.Text{1,3} & Lex.Text",   "\"a\" \"bc\"",     null, null, "Success 0 8",  "same")]
 	[InlineData("Lex.Text? & Lex.Text",       "\"bc\"",           null, null, "Starved 4 0",  "Success 0 4")]
 	[InlineData("Lex.Text? & Lex.Text",       "x \"bc\" x",       2,    4,    "Starved 6 0",  "Success 2 4")]
 	[InlineData("Lex.Text? & Lex.Text",       "\"a\" \"bc\"",     null, null, "Success 0 8",  "same")]

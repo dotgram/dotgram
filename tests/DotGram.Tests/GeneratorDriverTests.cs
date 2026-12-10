@@ -3950,11 +3950,12 @@ public sealed class GeneratorDriverTests
 	/// </summary>
 	static string LexicalHost(int grammar, int count)
 	{
+		// Words spaced as a list: a run of one thing has no seam between its turns (§4.5).
 		var text = new StringBuilder()
 			.Append("wordboundary = ['a'..'z']\n")
 			.Append("trivia = { ' '* }\n")
 			.Append("namespace Token\n{\n\ttrivia = none\n\tName = ['a'..'z']+\n}\n")
-			.Append("Program = Word* & eof\n")
+			.Append("Program = (trivia & Word)* & eof\n")
 			.Append("Word = ")
 			.Append(string.Join(" | ", Keywords(grammar, count).Select(static word => "\"" + word + "\"")))
 			.Append(" | Token.Name\n")

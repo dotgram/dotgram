@@ -434,7 +434,7 @@ sealed partial class LexicalSplit
 						var (one, next, glued) = Walk(part, after, owner, refused);
 
 						if (glued)
-							kept.Add(Node.Glue.Instance);
+							kept.Add(new Node.Glue { Before = one });
 
 						if (one is not Node.Empty)
 							kept.Add(one);
@@ -743,6 +743,11 @@ sealed partial class LexicalSplit
 		}
 
 		/// <summary>A glue in front of a node, inside it where it is a sequence.</summary>
+		/// <remarks>
+		/// Said as nothing where it refuses: it stands in front of a turn or an alternative, whose
+		/// refusal there the reading over characters says where the token before ended, behind the
+		/// place the reading goes on to refuse at (<see cref="Node.Glue.Before"/>).
+		/// </remarks>
 		static Node Prepended(Node node)
 		{
 			return node is Node.Sequence(var parts)

@@ -1678,10 +1678,10 @@
 "(int x) x" | NoMatch at 8: Expected "=>". Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) x" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "" | Starved at 0: Expected "using" or '('. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) => x > > 1" | NoMatch at 15: Expected ~. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => x > > 1" | NoMatch at 15: Expected '>'. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => x > > 1" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) =>x > > 1" | NoMatch at 14: Expected ~. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
-"(int x) => x > > " | NoMatch at 15: Expected ~. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) =>x > > 1" | NoMatch at 14: Expected '>'. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
+"(int x) => x > > " | NoMatch at 15: Expected '>'. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => x | | 1" | NoMatch at 15: Input does not match 'Lambda'. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(int x) => x | " | Starved at 15: Expected an expression. Checkpoint { Scopes = 0, Declared = 1, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same
 "(in x) => x | | 1" | NoMatch at 1: Expected a type. Checkpoint { Scopes = 0, Declared = 0, Unsettled = 0, Imports = 0, Aliases = 0, Statics = 0, RefusedAt = -1, Refusal = , Deferred = False } | same

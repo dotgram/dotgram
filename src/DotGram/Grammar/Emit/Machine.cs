@@ -9694,6 +9694,11 @@ sealed partial class Machine
 		if (node is Node.Lookahead { BeforeSegmentEnd: true })
 			return [];
 
+		// A glue asks whether the next token touches the last, and what was wanted there is that
+		// token, which the reading over characters wants where the last one ended.
+		if (node is Node.Glue glue)
+			return glue.Before is { } before ? Displays(before, leading) : [];
+
 		// A literal or a class that holds the joiner, or every character but it, said or printed.
 		if (_graph.Segmented && node is Node.Literal or Node.Element && Unjoined(node) is { } unjoined)
 			return unjoined;

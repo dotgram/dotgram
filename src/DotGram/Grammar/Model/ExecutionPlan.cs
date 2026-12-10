@@ -156,6 +156,13 @@ sealed class ExecutionPlan
 
 					break;
 
+				// Over kinds, a token that has to touch the one before it is still one token: the
+				// glue is a comparison of two positions, written into the test (Machine.WrittenTest).
+				case Node.Sequence([Node.Glue, var touching]) when graph.OverKinds:
+					pending.Push(touching);
+
+					break;
+
 				case Node.Choice(var alternatives) { Selection: null }:
 					foreach (var alternative in alternatives)
 						pending.Push(alternative);

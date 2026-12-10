@@ -840,6 +840,13 @@ sealed partial class Machine
 			case Node.Sequence(var nodes) when nodes.Count == 1:
 				return WrittenTest(nodes[0]);
 
+			// A token that has to touch the one before it (LexicalSplit.Gaps.cs): its test, and the
+			// glue's comparison of where the last token ended and this one begins, the glue's own.
+			case Node.Sequence([Node.Glue, var touching]) when OverKinds:
+				return WrittenTest(touching) is { } touches
+					? $"({touches}) && (p == 0 || parserStarts[p - 1] + parserLengths[p - 1] == parserStarts[p])"
+					: null;
+
 			// Alternatives that each consume exactly one character and keep nothing are a
 			// disjunction, not a choice: whichever one matched, the position afterwards is the
 			// same and so is the continuation, so there is nothing to come back to.

@@ -296,6 +296,12 @@ abstract record Node
 	{
 		public static readonly Glue Instance = new();
 
+		/// <summary>
+		/// What the glue stands in front of, where the split placed it: a refusal there wants that,
+		/// as the reading over characters wants it where the token before ended. Not an operand.
+		/// </summary>
+		public Node? Before { get; init; }
+
 		public override string ToString()
 		{
 			return "~";
