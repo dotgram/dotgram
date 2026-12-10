@@ -143,7 +143,7 @@ static class C0Gen
 			{
 				var climber = 1 + random.Next(rules - 1);
 
-				g.Bodies[climber] = Climber(random, climber, rules);
+				g.Bodies[climber] = Climber(random, profile, climber, rules);
 			}
 
 			g.Root = 0;
@@ -177,7 +177,7 @@ static class C0Gen
 	/// A rule with strengths: atoms, and around them prefixes, infixes and postfixes whose operators are drawn from
 	/// so few texts that one input reads many ways.
 	/// </summary>
-	static Node Climber(Random random, int rule, int rules)
+	static Node Climber(Random random, Profile profile, int rule, int rules)
 	{
 		var alts = new List<Node>();
 
@@ -214,6 +214,20 @@ static class C0Gen
 
 		if (random.Next(3) == 0)
 			alts.Add(new Seq([new CallN(rule), new Lit(Operator()), new Strength(true, random.Next(4))]));
+
+		// A step that may read nothing: a recognizer of the host for its operator. A turn of the loop of steps that
+		// stood still ends the loop with its other steps not asked, so which steps the ceiling lets in decides what is read.
+		if (profile.Hosts > 0)
+		{
+			for (var still = random.Next(3); still > 0; still--)
+				alts.Add(random.Next(3) == 0
+					? new Seq([new CallN(rule), new Host(random.Next(2)), new CallN(rule), Stated()])
+					: new Seq([new CallN(rule), new Host(random.Next(2)), new Strength(true, random.Next(4))]));
+
+			// And a second prefix, so that one place is reached under two ceilings.
+			if (random.Next(2) == 0)
+				alts.Add(new Seq([new Lit(Operator()), new CallN(rule), new Strength(false, random.Next(4))]));
+		}
 
 		// In any order: the order of the atoms among themselves and of the steps among themselves is the order they are tried in.
 		for (var at = alts.Count - 1; at > 0; at--)

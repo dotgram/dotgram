@@ -1152,6 +1152,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 	readonly Dictionary<(long, long, string, int), int> _failedByPower = [];
 
+	/// <summary>Cells made, and calls refused from a list that is complete and empty.</summary>
+	public static long CellsMade, ServedNone;
+
 	public static long ServedFirst, ServedNext, SwitchedAtReturn, SwitchedAtEnd, ServedThenRead, Duplicates, CutByCell, CutByPlace, Completed, CutByCount, RereadCount, CutByWanted;
 
 	public Outcome Parse()
@@ -2023,6 +2026,7 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 			_cells[key] = cell = new Cell(rule, _p, key.Item3) { Power = power };
 			_kept++;
+			CellsMade++;
 		}
 
 		if (cell.Ends.Count > 0)
@@ -2035,7 +2039,11 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 		}
 
 		if (cell.Complete)
+		{
+			ServedNone++;
+
 			return 0;
+		}
 
 		return Begin(rule, cell, call, ref node) ? 1 : 0;
 	}

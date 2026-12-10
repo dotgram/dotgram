@@ -23,6 +23,9 @@ sealed class Real
 	/// </summary>
 	public Func<string, string>? ParseFourth, FindFourth;
 
+	/// <summary>What the fourth subject's memo did since it was last asked (<see cref="C0Farm.MemoCounters"/>): null where there is no fourth subject.</summary>
+	public Func<string>? MemoFourth;
+
 	/// <summary>Why a rendering is missing: the generator's error ids and first message, or the C# compiler's.</summary>
 	public string? RefusedMethods, RefusedEngine, RefusedFourth;
 
@@ -114,13 +117,79 @@ static class C0Farm
 	public static readonly string Fourth = Environment.GetEnvironmentVariable("C0_FOURTH") ?? "";
 
 	/// <summary>
-	/// The options of the engine with the memo. The one place the engine spike changes in the gate: today nothing
-	/// in the emitter reads a memo over characters, so the fourth subject is the engine itself, and the comparison
-	/// has to say "0 different" of it.
+	/// "memo" for <see cref="Fourth"/> is "engine" held to what the gate asks of a memo: it has to say what it did
+	/// (<see cref="MemoCounters"/>), and a family or a run in which it did nothing at all (made no cell, served
+	/// nothing, cut nothing) is not "the same" but not reached. A family on which the right memo only keeps things
+	/// apart is reached by its cells; that its ingredient is there is shown by <see cref="FourthBreak"/> alone.
+	/// </summary>
+	public static bool Strict => Fourth == "memo";
+
+	/// <summary>
+	/// The ingredient the engine's memo is to be built without (C0_FOURTH_BREAK, a control's name as the families
+	/// have it): the spike's own controls. The fourth subject then has to differ on the inputs of that control's
+	/// families; that is the spike's exit, checked by <c>c0 families</c>.
+	/// </summary>
+	public static readonly string FourthBreak = Environment.GetEnvironmentVariable("C0_FOURTH_BREAK") ?? "";
+
+	/// <summary>
+	/// The C# expression, inside the generated class, of what the memo did since the expression was last read:
+	/// "cells=3|served=4|switched=0|cut-cell=1|cut-place=0", any names, counts of events. The engine spike writes
+	/// it beside <see cref="WithMemo"/>. Today there is no memo and nothing to report.
+	/// </summary>
+	const string MemoCounters = "\"\"";
+
+	/// <summary>
+	/// The options of the engine with the memo. The one place the engine spike changes in the gate (with
+	/// <see cref="MemoCounters"/>): today nothing in the emitter reads a memo over characters, so the fourth subject
+	/// is the engine itself. What the spike owes here: the memo **armed from the first character** (the design arms
+	/// it past a budget, and a family's inputs are a few characters: unarmed, "the same" would mean "never ran"), and
+	/// built without the ingredient <see cref="FourthBreak"/> names where one is named.
 	/// </summary>
 	static GramCompilerOptions WithMemo(GramCompilerOptions options)
 	{
 		return options;
+	}
+
+	/// <summary>How much a memo did, from what it reports: the sum of its counts, and the report with the counts added up across readings.</summary>
+	public static long Did(string report, SortedDictionary<string, long>? into = null)
+	{
+		var sum = 0L;
+
+		foreach (var part in report.Split('|', StringSplitOptions.RemoveEmptyEntries))
+		{
+			var sign = part.LastIndexOf('=');
+
+			if (sign < 0 || !long.TryParse(part.AsSpan(sign + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count))
+				continue;
+
+			sum += count;
+
+			if (into != null)
+				into[part[..sign]] = into.GetValueOrDefault(part[..sign]) + count;
+		}
+
+		return sum;
+	}
+
+	/// <summary>
+	/// The messages the memo changes on purpose, as rules written before the engine has one: the name of the rule a
+	/// pair of answers falls under, or null where the fourth subject has to answer as the engine to the letter.
+	/// <list type="bullet">
+	/// <item>"tie cap": without a memo the list of what was expected at the furthest place reaches its cap exactly
+	/// on the inputs the memo is for, and the message ends ", among others"; with the memo the reading does not
+	/// come to the place so many times, and the message is whole. Both refuse, at one place, with one outcome.</item>
+	/// </list>
+	/// Nothing else: not the verdict, a value, the place, the outcome, nor any other wording.
+	/// </summary>
+	public static string? OnPurpose(string engine, string fourth)
+	{
+		var one = new RealAnswer(engine, false, 0);
+		var two = new RealAnswer(fourth, false, 0);
+
+		if (one.Threw != null || two.Threw != null || one.Accepted || two.Accepted || one.Position != two.Position || one.Outcome != two.Outcome)
+			return null;
+
+		return one.Error.Contains("among others", StringComparison.Ordinal) && !two.Error.Contains("among others", StringComparison.Ordinal) ? "tie cap" : null;
 	}
 
 	/// <summary>The parsers of a batch of grammars. Dispose of the context when they have been asked.</summary>
@@ -217,7 +286,7 @@ static class C0Farm
 						foreach (var source in result.Sources)
 							mine.Add(CSharpSyntaxTree.ParseText(source.Text, Parse, string.Create(CultureInfo.InvariantCulture, $"{name}-{index++}.cs"), Encoding.UTF8));
 
-						mine.Add(CSharpSyntaxTree.ParseText($"public partial class {name} {{ {host} }}", Parse, name + "-host.cs", Encoding.UTF8));
+						mine.Add(CSharpSyntaxTree.ParseText($"public partial class {name} {{ {host} {(subject == 'F' ? $"public static string C0Memo() {{ return {MemoCounters}; }}" : "")} }}", Parse, name + "-host.cs", Encoding.UTF8));
 					}
 				}
 				catch (Exception thrown) when (thrown is not OutOfMemoryException)
@@ -310,6 +379,7 @@ static class C0Farm
 				{
 					reals[index].ParseFourth = parse;
 					reals[index].FindFourth  = found;
+					reals[index].MemoFourth  = type.GetMethod("C0Memo")!.CreateDelegate<Func<string>>();
 				}
 				else if (name.EndsWith('E'))
 				{

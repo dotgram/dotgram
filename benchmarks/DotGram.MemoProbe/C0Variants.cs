@@ -65,6 +65,9 @@ static partial class C0Gate
 	[
 		"model", "real", "model+reread", "real+hosts+standing", "model+looks+ranout", "model+strengths", "model+nullturn",
 		"real+share+counted+twice", "model+strengths+share+looks", "real+looks+ranout", "model+hosts+standing+looks", "model+strengths+twice+counted",
+
+		// Strengths with a step that can stand still (the Critic's: no profile joined the two, and the ceiling is told only there).
+		"model+strengths+hosts", "real+strengths+hosts+standing",
 	];
 
 	// c0 which "<rules>" <input>…        every control and variant that answers otherwise than the design on an input

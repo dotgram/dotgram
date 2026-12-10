@@ -190,6 +190,14 @@ static partial class C0Gate
 
 		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"c0 real seed {seed} profile {profile}: {tally["grammars"]} grammars ({tally["grammars read by the generator's parser, methods"]} by methods, {tally["grammars read by the generator's parser, engine"]} by the engine), {tally["readings compared in the model"]} readings in the model, {tally["readings compared with the generator's parser"]} with the generator's parsers, {different} DIFFERENT"));
 
+		// Held to what the gate asks of a memo, a run in which the fourth subject's memo did nothing has compared nothing.
+		if (C0Farm.Strict && tally["memo of the fourth subject: readings it did something in"] == 0)
+		{
+			Console.WriteLine("c0 real: the fourth subject's memo was NOT REACHED in any reading (it reports nothing done): nothing was compared");
+
+			return 1;
+		}
+
 		return different == 0 && tally["worker failures"] == 0 ? 0 : 1;
 	}
 
@@ -593,7 +601,19 @@ static partial class C0Gate
 
 			tally.Add("readings compared with the fourth subject (the engine with the memo against the engine)");
 
-			if (fourth != engine)
+			// What the memo did in the reading: "the same" of a memo that did nothing says nothing.
+			var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+
+			tally.Add(C0Farm.Did(real.MemoFourth!(), counts) > 0 ? "memo of the fourth subject: readings it did something in" : "memo of the fourth subject: readings it did nothing in");
+
+			foreach (var (name, count) in counts)
+				tally.Add("memo of the fourth subject, " + name, count);
+
+			if (fourth != engine && C0Farm.OnPurpose(engine, fourth) is { } rule)
+			{
+				tally.Add("fourth subject: a message the memo changes on purpose (" + rule + ")");
+			}
+			else if (fourth != engine)
 			{
 				tally.Add("DIFFERENT fourth subject against the engine: whole parse");
 				Example("fourth subject", seed, index, text, g, "engine: " + engine, "fourth: " + fourth);

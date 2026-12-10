@@ -216,8 +216,8 @@ static partial class C0Gate
 		for (var at = 0; at < inPlace.Length; at++)
 			reals[inPlace[at]] = second[at];
 
-		Console.WriteLine("| family | class | ingredient | control | the design on its inputs | the control on them | generator's parsers | fourth subject | aimed: grammars, readings | design differs | control differs | control over the limit |");
-		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---:|---:|---:|");
+		Console.WriteLine("| family | class | ingredient | control | the design on its inputs | the control on them | the model's memo on them | generator's parsers | fourth subject | aimed: grammars, readings | design differs | control differs | control over the limit |");
+		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---:|---:|---:|");
 
 		for (var f = 0; f < chosen.Length; f++)
 		{
@@ -261,21 +261,45 @@ static partial class C0Gate
 			var apart   = false;
 			var fourth  = "—";
 
-			// The fourth subject, the engine with the memo: whatever the engine answers, to the letter.
+			// What the model's memo does on the family's inputs: a family on which it serves nothing and cuts nothing holds nothing.
+			var did = (Served: Machine.ServedFirst + Machine.ServedNext + Machine.ServedNone, Switched: Machine.SwitchedAtReturn + Machine.SwitchedAtEnd, Cut: Machine.CutByCell + Machine.CutByPlace + Machine.CutByWanted, Cells: Machine.CellsMade);
+
+			foreach (var input in family.Inputs)
+				foreach (var find in new[] { false, true })
+					Answers(g, input == "-" ? "" : input, "", find);
+
+			did = (Machine.ServedFirst + Machine.ServedNext + Machine.ServedNone - did.Served, Machine.SwitchedAtReturn + Machine.SwitchedAtEnd - did.Switched, Machine.CutByCell + Machine.CutByPlace + Machine.CutByWanted - did.Cut, Machine.CellsMade - did.Cells);
+
+			// Where it serves nothing and cuts nothing, the family holds what the memo must keep apart: the design is
+			// right by not acting, and only a memo built without the ingredient acts (the control; on the engine, its own).
+			var modelDid = string.Create(CultureInfo.InvariantCulture, $"{did.Cells} cells, served {did.Served}, switched {did.Switched}, cut {did.Cut}{(did.Served + did.Switched + did.Cut == 0 ? " (kept apart only)" : "")}");
+
+			// The fourth subject, the engine with the memo: whatever the engine answers, to the letter but for the
+			// messages the memo changes on purpose; and what its memo did on these inputs.
 			if (real.ParseFourth != null && real.ParseEngine != null)
 			{
-				var equal = 0;
+				var equal  = 0;
+				var counts = new SortedDictionary<string, long>(StringComparer.Ordinal);
+				var done   = 0L;
 
 				foreach (var input in family.Inputs)
 				{
-					var text = input == "-" ? "" : input;
+					var text   = input == "-" ? "" : input;
+					var engine = real.ParseEngine(text);
+					var with   = real.ParseFourth(text);
 
-					if (real.ParseFourth(text) == real.ParseEngine(text) && real.FindFourth!(text) == real.FindEngine!(text))
+					if ((with == engine || C0Farm.OnPurpose(engine, with) != null) && real.FindFourth!(text) == real.FindEngine!(text))
 						equal++;
+
+					done += C0Farm.Did(real.MemoFourth!(), counts);
 				}
 
-				fourth = string.Create(CultureInfo.InvariantCulture, $"same {equal}/{family.Inputs.Length}");
-				apart  = equal != family.Inputs.Length;
+				var breaks = family.Control.Length > 0 && C0Farm.FourthBreak == family.Control;
+
+				fourth = string.Create(CultureInfo.InvariantCulture, $"{(breaks ? "built without its ingredient: " : "")}same {equal}/{family.Inputs.Length}; its memo: {(done == 0 ? "NOT REACHED" : string.Join(", ", counts.Select(static pair => pair.Key + " " + pair.Value.ToString(CultureInfo.InvariantCulture))))}");
+
+				// Built without the family's ingredient, the engine's memo has to be told by the family's inputs: the spike's exit.
+				apart = breaks ? equal == family.Inputs.Length : equal != family.Inputs.Length || C0Farm.Strict && done == 0;
 			}
 			else if (C0Farm.Fourth.Length > 0)
 			{
@@ -396,7 +420,7 @@ static partial class C0Gate
 			if (!good0)
 				failed++;
 
-			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {family.Name} | {family.Class} | {family.Ingredient} | {(family.Control.Length == 0 ? "—" : family.Control)} | same {same}/{family.Inputs.Length} | {(family.Control.Length == 0 ? "—" : $"differs {tells}/{family.Inputs.Length}")} | {parsers} | {fourth} | {grammars}, {readings} | {design}{(slower > 0 ? $" ({slower} read in more steps with the memo than the limit, the plain machine under it)" : "")} | {(family.Control.Length == 0 ? "—" : control.ToString(CultureInfo.InvariantCulture))} | {(family.Control.Length == 0 ? "—" : over.ToString(CultureInfo.InvariantCulture))} |{(good0 ? "" : " **FAILS**")}"));
+			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {family.Name} | {family.Class} | {family.Ingredient} | {(family.Control.Length == 0 ? "—" : family.Control)} | same {same}/{family.Inputs.Length} | {(family.Control.Length == 0 ? "—" : $"differs {tells}/{family.Inputs.Length}")} | {modelDid} | {parsers} | {fourth} | {grammars}, {readings} | {design}{(slower > 0 ? $" ({slower} read in more steps with the memo than the limit, the plain machine under it)" : "")} | {(family.Control.Length == 0 ? "—" : control.ToString(CultureInfo.InvariantCulture))} | {(family.Control.Length == 0 ? "—" : over.ToString(CultureInfo.InvariantCulture))} |{(good0 ? "" : " **FAILS**")}"));
 
 			if (first != null)
 				Console.WriteLine("    " + first);
