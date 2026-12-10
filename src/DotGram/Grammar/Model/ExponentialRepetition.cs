@@ -93,8 +93,13 @@ static class ExponentialRepetition
 	/// A warning for every repetition told, at the rule it is written in: the graph's nodes carry
 	/// no place of their own, so the loop is spelled in the message for the author to find.
 	/// </summary>
+	/// <summary>Scratch (regular-islands census, never for main): handed every graph this analysis is asked of.</summary>
+	internal static Action<RecognitionGraph, LexicalSplit?>? CensusSeen;
+
 	public static IReadOnlyList<GramDiagnostic> Report(RecognitionGraph graph, LexicalSplit? lexical)
 	{
+		CensusSeen?.Invoke(graph, lexical);
+
 		var reported = new List<GramDiagnostic>();
 
 		// A grammar that publishes parsers under different substitutions checks each of them, and
