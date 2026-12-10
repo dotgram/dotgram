@@ -1,0 +1,39 @@
+static bool NewLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.NewLine(ref position);
+}
+
+// within indent / within NotStar / within NotPlus
+static bool OpenIndent(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.OpenAt(position, 0);
+}
+
+static bool OpenNotStar(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.OpenAt(position, 1);
+}
+
+static bool OpenNotPlus(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.OpenAt(position, 2);
+}
+
+public static bool Run(string text, Layout context)
+{
+	return TryParseDoc(text, context).IsSuccess;
+}
+
+public static int NotStarAt(string text, int position)
+{
+	var at = position;
+
+	return TryReadNotStar(text, ref at, out _) ? at : -1;
+}
+
+public static int NotPlusAt(string text, int position)
+{
+	var at = position;
+
+	return TryReadNotPlus(text, ref at, out _) ? at : -1;
+}

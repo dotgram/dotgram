@@ -11,8 +11,9 @@ sealed class MdParser
 	public required Func<string, Layout, Node[]?> Run { get; init; }
 	public required Func<string, Layout, string> Why { get; init; }
 
-	/// <summary>The grammar's <c>QuoteMark</c> read from a position: the prefix of a block quote, as the grammar wrote it.</summary>
+	/// <summary>The grammar's <c>QuoteMark</c> and <c>End</c> read from a position: what the prefixes are made of, as the grammar wrote them.</summary>
 	public required Func<string, int, int> QuoteRule { get; init; }
+	public required Func<string, int, Layout, int> EndRule { get; init; }
 
 	public static MdParser Of(string here, Reading reading, bool counts = false, bool quiet = false)
 	{
@@ -41,6 +42,7 @@ sealed class MdParser
 			Run      = compiled.Method<Func<string, Layout, Node[]?>>("Run"),
 			Why      = compiled.Method<Func<string, Layout, string>>("Why"),
 			QuoteRule = Environment.GetEnvironmentVariable("LAYOUT_SCANNER") == "1" ? QuoteMark : compiled.Method<Func<string, int, int>>("QuoteMarkAt"),
+			EndRule   = compiled.Method<Func<string, int, Layout, int>>("EndAt"),
 		};
 	}
 
@@ -70,14 +72,14 @@ sealed class MdParser
 	public Layout LayoutOf(Shadow shadow)
 	{
 		var layout = new Layout(shadow.Text);
-		var rule   = QuoteRule;
+		var quote  = QuoteRule;
+		var end    = EndRule;
 
-		if (Environment.GetEnvironmentVariable("LAYOUT_TRACE") == "1")
-			layout.Trace = [];
-
-		layout.Rules = [position => rule(layout.Text, position)];
-
-		return layout;
+		// The grammar's prefixes: of a block quote (`QuoteMark`), of a list item (`BlankRest | indent`, the
+		// first as its run of spaces and `End`), of indented code (`indent`).
+		return layout.Use(
+			[[0], [Layout.AfterSpaces(1), Layout.Indent], [Layout.Indent]],
+			[position => quote(layout.Text, position), position => end(layout.Text, position, layout)]);
 	}
 
 	/// <summary>The events of a document, or null with the refusal where the grammar refuses it.</summary>
@@ -120,6 +122,7 @@ static class MdRun
 			var watch   = Stopwatch.StartNew();
 			var results = new string[documents.Count];
 			var refused = 0;
+			long onLazy = 0, unopened = 0;
 
 			for (var index = 0; index < documents.Count; index++)
 			{
@@ -128,7 +131,10 @@ static class MdRun
 
 				try
 				{
-					(events, refusal, _) = parser.Events(documents[index]);
+					(events, refusal, var layout) = parser.Events(documents[index]);
+
+					onLazy   += layout.OpenedOnLazyLine;
+					unopened += layout.Unopened;
 				}
 				catch (Exception thrown) when (thrown is InvalidOperationException or IndexOutOfRangeException)
 				{
@@ -152,7 +158,7 @@ static class MdRun
 				}
 			}
 
-			Console.Error.WriteLine($"[{reading}] {documents.Count} documents in {watch.ElapsedMilliseconds} ms, {refused} refused");
+			Console.Error.WriteLine($"[{reading}] {documents.Count} documents in {watch.ElapsedMilliseconds} ms, {refused} refused; containers opened on a lazy line: {onLazy}; of no width, not opened: {unopened}");
 
 			if (first is null)
 			{

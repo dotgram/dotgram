@@ -7,7 +7,10 @@ namespace LayoutProbe;
 /// <summary>A logical line of a Python source and the block indented under it.</summary>
 public sealed record PyStatement(int Start, PyStatement[]? Body);
 
-/// <summary>The Python block grammar compiled in a reading.</summary>
+/// <summary>
+/// The Python block grammar compiled in a reading: the one without trivia, which says by hand which lines
+/// do not count, or the one with trivia, which leaves that to <c>newline</c>.
+/// </summary>
 sealed class PyParser
 {
 	public required Reading Reading { get; init; }
@@ -15,10 +18,13 @@ sealed class PyParser
 	public required Func<string, Layout, PyStatement[]?> Run { get; init; }
 	public required Func<string, Layout, string> Why { get; init; }
 
-	public static PyParser Of(string here, Reading reading, bool counts = false, bool quiet = false)
+	/// <summary>Whether the grammar's trivia reads a line whole, from a position: where the line ends, or -1. Null without trivia.</summary>
+	public Func<string, int, int>? Whole { get; init; }
+
+	public static PyParser Of(string here, Reading reading, bool counts = false, bool quiet = false, bool trivia = false)
 	{
-		var grammar  = File.ReadAllText(Path.Combine(here, "Python.gram"));
-		var members  = File.ReadAllText(Path.Combine(here, "HostPy.cs.txt"));
+		var grammar  = File.ReadAllText(Path.Combine(here, trivia ? "PythonTrivia.gram" : "Python.gram"));
+		var members  = File.ReadAllText(Path.Combine(here, trivia ? "HostPyTrivia.cs.txt" : "HostPy.cs.txt"));
 		var watch    = Stopwatch.StartNew();
 		var compiled = Compiled.Of(grammar, "PyGrammar", members, reading, counts);
 
@@ -36,7 +42,17 @@ sealed class PyParser
 			Compiled = compiled,
 			Run      = compiled.Method<Func<string, Layout, PyStatement[]?>>("Run"),
 			Why      = compiled.Method<Func<string, Layout, string>>("Why"),
+			Whole    = trivia ? compiled.Method<Func<string, int, int>>("WholeAt") : null,
 		};
+	}
+
+	/// <summary>The containers of a reading of a text: told of the grammar's trivia where it has one.</summary>
+	public Layout LayoutOf(string text)
+	{
+		var layout = new Layout(text);
+		var whole  = Whole;
+
+		return whole is null ? layout : layout.Skipping(position => whole(text, position));
 	}
 
 	/// <summary>
@@ -81,11 +97,11 @@ sealed class PyParser
 	public (List<int[]>? Lines, string? Refusal, Layout Layout) Lines(string source)
 	{
 		var shadow = new Shadow(Prepared(source), 8);
-		var layout = new Layout(shadow.Text);
+		var layout = LayoutOf(shadow.Text);
 		var top    = Run(shadow.Text, layout);
 
 		if (top is null)
-			return (null, Why(shadow.Text, new Layout(shadow.Text)), layout);
+			return (null, Why(shadow.Text, LayoutOf(shadow.Text)), layout);
 
 		if (layout.Depth != 0 || layout.Open != 0)
 			return (null, $"blocks left open: depth {layout.Depth}, constructs {layout.Open}", layout);
@@ -122,7 +138,7 @@ static class PyRun
 	/// Reads a JSON array of Python sources, parses each in every reading, holds the readings to one
 	/// another, and writes for each source its logical lines as [line, depth] pairs.
 	/// </summary>
-	public static int Docs(string here, string input, string output, string[] only)
+	public static int Docs(string here, string input, string output, string[] only, bool trivia = false)
 	{
 		var documents = new List<string>();
 
@@ -138,11 +154,13 @@ static class PyRun
 			if (only.Length > 0 && !only.Contains(reading.ToString()))
 				continue;
 
-			var parser  = PyParser.Of(here, reading);
+			var parser  = PyParser.Of(here, reading, trivia: trivia);
 			var watch   = Stopwatch.StartNew();
 			var results = new string[documents.Count];
 			var refused = 0;
 			long read   = 0;
+			long onLazy = 0;
+			long asked  = 0;
 
 			for (var index = 0; index < documents.Count; index++)
 			{
@@ -151,7 +169,10 @@ static class PyRun
 
 				try
 				{
-					(lines, refusal, _) = Ladders.Deeply(() => parser.Lines(documents[index]));
+					(lines, refusal, var layout) = Ladders.Deeply(() => parser.Lines(documents[index]));
+
+					onLazy += layout.OpenedOnLazyLine;
+					asked  += layout.Trivial;
 				}
 				catch (InvalidOperationException thrown)
 				{
@@ -174,7 +195,7 @@ static class PyRun
 				}
 			}
 
-			Console.Error.WriteLine($"[{reading}] {documents.Count} sources, {read} characters in {watch.ElapsedMilliseconds} ms, {refused} refused");
+			Console.Error.WriteLine($"[{reading}] {documents.Count} sources, {read} characters in {watch.ElapsedMilliseconds} ms, {refused} refused; blocks opened on a lazy line: {onLazy}; trivia asked of a line: {asked}");
 
 			if (first is null)
 			{

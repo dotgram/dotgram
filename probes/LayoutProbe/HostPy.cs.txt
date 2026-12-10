@@ -13,7 +13,7 @@ static bool LazyLine(ParserInput<char> input, ref int position, Layout context)
 // within indent
 static bool OpenBlock(ParserInput<char> input, ref int position, Layout context)
 {
-	return context.PushIndent(position);
+	return context.OpenAt(position);
 }
 
 public static PyStatement[]? Run(string text, Layout context)

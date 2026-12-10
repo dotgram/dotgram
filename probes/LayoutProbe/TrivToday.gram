@@ -1,0 +1,24 @@
+@using LayoutProbe;
+
+// The same language as Triv.gram as today's seams read it: trivia at every seam, the one after
+// `newline` among them, and every line a line. It is what an author who knows today's trivia would write.
+
+context : @Layout
+
+trivia = { (' ' | Comment)* }
+
+File       : @string[] = v: Statements & eol? & eof => @(v)
+Statements : @string[] = Statement & (@NewLine & Statement)*
+Statement  : @string   = h: Head & b: Block? => @(Triv.Show(h, b))
+Head       : @string   = Word ~ (trivia ~ Word)*
+Block      : @string[] = ':' & @NewLine & ' '+ & v: Scoped(BlockIn) => @(v)
+BlockIn    : @string[] = @OpenIndent & Statements
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+Comment = '#' ~ [^ '\n' | '\r']*
+Word    = { ['a'..'z']+ }
+
+parse File

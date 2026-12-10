@@ -20,6 +20,15 @@ try
 		case "python":
 			return PyRun.Docs(here, args[1], args[2], args[3..]);
 
+		case "pytrivia":
+			return PyRun.Docs(here, args[1], args[2], args[3..], trivia: true);
+
+		case "triv":
+			return Triv.Run(here);
+
+		case "nest":
+			return Nest.Run();
+
 		case "ladder":
 			return Ladders.Run(here, args[1..]);
 
@@ -40,7 +49,7 @@ try
 		}
 
 		default:
-			Console.Error.WriteLine("usage: LayoutProbe toy");
+			Console.Error.WriteLine("usage: LayoutProbe toy | triv | nest | docs <in> <out> | python <in> <out> [readings] | pytrivia <in> <out> [readings] | ladder [family or case] | one <case> <methods|engine> <sizes> | check <grammar>");
 
 			return 2;
 	}

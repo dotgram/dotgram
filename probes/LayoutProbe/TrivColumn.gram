@@ -1,0 +1,34 @@
+@using LayoutProbe;
+
+// The same language as Triv.gram under the other rule that was weighed: trivia stays at every seam, the
+// one after `newline` among them, and a block is as wide as the column of its first character that is
+// not trivia. Lines that trivia reads whole do not count here either.
+//
+//     Block = ':' & newline & (Statements within indent)
+//
+// What it lacks is a way to say that a line stands exactly at its block's column: the white space
+// `indent` leaves is trivia's.
+
+context : @Layout
+
+trivia = { (' ' | Comment)* }
+
+File       : @string[] = @Start & v: Statements & @Finish & eof => @(v)
+Statements : @string[] = Statement & (@NewLine & Statement)*
+Statement  : @string   = h: Head & b: Block? => @(Triv.Show(h, b))
+Head       : @string   = Word ~ (trivia ~ Word)*
+Block      : @string[] = ':' & @NewLine & v: Scoped(BlockIn) => @(v)
+BlockIn    : @string[] = @OpenIndent & Statements
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) ~ v: body ~ when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) ~ v: body => v
+
+Comment = '#' ~ [^ '\n' | '\r']*
+Word    = { ['a'..'z']+ }
+
+Whole = trivia ~ (?=eol | eof)
+
+parse File
+
+positional parse Whole as ReadWhole

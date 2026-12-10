@@ -13,20 +13,20 @@ static bool LazyLine(ParserInput<char> input, ref int position, Layout context)
 // within QuoteMark: the prefix is the grammar's rule, read at every later line.
 static bool OpenQuote(ParserInput<char> input, ref int position, Layout context)
 {
-	return context.PushRule(position, 0);
+	return context.OpenAt(position, 0);
+}
+
+// within (BlankRest | indent): a list item, for which a blank line is blank whole, as the line driver the
+// probe is held to (and commonmark.js) reads it.
+static bool OpenItem(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.OpenAt(position, 1);
 }
 
 // within indent
 static bool OpenIndent(ParserInput<char> input, ref int position, Layout context)
 {
-	return context.PushIndent(position);
-}
-
-// within (Blank | indent): a list item, for which a blank line is blank whole, as the line driver the
-// probe is held to (and commonmark.js) reads it.
-static bool OpenItem(ParserInput<char> input, ref int position, Layout context)
-{
-	return context.PushIndent(position, -1, true);
+	return context.OpenAt(position, 2);
 }
 
 public static Node[]? Run(string text, Layout context)
@@ -43,10 +43,18 @@ public static string Why(string text, Layout context)
 	return match.IsSuccess ? "" : match.Error + " at " + match.Position;
 }
 
-// The prefix of a block quote read by the grammar's own rule, from a position: where it ended, or -1.
+// The rules prefixes are made of, each read by the grammar's own rule from a position: where it ended, or -1.
 public static int QuoteMarkAt(string text, int position)
 {
 	var at = position;
 
 	return TryReadQuoteMark(text, ref at, out _) ? at : -1;
+}
+
+// This one is read through the grammar's shared reader, which takes the support type though the rule asks nothing of it.
+public static int EndAt(string text, int position, Layout context)
+{
+	var at = position;
+
+	return TryReadEnd(text, ref at, context, out _) ? at : -1;
 }

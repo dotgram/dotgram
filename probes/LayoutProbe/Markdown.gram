@@ -8,7 +8,7 @@
 //     lazyline                     @LazyLine     a line break the containers do not all continue
 //     Body within Prefix           Scoped(...) around a rule that calls @OpenQuote before its body
 //     Body within indent           Scoped(...) around a rule that calls @OpenIndent before its body
-//     Body within (Blank | indent) the same with @OpenItem
+//     Body within (BlankRest | indent)   the same with @OpenItem
 //     tabs = 4                     the host spreads tabs to their stops before the text is read
 //
 // Everything else is the language as it is. `eol` and `eof` are the built-in ones: a line break as it
@@ -271,4 +271,9 @@ TitleRun(stop) : @Seg = (?!stop & [^ '\\' | '\n' | '\r'] | '\\' & [^ '\n' | '\r'
                         => @(new Seg(parserSpan.Start, parserSpan.Length))
 
 parse Document
+
+// The rules the prefixes are made of, where the support type can call them. A list item's prefix,
+// `BlankRest | indent`, is handed over as its parts: the run of spaces, which the support type reads once
+// a line as a scanner that keeps where a run ended would, and `End` after it.
 positional parse QuoteMark as ReadQuoteMark
+positional parse End as ReadEnd

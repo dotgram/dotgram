@@ -1,0 +1,8 @@
+
+// Whether trivia reads a line whole, asked of the grammar's own trivia: where the line ends, or -1.
+public static int WholeAt(string text, int position)
+{
+	var at = position;
+
+	return TryReadWhole(text, ref at, out _) ? at : -1;
+}

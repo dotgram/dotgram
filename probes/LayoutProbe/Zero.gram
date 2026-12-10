@@ -1,0 +1,39 @@
+@using LayoutProbe;
+
+// Containers whose prefix reads nothing, nested: what a line costs under them.
+//
+//     '=' & newline & (Blocks within indent)      an indent of no width: the section begins where its line does
+//     '#' & newline & (Blocks within NotStar)     a prefix that only looks: lines that do not begin with '*'
+//     '%' & newline & (Blocks within NotPlus)     a second one, to nest the two in turn
+
+context : @Layout
+
+trivia = none
+
+// The rules have values, so that what a construct hands on is a value and not the text it read: the engine
+// looks for where a captured text began, and in a rule that reaches itself that search has a cost of
+// its own, which is not the containers' (the probe's `nest` shows it by itself).
+
+Doc     : @int[] = Blocks & eol? & eof
+Blocks  : @int[] = Entry & (@NewLine & Entry)*
+Entry   : @int   = Section | Line
+Section : @int   = '=' & @NewLine & v: Scoped(IndentIn) => @(v.Length)
+                 | '#' & @NewLine & v: Scoped(StarIn) => @(v.Length)
+                 | '%' & @NewLine & v: Scoped(PlusIn) => @(v.Length)
+Line    : @int   = ['a'..'z']+ => @(1)
+
+IndentIn : @int[] = @OpenIndent & Blocks
+StarIn   : @int[] = @OpenNotStar & Blocks
+PlusIn   : @int[] = @OpenNotPlus & Blocks
+
+NotStar = ?!'*'
+NotPlus = ?!'+'
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+parse Doc
+
+positional parse NotStar as ReadNotStar
+positional parse NotPlus as ReadNotPlus

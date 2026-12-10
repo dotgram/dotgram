@@ -1,0 +1,44 @@
+@using LayoutProbe;
+
+// A small language of blocks by indentation that has trivia, read under the rule proposed for a rule
+// that has trivia and says `newline`:
+//
+//   - a line that trivia reads whole does not count: `newline` passes it, whatever its indentation;
+//   - no trivia is read at the seam after `newline`: the next operand begins where the prefixes ended
+//     (written `~` here, where the generator would withhold the seam itself);
+//   - a whole parse begins as a line does and ends past the lines that do not count (@Start, @Finish).
+//
+//     Block = ':' & newline & ' '+ & (Statements within indent)
+//
+// Trivia inside a line is what it always was.
+
+context : @Layout
+
+trivia = none
+
+File : @string[] = @Start & v: Lines.Statements & @Finish & eof => @(v)
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+Comment = '#' & [^ '\n' | '\r']*
+Word    = { ['a'..'z']+ }
+
+// What the support type asks of a line: does trivia read all of it?
+Whole = Lines.trivia & (?=eol | eof)
+
+namespace Lines
+{
+    trivia = { (' ' | Comment)* }
+
+    Statements : @string[] = Statement & (@NewLine ~ Statement)*
+    Statement  : @string   = h: Head & b: Block? => @(Triv.Show(h, b))
+    Head       : @string   = Word ~ (trivia ~ Word)*
+    Block      : @string[] = ':' & @NewLine ~ ' '+ ~ v: Scoped(BlockIn) => @(v)
+    BlockIn    : @string[] = @OpenIndent ~ Statements
+}
+
+parse File
+
+positional parse Whole as ReadWhole

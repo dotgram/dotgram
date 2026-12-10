@@ -1,0 +1,102 @@
+@using LayoutProbe;
+
+// The block structure of a Python source, as Python.gram reads it, written with trivia: the white space
+// and the comments between the pieces of a logical line are trivia, and what `newline` does in a rule
+// that has trivia does the rest. Lines of comment alone and blank lines are passed whatever their
+// indentation, and the indentation of a line that counts is the grammar's to read, not trivia's.
+//
+//     Statements = Statement & (newline & Statement)*
+//     Block      = newline & ' '+ & (Statements within indent)
+//
+// `~` stands where the generator would withhold the seam after `newline` itself; @Start and @Finish
+// stand for what a whole parse of a rule that reads lines does where it begins and ends. Python.gram
+// says the same with `trivia = none`, and has to say by hand which lines do not count.
+
+context : @Layout
+
+trivia = none
+
+File : @PyStatement[] = @Start & (Lines.Indented | Lines.Statements | Empty) & @Finish & eof
+
+Empty = none
+
+Scoped(body)     : body = { ScopedTry(body) | ScopedFail(body) }
+ScopedTry(body)  : body = when @(context.Enter(parserSpan.Start)) & v: body & when @(context.Leave()) => v
+ScopedFail(body) : body = when @(context.Abort(parserSpan.Start)) & v: body => v
+
+Space   = [' ' | '\f']
+Comment = '#' & [^ '\n' | '\r']*
+
+// What the support type asks of a line: does trivia read all of it?
+Whole = Lines.trivia & (?=eol | eof)
+
+namespace Lines
+{
+    trivia = { (Space | Comment)* }
+
+    // A first statement that is indented opens a block, as it does for the tokenizer.
+    Indented   : @PyStatement[] = v: Scoped(BlockIn) => @(v)
+
+    Statements : @PyStatement[] = Statement & (@NewLine ~ Statement)*
+    Statement  : @PyStatement   = Logical & b: Block? => @(new PyStatement(parserSpan.Start, b))
+
+    Block      : @PyStatement[] = @NewLine ~ v: Scoped(BlockIn) => @(v)
+    BlockIn    : @PyStatement[] = ' '+ ~ @OpenBlock ~ Statements
+
+    // A logical line: its pieces, with trivia between them.
+    Logical = Piece & (trivia & Piece)*
+}
+
+// ---- the pieces of a logical line ---------------------------------------------------------------
+
+Piece = String | Group | Joined | Word | [^ ' ' | '\f' | '\n' | '\r' | '#' | '\'' | '"' | '(' | '[' | '{' | '\\' | WordChar]
+
+WordChar = ['A'..'Z' | 'a'..'z' | '0'..'9' | '_' | '\u0080'..'\uFFFF']
+Word     = { WordChar+ }
+
+// A backslash before a line break joins the next line.
+Joined = '\\' & eol
+
+// Inside brackets a line break is white space.
+Group = '(' & Inside* & ')' | '[' & Inside* & ']' | '{' & Inside* & '}'
+
+Inside = Space | eol | Comment | String | Group | Joined | Word
+       | [^ ' ' | '\f' | '\n' | '\r' | '#' | '\'' | '"' | '(' | '[' | '{' | ')' | ']' | '}' | '\\' | WordChar]
+
+// ---- strings ---------------------------------------------------------------------------------------
+
+String = Formatted | Plain
+
+Plain = (['r' | 'R' | 'u' | 'U' | 'b' | 'B']{1,2} & ?=['\'' | '"'])? & Quoted
+
+Quoted = "'''" & { (?!"'''" & ('\\' & (eol | any) | any))* } & "'''"
+       | "\"\"\"" & { (?!"\"\"\"" & ('\\' & (eol | any) | any))* } & "\"\"\""
+       | '\'' & { ('\\' & (eol | any) | [^ '\'' | '\\' | '\n' | '\r'])* } & '\''
+       | '"' & { ('\\' & (eol | any) | [^ '"' | '\\' | '\n' | '\r'])* } & '"'
+
+// f-strings and t-strings: a replacement field holds an expression, with strings and brackets of its
+// own, and a format specification that may hold fields again.
+Formatted = (['f' | 'F' | 't' | 'T'] & ['r' | 'R']? | ['r' | 'R'] & ['f' | 'F' | 't' | 'T']) & ?=['\'' | '"'] & FormattedQuoted
+
+FormattedQuoted = "'''" & { (?!"'''" & (Escape | Doubled | Field(any) | any))* } & "'''"
+                | "\"\"\"" & { (?!"\"\"\"" & (Escape | Doubled | Field(any) | any))* } & "\"\"\""
+                | '\'' & { (?!'\'' & (Escape | Doubled | Field(NoBreak) | NoBreak))* } & '\''
+                | '"' & { (?!'"' & (Escape | Doubled | Field(NoBreak) | NoBreak))* } & '"'
+
+NoBreak = [^ '\n' | '\r']
+Escape  = '\\' & ?=['{' | '}'] | '\\' & (eol | any)
+Doubled = "{{" | "}}"
+
+Field(spec) = '{' & FieldPart* & (':' & (Field(spec) | ?!['{' | '}'] & spec)*)? & '}'
+
+FieldPart = '(' & FieldInside* & ')' | '[' & FieldInside* & ']' | '{' & FieldInside* & '}'
+          | Comment | String | "!=" | Word
+          | [^ '}' | ':' | '#' | '\'' | '"' | '(' | '[' | '{' | WordChar]
+
+FieldInside = '(' & FieldInside* & ')' | '[' & FieldInside* & ']' | '{' & FieldInside* & '}'
+            | Comment | String | Word
+            | [^ ')' | ']' | '}' | '#' | '\'' | '"' | '(' | '[' | '{' | WordChar]
+
+parse File
+
+positional parse Whole as ReadWhole

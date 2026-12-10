@@ -1,0 +1,44 @@
+// newline: a line break, the lines that do not count, and the prefix of every open block.
+static bool NewLine(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.NewLine(ref position);
+}
+
+// within indent
+static bool OpenBlock(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.OpenAt(position);
+}
+
+// What a whole parse of a rule that reads lines does where it begins and where it ends.
+static bool Start(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.Start(ref position);
+}
+
+static bool Finish(ParserInput<char> input, ref int position, Layout context)
+{
+	return context.Finish(ref position);
+}
+
+public static PyStatement[]? Run(string text, Layout context)
+{
+	var match = TryParseFile(text, context);
+
+	return match.IsSuccess ? match.Value : null;
+}
+
+public static string Why(string text, Layout context)
+{
+	var match = TryParseFile(text, context);
+
+	return match.IsSuccess ? "" : match.Error + " at " + match.Position;
+}
+
+// Whether trivia reads a line whole, asked of the grammar's own trivia: where the line ends, or -1.
+public static int WholeAt(string text, int position)
+{
+	var at = position;
+
+	return TryReadWhole(text, ref at, out _) ? at : -1;
+}
