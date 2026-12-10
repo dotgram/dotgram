@@ -196,7 +196,7 @@ sealed partial class Machine
 		// way the search for the synchronization keeps right above it while the synchronization is read.
 		using (atRecovered.Block("if (turnMarked >= 0 && entries[turnMarked].Kind == ParserEntry.PendingRecovery && " +
 			"(turnMarked + 1 == entries.Count || " +
-			$"entries[turnMarked + 1].Kind == ParserEntry.Choice && entries[turnMarked + 1].State == {Mark(Lands, advance)}))"))
+			$"entries[turnMarked + 1].Kind == ParserEntry.Choice && entries[turnMarked + 1].State == {Inspected(advance)}))"))
 		{
 			CountTurnWalk(atRecovered);
 			atRecovered.Line("recoveryFrom = entries[turnMarked].Position;");
@@ -217,7 +217,7 @@ sealed partial class Machine
 			// Against the mark and not the number: what the entry holds is what `Resuming`
 			// wrote above, and that is the state under the number it is written with.
 			atRecovered.Line(
-				$"if (candidate.Kind == ParserEntry.PendingRecovery && candidate.State == {Mark(Lands, asked)})");
+				$"if (candidate.Kind == ParserEntry.PendingRecovery && candidate.State == {Inspected(asked)})");
 			using (atRecovered.Block(""))
 			{
 				atRecovered.Line("recoveryFrom = candidate.Position;");
@@ -226,7 +226,7 @@ sealed partial class Machine
 			}
 			atRecovered.Line(
 				"if (!recoveryBoundary && candidate.Kind == ParserEntry.Choice && " +
-				$"candidate.State == {Mark(Lands, advance)})");
+				$"candidate.State == {Inspected(advance)})");
 			using (atRecovered.Block(""))
 			{
 				atRecovered.Line("recoveryTo = candidate.Position;");
@@ -282,7 +282,7 @@ sealed partial class Machine
 						atAfter.Line("parser.Truncate(entries.Count - 1, entries);");
 					atAfter.Line("entries.RemoveAt(entries.Count - 1);");
 					atAfter.Line(
-						$"if (given.RepeatIndex == repeat && given.State == {Mark(Lands, asked)} && " +
+						$"if (given.RepeatIndex == repeat && given.State == {Inspected(asked)} && " +
 						"(given.Kind == ParserEntry.Dead || given.Kind == ParserEntry.Choice)) break;");
 				}
 
@@ -450,7 +450,7 @@ sealed partial class Machine
 		writer.Line("var turnMarked = entries[repeat].State;");
 		writer.Line(
 			"if (turnMarked <= repeat || turnMarked >= entries.Count || entries[turnMarked].RepeatIndex != repeat || " +
-			$"entries[turnMarked].State != {Mark(Lands, attempt)} || " +
+			$"entries[turnMarked].State != {Inspected(attempt)} || " +
 			"(entries[turnMarked].Kind != ParserEntry.Choice && entries[turnMarked].Kind != ParserEntry.Dead && " +
 			"entries[turnMarked].Kind != ParserEntry.PendingRecovery))");
 		writer.Then("turnMarked = -1;");
@@ -508,7 +508,7 @@ sealed partial class Machine
 			// as Dead after success, or becomes PendingRecovery when its choice unwinds.
 			// Unlike a cached arena offset, the marker follows rollback and nested loops.
 			writer.Line(
-				$"if (choice.RepeatIndex == repeat && choice.State == {Mark(Lands, attempt)} && " +
+				$"if (choice.RepeatIndex == repeat && choice.State == {Inspected(attempt)} && " +
 				"(choice.Kind == ParserEntry.Choice || choice.Kind == ParserEntry.Dead || " +
 				"choice.Kind == ParserEntry.PendingRecovery)) break;");
 		}

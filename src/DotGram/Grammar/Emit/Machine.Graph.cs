@@ -88,6 +88,25 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// A state a body compares an arena entry's number with, written as a mark like any other.
+	/// </summary>
+	/// <remarks>
+	/// Here the number is data rather than a place to go: recovery and re-entry walk the arena
+	/// back and find an entry by the state it holds. Two states may do the same thing and still
+	/// not be one state to such a test, so a state named this way is never merged with another
+	/// (<see cref="Minimise"/>).
+	/// </remarks>
+	string Inspected(int state)
+	{
+		_inspected.Add(state);
+
+		return Mark(Lands, state);
+	}
+
+	/// <summary>The states some body compares an arena entry's number with.</summary>
+	readonly HashSet<int> _inspected = [];
+
+	/// <summary>
 	/// A state named in a body: the fence, what naming it means, the number, the fence.
 	/// </summary>
 	/// <remarks>

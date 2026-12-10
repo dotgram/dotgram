@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DotGram.Grammar.Emit;
@@ -84,6 +85,9 @@ sealed partial class Machine
 		// this runs until it stops finding any. It converges because a state is only ever
 		// pointed at an earlier one.
 		while (Merge(signposts))
+			Rewrite(Resolve(signposts));
+
+		if (Minimise(signposts))
 			Rewrite(Resolve(signposts));
 
 		// What is left is what can still be got to. A rule compiled into every one of its
@@ -354,6 +358,173 @@ sealed partial class Machine
 			else
 			{
 				first.Add(_bodies[i], i);
+			}
+		}
+
+		return merged;
+	}
+
+	/// <summary>
+	/// Merges every set of states that behave alike: the same text, where each state either one
+	/// names is, in turn, one that behaves alike.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <see cref="Merge"/> finds the states whose text is the same once what they name has been
+	/// merged — bottom-up, so it never sees two loops that go round alike, nor two states that
+	/// differ only in naming two states that are themselves alike only by the same argument.
+	/// This is the other end: every state that ends by jumping starts in one class, and a class
+	/// is split by the text of its states with each named state replaced by its class, until no
+	/// split is left (Moore's refinement). What is left is the coarsest partition in which every
+	/// state of a class runs the same code and goes on to states of the same classes — so each
+	/// can stand in for the others wherever the parse is, and the class is written once.
+	/// </para>
+	/// <para>
+	/// Left out, each in a class of its own: a state whose number something reads as data —
+	/// an entry the arena is searched for (<see cref="Inspected"/>), a state a publication begins at
+	/// (what the trace, the root's <c>on fail</c> and re-entry are told by the number) — and,
+	/// for the same reason as in <see cref="Merge"/>, a state that does not end by jumping.
+	/// </para>
+	/// </remarks>
+	bool Minimise(int?[] signposts)
+	{
+		var count     = _states.Count;
+		var candidate = new bool[count];
+		var external  = new HashSet<int>();
+
+		foreach (var root in _roots)
+			external.Add(Resolved(root));
+
+		foreach (var entry in _entries.Values)
+			external.Add(Resolved(entry));
+
+		foreach (var entry in _wholeEntries.Values)
+			external.Add(Resolved(entry));
+
+		foreach (var entry in _leadEntries.Values)
+			external.Add(Resolved(entry));
+
+		foreach (var root in _tracedRoots.Keys)
+			external.Add(Resolved(root));
+
+		foreach (var state in _inspected)
+			external.Add(Resolved(state));
+
+		var any = 0;
+
+		for (var i = 0; i < count; i++)
+		{
+			candidate[i] = signposts[i] is null && Tail(_raw[i]) is not null && !external.Contains(i + First);
+
+			if (candidate[i])
+				any++;
+		}
+
+		if (any < 2)
+			return false;
+
+		// Each body cut once into its literal text and the states it names, by kind.
+		var pieces = new List<string>[count];
+		var named  = new List<(char Kind, int State)>[count];
+
+		for (var i = 0; i < count; i++)
+		{
+			if (!candidate[i])
+				continue;
+
+			var body = _raw[i];
+			var text = new List<string>();
+			var refs = new List<(char, int)>();
+			var at   = 0;
+
+			while (true)
+			{
+				var opened = body.IndexOf(Fence, at);
+
+				if (opened < 0)
+				{
+					text.Add(body.Substring(at));
+
+					break;
+				}
+
+				var closed = body.IndexOf(Fence, opened + 1);
+
+				text.Add(body.Substring(at, opened - at));
+				refs.Add((body[opened + 1], Resolved(int.Parse(body.Substring(opened + 2, closed - opened - 2), CultureInfo.InvariantCulture))));
+
+				at = closed + 1;
+			}
+
+			pieces[i] = text;
+			named[i]  = refs;
+		}
+
+		// A state outside the candidates is its own class, told apart from every candidate class.
+		var classes = new int[count];
+		var total   = 1;
+
+		while (true)
+		{
+			var keys    = new Dictionary<string, int>(StringComparer.Ordinal);
+			var next    = new int[count];
+			var builder = new StringBuilder();
+
+			for (var i = 0; i < count; i++)
+			{
+				if (!candidate[i])
+					continue;
+
+				builder.Clear();
+
+				for (var k = 0; k < named[i].Count; k++)
+				{
+					builder.Append(pieces[i][k]).Append(Fence).Append(named[i][k].Kind);
+
+					var index = named[i][k].State - First;
+
+					if (index >= 0 && index < count && candidate[index])
+						builder.Append('c').Append(classes[index].ToString(CultureInfo.InvariantCulture));
+					else
+						builder.Append('s').Append(named[i][k].State.ToString(CultureInfo.InvariantCulture));
+
+					builder.Append(Fence);
+				}
+
+				builder.Append(pieces[i][^1]);
+
+				var key = builder.ToString();
+
+				if (!keys.TryGetValue(key, out var id))
+					keys.Add(key, id = keys.Count);
+
+				next[i] = id;
+			}
+
+			classes = next;
+
+			if (keys.Count == total)
+				break;
+
+			total = keys.Count;
+		}
+
+		var first  = new Dictionary<int, int>();
+		var merged = false;
+
+		for (var i = 0; i < count; i++)
+		{
+			if (!candidate[i])
+				continue;
+
+			if (first.TryGetValue(classes[i], out var same))
+			{
+				signposts[i] = same + First;
+				merged       = true;
+			}
+			else
+			{
+				first.Add(classes[i], i);
 			}
 		}
 

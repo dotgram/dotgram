@@ -8215,7 +8215,7 @@ sealed partial class Machine
 					atAfter.Line("parser.Truncate(entries.Count - 1, entries);");
 
 				atAfter.Line("entries.RemoveAt(entries.Count - 1);");
-				atAfter.Line($"if (given.Kind == ParserEntry.Choice && given.RepeatIndex == repeat && given.State == {Mark(Lands, exit)}) break;");
+				atAfter.Line($"if (given.Kind == ParserEntry.Choice && given.RepeatIndex == repeat && given.State == {Inspected(exit)}) break;");
 			}
 
 			atAfter.Line($"goto {Label(atAfter, exit)};");

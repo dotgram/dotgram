@@ -220,7 +220,7 @@ sealed partial class Machine
 		if (!Reentrant.ContainsKey(rule))
 			return;
 
-		var root  = $"reentryRoot == {Mark(Lands, _entries[rule])}";
+		var root  = $"reentryRoot == {Inspected(_entries[rule])}";
 		var index = EngineRuleIndex(rule).ToString(CultureInfo.InvariantCulture);
 
 		if (Counts(rule))
