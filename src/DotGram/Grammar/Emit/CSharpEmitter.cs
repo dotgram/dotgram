@@ -907,6 +907,26 @@ static partial class CSharpEmitter
 			Publish(null);
 		}
 
+		// The searches the `find`s make for where an occurrence can begin, one a rule, written where
+		// one of its forms asks: a text searched from a string is not, and a window is searched for the
+		// items alone, since a text could stand across its end.
+		var searched = new HashSet<RuleSymbol>();
+
+		foreach (var compiled in machines)
+			foreach (var publication in compiled.Publications)
+			{
+				if (compiled.Machine.BufferedInput || StartsOf(graph, publication, options, tracing) is not { } start)
+					continue;
+
+				var streams = Streams(graph, publication, overKinds) && !options.BufferedInput && !publication.BufferedInput;
+
+				if ((start.Prefix.Length == 0 || streams) && searched.Add(publication.Rule))
+				{
+					EmitStartsMethod(file, publication.Rule, publication.Rule.Declaration?.Name ?? publication.Rule.Name, start);
+					file.Line();
+				}
+			}
+
 		// What a publication read from a reader or lines may do differently from one read from a string.
 		if (diagnostics is not null && graph.Context is not null)
 			foreach (var compiled in machines)
@@ -2925,6 +2945,7 @@ static partial class CSharpEmitter
 			Probes      = probes,
 			Input       = stringInput,
 			Named       = ElementNamed(compiled.Machine, publication),
+			Starts      = StartsOf(graph, publication, options, tracing),
 		};
 
 		if (publication.Kind == PublishKind.Yield)
@@ -4769,6 +4790,30 @@ file.Line("return spare;");
 		{
 			using (file.Block("for (var start = 0; start <= input.Length; )"))
 			{
+				// Where an occurrence can begin, searched for rather than tried (FindStarts): a text every
+				// occurrence begins with where there is one, the items one can begin with otherwise.
+				if (text.Starts is { Prefix.Length: > 0 } starting)
+				{
+					// The item in hand first, as the search over items does (EmitStartsMethod).
+					using (file.Block($"if (start >= input.Length || input[start] != {Char(starting.Prefix[0])})"))
+					{
+						file.Line($"start = input.IndexOf({Quoted(starting.Prefix)}, start, global::System.StringComparison.Ordinal);");
+						file.Line();
+						file.Line("if (start < 0)");
+						file.Then("yield break;");
+					}
+
+					file.Line();
+				}
+				else if (text.Starts is not null)
+				{
+					file.Line($"start = {StartsMethodOf(publication.Rule)}(global::System.MemoryExtensions.AsSpan(input), start);");
+					file.Line();
+					file.Line("if (start < 0)");
+					file.Then("yield break;");
+					file.Line();
+				}
+
 				file.Line(text.Probes && limited is not null
 					? $"var failure = new {FailureType} {{ Quiet = true, Limits = limits }};"
 					: $"var failure = new {FailureType} {{ Quiet = true }};");
@@ -7404,6 +7449,9 @@ file.Line("return spare;");
 
 		/// <summary>What reads the rule: <c>methods</c>, <c>flat</c> or <c>engine</c>.</summary>
 		public required string Machine { get; init; }
+
+		/// <summary>What a <c>find</c> searches for before it tries a position, or null where it tries every one.</summary>
+		public FindStarts.Start? Starts { get; init; }
 
 		/// <summary>What a trace build numbers its events by; null where the build is not one.</summary>
 		public TraceTables? Tracing { get; init; }
