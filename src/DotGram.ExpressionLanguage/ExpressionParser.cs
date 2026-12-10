@@ -914,10 +914,7 @@ namespace DotGram.ExpressionLanguage;
 	// asked for its brace in the open, and is refused as starved (§7.5): more input may hold it.
 	// Shape: `?!(Word & ?!'{')` is "a brace follows" without running out; `WithWord`, a word held by
 	// a guard, rather than the literal `"with"`, which would make every expected-list name `"with"`.
-	//
-	// It begins with the seam the look stands past: `Binary` climbs, so it keeps `Change*` as written,
-	// with no seam between one change and the next (§4.5), and `with { … } with { … }` is spaced.
-	Change : @Setting[] = trivia & ?=(?!(Word & ?!'{') & Word & '{' | ?!(?!WithWord) & Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
+	Change : @Setting[] = ?=(?!(Word & ?!'{') & Word & '{' | ?!(?!WithWord) & Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
 
 	// `with`, held to its spelling as `Change` holds it, for the look there to ask.
 	WithWord = w: Word & when @(w == "with")
