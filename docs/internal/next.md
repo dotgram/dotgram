@@ -26862,3 +26862,37 @@ search for the delimiter that found none jumped to the refusal without saying ho
   own time, held to main's in one run (three rounds, base and head alternately): T-SQL 0.98x, SQL:2023 1.00x,
   the expression language 1.00x, every host of the web and FIX within 0.97x-1.04x; nothing beyond the gate's
   tolerance.
+
+## A refusal that comes back through d levels looked at d² ways
+
+Read by methods, a counted rule (§7.2) refused a long input in seconds where the engine took milliseconds:
+20,000 characters none of which `A = 'a' | @Still & A & 'b' & when @(true)` can begin with, 5.3 s on a
+thread of 1 MiB. Neither the count nor the stacks the reading is carried onto were the cost: the rule was
+entered 2n + 2 times, and the engine called the recognizer as often. The cost was `Retry` of the ways' tape.
+Each level opens a way for its choice, is refused from the inside, and asks the tape for a way that still
+has an alternative, from its own segment to the cursor; a retry that finds none leaves the spent ways where
+they are, for a replay, and the cursor where it was — so the level around it walked them all again. 2d² ways
+looked at for d levels: 128,064,006 at 8,000. It is no property of a counted rule, which only reaches the
+depth at a character a level: `A = 'x' & 'y' | 'x' & A & 'z'` on a run of `x` looked at 128,032,000, and so
+does any recursion whose levels each open a way and are refused from the inside.
+
+A seal already leaves a pointer over what it spent, beside the tape, in the grammars that seal. A retry that
+finds none now leaves one in the tape: the reach of the last way it looked at holds where the stretch it
+found spent begins, below zero, so that the way reads as spent wherever it is asked, and a retry steps over
+the stretch in one move. Nothing touches a spent way but a cut at or below it and `Open`, which writes a
+reach of its own. Where the last way looked at also ends a sealed stretch, both pointers stand at it, and
+the retry's is asked first, by retries and by seals: it reaches at least as far, and asked second it was
+never read — `A = 'x' & { W } & 'y' | 'x' & { W } & A & 'z'` stayed at the square, 1,011,002 counted at
+1,000 levels. 6d ways now for the plain shapes, 48,006 at 8,000; the 20,000 characters take 40 ms, and
+80,000, carried over two extra stacks, 86 ms.
+
+No answer moves. `SpentRetryTests` holds the parser to itself with the one line that writes the pointer
+taken out, on every input to five, six or seven characters of eleven shapes — choices, repetitions, options,
+looks, braces, values — and to the engine on ladders of 1,000 to 8,000 levels, counted. The count is
+`RetrySteps`, under `DOTGRAM_COUNTS`; the cost harness does not sum it yet, which is how a square of ways
+stood behind linear entries unseen. Every parser that keeps ways carries 25 lines more of support, and 9
+more where it seals.
+
+`docs/untrusted-input.md` said that with `MaxExtraStacks` set a long refusal of such a rule ends in
+`InsufficientExecutionStackException`. That is the reader by methods; the engine keeps its levels in its
+arena and refuses the input whatever the limit, and the page now says which does what.

@@ -4164,7 +4164,8 @@ ordinary C# rules.
   from where the rule is entered to what a refusal costs without it, and a `find` over a text of
   refused starts at most the cube. That holds on three assumptions: a recognizer of the host never
   calls back into the parser (the purity this section asks of it); the bound is on the work, not on
-  the depth of the stack, which still grows a level a character (`MaxExtraStacks`, §6.5); and what
+  the depth of the stack, which read by methods still grows a level a character (`MaxExtraStacks`,
+  §6.5), where the engine keeps its levels in memory; and what
   the grammar costs without the count stays what it is — a repetition `GRAM4052` warns of, or a
   choice that reads a shared recursive prefix again, keeps its own cost, inside a chain as anywhere.
   Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back, and the

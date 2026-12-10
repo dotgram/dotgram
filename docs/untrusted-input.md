@@ -45,9 +45,12 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   where it cannot, and calling nothing else that comes back to a rule that
   counts — and its count then adds at most the square of the input left to what a refusal costs
   without it, the cube for a `find` over a text of refused starts; what the grammar costs without
-  the count, the warnings above, stays what it is; any other such rule is an error). Read from a string, such a
-  refusal goes as deep as the input is long: with `MaxExtraStacks` set, a long refused input ends in
-  `InsufficientExecutionStackException` once those stacks are used. Silence
+  the count, the warnings above, stays what it is; any other such rule is an error). Read from a string by methods,
+  such a refusal goes as deep as the input is long, a level of the stack a character: with `MaxExtraStacks` set, a
+  long refused input ends in `InsufficientExecutionStackException` once those stacks are used, and with none set it
+  is refused on as many stacks as it takes. Read by the engine (`Direct = false`), the levels are entries in memory
+  and not on the stack: the input is refused whatever `MaxExtraStacks` says, and what bounds the reading is the
+  length of the input. Silence
   is not a proof, as those messages say themselves ([diagnostics](diagnostics.md)): no option or check promises linear
   time for a grammar of yours, so test it on the refused inputs you expect.
 - **The packages.** `DotGram.Finance` reads a FIX stream a message at a time, each at most the
