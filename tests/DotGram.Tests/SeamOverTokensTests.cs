@@ -185,6 +185,56 @@ public sealed class SeamOverTokensTests
 			Assert.Equal((input, Read(characters, input)), (input, Read(tokens, input)));
 	}
 
+	/// <summary>
+	/// Over tokens as over characters in every other reading the token build has: by the engine, on the tape, and by the
+	/// engine on the tape, each held to the characters read from a string. The engine and the tape hold the token positions
+	/// where methods do not. A reader is not among them: a publication read over tokens has no form taking one yet
+	/// (GRAM4026).
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Names))]
+	public void Tokens_read_the_language_characters_read_in_every_reading(string name)
+	{
+		var source     = Terminals + Grammars[name] + "parse Start\n";
+		var characters = Compile(source, lexical: false);
+		var wrong      = new List<string>();
+
+		foreach (var (way, direct, carrier) in new[]
+		{
+			("engine",         false, CarrierKind.Auto),
+			("tape",           true,  CarrierKind.Deferred),
+			("engine on tape", false, CarrierKind.Deferred),
+		})
+		{
+			var options = Options(lexical: true);
+
+			options.Direct  = direct;
+			options.Carrier = carrier;
+
+			var result = MachineAxis.Compile(source, options, lowers: direct);
+
+			EmittedCode.Quiet(result.Diagnostics, "GRAM4018");
+
+			Assert.True(result.UsesLexical, $"{name}: {way} is not read over tokens");
+
+			if (!direct)
+				Assert.Equal(["engine"], MachineAxis.Machines(result));
+
+			var tokens = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
+			foreach (var input in Inputs)
+			{
+				var expected = Read(characters, input);
+				var read     = Read(tokens, input);
+
+				if (read != expected)
+					wrong.Add($"{way} \"{input}\": {read} over tokens, {expected} over characters");
+			}
+		}
+
+		Assert.True(wrong.Count == 0, $"{name}:\n" + string.Join("\n", wrong.Take(20)));
+	}
+
 	public static TheoryData<string> ReviewedNames => [.. Reviewed.Keys];
 
 	/// <summary>
