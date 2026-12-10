@@ -57,6 +57,8 @@ static partial class C0Gate
 		new("strength-cell-two",       "strength", "the same, two calls in a row of a rule with a prefix and a postfix",                                                  "nostrength",       "R0 = R2; R1 = 'b' | R1 & 'a' & >>1 | 'b' & R1 & >>3; R2 = R1 & R1", ["bbab", "bbb", "bab"], "inline"),
 		new("strength-level",          "strength", "an operand read one level tighter is not one read at the level",                                                      "strengthoffbyone", "R0 = { R2 } & 'aa'; R2 = R2 & 'a' & R2 & <<0 | 'a'", ["aaaaa", "aaa", "aaaaaaa"], "inline"),
 
+		new("strength-which",          "strength", "which strength a rule is read at is in the key, not only whether it is 0",                                           "strengthcoarse",   "R0 = R3 & R3; R3 = 'b' & 'ba' & R3 & <<3 | R3 & 'a' & <<3 | 'ba' & R3 & >>1 | 'b'", ["bbaba", "bbab", "bbabab"], "inline"),
+
 		// A served call under a capture, under what builds a value, under a guard: the value is the reading's that ends where it was served.
 		new("served-capture",          "served",  "a served call under a capture and a construction: the value built from it",                                          "rereadfirst",      "Start = Xs & 'c' | Xs & M & eof; Xs = ('a' | 'aa')+; M = 'a' & M & 'b' | 'ab'", ["aaab", "aaaabb", "aac"]),
 		new("served-turns",            "served",  "served calls in the turns of a repetition: the sequence of their values",                                           "rereadfirst",      "Start = (X & 'c')+ & 'd' | (X & 'ac')+ & 'e'; X = ('a' | 'aa')+", ["aaace", "aacaaace", "aacd"]),
@@ -71,6 +73,13 @@ static partial class C0Gate
 		new("island-run",              "island",  "a run cut every way",                                                                                                "",                 "Start = ('a'+)* & 'b'", ["aaaac", "aaab", "b"]),
 		new("island-rule",             "island",  "the island is a rule's whole body: a cell over an island",                                                           "",                 "Start = Xs & 'b' | Xs & 'c'; Xs = ('a' | 'aa')+", ["aaaad", "aaac", "aab"]),
 		new("island-observed",         "island",  "the island's reading is observed: a guard reads which alternatives it took",                                         "",                 "Start = Xs~2 & 'b' | Xs & 'c'; Xs = ('a' | 'aa')+", ["aaab", "aaac", "aab"]),
+
+		// Ingredients that are there and wrong in one scope only: found by the hunt for a variant no family told, and made least.
+		new("ends-given-up-turn",      "ends",    "a rule whose reading a turn that stood still gave up is not called complete",                                        "abandoncomplete-turn", "R0 = @Ws | R1; R1 = R0{2,} | 'a'", ["aa", "a", "aaa"]),
+		new("marks-given-up-group",    "marks",   "a place whose reading a group gave up is not marked read",                                                           "abandonmarks-group",   "R0 = R1 | 'a'; R1 = { @Still & R0 }", ["ab", "a", "b"]),
+		new("marks-count-inner",       "counts",  "the turns of every repetition around a place are in a mark's key, not the innermost's alone",                        "countclassinner",      "R0 = ('a'* & 'a' & ('a'? & 'b'?)+){2,}", ["aa", "aab", "a"]),
+		new("ends-growth-end",         "ends",    "a call that has read everything is served what another reading of the same entry added",                             "nogrowthend",          "R0 = 'a'? | (R0 & R0) & ('b' & 'b') | 'b'+", ["b", "bb", "abb"]),
+		new("reread-end",              "reread",  "the marks of a reading-again are those of the end it has to reach",                                                  "wantedbyrule",         "R0 = R1 | R1 & (R1 & 'b'); R1 = (?='a') & 'aa'*", ["aab", "aaaab", "ab"]),
 
 		// A counted rule written with its choice in place: the rules the count is kept for are the ones written.
 		new("count-inline",            "counts",  "a counted rule with its choice in place: the count is kept for the rule as written",                                "nokappa",          "R0 = (@Still & R0 | 'a')+", ["aa", "a", "aaa"], "inline"),
