@@ -931,7 +931,7 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
-		private static readonly int[] PrefixNext0_DotGram = new int[]
+		private static readonly sbyte[] PrefixNext0_DotGram = new sbyte[]
 		{
 			-1, -1, 7, -1, -1, -1, -1, 32, -1, -1, -1, 1, -1, -1, -1, 3, -1, 19, 29, -1, 14, -1, 10,
 			-1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -984,45 +984,45 @@ namespace DotGram.Snapshots
 			}
 			return -1;
 		}
-		private static readonly int[] PrefixDepth0_DotGram = new int[] { 0, 1, 2, 1, 2, 3, 4, 1, 2, 3, 1, 2, 3, 4, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 2, 3, 4, 2, 3, 1, 2, 3, 1, 2, 3 };
-		private static readonly int[] PrefixLongest0_DotGram = new int[] { 0, 3, 3, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 4, 4, 4, 4, 4, 4 };
-		private static readonly int[][] PrefixMembers0_DotGram = new int[][]
+		private static readonly byte[] PrefixDepth0_DotGram = new byte[] { 0, 1, 2, 1, 2, 3, 4, 1, 2, 3, 1, 2, 3, 4, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5, 2, 3, 4, 2, 3, 1, 2, 3, 1, 2, 3 };
+		private static readonly byte[] PrefixLongest0_DotGram = new byte[] { 0, 3, 3, 5, 5, 5, 5, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 4, 4, 4, 4, 4, 4 };
+		private static readonly byte[][] PrefixMembers0_DotGram = new byte[][]
 		{
-			new int[] {  },
-			new int[] { 0 },
-			new int[] { 0 },
-			new int[] { 1 },
-			new int[] { 1 },
-			new int[] { 1 },
-			new int[] { 1 },
-			new int[] { 2 },
-			new int[] { 2 },
-			new int[] { 2 },
-			new int[] { 3, 7 },
-			new int[] { 3 },
-			new int[] { 3 },
-			new int[] { 3 },
-			new int[] { 4 },
-			new int[] { 4 },
-			new int[] { 4 },
-			new int[] { 4 },
-			new int[] { 4 },
-			new int[] { 5, 6 },
-			new int[] { 5 },
-			new int[] { 5 },
-			new int[] { 5 },
-			new int[] { 5 },
-			new int[] { 6 },
-			new int[] { 6 },
-			new int[] { 6 },
-			new int[] { 7 },
-			new int[] { 7 },
-			new int[] { 8 },
-			new int[] { 8 },
-			new int[] { 8 },
-			new int[] { 9 },
-			new int[] { 9 },
-			new int[] { 9 },
+			new byte[] {  },
+			new byte[] { 0 },
+			new byte[] { 0 },
+			new byte[] { 1 },
+			new byte[] { 1 },
+			new byte[] { 1 },
+			new byte[] { 1 },
+			new byte[] { 2 },
+			new byte[] { 2 },
+			new byte[] { 2 },
+			new byte[] { 3, 7 },
+			new byte[] { 3 },
+			new byte[] { 3 },
+			new byte[] { 3 },
+			new byte[] { 4 },
+			new byte[] { 4 },
+			new byte[] { 4 },
+			new byte[] { 4 },
+			new byte[] { 4 },
+			new byte[] { 5, 6 },
+			new byte[] { 5 },
+			new byte[] { 5 },
+			new byte[] { 5 },
+			new byte[] { 5 },
+			new byte[] { 6 },
+			new byte[] { 6 },
+			new byte[] { 6 },
+			new byte[] { 7 },
+			new byte[] { 7 },
+			new byte[] { 8 },
+			new byte[] { 8 },
+			new byte[] { 8 },
+			new byte[] { 9 },
+			new byte[] { 9 },
+			new byte[] { 9 },
 		}
 		;
 		private static int PrefixExpected0_DotGram(int alternative)

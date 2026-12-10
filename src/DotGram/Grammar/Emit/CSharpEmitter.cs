@@ -3645,7 +3645,7 @@ static partial class CSharpEmitter
 		var boundaries = inventory.WordBoundaries;
 
 		file.Line("/// <summary>By kind, the kind a token is without its keywords, where a word goes on after it.</summary>");
-		file.Line($"static readonly int[] Unworded_DotGram = {{ {string.Join(", ", inventory.Unworded)} }};");
+		file.Line($"static readonly {NarrowestType.Of(inventory.Unworded)}[] Unworded_DotGram = {{ {string.Join(", ", inventory.Unworded)} }};");
 		file.Line();
 
 		if (inventory.Asked.Count > AskedRuns)

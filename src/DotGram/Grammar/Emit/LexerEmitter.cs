@@ -87,7 +87,8 @@ static class LexerEmitter
 		Tests.Clear();
 		Placements.Clear();
 		Reached = true;
-		Wide = false;
+		Cell = "short";
+		Shifted = false;
 		Class = null;
 
 		// The scanner is written first and the sets it asked for after it, because which sets
@@ -234,8 +235,17 @@ static class LexerEmitter
 	static List<string>            Edges   => _edges  ??= [];
 	static Dictionary<string, int> Edged   => _edged  ??= [];
 
-	/// <summary>Whether any state is numbered past what a <c>short</c> holds.</summary>
-	[ThreadStatic] static bool Wide;
+	/// <summary>
+	/// What a cell is declared as: the narrowest type that holds every state's number and the -1 of
+	/// a character with no way on (<see cref="NarrowestType"/>).
+	/// </summary>
+	[ThreadStatic] static string? Cell;
+
+	/// <summary>
+	/// Whether any state's row begins above the first character, so that a state's descriptor has
+	/// to say where: without one, a descriptor is where the row's cells begin and nothing else.
+	/// </summary>
+	[ThreadStatic] static bool Shifted;
 
 	/// <summary>Whether a character below ASCII can reach the case being written.</summary>
 	/// <remarks><see cref="Emit"/> sets it, so the thread it is new on does not have to.</remarks>
@@ -281,7 +291,7 @@ static class LexerEmitter
 	/// </remarks>
 	static void Plan(LexicalAutomaton machine, IReadOnlyList<int> lows)
 	{
-		Wide = machine.Next.Count > short.MaxValue;
+		Cell = NarrowestType.Of(-1, machine.Next.Count - 1);
 		Rows.Clear();
 
 		for (var state = 0; state < machine.Next.Count; state++)
@@ -308,6 +318,8 @@ static class LexerEmitter
 
 			Rows.Add((low, row));
 		}
+
+		Shifted = Rows.Exists(static one => one.Low != 0);
 
 		// Characters that lead to the same place from every state are one character as far as
 		// the machine is concerned, and a row need hold a cell for each *class* rather than
@@ -398,7 +410,7 @@ static class LexerEmitter
 
 		text.Line("/// <summary>Where each state goes, for the characters its row holds.</summary>");
 
-		var type = Wide ? "int" : "short";
+		var type = Cell!;
 
 		if (!Utf8)
 		{
@@ -445,7 +457,7 @@ static class LexerEmitter
 
 					using (text.Braces($"if (one < 0x{SpelledNumbers.More:X2})"))
 					{
-						text.Line(Wide ? "var cell = value - 1;" : "var cell = (short)(value - 1);");
+						text.Line(type == "int" ? "var cell = value - 1;" : $"var cell = ({type})(value - 1);");
 						text.Line();
 						text.Line("decoded[at++] = cell;");
 						text.Line();
@@ -468,7 +480,18 @@ static class LexerEmitter
 		text.Line();
 		text.Line("/// <summary>Each state's row: where it begins in the cells, how wide, and from");
 		text.Line("/// which character.</summary>");
-		text.Line($"static readonly long[] Lex_DotGram{tag}_States =");
+
+		// Where every row begins at the first character the descriptor is the place of its cells
+		// alone, and is declared as narrowly as the last of those places allows: a state is read
+		// for every character, and a table of them an eighth or a half the size is as much less to
+		// keep near. Without classes the place is added to the character in the loop itself, the
+		// load inside the addition, and is kept at four bytes for that (NarrowestType). A row that
+		// begins further up keeps the two halves of a long.
+		var described = Shifted
+			? "long"
+			: NarrowestType.Of(0, states.Count == 0 ? 0 : states.Max(), operand: Class is null);
+
+		text.Line($"static readonly {described}[] Lex_DotGram{tag}_States =");
 
 		using (text.Braces("", ";"))
 			Numbers(text, states);
@@ -989,8 +1012,17 @@ static class LexerEmitter
 
 	static void Accepting(Writer text, LexicalAutomaton machine, string tag)
 	{
+		var kinds = new int[machine.Next.Count];
+
+		for (var state = 0; state < kinds.Length; state++)
+		{
+			var accepts = machine.Accepts[state];
+
+			kinds[state] = accepts < 0 ? 0 : Kinds is null ? accepts + 1 : Kinds[accepts];
+		}
+
 		text.Line("/// <summary>The kind each state accepts, one-based; 0 where it accepts none.</summary>");
-		text.Line($"static readonly int[] Lex_DotGram{tag}_Accepts =");
+		text.Line($"static readonly {NarrowestType.Of(kinds)}[] Lex_DotGram{tag}_Accepts =");
 
 		using (text.Braces("", ";"))
 		{
@@ -998,9 +1030,7 @@ static class LexerEmitter
 
 			for (var state = 0; state < machine.Next.Count; state++)
 			{
-				var accepts = machine.Accepts[state];
-
-				row.Append(accepts < 0 ? 0 : Kinds is null ? accepts + 1 : Kinds[accepts]).Append(", ");
+				row.Append(kinds[state]).Append(", ");
 
 				if (row.Length < 92)
 					continue;
@@ -1092,7 +1122,7 @@ static class LexerEmitter
 		// reading on, as it stands, to the second loop, which is the loop as it was.
 		var table = $"Lex_DotGram{tag}";
 		var on    = $"{table}_On";
-		var zero  = Rows.All(static one => one.Low == 0);
+		var zero  = !Shifted;
 
 		using (text.Braces())
 		{
@@ -1313,7 +1343,7 @@ static class LexerEmitter
 		{
 			text.Line("var c    = text[p];");
 			text.Line($"var row  = Lex_DotGram{tag}_States[state];");
-			text.Line("var at   = c - (int)(row >> 32);");
+			text.Line(Shifted ? "var at   = c - (int)(row >> 32);" : "var at   = (int)c;");
 			text.Line("int next;");
 			text.Line();
 
