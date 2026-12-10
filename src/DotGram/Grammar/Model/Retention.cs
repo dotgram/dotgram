@@ -394,7 +394,7 @@ static class Retention
 	/// </para>
 	/// </remarks>
 	static bool EndsTwice(
-		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, HashSet<RuleSymbol> entered)
+		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, Ends entered)
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
@@ -414,11 +414,33 @@ static class Retention
 			case Node.Marked(var body, _):
 				return EndsTwice(body, following, graph, seam, entered);
 
-			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called) && entered.Add(rule):
+			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called):
 			{
+				if (entered.Path.TryGetValue(rule, out var open))
+				{
+					entered.Lowest = Math.Min(entered.Lowest, open);
+
+					return false;
+				}
+
+				if (entered.Remembers && entered.Answered(rule, following))
+					return false;
+
+				var depth = entered.Path.Count;
+				var above = entered.Lowest;
+
+				entered.Path[rule] = depth;
+				entered.Lowest     = int.MaxValue;
+				entered.Walked++;
+
 				var twice = EndsTwice(called, following, graph, seam, entered);
 
-				entered.Remove(rule);
+				entered.Path.Remove(rule);
+
+				if (!twice && entered.Lowest >= depth)
+					entered.No(rule, following);
+
+				entered.Lowest = Math.Min(above, entered.Lowest);
 
 				return twice;
 			}
@@ -482,6 +504,91 @@ static class Retention
 
 			default:
 				return false;
+		}
+	}
+
+	/// <summary>
+	/// The same, for a test: from nothing kept, or with nothing kept at all where
+	/// <paramref name="remembers"/> is false, as the walk once was; and how many rules' bodies the
+	/// walk read.
+	/// </summary>
+	internal static bool EndsTwice(
+		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, bool remembers,
+		out int walked)
+	{
+		var ends  = new Ends { Remembers = remembers };
+		var twice = EndsTwice(node, following, graph, seam, ends);
+
+		walked = ends.Walked;
+
+		return twice;
+	}
+
+	/// <summary>
+	/// The rules a walk of <see cref="EndsTwice(Node, FollowSets.Continuation, RecognitionGraph, RuleSymbol?, Ends)"/>
+	/// is inside, and the questions about a rule it has found answered no wherever they are asked.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The walk is a disjunction: a yes anywhere is its yes, and a rule met again on the path down,
+	/// under any continuation, answers no. So the path changes an answer only where the walk below
+	/// a rule meets a rule open above it: that no stands for a walk not taken, and taken from
+	/// another place it might have answered yes. A walk below a rule that met no rule open above
+	/// it read the same whatever the path above was, and on any other path it meets those rules
+	/// again or stops sooner, and stopping only turns a yes into a no, never a no into a yes. So a
+	/// no it answered is the answer wherever the same question is asked, and it is kept
+	/// (<see cref="Lowest"/> says which: the shallowest rule open above that the walk below met).
+	/// A yes is never kept: it ends the walk.
+	/// </para>
+	/// <para>
+	/// The question is the rule and the plain and after-seam halves of what follows it. Nothing
+	/// else of the continuation is read: the proof of one reading reads those two, what precedes a
+	/// part makes its halves from those of what follows it, a choice reads the plain half, and a
+	/// repetition's turn joins halves to halves.
+	/// </para>
+	/// <para>
+	/// With only the path for its memory, a rule called from two places was walked again from each:
+	/// rules each calling the next in two alternatives (<c>R0 = 'a' &amp; R1 | 'b' &amp; R1</c> and so on
+	/// down, over a run that has more than one reading) were walked twice the depth's power times
+	/// for every streamed part that reached them.
+	/// </para>
+	/// </remarks>
+	sealed class Ends
+	{
+		/// <summary>The rules the walk is inside, each with how deep on the path it was entered.</summary>
+		public readonly Dictionary<RuleSymbol, int> Path = [];
+
+		/// <summary>The shallowest depth of a rule open above that the walk met since this was last reset.</summary>
+		public int Lowest = int.MaxValue;
+
+		/// <summary>Whether answers are kept; a test turns it off.</summary>
+		public bool Remembers = true;
+
+		/// <summary>How many rules' bodies the walk read, for a test to count its work by.</summary>
+		public int Walked;
+
+		readonly Dictionary<RuleSymbol, List<FollowSets.Continuation>> _no = [];
+
+		/// <summary>Whether this question about the rule is known to be answered no.</summary>
+		public bool Answered(RuleSymbol rule, FollowSets.Continuation following)
+		{
+			if (!_no.TryGetValue(rule, out var known))
+				return false;
+
+			foreach (var one in known)
+				if (FirstSets.Same(one.Plain, following.Plain) && FirstSets.Same(one.AfterSeam, following.AfterSeam))
+					return true;
+
+			return false;
+		}
+
+		/// <summary>Keeps a no that met nothing open above it.</summary>
+		public void No(RuleSymbol rule, FollowSets.Continuation following)
+		{
+			if (!_no.TryGetValue(rule, out var known))
+				_no[rule] = known = [];
+
+			known.Add(following);
 		}
 	}
 
@@ -837,6 +944,7 @@ static class Retention
 		var woven = FollowSets.SeamOf(rule, graph);
 		var lines = ExtentOf(graph);
 		var reads = Consuming(graph);
+		var ends  = new Ends();
 
 		for (var i = 0; i < parts.Count; i++)
 		{
@@ -866,7 +974,7 @@ static class Retention
 
 			if (!graph.Segmented && Extent(line, lines, reads) == LineExtent.AtEnd && EndsWithEol(line, graph, 0)
 				? FirstSets.First.Chars([new CharRange('\n', '\n')]).Overlaps(after.Plain)
-				: EndsTwice(parts[i], following, graph, woven, new HashSet<RuleSymbol>()))
+				: EndsTwice(parts[i], following, graph, woven, ends))
 				return $"in '{rule.Name}', '{parts[i]}' can end in more than one place: a choice in it has a " +
 					"literal that begins another, and what follows the shorter can go on as the longer does, " +
 					"which a string settles by trying the other. A streamed parse reads each part once and " +
