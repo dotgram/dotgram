@@ -1123,6 +1123,12 @@ sealed partial class Machine
 		{
 			var ended = count == 1 ? "(uint)p >= (uint)text.Length" : $"text.Length - p < {count}";
 
+			// Inside a positive look a test that met the end marks the input as run out, which the look
+			// reads where it is refused (§7.5): an assignment whose value is true, read only on the side
+			// where the end was met. A literal that runs out marks it where it stopped agreeing (Marked).
+			if (count == 1 && marksRunOut && _positive > 0 && _negating == 0)
+				ended = $"({ended} && ({(marksTold ? "!marks || " : "")}p + 1 <= failure.OutOfInput || (failure.OutOfInput = p + 1) > 0))";
+
 			return starves ? $"({ended} && (failure.Starved = true))" : ended;
 		}
 
@@ -1152,6 +1158,9 @@ sealed partial class Machine
 
 		/// <summary>How many positive looks the part being written is inside (Marked).</summary>
 		int _positive;
+
+		/// <summary>One past the deepest mark a positive look keeps the mark of input that ran out beside.</summary>
+		int _kept;
 
 		/// <summary>The labels a repetition's turn fails into where the repetition ends.</summary>
 		readonly HashSet<string> _exits = [];
@@ -1395,6 +1404,10 @@ sealed partial class Machine
 			for (var i = 0; i < _turns; i++)
 				if (written.Contains($"turns{i}", StringComparison.Ordinal))
 				head.Line($"var turns{i} = 0;");
+
+			for (var i = 0; i < _kept; i++)
+				if (written.Contains($"kept{i} = failure", StringComparison.Ordinal))
+				head.Line($"var kept{i} = 0;");
 
 			// How far the scan ever came, which is not where it ends up: a scanner gives
 			// input back to itself as it tries the ways through, and what a refusal has to
@@ -1922,6 +1935,18 @@ sealed partial class Machine
 
 						var body = new Writer(0);
 
+						// What the body marks is put back as it was whatever the look answers, and a
+						// look refused where its body ran out — a literal of it marked the input, or a
+						// test of it met the end (Short) — marks it where it began: it is refused
+						// there, and starved there (§7.5). Not inside a negative look, which marks nothing.
+						var keeps = marksRunOut && _negating == 0;
+
+						if (keeps)
+						{
+							code.Line($"kept{mark} = failure.OutOfInput;");
+							_kept = Math.Max(_kept, mark + 1);
+						}
+
 						_positive++;
 						Emit(body, inside, seen, loaded);
 						_positive--;
@@ -1932,13 +1957,26 @@ sealed partial class Machine
 						// `?!any` — report a refusal one character past where the input
 						// failed to end.
 						code.Line($"p = mark{mark};");
+
+						if (keeps)
+							code.Line($"failure.OutOfInput = kept{mark};");
+
 						code.Line($"goto {over};");
 						code.Line($"{seen}:");
-						// A positive look refused at the end of the input wanted more (§7.5): refused aloud,
-						// where the scan of the seam would otherwise say nothing.
+
+						if (keeps)
+						{
+							code.Line($"if (failure.OutOfInput > mark{mark} && mark{mark} + 1 > kept{mark}) kept{mark} = mark{mark} + 1;");
+							code.Line($"failure.OutOfInput = kept{mark};");
+						}
+
+						// A positive look refused at the end of the input, or where its body ran out, wanted
+						// more (§7.5): refused aloud, where the scan of the seam would otherwise say nothing.
 						if (Seam)
 						{
-							code.Line($"if ({(starves ? $"((uint)mark{mark} >= (uint)text.Length && (failure.Starved = true))" : $"(uint)mark{mark} >= (uint)text.Length")}) goto {fail};");
+							var ended = $"(uint)mark{mark} >= (uint)text.Length";
+
+							code.Line($"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(keeps ? $" || failure.OutOfInput == mark{mark} + 1" : "")}) goto {fail};");
 							code.Line($"quietAt = mark{mark};");
 						}
 						code.Line($"goto {Quiet(fail)};");

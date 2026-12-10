@@ -5461,9 +5461,11 @@ namespace DotGram.Snapshots
 			var flat0_0Start = -1;
 			var flat0_0End = 0;
 			var turn0 = 0;
+			var ranOut0 = 0;
 
 			{
 				turn0 = p;
+				ranOut0 = failure.OutOfInput;
 			}
 
 			{
@@ -5482,6 +5484,7 @@ namespace DotGram.Snapshots
 			}
 
 			{
+				failure.OutOfInput = ranOut0;
 				p = turn0;
 			}
 
@@ -5529,6 +5532,8 @@ namespace DotGram.Snapshots
 
 			S10:
 			{
+				if ((failure.OutOfInput > turn0 || ((uint)p >= (uint)text.Length && (failure.Starved = true))) && turn0 + 1 > ranOut0) ranOut0 = turn0 + 1;
+				failure.OutOfInput = ranOut0;
 				p = turn0;
 				goto Fail;
 			}

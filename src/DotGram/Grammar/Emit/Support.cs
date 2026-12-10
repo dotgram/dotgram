@@ -70,6 +70,20 @@ static partial class CSharpEmitter
 			{{restore:Looking}}
 		""";
 
+	/// <summary>
+	/// The field a reader by methods holding a positive look carries beside <see cref="LookingField"/>,
+	/// which its refusals write inside a look (Refuse_DotGram's <c>looked</c> region).
+	/// </summary>
+	const string LookedField = """
+
+			/// <summary>
+			/// One past the furthest place a refusal inside the lookahead being read stood, or zero: a
+			/// positive look refused where this is past the end of the input ran out, and is starved
+			/// where it began (§7.5). Each look puts it back as it found it.
+			/// </summary>
+			public int Looked;
+		""";
+
 	const string QuietField = """
 
 			/// <summary>
@@ -1408,6 +1422,7 @@ static partial class CSharpEmitter
 		OriginLines     = 1 << 14,
 		Seaming         = 1 << 15,
 		Limits          = 1 << 16,
+		Looked          = 1 << 17,
 	}
 
 	/// <summary>
@@ -1454,6 +1469,9 @@ static partial class CSharpEmitter
 			.Replace(
 				"\t{{looking}}" + Lines.Ending,
 				(fields & FailureFields.Looking) != 0 ? Lines.Normalize(LookingField) + Lines.Ending : "")
+			.Replace(
+				"\t{{looked}}" + Lines.Ending,
+				(fields & FailureFields.Looked) != 0 ? Lines.Normalize(LookedField) + Lines.Ending : "")
 			.Replace(
 				"\t{{seaming}}" + Lines.Ending,
 				(fields & FailureFields.Seaming) != 0 ? Lines.Normalize(SeamingField) + Lines.Ending : "")
@@ -1603,6 +1621,7 @@ static partial class CSharpEmitter
 			{{expected}}
 			{{expectedMore}}
 			{{looking}}
+			{{looked}}
 			{{seaming}}
 			{{quiet}}
 			{{unasked}}
@@ -4506,8 +4525,19 @@ static partial class CSharpEmitter
 		/// <summary>Records a refusal against the furthest one seen, as the engine's Fail does.</summary>
 		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
 		{
+			// <nolooked>
 			if (failure.Looking > 0)
 				return;
+			// </nolooked>
+			// <looked>
+			if (failure.Looking > 0)
+			{
+				if (at >= failure.Looked)
+					failure.Looked = at + 1;
+
+				return;
+			}
+			// </looked>
 
 			/*REFUSED*/
 			/*REACH*/if (at > failure.Position)
@@ -4587,8 +4617,18 @@ static partial class CSharpEmitter
 		/// </remarks>
 		static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
 		{
+			// <nolooked>
 			if (failure.Looking > 0)
 				return;
+			// </nolooked>
+			// <looked>
+			if (failure.Looking > 0)
+			{
+				Refuse_DotGram(ref failure, at, expected);
+
+				return;
+			}
+			// </looked>
 
 			/*REFUSED*/
 			if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))

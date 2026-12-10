@@ -2247,7 +2247,7 @@ namespace DotGram.Snapshots
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 22, p, call, atomic, repeat, lookahead, 1));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 22, p, call, atomic, repeat, lookahead, 1, failure.OutOfInput));
 						lookahead = lookaheadIndex;
 					}
 
@@ -2308,6 +2308,7 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
+						failure.OutOfInput = looked.RuleIndex;
 					}
 
 					S22:
@@ -3876,6 +3877,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					else if (lookahead >= 0 && negating == 0 && (uint)p >= (uint)text.Length && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 					else if (lookahead < 0 && !failure.Quiet && p == failure.Position && expected != null)
 					{
 						Tie_DotGram(ref failure, expected);
@@ -3957,6 +3959,9 @@ namespace DotGram.Snapshots
 								goto Dispatch;
 							}
 
+							var keptMark = entry.RuleIndex;
+							if (failure.OutOfInput > p && p + 1 > keptMark) keptMark = p + 1;
+							failure.OutOfInput = keptMark;
 							if (lookahead < 0 && p > failure.Position)
 							{
 								failure.Position = p;

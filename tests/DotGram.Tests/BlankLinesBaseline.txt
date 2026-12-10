@@ -86,7 +86,7 @@ src/DotGram/Grammar/Emit/Machine.Reader.cs short-if-group 19
 src/DotGram/Grammar/Emit/Machine.Recovery.cs control 12
 src/DotGram/Grammar/Emit/Machine.Recovery.cs declarations 2
 src/DotGram/Grammar/Emit/Machine.Recovery.cs short-if-group 5
-src/DotGram/Grammar/Emit/Machine.Scan.cs control 9
+src/DotGram/Grammar/Emit/Machine.Scan.cs control 8
 src/DotGram/Grammar/Emit/Machine.Scan.cs declarations 1
 src/DotGram/Grammar/Emit/Machine.Scan.cs short-if-group 10
 src/DotGram/Grammar/Emit/Machine.Words.cs control 1
