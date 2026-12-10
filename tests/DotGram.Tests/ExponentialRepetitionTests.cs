@@ -519,16 +519,16 @@ public sealed class ExponentialRepetitionTests
 
 	/// <summary>
 	/// A miss, pinned: a rule that calls itself is read one level deep, and a call in it to another such rule a level
-	/// further only where it is small; past that it is one opaque letter, which overlaps only itself. Here only the
-	/// second level reads the <c>a</c> a turn also reads, and it is too long to be written out, so it is not seen. Not
-	/// told is not proved safe.
+	/// further only in the letters the first level left; past that it is one opaque letter, which overlaps only itself.
+	/// Here only the second level reads the <c>a</c> a turn also reads, and it is longer than those letters, so it is
+	/// not seen. Not told is not proved safe.
 	/// </summary>
 	[Fact]
 	public void An_ambiguity_two_levels_of_recursion_deep_in_a_long_rule_is_a_miss()
 	{
 		var result = Analyse(
 			"X = '(' & X & ')' | Y\n" +
-			"Y = 'a' | '[' & X & ']' | \"" + new string('k', 40) + "\"\n" +
+			"Y = 'a' | '[' & X & ']' | \"" + new string('k', 300) + "\"\n" +
 			"R = (X | 'a')+ & 'b'\n" +
 			"parse R\n");
 
@@ -541,12 +541,34 @@ public sealed class ExponentialRepetitionTests
 	/// letter, and the names in it are not seen.
 	/// </summary>
 	[Fact]
-	public void A_rule_that_calls_itself_is_read_a_level_further_only_where_it_is_small()
+	public void A_rule_that_calls_itself_is_read_a_level_further_where_the_first_reading_hid_one()
 	{
 		var graph = Graph(Declarations + "\nparse R\n", lexical: false, out var split);
 
 		Assert.Single(ExponentialRepetition.Check(graph, split).Found);
-		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: 0).Found);
+		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: false).Found);
+	}
+
+	/// <summary>
+	/// What is written out a level further takes only the letters the first level left, and nothing the first level
+	/// read is taken back for it: beside a declaration of 220 letters the types still fit, and the list is told; beside
+	/// one of 250 they do not, and the types stay letters, while the rule after them, which the first level read, is
+	/// still read.
+	/// </summary>
+	[Theory]
+	[InlineData(220, 1)]
+	[InlineData(250, 0)]
+	public void A_level_further_never_takes_back_what_the_first_level_read(int padding, int told)
+	{
+		var grammar = Declarations
+			.Replace("Decl = Sup | Ns | Rul", "Decl = Sup | Ns | Pad | Rul", StringComparison.Ordinal)
+			.Replace("R = Decl*", "Pad = \"" + new string('q', padding) + "\"\nR = Decl*", StringComparison.Ordinal);
+		var graph   = Graph(grammar + "\nparse R\n", lexical: false, out var split);
+		var result  = ExponentialRepetition.Check(graph, split);
+
+		Assert.Equal(told, result.Found.Count);
+		Assert.Equal(0, result.Starved);
+		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: false).Found);
 	}
 
 	/// <summary>
@@ -570,7 +592,7 @@ public sealed class ExponentialRepetitionTests
 		var graph = Built(old, lexical: false, out split);
 
 		Assert.Contains(ExponentialRepetition.Check(graph, split).Found, static one => one.Rule.Name == "Namespace");
-		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: 0).Found);
+		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: false).Found);
 	}
 
 	/// <summary>
@@ -941,11 +963,12 @@ public sealed class ExponentialRepetitionTests
 	[Fact]
 	public void Corpus()
 	{
-		var root   = SourceRoot.Directory;
-		var report = new StringBuilder();
-		var hits   = 0;
-		var read   = 0;
-		var found  = new List<string>();
+		var root    = SourceRoot.Directory;
+		var report  = new StringBuilder();
+		var hits    = 0;
+		var read    = 0;
+		var found   = new List<string>();
+		var starved = 0;
 
 		// Each grammar and way of reading it on its own, in parallel, and the report put together in
 		// the order they were found: what each says does not depend on the others.
@@ -986,6 +1009,8 @@ public sealed class ExponentialRepetitionTests
 			watch.Restart();
 
 			var result   = ExponentialRepetition.Check(graph, split, out var steps);
+
+			System.Threading.Interlocked.Add(ref starved, result.Starved);
 			var checking = watch.ElapsedTicks;
 
 			var mode = (lexical ? split is null ? "kinds asked, read over chars" : "kinds" : "chars") +
@@ -1026,6 +1051,8 @@ public sealed class ExponentialRepetitionTests
 		Console.WriteLine(written);
 
 		Assert.True(read > 300, $"Only {read} grammars were read; the walk over the repository is broken.");
+		// A level further never changed what the first level of a repetition read.
+		Assert.Equal(0, starved);
 		// Each repetition told, as often as it is told: a second one in a rule already listed is a
 		// new hit, and so is the same one read a second way.
 		Assert.Equal(Triaged.Select(static one => one.Repetition).Order(StringComparer.Ordinal), found.Order(StringComparer.Ordinal));
