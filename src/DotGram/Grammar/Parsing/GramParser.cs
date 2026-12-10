@@ -2423,9 +2423,9 @@ sealed class GramParser
 		{
 			Report(
 				ReadLengthMark,
-				"Braces after '@' hold a hook and its read length, '@{Op:+}', and nothing else: a block of C# is not " +
-				"written in a grammar (docs/syntax.md §2). Write the C# in the partial class and call it, or write a value " +
-				"as '@(…)'.",
+				$"Braces after '@' hold a hook and its read length, '@{{Op:+}}', and nothing else: a block of {HostLanguage} is not " +
+				$"written in a grammar (docs/syntax.md §2). Write the {HostLanguage} in the class the grammar is attached to and " +
+				"call it, or write a value as '@(…)'.",
 				From(start));
 
 			var open = 1;
