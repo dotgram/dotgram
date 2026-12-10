@@ -1688,6 +1688,9 @@ operands with trivia separates its collections the same way: `entries: Entry*` r
 `a; b;` as readily as `a;b;`. Valuedness is what draws the line, and it is the author's
 own declaration doing the drawing: a rule that builds a value is a thing being collected,
 and things stand apart.
+The same holds in a rule with binding powers (§4.3.1) and in one that comes back to itself on
+the left: the strengths say what groups with what, and nothing about where a space may stand,
+so `u: Unary & changes: Change*` reads `r with { … } with { … }` there as anywhere.
 
 **A repetition of anything valueless gets nothing**, and that is what keeps lexemes
 whole. A repetition is how a lexeme is written —
