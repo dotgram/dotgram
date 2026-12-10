@@ -1276,7 +1276,7 @@ static partial class CSharpEmitter
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf(graph.LocationsPerCall));
+			file.Write(MatchStructOf(graph.LocationsPerCall, CutsText(graph, results)));
 			file.Line();
 		}
 
@@ -1381,6 +1381,7 @@ static partial class CSharpEmitter
 				(spanShown ? SharedNeeds.SpanShown : 0) |
 				(graph.Publications.Count > 0 ? SharedNeeds.Match : 0) |
 				(graph.Publications.Count > 0 && graph.LocationsPerCall ? SharedNeeds.ReadingEnd : 0) |
+				(CutsText(graph, results) ? SharedNeeds.Cut : 0) |
 				(inputNeeded ? SharedNeeds.Input : 0) |
 				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
@@ -4842,7 +4843,10 @@ file.Line("return spare;");
 				}
 
 				file.Line();
-				file.Line($"yield return {match}.Success({recognized("start", "end - start")}, start, end - start);");
+				// The text it matched, where that is the value, is cut where it is asked for (MatchCut).
+				file.Line(CutsText(publication, text.Built, text.Value)
+					? $"yield return {match}.Cut(input, start, end - start);"
+					: $"yield return {match}.Success({recognized("start", "end - start")}, start, end - start);");
 				file.Line();
 				file.Line("// A rule that matches nothing would otherwise find it for ever.");
 				file.Line("start = end > start ? end : start + 1;");
@@ -6403,7 +6407,7 @@ file.Line("return spare;");
 		{
 			file.Write(OutcomeEnum);
 			file.Line();
-			file.Write(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0));
+			file.Write(MatchStructOf((needs & SharedNeeds.ReadingEnd) != 0, (needs & SharedNeeds.Cut) != 0));
 			file.Line();
 		}
 

@@ -29,6 +29,31 @@ static partial class CSharpEmitter
 		return FindStarts.Of(graph, publication.Rule) is { } start && StartsSearch(start.Ranges) is not null ? start : null;
 	}
 
+	/// <summary>
+	/// Whether a <c>find</c> over a string answers with the text it matched, which its match then cuts where
+	/// <c>Value</c> is asked for (<see cref="MatchCut"/>) rather than as the occurrence is found.
+	/// </summary>
+	static bool CutsText(Publication publication, string? built, string value)
+	{
+		return publication.Kind == PublishKind.Find && built is null && value == "string";
+	}
+
+	/// <summary>Whether any <c>find</c> of the grammar does (<see cref="CutsText(Publication, string?, string)"/>).</summary>
+	static bool CutsText(RecognitionGraph graph, ResultTypes results)
+	{
+		foreach (var publication in graph.Publications)
+		{
+			var value = publication.ResultType is { } contract
+				? contract.Element + (contract.IsSequence ? "[]" : "")
+				: results.QualifiedOf(publication.Rule) ?? "string";
+
+			if (CutsText(publication, results.QualifiedOf(publication.Rule), value))
+				return true;
+		}
+
+		return false;
+	}
+
 	/// <summary>The method a <c>find</c> of the rule asks where an occurrence can begin.</summary>
 	static string StartsMethodOf(RuleSymbol rule)
 	{
