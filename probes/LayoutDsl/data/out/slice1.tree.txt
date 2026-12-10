@@ -1,0 +1,61 @@
+layout Bar
+  columns: auto | <> 1*
+  rows:    auto
+  [0,0] span 1x1  Brand : Text(value: "MPS")  h:Start v:Stretch
+  [0,1] span 1x1  Tabs : TabBar(source: Screens)  h:Stretch v:Stretch
+layout Lines
+  columns: <> 1*
+  rows:    auto | <> 1* | auto | auto
+  [0,0] span 1x1  Bar -> layout Bar  h:Stretch v:Stretch
+  [1,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Stretch v:Stretch
+  [2,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
+  [3,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
+layout Lines when regular
+  columns: <> 1* 320..520 | <> 1*
+  rows:    auto | <> 1* | auto | auto
+  [0,0] span 1x2  Bar -> layout Bar  h:Stretch v:Stretch
+  [1,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Stretch v:Stretch
+  [1,1] span 3x1  Line : NodePanel(node: Selected, panel: Main)  h:Stretch v:Stretch
+  [2,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
+  [3,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
+  splitter between columns 0 and 1, across 1..3
+layout LineCard
+  columns: auto | <> 1* | auto
+  rows:    auto | auto | auto | auto
+  [0,0] span 4x1  Rank : PositionButton(value: item.Position)  h:Start v:Stretch
+  [0,1] span 1x1  Title : Text(value: item.Title)  h:Stretch v:Stretch
+  [0,2] span 1x1  Move : MoveButtons(value: item.Position)  h:End v:Stretch
+  [1,1] span 1x2  Counters : LineCounters(line: item)  h:Stretch v:Stretch
+  [2,1] span 1x2  Now : Text(value: item.Now)  h:Stretch v:Stretch
+  [3,1] span 1x2  Next : Text(value: item.Next)  h:Stretch v:Stretch
+layout Questions
+  columns: <> 1*
+  rows:    auto | auto | <> 1* | auto | auto
+  [0,0] span 1x1  Bar -> layout Bar  h:Stretch v:Stretch
+  [1,0] span 1x1  Alerts : AlertList(source: Alerts)  h:Stretch v:Stretch
+  [2,0] span 1x1  Cards : List(source: OpenQuestions, item: QuestionCard)  h:Stretch v:Stretch
+  [3,0] span 1x1  Deferred : Collapsible(title: "Deferred", source: DeferredQuestions, item: QuestionCard)  h:Stretch v:Stretch
+  [4,0] span 1x1  Answered : Collapsible(title: "Answered", source: AnsweredQuestions, item: QuestionCard)  h:Stretch v:Stretch
+layout QuestionCard
+  columns: auto | <> 1* | auto
+  rows:    auto | auto | auto | auto | auto | auto
+  [0,0] span 1x1  Tone : Badge(value: item.Tone)  h:Start v:Stretch
+  [0,1] span 1x1  Context : Text(value: item.Context)  h:Stretch v:Stretch
+  [0,2] span 1x1  Time : Time(value: item.CreatedAt)  h:End v:Stretch
+  [1,0] span 1x3  Question : Markdown(value: item.Text)  h:Stretch v:Stretch
+  [2,0] span 1x3  Options : OptionList(source: item.Options)  h:Stretch v:Stretch
+  [3,0] span 1x3  Answer : TextInput(value: Draft)  h:Stretch v:Stretch
+  [4,0] span 1x1  Later : Button(label: "Later")  h:Start v:Stretch
+  [4,1] span 1x1  (empty)  h:Stretch v:Stretch
+  [4,2] span 1x1  Send : Button(label: "Answer")  h:End v:Stretch
+  [5,0] span 1x3  Thread : MessageList(source: item.Thread)  h:Stretch v:Stretch
+layout Day
+  columns: auto | <> 1* | auto
+  rows:    auto | auto | auto | auto | <> 1*
+  [0,0] span 1x3  Bar -> layout Bar  h:Stretch v:Stretch
+  [1,0] span 1x3  Summary : Note(value: DailySummary)  h:Stretch v:Stretch
+  [2,0] span 1x3  Running : RunList(source: Running)  h:Stretch v:Stretch
+  [3,0] span 1x1  Done : Text(value: "Done")  h:Start v:Stretch
+  [3,1] span 1x1  (empty)  h:Stretch v:Stretch
+  [3,2] span 1x1  Period : Segmented(value: Period)  h:End v:Stretch
+  [4,0] span 1x3  Events : Timeline(source: Recent)  h:Stretch v:Stretch

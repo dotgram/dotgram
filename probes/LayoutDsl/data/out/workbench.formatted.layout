@@ -1,0 +1,20 @@
+// A desktop workbench: a header, a navigation tree and an outline beside the editor, a console
+// under it. `:` and `=` are boundaries the user drags; `|` and `-` stay where they are.
+// Sizes: the tree 180..360 px wide, the outline 200 px, the console a quarter of the height.
+Layout:
+Menu <>
+----------------+------------+-------------
+Tree < 180..360 : Editor <>  : Outline 200
+<>              : <> 3*      :
+                :============:
+                : Console <> :
+                : <> 1*      :
+----------------+------------+-------------
+Status <
+;
+Menu    : MenuBar
+Tree    : Explorer
+Editor  : CodeEditor
+Outline : SymbolList
+Console : Terminal
+Status  : StatusLine

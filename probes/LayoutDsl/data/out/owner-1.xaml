@@ -1,0 +1,17 @@
+<!-- (main) -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="TreePanel" Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Label" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left" />
+  <ContentControl x:Name="SettingButton" Grid.Row="0" Grid.Column="3" HorizontalAlignment="Right" />
+  <ContentControl x:Name="TextPanel" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" />
+</Grid>

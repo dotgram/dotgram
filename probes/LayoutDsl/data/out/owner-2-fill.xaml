@@ -1,0 +1,38 @@
+<!-- (main) -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+  </Grid.RowDefinitions>
+  <Label x:Name="Hdr" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Left" />
+  <!-- A: layout A -->
+  <Grid Grid.Row="1" Grid.Column="0" HorizontalAlignment="Left">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="0" />
+    <ContentControl x:Name="Tree" Grid.Row="1" Grid.Column="0" />
+  </Grid>
+  <!-- B: layout B -->
+  <Grid Grid.Row="1" Grid.Column="1">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Toolbar" Grid.Row="0" Grid.Column="0" />
+    <ContentControl x:Name="Text" Grid.Row="1" Grid.Column="0" />
+  </Grid>
+  <ContentControl x:Name="C" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
+</Grid>

@@ -1,0 +1,1 @@
+error-misaligned.layout(9,12): error LX0010: Column shifted: this junction `+` is 1 column(s) away from the boundary it joins.

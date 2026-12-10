@@ -1,0 +1,5 @@
+pinwheel.layout(4,1): warning LX0040: `A` is neither defined nor a layout; drawn as a placeholder.
+pinwheel.layout(4,18): warning LX0040: `B` is neither defined nor a layout; drawn as a placeholder.
+pinwheel.layout(7,1): warning LX0040: `C` is neither defined nor a layout; drawn as a placeholder.
+pinwheel.layout(7,10): warning LX0040: `M` is neither defined nor a layout; drawn as a placeholder.
+pinwheel.layout(9,10): warning LX0040: `D` is neither defined nor a layout; drawn as a placeholder.

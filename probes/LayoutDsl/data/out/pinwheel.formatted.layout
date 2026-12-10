@@ -1,0 +1,9 @@
+// A pinwheel: no line cuts this picture in two, so it is no nesting of docks (DockPanel, flex
+// boxes) and only a grid draws it. The tree gets one grid with spans.
+Layout:
+A <>        | B <>
+-----+------|
+C <> | M <> |
+     |------+------
+     | D <>
+;

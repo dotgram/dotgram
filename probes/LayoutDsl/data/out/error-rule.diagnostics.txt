@@ -1,0 +1,1 @@
+error-rule.layout(5,8): error LX0010: Column shifted: the rule begins 1 column off the boundary `|` on the line above.

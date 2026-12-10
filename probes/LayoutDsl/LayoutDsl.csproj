@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- A design probe, not part of the solution: an ASCII-picture layout language. A .Gram grammar
+	     reads the text one line at a time into positioned tokens; a C# pass turns the columns of those
+	     tokens into a grid; renderers write HTML (CSS grid) and XAML. A small CLI runs it over data/. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<AssemblyName>DotGram.LayoutDsl</AssemblyName>
+		<RootNamespace>LayoutDsl</RootNamespace>
+		<IsPackable>false</IsPackable>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The C# files in data/ are inputs the probe reads, not code it compiles. -->
+		<Compile Remove="data/**" />
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+		<ProjectReference Include="..\..\src\DotGram\DotGram.csproj"
+		                  OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+	</ItemGroup>
+
+</Project>

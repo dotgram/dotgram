@@ -1,0 +1,18 @@
+<!-- (main) -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="A" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" />
+  <ContentControl x:Name="B" Grid.Row="0" Grid.Column="2" Grid.RowSpan="2" />
+  <ContentControl x:Name="C" Grid.Row="1" Grid.Column="0" Grid.RowSpan="2" />
+  <ContentControl x:Name="M" Grid.Row="1" Grid.Column="1" />
+  <ContentControl x:Name="D" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" />
+</Grid>

@@ -1,0 +1,164 @@
+<!-- Lines -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <!-- Bar: layout Bar -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+  </Grid>
+  <List x:Name="Working" Grid.Row="1" Grid.Column="0" />
+  <Collapsible x:Name="Paused" Grid.Row="2" Grid.Column="0" />
+  <Collapsible x:Name="Closed" Grid.Row="3" Grid.Column="0" />
+</Grid>
+<!-- Lines when regular: chosen by the host when the panel is regular (no media queries in XAML) -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" MinWidth="320" MaxWidth="520" />
+    <ColumnDefinition Width="5" />
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <!-- Bar: layout Bar -->
+  <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+  </Grid>
+  <List x:Name="Working" Grid.Row="1" Grid.Column="0" />
+  <NodePanel x:Name="Line" Grid.Row="1" Grid.Column="2" Grid.RowSpan="3" />
+  <Collapsible x:Name="Paused" Grid.Row="2" Grid.Column="0" />
+  <Collapsible x:Name="Closed" Grid.Row="3" Grid.Column="0" />
+  <GridSplitter Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+</Grid>
+<!-- LineCard -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <PositionButton x:Name="Rank" Grid.Row="0" Grid.Column="0" Grid.RowSpan="4" HorizontalAlignment="Left" />
+  <Text x:Name="Title" Grid.Row="0" Grid.Column="1" />
+  <MoveButtons x:Name="Move" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
+  <LineCounters x:Name="Counters" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" />
+  <Text x:Name="Now" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" />
+  <Text x:Name="Next" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" />
+</Grid>
+<!-- Questions -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <!-- Bar: layout Bar -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+  </Grid>
+  <AlertList x:Name="Alerts" Grid.Row="1" Grid.Column="0" />
+  <List x:Name="Cards" Grid.Row="2" Grid.Column="0" />
+  <Collapsible x:Name="Deferred" Grid.Row="3" Grid.Column="0" />
+  <Collapsible x:Name="Answered" Grid.Row="4" Grid.Column="0" />
+</Grid>
+<!-- QuestionCard -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <Badge x:Name="Tone" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+  <Text x:Name="Context" Grid.Row="0" Grid.Column="1" />
+  <Time x:Name="Time" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
+  <Markdown x:Name="Question" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" />
+  <OptionList x:Name="Options" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" />
+  <TextInput x:Name="Answer" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3" />
+  <Button x:Name="Later" Grid.Row="4" Grid.Column="0" HorizontalAlignment="Left" />
+  <Button x:Name="Send" Grid.Row="4" Grid.Column="2" HorizontalAlignment="Right" />
+  <MessageList x:Name="Thread" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" />
+</Grid>
+<!-- Day -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="*" />
+  </Grid.RowDefinitions>
+  <!-- Bar: layout Bar -->
+  <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+  </Grid>
+  <Note x:Name="Summary" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" />
+  <RunList x:Name="Running" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" />
+  <Text x:Name="Done" Grid.Row="3" Grid.Column="0" HorizontalAlignment="Left" />
+  <Segmented x:Name="Period" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Right" />
+  <Timeline x:Name="Events" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" />
+</Grid>

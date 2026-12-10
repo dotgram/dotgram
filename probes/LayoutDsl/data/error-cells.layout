@@ -1,0 +1,12 @@
+// Refused: a share without `<>`, a fixed size on a filling cell, a size on a cell that spans,
+// one column sized twice, and a cell with two names.
+Layout:
+A 2*  | B <> 200 | C >
+------+----------+----
+Wide 300
+-----------------------
+D 120 | E <>     | F
+------+----------+----
+G 140 | H        | I
+      |          | Extra
+;

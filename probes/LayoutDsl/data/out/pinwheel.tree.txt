@@ -1,0 +1,8 @@
+layout (main)
+  columns: <> 1* | <> 1* | <> 1*
+  rows:    auto | auto | auto
+  [0,0] span 1x2  A  h:Stretch v:Stretch
+  [0,2] span 2x1  B  h:Stretch v:Stretch
+  [1,0] span 2x1  C  h:Stretch v:Stretch
+  [1,1] span 1x1  M  h:Stretch v:Stretch
+  [2,1] span 1x2  D  h:Stretch v:Stretch

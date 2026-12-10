@@ -1,0 +1,11 @@
+// Refused as it stands (two boundaries a column off); the formatter snaps and re-aligns it.
+Layout:
+Brand < | Tabs <>
+--------+--------
+Working <>
+ <>
+-----------------
+Paused <  | Count >
+-----------+------
+Closed <>
+;

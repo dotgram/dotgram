@@ -1,0 +1,26 @@
+<!-- (main) -->
+<Grid>
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" MinWidth="180" MaxWidth="360" />
+    <ColumnDefinition Width="5" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="5" />
+    <ColumnDefinition Width="200" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="3*" />
+    <RowDefinition Height="5" />
+    <RowDefinition Height="*" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <MenuBar x:Name="Menu" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" />
+  <Explorer x:Name="Tree" Grid.Row="1" Grid.Column="0" Grid.RowSpan="3" />
+  <CodeEditor x:Name="Editor" Grid.Row="1" Grid.Column="2" />
+  <SymbolList x:Name="Outline" Grid.Row="1" Grid.Column="4" Grid.RowSpan="3" />
+  <Terminal x:Name="Console" Grid.Row="3" Grid.Column="2" />
+  <StatusLine x:Name="Status" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="5" HorizontalAlignment="Left" />
+  <GridSplitter Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+  <GridSplitter Grid.Column="3" Grid.Row="1" Grid.RowSpan="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+  <GridSplitter Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="1" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+</Grid>

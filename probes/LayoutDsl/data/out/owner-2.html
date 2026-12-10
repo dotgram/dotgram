@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>owner-2.layout</title>
+<style>
+body { font: 14px/1.35 system-ui, sans-serif; margin: 16px; background: #f4f4f2; color: #222; }
+h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+.frames { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.frame { margin: 0; background: #fff; border: 1px solid #999; border-radius: 6px; overflow: hidden; }
+.frame figcaption { font-size: 11px; color: #666; padding: 2px 6px; border-bottom: 1px solid #ddd; }
+.frame.phone { width: 390px; height: 700px; }
+.frame.tablet { width: 720px; height: 560px; }
+.frame.desktop { width: 1200px; height: 560px; }
+.lx-root { container: lxroot / inline-size; width: 100%; height: calc(100% - 20px); }
+.lx-root > .lx-g { width: 100%; height: 100%; }
+.lx-g { display: grid; min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-i { min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-leaf { overflow: auto; margin: 2px; padding: 4px 6px; border: 1px dashed #8aa; border-radius: 4px; background: #eef5f6; }
+.lx-id { font-weight: 600; } .lx-type { display: block; color: #557; font-size: 12px; }
+.lx-split { z-index: 2; background: #c9c9c9; touch-action: none; }
+.lx-split:hover { background: #6a9; }
+.lx-split-col { justify-self: end; width: 6px; margin-right: -3px; cursor: col-resize; }
+.lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
+pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
+.lx-L-main {
+  grid-template-columns: var(--lx-main-base-c0, auto) var(--lx-main-base-c1, minmax(0, 1fr)) var(--lx-main-base-c2, auto);
+  grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, auto);
+  grid-template-areas:
+    "a-Hdr a-Hdr a-Hdr"
+    "a-A a-B a-C";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-main > .lx-i-main-Hdr { display: block; grid-area: a-Hdr; justify-self: start; align-self: stretch; }
+.lx-L-main > .lx-i-main-A { display: grid; grid-area: a-A; justify-self: start; align-self: stretch; }
+.lx-L-main > .lx-i-main-B { display: grid; grid-area: a-B; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-C { display: block; grid-area: a-C; justify-self: end; align-self: stretch; }
+.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-A {
+  grid-template-columns: var(--lx-A-base-c0, auto);
+  grid-template-rows: var(--lx-A-base-r0, auto) var(--lx-A-base-r1, auto);
+  grid-template-areas:
+    "a-Title"
+    "a-Tree";
+  justify-content: start;
+  align-content: start;
+}
+.lx-L-A > .lx-i-A-Title { display: block; grid-area: a-Title; justify-self: stretch; align-self: stretch; }
+.lx-L-A > .lx-i-A-Tree { display: block; grid-area: a-Tree; justify-self: stretch; align-self: stretch; }
+.lx-L-A > .lx-s-A-base { display: block; }
+.lx-L-B {
+  grid-template-columns: var(--lx-B-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-B-base-r0, auto) var(--lx-B-base-r1, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Toolbar"
+    "a-Text";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-B > .lx-i-B-Toolbar { display: block; grid-area: a-Toolbar; justify-self: stretch; align-self: stretch; }
+.lx-L-B > .lx-i-B-Text { display: block; grid-area: a-Text; justify-self: stretch; align-self: stretch; }
+.lx-L-B > .lx-s-B-base { display: block; }
+
+</style>
+</head>
+<body>
+<h1>owner-2.layout</h1>
+<section><h2>(main)</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-Hdr" title="Lablel"><span class="lx-id">Hdr</span><span class="lx-type">Lablel</span></div>
+<div class="lx-g lx-L-A lx-i lx-i-main-A">
+<div class="lx-i lx-leaf lx-i-A-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-A-Tree" title="not defined"><span class="lx-id">Tree</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-B lx-i lx-i-main-B">
+<div class="lx-i lx-leaf lx-i-B-Toolbar" title="not defined"><span class="lx-id">Toolbar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-B-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-Hdr" title="Lablel"><span class="lx-id">Hdr</span><span class="lx-type">Lablel</span></div>
+<div class="lx-g lx-L-A lx-i lx-i-main-A">
+<div class="lx-i lx-leaf lx-i-A-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-A-Tree" title="not defined"><span class="lx-id">Tree</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-B lx-i lx-i-main-B">
+<div class="lx-i lx-leaf lx-i-B-Toolbar" title="not defined"><span class="lx-id">Toolbar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-B-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-Hdr" title="Lablel"><span class="lx-id">Hdr</span><span class="lx-type">Lablel</span></div>
+<div class="lx-g lx-L-A lx-i lx-i-main-A">
+<div class="lx-i lx-leaf lx-i-A-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-A-Tree" title="not defined"><span class="lx-id">Tree</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-B lx-i lx-i-main-B">
+<div class="lx-i lx-leaf lx-i-B-Toolbar" title="not defined"><span class="lx-id">Toolbar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-B-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+</div></section>
+
+<h2>Source</h2>
+<pre>// The owner&#39;s second example as written (`Lablel` kept: no component catalog in the probe).
+// `Layout B` was elided in the example; the probe fills it in. As written, the row of A, B and C
+// is as high as its content: a `&lt;&gt;` on a line of its own under B would make it fill (owner-2-fill).
+Layout:
+Hdr &lt;
+----+------+----
+A &lt; | B &lt;&gt; | C &gt;
+;
+Hdr : Lablel
+Layout A :
+Title
+--------
+Tree
+;
+Layout B :
+Toolbar
+-------
+Text &lt;&gt;
+&lt;&gt;
+;
+</pre>
+<h2>Diagnostics</h2><pre>owner-2.layout(7,14): warning LX0040: `C` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(11,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(13,1): warning LX0040: `Tree` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(16,1): warning LX0040: `Toolbar` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(18,1): warning LX0040: `Text` is neither defined nor a layout; drawn as a placeholder.</pre>
+<script>
+// A draggable splitter resizes the track beside it that does not fill; the size is kept in a
+// custom property of that grid, so another width class keeps its own picture.
+for (const handle of document.querySelectorAll('.lx-split')) {
+  handle.addEventListener('pointerdown', down => {
+    const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
+    const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
+    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
+    handle.setPointerCapture(down.pointerId);
+    const move = e => {
+      const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
+      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+TreePanel < | Label < | <> | SettingButton >
+            |---------+----+-----------------
+            | TextPanel
+            | <>

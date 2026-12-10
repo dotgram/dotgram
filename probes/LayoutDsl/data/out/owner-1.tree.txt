@@ -1,0 +1,8 @@
+layout (main)
+  columns: auto | auto | <> 1* | auto
+  rows:    auto | <> 1*
+  [0,0] span 2x1  TreePanel  h:Start v:Stretch
+  [0,1] span 1x1  Label  h:Start v:Stretch
+  [0,2] span 1x1  (empty)  h:Stretch v:Stretch
+  [0,3] span 1x1  SettingButton  h:End v:Stretch
+  [1,1] span 1x3  TextPanel  h:Stretch v:Stretch

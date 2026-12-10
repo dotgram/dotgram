@@ -1,0 +1,20 @@
+// The owner's second example as written (`Lablel` kept: no component catalog in the probe).
+// `Layout B` was elided in the example; the probe fills it in. As written, the row of A, B and C
+// is as high as its content: a `<>` on a line of its own under B would make it fill (owner-2-fill).
+Layout:
+Hdr <
+----+------+-----
+A < | B <> | C >
+;
+Hdr : Lablel
+Layout A :
+Title
+------
+Tree
+;
+Layout B :
+Toolbar
+--------
+Text <>
+<>
+;

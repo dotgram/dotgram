@@ -1,0 +1,17 @@
+layout (main)
+  columns: auto | <> 1* | auto
+  rows:    auto | auto
+  [0,0] span 1x3  Hdr : Lablel  h:Start v:Stretch
+  [1,0] span 1x1  A -> layout A  h:Start v:Stretch
+  [1,1] span 1x1  B -> layout B  h:Stretch v:Stretch
+  [1,2] span 1x1  C  h:End v:Stretch
+layout A
+  columns: auto
+  rows:    auto | auto
+  [0,0] span 1x1  Title  h:Stretch v:Stretch
+  [1,0] span 1x1  Tree  h:Stretch v:Stretch
+layout B
+  columns: <> 1*
+  rows:    auto | <> 1*
+  [0,0] span 1x1  Toolbar  h:Stretch v:Stretch
+  [1,0] span 1x1  Text  h:Stretch v:Stretch

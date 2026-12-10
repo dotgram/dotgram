@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>owner-3.cs, NoteView line 15</title>
+<style>
+body { font: 14px/1.35 system-ui, sans-serif; margin: 16px; background: #f4f4f2; color: #222; }
+h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+.frames { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.frame { margin: 0; background: #fff; border: 1px solid #999; border-radius: 6px; overflow: hidden; }
+.frame figcaption { font-size: 11px; color: #666; padding: 2px 6px; border-bottom: 1px solid #ddd; }
+.frame.phone { width: 390px; height: 700px; }
+.frame.tablet { width: 720px; height: 560px; }
+.frame.desktop { width: 1200px; height: 560px; }
+.lx-root { container: lxroot / inline-size; width: 100%; height: calc(100% - 20px); }
+.lx-root > .lx-g { width: 100%; height: 100%; }
+.lx-g { display: grid; min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-i { min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-leaf { overflow: auto; margin: 2px; padding: 4px 6px; border: 1px dashed #8aa; border-radius: 4px; background: #eef5f6; }
+.lx-id { font-weight: 600; } .lx-type { display: block; color: #557; font-size: 12px; }
+.lx-split { z-index: 2; background: #c9c9c9; touch-action: none; }
+.lx-split:hover { background: #6a9; }
+.lx-split-col { justify-self: end; width: 6px; margin-right: -3px; cursor: col-resize; }
+.lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
+pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
+.lx-L-main {
+  grid-template-columns: var(--lx-main-base-c0, auto) var(--lx-main-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-main-base-r0, auto);
+  grid-template-areas:
+    "a-l a-text";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-main > .lx-i-main-l { display: block; grid-area: a-l; justify-self: start; align-self: stretch; }
+.lx-L-main > .lx-i-main-text { display: block; grid-area: a-text; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-s-main-base { display: block; }
+
+</style>
+</head>
+<body>
+<h1>owner-3.cs, NoteView line 15</h1>
+<section><h2>(main)</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-l" title="Label"><span class="lx-id">l</span><span class="lx-type">Label</span></div>
+<div class="lx-i lx-leaf lx-i-main-text" title="Text"><span class="lx-id">text</span><span class="lx-type">Text</span></div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-l" title="Label"><span class="lx-id">l</span><span class="lx-type">Label</span></div>
+<div class="lx-i lx-leaf lx-i-main-text" title="Text"><span class="lx-id">text</span><span class="lx-type">Text</span></div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-main">
+<div class="lx-i lx-leaf lx-i-main-l" title="Label"><span class="lx-id">l</span><span class="lx-type">Label</span></div>
+<div class="lx-i lx-leaf lx-i-main-text" title="Text"><span class="lx-id">text</span><span class="lx-type">Text</span></div>
+</div>
+</div></figure>
+</div></section>
+
+<h2>Source</h2>
+<pre>l &lt; | text &lt;&gt;</pre>
+
+<script>
+// A draggable splitter resizes the track beside it that does not fill; the size is kept in a
+// custom property of that grid, so another width class keeps its own picture.
+for (const handle of document.querySelectorAll('.lx-split')) {
+  handle.addEventListener('pointerdown', down => {
+    const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
+    const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
+    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
+    handle.setPointerCapture(down.pointerId);
+    const move = e => {
+      const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
+      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });
+  });
+}
+</script>
+</body>
+</html>

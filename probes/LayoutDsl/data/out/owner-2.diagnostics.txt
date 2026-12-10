@@ -1,0 +1,5 @@
+owner-2.layout(7,14): warning LX0040: `C` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(11,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(13,1): warning LX0040: `Tree` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(16,1): warning LX0040: `Toolbar` is neither defined nor a layout; drawn as a placeholder.
+owner-2.layout(18,1): warning LX0040: `Text` is neither defined nor a layout; drawn as a placeholder.

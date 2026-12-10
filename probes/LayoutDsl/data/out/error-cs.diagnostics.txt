@@ -1,0 +1,2 @@
+error-cs.cs(17,10): error LX0101: `tetx` is not a field, property or local of `NoteView`; did you mean `text`?
+error-cs.cs(24,10): error LX0010: Column shifted: this `|` is 1 column left of the `|` on the line below; a boundary runs straight down.

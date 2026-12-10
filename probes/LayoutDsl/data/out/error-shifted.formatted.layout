@@ -1,0 +1,5 @@
+// Refused: the boundary under B is one column right of the one above it. The formatter snaps it.
+Layout:
+A < | B <> | C >
+    | <>   |
+;

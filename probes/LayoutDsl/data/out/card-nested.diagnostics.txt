@@ -1,0 +1,5 @@
+card-nested.layout(12,1): warning LX0040: `Avatar` is neither defined nor a layout; drawn as a placeholder.
+card-nested.layout(12,12): warning LX0040: `Name` is neither defined nor a layout; drawn as a placeholder.
+card-nested.layout(14,1): warning LX0040: `Details` is neither defined nor a layout; drawn as a placeholder.
+card-nested.layout(18,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+card-nested.layout(20,1): warning LX0040: `Text` is neither defined nor a layout; drawn as a placeholder.

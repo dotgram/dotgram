@@ -1,0 +1,123 @@
+// MyProjectSpace, slice 1: the three screens, phone first. Every screen is a picture for the
+// phone (the base) and may have one for a wider panel (`when regular`): a name the wide picture
+// has and the narrow one has not is not shown on the phone, and the other way round.
+// Every name is defined below the pictures; the types are components of the CL catalog.
+// The bar on top is one layout that all three screens place in their first row.
+
+Layout Bar :
+Brand < | Tabs <>
+;
+
+// ---- Screen 1. Lines ---------------------------------------------------------------------
+
+Layout Lines :
+Bar <>
+-----------
+Working <>
+<>
+-----------
+Paused <>
+-----------
+Closed <>
+;
+
+// A panel 600 px and wider: the list on the left, the open line beside it (screen 1b), and a
+// splitter between them that keeps the list between 320 and 520 px.
+Layout Lines when regular :
+Bar <>
+--------------------+---------
+Working <> 320..520 : Line <>
+<>                  : <>
+--------------------:
+Paused              :
+--------------------:
+Closed              :
+;
+
+// One line in the list.
+Layout LineCard :
+Rank < | Title <> | Move >
+       |----------+--------
+       | Counters <>
+       |-------------------
+       | Now <>
+       |-------------------
+       | Next <>
+;
+
+// ---- Screen 2. Questions -----------------------------------------------------------------
+
+Layout Questions :
+Bar <>
+------------
+Alerts <>
+------------
+Cards <>
+<>
+------------
+Deferred <>
+------------
+Answered <>
+;
+
+Layout QuestionCard :
+Tone <  | Context <> | Time >
+--------+------------+--------
+Question <>
+------------------------------
+Options <>
+------------------------------
+Answer <>
+--------+------------+--------
+Later < | . <>       | Send >
+--------+------------+--------
+Thread <>
+;
+
+// ---- Screen 3. Day ---------------------------------------------------------------------
+
+Layout Day :
+Bar <>
+-----------------------
+Summary <>
+-----------------------
+Running <>
+-------+----+----------
+Done < | <> | Period >
+-------+----+----------
+Events <>
+<>
+;
+
+// ---- what the names are --------------------------------------------------------------------
+
+Brand    : Text(value: "MPS")
+Tabs     : TabBar(source: Screens)
+Working  : List(source: WorkingLines, item: LineCard)
+Paused   : Collapsible(title: "Paused", source: PausedLines, item: LineCard)
+Closed   : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)
+Line     : NodePanel(node: Selected, panel: Main)
+Rank     : PositionButton(value: item.Position)
+Title    : Text(value: item.Title)
+Move     : MoveButtons(value: item.Position)
+Counters : LineCounters(line: item)
+Now      : Text(value: item.Now)
+Next     : Text(value: item.Next)
+Alerts   : AlertList(source: Alerts)
+Cards    : List(source: OpenQuestions, item: QuestionCard)
+Deferred : Collapsible(title: "Deferred", source: DeferredQuestions, item: QuestionCard)
+Answered : Collapsible(title: "Answered", source: AnsweredQuestions, item: QuestionCard)
+Tone     : Badge(value: item.Tone)
+Context  : Text(value: item.Context)
+Time     : Time(value: item.CreatedAt)
+Question : Markdown(value: item.Text)
+Options  : OptionList(source: item.Options)
+Answer   : TextInput(value: Draft)
+Later    : Button(label: "Later")
+Send     : Button(label: "Answer")
+Thread   : MessageList(source: item.Thread)
+Summary  : Note(value: DailySummary)
+Running  : RunList(source: Running)
+Done     : Text(value: "Done")
+Period   : Segmented(value: Period)
+Events   : Timeline(source: Recent)
