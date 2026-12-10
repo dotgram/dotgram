@@ -926,7 +926,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				failure.Looking++;
-				var q0 = ReadPart4_Std_Quoted_0(p);
+				var q0 = ReadPart1_Std_Quoted_0(p);
 				failure.Looking--;
 
 
@@ -935,18 +935,6 @@ namespace DotGram.Snapshots
 				var q1 = Read_any(p);
 				if (q1 < 0) return -1;
 				p = q1;
-				return p;
-			}
-
-			public int ReadPart4_Std_Quoted_0(int pos)
-			{
-				var p = pos;
-				if ((uint)p >= (uint)text.Length || text[p] != '\'')
-				{
-					RefusedSet_DotGram(ref failure, p, 3);
-					return -1;
-				}
-				p += 1;
 				return p;
 			}
 

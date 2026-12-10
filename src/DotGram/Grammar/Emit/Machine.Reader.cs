@@ -4793,11 +4793,30 @@ sealed partial class Machine
 			foreach (var slot in taken)
 				_kept.Add(slot);
 
+			var outer = Open();
+			var shape = $"{string.Join(",", given)}|{string.Join(",", taken)}|{string.Join(",", outer)}|{wider}|{quiet}";
+
+			// The same part asked for again under the same terms is the method already written for it.
+			if (Written(part, following, shape) is { } same)
+			{
+				ObservedOpen |= same.ObservedOpen;
+				_pushed      |= same.Pushed;
+				_opensBelow  |= same.WritesOpen;
+				Cold.UnionWith(same.Cold);
+
+				return (
+					$"{same.Name}(p{Handing(given, taken, "", wider, same.Ceilings)})",
+					Undo(taken),
+					same.Opens,
+					same.FailsPushed || !machine.Carrier.CallsGiveBackGathered);
+			}
+
 			var name  = CSharpEmitter.Inner("ReadPart" + (machine._readerPart++).ToString(System.Globalization.CultureInfo.InvariantCulture), CSharpEmitter.IdentifierOf(owner));
 			var apart = new ReaderWriter(machine, owner, given, taken, _folds, analyzing);
 
-			apart._quiet = quiet ? part : null;
-			apart._outer = Open();
+			apart._quiet   = quiet ? part : null;
+			apart._outer   = outer;
+			apart._written = _written;
 
 			var written = apart.Render(part, following);
 			ObservedOpen |= apart.ObservedOpen;
@@ -4818,26 +4837,99 @@ sealed partial class Machine
 
 			Cold.UnionWith(apart.Cold);
 
-			var undo = new System.Text.StringBuilder();
+			// What it wrote itself, what its own parts wrote — those written here and those it
+			// found written already — and what the rules it calls were found to write.
+			var writesOpen = written.Contains("ways.Open(", StringComparison.Ordinal) || apart._opensBelow ||
+				apart.Parts.Exists(one => one.Body.Contains("ways.Open(", StringComparison.Ordinal));
 
-			foreach (var slot in taken)
-				foreach (var name2 in Names(slot))
-					undo.Append(name2[0] == 'r' && !IsFlag(name2) ? machine.Carrier.ResetRecordLocal(slot, Optional(slot)) : name2 + " = -1;").Append(' ');
+			var opens = (analyzing ? apart.ObservedOpen : writesOpen) || machine.Opens(part);
 
-			// What it wrote itself, what its own parts wrote, and what the rules it calls
-			// were found to write.
-			var opens = (analyzing
-				? apart.ObservedOpen
-				: written.Contains("ways.Open(", StringComparison.Ordinal) ||
-					apart.Parts.Exists(one => one.Body.Contains("ways.Open(", StringComparison.Ordinal))) ||
-				machine.Opens(part);
+			_opensBelow |= writesOpen;
+
+			if (!_written.TryGetValue(part, out var asked))
+				_written.Add(part, asked = []);
+
+			asked.Add(new WrittenPart(
+				following, shape, name, ceilings, opens, writesOpen, apart.ObservedOpen, apart._pushed, apart._failsPushed,
+				[.. apart.Cold]));
 
 			return (
 				$"{name}(p{Handing(given, taken, "", wider, ceilings)})",
-				undo.ToString().TrimEnd(),
+				Undo(taken),
 				opens,
 				apart._failsPushed || !machine.Carrier.CallsGiveBackGathered);
 		}
+
+		/// <summary>What has to be put back where a part that hands back <paramref name="taken"/> failed.</summary>
+		string Undo(IReadOnlyList<int> taken)
+		{
+			var undo = new System.Text.StringBuilder();
+
+			foreach (var slot in taken)
+				foreach (var name in Names(slot))
+					undo.Append(name[0] == 'r' && !IsFlag(name) ? machine.Carrier.ResetRecordLocal(slot, Optional(slot)) : name + " = -1;").Append(' ');
+
+			return undo.ToString().TrimEnd();
+		}
+
+		/// <summary>
+		/// The parts written so far for the rule this writer is a method of, shared by the rule's
+		/// body and every part under it, by the node each reads.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A part is a function of what it reads and the terms it is read under: the node, what
+		/// follows it, the positions handed to it and back, the frames open around it, and
+		/// whether it refuses quietly. Asked for twice under the same terms it is the same method,
+		/// and is written once.
+		/// </para>
+		/// <para>
+		/// Asked for twice it is, wherever a choice is dispatched on its first character and an
+		/// alternative begins with characters of more than one group: the alternative is written
+		/// in each group it stands in, tried with others where the groups overlap and alone where
+		/// they do not. Nest runs of such choices inline, as in <c>((Word | Num)+ | '-')+</c>,
+		/// and every level writes the level below it twice — the size of the reader doubled with
+		/// every level, where the same levels as rules of their own, a call apiece, grew by a
+		/// constant.
+		/// </para>
+		/// </remarks>
+		Dictionary<Node, List<WrittenPart>> _written = new(NodeIdentity.Instance);
+
+		/// <summary>
+		/// Whether a part this method calls, or a part under one, writes an open way — said of the
+		/// parts it found written already, whose bodies are not among its own <see cref="Parts"/>.
+		/// </summary>
+		bool _opensBelow;
+
+		/// <summary>The method written for a node under the same terms, where one was.</summary>
+		WrittenPart? Written(Node part, FollowSets.Continuation following, string shape)
+		{
+			if (!_written.TryGetValue(part, out var asked))
+				return null;
+
+			foreach (var one in asked)
+				if (one.Following.Equals(following) && string.Equals(one.Shape, shape, StringComparison.Ordinal))
+					return one;
+
+			return null;
+		}
+
+		/// <summary>
+		/// A part as it was written, and what the method that first called it learnt of it.
+		/// </summary>
+		/// <param name="WritesOpen">Whether it, or a part under it, writes an open way in its text.</param>
+		/// <param name="Opens">What <see cref="Called"/> answered: that, or what the plan says of its node.</param>
+		sealed record WrittenPart(
+			FollowSets.Continuation Following,
+			string                  Shape,
+			string                  Name,
+			(bool Found, bool Left) Ceilings,
+			bool                    Opens,
+			bool                    WritesOpen,
+			bool                    ObservedOpen,
+			bool                    Pushed,
+			bool                    FailsPushed,
+			HashSet<string>         Cold);
 
 		/// <summary>
 		/// The call a part is, where it is one call under captures and nothing more — captures
