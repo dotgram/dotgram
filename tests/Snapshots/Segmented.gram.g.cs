@@ -479,8 +479,12 @@ namespace DotGram.Snapshots
 				if (q2 < 0) return -1;
 				p = q2;
 				a0 = p;
-				var q3 = Read_Value(p);
-				if (q3 < 0) return -1;
+				var q3 = failure.Quiet ? Scan_DotGram_Value(text, p) : -1;
+				if (q3 < 0)
+				{
+					q3 = Read_Value(p);
+					if (q3 < 0) return -1;
+				}
 				p = q3;
 				b0 = p;
 				var q4 = Read_eos(p);
@@ -521,12 +525,16 @@ namespace DotGram.Snapshots
 				if (q0 < 0) return -1;
 				p = q0;
 				a1 = p;
-				var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
-				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
-				var q1 = Read_Comment(p);
-				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
-				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
-				if (q1 < 0) return -1;
+				var q1 = Scan_DotGram_Comment(text, p, ref failure, false, out var rq1);
+				if (q1 < 0 || rq1 > q1 && !failure.Quiet)
+				{
+					var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+					var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
+					q1 = Read_Comment(p);
+					if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
+					if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
+					if (q1 < 0) return -1;
+				}
 				p = q1;
 				b1 = p;
 				var q2 = Read_eos(p);
@@ -572,8 +580,12 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				a3 = p;
-				var q0 = Read_Value(p);
-				if (q0 < 0) return -1;
+				var q0 = failure.Quiet ? Scan_DotGram_Value(text, p) : -1;
+				if (q0 < 0)
+				{
+					q0 = Read_Value(p);
+					if (q0 < 0) return -1;
+				}
 				p = q0;
 				b3 = p;
 				var q1 = Read_eos(p);
@@ -1067,6 +1079,84 @@ namespace DotGram.Snapshots
 		}
 
 
+
+		static int Scan_DotGram_Value(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+			var c = '\0';
+
+			L0_turn:
+			if ((uint)p >= (uint)text.Length) goto L1_done;
+			c = text[p];
+			if (!(!(c == '\0'))) goto L1_done;
+			p++;
+			goto L0_turn;
+			L1_done:
+			;
+
+			return p;
+		}
+
+		static int Scan_DotGram_Comment(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, bool marks, out int reachedAt)
+		{
+			var p = pos;
+			var mark0 = 0;
+			var furthest = pos;
+
+			mark0 = p;
+			if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("/*")))
+			{
+				var reached = Reach_DotGram(text, p, global::System.MemoryExtensions.AsSpan("/*"));
+				if (reached > furthest) furthest = reached;
+				if ((uint)reached >= (uint)text.Length && marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+				goto Refuse;
+			}
+			p += 2;
+			var found0 = global::System.MemoryExtensions.IndexOf(text.Slice(p), global::System.MemoryExtensions.AsSpan("*/"));
+			var stop0 = global::System.MemoryExtensions.IndexOf(found0 < 0 ? text.Slice(p) : text.Slice(p, found0), '\0');
+			if (stop0 >= 0)
+			{
+				var reached = p + stop0;
+				if ((uint)reached < (uint)text.Length && text[reached] == '*')
+				{
+					reached += 1;
+				}
+				if (reached > furthest) furthest = reached;
+				goto L0_undo;
+			}
+			if (found0 < 0) { if (text.Length > furthest) furthest = text.Length; goto L0_undo; }
+			p += found0 + 2;
+			goto L1_on;
+			L0_undo:
+			if (p > furthest) furthest = p;
+			p = mark0;
+			goto Refuse;
+			L1_on: ;
+
+			reachedAt = furthest;
+			return p;
+
+			Refuse:
+			if (p > furthest) furthest = p;
+
+			reachedAt = furthest;
+			return -1 - furthest;
+		}
+
+		static int Reach_DotGram(global::System.ReadOnlySpan<char> text, int pos, global::System.ReadOnlySpan<char> want)
+		{
+			var room = text.Length - pos;
+
+			if (want.Length < room)
+				room = want.Length;
+
+			var at = 0;
+
+			while (at < room && text[pos + at] == want[at])
+				at++;
+
+			return pos + at;
+		}
 
 		/// <summary>Parses the segments as <c>Args</c>.</summary>
 		/// <exception cref="global::System.FormatException">

@@ -2030,18 +2030,25 @@ namespace DotGram.Snapshots
 				var c = '\0';
 
 				L0_turn:
+				var throughEnd2 = text.Length - 1;
+				while (p < throughEnd2)
+				{
+					c = text[p];
+					if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) break;
+					p++;
+				}
 				if ((uint)p >= (uint)text.Length) goto L1_done;
 				c = text[p];
 				if (!(c <= 255 && RecognizeClassSeam1_DotGram[c] != 0)) goto L1_done;
-				if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L3_or;
+				if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L4_or;
 				p++;
 				goto L0_turn;
-				L3_or: ;
+				L4_or: ;
 				if (text.Length - p < 2 || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 2), global::System.MemoryExtensions.AsSpan("--")))
 					goto L1_done;
 				p += 2;
-				var found6 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
-				p = found6 < 0 ? text.Length : p + found6;
+				var found7 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '\n');
+				p = found7 < 0 ? text.Length : p + found7;
 				goto L0_turn;
 				L1_done:
 				;
