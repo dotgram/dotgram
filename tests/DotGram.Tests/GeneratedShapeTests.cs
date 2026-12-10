@@ -459,4 +459,73 @@ public sealed class GeneratedShapeTests
 			}
 		}
 	}
+
+	/// <summary>
+	/// A capture around a rule's call of itself closes without searching the levels inside it.
+	/// Each level's opening wrote the local the close looks in first, so at every return the
+	/// close of the level outside found the inner level's opening there and searched back over
+	/// all the inner levels' records for its own: quadratic in the depth on a list that is read,
+	/// and cubic on one refused past its end, where each level's other alternative is tried and
+	/// every level above it closes again. The list is the ordinary right-recursive one. Counted,
+	/// not timed (D144): the records searched, at a depth and at four times it, on every carrier
+	/// of the engine; read, linear; refused, no more than the returns, which are quadratic there
+	/// whatever the captures do. The values are held to the methods' at a small depth.
+	/// </summary>
+	[Theory]
+	[InlineData(CarrierKind.Auto)]
+	[InlineData(CarrierKind.Deferred)]
+	[InlineData(CarrierKind.Immediate)]
+	public void A_capture_around_deep_right_recursion_closes_without_searching_the_levels_inside_it(CarrierKind carrier)
+	{
+		const string grammar = """
+			trivia = { ' '* }
+			Item = 'n' & "as" | 'n'
+			Tail = ',' & L
+			L : @string = head: Item & rest: Tail? => @("[" + head + "|" + rest + "]")
+			T : @string = list: L & ';' => @(list)
+			parse T
+			""";
+
+		var result = GramCompiler.Compile(
+			grammar,
+			new GramCompilerOptions
+			{
+				ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance, Carrier = carrier, Direct = false,
+				CountRules = true,
+			});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var assembly = EmittedCode.Compile(result.Sources[0].Text, symbols: ["DOTGRAM_COUNTS"]);
+		var methods  = Compiled(grammar, carrier, direct: true);
+		var searched = assembly.GetType("Grammar")!.GetField(
+			"Searched_DotGram", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
+
+		foreach (var input in new[] { "n;", "n as;", "n , n as;", "n as , n , n as;", "n as , n as , n as !", "n , n as , n" })
+		{
+			var engine = EmittedCode.Match(assembly, "Grammar", "TryParseT", input);
+			var direct = EmittedCode.Match(methods, "Grammar", "TryParseT", input);
+
+			Assert.Equal(direct, engine);
+		}
+
+		long Searched(int depth, string tail, bool read)
+		{
+			searched.SetValue(null, 0L);
+
+			var input = string.Concat(Enumerable.Repeat("n as , ", depth)) + tail;
+
+			Assert.Equal(read, EmittedCode.Match(assembly, "Grammar", "TryParseT", input).IsSuccess);
+
+			return (long)searched.GetValue(null)!;
+		}
+
+		var readSmall    = Searched(64, "n;", read: true);
+		var readLarge    = Searched(256, "n;", read: true);
+		var refusedSmall = Searched(64, "!", read: false);
+		var refusedLarge = Searched(256, "!", read: false);
+
+		Assert.True(readLarge <= 4 * readSmall + 64, $"read: searched {readSmall} records at 64 levels and {readLarge} at 256");
+		Assert.True(refusedLarge <= 16 * refusedSmall + 64, $"refused: searched {refusedSmall} records at 64 levels and {refusedLarge} at 256");
+	}
 }

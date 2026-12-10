@@ -1014,6 +1014,12 @@ sealed partial class Machine
 		if (_arenaRendered && _tied is not null)
 			kept.Add(TiedHelperText());
 
+		// Only where a close that calls it was written into a state that stands: a rule every call
+		// of which was compiled as a site leaves its own states out (UsesOpened).
+		if (_arenaRendered && _openedFinder is not null &&
+			_order.Any(index => _bodies[index].Contains(_openedFinder + "(", StringComparison.Ordinal)))
+			kept.Add(OpenedFinderText());
+
 		if (_joins is not null)
 			kept.Add(JoinsHelperText());
 
@@ -5412,12 +5418,18 @@ sealed partial class Machine
 	/// Writes the opening of a capture kept in the arena: an entry of its own, and where it is
 	/// in a local, the hint <see cref="CloseOpened"/> tries first.
 	/// </summary>
+	/// <remarks>
+	/// The entry keeps, as its value, what the local held before this opening wrote it: the
+	/// opening of the same capture in the call this one was reached from, when a rule that
+	/// reaches itself opened it there. <see cref="CloseOpened"/> follows these links back
+	/// where the local no longer holds its own opening.
+	/// </remarks>
 	void OpenCapture(Writer writer, int slot)
 	{
-		writer.Line($"opened{slot} = entries.Count;");
 		writer.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.CaptureOpen, {slot}, p, " +
-			$"{_frame}, atomic, repeat, lookahead, 0));");
+			$"{_frame}, atomic, repeat, lookahead, opened{slot}));");
+		writer.Line($"opened{slot} = entries.Count - 1;");
 	}
 
 	/// <summary>
@@ -5437,21 +5449,14 @@ sealed partial class Machine
 	/// a turn at a time made that quadratic.
 	/// </para>
 	/// <para>
-	/// Where the local does not hold, the opening is found by counting openings against
-	/// closes, the way brackets are counted: an inner call's close, or one reached again after
-	/// a later opening was given back. What is found goes back into the local, where a close
+	/// Where the local does not hold, the opening is found once for the machine
+	/// (<see cref="OpenedFinder"/>), and what is found goes back into the local, where a close
 	/// reached again inside the same capture finds it: no other opening of the capture in this
 	/// call can stand after it, as the capture cannot open again in one call before it closes.
 	/// So a capture given back a turn at a time is searched for once, over its own records, and
 	/// not once per turn.
 	/// </para>
 	/// </remarks>
-	/// <summary>
-	/// The records a close searched back over for its opening, counted where a test asks for it
-	/// (<see cref="CountsRules"/>, under <c>DOTGRAM_COUNTS</c>).
-	/// </summary>
-	string Searched => Tag.Named("Searched");
-
 	void CloseOpened(Writer atClose, int slot, bool stepped = true)
 	{
 		atClose.Line($"var openedAt = opened{slot};");
@@ -5463,42 +5468,9 @@ sealed partial class Machine
 			$"entries[openedAt].State != {slot} || " +
 			$"entries[openedAt].CallIndex != {_frame})"))
 		{
-			atClose.Line("var closed = 0;");
-			atClose.Line();
-
-			using (atClose.Block("for (openedAt = entries.Count - 1; openedAt >= 0; openedAt--)"))
-			{
-				if (CountsRules)
-				{
-					atClose.Line("#if DOTGRAM_COUNTS");
-					atClose.Line($"{Searched}++;");
-					atClose.Line("#endif");
-				}
-
-				atClose.Line("var opened = entries[openedAt];");
-				atClose.Line();
-				atClose.Line($"if (opened.State != {slot}) continue;");
-				atClose.Line();
-
-				using (atClose.Block("if (opened.Kind == ParserEntry.Capture)"))
-				{
-					atClose.Line("closed++;");
-					atClose.Line("continue;");
-				}
-
-				atClose.Line();
-				atClose.Line("if (opened.Kind != ParserEntry.CaptureOpen)");
-				atClose.Then("continue;");
-				atClose.Line();
-				atClose.Line("if (closed == 0)");
-				atClose.Then("break;");
-				atClose.Line();
-				atClose.Line("closed--;");
-			}
-
 			// What was found is the hint from here on: a turn given back into this capture
 			// closes it again, and searched once per turn the search is quadratic again.
-			atClose.Line();
+			atClose.Line($"openedAt = {OpenedFinder()}(entries, {slot}, {_frame}, openedAt);");
 			atClose.Line($"opened{slot} = openedAt;");
 		}
 
@@ -5510,6 +5482,114 @@ sealed partial class Machine
 
 		if (stepped)
 			atClose.Line($"Step_DotGram(\"capture\", {slot}, p, entries.Count{Traced});");
+	}
+
+	/// <summary>
+	/// The records a close searched back over for its opening, counted where a test asks for it
+	/// (<see cref="CountsRules"/>, under <c>DOTGRAM_COUNTS</c>).
+	/// </summary>
+	string Searched => Tag.Named("Searched");
+
+	string? _openedFinder;
+
+	/// <summary>
+	/// The name of what <see cref="CloseOpened"/> calls where its local does not hold the
+	/// opening: the opening of a capture in a call, from the local's stale value. Written once
+	/// for the machine (<see cref="OpenedFinderText"/>), where some close calls it.
+	/// </summary>
+	string OpenedFinder()
+	{
+		return _openedFinder ??= Tag.Named("RecognizeOpened");
+	}
+
+	/// <summary>The method <see cref="OpenedFinder"/> names.</summary>
+	/// <remarks>
+	/// <para>
+	/// Where the local does not hold, it is mostly because a rule that reaches itself opened
+	/// the same capture in an inner call, and the local holds that call's opening. Each opening
+	/// keeps what the local held before it (<see cref="OpenCapture"/>), which is the opening of
+	/// the call it was reached from, so the search follows those links back, each to an earlier
+	/// entry and none to one before the call's own, until one is an opening of the capture in
+	/// the call. Whatever the local held since the call opened the capture was written after
+	/// that opening and links back to no entry before it, so the first opening of the call the
+	/// links reach is the call's latest. Without the links, a right-recursive rule with a
+	/// capture around its recursive call searched back over every inner level at each return:
+	/// quadratic in the depth on the way out, and cubic once a refusal past the end returned
+	/// through every level again for each level's other alternative.
+	/// </para>
+	/// <para>
+	/// Where the links do not reach it either, the opening is found by counting openings against
+	/// closes, the way brackets are counted: an inner call's close, or one reached again after
+	/// a later opening was given back.
+	/// </para>
+	/// </remarks>
+	string OpenedFinderText()
+	{
+		var helper = new Writer(0);
+
+		helper.Line($"static int {_openedFinder}(ParserArena_DotGram entries, int slot, int call, int linkedAt)");
+
+		using (helper.Block(""))
+		{
+			using (helper.Block(
+				"while (linkedAt > call && linkedAt < entries.Count && " +
+				"entries[linkedAt].Kind == ParserEntry.CaptureOpen && entries[linkedAt].State == slot)"))
+			{
+				CountSearched(helper);
+
+				helper.Line("if (entries[linkedAt].CallIndex == call)");
+				helper.Then("return linkedAt;");
+				helper.Line();
+				helper.Line("if (entries[linkedAt].Value >= linkedAt)");
+				helper.Then("break;");
+				helper.Line();
+				helper.Line("linkedAt = entries[linkedAt].Value;");
+			}
+
+			helper.Line();
+			helper.Line("var closed = 0;");
+			helper.Line();
+
+			using (helper.Block("for (var openedAt = entries.Count - 1; openedAt >= 0; openedAt--)"))
+			{
+				CountSearched(helper);
+
+				helper.Line("var opened = entries[openedAt];");
+				helper.Line();
+				helper.Line("if (opened.State != slot) continue;");
+				helper.Line();
+
+				using (helper.Block("if (opened.Kind == ParserEntry.Capture)"))
+				{
+					helper.Line("closed++;");
+					helper.Line("continue;");
+				}
+
+				helper.Line();
+				helper.Line("if (opened.Kind != ParserEntry.CaptureOpen)");
+				helper.Then("continue;");
+				helper.Line();
+				helper.Line("if (closed == 0)");
+				helper.Then("return openedAt;");
+				helper.Line();
+				helper.Line("closed--;");
+			}
+
+			helper.Line();
+			helper.Line("return -1;");
+		}
+
+		return helper.ToString();
+	}
+
+	void CountSearched(Writer writer)
+	{
+		if (!CountsRules)
+			return;
+
+		writer.Line("#if DOTGRAM_COUNTS");
+		writer.Line($"{Searched}++;");
+		writer.Line("#endif");
 	}
 
 	/// <summary>The machine-wide slot a binding is recorded in.</summary>
