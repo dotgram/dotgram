@@ -526,7 +526,7 @@ public sealed class GuardRepeatedCaptureTests
 			("(y: Lexical.Num & ','?){2} & when @(Seen(y)) => @(Both(y))",              "1,2",       "12|12"),
 			("(y: Lexical.Num & ','?){2} => @(y)",                                      "1 2",       "1 2"),
 			("(y: Lexical.Num & ','?){2} => @(y)",                                      "1 , 2",     "12"),
-			("y: Lexical.Num+ & when @(Seen(y)) => @(Both(y))",                         "1 2 3",     "1 2 3|1 2 3"),
+			("y: (Lexical.Num & (trivia & Lexical.Num)*) & when @(Seen(y)) => @(Both(y))", "1 2 3",  "1 2 3|1 2 3"),
 			// What a lookahead saw.
 			("(y: ?=Lexical.Num & Lexical.Num & ','?){2} & when @(Seen(y)) => @(Both(y))", "1 2",    "1 2|1 2"),
 			("(y: ?=Lexical.Num & Lexical.Num & ','?){2} & when @(Seen(y)) => @(Both(y))", "1 , 2",  "12|12"),

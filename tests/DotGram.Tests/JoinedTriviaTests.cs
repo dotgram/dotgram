@@ -212,16 +212,67 @@ public sealed class JoinedTriviaTests
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: T & '?') & '>' & when @(w == \"W:a\")", "< a  ? >", "< W:a  ? >", carrier, direct);
 					data.Add(tokens + "T : @string = Word & '!'?\n" + "Start : @string = '<' & (w: T & '!' | w: Word & '?') & '>' & when @(w != null)", "< a  ? >", "< W:a  ? >", carrier, direct);
 					data.Add(tokens + "T3 : @string = Word & when @(true)\nStart = '(' & T3 & ')'", "( a  )", "( W:a  )", carrier, direct);
-					data.Add(tokens + "Start : @string = '<' & (w: Word & ',' | v: Word & ';')* & '>' & when @(w.Length + v.Length > 0)", "< a , b ; >", "< W:a , W:b ; >", carrier, direct);
-
-					// The turns of a repetition that are a choice.
-					data.Add(tokens + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b ; c", "W:a , W:b ; W:c", carrier, direct);
-					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a , b ;", "W:a , W:b ;", carrier, direct);
-					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a,b;", "W:a,W:b;", carrier, direct);
 				}
 
 			return data;
 		}
+	}
+
+	/// <summary>
+	/// The grammars over tokens whose turns are a choice, with no seam between two turns (§4.5): the grammar, an input and
+	/// its value, and an input with trivia between two turns, which the reading over characters refuses.
+	/// </summary>
+	public static TheoryData<string, string, string, string, CarrierKind, bool> ChoiceTurns
+	{
+		get
+		{
+			const string tokens =
+				"using Lexical;\n" + Spaces + "namespace Lexical\n{\n\ttrivia = none\n\tWord : @string = c: ['a'..'z']+ => @(\"W:\" + c.ToString())\n" +
+				"}\n";
+
+			var data = new TheoryData<string, string, string, string, CarrierKind, bool>();
+
+			foreach (var carrier in new[] { CarrierKind.Auto, CarrierKind.Deferred, CarrierKind.Immediate })
+				foreach (var direct in new[] { true, false })
+				{
+					data.Add(tokens + "Start : @string = '<' & (w: Word & ',' | v: Word & ';')* & '>' & when @(w.Length + v.Length > 0)", "< a ,b ; >", "< W:a ,W:b ; >", "< a , b ; >", carrier, direct);
+					data.Add(tokens + "Start : @string = Word & (',' & Word | ';' & Word)*", "a , b; c", "W:a , W:b; W:c", "a , b ; c", carrier, direct);
+					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a ,b ;", "W:a ,W:b ;", "a , b ;", carrier, direct);
+					data.Add(tokens + "Start : @string = (Word & ',' | Word & ';')*", "a,b;", "W:a,W:b;", "a, b;", carrier, direct);
+				}
+
+			return data;
+		}
+	}
+
+	/// <summary>
+	/// Turns that are a choice meet with no seam between them, over tokens as over characters: the reading over tokens
+	/// has no single answer for the first turn, which a seam stands before, and the later ones, which touch the turn
+	/// before, where each turn is a piece of a joined string, so the grammar is read over characters (GRAM5004). It
+	/// reads what it read over tokens where the turns touch, and refuses trivia between two of them, which over tokens
+	/// it read.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(ChoiceTurns))]
+	public void Over_tokens_turns_of_a_choice_touch(string grammar, string input, string value, string spaced, CarrierKind carrier, bool direct)
+	{
+		var result = GramCompiler.Compile(
+			grammar + "\nparse Start",
+			new GramCompilerOptions { ClassName = "Grammar", Lexical = true, Carrier = carrier, Direct = direct, CSharpScanner = RoslynCSharpScanner.Instance });
+
+		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5004");
+
+		CollectibleContext.Run(
+			nameof(JoinedTriviaTests),
+			EmittedCode.Image(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text)),
+			assembly =>
+			{
+				var (isSuccess, parsed, error, _) = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+				Assert.True(isSuccess, error);
+				Assert.Equal(value, parsed);
+				Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", spaced).IsSuccess);
+			});
 	}
 
 	[Theory]
