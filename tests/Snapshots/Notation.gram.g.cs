@@ -1909,7 +1909,7 @@ namespace DotGram.Snapshots
 					var s2  = ways.Cursor;
 					var u2  = 0;
 					var rr2_0 = values.Count0;
-					var q1 = -1;
+					int q1;
 
 					while (true)
 					{
@@ -2373,7 +2373,7 @@ namespace DotGram.Snapshots
 					var s2  = ways.Cursor;
 					var u2  = 0;
 					var rr2_0 = values.Count0;
-					var q1 = -1;
+					int q1;
 
 					while (true)
 					{
@@ -2821,7 +2821,7 @@ namespace DotGram.Snapshots
 							if (q0 < 0) return -1;
 							p = q0;
 							r0 = last1;
-							var w0  = -1;
+							int w0;
 							var d0 = 0;
 							if (ways.Cursor < ways.Count)
 							{
@@ -3295,7 +3295,7 @@ namespace DotGram.Snapshots
 					return -1;
 				}
 
-				var w0  = -1;
+				int w0;
 				var d0 = 0;
 				if (ways.Cursor < ways.Count)
 				{
@@ -3376,7 +3376,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q1 = -1;
+					int q1;
 
 					q1 = ReadPart0_Call(p, ref fold);
 

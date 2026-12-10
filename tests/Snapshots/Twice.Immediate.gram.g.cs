@@ -739,7 +739,7 @@ namespace DotGram.Snapshots
 						var s2  = ways.Cursor;
 						var u2  = 0;
 						var rr2_0 = values.Count0;
-						var q2 = -1;
+						int q2;
 
 						while (true)
 						{
@@ -893,7 +893,7 @@ namespace DotGram.Snapshots
 								}
 								p = q3;
 								r1 = last0;
-								var w0  = -1;
+								int w0;
 								var d0 = 0;
 								if (ways.Cursor < ways.Count)
 								{

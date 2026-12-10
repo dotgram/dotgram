@@ -244,7 +244,7 @@ namespace DotGram.Snapshots
 					var s2  = ways.Cursor;
 					var u2  = 0;
 					var rr2_1 = values.Count1;
-					var q0 = -1;
+					int q0;
 
 					while (true)
 					{
@@ -367,7 +367,7 @@ namespace DotGram.Snapshots
 					return -1;
 				}
 
-				var w0  = -1;
+				int w0;
 				var d0 = 0;
 				if (ways.Cursor < ways.Count)
 				{
@@ -684,7 +684,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart0_Comment(p);
 
@@ -787,7 +787,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart0_Std_Quoted_0(p);
 
@@ -814,7 +814,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q1 = -1;
+					int q1;
 
 					q1 = ReadPart2_Std_Quoted_0(p);
 
@@ -907,7 +907,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart3_Std_Quoted_0(p);
 

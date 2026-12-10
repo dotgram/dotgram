@@ -109,7 +109,24 @@ public sealed class DeepDescentTests
 		parse Start
 		""";
 
+	// The third alternative is never read here. It keeps the way into P's choice written: where the last
+	// alternative may read nothing and nothing after the choice begins with '(', no way is written
+	// (WriteProofs.NullableLast), an alternative that fails is not asked again inside its own frame, and
+	// no frame in the middle stands to build again; the refusal at the top then builds nothing.
 	public const string Stood = """
+		Start : @int = p: P & '!' => @(p)
+		P     : @int = '(' & inner: P & ')' => @(inner)
+		             | x: Xs & y: Ys => @(Pair(x, y))
+		             | '#' => @(0)
+		Xs    : @int = t: 'a'* => @(t.Length)
+		Ys    : @int = t: ('a' & 'a' & 'a')* => @(t.Length)
+		parse Start
+		""";
+
+	// Stood as it was first written, with P's choice settled (WriteProofs.NullableLast): carried immediately,
+	// the refusal of "(aaaa)" no longer runs the constructions of the cuts that are given up, so the cut 1/3
+	// that throws is never built and the answer is the deferred carrier's refusal. Before the proof it threw.
+	public const string StoodSettled = """
 		Start : @int = p: P & '!' => @(p)
 		P     : @int = '(' & inner: P & ')' => @(inner)
 		             | x: Xs & y: Ys => @(Pair(x, y))
@@ -162,6 +179,7 @@ public sealed class DeepDescentTests
 		["Built"]     = Built,
 		["BuiltZero"] = BuiltZero,
 		["Stood"]     = Stood,
+		["StoodSettled"] = StoodSettled,
 		["Guard"]     = Guard,
 		["Prefix"]    = Prefix,
 		["Sealed"]    = Sealed,
@@ -183,6 +201,8 @@ public sealed class DeepDescentTests
 	[InlineData("BuiltZero", "1(bbbb)1!",          "accepted 401")]
 	[InlineData("Stood",     "(aaaa)",             "throws pair 1/3")]
 	[InlineData("Stood",     "((aaaaaa))!",        "accepted 600")]
+	[InlineData("StoodSettled", "(aaaa)",          "refused at 6: Expected '!'.")]
+	[InlineData("StoodSettled", "((aaaaaa))!",     "accepted 600")]
 	[InlineData("Guard",     "((bbb))!",           "accepted 5")]
 	[InlineData("Guard",     "((bbb))",            "refused at 7: Expected '!'.")]
 	[InlineData("Prefix",    "(a(aa(bbb)))",       "refused at 12: Expected '!'.")]

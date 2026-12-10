@@ -1582,6 +1582,11 @@ static partial class ExponentialRepetition
 		/// </summary>
 		bool OneWay(Node node, bool last, HashSet<RuleSymbol> entered)
 		{
+			// Follows calls, each rule once but with no bound of its own, so a chain of them is as deep as the grammar
+			// makes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => OneWay(node, last, entered));
+
 			switch (node)
 			{
 				case Node.Literal { Text.Length: > 0 }:

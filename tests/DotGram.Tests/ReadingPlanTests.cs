@@ -375,7 +375,7 @@ public class ReadingPlanTests
 	];
 
 	/// <summary>How many places of the snapshot readers each proof settled, and how many write a way (None).</summary>
-	const string ExpectedProofs = "None 32, LiteralRun 3, Exclusive 46, SettledText 1, Fixed 4, NeverGivesBack 60, NeverGivesBackPast 1";
+	const string ExpectedProofs = "None 29, LiteralRun 3, Exclusive 46, SettledText 1, NullableLast 3, Fixed 4, NeverGivesBack 60, NeverGivesBackPast 1";
 
 	static readonly CSharpLanguage Language = new(scanner: RoslynCSharpScanner.Instance);
 
