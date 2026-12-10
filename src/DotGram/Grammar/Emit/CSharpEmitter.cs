@@ -34,6 +34,21 @@ namespace DotGram.Grammar.Emit;
 /// </remarks>
 static partial class CSharpEmitter
 {
+	/// <summary>
+	/// For a test that holds the machines to one another: while it is set on this thread, no publication
+	/// is lowered to the flat machine, so that a build asked for the engine or for methods is read by the
+	/// engine or by methods even where its shape is simple enough to be lowered. Not a setting: what it
+	/// writes is slower than what the generator writes without it.
+	/// </summary>
+	internal static bool LoweringDisabledForTesting
+	{
+		get { return _loweringDisabled; }
+		set { _loweringDisabled = value; }
+	}
+
+	[ThreadStatic]
+	static bool _loweringDisabled;
+
 	/// <param name="graph">The normalized grammar.</param>
 	/// <param name="className">
 	/// The partial class the generated members go into. A nested host is named by its
@@ -433,6 +448,9 @@ static partial class CSharpEmitter
 
 				if (group.Publications.Count == 0)
 					return "there is nothing published";
+
+				if (LoweringDisabledForTesting)
+					return "lowering is turned off for a test";
 
 				if (RecoversWithin(graph, only))
 					return "a rule it reaches recovers";
