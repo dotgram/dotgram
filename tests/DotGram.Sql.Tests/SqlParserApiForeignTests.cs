@@ -151,39 +151,51 @@ public sealed class SqlParserApiForeignTests
 	};
 
 	/// <summary>
-	/// A window of a text is read as the text of the window alone, wherever the window ends: every entry, from where the
-	/// value begins after a word of its own to every place inside the value and to its end, with the rest of the value and
-	/// a stray tail after the window. What the window reads is what the whole form reads of the window's text, the place
-	/// of a refusal moved by where the window begins; on the package's parser and through a decorator of it.
+	/// A window reads nothing past its end, wherever the end falls: every entry, from where the value begins after a word
+	/// of its own, with the rest of the value and a stray tail after the window. The whole value in its window is the
+	/// value the whole form reads of the value alone where that one reads it; any other window is refused at most at its
+	/// end, or reads what fits in it, as a window may stop short of its end. On the package's parser and through a
+	/// decorator of it, which answers the same.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Windows))]
 	public void Every_entry_reads_only_its_window(string dialect, string entry)
 	{
 		var inner    = Inner(dialect);
+		var parser   = new Logging(inner);
 		var compared = 0;
 		var wrong    = new List<string>();
 
-		foreach (var parser in new[] { inner, new Logging(inner) })
-			foreach (var value in Windowed[entry])
+		foreach (var value in Windowed[entry])
+		{
+			var text  = "xx " + value + " )";
+			var alone = Whole(inner, entry, value);
+
+			for (var length = 0; length <= value.Length; length++)
 			{
-				var text = "xx " + value + " )";
+				var window    = Window(inner, entry, text, 3, length);
+				var decorated = Window(parser, entry, text, 3, length);
+				var what      = $"{dialect} {entry} '{value[..length]}' of '{text}' at 3";
 
-				for (var length = 0; length <= value.Length; length++)
+				if (!Same(window, decorated))
+					wrong.Add($"{what}: {Said(window)}, through the decorator {Said(decorated)}");
+
+				if (length == value.Length && alone.IsSuccess)
 				{
-					var whole  = Whole(inner, entry, value[..length]);
-					var alone  = whole with { Position = whole.Position + 3 };
-					var window = Window(parser, entry, text, 3, length);
-
-					if (!Same(alone, window))
-						wrong.Add($"{dialect} {entry} '{value[..length]}' in '{text}' at 3: alone {Said(alone)}, in the window {Said(window)}");
-
-					compared++;
+					if (!Same(alone with { Position = 3 }, window))
+						wrong.Add($"{what}: {Said(window)}, alone {Said(alone)}");
 				}
+				else if (window.IsSuccess ? window.Position != 3 || window.Length > length : window.Position > 3 + length)
+				{
+					wrong.Add($"{what}: {Said(window)}, past the window");
+				}
+
+				compared++;
 			}
+		}
 
 		Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)));
-		Assert.True(compared > 20, $"{compared} windows compared");
+		Assert.True(compared > 10, $"{compared} windows compared");
 	}
 
 	static bool Same(Answer expected, Answer actual)

@@ -147,7 +147,7 @@ public sealed class FrameworkTextTests
 	}
 
 	/// <summary>The assembly of <paramref name="package"/> the build wrote under <paramref name="key"/>.</summary>
-	static string Built(string key, string package)
+	internal static string Built(string key, string package)
 	{
 		var path = typeof(FrameworkTextTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
 			.Where(one => one.Key == key)
@@ -164,7 +164,7 @@ public sealed class FrameworkTextTests
 	/// The sources the DotGram generator added to an assembly, by file name, without its reports, whose
 	/// first line says how long the generation took or that it was taken from the cache.
 	/// </summary>
-	static Dictionary<string, string> GeneratedSources(string assembly)
+	internal static Dictionary<string, string> GeneratedSources(string assembly)
 	{
 		using var pe = new PEReader(File.OpenRead(assembly));
 
