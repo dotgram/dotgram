@@ -414,49 +414,19 @@ static class Retention
 			case Node.Marked(var body, _):
 				return EndsTwice(body, following, graph, seam, entered);
 
-			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called) && entered.Exact:
+			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called):
 			{
-				// Prototype: reachability over (rule, continuation), one memory for the walk. A question met
-				// again is either open on the path (the same question: a cycle adds nothing) or answered no
-				// (a yes ends the walk), so no is right both ways and nothing depends on the path.
-				if (entered.Answered(rule, following))
+				if (entered.Unfold > 0)
+					return Unfolded(rule, called, following, graph, seam, entered);
+
+				// A question met again is either still open on the path, the same question, which a cycle
+				// adds nothing to, or answered no, since a yes ends the walk (Ends).
+				if (!entered.Ask(rule, following))
 					return false;
 
-				entered.No(rule, following);
 				entered.Walked++;
 
 				return EndsTwice(called, following, graph, seam, entered);
-			}
-
-			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called):
-			{
-				if (entered.Path.TryGetValue(rule, out var open))
-				{
-					entered.Lowest = Math.Min(entered.Lowest, open);
-
-					return false;
-				}
-
-				if (entered.Remembers && entered.Answered(rule, following))
-					return false;
-
-				var depth = entered.Path.Count;
-				var above = entered.Lowest;
-
-				entered.Path[rule] = depth;
-				entered.Lowest     = int.MaxValue;
-				entered.Walked++;
-
-				var twice = EndsTwice(called, following, graph, seam, entered);
-
-				entered.Path.Remove(rule);
-
-				if (!twice && entered.Lowest >= depth)
-					entered.No(rule, following);
-
-				entered.Lowest = Math.Min(above, entered.Lowest);
-
-				return twice;
 			}
 
 			case Node.Sequence(var nodes):
@@ -522,101 +492,114 @@ static class Retention
 	}
 
 	/// <summary>
-	/// The same, for a test: from nothing kept, or with nothing kept at all where
-	/// <paramref name="remembers"/> is false, as the walk once was; and how many rules' bodies the
-	/// walk read.
+	/// The reference a test holds the walk to: no memory, and a rule may stand on the path down as
+	/// many times as <see cref="Ends.Unfold"/> says. It reads only real ways down, so every yes it
+	/// answers the walk must answer too; it stops after <see cref="Ends.Budget"/> rules' bodies.
 	/// </summary>
-	/// <summary>Prototype switch: the exact walk, for a census and a differential.</summary>
-	internal static readonly System.Threading.AsyncLocal<bool> ExactWalk = new();
-
-	/// <summary>Prototype: the most continuations one rule was asked under in the last exact walk on this flow.</summary>
-	internal static readonly System.Threading.AsyncLocal<int> LastWidest = new();
-
-	internal static bool EndsTwice(
-		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, bool remembers,
-		out int walked, bool exact = false)
+	static bool Unfolded(
+		RuleSymbol rule, Node called, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam,
+		Ends entered)
 	{
-		var ends  = new Ends { Remembers = remembers, Exact = exact };
+		entered.OnPath.TryGetValue(rule, out var times);
+
+		if (times >= entered.Unfold)
+			return false;
+
+		if (++entered.Walked > entered.Budget)
+			throw new OperationCanceledException("The unfolded walk passed its budget.");
+
+		entered.OnPath[rule] = times + 1;
+
+		try
+		{
+			return EndsTwice(called, following, graph, seam, entered);
+		}
+		finally
+		{
+			entered.OnPath[rule] = times;
+		}
+	}
+
+	/// <summary>
+	/// The same, for a test: the walk, or where <paramref name="unfold"/> is above nothing the reference
+	/// that lets a rule stand that many times on the path and keeps nothing; how many rules' bodies it
+	/// read, and the most continuations one rule was asked under.
+	/// </summary>
+	internal static bool EndsTwice(
+		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, int unfold,
+		out int walked, out int widest)
+	{
+		var ends  = new Ends { Unfold = unfold };
 		var twice = EndsTwice(node, following, graph, seam, ends);
 
 		walked = ends.Walked;
-		LastWidest.Value = ends.Widest;
+		widest = ends.Widest;
 
 		return twice;
 	}
 
 	/// <summary>
-	/// The rules a walk of <see cref="EndsTwice(Node, FollowSets.Continuation, RecognitionGraph, RuleSymbol?, Ends)"/>
-	/// is inside, and the questions about a rule it has found answered no wherever they are asked.
+	/// The questions a walk of <see cref="EndsTwice(Node, FollowSets.Continuation, RecognitionGraph, RuleSymbol?, Ends)"/>
+	/// has asked about a rule.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// The walk is a disjunction: a yes anywhere is its yes, and a rule met again on the path down,
-	/// under any continuation, answers no. So the path changes an answer only where the walk below
-	/// a rule meets a rule open above it: that no stands for a walk not taken, and taken from
-	/// another place it might have answered yes. A walk below a rule that met no rule open above
-	/// it read the same whatever the path above was, and on any other path it meets those rules
-	/// again or stops sooner, and stopping only turns a yes into a no, never a no into a yes. So a
-	/// no it answered is the answer wherever the same question is asked, and it is kept
-	/// (<see cref="Lowest"/> says which: the shallowest rule open above that the walk below met).
-	/// A yes is never kept: it ends the walk.
+	/// The walk is a disjunction: a yes anywhere is its yes, and nothing it asks is negated or
+	/// joined with another answer. So it asks whether a choice that ends twice can be reached, and
+	/// one memory of the questions asked answers that exactly. A question asked again while it is
+	/// still open on the path is the same question, and a cycle back to it reaches nothing the
+	/// first asking is not already reaching. A question asked and finished was answered no, since a
+	/// yes would have ended the walk. Either way no is the answer, and nothing depends on the path
+	/// the question was met on: every question is walked once.
 	/// </para>
 	/// <para>
-	/// The question is the rule and the plain and after-seam halves of what follows it. Nothing
-	/// else of the continuation is read: the proof of one reading reads those two, what precedes a
-	/// part makes its halves from those of what follows it, a choice reads the plain half, and a
-	/// repetition's turn joins halves to halves.
+	/// The question is the rule and the whole of what follows it. The proof of one reading reads more
+	/// than the plain and after-seam halves — the lead into the continuation, what may stand behind
+	/// it and the view a split gives it — so two continuations make one question only where each
+	/// covers the other.
 	/// </para>
 	/// <para>
-	/// With only the path for its memory, a rule called from two places was walked again from each:
-	/// rules each calling the next in two alternatives (<c>R0 = 'a' &amp; R1 | 'b' &amp; R1</c> and so on
-	/// down, over a run that has more than one reading) were walked twice the depth's power times
-	/// for every streamed part that reached them.
+	/// Keyed by the rule alone, as the walk once was, a rule met again under another continuation
+	/// answered no, and so did the walk below it: the answer then depended on the path, could not be
+	/// kept, and a rule called from two places inside a cycle was walked again from each, twice the
+	/// depth's power times (<c>R0 = 'a' &amp; R1 | 'b' &amp; R1</c> and so on down, with
+	/// <c>'(' &amp; R0 &amp; ')'</c> at the bottom). It also answered no for a recursive rule where the
+	/// same rule unfolded once into a copy of itself answered yes.
 	/// </para>
 	/// </remarks>
 	sealed class Ends
 	{
-		/// <summary>The rules the walk is inside, each with how deep on the path it was entered.</summary>
-		public readonly Dictionary<RuleSymbol, int> Path = [];
+		/// <summary>For a test: above nothing, the reference that keeps nothing and lets a rule stand this many times on the path.</summary>
+		public int Unfold;
 
-		/// <summary>The shallowest depth of a rule open above that the walk met since this was last reset.</summary>
-		public int Lowest = int.MaxValue;
+		/// <summary>For a test: how many rules' bodies the reference may read before it gives up.</summary>
+		public int Budget = 20_000;
 
-		/// <summary>Whether answers are kept; a test turns it off.</summary>
-		public bool Remembers = true;
+		/// <summary>For the reference: how many times each rule stands on the path down.</summary>
+		public readonly Dictionary<RuleSymbol, int> OnPath = [];
 
-		/// <summary>Prototype: the walk over (rule, continuation) with one memory, nothing kept by path.</summary>
-		public bool Exact = ExactWalk.Value;
-
-		/// <summary>The most continuations one rule was asked under, for a census to read.</summary>
+		/// <summary>The most continuations one rule was asked under, for a test to read.</summary>
 		public int Widest;
 
 		/// <summary>How many rules' bodies the walk read, for a test to count its work by.</summary>
 		public int Walked;
 
-		readonly Dictionary<RuleSymbol, List<FollowSets.Continuation>> _no = [];
+		readonly Dictionary<RuleSymbol, List<FollowSets.Continuation>> _asked = [];
 
-		/// <summary>Whether this question about the rule is known to be answered no.</summary>
-		public bool Answered(RuleSymbol rule, FollowSets.Continuation following)
+		/// <summary>Whether this question about the rule is new; it is asked from now on.</summary>
+		public bool Ask(RuleSymbol rule, FollowSets.Continuation following)
 		{
-			if (!_no.TryGetValue(rule, out var known))
-				return false;
+			if (!_asked.TryGetValue(rule, out var known))
+				_asked[rule] = known = [];
 
 			foreach (var one in known)
-				if (FirstSets.Same(one.Plain, following.Plain) && FirstSets.Same(one.AfterSeam, following.AfterSeam))
-					return true;
-
-			return false;
-		}
-
-		/// <summary>Keeps a no that met nothing open above it.</summary>
-		public void No(RuleSymbol rule, FollowSets.Continuation following)
-		{
-			if (!_no.TryGetValue(rule, out var known))
-				_no[rule] = known = [];
+				if (one.Covers(following) && following.Covers(one))
+					return false;
 
 			known.Add(following);
 			Widest = Math.Max(Widest, known.Count);
+
+			return true;
 		}
 	}
 
