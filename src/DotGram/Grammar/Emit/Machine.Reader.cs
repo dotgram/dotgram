@@ -776,24 +776,50 @@ sealed partial class Machine
 	}
 
 	/// <summary>
-	/// The stack, probed once in every <see cref="Interval"/> entries to a rule that can
-	/// reach itself.
+	/// The stack, probed at every entry to a rule that can reach itself by comparing where the
+	/// entry stands with a floor, the runtime asked only once an entry is below it; where the
+	/// address of a local cannot be had without <c>unsafe</c>, the runtime asked once in every
+	/// <see cref="Interval"/> entries instead.
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// A grammar that recurses on input the author did not write can be handed a thousand
-	/// brackets, so the probe has to be here. How often is arithmetic, and it has been got wrong
-	/// twice. It was 64, on the reasoning that "the runtime reserves far more than sixty-four
-	/// frames of a reader", which was never measured and is false: the whole slow suite died of
-	/// it on every run and was reported as a pass. It was then going to be 16, which is 86 KiB of
-	/// levels against a 114.4 KiB budget of which the hand-off needs 27.8, and crashes
-	/// deterministically (D141, 2026-09-24).
+	/// brackets, so the probe has to be here. The runtime's answer,
+	/// <c>TryEnsureSufficientExecutionStack</c>, is a call of about a hundred and twenty
+	/// instructions, and asked at every entry it would be most of what a thin rule costs; so it
+	/// is asked as seldom as the arithmetic below allows.
+	/// </para>
+	/// <para>
+	/// <b>On .NET 5 and later the probe is an address.</b> <c>Unsafe.ByteOffset</c> from a null
+	/// reference to a local is where the frame stands, with no <c>unsafe</c> in the consumer's
+	/// project. A reading begins with its floor at the top of the address space, so its first
+	/// entry asks the runtime; a yes there sets the floor <see cref="Stride"/> below that entry,
+	/// and every entry above the floor goes on without asking. One below it asks again, and a yes
+	/// moves the floor down another stride; a no hands the reading off
+	/// (<see cref="RenderDeepening"/>). So the runtime is asked once for every stride the reading
+	/// goes down, and an entry above the floor costs a compare.
+	/// </para>
+	/// <para>
+	/// The floor stands on nothing but the runtime's own answers, so a thread with a small stack —
+	/// a thread-pool thread, a host that makes 256 KiB ones — is probed exactly as a large one is:
+	/// the first no comes where it always came, give or take a stride. The stack grows down on
+	/// every platform .NET runs on, and the address is compared as an unsigned number, which a
+	/// 32-bit address sign-extended to 64 bits still orders.
+	/// </para>
+	/// <para>
+	/// <b>Below .NET 5 — netstandard2.0 and 2.1, .NET Framework, .NET Core 3 — the probe is a
+	/// count:</b> <c>(probes++ &amp; 3) == 0</c>, the runtime asked once in four entries. How often
+	/// is arithmetic, and it has been got wrong twice. It was 64, on the reasoning that "the
+	/// runtime reserves far more than sixty-four frames of a reader", which was never measured and
+	/// is false: the whole slow suite died of it on every run and was reported as a pass. It was
+	/// then going to be 16, which is 86 KiB of levels against a 114.4 KiB budget of which the
+	/// hand-off needs 27.8, and crashes deterministically (D141, 2026-09-24).
 	/// </para>
 	/// <para>
 	/// <b>The condition has four terms, and the first three were each wrong once:</b>
 	/// </para>
 	/// <code>
-	///     interval x bytes-a-level  +  the hand-off's own stack  &lt;=  the budget
+	///     what is read past the runtime's no  +  the hand-off's own stack  &lt;=  the budget
 	/// </code>
 	/// <list type="bullet">
 	/// <item><description>
@@ -827,9 +853,14 @@ sealed partial class Machine
 	/// </description></item>
 	/// </list>
 	/// <para>
-	/// Four levels is 21.6 KiB, so 21.6 + 27.8 = <b>49.4 against 114.4, a margin of 2.3x</b>.
-	/// Sixteen levels is 86.4 + 27.8 = 114.2, which is the budget to within a rounding — and 16
-	/// does die, deterministically, which is the arithmetic and the crash agreeing.
+	/// <b>Counted,</b> what is read past the no is the interval's levels: four levels is 21.6 KiB,
+	/// so 21.6 + 27.8 = <b>49.4 against 114.4, a margin of 2.3x</b>. Sixteen levels is 86.4 + 27.8
+	/// = 114.2, which is the budget to within a rounding — and 16 does die, deterministically,
+	/// which is the arithmetic and the crash agreeing. <b>By address,</b> it is a stride and the
+	/// level that steps over the floor: 8 + 5.4 + 27.8 = <b>41.2</b>; and once a hand-off has come
+	/// back, the <see cref="Slack"/> and a second level as well: 8 + 32 + 10.8 + 27.8 =
+	/// <b>78.6</b>. A 32-bit process, whose runtime refuses at 64 KiB rather than 128, halves both
+	/// the stride and the slack.
 	/// </para>
 	/// <para>
 	/// <b>This covers the grammars we have measured and not every grammar, and that is a cost
@@ -838,34 +869,76 @@ sealed partial class Machine
 	/// SQL dialects and two to three times between the tiers of one of them, and nothing here can
 	/// compute it for a grammar nobody has run. What says so before a consumer finds out is
 	/// <c>StackFrameBudgetTests</c>, which measures the level of each of our grammars and holds
-	/// it to this same arithmetic. If that test fails, this number is what has to move.
+	/// it to this same arithmetic. If that test fails, these numbers are what has to move.
 	/// </para>
 	/// <para>
 	/// The counter is carried onto the new stack, so the phase travels with the reading rather
 	/// than restarting. That is why survival is not a function of depth — at 16, depth 200 on a
 	/// 512 KiB stack died while 150 and 300 lived — and why <c>StackDepthTests</c> sweeps depths
-	/// instead of choosing one.
+	/// instead of choosing one. The floor is not carried: it is an address on one stack, and
+	/// the reading on the new one begins by asking.
 	/// </para>
 	/// <para>
-	/// <b>It is not carried back.</b> The reading that handed over is still on the stack that ran
+	/// <b>Neither is carried back.</b> The reading that handed over is still on the stack that ran
 	/// low, and what it reads next may be the recursion itself. T-SQL's <c>CASE … ELSE CASE …</c>
 	/// enters a probing rule four times a level, so a probe once in four entries fell on the same
 	/// entries every level: on the condition and the <c>THEN</c>, which were carried off and came
 	/// back, never on the <c>ELSE</c> that holds the next level, which went on down the low stack
-	/// unprobed until it overflowed. So the hand-off comes back with the counter at zero, and the
-	/// next entry on that stack probes; one that finds it still low hands over and comes back at
-	/// zero again, so below the margin every entry probes, and above it the interval resumes.
+	/// unprobed until it overflowed. So a count comes back at zero, and the next entry on that
+	/// stack probes; below the margin every entry probes, and above it the interval resumes. An
+	/// address probes every entry anyway; what a hand-off leaves behind it is the floor
+	/// (<see cref="Slack"/>).
 	/// </para>
 	/// </remarks>
-	/// <summary>Entries between two probes of the stack. A power of two: the test is a mask.</summary>
+	/// <summary>Entries between two probes of the stack by count. A power of two: the test is a mask.</summary>
 	internal const int Interval = 4;
+
+	/// <summary>
+	/// How far below an entry the runtime said yes at the floor is set, in KiB of a 64-bit stack:
+	/// the entries above it go on without asking. Half of it on a 32-bit one.
+	/// </summary>
+	/// <remarks>
+	/// Smaller asks the runtime more often; larger is more read past the runtime's no before a
+	/// hand-off (<see cref="Interval"/>). Eight is a call every 8 KiB of descent — tens of levels of
+	/// a JSON value, more of a thin rule — and less than the four levels the count reads past.
+	/// </remarks>
+	internal const int Stride = 8;
+
+	/// <summary>
+	/// How far below the entry that handed a reading off, in KiB of a 64-bit stack, the reading may
+	/// go on that stack once it is back without handing off again. Half of it on a 32-bit one.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A hand-off that comes back finds the stack as low as it was, and with the floor left where it
+	/// was, the next entry at that depth would hand off as well. A list of a hundred thousand values
+	/// whose items begin at that depth was a hundred thousand hand-offs, every item a thread woken
+	/// and waited for: two to five seconds where one level up or down took five milliseconds. So
+	/// the first hand-off of a reading from a stack sets the floor this far below itself, and only a
+	/// reading that goes as far again hands off again: at least a slack's worth of levels read for
+	/// every hand-off rather than one entry.
+	/// </para>
+	/// <para>
+	/// <b>Only the first, and only after a yes:</b> the floor is then within a stride and a level of
+	/// where the runtime refuses, and the slack below it is inside the budget. A later hand-off from
+	/// the same stack leaves the floor where the first put it, or the floor would walk down a slack
+	/// at a time. A reading whose very first entry was refused — one begun with the stack already
+	/// low — has no such bound, and asks at every entry until it is done.
+	/// </para>
+	/// </remarks>
+	internal const int Slack = 32;
 
 	void Probe(Writer file, RuleSymbol rule)
 	{
 		var power = _graph.Climbing.ContainsKey(rule) ? ", power" : ", 0";
 
+		file.Line("#if NET5_0_OR_GREATER");
+		file.Line("if (StackAt_DotGram() < stackFloor && !Room_DotGram())");
+		file.Then($"return Deepen_DotGram(pos, {DeepOf(rule)}{power});");
+		file.Line("#else");
 		file.Line($"if ((probes++ & {Interval - 1}) == 0 && !EnoughStack_DotGram())");
 		file.Then($"return Deepen_DotGram(pos, {DeepOf(rule)}{power});");
+		file.Line("#endif");
 		file.Line();
 	}
 
@@ -1160,6 +1233,38 @@ sealed partial class Machine
 		carried.AddRange(registers);
 
 		file.Line();
+		file.Line("#if NET5_0_OR_GREATER");
+		file.Line("/// <summary>Where on the stack its caller stands: the address of a local, as an unsigned number.</summary>");
+		file.Line(
+			"[global::System.Runtime.CompilerServices.MethodImpl(" +
+			"global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+
+		using (file.Block("static ulong StackAt_DotGram()"))
+		{
+			file.Line("byte here = 0;");
+			file.Line();
+			file.Line(
+				"return (ulong)(long)global::System.Runtime.CompilerServices.Unsafe.ByteOffset(" +
+				"ref global::System.Runtime.CompilerServices.Unsafe.NullRef<byte>(), ref here);");
+		}
+
+		file.Line();
+		file.Line("/// <summary>Whether there is stack left to read one more level with; if there is, the floor a stride below here.</summary>");
+		file.Line(
+			"[global::System.Runtime.CompilerServices.MethodImpl(" +
+			"global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
+
+		using (file.Block("bool Room_DotGram()"))
+		{
+			file.Line("if (!global::System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())");
+			file.Then("return false;");
+			file.Line();
+			file.Line($"this.stackFloor = StackAt_DotGram() - (ulong)(global::System.IntPtr.Size * {Stride * 128});");
+			file.Line();
+			file.Line("return true;");
+		}
+
+		file.Line("#else");
 		file.Line("/// <summary>Whether there is stack left to read one more level with.</summary>");
 		file.Line("/// <remarks>");
 		file.Line("/// `TryEnsureSufficientExecutionStack` is .NET Core's and .NET Standard 2.1's. Where");
@@ -1191,6 +1296,8 @@ sealed partial class Machine
 
 			file.Line("#endif");
 		}
+
+		file.Line("#endif");
 
 		file.Line();
 		file.Line("/// <summary>Carries this reading onto a stack of its own and answers with what it read.</summary>");
@@ -1232,8 +1339,10 @@ sealed partial class Machine
 			foreach (var (_, name) in carried)
 				file.Line($"deep.{name} = this.{name};");
 
+			// The count travels with the reading; the floor is an address on this stack and does not.
+			file.Line("#if !NET5_0_OR_GREATER");
 			file.Line("deep.probes = this.probes;");
-
+			file.Line("#endif");
 			file.Line("deep.stacksLeft = this.stacksLeft - 1;");
 
 			file.Line("deep.pos    = pos;");
@@ -1252,11 +1361,24 @@ sealed partial class Machine
 			foreach (var (_, name) in registers)
 				file.Line($"this.{name} = deep.{name};");
 
-			// Not the count the other stack ended on: this one is as low as it was when the probe
-			// fired, so whatever is read on it next probes on its first entry, and every entry
-			// after that until the reading climbs back above the margin (Interval).
+			// Still on the stack that ran low. Not the count the other stack ended on: whatever is
+			// read on this one next probes on its first entry, and every entry after that until the
+			// reading climbs back above the margin (Interval). Not the floor it had either, or every
+			// entry at this depth would be handed off as this one was (Slack).
+			file.Line("#if NET5_0_OR_GREATER");
+			file.Line("// Still on the stack that ran low: the first hand-off after a yes leaves the floor a slack below");
+			file.Line("// itself, so that what follows on this stack is read here; a later one leaves it where it is.");
+
+			using (file.Block("if (!this.stackHanded && this.stackFloor != ulong.MaxValue)"))
+			{
+				file.Line("this.stackHanded = true;");
+				file.Line($"this.stackFloor  = StackAt_DotGram() - (ulong)(global::System.IntPtr.Size * {Slack * 128});");
+			}
+
+			file.Line("#else");
 			file.Line("// Still on the stack that ran low: the next entry probes it again.");
 			file.Line("this.probes = 0;");
+			file.Line("#endif");
 
 			file.Line();
 			file.Line("var thrown = deep.thrown;");
@@ -1279,11 +1401,12 @@ sealed partial class Machine
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// A hand-off that comes back finds the stack as low as it was, so everything read after it on
-	/// that stack is handed off too, one rule at a time: a list of a hundred thousand values that
-	/// begins at the margin is a hundred thousand hand-offs. A thread made for each cost about 150
-	/// microseconds, and such a list was read in eight seconds where it takes a tenth of one. Handed
-	/// to the thread the last one went to, each costs a wake-up.
+	/// A hand-off that comes back finds the stack as low as it was, so what is read after it on
+	/// that stack may be handed off too, one rule at a time: with the count, a list of a hundred
+	/// thousand values that begins at the margin is a hundred thousand hand-offs (the address probe
+	/// leaves room below a hand-off for that, <see cref="Slack"/>). A thread made for each cost about
+	/// 150 microseconds, and such a list was read in eight seconds where it takes a tenth of one.
+	/// Handed to the thread the last one went to, each costs a wake-up.
 	/// </para>
 	/// <para>
 	/// It holds a stack, and the pages a deep reading touched stay with it, so it does not outlive the
@@ -1592,7 +1715,9 @@ sealed partial class Machine
 			foreach (var (type, name) in carried)
 				file.Line($"internal {type} {name} = default!;");
 
+			file.Line("#if !NET5_0_OR_GREATER");
 			file.Line("internal int probes;");
+			file.Line("#endif");
 			file.Line("internal int stacksLeft;");
 
 			file.Line("internal int pos;");
@@ -1628,7 +1753,9 @@ sealed partial class Machine
 							if (state.All(one => one.Name != name))
 								file.Line($"reader.{name} = this.{name};");
 
+						file.Line("#if !NET5_0_OR_GREATER");
 						file.Line("reader.probes = this.probes;");
+						file.Line("#endif");
 
 						file.Line("reader.stacksLeft = this.stacksLeft;");
 
@@ -1649,7 +1776,9 @@ sealed partial class Machine
 							if (state.All(one => one.Name != name))
 								file.Line($"this.{name} = reader.{name};");
 
+						file.Line("#if !NET5_0_OR_GREATER");
 						file.Line("this.probes = reader.probes;");
+						file.Line("#endif");
 					}
 
 					using (file.Block("catch (global::System.Exception caught)"))
@@ -1747,8 +1876,15 @@ sealed partial class Machine
 
 			if (Probes)
 			{
+				header.Line("#if NET5_0_OR_GREATER");
+				header.Line("/// <summary>The address on this stack below which an entry to a rule that can reach itself asks the runtime for room.</summary>");
+				header.Line("internal ulong stackFloor;");
+				header.Line("/// <summary>Whether a reading handed off from this stack has come back, and set the floor for the rest of it.</summary>");
+				header.Line("internal bool stackHanded;");
+				header.Line("#else");
 				header.Line("/// <summary>Entries to a rule that can reach itself, for the stack probe.</summary>");
 				header.Line("internal int probes;");
+				header.Line("#endif");
 
 				header.Line("/// <summary>How many more stacks this reading may take past the one it is on.</summary>");
 				header.Line("internal int stacksLeft;");
@@ -1823,9 +1959,17 @@ sealed partial class Machine
 				if (_readerWays)
 					header.Line("this.ways    = ways;");
 
-				// A C# 8 struct auto-defaults nothing, and the floor is C# 8.
+				// A C# 8 struct auto-defaults nothing, and the floor is C# 8. The stack's floor begins
+				// above every address, so that the first entry asks the runtime.
 				if (Probes)
+				{
+					header.Line("#if NET5_0_OR_GREATER");
+					header.Line("this.stackFloor  = ulong.MaxValue;");
+					header.Line("this.stackHanded = false;");
+					header.Line("#else");
 					header.Line("this.probes  = 0;");
+					header.Line("#endif");
+				}
 
 				// Set from the parse's limits once the failure it carries them on is handed over (Rec),
 				// or from the reading it was carried from (Deep).
