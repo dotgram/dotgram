@@ -39,7 +39,15 @@ namespace DotGram.Tests;
 /// </remarks>
 public sealed class RefusalAgreementTests
 {
-	sealed record Rendering(string Name, bool Direct, CarrierKind Carrier, bool Trace);
+	/// <summary>
+	/// A way of building the grammar. The ones not asked for methods are built with no publication lowered to the flat
+	/// machine, so that they are read by the engine: a shape simple enough to be lowered would otherwise be read flat
+	/// whatever was asked for, and the engine would be held to nothing.
+	/// </summary>
+	sealed record Rendering(string Name, bool Direct, CarrierKind Carrier, bool Trace)
+	{
+		public bool Lowers => Direct;
+	}
 
 	static readonly Rendering[] Renderings =
 	[
@@ -329,15 +337,18 @@ public sealed class RefusalAgreementTests
 	public void A_refusal_is_one_sentence_in_every_rendering_and_carrier(string name)
 	{
 		var shape    = Shapes[name];
-		var built    = Renderings.Select(rendering => (rendering.Name, Assembly: Build(shape, rendering))).ToArray();
+		var built    = Renderings.Select(rendering => (rendering.Name, Assembly: Build(shape, rendering, out var machines), Machines: machines)).ToArray();
 		var failures = new List<string>();
 		var asked    = 0;
+
+		TestContext.Current.TestOutputHelper?.WriteLine(
+			$"{name}: " + string.Join(", ", built.Select(static one => $"{one.Name} by {string.Join("+", one.Machines)}")));
 
 		foreach (var input in shape.Inputs)
 		{
 			var answers = new List<(string Read, string Who, Answer Answer)>();
 
-			foreach (var (rendering, assembly) in built)
+			foreach (var (rendering, assembly, _) in built)
 				foreach (var (read, form, answer) in Ask(assembly, input, shape.Segmented))
 					answers.Add((shape.Apart.Contains(read) ? read : "", $"{rendering} {form}", answer));
 
@@ -398,7 +409,7 @@ public sealed class RefusalAgreementTests
 
 		foreach (var direct in new[] { true, false })
 		{
-			var result = GramCompiler.Compile(Shapes["ties"].Grammar, Options(new Rendering("traced", direct, CarrierKind.Auto, true), buffered: true));
+			var result = Compiled(Shapes["ties"].Grammar, new Rendering("traced", direct, CarrierKind.Auto, true), buffered: true);
 
 			Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
@@ -439,10 +450,46 @@ public sealed class RefusalAgreementTests
 		};
 	}
 
-	static Assembly Build(Shape shape, Rendering rendering)
+	/// <summary>
+	/// The plan of <paramref name="grammar"/> in <paramref name="rendering"/>, lowered to the flat machine only where the
+	/// rendering asks for methods.
+	/// </summary>
+	static GramCompilation Compiled(string grammar, Rendering rendering, bool buffered)
+	{
+		return MachineAxis.Compile(grammar, Options(rendering, buffered), rendering.Lowers);
+	}
+
+	/// <summary>
+	/// Every shape is read by the engine wherever a rendering asks for it, and the renderings that ask for methods reach
+	/// both the flat machine and the methods between them: the comparison holds all three machines to one another.
+	/// </summary>
+	[Fact]
+	public void The_renderings_reach_every_machine()
+	{
+		var reached = new SortedSet<string>(StringComparer.Ordinal);
+		var wrong   = new List<string>();
+
+		foreach (var (name, shape) in Shapes)
+			foreach (var rendering in Renderings)
+			{
+				var machines = MachineAxis.Machines(Compiled(shape.Grammar, rendering, buffered: !shape.Segmented));
+
+				if (!rendering.Direct && !machines.SequenceEqual(["engine"]))
+					wrong.Add($"{name}: {rendering.Name} is read by {string.Join("+", machines)}");
+
+				reached.UnionWith(machines);
+			}
+
+		Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
+		Assert.Equal(["engine", "flat", "methods"], reached);
+	}
+
+	static Assembly Build(Shape shape, Rendering rendering, out string[] machines)
 	{
 		// A grammar that names `eos` reads segments, which the buffered and byte forms do not (GRAM4050).
-		var result = GramCompiler.Compile(shape.Grammar, Options(rendering, buffered: !shape.Segmented));
+		var result = Compiled(shape.Grammar, rendering, buffered: !shape.Segmented);
+
+		machines = MachineAxis.Machines(result);
 
 		EmittedCode.Quiet(result.Diagnostics, GramCompiler.BufferedUnsupported, GramCompiler.BufferedOnEngine, "GRAM5001");
 
