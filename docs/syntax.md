@@ -1542,7 +1542,7 @@ Three things are rejected when the grammar is built:
   changes none of that: `E = E & '+' & E & when @(…)` is refused the same, and so is
   `E = E & '+' & E & 'x'?`, which may end with the `E`. Nor does a rule between hide it:
   `E = E & '+' & O` is refused where `O` may be read as nothing but `E` — `O = E`,
-  `O = E | 'x'`, `O = 'm'? & E`, `O = @Ws & E` (a recognizer that may read nothing),
+  `O = E | 'x'`, `O = 'm'? & E`, `O = @Ws & E` (an unmarked recognizer, which may read nothing),
   `O = O & '*' & E | E`, or through more rules — since the
   alternative then reads as `E & '+' & E`. Besides grouping the other way, such a rule reads
   an input it refuses in every grouping, which takes longer than any power of the input.
@@ -4193,8 +4193,9 @@ ordinary C# rules.
   count, binding or `recover` around the call back, no strength, no `when` or `switch` that reads a
   value the cycle builds and no hook that names the `context`; such a cycle is counted instead,
   and compiles only where it is a chain. The repetition, `Frames = @ReadFrame* & eof`, or a
-  recognizer that moves whenever it succeeds, needs no check; write the progress into the input
-  position.
+  recognizer whose site says it moves whenever it succeeds, `@ReadFrame:+` (§3.3), needs no
+  check; one that moves without its site saying so is checked all the same, so write the progress
+  into the input position and mark the site.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects
