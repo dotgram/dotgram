@@ -2938,7 +2938,7 @@ static partial class CSharpEmitter
 			{
 				file.Line();
 
-				EmitStreamingFind(file, results, text, streamedHands);
+				EmitStreamingFind(file, results, text, streamedHands, graph.ContextRewinds);
 			}
 
 			return;

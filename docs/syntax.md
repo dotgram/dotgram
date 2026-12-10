@@ -983,9 +983,10 @@ one order promised.
 **Nothing is promised about the order of `=>` among siblings, and one repeat is known.** The `TextReader`
 overload re-runs `=>` for the last record of the input, and for any record that ends where a read of the
 reader ends: the result at the boundary is not an answer while the reader may have more, so it is read
-again once more input is in. This holds on every carrier and under `recover` too. A construction that
-counts, logs or writes must not stand where the reader overload can reach it; the `stream` forms build
-each element once (§6.3).
+again once more input is in. This holds on every carrier and under `recover` too. Where the context has
+a `Mark()` and a `Rollback` (§7.7), what the first reading wrote into it is put back before the second;
+what a construction does anywhere else is not. A construction that counts, logs or writes must not stand
+where the reader overload can reach it; the `stream` forms build each element once (§6.3).
 
 **It binds to one alternative, not to the rule body** — by §3.8 it sits below `&` and
 above `|`. So every branch of a `|` builds its own result, and no parentheses are
@@ -4699,8 +4700,13 @@ returning anything, and an instance `Rollback` taking exactly that, both callabl
 generated parser. Where they are there, the parser calls `Mark()` before the first reading and
 `Rollback` with what it returned before the second, and says so; where they are not, every
 input is read once, recording, and the message says the pair is what would change that. The
-two are the only place anything here is undone, and only between the two readings of one
-refused input — what a `when` writes during either of them stays written as before.
+pair is the only place anything here is undone, and in two places only: between the two readings
+of one refused input, and before a reading through a window — of a `TextReader` or a sequence of
+lines, by `find` or by a `parse` handed over a part at a time — is made again because it ran into
+the end of what the window held (§6.3). Where the pair is there, that second reading begins from
+the context the first began from, as a string's one reading does; where it is not, the guards of
+the first reading have written what they wrote, and they run again. What a `when` writes during
+any reading stays written as before.
 
 ### 7.8 What holds while something is being read
 

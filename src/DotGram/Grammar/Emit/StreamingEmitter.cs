@@ -112,7 +112,7 @@ static partial class CSharpEmitter
 	/// numbers events by: each start is then a reading told to the sink set where the call is made,
 	/// its positions counted from the beginning of the input.
 	/// </param>
-	static void EmitStreamingFind(Writer file, ResultTypes results, PublicationText text, string hands)
+	static void EmitStreamingFind(Writer file, ResultTypes results, PublicationText text, string hands, bool rewinds)
 	{
 		var (publication, method, name, match, takes, machine, built, tracing) =
 			(text.Publication, text.Method, text.Name, text.Match, text.Takes, text.Machine, text.Built, text.Tracing);
@@ -155,6 +155,7 @@ static partial class CSharpEmitter
 			using (file.Block("while (true)"))
 			{
 				file.Line($"var failure = {WindowFailure(places, lines, text.Probes && limited is not null)};");
+				Marked(file, rewinds && takes.Length > 0, "");
 				file.Line();
 
 				if (tracing is null)
@@ -173,6 +174,7 @@ static partial class CSharpEmitter
 					"if (((end < 0 ? failure.Position : end) >= window.Length || failure.Starved) && " +
 					"!window.Ended)"))
 				{
+					Rewound(file, rewinds && takes.Length > 0, "");
 					file.Line("window.Extend(ref start);");
 					file.Line("continue;");
 				}
@@ -287,6 +289,26 @@ static partial class CSharpEmitter
 	}
 
 	/// <summary>
+	/// Where the context is taken before a reading the window may make again: a reading that ran into
+	/// the end of what the window holds is not an answer while the reader has more, and is made again
+	/// once it does. Over a context with a <c>Mark()</c> and a <c>Rollback</c> (GRAM5013, §7.7) that
+	/// reading begins from the context the first began from, as a string's single reading does, rather
+	/// than from what the first one's guards and constructions wrote.
+	/// </summary>
+	static void Marked(Writer file, bool rewinds, string tag)
+	{
+		if (rewinds)
+			file.Line($"var mark{tag} = context.Mark();");
+	}
+
+	/// <summary>Puts the context back where <see cref="Marked"/> took it, before the window grows and the reading is made again.</summary>
+	static void Rewound(Writer file, bool rewinds, string tag)
+	{
+		if (rewinds)
+			file.Line($"context.Rollback(mark{tag});");
+	}
+
+	/// <summary>
 	/// Whether this publication gets a reader overload (§6.3).
 	/// </summary>
 	/// <remarks>
@@ -332,6 +354,10 @@ static partial class CSharpEmitter
 
 		// The grammar's context, where the parts take one: handed to every part the stages read.
 		var context = takes.Length > 0 ? ", context" : "";
+
+		// Where that context can be put back (GRAM5013), a reading the window makes again once it holds
+		// more begins from the context the first one began from.
+		var rewinds = takes.Length > 0 && graph.ContextRewinds;
 
 		// Where locations are decided per call, a rule's recognizer asks whether this reading locates,
 		// and a reader's does not: it is the plain door's, and the located door is written no reader.
@@ -432,6 +458,7 @@ static partial class CSharpEmitter
 					using (file.Block("while (true)"))
 					{
 						file.Line($"seamFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
+						Marked(file, rewinds, $"Seam{i}");
 						file.Line(
 							$"seamEnd{i}     = {recognize(seamRule)}" +
 							$"(window.Span(), start, ref seamFailure{i}{context}{locating});");
@@ -441,6 +468,7 @@ static partial class CSharpEmitter
 							$"if (((seamEnd{i} < 0 ? seamFailure{i}.Position : seamEnd{i}) >= window.Length || " +
 							$"seamFailure{i}.Starved) && !window.Ended)"))
 						{
+							Rewound(file, rewinds, $"Seam{i}");
 							file.Line("window.Extend(ref start);");
 							file.Line("continue;");
 						}
@@ -483,6 +511,7 @@ static partial class CSharpEmitter
 						using (file.Block("while (true)"))
 						{
 							file.Line($"continuationFailure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
+							Marked(file, rewinds, $"Continuation{i}");
 							file.Line($"continuationEnd{i} = {probe}(window.Span(), start, ref continuationFailure{i}{context});");
 							file.Line();
 
@@ -490,6 +519,7 @@ static partial class CSharpEmitter
 								$"if (((continuationEnd{i} < 0 ? continuationFailure{i}.Position : continuationEnd{i}) " +
 								$">= window.Length || continuationFailure{i}.Starved) && !window.Ended)"))
 							{
+								Rewound(file, rewinds, $"Continuation{i}");
 								file.Line("window.Extend(ref start);");
 								file.Line("continue;");
 							}
@@ -614,6 +644,7 @@ static partial class CSharpEmitter
 				using (file.Block("while (true)"))
 				{
 					file.Line($"triviaFailure{tag} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
+					Marked(file, rewinds, $"Trivia{tag}");
 					file.Line($"triviaEnd{tag} = {recognizer}(window.Span(), start, {hands});");
 					file.Line();
 
@@ -621,6 +652,7 @@ static partial class CSharpEmitter
 						$"if (((triviaEnd{tag} < 0 ? triviaFailure{tag}.Position : triviaEnd{tag}) >= window.Length || " +
 						$"triviaFailure{tag}.Starved) && !window.Ended)"))
 					{
+						Rewound(file, rewinds, $"Trivia{tag}");
 						file.Line("window.Extend(ref start);");
 						file.Line("continue;");
 					}
@@ -678,6 +710,7 @@ static partial class CSharpEmitter
 				using (file.Block("while (true)"))
 				{
 					file.Line($"failure{i} = {WindowFailure(Places(graph, false, false), PlacesLines(graph, false, false), limiting)};");
+					Marked(file, rewinds, i.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 
 					if (tracing is null)
 						file.Line($"end{i}     = {method}(window.Span(), start, {hands});");
@@ -699,6 +732,7 @@ static partial class CSharpEmitter
 						$"if (((end{i} < 0 ? failure{i}.Position : end{i}) >= window.Length || " +
 						$"failure{i}.Starved) && !window.Ended)"))
 					{
+						Rewound(file, rewinds, i.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
 						file.Line("window.Extend(ref start);");
 						file.Line("continue;");
 					}
