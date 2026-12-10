@@ -7347,8 +7347,20 @@ sealed partial class Machine
 			// and keeps nothing.
 			var negates = !positive && machine.MayRunOut(inside);
 
-			if (negates)
+			// A positive look refused is refused where it began, and starved there where its body ran
+			// out (§7.5): a literal of it marked the input, or something in it was refused at the end,
+			// which the refusals inside a look write down on the failure (Looked) and nothing else
+			// does. A look that holds wants nothing more of the input, whatever its body tried on the
+			// way, so both are put back as they were. A negative look reading past where it began puts
+			// back what its body was refused at, which is its own business as the mark is.
+			var past = positive || !ExecutionPlan.OneCharacter(inside, machine._graph, machine.MeantInPlace);
+
+			if (negates || positive)
 				code.Line($"var ro{mark} = failure.OutOfInput;");
+			if (past)
+				code.Line($"var rl{mark} = failure.Looked;");
+			if (positive)
+				code.Line("failure.Looked = 0;");
 			code.Line("failure.Looking++;");
 			machine._looks = true;
 
@@ -7388,8 +7400,12 @@ sealed partial class Machine
 			}
 
 			code.Line("failure.Looking--;");
-			if (negates)
+			if (positive)
+				code.Line($"if ({seen} < 0 && (failure.OutOfInput > p || failure.Looked > 0 && {machine.RawPast("(failure.Looked - 1)")}) && p + 1 > ro{mark}) ro{mark} = p + 1;");
+			if (negates || positive)
 				code.Line($"failure.OutOfInput = ro{mark};");
+			if (past)
+				code.Line($"failure.Looked = rl{mark};");
 			code.Line();
 			LogBack(code, $"lm{mark}");
 			foreach (var line in machine.Carrier.UnwindGathered(owner, $"rr{mark}"))

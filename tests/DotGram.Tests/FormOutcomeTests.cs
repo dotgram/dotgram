@@ -20,7 +20,7 @@ namespace DotGram.Tests;
 /// on which the direct reader and the engine answered differently; the expected answer is the
 /// one the contract names, so a failing row says which reader is wrong.
 /// </summary>
-public sealed class FormOutcomeTests
+public sealed partial class FormOutcomeTests
 {
 	const string Host = """
 		static bool Odd(System.ReadOnlySpan<char> input, ref int p) { if (p < input.Length && input[p] == 'o') { p++; return true; } return false; }
@@ -212,10 +212,10 @@ public sealed class FormOutcomeTests
 		// input had not run out, or lost a run-out that had — a scanned positive look's body, a
 		// choice resumed inside the trivia after a rule returned, the direct reader's dispatch
 		// recorders, and the engine's guard and recognizer failures.
-		// Known issue: over a string the scan of a positive look's body keeps no mark of the input
-		// that ran out inside it, and both readers answer NoMatch from the trivia's start where the
-		// reader forms (the row below) answer Starved where the look stands. Main answered so too.
-		["ScannedPositiveLookBodyRanOutInTrivia"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "NoMatch@0"),
+		// Over a string the scan of a positive look's body kept no mark of the input that ran out
+		// inside it, and both readers answered NoMatch from the trivia's start where the reader forms
+		// (the row below) answered Starved where the look stands.
+		["ScannedPositiveLookBodyRanOutInTrivia"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "string", 0, "Starved@1"),
 		["ScannedPositiveLookBodyRanOutInTriviaRead"] = new("trivia = { ('#' & ?=\"ab\" & any*)* }\nR0 = 'z'\npositional parse R0\n", "#a", "reader", 0, "Starved@1"),
 		// Known issue: a choice the engine resumes inside the trivia after a rule it called returned
 		// no longer knows it is inside the trivia, and records the alternative's refusal where the
@@ -290,6 +290,37 @@ public sealed class FormOutcomeTests
 		// mark. The scanner lost it, and the engine's string form said NoMatch where its buffered
 		// forms and the direct reader said Starved.
 		["LookOverScannedLiteralRanOut"] = new("R0 : @int = ?=R1 & when @(true) & 'z' => @(0)\nR1 = { \"ab\" }\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+
+		// A positive look whose body ran out past its first item is starved where it began (§7.5): the
+		// literal or the test that ran out stands further on, and the look is refused where it began.
+		// Every form of both readers said NoMatch there, on a prefix of an input both accept.
+		["LookRanOutPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "string", 0, "Starved@1"),
+		["LookRanOutPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "reader", 0, "Starved@1"),
+		["LookRanOutPastItsStartStreamed"] = new("R0 = 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\"\npositional parse R0\n", "xac", "stream", 0, "Starved@1"),
+		["LookRefusedAtTheEndPastItsStart"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "string", 0, "Starved@1"),
+		["LookRefusedAtTheEndPastItsStartRead"] = new("R0 = 'x' & ?=(['a'..'b'] & 'c') & ['a'..'b'] & 'c'\npositional parse R0\n", "xa", "reader", 0, "Starved@1"),
+		// The same inside a rule the engine and the reader read as a scan over a string.
+		["ScannedLookRanOutPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & \"cd\") & ['a'..'b'] & \"cd\" }\npositional parse R0\n", "xac", "string", 0, "Starved@1"),
+		["ScannedLookRefusedAtTheEndPastItsStart"] = new("R0 = R1 & 'z'\nR1 = { 'x' & ?=(['a'..'b'] & 'c') & any }\npositional parse R0\n", "xa", "string", 0, "Starved@1"),
+
+		// A look of a rule another rule calls, whose body ran out: the engine said NoMatch where the
+		// reader said Starved, and where the shorter literal came first both said NoMatch.
+		["LookRanOutInACalledRule"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "string", 0, "Starved@0", Rule: "Start"),
+		["LookRanOutInACalledRuleRead"] = new("Start = R0 & eof\nR0 = ?=(('a' | \"aa\") & 'b')\npositional parse Start\n", "a", "reader", 0, "Starved@0", Rule: "Start"),
+		["LookRanOutAfterALongerLiteral"] = new("R0 = ?=((\"aa\" | 'a') & 'b')\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+
+		// A positive look that holds wants nothing more of the input, whatever its body tried on the
+		// way: `"aa"` ran out, `'a'` held, and `'b'` is refused by the `a` that is there. The engine
+		// kept the mark `"aa"` left and said Starved in every form.
+		["LookHeldAfterARunOut"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "string", 0, "NoMatch@0"),
+		["LookHeldAfterARunOutRead"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "reader", 0, "NoMatch@0"),
+		["LookHeldAfterARunOutStreamed"] = new("R0 = ?=(\"aa\" | 'a') & 'b'\npositional parse R0\n", "a", "stream", 0, "NoMatch@0"),
+		["ScannedLookHeldAfterARunOut"] = new("R0 = R1 & 'z'\nR1 = { ?=(\"aa\" | 'a') & 'b' }\npositional parse R0\n", "a", "string", 0, "NoMatch@0"),
+
+		// A negative look inside a positive one is its own business: its body ran out at the end and it
+		// held, and the positive look is refused by the `b` that is there.
+		["NegativeLookRanOutInsideAPositiveLook"] = new("R0 = ?=('a' & ?!('b' & 'c') & 'x')\npositional parse R0\n", "ab", "string", 0, "NoMatch@0"),
+		["NegativeLookRanOutInsideAPositiveLookRead"] = new("R0 = ?=('a' & ?!('b' & 'c') & 'x')\npositional parse R0\n", "ab", "reader", 0, "NoMatch@0"),
 
 		// A recovering repetition at the end of a reading from a position reads its fewest turns
 		// (§8.2, §6.3): the reading has nothing after the rule, so the complete continuation is

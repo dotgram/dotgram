@@ -68,6 +68,15 @@ static partial class CSharpEmitter
 			{{suppress:Looking}}
 			public int Looking;
 			{{restore:Looking}}
+
+			/// <summary>
+			/// One past the furthest place a refusal inside the lookahead being read stood, or zero: a
+			/// positive look refused where this is past the end of the input ran out, and is starved
+			/// where it began (§7.5). Each look puts it back as it found it.
+			/// </summary>
+			{{suppress:Looked}}
+			public int Looked;
+			{{restore:Looked}}
 		""";
 
 	const string QuietField = """
@@ -1237,6 +1246,7 @@ static partial class CSharpEmitter
 		var fields = new (string Field, string Statement, string Why)[]
 		{
 			("Looking",    "failure.Looking++",     "no reading of this grammar holds a lookahead"),
+			("Looked",     "failure.Looked = ",     "no reading of this grammar records a refusal inside a lookahead"),
 			("Seaming",    "failure.Seaming++",     "no reading of this grammar enters the trivia by a method of its own"),
 			("Quiet",      "Quiet = true",          "no reading whose failure nothing reads is emitted"),
 			("Unasked",    "Unasked = true",        "no reading of this grammar is made for its message alone"),
@@ -1478,6 +1488,8 @@ static partial class CSharpEmitter
 			// and Suppressed puts the answer there once everything has been written.
 			.Replace("{{suppress:Looking}}", Mark("Looking", true))
 			.Replace("{{restore:Looking}}", Mark("Looking", false))
+			.Replace("{{suppress:Looked}}", Mark("Looked", true))
+			.Replace("{{restore:Looked}}", Mark("Looked", false))
 			.Replace("{{suppress:Seaming}}", Mark("Seaming", true))
 			.Replace("{{restore:Seaming}}", Mark("Seaming", false))
 			.Replace("{{suppress:Quiet}}", Mark("Quiet", true))
@@ -4507,7 +4519,12 @@ static partial class CSharpEmitter
 		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
 		{
 			if (failure.Looking > 0)
+			{
+				if (at >= failure.Looked)
+					failure.Looked = at + 1;
+
 				return;
+			}
 
 			/*REFUSED*/
 			/*REACH*/if (at > failure.Position)
@@ -4588,7 +4605,11 @@ static partial class CSharpEmitter
 		static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
 		{
 			if (failure.Looking > 0)
+			{
+				Refuse_DotGram(ref failure, at, expected);
+
 				return;
+			}
 
 			/*REFUSED*/
 			if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))

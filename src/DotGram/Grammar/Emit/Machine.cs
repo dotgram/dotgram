@@ -3178,6 +3178,11 @@ sealed partial class Machine
 					}
 				}
 
+				// Inside a positive look nothing is recorded, and a refusal at the end of the input marks it
+				// as run out, which the look reads where it is refused (§7.5); not inside a negative one.
+				if (_arenaLooks)
+					file.Line($"else if (lookahead >= 0{(_usesNegating ? " && negating == 0" : "")} && {RawPast("p")} && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;");
+
 				file.Line($"else if ({recording} && p == failure.Position && expected != null)");
 
 				using (file.Block(""))
@@ -3458,6 +3463,17 @@ sealed partial class Machine
 						// left the refusal wherever the reading had been before it (§7.5). Not one
 						// in the seam (Unrecorded), entered with 2 for its value.
 						file.Line();
+
+						// What the body marked is put back, and the look is starved where it began where
+						// its body ran out: a literal of it marked the input, or a test was refused at the
+						// end (below). Refused there, it is refused where it stands (§7.5).
+						if (_arenaLooks)
+						{
+							file.Line("var kept = entry.RuleIndex;");
+							file.Line("if (failure.OutOfInput > p && p + 1 > kept) kept = p + 1;");
+							file.Line("failure.OutOfInput = kept;");
+						}
+
 						file.Line($"if ({(_unrecordsLooks ? $"(entry.Value == 1 || {(CountsSeam ? "seaming == 0 || " : "")}{RanOut("p")}) && " : "")}{(KeepsDoors ? "lookahead < 0" : Quiets ? "lookahead < 0 && !failure.Quiet" : "lookahead < 0")} && p > failure.Position)");
 
 						using (file.Block(""))
@@ -5202,6 +5218,23 @@ sealed partial class Machine
 						var failed    = _fail;
 						var outward   = failed;
 
+						// What the body marked is put back as it was whatever the look answers, and a
+						// look refused where the body ran out — a literal of it marked the input, or a
+						// test of it was refused at the end (EmitTerminalFailure) — marks it where it
+						// began: it is refused there, and starved there (§7.5). A look that holds wants
+						// nothing more of the input, whatever its body tried on the way.
+						var marking   = _doorNegating == 0;
+
+						if (marking)
+						{
+							var held = Reserve(out var atHeld);
+
+							atHeld.Line($"failure.OutOfInput = ranOut{mine};");
+							atHeld.Line($"goto {Label(atHeld, rewind)};");
+
+							rewind = held;
+						}
+
 						// In the seam, what the body refused is not recorded (Unrecorded): put back,
 						// the refusal goes outward as one that records nothing.
 						if (Unrecords(node))
@@ -5214,6 +5247,17 @@ sealed partial class Machine
 
 						var backOut   = GiveBack(outward, mine, out _);
 
+						if (marking)
+						{
+							var refusing = Reserve(out var atRefused);
+
+							atRefused.Line($"if (failure.OutOfInput > {start} && {start} + 1 > ranOut{mine}) ranOut{mine} = {start} + 1;");
+							atRefused.Line($"failure.OutOfInput = ranOut{mine};");
+							atRefused.Line($"goto {Label(atRefused, backOut)};");
+
+							backOut = refusing;
+						}
+
 						_fail = backOut;
 						_doorLooking++;
 
@@ -5225,6 +5269,13 @@ sealed partial class Machine
 						var flatState = Reserve(out var atFlatEnter);
 
 						atFlatEnter.Line($"{start} = p;");
+
+						if (marking)
+						{
+							atFlatEnter.Line($"ranOut{mine} = failure.OutOfInput;");
+							_ranOuts.Add((mine, flatState));
+						}
+
 						atFlatEnter.Line($"goto {Label(atFlatEnter, flatInner)};");
 
 						_depth = mine;
@@ -5310,11 +5361,15 @@ sealed partial class Machine
 				var quietly = isPositive && Unrecords(node);
 
 				_unrecordsLooks |= quietly;
+				_arenaLooks     |= isPositive;
 
+				// A positive look keeps the mark of input that ran out as it found it where it is
+				// entered (as its rule index, which a positive look has no use for), to put it back
+				// whatever it answers (Fail:).
 				writer.Line("var lookaheadIndex = entries.Count;");
 				writer.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Lookahead, {Resuming(writer, next)}, p, call, atomic, " +
-					$"repeat, lookahead, {(isPositive ? quietly ? 2 : 1 : 0)}));");
+					$"repeat, lookahead, {(isPositive ? quietly ? 2 : 1 : 0)}{(isPositive ? ", failure.OutOfInput" : "")}));");
 				writer.Line("lookahead = lookaheadIndex;");
 
 				if (!isPositive)
@@ -5337,7 +5392,11 @@ sealed partial class Machine
 				atSuccess.Line("repeat    = looked.RepeatIndex;");
 				atSuccess.Line("lookahead = looked.LookaheadIndex;");
 
-				if (!isPositive)
+				if (isPositive)
+				{
+					atSuccess.Line("failure.OutOfInput = looked.RuleIndex;");
+				}
+				else
 				{
 					atSuccess.Line("negating--;");
 					_usesNegating = true;
@@ -5926,10 +5985,12 @@ sealed partial class Machine
 		var inner   = Compile(seen, success, FollowSets.Continuation.All);
 		var state   = Reserve(out var writer);
 
+		_arenaLooks = true;
+
 		writer.Line("var lookaheadIndex = entries.Count;");
 		writer.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.Lookahead, {Resuming(writer, next)}, p, call, atomic, " +
-			"repeat, lookahead, 1));");
+			"repeat, lookahead, 1, failure.OutOfInput));");
 		writer.Line("lookahead = lookaheadIndex;");
 		writer.Line($"Step_DotGram(\"enter captured positive lookahead\", {Mark(Lands, inner)}, p, entries.Count{Traced});");
 		writer.Line($"goto {Label(writer, inner)};");
@@ -5948,6 +6009,7 @@ sealed partial class Machine
 		atSuccess.Line("atomic    = looked.AtomicIndex;");
 		atSuccess.Line("repeat    = looked.RepeatIndex;");
 		atSuccess.Line("lookahead = looked.LookaheadIndex;");
+		atSuccess.Line("failure.OutOfInput = looked.RuleIndex;");
 		atSuccess.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.Capture, {slot}, p, {_frame}, atomic, " +
 			"repeat, lookahead, seenTo));");
@@ -5977,10 +6039,12 @@ sealed partial class Machine
 		var inner   = Compile(seen, success, FollowSets.Continuation.All);
 		var state   = Reserve(out var writer);
 
+		_arenaLooks = true;
+
 		writer.Line("var lookaheadIndex = entries.Count;");
 		writer.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.Lookahead, {Resuming(writer, next)}, p, call, atomic, " +
-			"repeat, lookahead, 1));");
+			"repeat, lookahead, 1, failure.OutOfInput));");
 		writer.Line("lookahead = lookaheadIndex;");
 		writer.Line($"Step_DotGram(\"enter captured positive lookahead\", {Mark(Lands, inner)}, p, entries.Count{Traced});");
 		writer.Line($"goto {Label(writer, inner)};");
@@ -6005,6 +6069,7 @@ sealed partial class Machine
 		atSuccess.Line("atomic    = looked.AtomicIndex;");
 		atSuccess.Line("repeat    = looked.RepeatIndex;");
 		atSuccess.Line("lookahead = looked.LookaheadIndex;");
+		atSuccess.Line("failure.OutOfInput = looked.RuleIndex;");
 		atSuccess.Line(
 			$"entries.Add(new ParserEntry(ParserEntry.RuleCapture, {slot}, capturedCall, {_frame}, atomic, " +
 			"repeat, lookahead, p));");
@@ -8850,6 +8915,9 @@ sealed partial class Machine
 	/// <summary>Whether a look the arena keeps was entered with 2 for its value, to record nothing when it refuses (<see cref="Unrecorded"/>).</summary>
 	bool _unrecordsLooks;
 
+	/// <summary>Whether a positive look is read on the arena, which keeps the mark of input that ran out for it (Fail:).</summary>
+	bool _arenaLooks;
+
 	/// <summary>
 	/// The sentinel a refusal that records nothing reaches <c>Fail:</c> with, which unwinds past the
 	/// record on seeing it: a look's, in the seam or what it calls, where the engine reads in states
@@ -10750,6 +10818,13 @@ sealed partial class Machine
 			writer.Line($"expected = {Recorded("p")} ? {arrayName} : {Sentinel};");
 		else
 			writer.Line($"expected = {arrayName};");
+
+		// Inside a positive look kept in locals nothing is recorded, and the look is starved where it
+		// began if this refused at the end of the input (§7.5): said by the mark, which the look reads
+		// as it is refused, as a literal the input ended inside says it. Not inside a negative look,
+		// whose body's refusal is its holding.
+		if (_doorLooking > 0 && Marks is var marks && marks != "false")
+			writer.Line($"if ({(marks == "true" ? "" : marks + " && ")}{RawPast("p")} && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;");
 
 		writer.Line($"goto {Label(writer, fail)};");
 	}
