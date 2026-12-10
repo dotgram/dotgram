@@ -42,17 +42,18 @@ public sealed class WalkGuardTests
 	/// <summary>The recursions that meet a call and do not check the stack, by their members, and why each is bounded.</summary>
 	static readonly Dictionary<string, string> Bounded = new(StringComparer.Ordinal)
 	{
-		["Automaton.Called | Automaton.Of | Automaton.Repeated | Automaton.Sequence | Automaton.Turn"] =
-			"follows calls at most ExponentialRepetition.Deepest levels, every step charged to its budget",
+		["Automaton.Called | Automaton.Entered | Automaton.Exact | Automaton.Followed | Automaton.Kept | Automaton.Of | Automaton.Repeated | Automaton.Sequence | Automaton.Turn"] =
+			"follows calls at most ExponentialRepetition.Deepest levels, every step charged to its budget: a call is entered only by Called and Entered, which both count it",
 		["Automaton.OneClass"] = "follows calls at most ExponentialRepetition.Deepest levels",
 		["ExponentialRepetition.Collect"] = "one rule's tree; a call is a place, not followed",
+		["GramCompiler.Back"] = "one operand under its labels, bindings and marks (GramParser.MaxNesting); a call is a leaf",
+		["GramCompiler.Hosted"] = "one operand under its labels (GramParser.MaxNesting); a call is a leaf",
 		["Unfailing.Local"] = "one rule's tree; a call is answered from what was settled for it",
 		["CaptureLayout.Through"] = "the rules lifted out of one rule, as deep as that rule nests (GramParser.MaxNesting)",
 		["GrammarBinder.ResolveExpression"] = "one expression; a reference is resolved, not followed (GramParser.MaxNesting)",
 		["GrammarNormalizer.Ethereal"] = "one tail's tree; a call is a leaf",
 		["GrammarNormalizer.Called"] = "one body's tree; a call is collected, not followed",
 		["GrammarNormalizer.NamesACall"] = "one capture's tree; a call is a leaf",
-		["Reentry.Standing"] = "the parts of a cycle's rules joined one level deep; a call is a leaf (GramParser.MaxNesting)",
 		["GrammarNormalizer.Gather | GrammarNormalizer.Step"] = "one alternative's tree; a call is collected, not followed",
 		["GrammarNormalizer.Visit"] = "one alternative's tree; a call is joined, not followed",
 		["GramParser.ParseDeclaration | GramParser.ParseNamespace | GramParser.ParseNamespaceWithin"] =
