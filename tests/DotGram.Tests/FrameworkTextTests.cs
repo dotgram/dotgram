@@ -8,8 +8,6 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
 
-using DotGram.Grammar.Emit;
-
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -61,7 +59,8 @@ public sealed class FrameworkTextTests
 	{
 		var floor = GeneratedSources(Built("DotGramFloor", package));
 
-		Assert.Contains(floor.Values, static text => text.Contains(CSharpEmitter.MaybeNullWhenFalse + "out ", StringComparison.Ordinal));
+		// Spelled out, not taken from the emitter: an emitter that wrote no attribute would otherwise be asked for none.
+		Assert.Contains(floor.Values, static text => text.Contains("[global::System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out ", StringComparison.Ordinal));
 	}
 
 	/// <summary>
