@@ -32,10 +32,10 @@ namespace DotGram.Tests;
 /// stay small (twenty turns at most), so that an exponential shape is shown and not suffered.
 /// </para>
 /// <para>
-/// Two shapes are pinned against the analysis rather than with it: a look of more than one
+/// One shape is pinned against the analysis rather than with it: a look of more than one
 /// character that removes the second reading is told and is linear, the false report the
-/// diagnostics page names; and a recursive rule reading what a character beside it reads is
-/// not told and is exponential, the miss it names.
+/// diagnostics page names. A recursive rule reading what a character beside it reads, once
+/// the miss it named, is told and is exponential.
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
@@ -188,13 +188,16 @@ public sealed class ExponentialRepetitionScalingTests
 		Linearly(shape);
 	}
 
-	/// <summary>The miss the diagnostics page names: a recursive rule is one opaque step, so this is not told, and is exponential.</summary>
+	/// <summary>
+	/// A recursive rule reading what a character beside it reads: written out one level deep, it is told, and it is
+	/// exponential, as the diagnostics page says.
+	/// </summary>
 	[Fact]
-	public void A_recursive_rule_reading_what_a_character_reads_is_not_told_and_exponential()
+	public void A_recursive_rule_reading_what_a_character_reads_is_told_and_exponential()
 	{
 		var shape = new Shape("X = 'a' | '(' & X & ')'\nR = (X | 'a')+ & 'b'", "a", "!", "b", 8, 16);
 
-		Assert.False(Says(shape.Grammar, shape.Lexical, shape.Start));
+		Assert.True(Says(shape.Grammar, shape.Lexical, shape.Start));
 
 		Exponentially(shape);
 	}
