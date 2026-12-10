@@ -519,7 +519,12 @@ namespace DotGram.Snapshots
 			{
 				readonly global::System.ReadOnlySpan<char> text;
 				internal Failure failure;
+				#if NET5_0_OR_GREATER
+				internal ulong stackFloor;
+				internal bool stackHanded;
+				#else
 				internal int probes;
+				#endif
 				internal int stacksLeft;
 				readonly Ways_DotGram ways;
 				readonly global::System.ReadOnlyMemory<char> whole;
@@ -534,7 +539,12 @@ namespace DotGram.Snapshots
 					this.text    = text;
 					this.failure = default;
 					this.ways    = ways;
+					#if NET5_0_OR_GREATER
+					this.stackFloor  = ulong.MaxValue;
+					this.stackHanded = false;
+					#else
 					this.probes  = 0;
+					#endif
 					this.stacksLeft = 0;
 					this.values = values;
 					this.last0 = default!;
@@ -544,6 +554,26 @@ namespace DotGram.Snapshots
 					this.whole   = parserWhole;
 				}
 
+				#if NET5_0_OR_GREATER
+				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+				static ulong StackAt_DotGram()
+				{
+					byte here = 0;
+
+					return (ulong)(long)global::System.Runtime.CompilerServices.Unsafe.ByteOffset(ref global::System.Runtime.CompilerServices.Unsafe.NullRef<byte>(), ref here);
+				}
+
+				[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+				bool Room_DotGram()
+				{
+					if (!global::System.Runtime.CompilerServices.RuntimeHelpers.TryEnsureSufficientExecutionStack())
+						return false;
+
+					this.stackFloor = StackAt_DotGram() - (ulong)(global::System.IntPtr.Size * 1024);
+
+					return true;
+				}
+				#else
 				static bool EnoughStack_DotGram()
 				{
 					#if NETCOREAPP2_0_OR_GREATER || NETSTANDARD2_1_OR_GREATER
@@ -561,6 +591,7 @@ namespace DotGram.Snapshots
 					}
 					#endif
 				}
+				#endif
 
 				internal int Deepen_DotGram(int pos, int which, int power)
 				{
@@ -586,7 +617,9 @@ namespace DotGram.Snapshots
 					deep.unbuilt = this.unbuilt;
 					deep.replayed = this.replayed;
 					deep.replayedMore = this.replayedMore;
+					#if !NET5_0_OR_GREATER
 					deep.probes = this.probes;
+					#endif
 					deep.stacksLeft = this.stacksLeft - 1;
 					deep.pos    = pos;
 					deep.which  = which;
@@ -601,8 +634,18 @@ namespace DotGram.Snapshots
 					this.unbuilt = deep.unbuilt;
 					this.replayed = deep.replayed;
 					this.replayedMore = deep.replayedMore;
+					#if NET5_0_OR_GREATER
+					// Still on the stack that ran low: the first hand-off after a yes leaves the floor a slack below
+					// itself, so that what is read next at this depth is read here; a later one leaves it where it is.
+					if (!this.stackHanded && this.stackFloor != ulong.MaxValue)
+					{
+						this.stackHanded = true;
+						this.stackFloor  = StackAt_DotGram() - (ulong)(global::System.IntPtr.Size * 4096);
+					}
+					#else
 					// Still on the stack that ran low: the next entry probes it again.
 					this.probes = 0;
+					#endif
 
 					var thrown = deep.thrown;
 					var end    = deep.end;
@@ -669,8 +712,13 @@ namespace DotGram.Snapshots
 
 				public int Read_Sum(int pos)
 				{
+					#if NET5_0_OR_GREATER
+					if (StackAt_DotGram() < stackFloor && !Room_DotGram())
+						return Deepen_DotGram(pos, 0, 0);
+					#else
 					if ((probes++ & 3) == 0 && !EnoughStack_DotGram())
 						return Deepen_DotGram(pos, 0, 0);
+					#endif
 
 					var s  = ways.Cursor;
 					var u  = 0;
@@ -1213,7 +1261,9 @@ namespace DotGram.Snapshots
 				internal int unbuilt = default!;
 				internal Failure replayed = default!;
 				internal int replayedMore = default!;
+				#if !NET5_0_OR_GREATER
 				internal int probes;
+				#endif
 				internal int stacksLeft;
 				internal int pos;
 				internal int which;
@@ -1436,7 +1486,9 @@ namespace DotGram.Snapshots
 							reader.unbuilt = this.unbuilt;
 							reader.replayed = this.replayed;
 							reader.replayedMore = this.replayedMore;
+							#if !NET5_0_OR_GREATER
 							reader.probes = this.probes;
+							#endif
 							reader.stacksLeft = this.stacksLeft;
 
 							switch (this.which)
@@ -1449,7 +1501,9 @@ namespace DotGram.Snapshots
 							this.unbuilt = reader.unbuilt;
 							this.replayed = reader.replayed;
 							this.replayedMore = reader.replayedMore;
+							#if !NET5_0_OR_GREATER
 							this.probes = reader.probes;
+							#endif
 						}
 						catch (global::System.Exception caught)
 						{

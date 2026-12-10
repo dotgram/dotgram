@@ -19,7 +19,9 @@ namespace DotGram.Tests;
 /// <remarks>
 /// <para>
 /// The emitted reader probes the stack once in <see cref="Interval"/> entries to a rule that can
-/// reach itself, and that number is only safe for a grammar whose frames are narrow enough. The
+/// reach itself below .NET 5, and at every entry by its address from .NET 5 on, asking the runtime
+/// only a <see cref="Stride"/> at a time; either reads past the runtime's refusal before it hands
+/// the reading off, and how far is only safe for a grammar whose frames are narrow enough. The
 /// arithmetic is written where the interval is set (<c>Machine.Reader.cs</c>); this is the half of
 /// it that cannot be written down, because <b>bytes-a-level is a property of the code the JIT
 /// makes from what the emitter wrote</b>, not of the emitter. It varies five-fold between our own
@@ -125,6 +127,18 @@ public sealed class StackFrameBudgetTests
 	const int Interval = 4;
 
 	/// <summary>
+	/// The generator's stride and slack in KiB, for the address probe of .NET 5 and later, written out for the same reason.
+	/// </summary>
+	/// <remarks>
+	/// The runtime is asked again a stride below where it last said yes, and a reading back from a hand-off may go a
+	/// slack below that hand-off before it is handed off again. So what is read past the runtime's no is at most a stride
+	/// and a level before the first hand-off, and a stride, the slack and two levels after one has come back.
+	/// </remarks>
+	const int Stride = 8;
+
+	const int Slack = 32;
+
+	/// <summary>
 	/// A stack no parse will exhaust, so the measurement is of frames and not of the guard.
 	/// </summary>
 	const int MeasuringStackKiB = 63 * 1024;
@@ -167,6 +181,15 @@ public sealed class StackFrameBudgetTests
 			$"with the hand-off's {HandOff} " +
 			$"against a budget of {Budget}. A grammar this wide can step over the guard between " +
 			"two probes; the interval in Machine.Reader.cs is what has to come down.");
+
+		var past = Stride + Slack + 2 * level * Reserve;
+
+		Assert.True(
+			past + HandOff <= Budget,
+			$"{grammar}: {level:F2} KiB a level, so {past:F1} KiB read past the runtime's no by the address probe " +
+			$"(a stride of {Stride}, a slack of {Slack} and two levels with a reserve of {Reserve}x), and " +
+			$"{past + HandOff:F1} KiB with the hand-off's {HandOff} against a budget of {Budget}; the stride or the " +
+			"slack in Machine.Reader.cs is what has to come down.");
 	}
 
 	/// <summary>

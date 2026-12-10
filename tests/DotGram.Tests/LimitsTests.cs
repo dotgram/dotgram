@@ -227,10 +227,12 @@ public sealed class LimitsTests
 	/// A nest deeper than a stack takes as many extra stacks as it needs where nothing limits them, and fails once the
 	/// limits allow fewer; changing them back lets it through again.
 	/// </summary>
-	[Fact]
-	public void The_limits_bound_the_stacks_a_parse_takes()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void The_limits_bound_the_stacks_a_parse_takes(bool address)
 	{
-		var host  = Deep();
+		var host  = Deep(address);
 		var taken = Handed(host, Nest);
 
 		// Deep enough to need two at least, so that half of it is still a limit, and far enough below it that code
@@ -252,10 +254,12 @@ public sealed class LimitsTests
 	/// A parse reads the limits once, as it begins: set while it runs — here by the parse itself, as it hands its
 	/// reading to another stack — they leave it alone and hold the next one.
 	/// </summary>
-	[Fact]
-	public void A_parse_keeps_the_limits_it_began_with()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void A_parse_keeps_the_limits_it_began_with(bool address)
 	{
-		var host  = Deep();
+		var host  = Deep(address);
 		var taken = Handed(host, Nest);
 
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
@@ -274,10 +278,12 @@ public sealed class LimitsTests
 	/// set during the first leave the second alone, and the call answers with the refusal rather than with the
 	/// limits it did not begin with.
 	/// </summary>
-	[Fact]
-	public void The_second_reading_of_a_refused_input_keeps_the_limits_the_parse_began_with()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void The_second_reading_of_a_refused_input_keeps_the_limits_the_parse_began_with(bool address)
 	{
-		var host  = Deep();
+		var host  = Deep(address);
 		var taken = Handed(host, Nest);
 		var open  = new string('(', Depth) + "a";
 
@@ -299,10 +305,12 @@ public sealed class LimitsTests
 	/// Limits set over and over from one thread while others parse: every parse ends as one of the two settings
 	/// says, and none fails any other way.
 	/// </summary>
-	[Fact]
-	public void Limits_set_while_others_parse_leave_each_parse_whole()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Limits_set_while_others_parse_leave_each_parse_whole(bool address)
 	{
-		var host  = Deep();
+		var host  = Deep(address);
 		var taken = Handed(host, Nest);
 		var stop  = 0;
 		var odd   = new System.Collections.Concurrent.ConcurrentBag<object?>();
@@ -422,11 +430,13 @@ public sealed class LimitsTests
 	}
 
 	/// <summary>
-	/// A grammar that recurses, read by methods that take another stack where theirs runs low.
+	/// A grammar that recurses, read by methods that take another stack where theirs runs low: probed by the address of
+	/// the entry, as on .NET 5 and later, or by a count of entries, as below.
 	/// </summary>
-	static Type Deep()
+	static Type Deep(bool address)
 	{
-		return EmittedCode.Compile(DeepSource(), declarationMembers: Members + Hook).GetType("Grammar")!;
+		return EmittedCode.Compile(
+			DeepSource(), declarationMembers: Members + Hook, symbols: address ? ["NET5_0_OR_GREATER"] : null).GetType("Grammar")!;
 	}
 
 	/// <summary>
