@@ -54,6 +54,17 @@ sealed partial class GrammarNormalizer
 	const int Listable = 4096;
 
 	/// <summary>
+	/// How many characters and looks one string a side accepts may come to before this gives up on
+	/// listing them.
+	/// </summary>
+	/// <remarks>
+	/// The count alone does not bound them: <c>R0 = R1 &amp; R1</c>, <c>R1 = R2 &amp; R2</c> and so on
+	/// spell one string, twice as long a level, and twenty-six levels took the generator a minute
+	/// and most of a gigabyte to write it down.
+	/// </remarks>
+	const int ListableLength = 4096;
+
+	/// <summary>
 	/// Every reading this grammar is published in — what each substitutes for the rules only a
 	/// condition asks about — numbered by where it stands here.
 	/// </summary>
@@ -478,8 +489,8 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	bool? Answer(Node left, Node right, int at)
 	{
-		var ours   = Settled(Spellings(left, []));
-		var theirs = Settled(Spellings(right, []));
+		var ours   = Settled(Spellings(left, new Listing()));
+		var theirs = Settled(Spellings(right, new Listing()));
 
 		if (ours is not null && theirs is not null)
 			return ours.Overlaps(theirs);
@@ -606,7 +617,7 @@ sealed partial class GrammarNormalizer
 		if (ElementOf(body) is { } element)
 			return at < text.Length ? Within(element, text[at]) : false;
 
-		if (Spellings(body, []) is not { } spellings)
+		if (Spellings(body, new Listing()) is not { } spellings)
 			return null;
 
 		bool? starts = false;
@@ -636,11 +647,11 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>Every string a node accepts, or null where they are not a listable set.</summary>
-	List<Spelling>? Spellings(Node node, HashSet<RuleSymbol> seen)
+	List<Spelling>? Spellings(Node node, Listing listing)
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Spellings(node, seen));
+			return DeepStack.Run(() => Spellings(node, listing));
 
 		switch (node)
 		{
@@ -667,7 +678,7 @@ sealed partial class GrammarNormalizer
 
 				foreach (var one in alternatives)
 				{
-					if (Spellings(one, seen) is not { } some)
+					if (Spellings(one, listing) is not { } some)
 						return null;
 
 					all.AddRange(some);
@@ -685,10 +696,10 @@ sealed partial class GrammarNormalizer
 
 				foreach (var one in operands)
 				{
-					if (Spellings(one, seen) is not { } some)
+					if (Spellings(one, listing) is not { } some)
 						return null;
 
-					if (all.Count * (long)some.Count > Listable)
+					if (all.Count * (long)some.Count > Listable || Longest(all) + Longest(some) > ListableLength)
 						return null;
 
 					all = [.. from head in all from tail in some select Then(head, tail)];
@@ -700,6 +711,7 @@ sealed partial class GrammarNormalizer
 			// A call is the rule it names, and a rule that reaches itself accepts strings of
 			// no bound — which is exactly what cannot be listed. Along one path and not over
 			// the whole walk: `Digit & Digit` calls one rule twice and reaches nothing twice.
+			// What a rule spells is kept for the rest of the walk (Listing).
 			//
 			// A rule the reading being answered substitutes is its substitute: that is the whole
 			// of what `with` does to a condition.
@@ -707,37 +719,75 @@ sealed partial class GrammarNormalizer
 			{
 				var rule = _asked.TryGetValue(called, out var substitute) ? substitute : called;
 
-				if (!_bodies.TryGetValue(rule, out var body) || !seen.Add(rule))
+				if (listing.Known.TryGetValue(rule, out var known))
+					return known;
+
+				if (!_bodies.TryGetValue(rule, out var body) || !listing.Path.Add(rule))
 					return null;
 
-				var found = Spellings(body, seen);
+				var found = Spellings(body, listing);
 
-				seen.Remove(rule);
+				listing.Path.Remove(rule);
+				listing.Known[rule] = found;
 
 				return found;
 			}
 
 			// The wrappers that change what is built rather than what is read.
 			case Node.Capture(_, var inside):
-				return Spellings(inside, seen);
+				return Spellings(inside, listing);
 
 			case Node.Atomic(var braced):
-				return Spellings(braced, seen);
+				return Spellings(braced, listing);
 
 			case Node.Marked(var marked, _):
-				return Spellings(marked, seen);
+				return Spellings(marked, listing);
 
 			case Node.Construct(var built, _):
-				return Spellings(built, seen);
+				return Spellings(built, listing);
 
 			case Node.Bind(_, var bound, _):
-				return Spellings(bound, seen);
+				return Spellings(bound, listing);
 
 			// A reference spells what was bound and a length counts it, both known only while
 			// reading: not a list, which the default says too.
 			default:
 				return null;
 		}
+	}
+
+	/// <summary>How many characters and looks the longest of spellings comes to (<see cref="ListableLength"/>).</summary>
+	static int Longest(List<Spelling> spellings)
+	{
+		var longest = 0;
+
+		foreach (var one in spellings)
+			longest = Math.Max(longest, one.Text.Length + one.Looks.Length);
+
+		return longest;
+	}
+
+	/// <summary>The rules one walk of <see cref="Spellings"/> is inside, and what it has spelled.</summary>
+	/// <remarks>
+	/// <para>
+	/// A rule met again on the path down spells null (not a listable set), and so does everything
+	/// above it back to where it was met: no step turns a null below it into a list. So the path
+	/// decides a list only through a cycle, and a cycle is no property of the path: a rule whose
+	/// walk reaches a rule still open above it reaches itself through that rule, since that rule
+	/// reached it, and the walk begun at the rule alone would meet the rule again and spell null as
+	/// well. Every other step reads nothing but the node, the bodies and the substitutions of the
+	/// reading being answered, which stay as they are for the whole walk. So what a rule spells is
+	/// the same wherever the walk meets it, and it is spelled once.
+	/// </para>
+	/// <para>
+	/// Spelled again from every place it was called, a rule two alternatives of the rule above call
+	/// was spelled twice the depth's power times.
+	/// </para>
+	/// </remarks>
+	sealed class Listing
+	{
+		public readonly HashSet<RuleSymbol>                    Path  = [];
+		public readonly Dictionary<RuleSymbol, List<Spelling>?> Known = [];
 	}
 
 	/// <summary>One spelling followed by another, the second's looks moved along by the first.</summary>
