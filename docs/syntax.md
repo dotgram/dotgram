@@ -4353,7 +4353,11 @@ by it: the reader says the input does not match, the engine names the lexeme. A 
 any)+`), refused by the look at its first character: the engine reads it by a scan and names the
 rule, where the reader names nothing for it. And a lexeme too large to be read in place, inside
 a method the parser lowers into one (which makes no calls): it is read by a scan, which tells
-how far it read and not what it wanted, and is named past where it began. A lexeme the parser does
+how far it read and not what it wanted, and is named past where it began. And a refusal reached
+in very many ways: the sets that tie at one place are kept up to 16384, and past that the message
+names those it kept and ends "among others". The engine keeps a set for each way that reaches the
+place, where the reader keeps once a set said twice in a row, so the engine can reach that bound
+where the reader does not, and say "among others" after the same things. A lexeme the parser does
 not scan — one that keeps a capture for its value, one too large for a scan, one that reaches a
 rule's own `on fail`, one spelled in literals alone, or any lexeme of a grammar read from a
 buffer — still says, where it matched, what it would have taken next, in every way of reading
