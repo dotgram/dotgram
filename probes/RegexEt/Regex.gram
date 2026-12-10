@@ -1,0 +1,171 @@
+// The syntax of System.Text.RegularExpressions, as RegexParser reads it, with the options a
+// pattern can carry: IgnoreCase, Multiline, Singleline and ExplicitCapture change only the
+// tree's meaning, and IgnorePatternWhitespace (`x`) changes how it is read. So `x` is a
+// parameter of every rule that reads it, and an option set that turns it on or off goes on in
+// the other specialization for the rest of its group.
+//
+// What depends on the whole pattern is left to the resolver: group numbers, whether `\12` is a
+// back reference or an octal escape, whether `(?(name)…)` tests a group or an expression.
+
+@using RegexEt;
+
+PatternPlain : @Piece[] = b: Body(0) => @(b)
+PatternX     : @Piece[] = b: Body(1)  => @(b)
+
+// A group's contents: a run of pieces, then, if an option set turns `x` around, the rest read
+// the other way. Braced: the run is read the one way .NET reads it, never given back.
+Body(x: int) : @Piece[] = { ps: Piece(x)* & t: Flip(x)? } => @(Build.Join(ps, t))
+
+Flip(x: int) : @Piece[]
+	= "(?" & f: Flags1 & ')' & when @(x == 0 && Build.XAfter(f, x))  & r: Body(1) => @(Build.Prepend(f, r))
+	| "(?" & f: Flags1 & ')' & when @(x != 0 && !Build.XAfter(f, x)) & r: Body(0) => @(Build.Prepend(f, r))
+
+Piece(x: int) : @Piece
+	= '|'                                                         => @(Bar.Instance)
+	| "(?" & f: Flags1 & ')' & when @(Build.XAfter(f, x) == (x != 0))    => @(new OptionSet(f))
+	| Blank(x)                                                    => @(Skip.Instance)
+	| i: Item(x)                                                  => @(i)
+
+Flags  = ['i' | 'm' | 'n' | 's' | 'x' | 'I' | 'M' | 'N' | 'S' | 'X' | '-' | '+']*
+Flags1 = ['i' | 'm' | 'n' | 's' | 'x' | 'I' | 'M' | 'N' | 'S' | 'X' | '-' | '+']+   // `(?)` is a group with a `?` in it
+
+// What RegexParser.ScanBlank skips: `(?#…)` always, white space and `#` comments under `x`.
+Blank(x: int) = Comment | when @(x != 0) & XSpace | when @(x != 0) & XComment
+Blanks(x: int) = { Blank(x)* }
+Comment  = "(?#" & [^ ')']* & ')'
+XSpace   = [' ' | '\t' | '\n' | '\f' | '\r']
+XComment = { '#' & [^ '\n']* }
+
+Item(x: int) : @Piece = a: Atom(x) & Blanks(x) & q: Quant(x)? => @(Build.Quantify(a, q))
+
+Quant(x: int) : @QuantSpec = k: QuantCore & Blanks(x) & lazy: '?'? => @(new QuantSpec(k, !string.IsNullOrEmpty(lazy)))
+QuantCore = '*' | '+' | '?' | '{' & QuantTail
+QuantTail = Digits & (',' & Digits?)? & '}'
+Digits    = ['0'..'9']+
+
+Atom(x: int) : @Piece
+	= cond: Condition(x)           => @(cond)
+	| g: Group(x)                  => @(g)
+	| s: CharClass                 => @(new ClassPiece(s))
+	| '\\' & e: Escape             => @(e)
+	| '^'                          => @(new AnchorPiece('^'))
+	| '$'                          => @(new AnchorPiece('$'))
+	| '.'                          => @(new Dot())
+	| '{' & ?!QuantTail            => @(new Literal('{'))
+	| when @(x == 0) & c: Plain        => @(new Literal(c[0]))
+	| when @(x != 0) & c: PlainX        => @(new Literal(c[0]))
+
+Plain  = [^ '\\' | '[' | '(' | ')' | '|' | '^' | '$' | '.' | '*' | '+' | '?' | '{']
+PlainX = [^ '\\' | '[' | '(' | ')' | '|' | '^' | '$' | '.' | '*' | '+' | '?' | '{'
+          | ' ' | '\t' | '\n' | '\f' | '\r' | '#']
+
+Group(x: int) : @GroupPiece
+	= '(' & ?!'?' & b: Body(x) & ')'                            => @(new GroupPiece(GroupKind.Capture, null, b))
+	| "(?:" & b: Body(x) & ')'                                  => @(new GroupPiece(GroupKind.NonCapture, null, b))
+	| "(?=" & b: Body(x) & ')'                                  => @(new GroupPiece(GroupKind.Lookahead, null, b))
+	| "(?!" & b: Body(x) & ')'                                  => @(new GroupPiece(GroupKind.NegativeLookahead, null, b))
+	| "(?>" & b: Body(x) & ')'                                  => @(new GroupPiece(GroupKind.Atomic, null, b))
+	| "(?<=" & b: Body(x) & ')'                                 => @(new GroupPiece(GroupKind.Lookbehind, null, b))
+	| "(?<!" & b: Body(x) & ')'                                 => @(new GroupPiece(GroupKind.NegativeLookbehind, null, b))
+	| "(?<" & n: GroupName & '>' & b: Body(x) & ')'             => @(new GroupPiece(GroupKind.Named, n, b))
+	| "(?'" & n: GroupName & '\'' & b: Body(x) & ')'            => @(new GroupPiece(GroupKind.Named, n, b))
+	| "(?" & f: Flags & ':' & when @(Build.XAfter(f, x))  & b: Body(1)  & ')' => @(new GroupPiece(GroupKind.Options, f, b))
+	| "(?" & f: Flags & ':' & when @(!Build.XAfter(f, x)) & b: Body(0) & ')' => @(new GroupPiece(GroupKind.Options, f, b))
+
+// A name is a number or a word that does not begin with a digit; `-other` makes it a
+// balancing group, and a lone `-other` only takes a capture of `other` back.
+GroupName = NamePart & ('-' & NamePart)? | '-' & NamePart
+NamePart  = Digits & ?![@Build.IsWordChar] | ?!['0'..'9'] & [@Build.IsWordChar]+
+
+// `(?(1)…)` tests a group by number, `(?(name)…)` by name if there is such a group (the
+// resolver decides), and anything else is an expression: a group read as a look ahead. A plain
+// `(…)` test is written as a capture: the resolver makes it none, as RegexParser does.
+Condition(x: int) : @ConditionPiece = "(?" & t: CondTest(x) & b: Body(x) & ')' => @(new ConditionPiece(t, b))
+
+CondTest(x: int) : @CondTest
+	= '(' & d: Digits & ')'                                   => @(new CondTest(d, null, null))
+	| '(' & ?!['0'..'9'] & n: Name & ')'                      => @(new CondTest(null, n, null))
+	| '(' & ?!['0'..'9'] & ?!'?' & b: Body(x) & ')'           => @(new CondTest(null, null, new GroupPiece(GroupKind.Capture, null, b)))
+	| "(?:" & b: Body(x) & ')'                                => @(new CondTest(null, null, new GroupPiece(GroupKind.NonCapture, null, b)))
+	| "(?=" & b: Body(x) & ')'                                => @(new CondTest(null, null, new GroupPiece(GroupKind.Lookahead, null, b)))
+	| "(?!" & b: Body(x) & ')'                                => @(new CondTest(null, null, new GroupPiece(GroupKind.NegativeLookahead, null, b)))
+	| "(?>" & b: Body(x) & ')'                                => @(new CondTest(null, null, new GroupPiece(GroupKind.Atomic, null, b)))
+	| "(?<=" & b: Body(x) & ')'                               => @(new CondTest(null, null, new GroupPiece(GroupKind.Lookbehind, null, b)))
+	| "(?<!" & b: Body(x) & ')'                               => @(new CondTest(null, null, new GroupPiece(GroupKind.NegativeLookbehind, null, b)))
+
+Name = [@Build.IsWordChar]+
+
+Escape : @Piece
+	= k: ['b' | 'B' | 'A' | 'G' | 'Z' | 'z']   => @(new AnchorPiece(k[0]))
+	| k: ['w' | 'W' | 's' | 'S' | 'd' | 'D']   => @(new Shorthand(k[0]))
+	| n: ['p' | 'P'] & '{' & p: PropName & '}' => @(new Property(n == "P", p))
+	| 'k' & r: AngledRef                       => @(new NamedReference(r))
+	| r: AngledRef                             => @(new NamedReference(r))
+	| d: Backreference                         => @(new NumberEscape(d))
+	| c: CharEscape                            => @(new Literal(c))
+
+Backreference = ['1'..'9'] & ['0'..'9']*
+PropName      = [@Build.IsWordChar | '-']*
+
+AngledRef : @string
+	= '<' & n: RefName & '>'   => @(n)
+	| '\'' & n: RefName & '\'' => @(n)
+
+RefName = Digits | ?!['0'..'9'] & [@Build.IsWordChar]+
+
+// What RegexParser.ScanCharEscape reads after a backslash, in and out of a class.
+CharEscape : @char
+	= o: Octal                                => @(Build.Octal(o))
+	| 'x' & h: (Hex & Hex)                    => @(Build.Hex(h))
+	| 'u' & h: (Hex & Hex & Hex & Hex)        => @(Build.Hex(h))
+	| 'a'                                     => @('\u0007')
+	| 'b'                                     => @('\b')
+	| 'e'                                     => @('\u001B')
+	| 'f'                                     => @('\f')
+	| 'n'                                     => @('\n')
+	| 'r'                                     => @('\r')
+	| 't'                                     => @('\t')
+	| 'v'                                     => @('\u000B')
+	| 'c' & c: ['@'..'_' | 'a'..'z']          => @(Build.Control(c[0]))
+	| c: [@Build.IsNotWordChar]               => @(c[0])
+
+Octal = ['0'..'7'] & ['0'..'7']? & ['0'..'7']?
+Hex   = ['0'..'9' | 'a'..'f' | 'A'..'F']
+
+// A character class, as RegexParser.ScanCharClass reads it: `]` is a character only first,
+// a range starts wherever `-` and something other than `]` follow, `\-` adds a hyphen without
+// starting a range, and `-[…]` subtracts a class and must be last.
+CharClass : @ClassSyntax = '[' & { n: '^'? & f: Element(1)? & r: Element(0)* } & ']' => @(Build.Class(n, f, r))
+
+Element(first: int) : @ClassElement
+	= sh: ClassShorthand                                  => @(Build.Item(sh))
+	| "\\-"                                               => @(Build.Single('-'))
+	| l: ClassAtom(first) & t: AtomTail                   => @(Build.AfterAtom(l, t))
+	| when @(first == 0) & '-' & s: CharClass & ?=']'     => @(Build.Subtraction(s))
+
+// What follows a class character: a subtraction it joins, the end of a range it starts, or
+// nothing that makes it more than itself.
+AtomTail : @ClassTail
+	= '-' & s: CharClass & ?=']'         => @(new ClassTail(null, s))
+	| '-' & ?!']' & r: RangeEnd          => @(new ClassTail(r, null))
+	| ?!('-' & [^ ']'])                  => @(new ClassTail(null, null))
+
+ClassShorthand : @ClassItem
+	= '\\' & k: ['w' | 'W' | 's' | 'S' | 'd' | 'D']        => @(new ClassShorthand(k[0]))
+	| '\\' & n: ['p' | 'P'] & '{' & p: PropName & '}'      => @(new ClassProperty(n == "P", p))
+
+// A character of a class: an escape or itself (`[:alpha:]` is read as its characters). `-` is read by the element rules, which tell a range from a subtraction.
+ClassAtom(first: int) : @char
+	= '\\' & e: CharEscape                         => @(e)
+	| '['                                          => @('[')
+	| when @(first != 0) & ']'                          => @(']')
+	| when @(first != 0) & '-'                          => @('-')
+	| '-' & ?!'['                                  => @('-')
+	| c: [^ '\\' | ']' | '[' | '-']                => @(c[0])
+
+RangeEnd : @char
+	= '\\' & e: CharEscape        => @(e)
+	| c: [^ '\\' | ']' | '[']     => @(c[0])
+
+parse PatternPlain
+parse PatternX

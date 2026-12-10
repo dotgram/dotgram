@@ -1,0 +1,6 @@
+// (a+)+$
+// written from the resolved tree by emit-gram; captures are groups, nothing more.
+
+P = ((('a')+))+ & @GramAnchors.EndZ
+
+find P

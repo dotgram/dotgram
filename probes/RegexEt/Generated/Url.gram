@@ -1,0 +1,6 @@
+// https?://[^\s/$.?#][^\s]*
+// written from the resolved tree by emit-gram; captures are groups, nothing more.
+
+P = 'h' & 't' & 't' & 'p' & ('s')? & ':' & '/' & '/' & [^ '\t'..'\r' | '\u0085' | \p{Z} | '/' | '$' | '.' | '?' | '#'] & ([^ '\t'..'\r' | '\u0085' | \p{Z}])*
+
+find P

@@ -1,0 +1,6 @@
+// (?:^|,)("(?:[^"]|"")*"|[^,\n]*)
+// written from the resolved tree by emit-gram; captures are groups, nothing more.
+
+P = (@GramAnchors.Bol | ',') & (('"' & (([^ '"'] | '"' & '"'))* & '"' | ([^ ',' | '\u000A'])*))
+
+find P

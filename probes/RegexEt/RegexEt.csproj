@@ -1,0 +1,29 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- An experiment, not part of DotGram.slnx: a .Gram grammar of .NET regular expression
+	     syntax, a matcher compiled to an expression tree from its tree, and the harness that holds
+	     both against System.Text.RegularExpressions. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>RegexEt</RootNamespace>
+		<IsPackable>false</IsPackable>
+		<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+		<TieredPGO>false</TieredPGO>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+
+		<!-- Generated/Nested.gram is `(a+)+$` on purpose: the catastrophic shape the comparison
+		     measures. GRAM4052 says so at build time and stays a warning for that one grammar; no
+		     .gram file can scope a pragma, so this is the narrowest place. -->
+		<WarningsNotAsErrors>$(WarningsNotAsErrors);GRAM4052</WarningsNotAsErrors>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\src\DotGram\DotGram.csproj"
+		                  OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+		<AdditionalFiles Include="Regex.gram" />
+		<AdditionalFiles Include="Generated/*.gram" />
+	</ItemGroup>
+
+</Project>

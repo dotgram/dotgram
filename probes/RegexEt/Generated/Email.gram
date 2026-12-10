@@ -1,0 +1,6 @@
+// [\w.+-]+@[\w-]+\.[\w.-]+
+// written from the resolved tree by emit-gram; captures are groups, nothing more.
+
+P = ([\p{L} | \p{Mn} | \p{Nd} | \p{Pc} | '.' | '+' | '-'])+ & '@' & ([\p{L} | \p{Mn} | \p{Nd} | \p{Pc} | '-'])+ & '.' & ([\p{L} | \p{Mn} | \p{Nd} | \p{Pc} | '.' | '-'])+
+
+find P
