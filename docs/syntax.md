@@ -4084,6 +4084,9 @@ ordinary C# rules.
   that require rollback. A `when` guard may also be left uncalled on a path that fails
   without it: in a quiet reading, where the token that stands next could not follow the
   guard (§3.6). Its code may count neither on how often it is called nor on being called.
+  A guard must not change a value it is handed — an array above all — nor keep it to change
+  later: the construction that follows may be handed the same instance, not a copy, so a guard
+  that sorts a list it was given changes what is built from it.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
   changes while the input is read. The same holds of a `=>` construction whose value such a
