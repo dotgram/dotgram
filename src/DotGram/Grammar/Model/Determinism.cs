@@ -223,7 +223,7 @@ static class Determinism
 			following.Behind is not { } behind || following.BeginsBehind is not { } begins || first.Overlaps(begins))
 			return false;
 
-		if (Last(repeat.Body, graph, []) is not { } ends || !behind.Covers(ends))
+		if (Last(repeat.Body, graph) is not { } ends || !behind.Covers(ends))
 			return false;
 
 		return repeat.Min > 0 || Before(repeat, graph) is { } before && behind.Covers(before);
@@ -264,7 +264,7 @@ static class Determinism
 
 					parted[part] = parted.TryGetValue(part, out var count) ? count + 1 : 1;
 
-					var ends = i > 0 && !FirstSets.Nullable(parts[i - 1], graph) ? Last(parts[i - 1], graph, []) : null;
+					var ends = i > 0 && !FirstSets.Nullable(parts[i - 1], graph) ? Last(parts[i - 1], graph) : null;
 
 					if (ends is null)
 						before[part] = null;
@@ -309,11 +309,30 @@ static class Determinism
 	/// Every character a reading of a node can end with, where the node must read one; null where
 	/// that is not known or the node may read nothing.
 	/// </summary>
-	static FirstSets.First? Last(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
+	internal static FirstSets.First? Last(Node node, RecognitionGraph graph)
+	{
+		return Last(node, graph, new Ending(graph.EndsByRule ??= new Dictionary<RuleSymbol, FirstSets.First?>()));
+	}
+
+	/// <summary>
+	/// The same, from nothing kept, and how many rules the walk read the body of: what a test holds
+	/// its work to.
+	/// </summary>
+	internal static FirstSets.First? Last(Node node, RecognitionGraph graph, out int walked)
+	{
+		var ending = new Ending([]);
+		var ends   = Last(node, graph, ending);
+
+		walked = ending.Walked;
+
+		return ends;
+	}
+
+	static FirstSets.First? Last(Node node, RecognitionGraph graph, Ending ending)
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Last(node, graph, seen));
+			return DeepStack.Run(() => Last(node, graph, ending));
 
 		// A turn that recovers ends wherever its recovery stopped: on its synchronization, or at the
 		// end of the input, neither of which its body's last characters say.
@@ -334,12 +353,18 @@ static class Determinism
 
 			case Node.Call(var rule, { Count: 0 }):
 			{
-				if (!seen.Add(rule) || !graph.Bodies.TryGetValue(rule, out var body))
+				if (ending.Known.TryGetValue(rule, out var known))
+					return known;
+
+				if (!ending.Path.Add(rule) || !graph.Bodies.TryGetValue(rule, out var body))
 					return null;
 
-				var ends = Last(body, graph, seen);
+				ending.Walked++;
 
-				seen.Remove(rule);
+				var ends = Last(body, graph, ending);
+
+				ending.Path.Remove(rule);
+				ending.Known[rule] = ends;
 
 				return ends;
 			}
@@ -353,7 +378,7 @@ static class Determinism
 					if (parts[i] is Node.Empty or Node.Guard or Node.Lookahead or Node.Behind or Node.Glue or Node.Reading)
 						continue;
 
-					return FirstSets.Nullable(parts[i], graph) ? null : Last(parts[i], graph, seen);
+					return FirstSets.Nullable(parts[i], graph) ? null : Last(parts[i], graph, ending);
 				}
 
 				return null;
@@ -365,7 +390,7 @@ static class Determinism
 
 				foreach (var alternative in choice.Nodes)
 				{
-					if (Last(alternative, graph, seen) is not { } one)
+					if (Last(alternative, graph, ending) is not { } one)
 						return null;
 
 					ends = ends.Or(one);
@@ -374,12 +399,12 @@ static class Determinism
 				return ends.IsKnown ? ends : null;
 			}
 
-			case Node.Repeat(var body, > 0, _):    return Last(body, graph, seen);
-			case Node.Capture(_, var captured):    return Last(captured, graph, seen);
-			case Node.Construct(var built, _):     return Last(built, graph, seen);
-			case Node.Atomic(var kept):            return Last(kept, graph, seen);
-			case Node.Marked(var kept, _):         return Last(kept, graph, seen);
-			case Node.Bind(_, var bound, _):       return Last(bound, graph, seen);
+			case Node.Repeat(var body, > 0, _):    return Last(body, graph, ending);
+			case Node.Capture(_, var captured):    return Last(captured, graph, ending);
+			case Node.Construct(var built, _):     return Last(built, graph, ending);
+			case Node.Atomic(var kept):            return Last(kept, graph, ending);
+			case Node.Marked(var kept, _):         return Last(kept, graph, ending);
+			case Node.Bind(_, var bound, _):       return Last(bound, graph, ending);
 
 			default:
 				return null;
@@ -1112,5 +1137,33 @@ static class Determinism
 	{
 		/// <summary>How many questions the walk has taken up, for a test to count its work by.</summary>
 		public int Questions;
+	}
+
+	/// <summary>What a walk of <see cref="Last(Node, RecognitionGraph, Ending)"/> is inside, and what it knows.</summary>
+	/// <remarks>
+	/// <para>
+	/// A rule met again on the path down answers null (not known), and so does everything above it
+	/// back to where it was met: no step of the walk turns a null below it into an answer. So the
+	/// path decides an answer only through a cycle, and a cycle is no property of the path: a rule
+	/// whose walk reaches a rule still open above it reaches itself through that rule, since that
+	/// rule reached it, and the walk begun at the rule alone would meet the rule again and answer
+	/// null as well. Every other step reads nothing but the node and the graph (what may read
+	/// nothing, which turns recover). So what the walk answers for a rule is the rule's own answer
+	/// wherever it is met, and it is kept with the graph (<see cref="RecognitionGraph.EndsByRule"/>).
+	/// </para>
+	/// <para>
+	/// With only the path for its memory the walk read a rule again from every place it was called:
+	/// rules each calling the next in two alternatives — <c>R0 = 'q' &amp; R1 | 'r' &amp; R1</c> and so on
+	/// down — were read twice the depth's power times, and twenty-four of them before a run under
+	/// <c>wordboundary</c> took the generator half a minute and gigabytes.
+	/// </para>
+	/// </remarks>
+	sealed class Ending(Dictionary<RuleSymbol, FirstSets.First?> known)
+	{
+		public readonly HashSet<RuleSymbol>                      Path  = [];
+		public readonly Dictionary<RuleSymbol, FirstSets.First?> Known = known;
+
+		/// <summary>How many rules' bodies the walk read, for a test to count its work by.</summary>
+		public int Walked;
 	}
 }

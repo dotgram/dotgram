@@ -1175,6 +1175,12 @@ sealed class RecognitionGraph(
 	/// </summary>
 	internal Dictionary<Node, FirstSets.First?>? BeforeRepeat { get; set; }
 
+	/// <summary>
+	/// What a reading of each rule can end with, or null where that is not known. A memo, not model
+	/// state (<c>Determinism.Last</c>).
+	/// </summary>
+	internal Dictionary<RuleSymbol, FirstSets.First?>? EndsByRule { get; set; }
+
 	ContinuationCache? _continuations;
 	int _uncachedContinuations = 256;
 

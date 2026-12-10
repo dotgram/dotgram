@@ -295,7 +295,7 @@ public sealed class DeterminismWalkTests
 	}
 
 	/// <summary>A grammar of a few rules that call each other freely, on the left included.</summary>
-	static string Random(Random random, bool words)
+	internal static string Random(Random random, bool words)
 	{
 		var rules = random.Next(2, 7);
 		var text  = new StringBuilder();
@@ -376,7 +376,7 @@ public sealed class DeterminismWalkTests
 	}
 
 	/// <summary>Shapes written to find a difference if there is one.</summary>
-	static IEnumerable<string> Adversarial()
+	internal static IEnumerable<string> Adversarial()
 	{
 		foreach (var levels in new[] { 2, 3, 5, 8 })
 			yield return Tower(levels);
@@ -427,7 +427,7 @@ public sealed class DeterminismWalkTests
 		}
 	}
 
-	static bool Scratch(string root, string path)
+	internal static bool Scratch(string root, string path)
 	{
 		var below = path.Substring(root.Length);
 
@@ -444,7 +444,7 @@ public sealed class DeterminismWalkTests
 		return new FollowSets.Continuation(only, only);
 	}
 
-	static RecognitionGraph Graph(string text)
+	internal static RecognitionGraph Graph(string text)
 	{
 		return GrammarNormalizer.Normalize(
 			GrammarBinder.Bind(
