@@ -859,7 +859,7 @@ sealed class Writer
 	}
 
 	/// <summary>The properties of a carrier class, and the classes of the groups it nests.</summary>
-	public List<string> ClassBody(List<Member> members, int indent, string setter, Field? opener = null, Func<Field, string>? doc = null)
+	public List<string> ClassBody(List<Member> members, int indent, string setter, Field? opener = null, Func<Field, string>? doc = null, Slots? slots = null)
 	{
 		var pad = new string('\t', indent);
 		var outLines = new List<string>();
@@ -875,6 +875,11 @@ sealed class Writer
 				{
 					outLines.Add($"{pad}/// <summary>{DelimiterDoc(field)}</summary>");
 					outLines.Add($"{pad}public {field.TypeName} {field.Name} {{ get; }}");
+				}
+				else if (slots != null && slots.Holds(field))
+				{
+					outLines.Add($"{pad}/// <summary>{docFunc(field)}</summary>");
+					outLines.Add($"{pad}public {field.TypeName}? {field.Name} => ({field.TypeName}?){slots.Held(field)};");
 				}
 				else
 				{
@@ -1014,7 +1019,7 @@ sealed class Writer
 
 	// `lists` are the groups the arms are inside, outermost first, and `counters` their counters' tags: a
 	// finding in an entry is said with the path to it, each step the counter and the last entry's index.
-	public List<string> Arms(List<Member> members, string holder, List<string> lists, List<string> counters, string pad = "\t\t\t\t\t")
+	public List<string> Arms(List<Member> members, string holder, List<string> lists, List<string> counters, string pad = "\t\t\t\t\t", Slots? slots = null)
 	{
 		var outLines = new List<string>();
 
@@ -1038,6 +1043,12 @@ sealed class Writer
 		void Place(Field f)
 		{
 			var store = Fx.StoreField(f.Name);
+
+			if (lists.Count == 0 && slots != null && slots.Holds(f))
+			{
+				outLines.Add($"{pad}case {f.Const}: {slots.Hold(f)}; break;");
+				return;
+			}
 
 			if (lists.Count == 0)
 			{
@@ -1080,7 +1091,10 @@ sealed class Writer
 
 					// The first entry of a group whose counter has not been read is entries nothing counts:
 					// said once, at the entry, by the counter's tag.
-					var uncounted = $"if ({target} is null && {holder}{(group.Counter.Tag == skip ? group.Counter.Name : Fx.StoreField(group.Counter.Name))} is null) Uncounted({group.Counter.Const}, field{Path(lists.Count)});";
+					var counted   = lists.Count == 0 && slots != null && slots.Holds(group.Counter)
+						? $"!{slots.Has(group.Counter)}"
+						: $"{holder}{(group.Counter.Tag == skip ? group.Counter.Name : Fx.StoreField(group.Counter.Name))} is null";
+					var uncounted = $"if ({target} is null && {counted}) Uncounted({group.Counter.Const}, field{Path(lists.Count)});";
 					var add       = $"({target} ??= []).Add(new (({opener.TypeName})field));";
 
 					if (lists.Count == 0)
@@ -1133,7 +1147,9 @@ sealed class Writer
 			"\t\t\t\t{",
 		};
 
-		outLines.AddRange(Arms(members, "", new List<string>(), new List<string>()));
+		var slots = new Slots(Fx.PropertiesOf(_m, members).Where(p => p.Kind == "field").Select(p => (Field)p.Member), 1, msg.Name);
+
+		outLines.AddRange(Arms(members, "", new List<string>(), new List<string>(), slots: slots));
 		outLines.AddRange(new[]
 		{
 			"",
@@ -1148,7 +1164,9 @@ sealed class Writer
 			"",
 		});
 
-		outLines.AddRange(ClassBody(members, 2, "internal set"));
+		outLines.AddRange(ClassBody(members, 2, "internal set", slots: slots));
+		outLines.AddRange(slots.Words("\t\t"));
+
 		if (HasGroups(members))
 		{
 			outLines.Add("\t\t// The entry of this type's groups the reader put a field of the tag and position in.");
@@ -1633,7 +1651,10 @@ sealed class Writer
 			"\t\t{",
 		};
 
-		outLines.AddRange(Arms(members, "", new List<string>(), new List<string>(), pad: "\t\t\t"));
+		// The trailer keeps a field each: it is read last, and in word 0 it would move every field held after it.
+		var slots = new Slots(Fx.PropertiesOf(_m, _m.Header).Where(p => p.Kind == "field").Select(p => (Field)p.Member), 0, "the standard header");
+
+		outLines.AddRange(Arms(members, "", new List<string>(), new List<string>(), pad: "\t\t\t", slots: slots));
 		outLines.AddRange(new[]
 		{
 			"",
@@ -1654,7 +1675,7 @@ sealed class Writer
 			return $"The FIX {f.Name}, tag {f.Tag}, of this message's {part}; null when the field is absent.";
 		}
 
-		outLines.AddRange(ClassBody(members, 1, "private protected set", doc: Doc));
+		outLines.AddRange(ClassBody(members, 1, "private protected set", doc: Doc, slots: slots));
 
 		while (outLines[^1] == "")
 			outLines.RemoveAt(outLines.Count - 1);
@@ -1819,7 +1840,7 @@ sealed class Writer
 
 		var types = new List<string>
 		{
-			"using System.Collections.Generic;", "", $"namespace DotGram.Finance.Fix.{v.Ns};", "", Written(), "",
+			"using System.Collections.Generic;", "using System.Runtime.CompilerServices;", "", $"namespace DotGram.Finance.Fix.{v.Ns};", "", Written(), "",
 			"public abstract partial class FixMessage", "{",
 		};
 
@@ -1919,5 +1940,109 @@ sealed class Writer
 		}));
 
 		return m;
+	}
+}
+
+// Where a message keeps the fields of its properties (FixMessage.Held in the template): each property a bit, in
+// the order of the properties, sixty-four to a word. The standard header and trailer are word 0, which the
+// base class declares; a message type's own properties are words 1 and on, which it declares itself.
+sealed class Slots
+{
+	readonly Dictionary<string, (int Word, int Bit)> _of = new();
+	readonly int _first;
+	readonly int _last;
+	readonly HashSet<int> _tested = new();
+
+	public Slots(IEnumerable<Field> fields, int first, string carrier)
+	{
+		var ordinal = 0;
+
+		foreach (var f in fields)
+		{
+			if (_of.ContainsKey(f.Name))
+				continue;
+
+			_of[f.Name] = (first + ordinal / 64, ordinal % 64);
+			ordinal++;
+		}
+
+		_first = first;
+		_last  = first + Math.Max(0, ordinal - 1) / 64;
+
+		if (first == 0 && _last > 0)
+			throw new GeneratorException($"{carrier}: {ordinal} properties, more than the one word the base class keeps");
+	}
+
+	public bool Holds(Field f)
+	{
+		return _of.ContainsKey(f.Name);
+	}
+
+	(int Word, int Bit) Of(Field f)
+	{
+		return _of.TryGetValue(f.Name, out var slot) ? slot : throw new GeneratorException($"{f.Name}: placed by the reader but no property of its carrier");
+	}
+
+	public string Held(Field f)
+	{
+		var (word, bit) = Of(f);
+
+		return $"Held{word}(1UL << {bit})";
+	}
+
+	public string Hold(Field f)
+	{
+		var (word, bit) = Of(f);
+
+		return $"Hold{word}(1UL << {bit}, ({f.TypeName})field)";
+	}
+
+	public string Has(Field f)
+	{
+		var (word, bit) = Of(f);
+
+		_tested.Add(word);
+
+		return $"Has{word}(1UL << {bit})";
+	}
+
+	// A message type's own words, and what reads and writes them; the header's word is the base class's.
+	public List<string> Words(string pad)
+	{
+		var lines = new List<string>();
+
+		if (_first == 0 || _of.Count == 0)
+			return lines;
+
+		for (var word = _first; word <= _last; word++)
+		{
+			var before = string.Join(" + ", Enumerable.Range(0, word).Select(w => $"Count(_present{w})"));
+
+			lines.Add($"{pad}ulong _present{word};");
+			lines.Add("");
+			lines.Add($"{pad}[MethodImpl(MethodImplOptions.AggressiveInlining)]");
+			lines.Add($"{pad}FixField? Held{word}(ulong bit)");
+			lines.Add($"{pad}{{");
+			lines.Add($"{pad}\treturn (_present{word} & bit) == 0 ? null : HeldAt({before} + Count(_present{word} & (bit - 1)));");
+			lines.Add($"{pad}}}");
+			lines.Add("");
+			lines.Add($"{pad}void Hold{word}(ulong bit, FixField field)");
+			lines.Add($"{pad}{{");
+			lines.Add($"{pad}\tHold(ref _present{word}, bit, {before}, field);");
+			lines.Add($"{pad}}}");
+			lines.Add("");
+
+			if (_tested.Contains(word))
+			{
+				lines.Add($"{pad}[MethodImpl(MethodImplOptions.AggressiveInlining)]");
+			lines.Add($"{pad}bool Has{word}(ulong bit)");
+				lines.Add($"{pad}{{");
+				lines.Add($"{pad}\treturn (_present{word} & bit) != 0;");
+				lines.Add($"{pad}}}");
+				lines.Add("");
+			}
+		}
+
+		return lines;
 	}
 }

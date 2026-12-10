@@ -16,35 +16,35 @@ public abstract partial class FixMessage
 	{
 		switch (field.Tag)
 		{
-			case FixTag.BeginString: if (_beginString is not null) Duplicate(field); _beginString = (FixField.Text)field; break;
-			case FixTag.BodyLength: if (_bodyLength is not null) Duplicate(field); _bodyLength = (FixField.Integer)field; break;
-			case FixTag.MsgType: if (_msgType is not null) Duplicate(field); _msgType = (FixField.Text)field; break;
-			case FixTag.SenderCompID: if (_senderCompID is not null) Duplicate(field); _senderCompID = (FixField.Text)field; break;
-			case FixTag.TargetCompID: if (_targetCompID is not null) Duplicate(field); _targetCompID = (FixField.Text)field; break;
-			case FixTag.OnBehalfOfCompID: if (_onBehalfOfCompID is not null) Duplicate(field); _onBehalfOfCompID = (FixField.Text)field; break;
-			case FixTag.DeliverToCompID: if (_deliverToCompID is not null) Duplicate(field); _deliverToCompID = (FixField.Text)field; break;
-			case FixTag.SecureDataLen: if (_secureDataLen is not null) Duplicate(field); _secureDataLen = (FixField.Integer)field; break;
-			case FixTag.SecureData: if (_secureData is not null) Duplicate(field); _secureData = (FixField.Data)field; break;
-			case FixTag.MsgSeqNum: if (_msgSeqNum is not null) Duplicate(field); _msgSeqNum = (FixField.Integer)field; break;
-			case FixTag.SenderSubID: if (_senderSubID is not null) Duplicate(field); _senderSubID = (FixField.Text)field; break;
-			case FixTag.SenderLocationID: if (_senderLocationID is not null) Duplicate(field); _senderLocationID = (FixField.Text)field; break;
-			case FixTag.TargetSubID: if (_targetSubID is not null) Duplicate(field); _targetSubID = (FixField.Text)field; break;
-			case FixTag.TargetLocationID: if (_targetLocationID is not null) Duplicate(field); _targetLocationID = (FixField.Text)field; break;
-			case FixTag.OnBehalfOfSubID: if (_onBehalfOfSubID is not null) Duplicate(field); _onBehalfOfSubID = (FixField.Text)field; break;
-			case FixTag.OnBehalfOfLocationID: if (_onBehalfOfLocationID is not null) Duplicate(field); _onBehalfOfLocationID = (FixField.Text)field; break;
-			case FixTag.DeliverToSubID: if (_deliverToSubID is not null) Duplicate(field); _deliverToSubID = (FixField.Text)field; break;
-			case FixTag.DeliverToLocationID: if (_deliverToLocationID is not null) Duplicate(field); _deliverToLocationID = (FixField.Text)field; break;
-			case FixTag.PossDupFlag: if (_possDupFlag is not null) Duplicate(field); _possDupFlag = (FixField.Boolean)field; break;
-			case FixTag.PossResend: if (_possResend is not null) Duplicate(field); _possResend = (FixField.Boolean)field; break;
-			case FixTag.SendingTime: if (_sendingTime is not null) Duplicate(field); _sendingTime = (FixField.Timestamp)field; break;
-			case FixTag.OrigSendingTime: if (_origSendingTime is not null) Duplicate(field); _origSendingTime = (FixField.Timestamp)field; break;
-			case FixTag.XmlDataLen: if (_xmlDataLen is not null) Duplicate(field); _xmlDataLen = (FixField.Integer)field; break;
-			case FixTag.XmlData: if (_xmlData is not null) Duplicate(field); _xmlData = (FixField.Data)field; break;
-			case FixTag.MessageEncoding: if (_messageEncoding is not null) Duplicate(field); _messageEncoding = (FixField.Text)field; break;
-			case FixTag.LastMsgSeqNumProcessed: if (_lastMsgSeqNumProcessed is not null) Duplicate(field); _lastMsgSeqNumProcessed = (FixField.Integer)field; break;
-			case FixTag.NoHops: if (_noHops is not null) Duplicate(field); _noHops = (FixField.Integer)field; break;
+			case FixTag.BeginString: Hold0(1UL << 0, (FixField.Text)field); break;
+			case FixTag.BodyLength: Hold0(1UL << 1, (FixField.Integer)field); break;
+			case FixTag.MsgType: Hold0(1UL << 2, (FixField.Text)field); break;
+			case FixTag.SenderCompID: Hold0(1UL << 3, (FixField.Text)field); break;
+			case FixTag.TargetCompID: Hold0(1UL << 4, (FixField.Text)field); break;
+			case FixTag.OnBehalfOfCompID: Hold0(1UL << 5, (FixField.Text)field); break;
+			case FixTag.DeliverToCompID: Hold0(1UL << 6, (FixField.Text)field); break;
+			case FixTag.SecureDataLen: Hold0(1UL << 7, (FixField.Integer)field); break;
+			case FixTag.SecureData: Hold0(1UL << 8, (FixField.Data)field); break;
+			case FixTag.MsgSeqNum: Hold0(1UL << 9, (FixField.Integer)field); break;
+			case FixTag.SenderSubID: Hold0(1UL << 10, (FixField.Text)field); break;
+			case FixTag.SenderLocationID: Hold0(1UL << 11, (FixField.Text)field); break;
+			case FixTag.TargetSubID: Hold0(1UL << 12, (FixField.Text)field); break;
+			case FixTag.TargetLocationID: Hold0(1UL << 13, (FixField.Text)field); break;
+			case FixTag.OnBehalfOfSubID: Hold0(1UL << 14, (FixField.Text)field); break;
+			case FixTag.OnBehalfOfLocationID: Hold0(1UL << 15, (FixField.Text)field); break;
+			case FixTag.DeliverToSubID: Hold0(1UL << 16, (FixField.Text)field); break;
+			case FixTag.DeliverToLocationID: Hold0(1UL << 17, (FixField.Text)field); break;
+			case FixTag.PossDupFlag: Hold0(1UL << 18, (FixField.Boolean)field); break;
+			case FixTag.PossResend: Hold0(1UL << 19, (FixField.Boolean)field); break;
+			case FixTag.SendingTime: Hold0(1UL << 20, (FixField.Timestamp)field); break;
+			case FixTag.OrigSendingTime: Hold0(1UL << 21, (FixField.Timestamp)field); break;
+			case FixTag.XmlDataLen: Hold0(1UL << 22, (FixField.Integer)field); break;
+			case FixTag.XmlData: Hold0(1UL << 23, (FixField.Data)field); break;
+			case FixTag.MessageEncoding: Hold0(1UL << 24, (FixField.Text)field); break;
+			case FixTag.LastMsgSeqNumProcessed: Hold0(1UL << 25, (FixField.Integer)field); break;
+			case FixTag.NoHops: Hold0(1UL << 26, (FixField.Integer)field); break;
 			case FixTag.HopCompID:
-				if (noHopsGroups is null && _noHops is null) Uncounted(FixTag.NoHops, field);
+				if (noHopsGroups is null && !Has0(1UL << 26)) Uncounted(FixTag.NoHops, field);
 				(noHopsGroups ??= []).Add(new ((FixField.Text)field));
 				break;
 			case FixTag.HopSendingTime:
@@ -74,112 +74,85 @@ public abstract partial class FixMessage
 	}
 
 	/// <summary>The FIX BeginString, tag 8, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? BeginString => _beginString;
-	internal FixField.Text? _beginString;
+	public FixField.Text? BeginString => (FixField.Text?)Held0(1UL << 0);
 
 	/// <summary>The FIX BodyLength, tag 9, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? BodyLength => _bodyLength;
-	internal FixField.Integer? _bodyLength;
+	public FixField.Integer? BodyLength => (FixField.Integer?)Held0(1UL << 1);
 
 	/// <summary>The FIX MsgType, tag 35, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? MsgType => _msgType;
-	internal FixField.Text? _msgType;
+	public FixField.Text? MsgType => (FixField.Text?)Held0(1UL << 2);
 
 	/// <summary>The FIX SenderCompID, tag 49, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? SenderCompID => _senderCompID;
-	internal FixField.Text? _senderCompID;
+	public FixField.Text? SenderCompID => (FixField.Text?)Held0(1UL << 3);
 
 	/// <summary>The FIX TargetCompID, tag 56, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? TargetCompID => _targetCompID;
-	internal FixField.Text? _targetCompID;
+	public FixField.Text? TargetCompID => (FixField.Text?)Held0(1UL << 4);
 
 	/// <summary>The FIX OnBehalfOfCompID, tag 115, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? OnBehalfOfCompID => _onBehalfOfCompID;
-	internal FixField.Text? _onBehalfOfCompID;
+	public FixField.Text? OnBehalfOfCompID => (FixField.Text?)Held0(1UL << 5);
 
 	/// <summary>The FIX DeliverToCompID, tag 128, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? DeliverToCompID => _deliverToCompID;
-	internal FixField.Text? _deliverToCompID;
+	public FixField.Text? DeliverToCompID => (FixField.Text?)Held0(1UL << 6);
 
 	/// <summary>The FIX SecureDataLen, tag 90, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? SecureDataLen => _secureDataLen;
-	internal FixField.Integer? _secureDataLen;
+	public FixField.Integer? SecureDataLen => (FixField.Integer?)Held0(1UL << 7);
 
 	/// <summary>The FIX SecureData, tag 91, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Data? SecureData => _secureData;
-	internal FixField.Data? _secureData;
+	public FixField.Data? SecureData => (FixField.Data?)Held0(1UL << 8);
 
 	/// <summary>The FIX MsgSeqNum, tag 34, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? MsgSeqNum => _msgSeqNum;
-	internal FixField.Integer? _msgSeqNum;
+	public FixField.Integer? MsgSeqNum => (FixField.Integer?)Held0(1UL << 9);
 
 	/// <summary>The FIX SenderSubID, tag 50, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? SenderSubID => _senderSubID;
-	internal FixField.Text? _senderSubID;
+	public FixField.Text? SenderSubID => (FixField.Text?)Held0(1UL << 10);
 
 	/// <summary>The FIX SenderLocationID, tag 142, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? SenderLocationID => _senderLocationID;
-	internal FixField.Text? _senderLocationID;
+	public FixField.Text? SenderLocationID => (FixField.Text?)Held0(1UL << 11);
 
 	/// <summary>The FIX TargetSubID, tag 57, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? TargetSubID => _targetSubID;
-	internal FixField.Text? _targetSubID;
+	public FixField.Text? TargetSubID => (FixField.Text?)Held0(1UL << 12);
 
 	/// <summary>The FIX TargetLocationID, tag 143, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? TargetLocationID => _targetLocationID;
-	internal FixField.Text? _targetLocationID;
+	public FixField.Text? TargetLocationID => (FixField.Text?)Held0(1UL << 13);
 
 	/// <summary>The FIX OnBehalfOfSubID, tag 116, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? OnBehalfOfSubID => _onBehalfOfSubID;
-	internal FixField.Text? _onBehalfOfSubID;
+	public FixField.Text? OnBehalfOfSubID => (FixField.Text?)Held0(1UL << 14);
 
 	/// <summary>The FIX OnBehalfOfLocationID, tag 144, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? OnBehalfOfLocationID => _onBehalfOfLocationID;
-	internal FixField.Text? _onBehalfOfLocationID;
+	public FixField.Text? OnBehalfOfLocationID => (FixField.Text?)Held0(1UL << 15);
 
 	/// <summary>The FIX DeliverToSubID, tag 129, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? DeliverToSubID => _deliverToSubID;
-	internal FixField.Text? _deliverToSubID;
+	public FixField.Text? DeliverToSubID => (FixField.Text?)Held0(1UL << 16);
 
 	/// <summary>The FIX DeliverToLocationID, tag 145, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? DeliverToLocationID => _deliverToLocationID;
-	internal FixField.Text? _deliverToLocationID;
+	public FixField.Text? DeliverToLocationID => (FixField.Text?)Held0(1UL << 17);
 
 	/// <summary>The FIX PossDupFlag, tag 43, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Boolean? PossDupFlag => _possDupFlag;
-	internal FixField.Boolean? _possDupFlag;
+	public FixField.Boolean? PossDupFlag => (FixField.Boolean?)Held0(1UL << 18);
 
 	/// <summary>The FIX PossResend, tag 97, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Boolean? PossResend => _possResend;
-	internal FixField.Boolean? _possResend;
+	public FixField.Boolean? PossResend => (FixField.Boolean?)Held0(1UL << 19);
 
 	/// <summary>The FIX SendingTime, tag 52, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Timestamp? SendingTime => _sendingTime;
-	internal FixField.Timestamp? _sendingTime;
+	public FixField.Timestamp? SendingTime => (FixField.Timestamp?)Held0(1UL << 20);
 
 	/// <summary>The FIX OrigSendingTime, tag 122, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Timestamp? OrigSendingTime => _origSendingTime;
-	internal FixField.Timestamp? _origSendingTime;
+	public FixField.Timestamp? OrigSendingTime => (FixField.Timestamp?)Held0(1UL << 21);
 
 	/// <summary>The FIX XmlDataLen, tag 212, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? XmlDataLen => _xmlDataLen;
-	internal FixField.Integer? _xmlDataLen;
+	public FixField.Integer? XmlDataLen => (FixField.Integer?)Held0(1UL << 22);
 
 	/// <summary>The FIX XmlData, tag 213, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Data? XmlData => _xmlData;
-	internal FixField.Data? _xmlData;
+	public FixField.Data? XmlData => (FixField.Data?)Held0(1UL << 23);
 
 	/// <summary>The FIX MessageEncoding, tag 347, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Text? MessageEncoding => _messageEncoding;
-	internal FixField.Text? _messageEncoding;
+	public FixField.Text? MessageEncoding => (FixField.Text?)Held0(1UL << 24);
 
 	/// <summary>The FIX LastMsgSeqNumProcessed, tag 369, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? LastMsgSeqNumProcessed => _lastMsgSeqNumProcessed;
-	internal FixField.Integer? _lastMsgSeqNumProcessed;
+	public FixField.Integer? LastMsgSeqNumProcessed => (FixField.Integer?)Held0(1UL << 25);
 
 	/// <summary>The FIX NoHops, tag 627, of this message's StandardHeader; null when the field is absent.</summary>
-	public FixField.Integer? NoHops => _noHops;
-	internal FixField.Integer? _noHops;
+	public FixField.Integer? NoHops => (FixField.Integer?)Held0(1UL << 26);
 
 	/// <summary>The entries counted by NoHops, tag 627; null when the group is absent.</summary>
 	public List<FixMessage.NoHopsGroup>? NoHopsGroups => noHopsGroups;

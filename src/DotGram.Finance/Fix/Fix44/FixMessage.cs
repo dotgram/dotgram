@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 
 namespace DotGram.Finance.Fix.Fix44;
 
@@ -23,6 +24,88 @@ public abstract partial class FixMessage : IFixCarrier
 	{
 		MessageType = messageType;
 		Fields      = fields;
+		_held       = new Slot[Math.Min(fields.Count, 16)];
+	}
+
+	// The fields of the message itself — its header and its type's own, not the trailer's or those in a group's
+	// entries — the ones it has and no others, in the order of their properties. Which properties those are is
+	// a bit each: _present0 for the header, and the words a type declares after it for its own. A
+	// property's field is then at the count of the bits before its own, so a message holds as many references
+	// as it has fields, and not one for every field its type may carry.
+	Slot[]  _held;
+	int     _heldCount;
+	private protected ulong _present0;
+
+	// A slot of _held: a struct, so that storing a field is not checked against the array's element type.
+	struct Slot
+	{
+		public FixField Field;
+	}
+
+	// The field held at an index, which a type's own words find: the count of the bits before the property's.
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private protected FixField HeldAt(int index)
+	{
+		return _held[index].Field;
+	}
+
+	// Takes the field of a property, where HeldAt finds it: a second one replaces the first, as reading has always
+	// done, and is said as a duplicate.
+	private protected void Hold(ref ulong word, ulong bit, int before, FixField field)
+	{
+		var at = before + Count(word & (bit - 1));
+
+		if ((word & bit) != 0)
+		{
+			Duplicate(field);
+			_held[at].Field = field;
+
+			return;
+		}
+
+		if (_heldCount == _held.Length)
+			Array.Resize(ref _held, Math.Max(4, _held.Length * 2));
+
+		// Fields come mostly in the order of their properties, so this moves few or none.
+		if (at < _heldCount)
+			Array.Copy(_held, at, _held, at + 1, _heldCount - at);
+
+		_held[at].Field = field;
+		_heldCount++;
+		word |= bit;
+	}
+
+	// The header's own word, which no word comes before.
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private protected FixField? Held0(ulong bit)
+	{
+		return (_present0 & bit) == 0 ? null : _held[Count(_present0 & (bit - 1))].Field;
+	}
+
+	private protected void Hold0(ulong bit, FixField field)
+	{
+		Hold(ref _present0, bit, 0, field);
+	}
+
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private protected bool Has0(ulong bit)
+	{
+		return (_present0 & bit) != 0;
+	}
+
+	// The number of bits set.
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	private protected static int Count(ulong word)
+	{
+#if NETCOREAPP3_0_OR_GREATER
+		return System.Numerics.BitOperations.PopCount(word);
+#else
+		word -= (word >> 1) & 0x5555555555555555UL;
+		word  = (word & 0x3333333333333333UL) + ((word >> 2) & 0x3333333333333333UL);
+		word  = (word + (word >> 4)) & 0x0F0F0F0F0F0F0F0FUL;
+
+		return (int)((word * 0x0101010101010101UL) >> 56);
+#endif
 	}
 
 	/// <summary>
