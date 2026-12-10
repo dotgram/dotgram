@@ -414,6 +414,20 @@ static class Retention
 			case Node.Marked(var body, _):
 				return EndsTwice(body, following, graph, seam, entered);
 
+			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called) && entered.Exact:
+			{
+				// Prototype: reachability over (rule, continuation), one memory for the walk. A question met
+				// again is either open on the path (the same question: a cycle adds nothing) or answered no
+				// (a yes ends the walk), so no is right both ways and nothing depends on the path.
+				if (entered.Answered(rule, following))
+					return false;
+
+				entered.No(rule, following);
+				entered.Walked++;
+
+				return EndsTwice(called, following, graph, seam, entered);
+			}
+
 			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called):
 			{
 				if (entered.Path.TryGetValue(rule, out var open))
@@ -512,14 +526,21 @@ static class Retention
 	/// <paramref name="remembers"/> is false, as the walk once was; and how many rules' bodies the
 	/// walk read.
 	/// </summary>
+	/// <summary>Prototype switch: the exact walk, for a census and a differential.</summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ExactWalk = new();
+
+	/// <summary>Prototype: the most continuations one rule was asked under in the last exact walk on this flow.</summary>
+	internal static readonly System.Threading.AsyncLocal<int> LastWidest = new();
+
 	internal static bool EndsTwice(
 		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, bool remembers,
-		out int walked)
+		out int walked, bool exact = false)
 	{
-		var ends  = new Ends { Remembers = remembers };
+		var ends  = new Ends { Remembers = remembers, Exact = exact };
 		var twice = EndsTwice(node, following, graph, seam, ends);
 
 		walked = ends.Walked;
+		LastWidest.Value = ends.Widest;
 
 		return twice;
 	}
@@ -564,6 +585,12 @@ static class Retention
 		/// <summary>Whether answers are kept; a test turns it off.</summary>
 		public bool Remembers = true;
 
+		/// <summary>Prototype: the walk over (rule, continuation) with one memory, nothing kept by path.</summary>
+		public bool Exact = ExactWalk.Value;
+
+		/// <summary>The most continuations one rule was asked under, for a census to read.</summary>
+		public int Widest;
+
 		/// <summary>How many rules' bodies the walk read, for a test to count its work by.</summary>
 		public int Walked;
 
@@ -589,6 +616,7 @@ static class Retention
 				_no[rule] = known = [];
 
 			known.Add(following);
+			Widest = Math.Max(Widest, known.Count);
 		}
 	}
 
