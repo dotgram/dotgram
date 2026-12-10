@@ -147,7 +147,8 @@ static partial class GramCompiler
 
 		var graph = GrammarNormalizer.NormalizeIn(
 			model, language, options.PositionalFollow, options.PositionalFollowSplit, options.CollapseForwarders, settle,
-			options.NarrowBehindWords, options.CommitClimbCalls && !options.Lexical);
+			options.NarrowBehindWords, commitClimbs: options.CommitClimbCalls && !options.Lexical,
+			seamStops: options.NarrowSeamStops);
 
 		// What the publications ask for alone says that some machine will not be a reader over a string.
 		var readersOnly = graph.Settled.Count > 0;
