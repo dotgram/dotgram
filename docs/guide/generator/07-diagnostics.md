@@ -220,7 +220,7 @@ reference, and a test fails where the two differ.
 | [`GRAM4013`](../../diagnostics.md#gram4013) | Error | A call of a parameterized rule that cannot be built, or a value where a piece of grammar goes. |
 | [`GRAM4014`](../../diagnostics.md#gram4014) | Error | A rebinding's replacement produces an incompatible result. |
 | [`GRAM4015`](../../diagnostics.md#gram4015) | Error | An external recognizer has more than one value-returning overload with different `T`. |
-| [`GRAM4016`](../../diagnostics.md#gram4016) | Warning | Two alternatives begin with the same operand, and that operand leads back to the rule. |
+| [`GRAM4016`](../../diagnostics.md#gram4016) | Warning | Two alternatives begin with the same operand, and it is not shown to have one reading where it stands. |
 | [`GRAM4017`](../../diagnostics.md#gram4017) | Error | Two substitutions each need the other applied first: two rules each contain a `with` that reaches the other, a namespace's header reaches a `with` that calls back into the namespace from outside it, or two namespaces' headers each reach, from outside, a rule the other rebinds. |
 | [`GRAM4018`](../../diagnostics.md#gram4018) | Warning | A rule nothing reaches. |
 | [`GRAM4019`](../../diagnostics.md#gram4019) | Error | `word` in a grammar that never said what continues a word. |

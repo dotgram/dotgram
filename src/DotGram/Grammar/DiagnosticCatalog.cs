@@ -113,7 +113,7 @@ static class DiagnosticCatalog
 		["GRAM4013"] = new("A call of a parameterized rule that cannot be built, or a value where a piece of grammar goes", GramSeverity.Error),
 		["GRAM4014"] = new("A rebinding's replacement produces an incompatible result", GramSeverity.Error),
 		["GRAM4015"] = new("An external recognizer has more than one value-returning overload with different T", GramSeverity.Error),
-		["GRAM4016"] = new("Two alternatives begin with the same operand, and that operand leads back to the rule", GramSeverity.Warning),
+		["GRAM4016"] = new("Two alternatives begin with the same operand, and it is not shown to have one reading where it stands", GramSeverity.Warning),
 		["GRAM4017"] = new("Two substitutions each need the other applied first: two rules each contain a with that reaches the other, a namespace's header reaches a with that calls back into the namespace from outside it, or two namespaces' headers each reach, from outside, a rule the other rebinds", GramSeverity.Error),
 		["GRAM4018"] = new("A rule nothing reaches", GramSeverity.Warning),
 		["GRAM4019"] = new("word in a grammar that never said what continues a word", GramSeverity.Error),
