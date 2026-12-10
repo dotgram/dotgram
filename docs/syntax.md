@@ -915,11 +915,15 @@ does not mind. One that
 counts, logs or throws does: an exception it throws there escapes the publication (§7.5) —
 unless the grammar says `ConstructionsMayThrow = true`, which holds what a construction throws
 and throws it only where the deferred carrier would have. In a
-grammar with a `context`, constructions run interleaved with the hooks that share it (§7.7).
-The generator says where this can matter: `GRAM5016`, a warning, where constructions share
-`context` with a guard, a selector or a recognizer, or where a refused input can rebuild a list
-on every turn given back; `GRAM5012`, information, where a construction can run for text the
-parser then reads another way or a second time.
+grammar with a `context`, constructions run interleaved with the hooks that share it, where the
+deferred carrier runs them after every hook: the two carriers build different values, or accept
+different text, for every grammar whose constructions and hooks share the context, whether or not
+a reading is given up, and neither order is the safer one (§7.7). The generator says where a reading
+given up makes it matter more: `GRAM5016`, a warning, where constructions share `context` with a
+guard, a selector or a recognizer and a rule they are in is read for a derivation that may not
+stand or can be read again, or where a refused input can rebuild a list on every turn given back;
+`GRAM5012`, information, where a construction can run for text the parser then reads another way or
+a second time. Where every reading stands nothing is said, and the order is still the carrier's.
 
 **Deferred, a construction runs once the parse has accepted.** Where a construction must
 not run for input that is refused or for a reading given up — it counts, logs, or throws —
@@ -963,6 +967,7 @@ without notice.
 | **A refused input** | What was read before the refusal has been built; the second reading that says what was expected builds nothing but what a guard names (with a `context` or a recovery it builds again). | Nothing runs, but values guards asked for. |
 | **Under `recover`** | The part of a bad element read before it failed has been built; then the recovery's `=>` runs once for the bad element. | A bad element builds nothing of its own; the recovery's `=>` runs once for it. |
 | **Order** | A construction runs after every construction whose value it is handed: an element before its rule's `=>`. Among siblings, currently in input order. | The same rule for values handed. Among siblings, currently: in input order, but a value a guard asked for is built first (`a: A & b: B & c: C & when @(c > 0)` builds `C`, `A`, `B`), and a machine read by the shared automaton rather than by methods can build guarded siblings right to left; a recovering list read whole may build its bad elements before its good ones. The values come back in input order in every case. |
+| **Hooks that share `context`** — a `when`, a `switch` selector, a recognizer handed the context | A construction runs between the hooks read before it and those read after it: it sees what the first wrote, and the second see what it wrote. | Every construction runs after the hooks of what was read before it is built — the whole parse, or, in a lazy result, its element (below) — but a value a guard asks for, built when asked: it sees what they wrote by then, and none of those hooks sees what a construction wrote. |
 | **A lazy result** — `yield`, a streamed `parse` of a sequence, `find` | Each element is built before it is handed over, and none after it until the caller asks for the next. A caller that leaves its `foreach` early builds nothing more. | The same. |
 | **The `TextReader` overload of a plain `parse`** (not `stream`) | Carried deferred. | An element read up to the end of what the window holds is read again once more input is in, and its constructions run again: currently the last element of every input, and any element ending where a read ends (§6.3). The `stream` forms build each element once. |
 | **An exception** | Escapes the publication wherever the construction ran — on a reading given up too, and from a `Try` method as well — unless `ConstructionsMayThrow = true`, which holds it and throws it only where the deferred carrier would. | Escapes only from a construction of the accepted derivation, or from a value a guard asked for. Nothing is caught on either carrier (§8.2); from a lazy result it is thrown by `MoveNext`, after the elements already handed over. |
@@ -3450,8 +3455,10 @@ A reader holds what it has read until the constructions (§3.7) run, and the car
 - **`Auto`** — the default: `Immediate` wherever that carrier can carry a machine, `Deferred`
   for a machine it refuses (in silence; the carriers report says which). Where `Deferred` would
   hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
-  warning, where it would be safer — constructions share `context` with a guard, a `switch`
-  selector or a recognizer, so what is accepted and what is built can differ, or a refused
+  warning, where the carrier changes what a parse answers or costs — constructions share
+  `context` with a guard, a `switch` selector or a recognizer where a reading may not stand, so
+  what is accepted and what is built can differ (§7.7: the order differs where every reading
+  stands too, unsaid), or a refused
   input can rebuild a list on every turn given back, in memory quadratic in its length; and
   `GRAM5012`, information, where a construction can run for text the parser then reads another
   way or a second time. Naming either carrier silences both, and every reason found later.
@@ -4595,9 +4602,9 @@ breakpoints and for "go to definition" in both directions.
 Some grammars need somewhere to put what the reading works out: a table of names, the
 label a jump goes to, whatever the language being read means by scope. A `=>` cannot hold
 it — deferred it runs after the whole match, and carried immediately it runs as its
-alternative is read, interleaved with the guards that would read it, which is what `GRAM5016`
-warns of — and a `when` that writes into a static field has made that field global, which is
-a bug waiting for the second thread and the second parse.
+alternative is read, interleaved with the guards that would read it — and a `when` that writes
+into a static field has made that field global, which is a bug waiting for the second thread and
+the second parse.
 
 So a grammar may declare one:
 
@@ -4625,12 +4632,39 @@ Local = type: Type & name: Word & when @(context.Declare(type, name, parserSpan)
 Name : @Expression = n: Word => @(context.Named(n, parserSpan))
 ```
 
-Reading and writing are on either side of the match only where constructions are deferred: a
-`when` runs while the text is read, in the order it is written, and a deferred `=>` runs
-afterwards, against what the guards have by then recorded. Carried immediately, a `=>` runs as its
-alternative is read, interleaved with the guards, and sees what they have written up to that point
-and no further (`GRAM5016` warns of it); a grammar whose constructions read what its guards write
-names `Carrier = GramCarrier.Deferred` (§3.7).
+**The carrier decides the order in which constructions and hooks meet the context**, in every
+grammar where both use it, whether or not any reading is given up. Deferred, reading and writing are
+on either side of the match: a `when` runs while the text is read, in the order it is written, and
+every `=>` runs afterwards, against what the guards have by then recorded. Carried immediately, a
+`=>` runs as its alternative is read, interleaved with the guards, the `switch` selectors and the
+recognizers handed the context: it sees what they have written up to that point and no further, and
+they see what it has written. Neither order is the safer one. Here a construction records what a
+later guard checks:
+
+```dotgram
+context : @Counts
+Start : @int = d: Decl & u: Use => @(d * 10 + u)
+Decl  : @int = 'd' & t: 'a'+ => @(context.N = t.Length)
+Use   : @int = 'u' & when @(context.N > 0) & 'x' => @(context.N)
+parse Start
+```
+
+Carried immediately it reads `daaux` as 22. Deferred, the guard runs before any construction, finds
+nothing recorded, and the input is refused. The other way round — a construction that reads what a
+guard after it writes — sees that write only deferred. So a grammar whose constructions and hooks
+share the context names the carrier whose order it means (§3.7). `GRAM5016` does not stand in for
+that choice: it is said of such a grammar left to the generator only where a reading may not stand
+or can be read again, and where every reading stands the two orders differ just the same, unsaid.
+
+The order is the order of the machine that reads a publication, which is not always the carrier
+asked for. A machine the immediate carrier refuses is carried deferred — in silence where no
+carrier was named, with `GRAM5007` where `Immediate` was. A publication read by the engine rather
+than by methods builds as the deferred carrier does, whichever carrier was named: the `TextReader`
+and `Stream` forms of a recursive grammar (`GRAM5014`), and currently a publication read by one
+machine with a `find` or a `yield` of the rules it reaches; the carriers report says which machine
+reads what. Only `Carrier = GramCarrier.Deferred` gives every publication and every form of one
+grammar the same order — but for a lazy result, which builds each element before it hands it over
+(§3.7).
 
 **One per grammar** (`GRAM3014`), and the one at the top of a file is the one a caller
 supplies. A grammar included in another (§6.7) may declare its own, and that is a *contract*

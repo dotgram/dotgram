@@ -14,8 +14,9 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// What a grammar left to choose is told about the carrier it gets: the immediate one wherever
-/// that carrier does not refuse a machine, with a warning (GRAM5016) where the tape would be
-/// safer and information (GRAM5012) where the tape would only hold constructions back.
+/// that carrier does not refuse a machine, with a warning (GRAM5016) where the carrier changes what
+/// a parse answers or what a refusal costs, and information (GRAM5012) where the tape would only
+/// hold constructions back.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -69,15 +70,15 @@ public sealed class CarrierReasonTests
 	}
 
 	/// <summary>
-	/// The same construction and guard where the second alternative reads nothing more: a known gap,
-	/// held as it stands. The choice after <c>Value</c> is settled (<c>WriteProofs.NullableLast</c>), so no
-	/// derivation of <c>Value</c> may fail to stand and GRAM5016 is not said, yet the two carriers still
-	/// build different values, on the text the first alternative accepts and on the one the second does.
+	/// The same construction and guard where the second alternative reads nothing more: the choice after
+	/// <c>Value</c> is settled (<c>WriteProofs.NullableLast</c>), so every derivation of <c>Value</c> stands
+	/// and GRAM5016 is not said, and the two carriers still build different values, on the text the first
+	/// alternative accepts and on the one the second does.
 	/// </summary>
 	/// <remarks>
-	/// Not what the warning is meant to do: the order of a construction and a guard that share the context
-	/// differs between the carriers whether or not a derivation is given up. When the warning is asked of
-	/// that order rather than of a way back, this test fails and is turned into the one above.
+	/// The contract, not a gap: the carriers order a construction and a guard that share the context
+	/// differently whether or not a derivation is given up (§7.7), and the warning is asked only of a
+	/// reading that may not stand, which is what changes more than the order.
 	/// </remarks>
 	[Fact]
 	public void A_construction_reading_what_a_guard_writes_later_in_a_settled_choice_builds_another_value_unwarned()
@@ -97,6 +98,78 @@ public sealed class CarrierReasonTests
 		Assert.Equal("0", Answer(host.Auto, "aa!"));
 		Assert.Equal("1", Answer(host.Tape, "aa"));
 		Assert.Equal("0", Answer(host.Auto, "aa"));
+	}
+
+	/// <summary>
+	/// No choice at all: one alternative, every reading stands. The construction of <c>Value</c> runs
+	/// before the guard carried immediately and after it deferred, so the values differ, and nothing is
+	/// said: the order is the carrier's (§7.7).
+	/// </summary>
+	[Fact]
+	public void A_construction_and_a_guard_in_a_grammar_with_no_choice_are_ordered_by_the_carrier()
+	{
+		var host = Hosted(
+			"""
+			context : @Ctx
+			Start : @int = v: Value & when @((context.N = 1) == 1) & '!' => @(v)
+			Value : @int = 'a' => @(context.N)
+			parse Start
+			""");
+
+		Assert.Equal(["GRAM5013"], host.Told.Select(static one => one.Id));
+
+		Assert.Equal("1", Answer(host.Tape, "a!"));
+		Assert.Equal("0", Answer(host.Auto, "a!"));
+	}
+
+	/// <summary>
+	/// A construction that records into the context what a guard after it checks — a symbol table
+	/// filled as declarations are read — is accepted only in the immediate order: deferred, the guard
+	/// runs before any construction and refuses. Where every reading stands nothing is said.
+	/// </summary>
+	[Fact]
+	public void A_construction_recording_what_a_later_guard_checks_is_accepted_only_carried_immediately()
+	{
+		var host = Hosted(
+			"""
+			context : @Ctx
+			Start : @int = d: Decl & u: Use => @(d * 10 + u)
+			Decl  : @int = 'd' & t: 'a'+ => @(context.N = t.Length)
+			Use   : @int = 'u' & when @(context.N > 0) & 'x' => @(context.N)
+			parse Start
+			""");
+
+		Assert.Equal(["GRAM5013"], host.Told.Select(static one => one.Id));
+
+		Assert.Equal("22",        Answer(host.Auto, "daaux"));
+		Assert.Equal("<refused>", Answer(host.Tape, "daaux"));
+	}
+
+	/// <summary>
+	/// The same where <c>Decl</c> is read for a derivation that may not stand (both alternatives go on
+	/// with <c>'u'</c>), so the warning is said:
+	/// it names neither carrier as the safer one, since the deferred one refuses what the grammar is
+	/// for, and asks for the one the grammar means.
+	/// </summary>
+	[Fact]
+	public void A_construction_recording_what_a_later_guard_checks_is_not_told_to_defer()
+	{
+		var host = Hosted(
+			"""
+			context : @Ctx
+			Start : @int = d: Decl & u: Use => @(d * 10 + u)
+			             | d: Decl & 'u' & 'y' => @(-d)
+			Decl  : @int = 'd' & t: 'a'+ => @(context.N = t.Length)
+			Use   : @int = 'u' & when @(context.N > 0) & 'x' => @(context.N)
+			parse Start
+			""");
+
+		Warned(host.Told, "Decl, Use");
+
+		Assert.Equal("22",        Answer(host.Auto, "daaux"));
+		Assert.Equal("<refused>", Answer(host.Tape, "daaux"));
+		Assert.Equal("-2",        Answer(host.Auto, "daauy"));
+		Assert.Equal("-2",        Answer(host.Tape, "daauy"));
 	}
 
 	/// <summary>
@@ -327,6 +400,9 @@ public sealed class CarrierReasonTests
 
 		Assert.Equal(DiagnosticSeverity.Warning, said.Severity);
 		Assert.Contains($"constructions of {rule} and its `when`/`switch`/recognizers", said.GetMessage(), StringComparison.Ordinal);
+		Assert.Contains("the carriers order them differently", said.GetMessage(), StringComparison.Ordinal);
+		Assert.Contains("name the one the grammar means", said.GetMessage(), StringComparison.Ordinal);
+		Assert.DoesNotContain("safer", said.GetMessage(), StringComparison.Ordinal);
 		Assert.Contains("Carrier = GramCarrier.Deferred", said.GetMessage(), StringComparison.Ordinal);
 		Assert.DoesNotContain(told, static one => one.Id == GramCompiler.CarrierChosen);
 	}

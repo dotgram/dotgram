@@ -800,8 +800,9 @@ static partial class GramCompiler
 	public const string BufferedOnEngine = "GRAM5014";
 
 	/// <summary>
-	/// A grammar left to choose is carried as Immediate, and the tape would be safer: constructions
-	/// share <c>context</c> with hooks that run during recognition, or a refused input rebuilds lists.
+	/// A grammar left to choose is carried as Immediate, and the carrier changes what a parse answers or
+	/// what a refusal costs: constructions share <c>context</c> with hooks that run during recognition
+	/// where a reading may not stand, or a refused input rebuilds lists.
 	/// </summary>
 	public const string CarrierCaution = "GRAM5016";
 

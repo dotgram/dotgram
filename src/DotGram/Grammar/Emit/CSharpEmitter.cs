@@ -6857,12 +6857,14 @@ file.Line("return spare;");
 		var reasons = ReasonsOf(machines);
 		var serious = new List<string>();
 
+		// Not "Deferred would be safer": the carriers order the two differently, and a grammar that records
+		// in a construction what a later guard checks is accepted only in the immediate order.
 		if (reasons.Shared.Count > 0)
 			serious.Add(
-				$"what this grammar accepts, and the values it builds, can depend on the order in which the " +
-				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run: they " +
-				"share `context`, and the constructions now run as they are read, before the parse knows the reading " +
-				"stands, instead of after it");
+				$"what this grammar accepts, and the values it builds, depend on the order in which the " +
+				$"constructions of {Three(reasons.Shared)} and its `when`/`switch`/recognizers that use `context` run, " +
+				"and the carriers order them differently: Immediate runs a construction as it is read, before the parse " +
+				"knows the reading stands, Deferred after the parse has accepted; name the one the grammar means");
 
 		if (reasons.Rebuilt.Count > 0)
 			serious.Add(
@@ -6879,7 +6881,7 @@ file.Line("return spare;");
 		{
 			diagnostics.Add(new GramDiagnostic(
 				GramCompiler.CarrierCaution,
-				$"This grammar is carried as Immediate, and Deferred would be safer: {string.Join("; ", serious)}. {choose}",
+				$"This grammar is carried as Immediate: {string.Join("; ", serious)}. {choose}",
 				0,
 				0,
 				GramSeverity.Warning));

@@ -182,7 +182,7 @@ static class DiagnosticCatalog
 		["GRAM5012"] = new("A grammar left to the generator is carried as Immediate, and Deferred would hold some of its constructions back", GramSeverity.Info),
 		["GRAM5014"] = new("A buffered form is read by the engine where its string form is read by methods", GramSeverity.Info),
 		["GRAM5013"] = new("Whether a refused input is read again over a context put back as it was", GramSeverity.Info),
-		["GRAM5016"] = new("A grammar left to the generator is carried as Immediate, and Deferred would be safer", GramSeverity.Warning),
+		["GRAM5016"] = new("A grammar left to the generator is carried as Immediate, and the carrier changes what a parse answers or what a refusal costs", GramSeverity.Warning),
 		["GRAM5017"] = new("A construction of a publication read from a reader or lines changes the context", GramSeverity.Info),
 		["GRAM5018"] = new("A name would be written twice into the generated class", GramSeverity.Error),
 		["GRAM5019"] = new("A guard that names context is read again where a terminal's value is built", GramSeverity.Warning),

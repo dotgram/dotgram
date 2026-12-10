@@ -153,7 +153,7 @@ except where the table says so.
 | Option | Default | What it does |
 | --- | --- | --- |
 | `Lexical` | `false` | read the input as tokens: the grammar is cut into a lexer and a syntax over its tokens. A request: a grammar that cannot be cut is read over characters and told why (`GRAM5004`). |
-| `Carrier` | `GramCarrier.Auto` | when the `=>` constructions run: `Immediate`, as each alternative is read, or `Deferred`, once the parse has accepted. `Auto` takes `Immediate` wherever it can and says where `Deferred` would be safer (`GRAM5016`, `GRAM5012`). |
+| `Carrier` | `GramCarrier.Auto` | when the `=>` constructions run: `Immediate`, as each alternative is read, or `Deferred`, once the parse has accepted. `Auto` takes `Immediate` wherever it can and says where the carrier changes what a parse answers or costs (`GRAM5016`, `GRAM5012`). |
 | `ConstructionsMayThrow` | `false` | a construction may throw on a reading the parse gives up; the immediate carrier then holds what it throws until it is sure. |
 | `BufferedText` | `false` | also publish each parse over a `TextReader`, read through a bounded buffer. |
 | `BufferedBytes` | `false` | also publish each parse over a `Stream` and bytes, read through a buffer, with no text decoding. |

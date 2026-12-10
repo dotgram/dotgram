@@ -97,8 +97,9 @@ Notes:
 - A hook that does not name `context` is not passed it: a grammar that declares a context and never uses it
   compiles as one that declares none, and its publications take no extra argument.
 - A `when` runs while the text is read, in the order written; a `=>` runs as its alternative is read (or after
-  the parse, on the deferred carrier). The two may interleave, and the compiler warns where constructions share `context`
-  with a guard (`GRAM5016`).
+  the parse, on the deferred carrier). The two carriers order them differently for every grammar whose constructions
+  and guards share `context`: name the one the grammar means. The compiler warns where a reading that may not stand
+  makes it matter more (`GRAM5016`).
 - **Nothing here is undone.** A `when` runs on readings the parse goes on to abandon, and what it wrote stays
   written: what belongs in a context is what can be written more than once without harm — a declaration keyed
   by where it was read. Where the type offers `Mark()` and `Rollback(mark)`, the parser uses them between the

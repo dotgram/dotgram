@@ -548,14 +548,18 @@ call came from — write nothing in them that assumes it is.
 
 `Carrier` left unset (`GramCarrier.Auto`) is `Immediate`: every construction runs where its
 alternative is read, also for readings the parse then gives up and for the prefix of a refused
-input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred. Where `Deferred`
-would be safer the build warns, `GRAM5016`: constructions share `context` with a `when`, a
-`switch` selector or a recognizer (what is accepted and what is built can differ), or a refused
-input can rebuild a list on every turn given back. `GRAM5012`, information, names the other
-constructions that can run for text read another way or a second time. Answer either by naming
-the carrier: `Deferred` holds every construction until the parse is accepted (constructions that
-count, log, throw or share `context` with guards want it); `Immediate` says you have checked, and
-silences both, now and for every reason found later. Name the carrier rather than suppress
+input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred. Where the
+carrier changes what a parse answers or costs the build warns, `GRAM5016`: constructions share
+`context` with a `when`, a `switch` selector or a recognizer where a reading may not stand (what is
+accepted and what is built can differ), or a refused input can rebuild a list on every turn given
+back. `GRAM5012`, information, names the other constructions that can run for text read another
+way or a second time. Answer either by naming the carrier: `Deferred` holds every construction
+until the parse is accepted (constructions that count, log or throw want it); `Immediate` says you
+have checked, and silences both, now and for every reason found later. Constructions and hooks
+that share `context` are ordered differently by the two carriers whether or not the build says
+so: immediately, a construction runs between the hooks around it (a construction that records what
+a later `when` checks needs this); deferred, after all of them. Name the one the grammar means;
+only `Deferred` gives every publication and every input form the same order. Name the carrier rather than suppress
 `GRAM5016`: the name is where the decision lives. Constructions that only throw (`int.Parse`, a
 division, a lookup) can stay immediate with `ConstructionsMayThrow = true`: what one throws is
 held and thrown only where the deferred carrier would have thrown it, so a reading given up or a refused
