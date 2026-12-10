@@ -144,9 +144,10 @@ namespace DotGram.Examples.Languages;
 		& (yielded: "yield" & (':' & yieldType: Type)?)?
 		=> @(new GramPublication(kind, target, alias, type, access, stream != null, bytes != null, yielded != null, yieldType, positional != null))
 
+	// In braces: where a `:` follows the name, both ways read it alike, and without them a
+	// refused list of such directives would be read again in every choice of the two.
 	PublicationTarget : @GramExpr
-		= value: Reference & ?=':' => @(value)
-		| value: QuantifiedCore => @(value)
+		= { value: Reference & ?=':' | value: QuantifiedCore } => @(value)
 
 	// `?` after the name says the rule may give back (§4); over characters, where this
 	// grammar reads, every rule does, and the mark is kept for what it says.
