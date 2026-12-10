@@ -107,6 +107,28 @@ public sealed class RefusalAgreementTests
 			""",
 			false, "q", "az", "c", "azx"),
 
+		// A lexeme the publication reads from the top, with looks in it: where nothing called it, a look names nothing,
+		// neither itself nor what its body wanted, as outside a lexeme. The engine compiled the rule's states as a
+		// lexeme's and named the look as written, `Expected ?!"ab".`, or the literal of a positive look's body.
+		["looksFromTheTop"] = new(
+			"""
+			Row = ?!"ab" & ('a' & ?=("bcd"))? & ['a'..'d']+ & ("zy")? & ';'
+			parse Row
+			""",
+			false, "ab;", "abz", "abcd;", "a;", "z") { Alphabet = "abcdz;", Max = 3 },
+
+		// A recovered element at the place the reading began, after something before the repetition was refused there:
+		// its message is what the element wanted, not what was wanted before its turn began
+		// (A_recovered_element_says_what_its_own_turn_wanted).
+		["recoveredAtTheStart"] = new(
+			"""
+			Row  : @string   = 'a' & 'b' & ';' => @("r")
+			Body : @string[] = Row* recover ';' => @(parserMessage)
+			Rows : @string[] = ?!'k' & ('m' & 'm')? & r: Body & eof => @(r)
+			parse Rows
+			""",
+			false, "x;", "mx;", "ab;x;", "x;ab;") { Alphabet = "abmx;", Max = 3 },
+
 		// A choice that keeps no way back to the alternatives after the first on the character standing there: where the
 		// parse comes back for them, a turn of the repetition refused where it began is named in every form, a buffer's too.
 		["wayBack"] = new(
@@ -446,6 +468,32 @@ public sealed class RefusalAgreementTests
 			var match    = EmittedCode.Match(assembly, "Grammar", "TryParseRow", input);
 
 			Assert.Equal(expected, $"no@{match.Position} {match.Error}");
+		}
+	}
+
+	/// <summary>
+	/// A recovered element's message is what was wanted where it stopped since its turn began, in every rendering and
+	/// carrier. At the place the reading began, where a refusal names nothing until one is tied, what was tied there
+	/// before the turn — the optional before the repetition — was counted as nothing said, and so as the turn's:
+	/// `Expected "mm", end of input or Row.`
+	/// </summary>
+	[Theory]
+	[InlineData("x;",    "Expected end of input or Row at 1:1.")]
+	[InlineData("ab;x;", "r|Expected end of input or Row at 1:4.")]
+	public void A_recovered_element_says_what_its_own_turn_wanted(string input, string expected)
+	{
+		foreach (var rendering in Renderings)
+		{
+			var result   = GramCompiler.Compile(Shapes["recoveredAtTheStart"].Grammar, Options(rendering, buffered: false));
+			var assembly = EmittedCode.Compile(result.Sources[0].Text, "Grammar", sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+			var parse    = assembly.GetType("Grammar")!.GetMethods()
+				.Single(static one => one.Name == "TryParseRows" && one.GetParameters() is [{ ParameterType: var type }] && type == typeof(string));
+			var match    = parse.Invoke(null, [input])!;
+			var value    = (string[])match.GetType().GetProperty("Value")!.GetValue(match)!;
+
+			var said     = string.Join("|", value);
+
+			Assert.True(said == expected, $"{rendering.Name}: {said}");
 		}
 	}
 

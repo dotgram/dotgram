@@ -5235,6 +5235,16 @@ sealed partial class Machine
 							atSilent.Line($"goto {Label(atSilent, failed)};");
 						}
 
+						// Nor on the reading's first entry of a lexeme a publication reads from the top, which nothing
+						// called (LookUnnamedFromTheTop).
+						else if (LookUnnamedFromTheTop(node))
+						{
+							outward = Reserve(out var atSilent);
+
+							atSilent.Line("if (call == 0) expected = null;");
+							atSilent.Line($"goto {Label(atSilent, failed)};");
+						}
+
 						var backOut   = GiveBack(outward, mine, out _);
 
 						_fail = backOut;
@@ -5379,6 +5389,8 @@ sealed partial class Machine
 					atSuccess.Line($"expected = {Unrecorded()};");
 				else if (!isPositive && !LooksNamedByLexeme)
 					atSuccess.Line("expected = null;");
+				else if (!isPositive && LookUnnamedFromTheTop(node))
+					atSuccess.Line("if (call == 0) expected = null;");
 				else if (!isPositive && !_lowering && Sentinel is not null)
 					atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
 
@@ -9015,7 +9027,32 @@ sealed partial class Machine
 			return;
 		}
 
+		// On the reading's first entry of a lexeme a publication reads from the top, nothing called the lexeme and no
+		// door names it: the look names nothing there, as anywhere outside a lexeme (LookUnnamedFromTheTop).
+		if (LookUnnamedFromTheTop(look))
+		{
+			writer.Line("if (call == 0)");
+
+			using (writer.Block(""))
+			{
+				writer.Line(Cleared());
+				writer.Line($"goto {Label(writer, _fail)};");
+			}
+		}
+
 		EmitTerminalFailure(writer, _fail, arrayName);
+	}
+
+	/// <summary>
+	/// Whether a look named only because the states being compiled are a lexeme's own (<see cref="LooksNamedByLexeme"/>)
+	/// is one a publication also reads from the top (<see cref="_lexemeFromTheTop"/>), where on the reading's first
+	/// entry it is no lexeme and its look's refusal names nothing (<see cref="LookSaid"/>) — but where it is the end of
+	/// the input or of a segment, or a positive look whose body reads a lexeme. Asked of the reading at <c>call == 0</c>.
+	/// </summary>
+	bool LookUnnamedFromTheTop(Node look)
+	{
+		return _lexemeFromTheTop && !_lowering && _namingDoors.Count == 0 && _lookNaming == 0 && !LookIsAnEnd(look) &&
+			!(look is Node.Lookahead(true, var body) && ReadsALexeme(body));
 	}
 
 	/// <summary>
@@ -9854,8 +9891,58 @@ sealed partial class Machine
 			Node.Atomic  (var body)       when leading                        => Displays(body, leading),
 			Node.Marked  (var body, _)    when leading                        => Displays(body, leading),
 			Node.Bind    (_, var body, _) when leading                        => Displays(body, leading),
-			_                                                                 => [node.ToString()],
+			_                                                                 => [KindsWritten(node)],
 		};
+	}
+
+	/// <summary>
+	/// A node over kinds printed whole, as <see cref="Node.ToString"/> prints one over characters, but with each kind
+	/// by its name: printed as written, a kind is the character its number is, `?!['\u0001'..'\u00B3']`, which names
+	/// nothing. What holds a node and reads nothing of its own is printed as what it holds.
+	/// </summary>
+	string KindsWritten(Node node)
+	{
+		switch (node)
+		{
+			case Node.Literal or Node.Element { Categories.Count: 0, References.Count: 0 }:
+				return Grouped(Displays(node, leading: false));
+
+			case Node.Lookahead(var positive, var looked):
+				return (positive ? "?=" : "?!") + Grouped([KindsWritten(looked)]);
+
+			case Node.Choice(var alternatives):
+				return Grouped([.. alternatives.Select(one => KindsWritten(one))]);
+
+			case Node.Sequence(var parts) when parts.Count > 0:
+				return parts.Count == 1 ? KindsWritten(parts[0]) : "(" + string.Join(" & ", parts.Select(one => KindsWritten(one))) + ")";
+
+			case Node.Repeat(var body, var min, var max):
+				var repeated = KindsWritten(body);
+
+				return (min, max) switch
+				{
+					(0, 1)                    => repeated + "?",
+					(0, null)                 => repeated + "*",
+					(1, null)                 => repeated + "+",
+					var (_, _) when min == max => repeated + "{" + min + "}",
+					(_, null)                 => repeated + "{" + min + ",}",
+					_                         => repeated + "{" + min + "," + max + "}",
+				};
+
+			case Node.Capture  (_, var body):    return KindsWritten(body);
+			case Node.Construct(var body, _):    return KindsWritten(body);
+			case Node.Atomic   (var body):       return KindsWritten(body);
+			case Node.Marked   (var body, _):    return KindsWritten(body);
+			case Node.Bind     (_, var body, _): return KindsWritten(body);
+
+			default:
+				return node.ToString();
+		}
+
+		static string Grouped(IReadOnlyList<string> items)
+		{
+			return items.Count == 1 ? items[0] : "(" + string.Join(" | ", items) + ")";
+		}
 	}
 
 	/// <summary>

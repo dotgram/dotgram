@@ -121,14 +121,15 @@ public sealed class SegmentedInputTests
 
 	/// <summary>
 	/// What a refusal says is in the grammar's own words, never U+0000: <c>any</c> as <c>any</c>, a
-	/// class or a look without the end of a segment its lowering left out, and nothing at all for
-	/// the look put before a class that may not read the end of a segment.
+	/// class without the end of a segment its lowering left out, and nothing at all for a look — the
+	/// one the grammar wrote refuses where it began and names nothing (docs/syntax.md §7.5), and so
+	/// does the one put before a class that may not read the end of a segment.
 	/// </summary>
 	[Theory]
 	[InlineData("Start : @int = 'a' & any & eos => @(0)", "a", 1, "Expected any.")]
 	[InlineData("Start : @int = 'a' & [^ ','] & eos => @(0)", "a", 1, "Expected [^ ','].")]
-	[InlineData("Start : @int = ?=[^ ','] & any* & eos => @(0)", ",", 0, "Expected ?=[^ ','].")]
-	[InlineData("Start : @int = ?![^ ','] & any* & eos => @(0)", "a", 0, "Expected ?![^ ','].")]
+	[InlineData("Start : @int = ?=[^ ','] & any* & eos => @(0)", ",", 0, "Input does not match 'Start'.")]
+	[InlineData("Start : @int = ?![^ ','] & any* & eos => @(0)", "a", 0, "Input does not match 'Start'.")]
 	[InlineData("Start : @string = t: [\\p{Cc} | 'a'..'z']+ & 'q' & eos => @(t)", "ab", 2, "Expected 'q'.")]
 	public void A_refusal_says_what_the_grammar_wrote(string grammar, string segment, long position, string said)
 	{

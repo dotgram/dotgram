@@ -6803,7 +6803,7 @@ namespace DotGram.Snapshots
 				{
 					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 					var repeating = entries[repeat];
-					stood0 = failure.Position; tied0 = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
+					stood0 = failure.Position; tied0 = failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 					if (repeating.Value >= 0)
 						entries.Add(new ParserEntry(ParserEntry.Choice, 5, p, call, atomic, repeat, lookahead, 0));
 					if (repeating.Value >= 0) goto S21;
