@@ -150,8 +150,11 @@ sealed partial class Machine
 
 			// A scanner call is one method call that writes nothing; failing one already
 			// goes through `_fail`. Otherwise the call is silent when its inlined body is.
+			// Except a call the engine enters rather than scans: a rule that says its own refusal, which
+			// no scan says all of, is a call entry that `Fail:` pops (Compile's Call case), and a loop of
+			// such calls has no door for the refusal to leave by.
 			Node.Call(var rule, _) =>
-				ScannerOf(rule) is not null || CanInline(rule) &&
+				ScannerOf(rule) is not null && (_lowering || SaysOf(rule) is null || ScanSaysAll(rule)) || CanInline(rule) &&
 				_graph.Bodies.ContainsKey(rule)                &&
 				Silent(Expanded(rule), Handed(rule, following)),
 

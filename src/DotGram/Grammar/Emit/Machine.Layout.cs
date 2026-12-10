@@ -509,6 +509,15 @@ sealed partial class Machine
 		return state - First is var index && (index < 0 || _written.Length == 0 || (index < _written.Length && _written[index]));
 	}
 
+	/// <summary>
+	/// Whether a state's text is in the output, under its own number or under that of the state it was merged
+	/// into (<see cref="Merge"/>): a state whose body another says too is not written, and what it sets is.
+	/// </summary>
+	bool WrittenAs(int state)
+	{
+		return Written(state) || Written(Resolved(state));
+	}
+
 	/// <summary>The state a body is, where the body is one unconditional jump and nothing else.</summary>
 	static int? JumpOnly(string body)
 	{

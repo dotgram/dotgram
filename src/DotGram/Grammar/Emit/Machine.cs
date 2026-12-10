@@ -2889,7 +2889,7 @@ sealed partial class Machine
 				var depths = new HashSet<int>();
 
 				foreach (var turn in _turns)
-					if (Written(turn.State))
+					if (WrittenAs(turn.State))
 						depths.Add(turn.Depth);
 
 				for (var i = 0; i <= _depth + _turns.Count; i++)
@@ -5211,6 +5211,8 @@ sealed partial class Machine
 						atFlatEnter.Line($"{start} = p;");
 						atFlatEnter.Line($"goto {Label(atFlatEnter, flatInner)};");
 
+						_turns.Add((mine, flatState));
+
 						_depth = mine;
 						_checkpointsAllowed = checkpoints;
 
@@ -7484,7 +7486,14 @@ sealed partial class Machine
 			}
 
 			if (!direct)
+			{
 				atLoop.Line($"turn{mine} = p;");
+
+				// Declared wherever it is written, and not only where the door that reads it is: a
+				// body whose refusals leave another way (a rule that says what it expected) never
+				// writes that door, and the local went undeclared (CS0103).
+				_turns.Add((mine, loop));
+			}
 			if (mine == 0 && CanReleaseBuffered)
 				atLoop.Line("text.ReleaseBefore(p);");
 
@@ -7505,7 +7514,10 @@ sealed partial class Machine
 				var began = Reserve(out var atBegan);
 
 				if (!direct)
+				{
 					atBegan.Line($"turn{mine} = p;");
+					_turns.Add((mine, began));
+				}
 
 				atBegan.Line($"goto {Label(atBegan, target)};");
 

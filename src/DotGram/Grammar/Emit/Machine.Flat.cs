@@ -37,7 +37,7 @@ sealed partial class Machine
 		var loops  = new HashSet<int>();
 
 		foreach (var turn in _turns)
-			if (Written(turn.State))
+			if (WrittenAs(turn.State))
 			{
 				depths.Add(turn.Depth);
 
