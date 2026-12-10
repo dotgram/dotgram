@@ -202,11 +202,11 @@ public class TargetCapabilityTests
 				// Nothing published: one machine over everything, and the standard library's scanner.
 				"Csv: jumps in Recognize_DotGram, Scan_DotGram_eof",
 				"Feed: refused",
-				// Read over kinds: the lexer's scanners, and the reader's own way out of a remembered rule.
-				"Kept: jumps in Read_A, Scan, ScanSeam_DotGram_trivia",
-				"Lexical: jumps in Scan, ScanSeam_DotGram_trivia",
-				"Lexical.Chained: jumps in Scan, ScanSeam_DotGram_trivia",
-				"Lexical.Utf8: jumps in Scan, ScanSeam_DotGram_trivia",
+				// Read over kinds: the lexer's scanner (its second loop, where a character outside a state's row is read on), and the reader's own way out of a remembered rule.
+				"Kept: jumps in Lex_DotGram_On, Read_A, ScanSeam_DotGram_trivia",
+				"Lexical: jumps in Lex_DotGram_On, ScanSeam_DotGram_trivia",
+				"Lexical.Chained: jumps in Lex_DotGram_On, ScanSeam_DotGram_trivia",
+				"Lexical.Utf8: jumps in Lex_DotGram_On, ScanSeam_DotGram_trivia",
 				"Located: no jumps",
 				"Minimal: refused",
 				"Notation: refused",
