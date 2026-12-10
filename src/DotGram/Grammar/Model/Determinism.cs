@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 using DotGram.Grammar.Binding;
@@ -101,7 +102,11 @@ static class Determinism
 	/// <para>
 	/// And where what follows begins with what a turn begins with only because the repetition
 	/// follows itself, in another reading of its rule, a turn given back is one that reading
-	/// could only group the other way (<see cref="Regrouping"/>).
+	/// could only group the other way (<see cref="Regrouping"/>). That answer is about the
+	/// repetition, not about <paramref name="following"/>: it holds for what follows it in the
+	/// whole grammar and for any part of that, which is all any caller asks about. A caller that
+	/// asked about something wider — anything at all, after a positional end — would be told yes
+	/// wrongly.
 	/// </para>
 	/// </remarks>
 	public static bool NeverGivesBack(
@@ -119,7 +124,16 @@ static class Determinism
 	static bool ComputeNeverGivesBack(
 		Node.Repeat repeat, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
 	{
-		return GivesNothingBack(repeat, following, graph, seam) || Regrouping.Settles(repeat, graph);
+		if (GivesNothingBack(repeat, following, graph, seam))
+			return true;
+
+		// Regrouping answers for the repetition wherever this graph has it, and does not read `following`. A caller that
+		// means "unknown" by anything (Machine.Analysis does, for a seam's follow) must not be told yes by it.
+		Debug.Assert(
+			following != FollowSets.Continuation.All || !Regrouping.Settles(repeat, graph),
+			"NeverGivesBack asked against an unknown continuation of a repetition Regrouping settles.");
+
+		return Regrouping.Settles(repeat, graph);
 	}
 
 	/// <summary>

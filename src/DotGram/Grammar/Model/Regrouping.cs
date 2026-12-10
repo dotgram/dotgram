@@ -24,8 +24,11 @@ namespace DotGram.Grammar.Model;
 /// The reading the outer loop makes of a turn the inner one gave back is one the search has already made. Where the
 /// inner loop stood it could take that turn itself: the same turn, at the same place, and it is asked first. Whatever
 /// follows the outer loop's reading follows that one too: the inner loop stops after the turn, what stands between the
-/// two loops reads nothing again, and the outer loop goes on as it did. So the first reading that is accepted never has
-/// a loop stop where it could have taken a turn that another reading of the same loop then takes. What is left for a
+/// two loops reads nothing again, and the outer loop goes on as it did. A continuation that stops without reading — a
+/// <c>yield</c>, a positional end, the end of a look, or the end of a group in braces, whether it holds the inner
+/// reading alone or both — cannot refuse, so where one follows the inner loop the reading in which that loop took the
+/// turn reached it first and was kept. So the first reading that is accepted never has a loop stop where it could have
+/// taken a turn that another reading of the same loop then takes. What is left for a
 /// turn given back is what follows the loop <em>other</em> than itself (<see cref="FollowSets.Apart"/>), and where that
 /// cannot begin with what a turn begins with, the turn is never given back: the proof
 /// <see cref="Determinism.NeverGivesBack"/> makes, asked against less.

@@ -277,6 +277,10 @@ sealed partial class GrammarNormalizer
 	/// The graph as it stands, for the follow sets this pass asks and the proofs it asks them for:
 	/// what the emitter's graph says about them, built from the normalizer's tables.
 	/// </summary>
+	/// <remarks>
+	/// It never says <see cref="RecognitionGraph.SettlesRegroupings"/>: that proof is about the grammar as
+	/// it will be read, and this one is still being rewritten.
+	/// </remarks>
 	RecognitionGraph Settling()
 	{
 		return new(_rules, _bodies, _nullable, _results, _types, [], _publications, _diagnostics)
