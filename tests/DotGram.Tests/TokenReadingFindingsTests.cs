@@ -409,9 +409,11 @@ public sealed class TokenReadingFindingsTests
 	{
 		const string grammar = "Start = ('a' & ?=('b' & 'c' & 'd'))? & 'a' & ('z' & 'y')? & 'x'\npositional parse Start\n";
 
-		// The engine names the look's own literal, which the reader does not: today's difference, kept.
+		// The engine names the look's own literal, which the reader does not: today's difference, kept. The turn of the
+		// second optional, refused where it began, both name: `Start` is a lexeme the publication reads from the top,
+		// where nothing called it and it is said by what its body wanted.
 		foreach (var (assembly, engine) in OverCharacters(grammar).Select(static (one, i) => (one, i == 0)))
-			Assert.Equal(engine ? "NoMatch at 1: Expected \"bcd\" or 'x'." : "NoMatch at 1: Expected \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
+			Assert.Equal(engine ? "NoMatch at 1: Expected \"bcd\", \"zy\" or 'x'." : "NoMatch at 1: Expected \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
 	}
 
 	/// <summary>
