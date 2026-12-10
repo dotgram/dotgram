@@ -334,7 +334,11 @@ sealed partial class Machine
 	/// so that none tried before the one taken reads further, and none after it could match instead.
 	/// </para>
 	/// </remarks>
-	UntilScan? ThroughTurns(Node body)
+	/// <param name="quietOrNot">
+	/// Whether the turns may be passed over where only a quiet reading may, though the machine has none: asked
+	/// for a scan, which records nothing in any reading.
+	/// </param>
+	UntilScan? ThroughTurns(Node body, bool quietOrNot = false)
 	{
 		// A body that is itself a character, or a lookahead before a character, is a run or an
 		// until scan of its own, read elsewhere. A call is read through as the rule it names is
@@ -375,10 +379,27 @@ sealed partial class Machine
 		// Over a buffer the end is not known until it is read, and a class is read only over a span.
 		// And a machine with no quiet reading has none to pass the turns over in, where only that
 		// reading may.
-		if (BufferedInput && (longest > 1 || !searched) || quiet && !Quiets)
+		if (BufferedInput && (longest > 1 || !searched) || quiet && !Quiets && !quietOrNot)
 			return null;
 
 		return new UntilScan(searched ? [.. stops] : [], longest, through, quiet);
+	}
+
+	/// <summary>
+	/// The turns a scanner's repetition of <paramref name="body"/> passes over as a class (<see cref="ThroughTurns"/>),
+	/// before its loop reads on; null where it reads every turn.
+	/// </summary>
+	/// <remarks>
+	/// A scan records nothing, so it passes over the turns where the readers' quiet reading alone does: what an
+	/// alternative tried before the one that reads refuses there is said by no scan. Not over a window, which a
+	/// scanner asks whether the input ran out at every character.
+	/// </remarks>
+	UntilScan? ScanThrough(Node body)
+	{
+		if (BufferedInput || _settings.Starves || OverKinds)
+			return null;
+
+		return ThroughTurns(body, quietOrNot: true);
 	}
 
 	/// <summary>
