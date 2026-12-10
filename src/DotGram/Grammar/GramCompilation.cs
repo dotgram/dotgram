@@ -104,6 +104,9 @@ enum SharedNeeds
 
 	/// <summary><c>ParserInput&lt;T&gt;</c>, which a recognizer of the host takes.</summary>
 	InputView = 128,
+
+	/// <summary>The match of a <c>find</c> over a string that cuts the text it matched where it is asked for.</summary>
+	Cut = 256,
 }
 
 /// <summary>

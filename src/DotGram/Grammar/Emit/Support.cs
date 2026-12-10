@@ -803,14 +803,26 @@ static partial class CSharpEmitter
 	/// <summary>
 	/// <see cref="MatchStruct"/>, and where the grammar decides locations per call
 	/// (<paramref name="readingEnd"/>), where each reading stopped looking: what a located reading
-	/// needs to say what follows its last token.
+	/// needs to say what follows its last token. Where a <c>find</c> over a string answers with the
+	/// text it matched (<paramref name="cuts"/>), the text is cut where it is asked for (<see cref="MatchCut"/>).
 	/// </summary>
-	internal static string MatchStructOf(bool readingEnd)
+	internal static string MatchStructOf(bool readingEnd, bool cuts = false)
 	{
-		if (!readingEnd)
+		if (!readingEnd && !cuts)
 			return MatchStruct;
 
 		var text = MatchStruct.Replace("\r\n", "\n");
+
+		if (cuts)
+		{
+			text = text
+				.Replace("\t\tValue      = value;\n", "\t\t_value     = value;\n")
+				.Replace("\t\t_otherwise = otherwise;\n", "\t\t_otherwise = otherwise;\n\t\t_cut       = null;\n")
+				.Replace(MatchValue.Replace("\r\n", "\n"), MatchCut.Replace("\r\n", "\n"));
+		}
+
+		if (!readingEnd)
+			return text;
 
 		// The match's constructor is found by its assignment of `otherwise`, which the held refusal's
 		// constructor does not repeat: its parameter is `said`.
@@ -820,6 +832,57 @@ static partial class CSharpEmitter
 
 		return text.Replace("\tinternal static Match<T> Failed(", MatchReadingEnd.Replace("\r\n", "\n") + "\tinternal static Match<T> Failed(");
 	}
+
+	/// <summary>A match's value, as <see cref="MatchStruct"/> writes it.</summary>
+	const string MatchValue = """
+			/// <summary>What was recognized. Meaningless unless <c>IsSuccess</c>.</summary>
+			public T Value { get; }
+
+		""";
+
+	/// <summary>
+	/// What <see cref="MatchStructOf"/> writes in place of <see cref="MatchValue"/> where a <c>find</c> over a
+	/// string answers with the text it matched.
+	/// </summary>
+	/// <remarks>
+	/// Cutting the text out of the string was a string made for every occurrence, read or not, and a caller
+	/// after where the occurrences are, or how many there are, read none of them. The string is held instead
+	/// and the text cut where <c>Value</c> is asked for: the same text, made again on each ask, as
+	/// <c>Capture.Value</c> makes it in <c>System.Text.RegularExpressions</c>.
+	/// </remarks>
+	const string MatchCut = """
+			/// <summary>What was recognized. Meaningless unless <c>IsSuccess</c>.</summary>
+			/// <remarks>
+			/// The text of an occurrence a <c>find</c> found in a string is cut from the string here, where it is
+			/// asked for, and again on each ask: a caller that reads where the occurrences are and not what they
+			/// say pays for none of them.
+			/// </remarks>
+			public T Value
+			{
+				get
+				{
+					return _cut == null ? _value : (T)(object)_cut.Substring((int)Position, Length);
+				}
+			}
+
+			private readonly T _value;
+
+			/// <summary>The string an occurrence's text is cut from where it is asked for, or null.</summary>
+			private readonly string? _cut;
+
+			private Match(string cut, int position, int length)
+				: this(Outcome.Success, default!, position, length, null, null, null)
+			{
+				_cut = cut;
+			}
+
+			/// <summary>An occurrence whose value is its text, cut from <paramref name="input"/> where it is asked for.</summary>
+			internal static Match<T> Cut(string input, int position, int length)
+			{
+				return new Match<T>(input, position, length);
+			}
+
+		""";
 
 	/// <summary>What <see cref="MatchStructOf"/> adds to a match.</summary>
 	const string MatchReadingEnd = """

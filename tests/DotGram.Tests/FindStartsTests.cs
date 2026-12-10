@@ -159,6 +159,44 @@ public sealed class FindStartsTests
 		Assert.True(failures.Count == 0, string.Join("\n", failures.Take(10)));
 	}
 
+	/// <summary>
+	/// A <c>find</c> whose value is the text it matched cuts the text where <c>Value</c> is asked for: the text
+	/// that matched, on every ask and through <c>ToString</c>, from a string and from a reader, and from each
+	/// reading of a host whose readings share the match type.
+	/// </summary>
+	[Fact]
+	public void A_value_cut_where_it_is_asked_for_is_the_text_that_matched()
+	{
+		const string code = """
+			using DotGram;
+
+			[Gram(@"Word = ['a'..'z']+
+			find Word")]
+			[GramParserVariant("Tape", Carrier = GramCarrier.Deferred)]
+			public static partial class Probe;
+			""";
+
+		var probe = GeneratorDriverTests.Build(code).GetType("Probe")!;
+
+		foreach (var host in new[] { probe, probe.GetNestedType("Tape")! })
+			foreach (var input in new object[] { "ab, cd e", new StringReader("ab, cd e") })
+			{
+				var method = host.GetMethods().First(one =>
+					one.Name == "FindWord" && one.GetParameters() is [var taken] && taken.ParameterType.IsInstanceOfType(input));
+				var found  = new List<string>();
+
+				foreach (var match in (System.Collections.IEnumerable)method.Invoke(null, [input])!)
+				{
+					var value = (string)match!.GetType().GetProperty("Value")!.GetValue(match)!;
+
+					Assert.Equal(value, match.GetType().GetProperty("Value")!.GetValue(match));
+					found.Add(match.ToString()!);
+				}
+
+				Assert.Equal(["Success at 0: ab", "Success at 4: cd", "Success at 7: e"], found);
+			}
+	}
+
 	/// <summary>What the analysis says of the shapes it must refuse, and of the ones it must see through.</summary>
 	[Theory]
 	[InlineData("X = 'a'*",                                     null)]
