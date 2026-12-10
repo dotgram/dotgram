@@ -23,7 +23,9 @@ namespace DotGram.Grammar.Emit;
 /// <para>
 /// What stays is what both needed and the reader still does. <see cref="CanDirect"/> says
 /// whether a publication may be read by methods at all — the engine keeps what it refuses:
-/// a stream, a <c>find</c>, a recovery, a captured lookahead, a call with arguments — and
+/// a stream or a yield over a string (over a buffer both are read), a <c>find</c>, a recovery
+/// the reader does not read (<see cref="UnreadRecovery"/>), a captured lookahead, a call with
+/// arguments — and
 /// says why (<see cref="Refusal"/>, reported as <c>GRAM5005</c>). The rest is the plumbing
 /// a method takes beyond the text and the position: the value tables where a guard builds,
 /// the tokens where a guard or a <c>~</c> reads them, the context, the strength a climb is

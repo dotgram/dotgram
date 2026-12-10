@@ -3079,8 +3079,8 @@ A grammar that recurses can be handed input the author did not write: a thousand
 or a hundred thousand. Recursive descent reads that on the machine stack, and a machine
 stack ends.
 
-So a rule a cycle re-enters probes the stack as it begins — once in every sixty-four
-entries, because the runtime reserves far more than sixty-four frames of a reader — and
+So a rule a cycle re-enters probes the stack as it begins — once in every four
+entries, a spacing that was measured against the stack a reader needs — and
 where the margin has gone the reading is **carried onto a stack of its own and goes on from
 that rule**. Nothing is re-read and nothing is lost. A reading deep enough to run the new
 stack low takes another, and by default it may take them for as long as there is memory to

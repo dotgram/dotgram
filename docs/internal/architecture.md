@@ -74,7 +74,8 @@ resolved to a rule, a capture or a C# member. Tests: `GrammarBinderTests`, `Supp
 
 **7. Normalization.** `Grammar/Model/GrammarNormalizer.cs` and its partial files
 (`GrammarNormalizer.With.cs`, `.Namespaces.cs`, `.Recursion.cs`, `.Trivia.cs`, `.Lexemes.cs`,
-`.Transparent.cs`, `.Results.cs`, `.Checks.cs`, `.Factoring.cs`, …), `GrammarNormalizer.Normalize`.
+`.Transparent.cs`, `.Results.cs`, `.Checks.cs`, `.Factoring.cs`, …), `GrammarNormalizer.NormalizeIn`
+(`GrammarNormalizer.Normalize`, in `Grammar/CSharp/GrammarNormalizer.CSharp.cs`, is a wrapper that builds the C# language).
 In: the model. Out: a `RecognitionGraph` (`Grammar/Model/RecognitionGraph.cs`), the one structure
 every later stage reads: `with` and namespaces specialized, left recursion rewritten into folds,
 trivia and keyword boundaries woven in, types and results computed, checks, then factoring of
@@ -85,8 +86,11 @@ shared beginnings and pruning. Tests: `GrammarNormalizerTests`, `GraphIntegrityT
 
 **8. Soundness and cost checks**, only on a grammar nothing above refused, each a type of its own
 in `Grammar/Model/`: `Retention.Check` (which publications may stream, `Retention.cs`),
-`FirstSets.Check` and `FollowSets` (where a repetition's end cannot be told), `TriviaOverlap.Check`,
-`ExponentialRepetition.Report`, `SharedRecursion.Check`, `Determinism`. Tests: `RetentionTests`,
+`FirstSets.Check` and `FollowSets` (where a repetition's end cannot be told, in a rule typed as a
+sequence), `FirstSets.Unsettled`, `Reentry.Check`, `TriviaOverlap.Check`, `ExponentialRepetition.Report`,
+`SharedRecursion.Check`, `FirstSets.Committed`, `Determinism`. In `GramCompiler.Compile` the first
+group (`Retention`, `FirstSets.Check`) runs before the lexical split of stage 9 and the rest after
+it, on the graph it left (over kinds where the grammar was cut). Tests: `RetentionTests`,
 `FirstSetsTests`, `FirstSetsSettleTests`, `TriviaOverlapTests`, `ExponentialRepetitionTests`,
 `DeterminismTests`; at scale `tests/DotGram.Tests.Slow` (`SharedRecursionTests`,
 `ExponentialRepetitionScalingTests`). Diagnostics: `GRAM4xxx`, `GRAM5xxx`. Why: §5, §7.
@@ -96,7 +100,8 @@ in `Grammar/Model/`: `Retention.Check` (which publications may stream, `Retentio
 `LexicalAutomaton.cs` (one DFA over every terminal). In: the graph. Out: a lexer and a second
 `RecognitionGraph` over kinds, which every later stage reads unchanged. Tests:
 `LexicalSplitTests`, `TerminalInventoryTests`, `LexicalBoundaryTests`, `LexicalContextTests`.
-Diagnostics: `GRAM5004`, `GRAM5005`, `GRAM5011`. Why: §8.
+Diagnostics: `GRAM5004` (the grammar cannot be cut), `GRAM5005`, and `GRAM5011`, a warning about a
+terminal of a grammar that was cut. Why: §8.
 
 **10. Emission.** `Grammar/Emit/`, entered at `CSharpEmitter.Emit` (`CSharpEmitter.cs`), handed
 an `EmitContext`. In: the graph (or the syntax half of a split). Out: the C# text of one file per

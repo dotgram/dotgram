@@ -27,9 +27,10 @@ namespace DotGram.Grammar.Model;
 /// <b>What it refuses.</b> A pattern is a regular language or it is not a pattern. A
 /// lookahead, an external recognizer or a rule that reaches itself is none of the three
 /// shapes a Thompson construction has, and rather than approximate them this says so and
-/// the grammar keeps the character machine. `BlockComment`'s <c>(?!"*/" &amp; any)*</c> is
-/// the shape that would come up, and it is trivia — which is skipped rather than tokenized,
-/// so it is never a pattern.
+/// the grammar keeps the character machine. One lookahead is the exception: "everything up
+/// to a delimiter", <c>(?!"*/" &amp; any)*</c>, is a regular language and is recognized as an
+/// idiom and built directly (the delimiter is searched for with a failure function, and the
+/// characters read so far that might begin it are carried as a debt).
 /// </para>
 /// </remarks>
 sealed class LexicalAutomaton

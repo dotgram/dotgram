@@ -13,7 +13,8 @@ namespace DotGram.Grammar.Emit;
 /// </summary>
 /// <remarks>
 /// <para>
-/// One method and one small array. The method is the deterministic machine
+/// One method and a few arrays (the cells, the states' rows, the accepted kinds, the runs, the
+/// character classes), and a method for each chain of tests too long to keep in the first. The method is the deterministic machine
 /// <see cref="LexicalAutomaton"/> built — a state per case, and per state one test for each
 /// way on — and the array says which kind each state accepts. Longest match falls out of
 /// running to a stop and remembering the last state that accepted, which is the rule a lexer

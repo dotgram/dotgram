@@ -10,9 +10,9 @@ namespace DotGram.Grammar.Emit;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="PlanLayout"/> needs the same thing and recovers it by reading the finished
-/// text back with two regular expressions. That makes every jump's spelling load-bearing,
-/// and the two halves fail differently when a spelling drifts. A missed <c>goto</c> leaves
+/// <see cref="PlanLayout"/> needs the same thing and used to recover it by reading the finished
+/// text back with two regular expressions. That made every jump's spelling load-bearing,
+/// and the two halves failed differently when a spelling drifted. A missed <c>goto</c> leaves
 /// its target judged unreachable and so unwritten, and the jump then names a label that is
 /// not there — which the C# compiler says out loud. A missed resume leaves the state out of
 /// the dispatch instead: the block is written, the code compiles, and a parse that should

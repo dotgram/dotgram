@@ -105,9 +105,11 @@ exercised and diffed on its own:
 GramLexer.Tokenize        text        -> tokens      the standard library spliced on the end
 GramParser.Parse          tokens      -> syntax tree
 GrammarBinder.Bind        tree        -> GrammarModel    names resolved, through ISymbolResolver
-GrammarNormalizer.Normalize  model    -> RecognitionGraph
+GrammarNormalizer.NormalizeIn  model  -> RecognitionGraph
 Retention.Check, FirstSets.Check                     soundness, only if nothing above failed
-LexicalSplit              graph       -> lexer + syntax over kinds     only where asked (§8)
+LexicalSplit (GramCompiler.Cut)  graph -> lexer + syntax over kinds     only where asked (§8)
+Reentry, TriviaOverlap, ExponentialRepetition, SharedRecursion, FirstSets.Committed
+                                                     cost checks, after the cut, on the graph it left
 CSharpEmitter.Emit        graph       -> C#          skipped if any stage reported an error
 ```
 
@@ -118,17 +120,26 @@ Only emission is skipped, since code built from a broken grammar would bury the 
 message under compiler errors in the consumer's build.
 
 **Normalization is where most of the grammar's meaning is settled**, as a fixed sequence
-of passes over one graph: `with` and `namespace (...)` specialization, conditions, left
-recursion rewritten into repetitions and folds, nullability, types, the implicit
-captures of §4.1, trivia woven between operands (§10), transparent rules collapsed,
-results computed, the checks, then factoring (§5) and pruning of what nothing reaches.
-The checks run on the grammar as it was written, and factoring after them, because the
-folded shape is one the author may not write.
+of passes over one graph (`GrammarNormalizer.NormalizeIn`; `Normalize` is a wrapper that
+builds the C# language from a resolver and a scanner). Lowering comes first and already
+weaves trivia between operands (§10). Then `with` and `namespace (...)` specialization,
+conditions, types, guarded left recursion split as written, left recursion rewritten into
+repetitions and folds, nullability, the implicit captures of §4.1, trivia taken back out
+of the rules it is made of, transparent rules collapsed, results computed, the checks,
+seams hoisted out of the turns of a repetition, factoring (§5), nested recoveries lifted
+into rules of their own, run tails that give characters back settled, and pruning of what
+nothing reaches. The checks run on the grammar as it was written, and factoring after
+them, because the folded shape is one the author may not write.
 
 **The soundness checks come after normalization and only on a sound grammar.**
 `Retention.Check` says which publication gets no reader overload and why (§7);
 `FirstSets.Check` names every repetition whose end cannot be told from one more of its
-elements. Telling an author what a broken rule will not get is answering a question they
+elements, in the rules typed as a sequence, which are the ones that ask to be handed over an
+element at a time. A grammar whose first sets never settle is refused instead
+(`FirstSets.Unsettled`). The cost checks — `Reentry`, `TriviaOverlap`, `ExponentialRepetition`,
+`SharedRecursion` and, for a split grammar, `FirstSets.Committed` — run after the lexical split,
+because they ask about the graph a reader will read: over kinds where the grammar was cut, over
+characters otherwise. Telling an author what a broken rule will not get is answering a question they
 are not asking yet.
 
 ### The Roslyn shell
@@ -180,7 +191,11 @@ layer of standard SQL published both `SearchCondition` and `ValueExpression`, an
 machine per publication had compiled the whole of it twice. Once every machine is built,
 `Joined` folds a machine whose root another machine already reaches into that one, as an
 extra entry — but only where both were written the same way, so that joining changes how
-neither publication is read. A grammar that publishes nothing is one machine over every
+neither publication is read. A second merge follows it: two machines read by methods that
+reach at least 128 rules each, neither streaming, and that will carry the same way (both on the
+deferred carrier or both immediate), are folded into one where 90 % of the larger one's rules are
+shared, so that a grammar's many publications do not each carry a copy of the same large parser.
+A grammar that publishes nothing is one machine over every
 rule, which is what a caller asking only for recognizers wants.
 
 Each machine is then written in the cheapest of three renderings its rules allow, asked
@@ -235,7 +250,11 @@ turns `Capture`/`RuleCapture`/`Construct` entries into the typed values a rule's
 needs, and calls it exactly once per rule, from what the arena already recorded rather
 than by re-deriving it. Values live in a table for each type the grammar can produce
 rather than one table of `object?`, so nothing is boxed on the way in or cast on the way
-out; the machines of one file agree on one numbering of those tables (`ValueTables`).
+out; the machines of one file agree on one numbering of those tables (`ValueTables`). That is
+true of the values themselves. The engine's materialization pass does keep one `object?`
+table, `values`, indexed like the arena, in which the parser object marks an entry that is
+reachable and not yet built, so a value that is a struct is boxed there on the way to its
+own table.
 
 The alternative — a flat `int[]` holding the whole raw tree as offsets, materialized
 lazily — buys the same property and costs memory proportional to the input, which
@@ -245,15 +264,17 @@ line-oriented streaming cannot afford (§7). Not taken.
 
 The reader has the same obligation and more than one way to meet it. What holds the
 pieces of a value until the construction runs is its **carrier** (`CarrierKind`,
-`Machine.Carrier.cs`), set with `[Gram(Carrier = …)]`:
+`Machine.Carrier.cs`), set with `[Gram(Carrier = …)]`. The public name of the first is
+`GramCarrier.Deferred` (it was `Tape` before 0.3.0); this document calls what it does "the
+tape", and the code still has `TapeCarrier` for it:
 
 ```text
-Tape        records on a tape, built by a walk once the parse has been accepted.
+Deferred    records on a tape, built by a walk once the parse has been accepted.
             Keeps §7.3 whole: a construction runs once per node of the accepted derivation
 Immediate   no deferral: a => runs the moment its alternative has been read
             (Machine.Immediate.cs). A stack per value type for what a rule gathers,
             registers in the reader itself for what a callee hands its caller
-Auto        the default: written exactly as Immediate, the tape where that carrier
+Auto        the default: written exactly as Immediate, Deferred where that carrier
             refuses a machine
 ```
 
@@ -436,11 +457,12 @@ dropped and becomes the next line. What cannot be reached from a publication is 
 written either — a rule compiled into all of its callers is called from nowhere.
 
 **A large table is written in parts** (`Machine.Parts.cs`). RyuJIT stops optimizing a
-method past about two thousand basic blocks, and every real parser here is past it. The
-limit is per method, so the states are divided among local functions, each its own method
-with its own budget, sharing the enclosing method's variables. Parts are sized evenly
-towards `TargetMethodPartSize` — 150 of the generator's own block estimate unless the build sets
-`DotGramPartSize`, a wish rather than a constraint — and each cut is moved to a gap between
+method past about two thousand basic blocks. The limit is per method, so a table whose
+estimate is over 1500 (a quarter under the limit) has its states divided among local functions,
+each its own method with its own budget, sharing the enclosing method's variables; a smaller
+table stays one method. Parts are sized evenly, each aiming at nine tenths of
+`TargetMethodPartSize` — 150 of the generator's own block estimate unless the build sets it, a wish
+rather than a constraint — and each cut is moved to a gap between
 chains, where no `goto` crosses: control reaches the dispatcher only a few times a parse,
 while a crossing jump would run per character. A method that still ends up past the limit
 is reported as `GRAM5003`, a warning, since the parser is correct and only slower.
@@ -523,14 +545,15 @@ how far it got and its ordinal; the walk calls the `recover` factory on it as th
 does on its arena entry. How far it got is the failure's `Reach`, reset where each element
 begins and raised by `Refuse_DotGram` in a grammar whose reader recovers — the engine's
 `reach`. What the reader does not take stays with the engine: a recovery with no `=>` or
-whose elements nothing collects, a yielded one, a factory asking for the input, the state or
+whose elements nothing collects, a yield form read over a string (a buffered one is read
+by the reader, a step at a time), a factory asking for the input, the state or
 the marks, an element that can be empty, and a publication read a window at a time. FIX's
 fields are the first instance (`recover Separator` to the end of the input), the stock count
 and the recovering feed the second (a trailer ending in `eof`); `RecoveringReaderTests` holds
 the reader to the engine on the scenario's shapes.
 
 **Recursion runs on the thread's stack**, which the automaton did not need. A rule that can
-reach itself probes the stack once in sixty-four entries; where the runtime says the margin
+reach itself probes the stack once in four entries (`Machine.Interval`); where the runtime says the margin
 is gone, the reading carries on over a new thread's stack — the reader is made again there,
 the input handed over as `ReadOnlyMemory` — and takes another if it goes deeper still.
 `[Gram(MaxExtraStacks = n)]` bounds how many, after which the parse fails with
@@ -628,16 +651,22 @@ calling the scanner of §4 for it.
 **A terminal that builds a value is read twice.** The lexer finds where it ends; a second
 machine over characters, tagged `_Value`, parses exactly that text and builds what the
 rule's `=>` says (`LexicalSplit.Valued`). It cannot fail, since the lexer already accepted
-the extent. A terminal written as a beginning followed by a host measurement — `'<' & @M`
+the extent. That holds for a terminal read this way; for one continuing a beginning that is
+measured again from the start of the token (`FromStart`), the second reading can fail, and the
+lexer then reads the position again with an automaton that leaves such terminals out, so that
+the other token stands. A terminal written as a beginning followed by a host measurement — `'<' & @M`
 — is the same second machine entered where the automaton stopped. A terminal that is
 nothing but `@M` has no beginning to stop on, so the lexer asks `M` at every token, and
 `GRAM5011` says what to write in front of it.
 
 **Where the cut cannot be made, the grammar is compiled over characters and told why**
-(`GRAM5004`, a warning, since the author asked for something else): a `find` publication,
-which hunts through characters for a place to begin; a terminal that is not a regular
-language; no rule carrying trivia; trivia that is not a scanner; a published rule that is
-no token of its own over tokens; or a published terminal that builds a value. Over kinds,
+(`GRAM5004`, a warning, since the author asked for something else): a `yield` publication, or a
+`find` publication, which hunts through characters for a place to begin; a terminal that is not a
+regular language, or an automaton too large to build, or a recognizer of the host that reads the
+input view; no rule carrying trivia; trivia that is not a scanner, or one the seam's scanner
+cannot read by committing to its first reading (`ScansSeam`); a published rule that is no token
+of its own over tokens; or a published terminal that builds a value. (A binding of text, or a `recover`, in what the lexer
+reads is an error of its own, not this warning.) Over kinds,
 `FirstSets.Committed` asks the soundness question again, since an overlap there is settled
 by the reading that fits rather than by backtracking; and a machine the reader refuses is
 reported as `GRAM5005`, because the engine it falls back on is the slower rendering. It
@@ -672,14 +701,21 @@ attributes to override either way.
 
 **We need none of it.** `syntax.md` §4.5 requires `trivia` to be nullable, and from
 that condition unconditional insertion is safe: a second application consumes nothing,
-so nothing is ever doubled. The whole rule collapses into "insert everywhere", with one
+so nothing is ever doubled. The whole rule collapses into "insert at every seam", with one
 insertion at the start of a published rule for leading whitespace, and normalization
-drops the insertions entirely when `trivia` is empty.
+drops the insertions entirely when `trivia` is empty. "Every seam" has exceptions, each of
+them to avoid reading one span in two ways or to keep a lexeme whole: none beside trivia the
+author wrote, none before a `when` (a guard reads nothing, so there is nothing to separate),
+none between the turns of a repetition of a single operand (that is a lexeme), a seam between
+the turns where the repeated thing is itself a sequence, and none inside the rules trivia is
+made of, which have their seams taken back out afterwards. Seams are then hoisted out of the
+turns of a repetition, so that analyses see each turn begin past the seam.
 
 **Keyword boundaries are declarative the same way** (`syntax.md` §4.6): `wordboundary`
 names the characters that continue a word, and once it is not empty, every string
-literal whose characters all fall in that class picks up a `& ?!wordboundary` of its
-own — decided when the grammar is built, so `"if"` gets the check and `"("` does not.
+literal whose characters all fall in that class is checked on both sides: it becomes
+`Behind(wordboundary) & literal & ?!wordboundary`, so that it neither continues a longer word
+nor ends one — decided when the grammar is built, so `"if"` gets the check and `"("` does not.
 Whether a literal qualifies never has to be written down; the class alone decides it.
 The check goes before the trivia insertion, so it asks whether a letter follows the
 keyword rather than whether one follows the whitespace after it.

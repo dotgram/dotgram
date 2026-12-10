@@ -11,8 +11,9 @@ namespace DotGram.Grammar.Model;
 /// <remarks>
 /// <para>
 /// <see cref="RecognitionGraph"/> says what a grammar recognizes. This says what the
-/// generated code should do about it — which so far amounts to one decision, and is
-/// written down here so that the rest has somewhere to arrive.
+/// generated code should do about it — which so far amounts to two sets of rules — those
+/// <see cref="CompiledInPlace"/> and those <see cref="WrittenInPlace"/> — and is written down here so
+/// that the rest has somewhere to arrive.
 /// </para>
 /// <para>
 /// The decisions divide sharply, and the division is the shape of the work ahead. Some are
