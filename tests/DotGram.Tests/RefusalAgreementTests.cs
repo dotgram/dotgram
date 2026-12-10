@@ -394,7 +394,8 @@ public sealed class RefusalAgreementTests
 	/// A choice that keeps no way back to its alternatives after the first, where none of them can begin on the character
 	/// standing there, keeps it in a reading that records: what they want is said where the parse comes back for them, as
 	/// the methods' reader, which keeps every way back, says it. Over a string: a buffered form does not name the turn of
-	/// <c>"ab"*</c> refused where it began, in any rendering, before this change as after it.
+	/// <c>"ab"*</c> refused where it began, in any rendering. Where the passed-over alternative stood beside an entry cut
+	/// at once, the engine said nothing at all (ReentryTests, <c>cutnamed</c>).
 	/// </summary>
 	[Theory]
 	[InlineData("b",   "no@0 Expected \"ab\", 'c' or \"aa\".")]
