@@ -1103,6 +1103,13 @@ sealed class RecognitionGraph(
 	/// </summary>
 	public bool SettlesRegroupings { get; init; }
 
+	/// <summary>
+	/// Whether a seam built of runs in braces is known to stop short only where such a run begins
+	/// (<c>Determinism.Contained</c>). On wherever a graph is made, unless the normalizer was asked otherwise
+	/// (<see cref="GramCompilerOptions.NarrowSeamStops"/>).
+	/// </summary>
+	public bool NarrowsSeamStops { get; init; } = true;
+
 	/// <summary>What <see cref="Regrouping"/> found, once worked out. A memo, not model state.</summary>
 	internal Regrouping.Report? Regrouped { get; set; }
 

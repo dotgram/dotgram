@@ -34,7 +34,8 @@ public sealed class RegroupingTests
 		static bool NoTrail(string s) { return !s.EndsWith(" "); }
 		""";
 
-	static GramCompilation Compiled(string grammar, bool direct = true, bool regroup = true, bool countRules = false, CarrierKind carrier = CarrierKind.Auto)
+	internal static GramCompilation Compiled(
+		string grammar, bool direct = true, bool regroup = true, bool countRules = false, CarrierKind carrier = CarrierKind.Auto, bool seamStops = true)
 	{
 		return GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -43,12 +44,13 @@ public sealed class RegroupingTests
 			Carrier           = carrier,
 			CountRules        = countRules,
 			SettleRegroupings = regroup,
+			NarrowSeamStops   = seamStops,
 			SymbolResolver    = PermissiveSymbolResolver.Instance,
 			CSharpScanner     = RoslynCSharpScanner.Instance,
 		});
 	}
 
-	static Assembly Emitted(GramCompilation result, bool counted = false)
+	internal static Assembly Emitted(GramCompilation result, bool counted = false)
 	{
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
@@ -136,45 +138,34 @@ public sealed class RegroupingTests
 	public void A_refusal_is_read_once_and_not_in_every_grouping(
 		string grammar, string head, int heads, string middle, string unit, string end, int levels, bool direct)
 	{
+		var plain   = Emitted(Compiled(grammar, direct, regroup: false, countRules: true), counted: true);
+		var settled = Emitted(Compiled(grammar, direct, countRules: true), counted: true);
+
+		ReadOnce(plain, settled, head, heads, middle, unit, end, levels);
+	}
+
+	/// <summary>
+	/// A refused input of a shape, counted by the parser that reads it in every grouping and by the one that does not:
+	/// the first more than trebles its work for two more levels, the second grows by at most a quadratic's increment.
+	/// </summary>
+	internal static void ReadOnce(Assembly plain, Assembly settled, string head, int heads, string middle, string unit, string end, int levels)
+	{
 		string Input(int size)
 		{
 			return new StringBuilder().Insert(0, head, heads * size) + middle + new StringBuilder().Insert(0, unit, size) + end;
 		}
 
-		long Work(Assembly parser, int size)
-		{
-			var type     = parser.GetType("Grammar")!;
-			var calls    = type.GetField("Calls", BindingFlags.Public | BindingFlags.Static)!;
-			var counters = type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
-				.Prepend(type)
-				.SelectMany(static nested => nested.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
-				.Where(static field => field.FieldType == typeof(long) && (field.Name.StartsWith("Count", StringComparison.Ordinal) || field.Name.Contains("Scanned", StringComparison.Ordinal)))
-				.ToList();
-
-			foreach (var counter in counters)
-				counter.SetValue(null, 0L);
-
-			calls.SetValue(null, 0L);
-
-			Assert.False(EmittedCode.Match(parser, "Grammar", "TryParseT", Input(size)).IsSuccess);
-
-			return counters.Sum(static counter => (long)counter.GetValue(null)!) + (long)calls.GetValue(null)!;
-		}
-
-		var plain   = Emitted(Compiled(grammar, direct, regroup: false, countRules: true), counted: true);
-		var settled = Emitted(Compiled(grammar, direct, countRules: true), counted: true);
-
 		// Without the proof: two more levels, more than three times the work (the least of the shapes doubles it a level).
 		// So that the ladder below goes on proving something.
-		var before = Work(plain, levels - 2);
-		var after  = Work(plain, levels);
+		var before = Work(plain, Input(levels - 2));
+		var after  = Work(plain, Input(levels));
 
 		Assert.True(after > 3 * before, $"without the proof {before} at {levels - 2} levels and {after} at {levels}");
 
 		var work = new List<long>();
 
 		foreach (var size in new[] { 16, 32, 64, 128 })
-			work.Add(Work(settled, size));
+			work.Add(Work(settled, Input(size)));
 
 		// With it: each doubling's increment at most a quadratic's and a margin.
 		for (var i = 2; i < work.Count; i++)
@@ -183,6 +174,30 @@ public sealed class RegroupingTests
 
 			Assert.True(exponent <= 2.3, $"increment exponent {exponent:F2} ({string.Join(", ", work)})");
 		}
+	}
+
+	/// <summary>
+	/// The work of a refused input: rule entries by methods and calls of the host's recognizer in the engine, which
+	/// counts no entries; never a clock.
+	/// </summary>
+	internal static long Work(Assembly parser, string input)
+	{
+		var type     = parser.GetType("Grammar")!;
+		var calls    = type.GetField("Calls", BindingFlags.Public | BindingFlags.Static)!;
+		var counters = type.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
+			.Prepend(type)
+			.SelectMany(static nested => nested.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+			.Where(static field => field.FieldType == typeof(long) && (field.Name.StartsWith("Count", StringComparison.Ordinal) || field.Name.Contains("Scanned", StringComparison.Ordinal)))
+			.ToList();
+
+		foreach (var counter in counters)
+			counter.SetValue(null, 0L);
+
+		calls.SetValue(null, 0L);
+
+		Assert.False(EmittedCode.Match(parser, "Grammar", "TryParseT", input).IsSuccess);
+
+		return counters.Sum(static counter => (long)counter.GetValue(null)!) + (long)calls.GetValue(null)!;
 	}
 
 	/// <summary>
@@ -322,6 +337,20 @@ public sealed class RegroupingTests
 	[MemberData(nameof(Differentials))]
 	public void Every_input_is_answered_as_it_was(string grammar, string alphabet, string words)
 	{
+		var graph = AnsweredAlike(grammar, alphabet, words, (direct, carrier, with) => Compiled(grammar, direct, with, carrier: carrier));
+
+		// The rows are of repetitions the proof settles: a row that settles none would compare a parser with itself.
+		Assert.Contains(Regrouping.Of(graph), static one => one.Verdict == Regrouping.Verdict.Settled);
+	}
+
+	/// <summary>
+	/// Every input answered alike by a grammar compiled with something and without it (<paramref name="compiled"/>,
+	/// asked of the way of reading, the carrier and whether with), as <see cref="Every_input_is_answered_as_it_was"/>
+	/// says; the graph compiled with it.
+	/// </summary>
+	internal static RecognitionGraph AnsweredAlike(
+		string grammar, string alphabet, string words, Func<bool, CarrierKind, bool, GramCompilation> compiled)
+	{
 		var ways = new List<(string Name, bool Direct, CarrierKind Carrier)>
 		{
 			("by methods", true, CarrierKind.Auto),
@@ -333,21 +362,18 @@ public sealed class RegroupingTests
 		if (grammar.Contains("=>", StringComparison.Ordinal))
 			ways.Add(("by methods on the tape", true, CarrierKind.Deferred));
 
-		var parsers = new Dictionary<(string Way, bool Regroup), Assembly>();
+		var parsers = new Dictionary<(string Way, bool With), Assembly>();
 		RecognitionGraph? graph = null;
 
 		foreach (var way in ways)
-			foreach (var regroup in new[] { true, false })
+			foreach (var with in new[] { true, false })
 			{
-				var result = Compiled(grammar, way.Direct, regroup, carrier: way.Carrier);
+				var result = compiled(way.Direct, way.Carrier, with);
 
-				parsers[(way.Name, regroup)] = Emitted(result);
+				parsers[(way.Name, with)] = Emitted(result);
 
 				graph ??= result.Graph;
 			}
-
-		// The rows are of repetitions the proof settles: a row that settles none would compare a parser with itself.
-		Assert.Contains(Regrouping.Of(graph!), static one => one.Verdict == Regrouping.Verdict.Settled);
 
 		var reference = !grammar.Contains('@', StringComparison.Ordinal) && !grammar.Contains("<<", StringComparison.Ordinal) && !grammar.Contains(">>", StringComparison.Ordinal);
 		var root      = graph!.Publications[0].Rule;
@@ -416,6 +442,8 @@ public sealed class RegroupingTests
 
 		// The sentences are of the grammar: a row none of whose inputs is read would compare refusals only.
 		Assert.True(accepted >= 20, $"{accepted} inputs read of {inputs.Count}");
+
+		return graph;
 
 		// A value of a type the grammar made is its members: the two parsers are two assemblies, each with a type of its own.
 		static string Shown(object? value)

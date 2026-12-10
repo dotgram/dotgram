@@ -1959,6 +1959,17 @@ would. Such a grammar still reads a refusal in every grouping, and so does a loo
 rule of its own (`E = P & Tail`, `Tail = ('+' & P)*`): write the repetition in the rule. Over
 tokens nothing gave a turn back to the rule around it in the first place.
 
+Under `trivia = Std.Spacing?` — an optional of a run in braces — and the seams like it
+(`Std.Blank?`, `{ ' '+ }?`, a star of such runs, `(Std.Spacing | Std.LineComment("#"))*`), a
+loop whose turn leads with the seam was never shown to give nothing back, by this or by the
+plainer proof: the seam was taken to stop anywhere inside what it read. It reads a whole run or
+nothing, so it stops only where a run begins, and such a loop is now compiled as it is under
+`{ ' '* }`: a loop of operators under the README's own seam reads a refusal once. One case is
+still left as it was under these seams and not under `{ ' '* }`: a seam at the end of a rule
+followed by another after its call, as `E & ("else" & E)?` puts one before the `else` and the
+statement after it another; what follows the first is then taken to begin with a space, where
+the first could have stopped.
+
 Adjacent repetitions that can take the same characters — `ws* & x? & ws*`, or
 `R = 'o'* & 'o'?` written k times — are tried in every way the input can be shared between
 them before a refusal after them is final: about n^k ways, on both machines, and that is the

@@ -704,6 +704,22 @@ static class Determinism
 		return graph.Bodies.TryGetValue(rule, out var body) && body is Node.Repeat(var unit, _, null) ? unit : null;
 	}
 
+	/// <summary>
+	/// What a continuation could meet where it began inside a span the seam consumed: the characters before which
+	/// a reading of the seam other than the one taken could stop.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A seam that reads one way only — in braces, or nothing but parts that do — stops nowhere else. A repetition
+	/// stops between its turns, before what a turn begins with, and inside a turn where the turn could stop short.
+	/// </para>
+	/// <para>
+	/// A turn that reads one way only stops short nowhere: <c>trivia = Std.Spacing?</c>, an optional of a run in braces,
+	/// reads the whole run or nothing, so a continuation inside it can stand only at its start, on a character the
+	/// run begins with. So do <c>{ ' '+ }?</c>, <c>Std.Blank?</c> and a star of any of them, whose turns can stop only
+	/// where another begins.
+	/// </para>
+	/// </remarks>
 	internal static FirstSets.First Contained(RuleSymbol seam, RecognitionGraph graph)
 	{
 		if (!graph.Bodies.TryGetValue(seam, out var body))
@@ -713,6 +729,8 @@ static class Determinism
 		{
 			Node.Atomic                 => FirstSets.First.None,
 			Node.Empty                  => FirstSets.First.None,
+			_ when graph.NarrowsSeamStops && OneReading(body, graph)
+			                            => FirstSets.First.None,
 			Node.Repeat(Node.Call(var inner, { Count: 0 }), 0, 1) when Starred(inner, graph) is { } unit
 			                            => Boundaries(unit, graph),
 			Node.Repeat(var unit, _, _) => Boundaries(unit, graph),
@@ -724,16 +742,27 @@ static class Determinism
 	{
 		return unit switch
 		{
-			Node.Element => FirstSets.Of(unit, graph),
-			Node.Literal(var text) => text.Length == 0
-				? FirstSets.First.None
-				: FirstSets.First.Chars([new CharRange(text[0], text[0])]),
 			Node.Choice(var alternatives) => alternatives.Aggregate(
 				FirstSets.First.None, (set, alternative) => set.Or(Boundaries(alternative, graph))),
-			Node.Sequence(var sequenceParts) when sequenceParts.All(
-				static part => part is Node.Literal or Node.Element)
-				=> FirstSets.Of(unit, graph),
+			_ when OneReading(unit, graph) => FirstSets.Of(unit, graph),
 			_ => FirstSets.First.All,
+		};
+	}
+
+	/// <summary>
+	/// Whether a node reads at most one way from wherever it begins: a character, a literal, a group in braces, a
+	/// call of a rule that is a group in braces, and a sequence of these. The braces count only where the graph
+	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>.
+	/// </summary>
+	static bool OneReading(Node node, RecognitionGraph graph)
+	{
+		return node switch
+		{
+			Node.Element or Node.Literal        => true,
+			Node.Atomic                         => graph.NarrowsSeamStops,
+			Node.Call(var called, { Count: 0 }) => graph.NarrowsSeamStops && graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic,
+			Node.Sequence(var parts)            => parts.All(part => OneReading(part, graph)),
+			_                                   => false,
 		};
 	}
 

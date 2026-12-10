@@ -486,6 +486,7 @@ sealed partial class GrammarNormalizer
 			Climbing = _climbing,
 			Powers = _powers,
 			Ceilings = _ceilings,
+			NarrowsSeamStops = _seamStops,
 		};
 	}
 

@@ -1,0 +1,208 @@
+﻿using System.Linq;
+using System.Text.RegularExpressions;
+
+using DotGram.Grammar.Model;
+
+using Xunit;
+
+namespace DotGram.Tests;
+
+/// <summary>
+/// A seam built of runs in braces — <c>trivia = Std.Spacing?</c>, the spelling the README teaches — stops short of what
+/// it read only where such a run begins (<see cref="Determinism.Contained"/>). A loop whose turn leads with it is then
+/// proved never to give a turn back as one under <c>{ ' '* }</c> is: by what the turn and what follows it begin with,
+/// and by <see cref="Regrouping"/>. Without that, no such loop was ever settled, and a loop of operators kept every
+/// grouping of a refused input.
+/// </summary>
+public sealed class SeamStopsTests
+{
+	// The seams a grammar is written with, each beside the characters a continuation that began inside what it read could
+	// meet, and some it could not; an empty list of the first says nothing could be met.
+	[Theory]
+	[InlineData("Std.Spacing?",                              " \t\r\n", "x+;#")]
+	[InlineData("Std.Blank?",                                " \t",     "\nx+")]
+	[InlineData("{ ' '+ }?",                                 " ",       "\tx+")]
+	[InlineData("Std.Spacing*",                              " \n",     "x+")]
+	[InlineData("(Std.Spacing | Std.LineComment(\"#\"))*",  " \n#",    "x+")]
+	[InlineData("{ ' '+ }*",                                 " ",       "\tx")]
+	// As they were: in braces nothing, a star of characters where each character begins.
+	[InlineData("{ Std.Spacing? }",                          "",        " x")]
+	[InlineData("{ ' '* }",                                  "",        " x")]
+	[InlineData("' '*",                                      " ",       "x")]
+	[InlineData("[' ' | '\\t']*",                           " \t",     "x")]
+	public void A_seam_of_runs_in_braces_stops_short_only_where_a_run_begins(string trivia, string met, string unmet)
+	{
+		var contained = Contained(trivia, seamStops: true);
+
+		foreach (var c in met)
+			Assert.True(contained.Overlaps(Char(c)), $"'{c}' in {trivia}");
+
+		foreach (var c in unmet)
+			Assert.False(contained.Overlaps(Char(c)), $"'{c}' in {trivia}");
+
+		Assert.Equal(met.Length == 0, contained.Nothing);
+	}
+
+	/// <summary>Without it the optional or the star of a run in braces was a seam that could stop anywhere.</summary>
+	[Theory]
+	[InlineData("Std.Spacing?")]
+	[InlineData("Std.Blank?")]
+	[InlineData("{ ' '+ }?")]
+	[InlineData("Std.Spacing*")]
+	public void Without_it_such_a_seam_could_stop_anywhere(string trivia)
+	{
+		Assert.True(Contained(trivia, seamStops: false).Anything);
+	}
+
+	const string Let      = "T = E & ';'\nE = P | E & '+' & P\nP = @N | \"let\" & E\nparse T";
+	const string Else     = "T = S & ';'\nS = \"if\" & 'c' & S & (\"else\" & S)? | @X\nparse T";
+	const string Listed   = "T = '(' & Item & (',' & Item)* & ')'\nItem = ['a'..'z']+\nparse T";
+
+	/// <summary>
+	/// What is said of the loops that follow themselves under each such seam: settled, where without it the turn that leads
+	/// with the seam decided nothing.
+	/// </summary>
+	[Theory]
+	[InlineData("Std.Spacing?",                             Let,  "E:Settled", "E:Follows")]
+	[InlineData("Std.Blank?",                               Let,  "E:Settled", "E:Follows")]
+	[InlineData("{ ' '+ }?",                                Let,  "E:Settled", "E:Follows")]
+	[InlineData("Std.Spacing*",                             Let,  "E:Settled", "E:Follows")]
+	[InlineData("(Std.Spacing | Std.LineComment(\"#\"))*", Let,  "E:Settled", "E:Follows")]
+	// An else is no turn that leads with the seam: settled either way.
+	[InlineData("Std.Spacing?",                             Else, "S:Settled", "S:Settled")]
+	public void A_loop_that_leads_with_such_a_seam_is_settled(string trivia, string grammar, string said, string without)
+	{
+		Assert.Equal(said, Said($"trivia = {trivia}\n{grammar}", seamStops: true));
+		Assert.Equal(without, Said($"trivia = {trivia}\n{grammar}", seamStops: false));
+	}
+
+	/// <summary>
+	/// And the loop that does not follow itself, by what its turn and what follows it begin with: the list's comma turn
+	/// keeps no way back.
+	/// </summary>
+	[Theory]
+	[InlineData("Std.Spacing?")]
+	[InlineData("Std.Blank?")]
+	[InlineData("{ ' '+ }?")]
+	[InlineData("Std.Spacing*")]
+	public void A_list_under_such_a_seam_keeps_no_way_back(string trivia)
+	{
+		static int Opened(string grammar, bool seamStops)
+		{
+			var source = RegroupingTests.Compiled(grammar, seamStops: seamStops).Sources[0].Text;
+
+			return Regex.Matches(source, @"ways\.Open\(").Count;
+		}
+
+		var grammar = $"trivia = {trivia}\n{Listed}";
+
+		Assert.Equal(0, Opened(grammar, seamStops: true));
+		Assert.True(Opened(grammar, seamStops: false) > 0);
+	}
+
+	/// <summary>
+	/// Where what follows may begin inside what the seam read — a space read as a space, glued to the loop — the seam
+	/// still stops there, and the parser is written as it was.
+	/// </summary>
+	[Theory]
+	[InlineData("trivia = Std.Spacing?\nT = E ~ ' ' ~ ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T")]
+	[InlineData("trivia = Std.Spacing?\nT = '(' & Item & (',' & Item)* ~ '\\n' ~ ')'\nItem = ['a'..'z']+\nparse T")]
+	[InlineData("trivia = Std.Blank?\nT = S ~ '\\t' ~ ';'\nS = \"if\" & 'c' & S & (\"else\" & S)? | 'x'\nparse T")]
+	public void Where_what_follows_begins_inside_the_seam_nothing_changes(string grammar)
+	{
+		foreach (var direct in new[] { true, false })
+		{
+			var with    = RegroupingTests.Compiled(grammar, direct, seamStops: true);
+			var without = RegroupingTests.Compiled(grammar, direct, seamStops: false);
+
+			Assert.Equal(without.Sources.Select(static one => one.Text), with.Sources.Select(static one => one.Text));
+		}
+	}
+
+	public static TheoryData<string, string, int, string, string, string, int, bool> Ladders()
+	{
+		var data = new TheoryData<string, string, int, string, string, string, int, bool>();
+
+		foreach (var direct in new[] { true, false })
+		{
+			data.Add("trivia = Std.Spacing?\n" + Let,                             "",      0, "n", " + let n",    " !", 6, direct);
+			data.Add("trivia = Std.Blank?\n" + Let,                               "",      0, "n", "\t+ let n",   " !", 6, direct);
+			data.Add("trivia = { ' '+ }?\n" + Let,                                "",      0, "n", " + let n",    " !", 6, direct);
+			data.Add("trivia = Std.Spacing*\n" + Let,                             "",      0, "n", "\n+ let n",   " !", 6, direct);
+			data.Add("trivia = (Std.Spacing | Std.LineComment(\"#\"))*\n" + Let, "",      0, "n", " #c\n+ let n", " !", 6, direct);
+		}
+
+		return data;
+	}
+
+	/// <summary>
+	/// The refusal of a loop of operators under each such seam, counted: without it every level is read in each grouping
+	/// of the ones inside it, with it the work is the input's length, or its square.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Ladders))]
+	public void A_refusal_under_such_a_seam_is_read_once(
+		string grammar, string head, int heads, string middle, string unit, string end, int levels, bool direct)
+	{
+		var plain   = RegroupingTests.Emitted(RegroupingTests.Compiled(grammar, direct, countRules: true, seamStops: false), counted: true);
+		var settled = RegroupingTests.Emitted(RegroupingTests.Compiled(grammar, direct, countRules: true), counted: true);
+
+		RegroupingTests.ReadOnce(plain, settled, head, heads, middle, unit, end, levels);
+	}
+
+	public static TheoryData<string, string, string> Differentials()
+	{
+		return new TheoryData<string, string, string>
+		{
+			{ "trivia = Std.Spacing?\nT : @string = e: E & ';' => @(e)\nE : @string = p: P => @(p) | l: E & '+' & r: P => @(\"(\" + l + \"+\" + r + \")\")\nP : @string = n: Num => @(n) | \"let\" & e: E => @(\"L\" + e) | w: Word => @(w)\nNum = ['0'..'9']+\nWord = ['a'..'z']+\nparse T", "1let+; \n", "1 let _ +1 +let _let le t \n ;" },
+			{ "trivia = Std.Spacing?\nT = ('(' & Item & (',' & Item)* & ')')* & ';'\nItem = ['a'..'z']+\nparse T", "(a,); \t", "(a) (a,b) _(_a_,_bc_)_ \t(a\t,\tb) ;" },
+			{ "trivia = Std.Spacing?\nValue : @int = d: Std.Digits => @(int.Parse(d))\nExpr : Value = l: Expr & '+' & r: Expr << 1 => @(l + r) | l: Expr & '-' & r: Expr << 1 => @(l - r) | l: Expr & '*' & r: Expr << 2 => @(l * r) | l: Expr & '^' & r: Expr >> 3 => @(l + 2 * r) | '-' & o: Expr >> 3 => @(-o) | '(' & i: Expr & ')' => @(i) | v: Value => @(v)\nT : Value = e: Expr & ';' => @(e)\nparse T", "1+-*^(); ", "1 2 +1 -1 *2 ^1 - ( ) _ ;" },
+			{ "trivia = Std.Blank?\nT : @string = e: E & ';' => @(e)\nE : @string = p: P => @(p) | l: E & '+' & r: P => @(\"(\" + l + \"+\" + r + \")\")\nP : @string = 'n' => @(\"n\") | \"let\" & e: E => @(\"L\" + e)\nparse T", "nlet+; \t", "n let _ +n +let \t ;" },
+			{ "trivia = { ' '+ }?\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nlet+; ", "n let _ +n +let _let ;" },
+			{ "trivia = Std.Spacing*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nlet+; \n", "n let _ +n +let \n ;" },
+			{ "trivia = (Std.Spacing | Std.LineComment(\"#\"))*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nl+; #\n", "n let _ +n +let #c\n ;" },
+		};
+	}
+
+	/// <summary>
+	/// Every input is answered with it as without it — whether it is read, where a refusal stopped, the value and the
+	/// message, by methods, in the engine and on the tape — as <see cref="RegroupingTests.Every_input_is_answered_as_it_was"/>
+	/// holds the proof of regrouping to its absence.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Differentials))]
+	public void Every_input_is_answered_as_it_was(string grammar, string alphabet, string words)
+	{
+		RegroupingTests.AnsweredAlike(
+			grammar, alphabet, words,
+			(direct, carrier, with) => RegroupingTests.Compiled(grammar, direct, carrier: carrier, seamStops: with));
+
+		// A row whose parser is the same either way would compare a parser with itself.
+		Assert.NotEqual(
+			RegroupingTests.Compiled(grammar, seamStops: false).Sources.Select(static one => one.Text),
+			RegroupingTests.Compiled(grammar).Sources.Select(static one => one.Text));
+	}
+
+	static FirstSets.First Contained(string trivia, bool seamStops)
+	{
+		var result = RegroupingTests.Compiled($"trivia = {trivia}\nT = 'x' & 'x'\nparse T", seamStops: seamStops);
+		var graph  = result.Graph!;
+		var seam   = Assert.Single(graph.Trivia.Values.OfType<Node.Call>().Select(static call => call.Rule).Distinct());
+
+		return Determinism.Contained(seam, graph);
+	}
+
+	static FirstSets.First Char(char c)
+	{
+		return FirstSets.First.Chars([new CharRange(c, c)]);
+	}
+
+	static string Said(string grammar, bool seamStops)
+	{
+		var result = RegroupingTests.Compiled(grammar, seamStops: seamStops);
+
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == DotGram.Grammar.GramSeverity.Error);
+
+		return string.Join(" ", Regrouping.Of(result.Graph!).Select(static one => $"{one.Rule.Name}:{one.Verdict}"));
+	}
+}

@@ -227,10 +227,14 @@ sealed partial class GrammarNormalizer
 	/// What <see cref="RecognitionGraph.SettlesRegroupings"/> says. Normalization does not read it, and the graphs
 	/// it asks its own questions of (<see cref="Settling"/>) do not say it.
 	/// </param>
+	/// <param name="seamStops">
+	/// What <see cref="RecognitionGraph.NarrowsSeamStops"/> says, in the graph made here and in every one normalization
+	/// asks its own questions of.
+	/// </param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
 		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
-		bool behind = true, bool regroupings = true)
+		bool behind = true, bool regroupings = true, bool seamStops = true)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -245,6 +249,7 @@ sealed partial class GrammarNormalizer
 			_positionalFollow = positionalFollow,
 			_positionalSplit  = positionalSplit,
 			_behind           = behind,
+			_seamStops        = seamStops,
 		};
 
 		normalizer.Collect(model.Root);
@@ -496,6 +501,7 @@ sealed partial class GrammarNormalizer
 			NarrowsBehind    = behind,
 
 			SettlesRegroupings = regroupings,
+			NarrowsSeamStops   = seamStops,
 		};
 	}
 
