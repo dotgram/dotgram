@@ -2157,7 +2157,7 @@ namespace DotGram.Snapshots
 							if (!failure.Quiet) RecognizeTied_DotGram_Row(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(5));
 							goto S30;
 						}
-						goto S29;
+						if (failure.Quiet) goto S29;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 30, p, call, atomic, repeat, lookahead, 0));
 				}
