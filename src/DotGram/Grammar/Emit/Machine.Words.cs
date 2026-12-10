@@ -34,6 +34,16 @@ namespace DotGram.Grammar.Emit;
 /// answered and said: WordChoiceTests holds the one to the other.
 /// </para>
 /// <para>
+/// Where every character of every word continues a word, a group of two words or more is first
+/// walked as a tree of them: one character a step, until no word goes on with the one standing
+/// there, and then the look after the word that ends there asked once. No other word can hold, so
+/// a word found that way is the word the loop would have found, and what the words before it
+/// would have refused is known from the words alone and written beside it; a quiet reading that
+/// finds none records what the loop would have recorded without trying them. Anything else — a
+/// reading that comes back to the group, a loud reading that finds no word, a look behind that
+/// refuses — goes on to the loop as before.
+/// </para>
+/// <para>
 /// A group with anything else in it — a word with a run after it, an alternative of another
 /// shape, a run of texts the reader refuses together — is written as it was.
 /// </para>
@@ -68,8 +78,20 @@ sealed partial class Machine
 	/// Whether the look stands after the choice, <c>(…) &amp; ?!WordChar</c>, rather than in every
 	/// alternative: what refuses a word there refuses the choice, unless a way comes back to it.
 	/// </param>
+	/// <param name="Walks">Whether some group of the table is also written as a tree its reading walks (<see cref="Walked"/>).</param>
 	internal sealed record WordPlan(
-		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, string Set)? Behind, bool Before);
+		string Table, int[] Groups, bool Ways, bool Fold, Node.Element Continues, (Node.Element Test, string Set)? Behind, bool Before,
+		bool Walks);
+
+	/// <summary>
+	/// The method that walks the tree of a group's words (<see cref="WalkReader"/>).
+	/// </summary>
+	string? _walkReader;
+
+	/// <summary>
+	/// The method that says what the words before the one a walk found would have refused (<see cref="WordsBefore"/>).
+	/// </summary>
+	string? _wordsBefore;
 
 	/// <summary>
 	/// The word an alternative is: the literal, where it is one of the table's.
@@ -182,17 +204,7 @@ sealed partial class Machine
 
 		_wordReader = Tag.Named("RecognizeWord");
 
-		var record = KeepsDoors
-			? $"{ExpectedSets.Refused}(ref failure, at, id);"
-			: Quiets
-			? $"if (!failure.Quiet) {ExpectedSets.Refuse}(ref failure, at, id);"
-			: $"{ExpectedSets.Refuse}(ref failure, at, id);";
-
-		if (KeepsDoors)
-			_expectedSets.CallsRefused = true;
-		else
-			_expectedSets.CallsRefuse = true;
-
+		var record = WordRefusal();
 		var helper = new Writer(0);
 
 		helper.Line(
@@ -244,6 +256,206 @@ sealed partial class Machine
 		_extra.Add(helper.ToString());
 
 		return _wordReader;
+	}
+
+	/// <summary>
+	/// The statement that records a word's refusal at <c>at</c> with the set numbered <c>id</c>, as a
+	/// literal's refusal is recorded.
+	/// </summary>
+	string WordRefusal()
+	{
+		if (KeepsDoors)
+			_expectedSets.CallsRefused = true;
+		else
+			_expectedSets.CallsRefuse = true;
+
+		return KeepsDoors
+			? $"{ExpectedSets.Refused}(ref failure, at, id);"
+			: Quiets
+			? $"if (!failure.Quiet) {ExpectedSets.Refuse}(ref failure, at, id);"
+			: $"{ExpectedSets.Refuse}(ref failure, at, id);";
+	}
+
+	/// <summary>
+	/// The method that walks the tree of a group's words from <c>p</c>, for as long as some word goes on
+	/// with the character standing there. Where a word ends where the walk stopped, it answers where that
+	/// node is, shifted left by fifteen bits, and the word's length below them; where none does, the
+	/// complement of the length of the longest word the walk went past, shifted left by one, with the low
+	/// bit set where the input ended while some word went on.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A node is a run of characters every word under it goes on with; the word that ends after the run
+	/// (its number in the group, plus one; 0 where none does); where the refusals of the words before that
+	/// one are written (0 where there are none); the number of characters that go on from there, and for
+	/// each that character and the node it leads to. A character of the input is folded as
+	/// <see cref="WordReader"/> folds it.
+	/// </para>
+	/// <para>
+	/// Every character of every word continues a word (<see cref="ReaderWriter.Walked"/>), so where a word
+	/// ends at a boundary, every shorter word along the walk was followed by a character that continues
+	/// one, and every longer one stopped agreeing: the one word the walk can have found is the one where it
+	/// stopped, and the look after it is asked once, by the reader, there. What the walk went past is what
+	/// a quiet reading that finds no word records (<see cref="ReaderWriter.EmitWalk"/>).
+	/// </para>
+	/// </remarks>
+	string WalkReader()
+	{
+		if (_walkReader is not null)
+			return _walkReader;
+
+		_walkReader = Tag.Named("RecognizeWalk");
+
+		var helper = new Writer(0);
+
+		helper.Line($"static int {_walkReader}({InputType} text, int p, string words, int node, bool fold)");
+
+		using (helper.Block(""))
+		{
+			helper.Line("var from    = p;");
+			helper.Line("var deepest = 0;");
+			helper.Line();
+
+			using (helper.Block("while (true)"))
+			{
+				// The run every word of the node goes on with: where the input leaves it, no word ends there.
+				helper.Line("var stop = node + 1 + words[node];");
+				helper.Line();
+
+				using (helper.Block("for (var at = node + 1; at < stop; at++, p++)"))
+				{
+					helper.Line("if ((uint)p >= (uint)text.Length)");
+					helper.Then("return ~(deepest << 1 | 1);");
+					helper.Line();
+					helper.Line("var r = text[p];");
+					helper.Line();
+					helper.Line("if (r != words[at] && (!fold || (uint)(r - 'A') > 'Z' - 'A' || (char)(r | 0x20) != words[at]))");
+					helper.Then("return ~(deepest << 1);");
+				}
+
+				helper.Line();
+
+				// A node nothing goes on from, which is where most words end.
+				helper.Line("if (words[stop + 2] == 0)");
+				helper.Then("return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);");
+				helper.Line();
+
+				using (helper.Block("if ((uint)p >= (uint)text.Length)"))
+				{
+					helper.Line("if (words[stop] != 0)");
+					helper.Then("return stop << 15 | p - from;");
+					helper.Line();
+					helper.Line("return ~(deepest << 1 | 1);");
+				}
+
+				helper.Line();
+				helper.Line("var c = text[p];");
+				helper.Line();
+				helper.Line("if (fold && (uint)(c - 'A') <= 'Z' - 'A')");
+				helper.Then("c = (char)(c | 0x20);");
+				helper.Line();
+				helper.Line("var next = 0;");
+				helper.Line("var last = stop + 3 + 2 * words[stop + 2];");
+				helper.Line();
+				helper.Line("for (var at = stop + 3; at < last; at += 2)");
+
+				using (helper.Block(""))
+				{
+					using (helper.Block("if (words[at] == c)"))
+					{
+						helper.Line("next = words[at + 1];");
+						helper.Line("break;");
+					}
+				}
+
+				helper.Line();
+				helper.Line("if (next == 0)");
+				helper.Then("return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);");
+				helper.Line();
+				helper.Line("if (words[stop] != 0)");
+				helper.Then("deepest = p - from;");
+				helper.Line();
+				helper.Line("node = next;");
+				helper.Line("p++;");
+			}
+		}
+
+		_extra.Add(helper.ToString());
+
+		return _walkReader;
+	}
+
+	/// <summary>
+	/// The method that records what the words tried before the one a walk found would have refused, from
+	/// the word numbered <c>from</c> on: the refusal each recorded, in the order they were tried.
+	/// </summary>
+	/// <remarks>
+	/// The refusals are their count, where the quiet reading's reach (<see cref="ReaderWriter.EmitWalk"/>),
+	/// and whether one of them stood where the input may end; then each is three characters: the word's
+	/// number in its group, where the word is written in the table, and where from <c>p</c> it refused — a word that was there whole, and the look after it
+	/// refused, with 0x8000 added. Where each stood is known once the word found is: the input begins with
+	/// that word, and a character that does not continue one, or ends, after it.
+	/// </remarks>
+	string WordsBefore()
+	{
+		if (_wordsBefore is not null)
+			return _wordsBefore;
+
+		_wordsBefore = Tag.Named("RecognizeWordsBefore");
+
+		var record = WordRefusal();
+		var helper = new Writer(0);
+
+		helper.Line(
+			$"static void {_wordsBefore}({InputType} text, int p, string words, int refusals, int from, ref {CSharpEmitter.FailureType} failure)");
+
+		using (helper.Block(""))
+		{
+			helper.Line("var last = refusals + 3 + 3 * words[refusals];");
+			helper.Line();
+
+			using (helper.Block("for (var one = refusals + 3; one < last; one += 3)"))
+			{
+				helper.Line("if (words[one] < from)");
+				helper.Then("continue;");
+				helper.Line();
+				helper.Line("var stood = (int)words[one + 2];");
+				helper.Line();
+
+				// The look after a word that was there whole, as the reader records it (ReaderWriter.Refusal).
+				using (helper.Block("if (stood >= 0x8000)"))
+				{
+					helper.Line(
+						KeepsDoors
+							? "Refused_DotGram(ref failure, p + stood - 0x8000, null);"
+							: Quiets
+							? "if (!failure.Quiet) Refuse_DotGram(ref failure, p + stood - 0x8000, null);"
+							: "Refuse_DotGram(ref failure, p + stood - 0x8000, null);");
+					helper.Line("continue;");
+				}
+
+				helper.Line();
+				helper.Line("var id = (int)words[words[one + 1] + 1];");
+				helper.Line("var at = p + stood;");
+				helper.Line();
+				helper.Line("if ((uint)at >= (uint)text.Length && p + 1 > failure.OutOfInput)");
+				helper.Then("failure.OutOfInput = p + 1;");
+				helper.Line();
+
+				if (Quiets)
+				{
+					helper.Line("if (failure.Quiet)");
+					helper.Then("at = p;");
+					helper.Line();
+				}
+
+				helper.Line(record);
+			}
+		}
+
+		_extra.Add(helper.ToString());
+
+		return _wordsBefore;
 	}
 
 	sealed partial class ReaderWriter
@@ -317,6 +529,7 @@ sealed partial class Machine
 			var offsets = new int[groups.Count];
 			var ways    = false;
 			var tabled  = 0;
+			var listed  = new List<(int Group, bool Ways, List<(int Entry, string Text)> Words)>();
 
 			for (var g = 0; g < groups.Count; g++)
 			{
@@ -333,7 +546,10 @@ sealed partial class Machine
 				ways      |= mode.Value;
 				tabled    += members.Count;
 
-				table.Append((char)members.Count).Append(mode.Value ? '\u0001' : '\0');
+				// The count, whether the group is read with a way, and where its tree begins (0: it has none).
+				table.Append((char)members.Count).Append(mode.Value ? '\u0001' : '\0').Append('\0');
+
+				var words = new List<(int Entry, string Text)>(members.Count);
 
 				foreach (var member in members)
 				{
@@ -348,14 +564,204 @@ sealed partial class Machine
 
 					var compared = fold ? Folded(literal.Text) : literal.Text;
 
+					words.Add((table.Length, compared));
 					table.Append((char)compared.Length).Append((char)id).Append(compared);
 				}
+
+				listed.Add((offsets[g], mode.Value, words));
 			}
 
 			if (tabled < LeastWords)
 				return null;
 
-			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null);
+			var walks = Walked(continues!, fold, listed) && Trees(table, listed, look is not null);
+
+			return new WordPlan(machine.WordTable(table.ToString()), offsets, ways, fold, continues!, behind, look is not null, walks);
+		}
+
+		/// <summary>
+		/// Whether the words can be walked as a tree (<see cref="WalkReader"/>): every character of every
+		/// word, in both cases where case is ignored, is one the look after a word refuses to see next.
+		/// Then a word followed by a character of a longer one is refused by its look, and the one word a
+		/// walk can find is the one where the walk stopped.
+		/// </summary>
+		static bool Walked(Node.Element continues, bool fold, List<(int Group, bool Ways, List<(int Entry, string Text)> Words)> listed)
+		{
+			var ranges = FirstSets.OfElement(continues).Ranges;
+
+			bool Holds(char one)
+			{
+				foreach (var range in ranges)
+					if (one >= range.From && one <= range.To)
+						return true;
+
+				return false;
+			}
+
+			foreach (var (_, _, words) in listed)
+				foreach (var (_, text) in words)
+				{
+					// The walk answers a word's length in fifteen bits.
+					if (text.Length >= 0x8000)
+						return false;
+
+					foreach (var one in text)
+						if (!Holds(one) || fold && CaseFold.AsciiLetter(one) is not null && !Holds(char.ToUpperInvariant(one)))
+							return false;
+				}
+
+			return true;
+		}
+
+		/// <summary>
+		/// Writes after the words the tree of each group of two words or more (<see cref="WalkReader"/>), and
+		/// where each tree begins into its group's third character; false, and the table as it was, where a
+		/// place in it would not fit in one character, or no group has two words.
+		/// </summary>
+		/// <remarks>
+		/// A node where a word ends names the refusals of the words tried before it (<see cref="WordsBefore"/>),
+		/// worked out here from the words alone. Where the look stands after the choice and the group is read
+		/// without a way, a word before it that is there whole fails the choice: such a node names no word,
+		/// and the reading goes on as it always did.
+		/// </remarks>
+		static bool Trees(StringBuilder table, List<(int Group, bool Ways, List<(int Entry, string Text)> Words)> listed, bool before)
+		{
+			var written = table.Length;
+
+			foreach (var (group, way, words) in listed)
+			{
+				// One word is compared as it always was: there is nothing to choose between.
+				if (words.Count < 2)
+					continue;
+
+				var root = TreeNode(table, words, 0, [.. Enumerable.Range(0, words.Count)], way, before);
+
+				if (table.Length > 0xFFFF)
+					break;
+
+				table[group + 2] = (char)root;
+			}
+
+			if (table.Length <= 0xFFFF)
+				return table.Length > written;
+
+			table.Length = written;
+
+			foreach (var (group, _, _) in listed)
+				table[group + 2] = '\0';
+
+			return false;
+		}
+
+		/// <summary>
+		/// Writes the node of the words of a group that agree on their first <paramref name="depth"/>
+		/// characters, its children first, and answers where it begins.
+		/// </summary>
+		static int TreeNode(StringBuilder table, List<(int Entry, string Text)> words, int depth, List<int> members, bool way, bool before)
+		{
+			// The characters every word of the node goes on with, where none ends before them: compared in a
+			// run, with nothing to choose between.
+			var run = depth;
+
+			while (members.All(i => words[i].Text.Length > run && words[i].Text[run] == words[members[0]].Text[run]))
+				run++;
+
+			// The word that ends after the run, the first that does; and what goes on from there, by
+			// character, in the order the characters are first met.
+			var ends     = -1;
+			var children = new List<(char One, List<int> Members)>();
+
+			foreach (var i in members)
+			{
+				var text = words[i].Text;
+
+				if (text.Length == run)
+				{
+					if (ends < 0)
+						ends = i;
+
+					continue;
+				}
+
+				var one   = text[run];
+				var child = children.FindIndex(pair => pair.One == one);
+
+				if (child < 0)
+					children.Add((one, [i]));
+				else
+					children[child].Members.Add(i);
+			}
+
+			var written  = children.Select(child => (child.One, At: TreeNode(table, words, run + 1, child.Members, way, before))).ToList();
+			var refusals = 0;
+
+			if (ends > 0)
+			{
+				if (Refusals(words, ends, way, before) is { } said)
+				{
+					// What a quiet reading records of them: where the furthest of their looks refused (the
+					// words themselves refuse where they began), and whether one stood where the word found
+					// ends, which is where the input may end.
+					var reach   = said.Where(static one => one.Stood >= 0x8000).Select(static one => one.Stood - 0x8000).DefaultIfEmpty(0).Max();
+					var length  = words[ends].Text.Length;
+					var runsOut = said.Exists(one => one.Stood == length);
+
+					refusals = table.Length;
+					table.Append((char)said.Count).Append((char)reach).Append(runsOut ? '\u0001' : '\0');
+
+					foreach (var (word, entry, stood) in said)
+						table.Append((char)word).Append((char)entry).Append((char)stood);
+				}
+				else
+				{
+					ends = -1;
+				}
+			}
+
+			var node = table.Length;
+
+			table.Append((char)(run - depth)).Append(words[members[0]].Text, depth, run - depth);
+			table.Append(ends < 0 ? '\0' : (char)(ends + 1)).Append((char)refusals).Append((char)written.Count);
+
+			foreach (var (one, at) in written)
+				table.Append(one).Append((char)at);
+
+			return node;
+		}
+
+		/// <summary>
+		/// What each word tried before <paramref name="found"/> refused where the input is that word and then
+		/// a character that does not continue one, or the end: the word's number, where it is written, and
+		/// where it refused from where the words begin (with 0x8000 added where it was there whole and the look
+		/// after it refused) — as <see cref="WordReader"/> and the look after a word work it out. False where
+		/// such a word fails the choice (<see cref="Trees"/>): null.
+		/// </summary>
+		static List<(int Word, int Entry, int Stood)>? Refusals(List<(int Entry, string Text)> words, int found, bool way, bool before)
+		{
+			var said = new List<(int Word, int Entry, int Stood)>(found);
+			var text = words[found].Text;
+
+			for (var i = 0; i < found; i++)
+			{
+				var entry  = words[i].Entry;
+				var other  = words[i].Text;
+				var agrees = 0;
+
+				while (agrees < other.Length && agrees < text.Length && other[agrees] == text[agrees])
+					agrees++;
+
+				if (agrees == other.Length)
+				{
+					if (before && !way)
+						return null;
+
+					said.Add((i, entry, 0x8000 + agrees));
+				}
+				else
+					said.Add((i, entry, agrees < other.Length - 1 ? agrees : other.Length - 1));
+			}
+
+			return said;
 		}
 
 		/// <summary>
@@ -444,83 +850,93 @@ sealed partial class Machine
 				}
 
 				code.Line();
-				code.Line($"var {word} = {chosen} + 2;");
-				code.Line();
-				code.Line($"for (var {skip} = 0; {skip} < {at}; {skip}++)");
-				code.Then($"{word} += {words.Table}[{word}] + 2;");
-				code.Line();
 				code.Line($"var {found} = -1;");
 				code.Line();
 
-				using (code.Block($"for (; {at} < {count}; {at}++, {word} += {words.Table}[{word}] + 2)"))
+				// The words walked as a tree, where the group has one: the word the walk stopped at, where the
+				// look after it holds there, is the word the loop below would have found, and what the words
+				// before it would have refused is recorded as they would have recorded it.
+				if (words.Walks)
+					EmitWalk(code, words, chosen, number);
+
+				using (words.Walks ? code.Block($"if ({found} < 0)") : null)
 				{
-					// Each word as its alternative read it: the look behind, the literal, the look after.
-					if (words.Behind is { } behind)
-					{
-						machine._expectedUsed.Add(behind.Set);
-
-						code.Line($"var {read} = -1;");
-						code.Line($"var {stops} = false;");
-						code.Line();
-
-						using (code.Block("if (p > 0)"))
-						{
-							code.Line($"c = {machine.ReadAt("p - 1")};");
-							code.Line($"{stops} = {CSharpEmitter.Test(behind.Test, machine.Tabulate)};");
-						}
-
-						code.Line();
-
-						using (code.Block($"if ({stops})"))
-							code.Line(Refusal(behind.Set));
-
-						code.Line("else");
-					}
-
-					using (words.Behind is null ? null : code.Block(""))
-					{
-						code.Line($"{(words.Behind is null ? "var " : "")}{read} = {reader}(text, p, {words.Table}, {word}, {fold}, ref failure);");
-						code.Line();
-
-						using (code.Block($"if ({read} >= 0 && {machine.RawWithin(read)})"))
-						{
-							code.Line($"c = {machine.ReadAt(read)};");
-							code.Line();
-
-							using (code.Block($"if ({CSharpEmitter.Test(words.Continues, machine.Tabulate)})"))
-							{
-								code.Line(Refusal("null", at: read));
-
-								// A look after the choice refuses the choice, but where a way comes back
-								// to the next word.
-								if (!words.Before)
-									code.Line($"{read} = -1;");
-								else if (words.Ways)
-								{
-									code.Line($"if ({way} < 0)");
-									code.Then(Fails());
-									code.Line();
-									code.Line($"{read} = -1;");
-								}
-								else
-									code.Line(Fails());
-							}
-						}
-					}
-
+					code.Line($"var {word} = {chosen} + 3;");
+					code.Line();
+					code.Line($"for (var {skip} = 0; {skip} < {at}; {skip}++)");
+					code.Then($"{word} += {words.Table}[{word}] + 2;");
 					code.Line();
 
-					using (code.Block($"if ({read} >= 0)"))
+					using (code.Block($"for (; {at} < {count}; {at}++, {word} += {words.Table}[{word}] + 2)"))
 					{
-						code.Line($"{found} = {read};");
-						code.Line("break;");
-					}
+						// Each word as its alternative read it: the look behind, the literal, the look after.
+						if (words.Behind is { } behind)
+						{
+							machine._expectedUsed.Add(behind.Set);
 
-					if (words.Ways)
-					{
+							code.Line($"var {read} = -1;");
+							code.Line($"var {stops} = false;");
+							code.Line();
+
+							using (code.Block("if (p > 0)"))
+							{
+								code.Line($"c = {machine.ReadAt("p - 1")};");
+								code.Line($"{stops} = {CSharpEmitter.Test(behind.Test, machine.Tabulate)};");
+							}
+
+							code.Line();
+
+							using (code.Block($"if ({stops})"))
+								code.Line(Refusal(behind.Set));
+
+							code.Line("else");
+						}
+
+						using (words.Behind is null ? null : code.Block(""))
+						{
+							code.Line($"{(words.Behind is null ? "var " : "")}{read} = {reader}(text, p, {words.Table}, {word}, {fold}, ref failure);");
+							code.Line();
+
+							using (code.Block($"if ({read} >= 0 && {machine.RawWithin(read)})"))
+							{
+								code.Line($"c = {machine.ReadAt(read)};");
+								code.Line();
+
+								using (code.Block($"if ({CSharpEmitter.Test(words.Continues, machine.Tabulate)})"))
+								{
+									code.Line(Refusal("null", at: read));
+
+									// A look after the choice refuses the choice, but where a way comes back
+									// to the next word.
+									if (!words.Before)
+										code.Line($"{read} = -1;");
+									else if (words.Ways)
+									{
+										code.Line($"if ({way} < 0)");
+										code.Then(Fails());
+										code.Line();
+										code.Line($"{read} = -1;");
+									}
+									else
+										code.Line(Fails());
+								}
+							}
+						}
+
 						code.Line();
-						code.Line($"if ({way} >= 0 && {at} < {count} - 1)");
-						code.Then($"ways.Next({way}, {at} + 1, {count} - 1);");
+
+						using (code.Block($"if ({read} >= 0)"))
+						{
+							code.Line($"{found} = {read};");
+							code.Line("break;");
+						}
+
+						if (words.Ways)
+						{
+							code.Line();
+							code.Line($"if ({way} >= 0 && {at} < {count} - 1)");
+							code.Then($"ways.Next({way}, {at} + 1, {count} - 1);");
+						}
 					}
 				}
 
@@ -530,6 +946,165 @@ sealed partial class Machine
 				code.Line();
 				code.Line($"p = {found};");
 			}
+		}
+
+		/// <summary>
+		/// The walk of a group's tree (<see cref="WalkReader"/>), from where the words begin. Where it stops at
+		/// a word whose look after it holds there, and which is not one the loop would no longer try, that
+		/// word is the one found, the words before it say what they would have refused, and a way the group
+		/// opened stands where the loop would have left it. Where it finds none, a quiet reading that tries
+		/// the group from its first word records what the loop would have recorded and fails as it would
+		/// have; any other reading goes on to the loop.
+		/// </summary>
+		/// <remarks>
+		/// A quiet reading that keeps its doors records nothing of a refusal but where it stood
+		/// (Refused_DotGram): each word at <c>p</c>, where the quiet reading refuses a literal, and the look
+		/// after a word that was there whole where the word ended. So what the loop leaves is the furthest
+		/// of those, the input marked as run out where it ended while a word went on, and the way at the last
+		/// word. Only where the look after a word refuses the word alone: where it refuses the choice, the
+		/// loop stops at the first word that was there whole.
+		/// </remarks>
+		void EmitWalk(Writer code, WordPlan words, string chosen, string number)
+		{
+			var walker = machine.WalkReader();
+			var before = machine.WordsBefore();
+			var count  = "wn" + number;
+			var way    = "wy" + number;
+			var at     = "wk" + number;
+			var found  = "wf" + number;
+			var walks  = "wa" + number;
+			var walked = "wz" + number;
+			var ended  = "we" + number;
+			var node   = "wt" + number;
+			var holds  = "wh" + number;
+			var said   = "ws" + number;
+			var quiet  = "wq" + number;
+			var fold   = words.Fold ? "true" : "false";
+			var fails  = machine.KeepsDoors && !words.Before;
+
+			code.Line($"var {walks} = {words.Table}[{chosen} + 2] != 0;");
+
+			if (fails)
+				code.Line($"var {quiet} = -1;");
+
+			// The look behind is the same for every word: where it refuses, the loop says so for each.
+			if (words.Behind is { } behind)
+			{
+				code.Line();
+
+				using (code.Block($"if ({walks} && p > 0)"))
+				{
+					code.Line($"c = {machine.ReadAt("p - 1")};");
+					code.Line($"{walks} = !({CSharpEmitter.Test(behind.Test, machine.Tabulate)});");
+				}
+			}
+
+			code.Line();
+
+			using (code.Block($"if ({walks})"))
+			{
+				code.Line($"var {walked} = {walker}(text, p, {words.Table}, {words.Table}[{chosen} + 2], {fold});");
+				code.Line();
+
+				using (code.Block($"if ({walked} > 0)"))
+				{
+					code.Line($"var {node} = {walked} >> 15;");
+					code.Line($"var {ended} = p + ({walked} & 0x7FFF);");
+					code.Line();
+
+					// A word the loop has gone past, where it came back to the group, is not one it finds again.
+					using (words.Ways ? code.Block($"if ({words.Table}[{node}] - 1 >= {at})") : null)
+					{
+						code.Line($"var {holds} = true;");
+						code.Line();
+
+						using (code.Block($"if ({machine.RawWithin(ended)})"))
+						{
+							code.Line($"c = {machine.ReadAt(ended)};");
+							code.Line($"{holds} = !({CSharpEmitter.Test(words.Continues, machine.Tabulate)});");
+						}
+
+						code.Line();
+
+						using (code.Block($"if ({holds})"))
+						{
+							code.Line($"var {said} = (int){words.Table}[{node} + 1];");
+							code.Line();
+
+							using (code.Block($"if ({said} != 0)"))
+							{
+								// A quiet reading from the first word: the furthest the looks of the words
+								// before refused, and the end of the input where one of them stood there.
+								if (machine.KeepsDoors)
+								{
+									using (code.Block($"if (failure.Quiet && {at} == 0)"))
+									{
+										code.Line($"if (failure.Looking == 0 && p + {words.Table}[{said} + 1] > failure.Position)");
+										code.Then($"failure.Position = p + {words.Table}[{said} + 1];");
+										code.Line();
+										code.Line($"if ({words.Table}[{said} + 2] != 0 && {machine.RawPast(ended)} && p + 1 > failure.OutOfInput)");
+										code.Then("failure.OutOfInput = p + 1;");
+									}
+
+									code.Line("else");
+								}
+
+								code.Then($"{before}(text, p, {words.Table}, {said}, {at}, ref failure);");
+							}
+
+							code.Line();
+
+							if (words.Ways)
+							{
+								code.Line($"if ({way} >= 0 && {words.Table}[{node}] - 1 > {at})");
+								code.Then($"ways.Next({way}, {words.Table}[{node}] - 1, {count} - 1);");
+								code.Line();
+							}
+
+							code.Line($"{found} = {ended};");
+						}
+
+						if (fails)
+						{
+							code.Line("else");
+							code.Then($"{quiet} = ({walked} & 0x7FFF) << 1;");
+						}
+					}
+				}
+
+				if (fails)
+				{
+					code.Line("else");
+					code.Then($"{quiet} = ~{walked};");
+				}
+			}
+
+			code.Line();
+
+			if (!fails)
+				return;
+
+			// Found no word: a quiet reading from the first word fails as the loop would have.
+			using (code.Block($"if ({quiet} >= 0 && {at} == 0 && failure.Quiet)"))
+			{
+				code.Line($"if (failure.Looking == 0 && p + ({quiet} >> 1) > failure.Position)");
+				code.Then($"failure.Position = p + ({quiet} >> 1);");
+				code.Line();
+				code.Line($"if (({quiet} & 1) != 0 && p + 1 > failure.OutOfInput)");
+				code.Then("failure.OutOfInput = p + 1;");
+				code.Line();
+
+				if (words.Ways)
+				{
+					code.Line($"if ({way} >= 0 && {count} > 1)");
+					code.Then($"ways.Next({way}, {count} - 1, {count} - 1);");
+					code.Line();
+				}
+
+				code.Line(Fails());
+			}
+
+			code.Line();
 		}
 	}
 
