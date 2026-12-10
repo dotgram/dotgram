@@ -847,12 +847,14 @@ sealed partial class Machine
 			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
 			// the top, which nothing called.
 			_withinLexeme = ReadsOneLexeme(rule);
+			_lexemeFromTheTop = _withinLexeme && ReadFromTheTop(rule);
 
 			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
 				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
 				: Compile(graph.Bodies[rule], Return, Follows(rule));
 
-			_withinLexeme = false;
+			_withinLexeme     = false;
+			_lexemeFromTheTop = false;
 
 			_frame = "call";
 			var entry = _states[_entries[rule] - First];
@@ -1538,6 +1540,13 @@ sealed partial class Machine
 
 	/// <summary>Whether the states being compiled are a rule's own that reads one lexeme.</summary>
 	bool _withinLexeme;
+
+	/// <summary>
+	/// Whether the states being compiled are a lexeme's own that a publication also reads from the top (<see
+	/// cref="ReadFromTheTop"/>): read so, on the arena's first entry, it is no lexeme — nothing called it — and is said
+	/// by what its body wanted, as any rule is (<see cref="RecordGivenBack"/>).
+	/// </summary>
+	bool _lexemeFromTheTop;
 
 
 	/// <summary>
@@ -4455,6 +4464,17 @@ sealed partial class Machine
 								atScan.Line($"goto {Label(atScan, _fail)};");
 							}
 
+							// A rule that is nothing but a look is refused where it began, and says what the look
+							// says there (LookSaid): mostly nothing, as the reading in place — a buffer's, which
+							// scans nothing — says it. Not its name as written, which is what a call said by what
+							// can begin it falls back to where nothing can.
+							else if (!_seamRule && Unheld(_graph.Bodies[rule]) is Node.Lookahead look && LookSaysNothing(look))
+							{
+								atScan.Line("p = -1 - scanned;");
+								atScan.Line(Cleared());
+								atScan.Line($"goto {Label(atScan, _fail)};");
+							}
+
 							// Refused at its first character, the call is said as any call not begun is
 							// (docs/syntax.md §7.5): a rule that reads one lexeme by its name, any other
 							// by what can begin it, as a reader says it. Past it the scan cannot tell what
@@ -7296,8 +7316,20 @@ sealed partial class Machine
 
 		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
 		// ended (docs/syntax.md §7.5), `Digit+` its next digit.
-		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0 || _withinLexeme && !_lowering)
+		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0)
 			return;
+
+		if (_withinLexeme && !_lowering)
+		{
+			// But where a publication reads the lexeme from the top, its states run on the arena's first entry too, and
+			// there nothing called it: it is said by what its body wanted, a turn refused where it began beside what
+			// follows, as a method lowered from it says it (`("ab"* | "aa") & 'c'` on `b`: `"ab", 'c' or "aa"`). Where a
+			// rule calls it, it is still not asked.
+			if (_lexemeFromTheTop)
+				writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null && call == 0"));
+
+			return;
+		}
 
 		if (!_lowering)
 		{
@@ -8924,10 +8956,23 @@ sealed partial class Machine
 	/// </summary>
 	string LookSaid(Node look)
 	{
-		var ends = look is Node.Lookahead { BeforeSegmentEnd: true } || IsEndOfInput(look) ||
-			look is Node.Lookahead(false, var refused) && IsSegmentAny(refused);
+		return LookIsAnEnd(look) || LooksNamedByLexeme ? DeclareExpected(Displays(look)) : "null";
+	}
 
-		return ends || LooksNamedByLexeme ? DeclareExpected(Displays(look)) : "null";
+	/// <summary>Whether a look is the end of the input or of a segment, which its refusal says (<see cref="LookSaid"/>).</summary>
+	bool LookIsAnEnd(Node look)
+	{
+		return look is Node.Lookahead { BeforeSegmentEnd: true } || IsEndOfInput(look) ||
+			look is Node.Lookahead(false, var refused) && IsSegmentAny(refused);
+	}
+
+	/// <summary>
+	/// Whether a look's refusal names nothing at all where it is read here: not the end of the input or of a segment,
+	/// not inside a lexeme, and not a positive look whose body reads a lexeme, which names it (<see cref="LookSaid"/>).
+	/// </summary>
+	bool LookSaysNothing(Node.Lookahead look)
+	{
+		return !LookIsAnEnd(look) && !LooksNamedByLexeme && !(look.IsPositive && ReadsALexeme(look.Body));
 	}
 
 	/// <summary>
@@ -9799,6 +9844,16 @@ sealed partial class Machine
 			Node.Element { Categories.Count: 0, References.Count: 0 } element => Covered(inventory, element),
 			Node.Choice choice                                                => [.. choice.Nodes.SelectMany(one => Displays(one, leading)).Distinct()],
 			Node.Sequence { Nodes.Count: > 0 } sequence                       => Displays(sequence.Nodes[0], leading),
+
+			// What holds a node and reads nothing of its own is said by what it holds, as over characters (Lead): printed
+			// as written, a group of kinds is the kinds' numbers, `('\u0004' | '\u0005')+`, which name nothing.
+			Node.Repeat  (var body, _, _) when leading                        => Displays(body, leading),
+			Node.Counted (var body, _, _) when leading                        => Displays(body, leading),
+			Node.Capture (_, var body)    when leading                        => Displays(body, leading),
+			Node.Construct(var body, _)   when leading                        => Displays(body, leading),
+			Node.Atomic  (var body)       when leading                        => Displays(body, leading),
+			Node.Marked  (var body, _)    when leading                        => Displays(body, leading),
+			Node.Bind    (_, var body, _) when leading                        => Displays(body, leading),
 			_                                                                 => [node.ToString()],
 		};
 	}

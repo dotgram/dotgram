@@ -251,14 +251,14 @@ sealed partial class Machine
 	/// </summary>
 	bool ScanSaysAll(RuleSymbol rule)
 	{
-		return _graph.Bodies.TryGetValue(rule, out var body) && Says(Bare(body));
+		return _graph.Bodies.TryGetValue(rule, out var body) && Says(Unheld(body));
 
 		bool Says(Node node)
 		{
 			return node switch
 			{
-				Node.Choice(var alternatives) { Selection: null } => alternatives.All(one => One(Bare(one))),
-				Node.Repeat(var turn, var min, _) when min <= 1 => One(Bare(turn)) || AnythingBut(Bare(turn)) is not null,
+				Node.Choice(var alternatives) { Selection: null } => alternatives.All(one => One(Unheld(one))),
+				Node.Repeat(var turn, var min, _) when min <= 1 => One(Unheld(turn)) || AnythingBut(Unheld(turn)) is not null,
 				// A look reads nothing: whatever refuses it refuses where the rule began.
 				Node.Lookahead                  => true,
 				_ => One(node),
@@ -276,24 +276,28 @@ sealed partial class Machine
 				Node.Element                    => true,
 				Node.Literal({ Length: 1 })     => true,
 				Node.Call(var called, { Count: 0 }) => IsAny(node) || called.IsBuiltIn && called.Name == "any" || OneCharacterRule(called, []),
-				Node.Choice(var alternatives) { Selection: null } => alternatives.All(one => One(Bare(one))),
+				Node.Choice(var alternatives) { Selection: null } => alternatives.All(one => One(Unheld(one))),
 				_                               => false,
 			};
 		}
+	}
 
-		static Node Bare(Node node)
-		{
-			while (true)
-				switch (node)
-				{
-					case Node.Atomic(var inside):     node = inside; break;
-					case Node.Capture(_, var inside): node = inside; break;
-					case Node.Marked(var inside, _):  node = inside; break;
-					case Node.Construct(var inside, _): node = inside; break;
-					case Node.Sequence([var only]):   node = only; break;
-					default:                          return node;
-				}
-		}
+	/// <summary>
+	/// A node past what holds it and reads nothing of its own — braces, a capture, a mark, a construction, a sequence
+	/// of one — as a scan's refusal sees it (<see cref="ScanSaysAll"/>).
+	/// </summary>
+	static Node Unheld(Node node)
+	{
+		while (true)
+			switch (node)
+			{
+				case Node.Atomic(var inside):     node = inside; break;
+				case Node.Capture(_, var inside): node = inside; break;
+				case Node.Marked(var inside, _):  node = inside; break;
+				case Node.Construct(var inside, _): node = inside; break;
+				case Node.Sequence([var only]):   node = only; break;
+				default:                          return node;
+			}
 	}
 
 	/// <summary>The rules a rule with a seam woven into its body calls with no arguments.</summary>

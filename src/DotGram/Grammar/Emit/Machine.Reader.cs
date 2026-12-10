@@ -3564,8 +3564,7 @@ sealed partial class Machine
 			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
 			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
 			var before =
-				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
-				"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
+				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || {NamedHere};";
 
 			return (before, () =>
 			{
@@ -3576,6 +3575,15 @@ sealed partial class Machine
 					$"{(machine.SpeaksWithin(called) ? "true" : "false")});");
 			});
 		}
+
+		/// <summary>
+		/// How many sets tied where the furthest refusal stands, -1 where nothing is named there: what a call's
+		/// refusal is told from afterwards (<see cref="Lexeme"/>, Refuse_DotGram_Gave). A refusal there that named
+		/// nothing — the place where the reading began, before anything was refused — keeps <c>Expected</c> null and
+		/// ties what is named after it; those sets count, or what a call gives back wipes them.
+		/// </summary>
+		const string NamedHere =
+			"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0";
 
 		void EmitCall(Writer code, Node call, RuleSymbol called)
 		{
@@ -3636,7 +3644,7 @@ sealed partial class Machine
 			if (kept is not null)
 				code.Line(
 					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
-					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
+					$"var {kept}c = {NamedHere};");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");

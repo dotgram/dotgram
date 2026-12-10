@@ -407,7 +407,7 @@ namespace DotGram.Snapshots
 				var b7 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 31);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				c = text[p];
@@ -502,7 +502,7 @@ namespace DotGram.Snapshots
 							break;
 						}
 					default:
-						RefusedSet_DotGram(ref failure, p, 31);
+						RefusedSet_DotGram(ref failure, p, 8);
 						return -1;
 				}
 				return p;
@@ -570,7 +570,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 32);
+					RefusedSet_DotGram(ref failure, p, 31);
 					return -1;
 				}
 				return p;
@@ -5394,8 +5394,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQY\u005B\u005D\u005FaAaCaGaIaKaMaRaTaVaXaZa\u005Ca\u005Eb@bBbDbFbHbJbQbSbVBABBBCBDBEBFBGBHHIJKLMNOBPBQBRBSBTDTSRBUBVBWEWTSRBBBXBYBHBZBAB\u005BBCB\u005CB\u005DB\u005EB\u005FGDEFGBCBQBa@CaAa@";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[35], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQXZ\u005C\u005Ea@aBaFaHaJaLaQaSaUaWaYa\u005Ba\u005Da\u005FbAbCbEbGbIbKbMBABBBCBDBEBFBGBHGDEFGBCBIBJBKBLBMDMLKBNBOBPEPMLKBBBQBRBHBSBABTBCBUBVBWBXBJBYCZY";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[34], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"']'",
@@ -5406,13 +5406,6 @@ namespace DotGram.Snapshots
 					"Long",
 					"Heredoc",
 					"\"<<\"",
-					"r: '\\u0004' => (\"raw:\" + r)",
-					"s: '\\u0005' => (\"str:\" + s)",
-					"l: '\\u0006' => (\"long:\" + l)",
-					"h: Heredoc => (\"doc:\" + h)",
-					"a: '\\u0008' & '\\u0001' & b: '\\u0008' => (\"shift:\" + a + \",\" + b)",
-					"n: '\\u0008' => (\"name:\" + n)",
-					"'\\u0002' & i: '\\u0008' & '\\u0003' => (\"index:\" + i)",
 					"Item",
 					"end of input",
 					"'\\r'",
@@ -5438,7 +5431,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[35];
+				starts = new int[34];
 
 				for (var i = 0; i < starts.Length; i++)
 				{
