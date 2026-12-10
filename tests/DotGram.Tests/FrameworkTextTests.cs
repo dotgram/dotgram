@@ -77,13 +77,14 @@ public sealed class FrameworkTextTests
 	{
 		const string package = "DotGram.Sql";
 
-		var path      = Built("DotGramFloor", package);
-		var generated = GeneratedSources(path).Values.ToList();
-		var floor     = MetadataReference.CreateFromFile(path);
-		var framework = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
-		var options   = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable);
-		var empty     = CSharpCompilation.Create("Consumer", [], [.. Directory.GetFiles(framework, "*.dll").Where(Managed).Select(static one => MetadataReference.CreateFromFile(one)), floor], options);
-		var assembly  = (IAssemblySymbol)empty.GetAssemblyOrModuleSymbol(floor)!;
+		var path       = Built("DotGramFloor", package);
+		var generated  = GeneratedSources(path).Values.ToList();
+		var floor      = MetadataReference.CreateFromFile(path);
+		var framework  = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+		var references = Directory.GetFiles(framework, "*.dll").Where(Managed).Select(static one => MetadataReference.CreateFromFile(one));
+		var options    = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable);
+		var empty      = CSharpCompilation.Create("Consumer", [], [.. references, floor], options);
+		var assembly   = (IAssemblySymbol)empty.GetAssemblyOrModuleSymbol(floor)!;
 
 		// Every public bool TryParse…(string, out T) the generator wrote into the package, T a class, called once and its
 		// value read. A method of that name the package wrote by hand is its own business.
@@ -105,17 +106,20 @@ public sealed class FrameworkTextTests
 
 		Assert.True(count > 0, package + " publishes no bool TryParse…(string, out T)");
 
-		var consumer = empty.AddSyntaxTrees(CSharpSyntaxTree.ParseText($"static class Reads\n{{\n\tstatic void Read()\n\t{{\n{calls}\t}}\n}}\n", cancellationToken: TestContext.Current.CancellationToken));
-		var said     = consumer.GetDiagnostics(TestContext.Current.CancellationToken).Where(static one => one.Severity >= DiagnosticSeverity.Warning).ToList();
+		var cancel   = TestContext.Current.CancellationToken;
+		var source   = $"static class Reads\n{{\n\tstatic void Read()\n\t{{\n{calls}\t}}\n}}\n";
+		var consumer = empty.AddSyntaxTrees(CSharpSyntaxTree.ParseText(source, cancellationToken: cancel));
+		var said     = consumer.GetDiagnostics(cancel).Where(static one => one.Severity >= DiagnosticSeverity.Warning).ToList();
+		var warned   = said.Where(static one => one.Id == "CS8602").Select(static one => one.Location.GetLineSpan().StartLinePosition.Line).ToHashSet();
+		var lines    = calls.ToString().Split('\n');
 
 		Assert.DoesNotContain(said, static one => one.Severity == DiagnosticSeverity.Error);
-		var warned = said.Where(static one => one.Id == "CS8602").Select(static one => one.Location.GetLineSpan().StartLinePosition.Line).ToHashSet();
-		var lines  = calls.ToString().Split('\n');
 
-		// The line of each read is two below its call, and the calls begin on the fifth line of the class.
+		// The calls begin on the fifth line of the source, and each is read on the line after it.
 		Assert.True(
 			warned.Count == count,
-			"Not told the value may be null:\n" + string.Join("\n", lines.Where((line, index) => line.Contains("out var", StringComparison.Ordinal) && !warned.Contains(index + 5))));
+			"Not told the value may be null:\n" +
+				string.Join("\n", lines.Where((line, index) => line.Contains("out var", StringComparison.Ordinal) && !warned.Contains(index + 5))));
 	}
 
 	static IEnumerable<IMethodSymbol> Methods(INamespaceSymbol space)
