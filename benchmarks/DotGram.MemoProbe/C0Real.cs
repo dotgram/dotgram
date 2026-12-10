@@ -302,6 +302,8 @@ static partial class C0Gate
 		tally.Add($"grammars the generator refuses ({rendering}): {id}");
 	}
 
+	static readonly object DumpLock = new();
+
 	static void Example(string kind, int seed, int index, string text, Grammar g, params string[] answers)
 	{
 		Console.WriteLine($"EXAMPLE|{kind}|seed {seed} grammar {index} input '{text}'\u0001{C0Text.Show(g)}\u0001{string.Join("\u0001", answers)}");
@@ -532,6 +534,14 @@ static partial class C0Gate
 		{
 			tally.Add("readings the generator's two renderings answer differently (message included)");
 			Example("the generator's renderings differ", seed, index, text, g, "methods: " + methods, "engine:  " + engine);
+
+			var dump = Environment.GetEnvironmentVariable("C0_DUMP");
+
+			if (dump != null)
+			{
+				lock (DumpLock)
+					File.AppendAllText(dump, $"{seed}\t{index}\t{text.Replace("\t", "\\t")}\t{C0Text.Show(g)}\t{methods}\t{engine}\n");
+			}
 		}
 	}
 

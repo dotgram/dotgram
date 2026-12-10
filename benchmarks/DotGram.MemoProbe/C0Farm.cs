@@ -158,6 +158,17 @@ static class C0Farm
 					{
 						var index = 0;
 
+						var keep = Environment.GetEnvironmentVariable("C0_SOURCES");
+
+						if (keep != null)
+						{
+							Directory.CreateDirectory(keep);
+							File.WriteAllText(Path.Combine(keep, name + ".gram"), real.Gram);
+
+							foreach (var source in result.Sources)
+								File.WriteAllText(Path.Combine(keep, name + "-" + mine.Count + ".cs"), source.Text);
+						}
+
 						foreach (var source in result.Sources)
 							mine.Add(CSharpSyntaxTree.ParseText(source.Text, Parse, string.Create(CultureInfo.InvariantCulture, $"{name}-{index++}.cs"), Encoding.UTF8));
 
