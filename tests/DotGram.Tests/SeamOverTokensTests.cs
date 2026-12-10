@@ -120,6 +120,14 @@ public sealed class SeamOverTokensTests
 		["look-tail"]               = "Start = Lexical.Word ~ ?!Lexical.Word\n",
 		["glue-into-call"]          = "R = Lexical.Num | '(' & Lexical.Word & ')'\nStart = Lexical.Word ~ R\n",
 		["star-then-glue"]          = "Start = Lexical.Word* ~ Lexical.Num\n",
+		["k1-fold-after"]           = "Start = '(' & A* & ')'\nA = A & '-' & Lexical.Num | Lexical.Num\n",
+		["k2-fold-before"]          = "A = A & '-' & Lexical.Num | Lexical.Num\nStart = '(' & A* & ')'\n",
+		["k3-recover"]              = "Start = '(' & A* & ')'\nA = '[' & (Lexical.Word & ';')* recover ']' & ']' | Lexical.Num\n",
+		["k4-change-after"]         = "Start = Lexical.Num & C* & ';'\nC = trivia & ?=(Lexical.Word & '-') & Lexical.Word & '-'\n",
+		["k5-change-before"]        = "C = trivia & ?=(Lexical.Word & '-') & Lexical.Word & '-'\nStart = Lexical.Num & C* & ';'\n",
+		["k6-change-noseam"]        = "C = ?=(Lexical.Word & '-') & Lexical.Word & '-'\nStart = Lexical.Num & C* & ';'\n",
+		["k7-backtrack"]            = "Start = '(' & (Lexical.Num & ';' | Lexical.Word? ~ Lexical.Num)\n",
+		["k8-depth2-seq"]           = "Start = '(' & (Lexical.Word+ | ',')* & ')'\n",
 	};
 
 	/// <summary>The reviewed grammars that are read over characters, with GRAM5004, and why.</summary>
@@ -133,19 +141,15 @@ public sealed class SeamOverTokensTests
 		["star-then-glue"] = "a run before a glue: no turns past the seam, some tight",
 		["both-ctx-run"]   = "a rule that may read nothing, called past a seam and tight",
 		["both-ctx-opt"]   = "the same with an optional",
+		["k7-backtrack"]   = "an optional beside a glue, after a seam, in a choice",
 		["recover-run"]    = "a run that recovers is not written out",
-		["nest-2"]         = "a run whose turn holds a run that would be written out too",
-		["nest-4"]         = "the same, deeper",
-		["nest-6"]         = "the same, deeper",
-		["nest-8"]         = "the same, deeper",
-		["nest-10"]        = "the same, deeper",
-		["nest-12"]        = "the same, deeper",
 	};
 
 	/// <summary>
-	/// The deepest of the nested runs are compiled and not read: they fall back to characters, and
-	/// what grows with their depth is the reading over characters. A review also timed sixteen
-	/// levels, which compiles for most of a minute in that reading and is left out.
+	/// The deepest of the nested runs are compiled and not read: what their parsers come to grows
+	/// with the depth, on base as well (twelve levels write some forty megabytes of C# here and
+	/// three on base), and reading them would test the C# compiler. A review also timed sixteen
+	/// levels, which is left out.
 	/// </summary>
 	static readonly HashSet<string> CompiledOnly = ["nest-10", "nest-12"];
 
@@ -159,7 +163,8 @@ public sealed class SeamOverTokensTests
 		"- +a", "a-b", "a - b", "a--b", "ab:1;", "ab :1;", "ab: 1;", "ab:1 ;", "=1", "= 1", "=-1", "= -1", "= - 1",
 		"-1", "- 1", "1", "()", "( )", "1ab;", "1 ab;", "1a b;", "1;", "a1 2", "a 1 2", "a12", "a(1)", "a (1)",
 		"a(;)", "a (;)", "ab;cd;", "ab cd;", "ab;cd ;", "(a;b)", "(a b;)", "a1b", "a1 b", "1a1b", "1 a 1 b", "a;",
-		"a ;", "a1;", "a 1;"
+		"a ;", "a1;", "a 1;", "(1-2)", "( 1 - 2 1)", "(1 -2 3)", "([a;]1)", "([a;b;] [x] 2)", "1 a-;", "1 a- b-;",
+		"1a-b-;", "1 a -;", "(,)", "(ab, cd)", "(ab cd,ef)", "( 1", "(1;", "(a1", "(a 1", "(1"
 	];
 
 	public static TheoryData<string> Names => [.. Grammars.Keys];
@@ -202,7 +207,8 @@ public sealed class SeamOverTokensTests
 			OverCharacters.ContainsKey(name),
 			result.Diagnostics.Any(static one => one.Id == "GRAM5004"));
 
-		EmittedCode.Quiet(result.Diagnostics, "GRAM4018", "GRAM5004");
+		// A recovery runs on the shared engine over tokens (GRAM5005), which is not what is asked here.
+		EmittedCode.Quiet(result.Diagnostics, "GRAM4018", "GRAM5004", "GRAM5005");
 
 		if (CompiledOnly.Contains(name))
 			return;

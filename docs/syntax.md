@@ -1901,11 +1901,9 @@ between the two tokens on the way the parse took, so `'(' & Word? ~ Num` reads `
 there is no word, the seam after the bracket is the last thing crossed — and not `(a 1`. A
 grammar in which one token is reached past a seam on one way and with none on another, as
 `Num` is there, has no single answer for that place over tokens, and is read over characters
-with a `GRAM5004` that names the token. So is one with a run whose turns meet with no seam
-and which is entered past one, where the run recovers or its turn holds another such run:
-over tokens the first turn of such a run is written out in front of the others, and a run
-that recovers is not written out, nor one whose turn would be copied with a run of its own,
-twice the parser for every level of nesting.
+with a `GRAM5004` that names the token. So is one with a run that recovers, whose turns meet
+with no seam and which is entered past one: over tokens the first turn of such a run is
+written out in front of the others, and a run that recovers is not.
 
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.
