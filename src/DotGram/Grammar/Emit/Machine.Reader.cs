@@ -535,6 +535,9 @@ sealed partial class Machine
 		var entries = new Writer(0);
 		var entryPoints = new List<(RuleSymbol Rule, bool Ends)>();
 
+		// The parts printed so far, by their text: shared by every rule of the reader (PrintedParts).
+		var printed = new Dictionary<string, string>(StringComparer.Ordinal);
+
 		using (file.Indent())
 		{
 			foreach (var rule in rules)
@@ -601,7 +604,8 @@ sealed partial class Machine
 
 				reader.Memoised = slot >= 0 && Tracing is not null;
 
-				var body = slot >= 0 ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
+				var body  = slot >= 0 ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
+				var parts = body is null ? null : PrintedParts(reader, printed, ref body);
 
 				if (body is not null && !body.Contains(Tracing is null ? "return -1;" : "goto Failed;", StringComparison.Ordinal))
 					slot = -1;
@@ -635,14 +639,18 @@ sealed partial class Machine
 					}
 
 					if (body is null)
-						reader.Render(file, _graph.Bodies[rule], FollowOf(rule));
-					else if (slot < 0 || !MemoBody(file, rule, slot, body))
+					{
+						body  = reader.Render(_graph.Bodies[rule], FollowOf(rule));
+						parts = PrintedParts(reader, printed, ref body);
+					}
+
+					if (slot < 0 || !MemoBody(file, rule, slot, body))
 						file.Write(body);
 				}
 
 				file.Line();
 
-				foreach (var (name, taken, part) in reader.Parts)
+				foreach (var (name, taken, part) in parts!)
 				{
 					// A part only a failure reaches is kept out of the method that calls it, so
 					// that the hot one stays small (EmitRecovering).
@@ -730,6 +738,93 @@ sealed partial class Machine
 
 		return file.ToString();
 	}
+
+	/// <summary>
+	/// The parts of a rule as they print: each with the calls in it renamed to the methods kept,
+	/// and without the parts whose text a part printed already has.
+	/// </summary>
+	/// <param name="printed">The text of every part printed so far in this reader, and its name.</param>
+	/// <param name="body">The rule's body, whose calls are renamed too.</param>
+	/// <remarks>
+	/// <para>
+	/// A part is written once for every node and set of terms it is read under
+	/// (<c>ReaderWriter.Called</c>), but two of those can still come to the same text: the same
+	/// construct written at two places of a grammar, or under two continuations that decide
+	/// nothing differently. Two methods of one struct with the same parameters and the same
+	/// text do the same thing — everything they name, the fields, the other methods, the sets
+	/// and the trace's frames, is named by that text — so the second is a call to the first.
+	/// </para>
+	/// <para>
+	/// Compared as they print: the attribute a cold part carries, its parameters and its body,
+	/// with the parts it calls already renamed to those kept, so that two parts become one once
+	/// what they call has. A part's name is not in its own text (a part does not call itself; a
+	/// rule's recursion goes through the rule's method), so nothing else needs to be left out.
+	/// A reader's parts carry no <c>#line</c>; were one to, the same text would map to the same
+	/// place, and merging would lose nothing. A trace build is compared the same way: its frames
+	/// are numbers in the text, so two parts of one text trace alike.
+	/// </para>
+	/// <para>
+	/// The rule's body is not merged with anything: it is what a call of the rule enters, what
+	/// the trace and the counts enter, and what a stack shows by the rule's name.
+	/// </para>
+	/// </remarks>
+	static List<(string Name, string Taken, string Body)> PrintedParts(
+		ReaderWriter reader, Dictionary<string, string> printed, ref string body)
+	{
+		var parts    = reader.Parts;
+		var index    = new Dictionary<string, int>(StringComparer.Ordinal);
+		var kept     = new (string Name, string Taken, string Body)?[parts.Count];
+		var renamed  = new Dictionary<string, string>(StringComparer.Ordinal);
+		var compared = new bool[parts.Count];
+
+		for (var i = 0; i < parts.Count; i++)
+			index[parts[i].Name] = i;
+
+		string Renamed(string text)
+		{
+			return renamed.Count == 0 ? text : CalledName.Replace(text, one => renamed.TryGetValue(one.Value, out var to) ? to : one.Value);
+		}
+
+		// The parts a part calls are compared before it, so that its text is compared with theirs renamed.
+		void Compare(int i)
+		{
+			if (compared[i])
+				return;
+
+			compared[i] = true;
+
+			var (name, taken, text) = parts[i];
+
+			foreach (System.Text.RegularExpressions.Match call in CalledName.Matches(text))
+				if (index.TryGetValue(call.Value, out var callee))
+					Compare(callee);
+
+			text = Renamed(text);
+
+			var key = (reader.Cold.Contains(name) ? "cold " : "") + taken + "\n" + text;
+
+			if (printed.TryGetValue(key, out var first))
+			{
+				renamed[name] = first;
+			}
+			else
+			{
+				printed.Add(key, name);
+				kept[i] = (name, taken, text);
+			}
+		}
+
+		for (var i = 0; i < parts.Count; i++)
+			Compare(i);
+
+		body = Renamed(body);
+
+		return [.. kept.Where(static one => one is not null).Select(static one => one!.Value)];
+	}
+
+	/// <summary>A name called in a method's text: what a part's name is looked up by.</summary>
+	static readonly System.Text.RegularExpressions.Regex CalledName =
+		new(@"\b[A-Za-z_]\w*(?=\()", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
 	/// <summary>
 	/// The way back into a rule: the tape, as a loop.
