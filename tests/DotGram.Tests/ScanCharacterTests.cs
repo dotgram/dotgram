@@ -239,18 +239,11 @@ public sealed class ScanCharacterTests
 			foreach (var carrier in new[] { CarrierKind.Immediate, CarrierKind.Deferred })
 				foreach (var buffered in new[] { false, true })
 				{
-					var result = GramCompiler.Compile(grammar + "\nparse Start\n", new GramCompilerOptions
-					{
-						ClassName     = "Grammar",
-						CSharpScanner = RoslynCSharpScanner.Instance,
-						Direct        = direct,
-						Carrier       = carrier,
-						BufferedInput = buffered,
-					});
+					var result = Compiled(grammar, direct, carrier, buffered);
 
 					Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
-					var way = $"{(direct ? "reader" : "engine")} {carrier}{(buffered ? " buffered" : "")}";
+					var way = $"{string.Join("+", MachineAxis.Machines(result))} {carrier}{(buffered ? " buffered" : "")}";
 
 					CollectibleContext.Run(
 						nameof(ScanCharacterTests),
@@ -276,6 +269,54 @@ public sealed class ScanCharacterTests
 				}
 
 		return wrong;
+	}
+
+	/// <summary>
+	/// The grammar built for methods, lowered to the flat machine where it can be, or for the engine with nothing
+	/// lowered: the engine is held to the semantics even where the shape is simple enough to be read flat.
+	/// </summary>
+	static GramCompilation Compiled(string grammar, bool direct, CarrierKind carrier, bool buffered)
+	{
+		var options = new GramCompilerOptions
+		{
+			ClassName     = "Grammar",
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Direct        = direct,
+			Carrier       = carrier,
+			BufferedInput = buffered,
+		};
+
+		return MachineAxis.Compile(grammar + "\nparse Start\n", options, lowers: direct);
+	}
+
+	/// <summary>
+	/// Every row is read by the engine where the engine is asked for, and the rows read by methods reach both the flat
+	/// machine and the methods between them.
+	/// </summary>
+	[Fact]
+	public void The_readings_reach_every_machine()
+	{
+		var reached = new SortedSet<string>(StringComparer.Ordinal);
+		var wrong   = new List<string>();
+
+		foreach (var row in Rows)
+		{
+			var grammar = row.Data.Item1;
+
+			foreach (var direct in new[] { true, false })
+				foreach (var buffered in new[] { false, true })
+				{
+					var machines = MachineAxis.Machines(Compiled(grammar, direct, CarrierKind.Immediate, buffered));
+
+					if (!direct && !machines.SequenceEqual(["engine"]))
+						wrong.Add($"the engine{(buffered ? " buffered" : "")} is {string.Join("+", machines)}:\n{grammar}");
+
+					reached.UnionWith(machines);
+				}
+		}
+
+		Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+		Assert.Equal(["engine", "flat", "methods"], reached);
 	}
 
 	static bool Read(Assembly assembly, string input, bool buffered)
