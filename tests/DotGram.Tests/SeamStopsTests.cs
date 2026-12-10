@@ -34,6 +34,8 @@ public sealed class SeamStopsTests
 	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",   " x",      "q")]
 	// A choice no two alternatives of which begin alike stops only where a turn begins.
 	[InlineData("(' ' | '\\t' | \"--\")*",                    " \t-",    "x")]
+	// Or none can be read at one place, by a literal that folds: `"ab"i` against `"ac"`.
+	[InlineData("(' ' | \"ab\"i | \"ac\")*",                   " aA",     "bBcx")]
 	// Comments that read one way, unbraced: a block comment ends only after its first close, an escaped string only
 	// at a quote no escape stands before, and a nested one where its pairs balance; so each stops only where it
 	// begins, and a choice of them only where one of them does.
@@ -249,24 +251,28 @@ public sealed class SeamStopsTests
 
 	/// <summary>
 	/// What <see cref="Determinism.Contained"/> says of a seam, held to every reading the parser has of it: the seam read
-	/// alone from the start of every text of up to six characters of its own, a guard after it noting where each
-	/// reading ends and refusing it, so that every reading is handed over; what may follow is anything, so that no
-	/// reading is ruled out by what follows. Every place a reading stops short of the longest stands before a
-	/// character the answer names.
+	/// alone from the start of every text of up to six characters of its own (ten for nested comments, which reach two
+	/// levels at eight), a guard after it noting where each reading ends and refusing it, so that every reading is
+	/// handed over; what may follow is anything, so that no reading is ruled out by what follows. Every place a reading
+	/// stops short of the longest stands before a character the answer names.
 	/// </summary>
 	[Theory]
-	[InlineData("(\"ab\" | 'a')*",                                                           "ab x")]
-	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",                                     " xq")]
-	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                          " \n/*x")]
-	[InlineData("(Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))*", " \n/*x")]
-	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\"))*",                                         " /*x")]
-	[InlineData("Std.BlockComment(\"/*\", \"*/\")?",                                          " /*x")]
-	[InlineData("(' ' | Std.Escaped('\"', '\\\\'))*",                                          " \"\\a")]
-	[InlineData("(' ' | \"/*\" & (?!\"*/\" & any)* & \"*/\")*",                                 " /*x")]
-	[InlineData("(' ' | Std.BlockComment(\"rem\"i, \"end\"i))*",                                " rEeNd")]
-	[InlineData("(' ' | Std.Quoted('\\''))*",                                                  " 'x")]
-	[InlineData("(' ' | '\"' & (?!'\"' & ('\\\\' & any | any))* & '\"')*",                         " \"\\a")]
-	public void A_seam_stops_inside_what_it_read_only_where_it_is_said_to(string trivia, string alphabet)
+	[InlineData("(\"ab\" | 'a')*",                                                             "ab x",    6)]
+	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",                                    " xq",     6)]
+	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                           " \n/*x",  6)]
+	[InlineData("(Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))*", " \n/*x",  6)]
+	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\"))*",                                         " /*x",    6)]
+	[InlineData("Std.BlockComment(\"/*\", \"*/\")?",                                           " /*x",    6)]
+	[InlineData("(' ' | Std.Escaped('\"', '\\\\'))*",                                          " \"\\a",  6)]
+	[InlineData("(' ' | \"/*\" & (?!\"*/\" & any)* & \"*/\")*",                                " /*x",    6)]
+	[InlineData("(' ' | Std.BlockComment(\"rem\"i, \"end\"i))*",                               " rEeNd",  6)]
+	[InlineData("(' ' | Std.Quoted('\\''))*",                                                  " 'x",     6)]
+	[InlineData("(' ' | '\"' & (?!'\"' & ('\\\\' & any | any))* & '\"')*",                     " \"\\a",  6)]
+	// A turn whose alternatives are told apart only by a literal that folds: `"ab"i` and `"ac"` both begin with `a`.
+	[InlineData("(' ' | \"ab\"i | \"ac\")*",                                                   " aAbBc",  6)]
+	// Nested two levels deep and more, and left open inside: `/*/**/*/`, `/*/* */`, `/*/*`.
+	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\"))*",                                         " /*",    10)]
+	public void A_seam_stops_inside_what_it_read_only_where_it_is_said_to(string trivia, string alphabet, int longest)
 	{
 		var contained = Contained(trivia, seamStops: true);
 		var lines     = trivia.Split('\n');
@@ -285,7 +291,7 @@ public sealed class SeamStopsTests
 			var parse  = type.GetMethod("TryParseZz", [typeof(string)])!;
 			var texts  = new List<string> { "" };
 
-			for (var start = 0; texts[start].Length < 6; start++)
+			for (var start = 0; texts[start].Length < longest; start++)
 				foreach (var c in alphabet)
 					texts.Add(texts[start] + c);
 
