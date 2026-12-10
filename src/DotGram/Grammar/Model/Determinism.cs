@@ -38,6 +38,18 @@ static class Determinism
 		return Of(node, [], following, graph, seam);
 	}
 
+	/// <summary>The same, and how many questions the walk asked: what a test holds its work to.</summary>
+	internal static bool Of(
+		Node node, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam, out int questions)
+	{
+		var asked  = new Asked();
+		var answer = Of(node, asked, following, graph, seam);
+
+		questions = asked.Questions;
+
+		return answer;
+	}
+
 	/// <summary>
 	/// Whether a repetition can be run to its end and never asked to give any of it back.
 	/// </summary>
@@ -732,7 +744,7 @@ static class Determinism
 	/// asks of a turn before it asks whether the turn matches one way, and the continuation that
 	/// question is asked under: what follows the repetition, or another turn.
 	/// </summary>
-	static bool Turns(
+	internal static bool Turns(
 		Node body, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam,
 		out FollowSets.Continuation within)
 	{
@@ -791,9 +803,15 @@ static class Determinism
 	/// has, under the continuation each part is followed by — so the walk is a list of questions
 	/// still open, any one of which answering no answers the whole. Held on a stack of its own
 	/// rather than as a C# frame per rule and per node: a chain of calls is as long as the
-	/// grammar makes it. The questions are asked in the order the recursion asked them, and the
-	/// path of rules the walk is inside (<see cref="Asked"/>) is put down and taken up at the same
-	/// points, so what is assumed of a rule met again on the way down is what it was.
+	/// grammar makes it.
+	/// </para>
+	/// <para>
+	/// So the answer is whether every question the walk can reach answers yes where it stands, and
+	/// which questions it can reach depends on nothing but the node and its continuation. A call met
+	/// again under a continuation it has been asked under before is not walked again
+	/// (<see cref="Asked"/>), wherever the walk met it first: on the path down, where assuming yes is
+	/// how a cycle is proved at all, or in another place, where everything it reaches has been or is
+	/// being asked already. Either way nothing is left unasked, and a no anywhere is the walk's no.
 	/// </para>
 	/// </remarks>
 	static bool Of(
@@ -808,14 +826,10 @@ static class Determinism
 		{
 			var question = open.Pop();
 
+			asked.Questions++;
+
 			switch (question.Kind)
 			{
-				// Out of a rule: taken off the path, as the recursion did on its way back up.
-				case QuestionKind.Leave:
-					asked[question.Rule!].RemoveAt(asked[question.Rule!].Count - 1);
-
-					continue;
-
 				// Everything under a rule outside every cycle answered yes, which is its answer
 				// wherever it is called from (ContinuationCache.Determinate).
 				case QuestionKind.Settled:
@@ -937,8 +951,6 @@ static class Determinism
 					if (Entered(rule, question.Following))
 						break;
 
-					open.Push(new Question(QuestionKind.Leave, null, question.Following, Rule: rule));
-
 					if (kept)
 						open.Push(new Question(QuestionKind.Settled, null, question.Following, Key: key));
 
@@ -970,9 +982,18 @@ static class Determinism
 		//
 		// Met again on the way down, followed by the same thing: the question is the one already
 		// being answered, so it is assumed answered yes and the walk goes on. If the rest agrees
-		// the assumption held; if anything says no this says no with it, and the assumption goes
-		// with the path that made it. Assuming yes and checking is how "never more than one" is
-		// proved of a cycle at all.
+		// the assumption held; if anything says no this says no with it. Assuming yes and checking
+		// is how "never more than one" is proved of a cycle at all.
+		//
+		// Met again anywhere else, followed by the same thing, it is a question this walk has
+		// already asked, and everything it reaches has been asked or is still to be: the walk is
+		// one conjunction, so asking it twice can only repeat a yes, and a no would have ended the
+		// walk the first time. Each step of the walk reads nothing of a continuation but its plain
+		// half and the half after the seam (Turns, FollowSets.Precedes), so those two are the
+		// whole question. Forgotten on the way out instead, as the walk once did, a tower of rules
+		// each looping over the next — `E0 = E0 & '+' & E1 | E1` and so on down — had every level
+		// walked again from each place the level above calls it: exponentially many walks in the
+		// tower's depth.
 		//
 		// Followed by something else, it is a different question about the same rule, and it is
 		// asked. It used to be refused instead, and that refusal is what a real grammar runs
@@ -980,13 +1001,12 @@ static class Determinism
 		// a continuation of their own — `Reference`, `TypeArgs`, `Type`, `Reference` — so the one
 		// question that mattered was the one being declined.
 		//
-		// It terminates for the reason the same-question case does: a pair is put on the path
-		// before it is walked and taken off after, so no pair is entered twice on one path, and
-		// there are finitely many — a continuation is a union of the grammar's own first sets
-		// and there are finitely many of those.
+		// It terminates, and in as many calls as there are pairs of a rule and a continuation it
+		// is reached under: a pair is entered once a walk, and there are finitely many — a
+		// continuation is a union of the grammar's own first sets and there are finitely many of
+		// those.
 		//
-		// True where the question is already being answered; otherwise the pair goes on the path,
-		// and the Leave the caller pushes takes it off.
+		// True where the question has been asked; otherwise the pair is remembered as asked.
 		bool Entered(RuleSymbol rule, FollowSets.Continuation after)
 		{
 			if (asked.TryGetValue(rule, out var already))
@@ -1018,9 +1038,6 @@ static class Determinism
 		/// <summary>The part at <see cref="Question.At"/> answered yes; the one before it is next.</summary>
 		Passed,
 
-		/// <summary>The walk is out of <see cref="Question.Rule"/>.</summary>
-		Leave,
-
 		/// <summary>Everything under a rule outside every cycle answered yes, kept under <see cref="Question.Key"/>.</summary>
 		Settled,
 	}
@@ -1032,7 +1049,6 @@ static class Determinism
 		FollowSets.Continuation Following,
 		IReadOnlyList<Node>? Parts = null,
 		int At = 0,
-		RuleSymbol? Rule = null,
 		ContinuationCache.Key Key = default);
 
 	/// <summary>Whether one character tells every alternative from every other.</summary>
@@ -1075,12 +1091,26 @@ static class Determinism
 		return true;
 	}
 
-	/// <summary>Which rules the walk is inside, and under what continuations.</summary>
+	/// <summary>Which rules one walk has entered, and under what continuations.</summary>
 	/// <remarks>
-	/// The path down rather than everything met on the way: a rule is taken off again on the
-	/// way out, so meeting it twice in two places is not mistaken for recursion. More than one
-	/// continuation per rule, because a rule reached again under a different one is a
-	/// different question and gets asked.
+	/// <para>
+	/// Everything met on the way, not only the path down. The path alone is what the walk
+	/// remembered while a rule met again on it was answered no: then meeting a rule twice in two
+	/// places must not be mistaken for recursion. Since a rule met again is assumed yes and every
+	/// other question is asked, the answer is the same whichever of them a walk remembers, and
+	/// only the cost differs (<see cref="Of(Node, Asked, FollowSets.Continuation, RecognitionGraph, RuleSymbol?)"/>).
+	/// </para>
+	/// <para>
+	/// One walk's, and only for that walk. A yes inside it may rest on a question still open
+	/// above it, which another walk would not have asked; across walks only the answers of rules
+	/// outside every cycle are kept (<see cref="ContinuationCache.Determinate"/>). More than one
+	/// continuation per rule, because a rule reached under a different one is a different
+	/// question and gets asked.
+	/// </para>
 	/// </remarks>
-	sealed class Asked : Dictionary<RuleSymbol, List<FollowSets.Continuation>>;
+	sealed class Asked : Dictionary<RuleSymbol, List<FollowSets.Continuation>>
+	{
+		/// <summary>How many questions the walk has taken up, for a test to count its work by.</summary>
+		public int Questions;
+	}
 }
