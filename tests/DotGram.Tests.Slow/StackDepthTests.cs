@@ -135,11 +135,13 @@ public sealed class StackDepthTests
 	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData(CarrierKind.Deferred)]
-	[InlineData(CarrierKind.Immediate)]
-	public void Either_carrier_hands_a_deep_reading_on_rather_than_running_out(CarrierKind carrier)
+	[InlineData(CarrierKind.Deferred, false)]
+	[InlineData(CarrierKind.Immediate, false)]
+	[InlineData(CarrierKind.Deferred, true)]
+	[InlineData(CarrierKind.Immediate, true)]
+	public void Either_carrier_hands_a_deep_reading_on_rather_than_running_out(CarrierKind carrier, bool address)
 	{
-		var host = Compile(carrier);
+		var host = Compile(carrier, address: address);
 
 		foreach (var depth in new[] { 50, 200, 300, 800, 1_500 })
 		{
@@ -176,8 +178,11 @@ public sealed class StackDepthTests
 		}
 	}
 
-	/// <summary>A grammar that recurses on its own opening bracket, carried as asked.</summary>
-	static Assembly Compile(CarrierKind carrier, string grammar = Nested, string? members = null)
+	/// <summary>
+	/// A grammar that recurses on its own opening bracket, carried as asked, and probed by the address of the entry, as
+	/// on .NET 5 and later, or by a count of entries, as below.
+	/// </summary>
+	static Assembly Compile(CarrierKind carrier, string grammar = Nested, string? members = null, bool address = false)
 	{
 		var result = GramCompiler.Compile(
 			grammar,
@@ -191,7 +196,8 @@ public sealed class StackDepthTests
 
 		EmittedCode.Quiet(result.Diagnostics);
 
-		return EmittedCode.Compile(Assert.Single(result.Sources).Text, "Probe", "Carried", members);
+		return EmittedCode.Compile(
+			Assert.Single(result.Sources).Text, "Probe", "Carried", members, symbols: address ? ["NET5_0_OR_GREATER"] : null);
 	}
 
 	const string Nested =
@@ -220,11 +226,13 @@ public sealed class StackDepthTests
 	/// </para>
 	/// </remarks>
 	[Theory]
-	[InlineData(CarrierKind.Deferred)]
-	[InlineData(CarrierKind.Immediate)]
-	public void A_level_the_probe_keeps_missing_is_still_handed_on(CarrierKind carrier)
+	[InlineData(CarrierKind.Deferred, false)]
+	[InlineData(CarrierKind.Immediate, false)]
+	[InlineData(CarrierKind.Deferred, true)]
+	[InlineData(CarrierKind.Immediate, true)]
+	public void A_level_the_probe_keeps_missing_is_still_handed_on(CarrierKind carrier, bool address)
 	{
-		var host  = Compile(carrier, Beside);
+		var host  = Compile(carrier, Beside, address: address);
 		var depth = 5_000;
 		var text  = "x;" + string.Concat(System.Linq.Enumerable.Repeat("cxtxe", depth)) + "x";
 

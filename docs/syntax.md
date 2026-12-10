@@ -3079,12 +3079,16 @@ A grammar that recurses can be handed input the author did not write: a thousand
 or a hundred thousand. Recursive descent reads that on the machine stack, and a machine
 stack ends.
 
-So a rule a cycle re-enters probes the stack as it begins — once in every sixty-four
-entries, because the runtime reserves far more than sixty-four frames of a reader — and
-where the margin has gone the reading is **carried onto a stack of its own and goes on from
-that rule**. Nothing is re-read and nothing is lost. A reading deep enough to run the new
-stack low takes another, and by default it may take them for as long as there is memory to
-take one with.
+So a rule a cycle re-enters probes the stack as it begins — on .NET 5 and later at every
+entry, by comparing where it stands with a floor and asking the runtime again only once every
+few kilobytes the reading goes down; below .NET 5 by asking the runtime once in every four
+entries, a spacing measured against the stack a reader needs — and where the margin has gone
+the reading is **carried onto a stack of its own and goes on from that rule**. Nothing is
+re-read and nothing is lost. A reading deep enough to run the new stack low takes another,
+and by default it may take them for as long as there is memory to take one with. A reading
+that comes back from another stack goes on where it left off, on a stack still low; on .NET 5
+and later it may go a little further down there before it is carried off again, so that a
+long list read at that depth is carried once rather than once an item.
 
 Say how many is enough where that is not what you want:
 

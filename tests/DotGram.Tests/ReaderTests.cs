@@ -231,14 +231,20 @@ public sealed class ReaderTests
 	{
 		var written = Written(Lexical + Deep + Line + "parse Start", reader: true);
 
-		// Probed at the rule and not at the call, once in Machine.Interval entries. Sixty-four
-		// stepped over the budget at 5.40 KiB a level and killed the process, and so did 16.
-		// The arithmetic behind the number is held by
-		// StackFrameBudgetTests, not by this assertion, which only says the mask is emitted.
-		// Three is Machine.Interval - 1, written out because Machine is internal to the
+		// Probed at the rule and not at the call: on .NET 5 and later at every entry, by where the
+		// entry stands against a floor the runtime's answers set (StackMarginTests reads it at the
+		// margin), and below that once in Machine.Interval entries. Sixty-four stepped over the
+		// budget at 5.40 KiB a level and killed the process, and so did 16. The arithmetic behind
+		// both is held by StackFrameBudgetTests, not by this assertion, which only says the probes
+		// are emitted. Three is Machine.Interval - 1, written out because Machine is internal to the
 		// generator; if the interval moves, this fails and says which number it expected.
+		Assert.Contains("if (StackLow_DotGram())", written, StringComparison.Ordinal);
+		Assert.Contains("#if NET5_0_OR_GREATER", written, StringComparison.Ordinal);
 		Assert.Contains(
-			"if ((probes++ & 3) == 0 && !EnoughStack_DotGram())",
+			"return StackAt_DotGram() < this.stackFloor && !this.Room_DotGram();",
+			written, StringComparison.Ordinal);
+		Assert.Contains(
+			"return (this.probes++ & 3) == 0 && !EnoughStack_DotGram();",
 			written, StringComparison.Ordinal);
 
 		// And what that asks is the framework's where the framework has it. The older pair
