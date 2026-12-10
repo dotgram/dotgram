@@ -22,6 +22,21 @@ sealed partial class GrammarNormalizer
 	internal static readonly System.Threading.AsyncLocal<bool> PrefixPowersUnasked = new();
 
 	/// <summary>
+	/// For one test only: a sealed climb writes no way into any choice or repetition of its body, braces and looks
+	/// included, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> SealedUnderBraces = new();
+
+	/// <summary>
+	/// For one test only: every publication is taken to be followed by the end of the input, a <c>find</c>
+	/// included, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> PublicationsUnasked = new();
+
+	/// <summary>What <see cref="RecognitionGraph.SealedNodes"/> will say.</summary>
+	readonly HashSet<Node> _sealedNodes = new(NodeIdentity.Instance);
+
+	/// <summary>
 	/// Reads a call of a climbing rule committed, as <c>{ }</c> would, where nothing after the call
 	/// can begin where a turn of the rule's loop begins.
 	/// </summary>
@@ -126,6 +141,7 @@ sealed partial class GrammarNormalizer
 		foreach (var rule in Sealable(graph, follow, proved))
 		{
 			_sealedClimbs.Add(rule);
+			Proved(_bodies[rule], _sealedNodes);
 			proved.Remove(rule);
 		}
 
@@ -204,6 +220,7 @@ sealed partial class GrammarNormalizer
 	{
 		var after = publication.Kind switch
 		{
+			_ when PublicationsUnasked.Value => FollowSets.Continuation.End,
 			PublishKind.Parse => FollowSets.Continuation.End,
 			PublishKind.Yield => FollowSets.Continuation.Sealed,
 			_                 => FollowSets.Continuation.All,
@@ -215,6 +232,40 @@ sealed partial class GrammarNormalizer
 
 		if (graph.PositionalFollow && publication.Kind == PublishKind.Parse)
 			yield return graph.PositionalSplit ? FollowSets.Continuation.Sealed : FollowSets.Continuation.All;
+	}
+
+	/// <summary>
+	/// The choices and repetitions of a sealed climb's body that <see cref="Committable"/>'s walk proved to have one
+	/// reading: every one in the body, but none inside braces or a look, which that walk took whole. A choice inside
+	/// braces still needs its way to find the group's one reading (<c>{ ('x' &amp; 'y' | 'x') &amp; 'y' }</c>), and the
+	/// group's own seal ends it. A choice is named by its first alternative, as the reader asks about it.
+	/// </summary>
+	static void Proved(Node node, HashSet<Node> proved)
+	{
+		// Follows the body only, so it is as deep as the rule is written (DeepStack).
+		if (DeepStack.Low)
+		{
+			DeepStack.Run(() =>
+			{
+				Proved(node, proved);
+
+				return true;
+			});
+
+			return;
+		}
+
+		if (node is Node.Atomic or Node.Lookahead && !SealedUnderBraces.Value)
+			return;
+
+		if (node is Node.Choice { Nodes.Count: > 0 } choice)
+			proved.Add(choice.Nodes[0]);
+
+		if (node is Node.Repeat)
+			proved.Add(node);
+
+		foreach (var child in node.Children)
+			Proved(child, proved);
 	}
 
 	/// <summary>The operands of a climbing rule: the calls of it each alternative that leaves a ceiling may read last.</summary>
@@ -498,6 +549,12 @@ sealed partial class GrammarNormalizer
 	/// begin a turn of that rule: handed to <paramref name="read"/>. A call inside braces is committed
 	/// already and is not handed on; a call with arguments is handed on as one that can.
 	/// </summary>
+	/// <remarks>
+	/// A rule passed as an argument is not walked into here: what the parameterized rule does with it is read
+	/// where that rule is specialized, which every such rule is before this pass runs, so its body is one more
+	/// body this walk visits. A pass that kept a recognizer passed as an argument until after this one would
+	/// hide a reader from it, and widen the seal.
+	/// </remarks>
 	static void Reads(
 		Node node, FollowSets.Continuation after, RuleSymbol? seam, RecognitionGraph graph,
 		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved, Action<Node, RuleSymbol, bool> read)

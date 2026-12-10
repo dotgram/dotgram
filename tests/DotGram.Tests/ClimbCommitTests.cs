@@ -42,12 +42,21 @@ public sealed class ClimbCommitTests
 	/// <param name="Publish">The publication, where it is not <c>parse Start</c>.</param>
 	/// <param name="Reference">Whether the reference interpreter can read the grammar: not one that calls <c>Std</c>.</param>
 	/// <param name="Bare">Whether the grammar is linear without the pass too (its calls braced by hand): the ladder is held linear both ways.</param>
+	/// <param name="Kind">
+	/// How <c>Start</c> is read: <c>parse</c>; <c>find</c>, every occurrence of it; <c>yield</c>, the elements of <c>Items</c>; or
+	/// <c>segments</c>, the input cut at each <c>|</c>.
+	/// </param>
 	sealed record Row(
 		string Name, string Grammar, string[] Pieces, bool Committed, (string Turn, string Last)[] Chains, bool Positional = false,
-		string? Publish = null, bool Reference = true, bool Bare = false)
+		string? Publish = null, bool Reference = true, bool Bare = false, string Kind = "parse")
 	{
 		/// <summary>The grammar with its publication.</summary>
-		public string Published => Grammar + "\n" + (Publish ?? (Positional ? "positional parse Start" : "parse Start")) + "\n";
+		public string Published => Grammar + "\n" + (Publish ?? Kind switch
+		{
+			"find"  => "find Start",
+			"yield" => "parse Items as Elements yield : @int",
+			_       => Positional ? "positional parse Start" : "parse Start",
+		}) + "\n";
 	}
 
 	/// <summary>
@@ -189,6 +198,55 @@ public sealed class ClimbCommitTests
 			""", ["1", "23", " ", "+", "-", "*", "/", "^", "(", ")"], true,
 			[("1 + ", "1 +")], Publish: "parse Whole with (Value = IntNumber) as ParseStart", Reference: false, Bare: true),
 
+		// The review's probes: braces and a look in a sealed climb's body, whose choices need their ways to read at all.
+		new("braces in a head, published itself", """
+			Start : @int = l: Start & '+' & r: Start << 1 => @(l + r) | t: { ('x' & 'y' | 'x') & 'y' } => @(t.Length)
+			""", ["x", "y", "xy", "+", ";"], true, [], Reference: false),
+
+		new("braces in a head", """
+			Expr  : @int = l: Expr & '+' & r: Expr << 1 => @(l + r) | t: { ('x' & 'y' | 'x') & 'y' } => @(t.Length)
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["x", "y", "xy", "+", ";"], true, [], Reference: false),
+
+		new("a look in a head", """
+			Expr  : @int = l: Expr & '+' & r: Expr << 1 => @(l + r) | ?=(('x' & 'y' | 'x') & 'y') & t: ['x'..'y']+ => @(t.Length)
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["x", "y", "xy", "+", ";"], true, [], Reference: false),
+
+		new("braces in a tail", """
+			Expr  : @int = l: Expr & { ('-' & '-' | '-') & '-' } & r: Expr << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["1", "-", "--", ";"], true, [], Reference: false),
+
+		new("a climb passed to a parameterized rule", """
+			Expr  = Expr & '+' & Expr << 1 | ['0'..'9']
+			P(x)  = x & '+' & '1' & 'z'
+			Start = P(Expr)
+			""", ["1", "+", "z", "1+1z"], false, [], Reference: false),
+
+		new("a back-reference after the call", """
+			Expr  = Expr & '+' & Expr << 1 | '!' & Expr >> 2 | ['0'..'9']
+			Start = $t: Expr & '=' & $t
+			""", ["1", "+", "!", "=", "1+1=1+1", "1+1=1"], true, [], Reference: false),
+
+		// Publications other than a parse: every occurrence (what follows is anything, so never sealed), the
+		// elements of a yield, and segments joined by `eos`. A find and a yield are read by machines the seal and
+		// the braces do not reach (their text is the same either way); segments are read by the reader, sealed.
+		new("a climb found", """
+			Start : @int = l: Start & '+' & r: Start << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			""", ["1", "2", "+", " ", "x"], false, [], Reference: false, Kind: "find"),
+
+		new("a climb in a yielded element", """
+			Expr  : @int = l: Expr & '+' & r: Expr << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			Item  : @int = e: Expr & ';' => @(e)
+			Items : @int[] = Item*
+			""", ["1", "2", "+", ";", "x"], false, [], Reference: false, Kind: "yield"),
+
+		new("a climb before eos", """
+			Expr  : @int = l: Expr & '+' & r: Expr << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & eos & ';' => @(e)
+			""", ["1", "2", "+", ";", "|"], true, [], Reference: false, Kind: "segments"),
+
 		new("what follows begins with an operator", Calculator + """
 			Start : @int = e: Expr & ('+' & '!')? & ';' => @(e)
 			""", ["1", "+", "*", "!", ";", ")"], false, []),
@@ -284,7 +342,106 @@ public sealed class ClimbCommitTests
 	}
 
 	/// <summary>
-	/// A long chain refused at a ')' after its last term: read in rule entries linear in its length with
+	/// With every choice and repetition of a sealed climb's body written without a way, braces and looks
+	/// included, the rows with braces or a look in a sealed body read otherwise (<c>xy</c> refused where it was
+	/// accepted): the differential sees a seal wider than the proof.
+	/// </summary>
+	[Theory]
+	[InlineData("braces in a head, published itself")]
+	[InlineData("braces in a head")]
+	[InlineData("a look in a head")]
+	[InlineData("braces in a tail")]
+	public void With_braces_and_looks_sealed_too_an_answer_changes_and_the_differential_sees_it(string name)
+	{
+		var row = Rows.Single(one => one.Name == name);
+
+		Assert.Empty(Differences(row, row.Published, ceilings: true, reference: null));
+
+		GrammarNormalizer.SealedUnderBraces.Value = true;
+
+		try
+		{
+			var differ = Differences(row, row.Published, ceilings: true, reference: null);
+
+			TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(2)));
+
+			Assert.NotEmpty(differ);
+		}
+		finally
+		{
+			GrammarNormalizer.SealedUnderBraces.Value = false;
+		}
+	}
+
+	/// <summary>
+	/// What the check of publications guards cannot be shown by an answer today: a <c>find</c> — the one kind it refuses
+	/// — is compiled by the engine, with no reader for the seal to reach, so with the check left out the found climb's
+	/// text and every answer stay as they were. This pins that, so that a reader for <c>find</c>, which would make the
+	/// check matter, is noticed here.
+	/// </summary>
+	[Fact]
+	public void A_find_is_not_read_by_the_reader_so_the_check_of_publications_changes_nothing_yet()
+	{
+		var row = Rows.Single(static one => one.Name == "a climb found");
+
+		GrammarNormalizer.PublicationsUnasked.Value = true;
+
+		try
+		{
+			var text = Source(row.Published, direct: true, counts: false, commit: true);
+
+			Assert.DoesNotContain("public int Read_Start(", text, StringComparison.Ordinal);
+			Assert.Equal(Source(row.Published, direct: true, counts: false, commit: false), text);
+			Assert.Empty(Differences(row, row.Published, ceilings: true, reference: null));
+		}
+		finally
+		{
+			GrammarNormalizer.PublicationsUnasked.Value = false;
+		}
+	}
+
+	/// <summary>
+	/// The engine's cost on the owner's chain, refused after its last term: a report, not an assertion. The seal is the
+	/// reader's; the engine keeps its ways on an arena and resumes them rather than reading the call again, and it
+	/// has no counters of rule entries, so this is wall time, the best of five, at four lengths.
+	/// </summary>
+	[Fact]
+	public void The_engine_reads_the_owners_chain_in_this_time()
+	{
+		var row    = Rows.Single(static one => one.Name == "a climb published itself");
+		var engine = EmittedCode.Compile(Source(row.Published, direct: false, counts: false, commit: true));
+		var reader = EmittedCode.Compile(Source(row.Published, direct: true, counts: false, commit: true));
+		var lines  = new List<string>();
+
+		foreach (var n in new[] { 250, 500, 1000, 2000 })
+		{
+			var input = string.Concat(Enumerable.Repeat("1 + ", n)) + "1 +";
+
+			lines.Add($"n={n}: engine {Best(engine, input):F3} ms, reader {Best(reader, input):F3} ms");
+		}
+
+		TestContext.Current.SendDiagnosticMessage(string.Join("; ", lines));
+
+		static double Best(Assembly assembly, string input)
+		{
+			var best = double.MaxValue;
+
+			for (var round = 0; round < 6; round++)
+			{
+				var watch = System.Diagnostics.Stopwatch.StartNew();
+
+				Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+
+				if (round > 0)
+					best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+			}
+
+			return best;
+		}
+	}
+
+	/// <summary>
+	/// A long chain refused after its last term: read in rule entries linear in its length with
 	/// the braces, and in entries that grow with its square without them.
 	/// </summary>
 	[Theory]
@@ -349,8 +506,8 @@ public sealed class ClimbCommitTests
 
 			foreach (var input in Inputs(row))
 			{
-				var got      = Answer(braced, input);
-				var expected = Answer(bare, input);
+				var got      = Answer(braced, input, row.Kind);
+				var expected = Answer(bare, input, row.Kind);
 
 				if (got != expected && differ.Count < 10)
 					differ.Add($"{row.Name}, {door}, \"{input}\": without the braces {expected} | with them {got}");
@@ -402,6 +559,43 @@ public sealed class ClimbCommitTests
 		return string.Join(" ", new[] { "IsSuccess", "Position", "Value", "Error" }.Select(name => match.GetType().GetProperty(name)!.GetValue(match)));
 	}
 
+	/// <summary>What a publication of the row's kind answers, as one line.</summary>
+	static string Answer(Assembly assembly, string input, string kind)
+	{
+		try
+		{
+			switch (kind)
+			{
+				case "find":
+					return string.Join(" ", EmittedCode.FoundAt(assembly, "Grammar", "FindStart", input)) + " | " +
+						string.Join(" ", EmittedCode.Found(assembly, "Grammar", "FindStart", input));
+
+				case "yield":
+					return string.Join(" ", EmittedCode.Streamed(assembly, "Grammar", "Elements", input));
+
+				case "segments":
+				{
+					var match = assembly.GetType("Grammar")!.GetMethod("TryParseStart", [typeof(IReadOnlyList<string>)])!
+						.Invoke(null, [input.Split('|')])!;
+
+					return string.Join(" ", new[] { "IsSuccess", "Position", "Value", "Error" }.Select(name => match.GetType().GetProperty(name)!.GetValue(match)));
+				}
+
+				default:
+					return Answer(assembly, input);
+			}
+		}
+		catch (TargetInvocationException thrown) when (thrown.InnerException is FormatException refused)
+		{
+			return "refused: " + refused.Message;
+		}
+		catch (FormatException refused)
+		{
+			// A yield refuses while it is enumerated, outside the call that made the sequence.
+			return "refused: " + refused.Message;
+		}
+	}
+
 	/// <summary>Everything a publication answers, as one line: whether, how far, the value and the message.</summary>
 	static string Answer(Assembly assembly, string input)
 	{
@@ -440,6 +634,7 @@ public sealed class ClimbCommitTests
 			"a OR b AND c;", "NOT a OR b;", "a OR;", "1<1+1*1;", "(1<1)*1;", "1->1-1;", "1+7+1;", "1+1+!;",
 			"1*-1+1;", "2*-1+2;", "1*-1+1;;", "-1*1+1;", "1+-1*1;",
 			"1 + 1 +", "(1 + 2) * 3 - 4 / 5 ^ 2 + 6", "(1", "1 + (2 * 3", "- - 1 ^ 2", "1 ^ 2 ^",
+			"xy", "xy;", "xy+;x", "xy+xy;", "x+xy;", "1--1;", "1-1;", "1---1;", "1+1|;", "1|;", "1+|1;", "1 + 2 x 1+2", "1+2;3;", "1;2+;",
 		};
 
 		foreach (var piece in row.Pieces)

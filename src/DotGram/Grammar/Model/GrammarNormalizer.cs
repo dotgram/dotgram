@@ -470,6 +470,7 @@ sealed partial class GrammarNormalizer
 			Powers     = normalizer._powers,
 			Ceilings   = normalizer._ceilings,
 			SealedClimbs = [.. normalizer._sealedClimbs.Where(normalizer._rules.Contains)],
+			SealedNodes  = normalizer._sealedNodes,
 			Externals  = normalizer._externals.ToDictionary(pair => pair.Value, pair => pair.Key),
 			Context    = RecognitionGraph.Written(normalizer._context ?? model.Context),
 			State      = (normalizer._state ?? model.State)?.Name,

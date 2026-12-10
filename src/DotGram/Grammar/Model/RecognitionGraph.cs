@@ -829,6 +829,12 @@ sealed class RecognitionGraph(
 	/// </summary>
 	public HashSet<RuleSymbol> SealedClimbs { get; init; } = [];
 
+	/// <summary>
+	/// The choices (by their first alternative) and repetitions of the sealed climbs' bodies that need no way: those
+	/// the proof walked, and none inside braces or a look (<c>GrammarNormalizer.Proved</c>).
+	/// </summary>
+	public HashSet<Node> SealedNodes { get; init; } = new(NodeIdentity.Instance);
+
 	/// <summary>Every rule's lowered body, one node to a line.</summary>
 	/// <remarks>
 	/// <para>

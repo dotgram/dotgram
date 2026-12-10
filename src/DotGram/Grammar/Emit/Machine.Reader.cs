@@ -6801,7 +6801,7 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, alternatives[0], alternatives.Count, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._graph.SealedClimbs.Contains(owner)
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(alternatives[0])
 				? WriteDecision.By(WriteProof.SealedClimb)
 				: machine._proofs.Choice(alternatives, following.Taught.Plain);
 
@@ -6828,7 +6828,7 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, repeat, 0, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._graph.SealedClimbs.Contains(owner)
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(repeat)
 				? WriteDecision.By(WriteProof.SealedClimb)
 				: machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
 

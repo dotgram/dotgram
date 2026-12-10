@@ -29,9 +29,10 @@ enum WriteProof
 	NullableLast,
 
 	/// <summary>
-	/// The choice or repetition is in the reader of a sealed climb (<c>RecognitionGraph.SealedClimbs</c>):
-	/// every part of it but its operands has one reading where it stands, its operands are sealed as it
-	/// is, and once it has answered nothing asks it again.
+	/// The choice or repetition is in the body of a sealed climb (<c>RecognitionGraph.SealedClimbs</c>), outside any
+	/// braces or look (<c>RecognitionGraph.SealedNodes</c>): the proof walked it and found it has one reading where it
+	/// stands, the climb's operands are sealed as it is, and once it has answered nothing asks it again. Inside braces
+	/// or a look the proof took the group whole, and what is inside it keeps the way it needs to find that reading.
 	/// </summary>
 	SealedClimb,
 
