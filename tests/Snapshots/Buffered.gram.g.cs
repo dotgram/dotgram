@@ -1197,7 +1197,7 @@ namespace DotGram.Snapshots
 							if (!failure.Quiet) RecognizeTied_DotGram_Record(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(4));
 							goto S14;
 						}
-						goto S13;
+						if (failure.Quiet) goto S13;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 14, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2469,7 +2469,7 @@ namespace DotGram.Snapshots
 							if (!failure.Quiet) RecognizeTiedBuf_DotGram_FindRecord(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(4));
 							goto S21;
 						}
-						goto S20;
+						if (failure.Quiet) goto S20;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 21, p, call, atomic, repeat, lookahead, 0));
 				}
@@ -2837,7 +2837,7 @@ namespace DotGram.Snapshots
 							if (!failure.Quiet) RecognizeTiedBufBytes_DotGram_FindRecord(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(4));
 							goto S21;
 						}
-						goto S20;
+						if (failure.Quiet) goto S20;
 					}
 					entries.Add(new ParserEntry(ParserEntry.Choice, 21, p, call, atomic, repeat, lookahead, 0));
 				}

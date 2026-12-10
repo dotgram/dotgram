@@ -1583,13 +1583,20 @@ sealed partial class Machine
 	/// not lowered; 0 for any other call. Fail: says the set where the call refused at the place it began.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// A door on the rule's own states would say it for every call alike, and a call under the rule's own name says
 	/// what the rule begins with; and the door is two states a rule, which in a grammar of many lexemes was enough to
 	/// push the engine's dispatch past what the JIT optimizes.
+	/// </para>
+	/// <para>
+	/// A rule a publication also reads from the top is named all the same where another rule calls it, as the
+	/// methods' reader names it: what the publication reads from the top is its root entry, which is no call and
+	/// says nothing.
+	/// </para>
 	/// </remarks>
 	int LexemeCalled(Node call, RuleSymbol rule)
 	{
-		if (_lowering || !NamesAtItsDoor(call, rule) || ReadFromTheTop(rule))
+		if (_lowering || !NamesAtItsDoor(call, rule))
 			return 0;
 
 		var said = DeclareExpected(LexemeSaid(call, rule));
@@ -5137,7 +5144,7 @@ sealed partial class Machine
 						_usesChar = true;
 
 						var predicate = Reserve(out var atAsk);
-						var askedName = DeclareExpected(Displays(node));
+						var askedName = LookSaid(node);
 
 						// At the end of the text the look is asked of nothing, and records nothing either way:
 						// where a stream reads it, that is said here or nowhere.
@@ -5196,6 +5203,18 @@ sealed partial class Machine
 							atQuiet.Line($"goto {Label(atQuiet, failed)};");
 						}
 
+						// Elsewhere what the body wanted is not what the parse was refused for: the look refuses where
+						// it began and names nothing, as the methods' reader records it. Not inside a lexeme, whose
+						// door names the lexeme where the look began only where something was refused there; nor
+						// where the body reads a lexeme, which is named where the look began (§7.5: `?=(Name)`).
+						else if (!LooksNamedByLexeme && !ReadsALexeme(body))
+						{
+							outward = Reserve(out var atSilent);
+
+							atSilent.Line("expected = null;");
+							atSilent.Line($"goto {Label(atSilent, failed)};");
+						}
+
 						var backOut   = GiveBack(outward, mine, out _);
 
 						_fail = backOut;
@@ -5236,7 +5255,7 @@ sealed partial class Machine
 
 					var resume    = GiveBack(after, mine, out var begun);
 					var matched   = Reserve(out var atMatched);
-					var arrayName = DeclareExpected(Displays(node));
+					var arrayName = LookSaid(node);
 					var saved     = _fail;
 
 					_fail = resume;
@@ -5338,6 +5357,8 @@ sealed partial class Machine
 				// after the rule that calls it.
 				if (!isPositive && Unrecords(node))
 					atSuccess.Line($"expected = {Unrecorded()};");
+				else if (!isPositive && !LooksNamedByLexeme)
+					atSuccess.Line("expected = null;");
 				else if (!isPositive && !_lowering && Sentinel is not null)
 					atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
 
@@ -6643,14 +6664,22 @@ sealed partial class Machine
 					// other and said things that could not be true — `if (!(c ==
 					// 'h')) goto X; if (!(c == 'h' || c == 'f')) goto Y;`, where the
 					// second cannot fire at all.
+					//
+					// Only in the quiet reading, where the reading records (SkipRecord): what the
+					// alternatives after this one would have wanted is said only where the parse
+					// comes back for them, which it does only once this one has failed and nothing
+					// that closed over it — braces, a commit — has let it go. Recorded at the jump
+					// instead, it would name them also where nothing comes back.
 					if (others is { } after)
 					{
+						var quiet = SkipRecords ? " && failure.Quiet" : "";
+
 						if (asked is not { } known)
-							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)})) goto {Label(writer, first)};");
+							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)}){quiet}) goto {Label(writer, first)};");
 						else if (!known.Overlaps(after))
-							writer.Line($"goto {Label(writer, first)};");     // always fires
+							writer.Line(quiet.Length > 0 ? $"if (failure.Quiet) goto {Label(writer, first)};" : $"goto {Label(writer, first)};");     // always fires
 						else if (!after.Covers(known))               // never fires: not written
-							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)})) goto {Label(writer, first)};");
+							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)}){quiet}) goto {Label(writer, first)};");
 					}
 				}
 			}
@@ -7258,6 +7287,11 @@ sealed partial class Machine
 	/// </remarks>
 	void RecordGivenBack(Writer writer, string start)
 	{
+		// Inside a look kept in locals nothing is recorded: a look does not say how far it looked, nor what its
+		// body wanted (LookSaid). Its own door says its refusal.
+		if (_doorLooking > 0 && !_lowering)
+			return;
+
 		RecordFurther(writer, $"p > {start}", "p", "expected");
 
 		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
@@ -8398,7 +8432,7 @@ sealed partial class Machine
 	/// </remarks>
 	string? SkipRecord(Node alternative, int target, int skipped)
 	{
-		if (!Quiets || _lowering || _doorLooking > 0 || _seamRule)
+		if (!SkipRecords)
 			return null;
 
 		var said = new List<string>(Displays(alternative));
@@ -8412,6 +8446,12 @@ sealed partial class Machine
 
 		return declared;
 	}
+
+	/// <summary>
+	/// Whether a choice link written here keeps, in a reading that records, what it passes over: a machine with a quiet
+	/// reading, outside a lowered method, a look kept in locals and the seam (<see cref="SkipRecord"/>).
+	/// </summary>
+	bool SkipRecords => Quiets && !_lowering && _doorLooking == 0 && !_seamRule;
 
 	/// <summary>Whether any state's body jumps to this one.</summary>
 	/// <remarks>
@@ -8876,15 +8916,50 @@ sealed partial class Machine
 		return !_lowering && Tag != MachineTag.Seam && InSeam(look);
 	}
 
+	/// <summary>
+	/// What a look's refusal names (docs/syntax.md §7.5): nothing — the look refuses where it began, and what its body
+	/// wanted, or that it matched, is not what the parse was refused for — but where the look is the end of the input
+	/// or of a segment, which it says, as the methods' reader says it; and inside a lexeme, whose door names the lexeme
+	/// where something was refused where it began (<see cref="LooksNamedByLexeme"/>).
+	/// </summary>
+	string LookSaid(Node look)
+	{
+		var ends = look is Node.Lookahead { BeforeSegmentEnd: true } || IsEndOfInput(look) ||
+			look is Node.Lookahead(false, var refused) && IsSegmentAny(refused);
+
+		return ends || LooksNamedByLexeme ? DeclareExpected(Displays(look)) : "null";
+	}
+
+	/// <summary>
+	/// Whether a look's refusal is said by the lexeme it is part of: inside a lexeme's own states, or a door that names
+	/// one, where the refusal has to be something for the lexeme to be named in its place (docs/syntax.md §7.5).
+	/// </summary>
+	bool LooksNamedByLexeme => _withinLexeme || _namingDoors.Count > 0 || _lookNaming > 0;
+
+	/// <summary>Whether a look's body calls a rule that reads one lexeme, which a positive look's refusal names where it began.</summary>
+	bool ReadsALexeme(Node body)
+	{
+		return NodeWalk.Descendants(body).Any(node => node is Node.Call call && ReadsOneLexeme(call.Rule));
+	}
+
 	/// <summary>A look's refusal: a terminal's, or one that records nothing in the seam (<see cref="Unrecorded"/>).</summary>
 	void EmitLookRefusal(Writer writer, Node look, string arrayName, bool atEnd = false)
 	{
+		if (arrayName == "null" && !Unrecords(look))
+		{
+			writer.Line(Cleared());
+			writer.Line($"goto {Label(writer, _fail)};");
+
+			return;
+		}
+
 		if (Unrecords(look))
 		{
 			// A positive look refused at the end of the input, in the seam, wanted more: recorded,
 			// the parse is starved there (§7.5). In a rule the grammar calls too, a look refused
 			// where the grammar called it is recorded as any look's.
-			_expectedUsed.Add(arrayName);
+			if (arrayName != "null")
+				_expectedUsed.Add(arrayName);
 
 			writer.Line(
 				atEnd && look is Node.Lookahead(true, _) ? "expected = null;"
