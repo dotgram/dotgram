@@ -341,6 +341,11 @@ static partial class C0Gate
 					continue;
 				}
 
+				// A guard over a rule that comes back to itself where it stands is not in the model (the design reads it
+				// in a mode of its own, which nothing here has): such a grammar is not drawn by the generator either.
+				if (mutant.Bodies.Any(Guards) && mutant.Counted.Any(static counted => counted))
+					continue;
+
 				grammars++;
 
 				var seen = new HashSet<string>(StringComparer.Ordinal);

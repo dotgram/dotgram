@@ -139,8 +139,18 @@ static partial class C0Gate
 						{
 							var parts = line.Split('|');
 
-							tally.Add("timeouts (a reading of a generated parser stopped after 20 s)");
-							skip = (skip.Length == 0 ? "" : skip + ",") + parts[1] + ":" + parts[2];
+							// The fourth subject that does not answer where the engine did answers otherwise: it is not asked again of that grammar.
+							if (parts[3] == "fourth")
+							{
+								tally.Add("DIFFERENT fourth subject against the engine: no answer in 20 s where the engine answered");
+								skip = (skip.Length == 0 ? "" : skip + ",") + parts[1] + ":F";
+							}
+							else
+							{
+								tally.Add("timeouts (a reading of a generated parser stopped after 20 s)");
+								skip = (skip.Length == 0 ? "" : skip + ",") + parts[1] + ":" + parts[2];
+							}
+
 							Console.WriteLine(line);
 						}
 					}
@@ -253,10 +263,19 @@ static partial class C0Gate
 				var real = reals[i - first];
 				var seen = new HashSet<string>(StringComparer.Ordinal);
 
+				if (skip.Contains(string.Create(CultureInfo.InvariantCulture, $"{i}:F")))
+					real.ParseFourth = null;
+
+				if (real.ParseFourth != null)
+					tally.Add("grammars read by the fourth subject");
+
 				tally.Add("grammars");
 
 				if (g.Counted.Any(static counted => counted))
 					tally.Add("grammars with a counted rule");
+
+				if (g.Climbs.Any(static climbs => climbs))
+					tally.Add("grammars with a rule with strengths");
 
 				if (!profile.Farm)
 				{
@@ -548,6 +567,16 @@ static partial class C0Gate
 		{
 			tally.Add("readings the generator's two renderings answer differently (message included)");
 			Example("the generator's renderings differ", seed, index, text, g, "methods: " + methods, "engine:  " + engine);
+
+			// The place and the outcome are promised alike however the parser reads; the wording is not.
+			var one = new RealAnswer(methods, false, text.Length);
+			var two = new RealAnswer(engine, false, text.Length);
+
+			if (!one.Accepted && !two.Accepted && one.Threw == null && two.Threw == null && (one.Position != two.Position || one.Outcome != two.Outcome))
+			{
+				tally.Add(one.Position != two.Position ? "refusals the generator's two renderings place differently" : "refusals the generator's two renderings give different outcomes at one place");
+				Example(one.Position != two.Position ? "renderings: place" : "renderings: outcome", seed, index, text, g, "methods: " + methods, "engine:  " + engine);
+			}
 		}
 
 		// The fourth subject, the engine with the memo: everything it answers, the message included, against the
