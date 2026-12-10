@@ -1591,8 +1591,9 @@ would have been without the request, and `GRAM5004` says which reason applies: n
 at all, so nothing tells a token from a character; terminals that cannot all be read by one
 automaton; a `find`, which hunts through characters for a place to begin, so a grammar
 publishing one is never cut; `trivia` not written in braces, whose seam is skipped by
-the scanner braces ask for; a published rule that is no token of its own over tokens (part
-of the seam, or a helper a terminal calls); a published terminal that builds a value,
+the scanner braces ask for, or two `trivia` not written alike — one scanner skips every seam
+of the grammar, so every `trivia` a namespace weaves has to be that one; a published rule
+that is no token of its own over tokens (part of the seam, or a helper a terminal calls); a published terminal that builds a value,
 which over tokens only its callers read; or a token the reading over characters reaches with a
 seam before it on one way and with none on another (`'(' & Word? ~ Num`), which over tokens is
 one place. Where no seam stands between two tokens over characters — between the turns of a
