@@ -1097,6 +1097,16 @@ sealed class RecognitionGraph(
 	public bool NarrowsBehind { get; init; }
 
 	/// <summary>
+	/// Whether a repetition whose turn, given back, only another reading of its rule could take is proved
+	/// never to give one back (<see cref="Regrouping"/>); off unless the normalizer was asked for it, which
+	/// the compiler is by default (<see cref="GramCompilerOptions.SettleRegroupings"/>).
+	/// </summary>
+	public bool SettlesRegroupings { get; init; }
+
+	/// <summary>What <see cref="Regrouping"/> found, once worked out. A memo, not model state.</summary>
+	internal Regrouping.Report? Regrouped { get; set; }
+
+	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two
 	/// (<see cref="LexicalSplit"/>), where a choice is decided by the token in front of it and
 	/// nothing gives a turn back (docs/syntax.md §4).

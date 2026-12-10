@@ -5155,7 +5155,8 @@ sealed partial class Machine
 				// NeverGivesBack asks whether what follows can fail and want a turn back, so it reads
 				// the view (Continuation.Taught). NeverGivesBackPast asks whether what follows the
 				// stop can begin with a character, which a positional stop can: the halves.
-				var settled = !WritesAWay(repeat, following);
+				var written = Written(repeat, following);
+				var settled = !written.WritesAWay;
 
 				// A body that is one character is a run whether it was spelled out or named.
 				// A grammar names its classes far more often than it writes them: `Identifier
@@ -5173,7 +5174,7 @@ sealed partial class Machine
 					EmitRun(code, body, test, min, max, settled);
 				}
 				else
-					EmitTurns(code, repeat, inside, settled);
+					EmitTurns(code, repeat, inside, settled, held: written.Proof == WriteProof.Regrouped);
 
 				return;
 			}
@@ -6258,22 +6259,28 @@ sealed partial class Machine
 		/// Whether nothing after the loop can ever want what a turn took, in which case no
 		/// turn is owed and the loop writes nothing on the tape.
 		/// </param>
-		void EmitTurns(Writer code, Node.Repeat repeat, FollowSets.Continuation inside, bool settled)
+		void EmitTurns(Writer code, Node.Repeat repeat, FollowSets.Continuation inside, bool settled, bool held = false)
 		{
 			var (body, min, max) = repeat;
 
 			if (max == 0)
 				return;
 
-			EmitTurns(code, body, repeat, min > 0 ? Number(min) : null, max is { } most ? Number(most) : null, inside, settled);
+			EmitTurns(code, body, repeat, min > 0 ? Number(min) : null, max is { } most ? Number(most) : null, inside, settled, held);
 		}
 
 		/// <summary>The same, with the bounds as C# expressions read where the loop runs.</summary>
 		/// <param name="repeat">The repetition, or null where the turns are a count's (<see cref="Node.Counted"/>).</param>
 		/// <param name="min">The fewest turns, or null where the fewest is none.</param>
 		/// <param name="max">The most turns, or null where there is no most.</param>
+		/// <param name="held">
+		/// Whether the loop is settled because a turn it gave back could only be taken by the same loop in another
+		/// reading of its rule (<see cref="WriteProof.Regrouped"/>): a turn read once is then never given back, whatever
+		/// ways it opened itself.
+		/// </param>
 		void EmitTurns(
-			Writer code, Node body, Node.Repeat? repeat, string? min, string? max, FollowSets.Continuation inside, bool settled)
+			Writer code, Node body, Node.Repeat? repeat, string? min, string? max, FollowSets.Continuation inside, bool settled,
+			bool held = false)
 		{
 			var turn     = min is not null || max is not null ? $"t{_turns++}" : null;
 
@@ -6447,10 +6454,17 @@ sealed partial class Machine
 					code.Line();
 				}
 
+				// A turn that opens ways is asked for its other readings when something after it fails,
+				// and where none of them stands the loop below would end where the turn began: the turn
+				// given back after all, to the same loop in the reading around this one (Regrouping).
+				// So the turn leaves a way that offers nothing, which says once the turn is read that it
+				// was: refused in every reading it has left, it is then the loop that fails.
+				var holds = held && settled && opens && !stands && min is null;
+
 				// A loop nothing can ask a turn back from has no way to record — but for one whose
 				// turn may stand still: given up, it leaves by its way, which takes the ways the turn
 				// opened with it, so that nothing asks the turn for another reading afterwards.
-				var records = !settled || stands;
+				var records = !settled || stands || holds;
 
 				if (records)
 				{
@@ -6503,7 +6517,7 @@ sealed partial class Machine
 						}
 					else
 						using (code.Block(""))
-							code.Line($"w{way} = ways.Open(1);");
+							code.Line(holds ? $"w{way} = ways.Open(0);" : $"w{way} = ways.Open(1);");
 
 					code.Line();
 					code.Line($"if (d{way} == 1)");
@@ -6632,6 +6646,14 @@ sealed partial class Machine
 
 					if (stops is null)
 					{
+						// Read once already, and no reading of it is left: not a place the loop ends.
+						if (holds)
+						{
+							code.Line($"if (d{way} == 2)");
+							code.Then(Fails());
+							code.Line();
+						}
+
 						if (records)
 							code.Line($"ways.Next(w{way}, 1);");
 					}
@@ -6679,6 +6701,13 @@ sealed partial class Machine
 
 				if (turn is not null)
 					code.Line($"{turn}++;");
+
+				// The turn is read: its way says so to every reading of it that comes after.
+				if (holds)
+				{
+					code.Line($"ways.Items[w{way} * 2]     = 2;");
+					code.Line($"ways.Items[w{way} * 2 + 1] = 2;");
+				}
 			}
 
 			// Where the turns stopped, for the replay that steps over them: the last way they took.
@@ -6813,22 +6842,28 @@ sealed partial class Machine
 		/// </summary>
 		bool WritesAWay(Node.Repeat repeat, FollowSets.Continuation following)
 		{
+			return Written(repeat, following).WritesAWay;
+		}
+
+		/// <summary>Whether a repetition writes a way where it stands, and the proof where it does not.</summary>
+		WriteDecision Written(Node.Repeat repeat, FollowSets.Continuation following)
+		{
 			(char Stop, FollowSets.Continuation Beyond)? stopped =
 				_stopAfter is var (at, stop, beyond) && ReferenceEquals(at, repeat) ? (stop, beyond) : null;
 
 			var context = WriteContext.OfRepetition(following.Taught, machine._seam, stopped);
 
 			if (machine.Plan is { } plan)
-				return Planned(plan).Of(owner, repeat, 0, context).WritesAWay;
+				return Planned(plan).Of(owner, repeat, 0, context);
 
 			if (machine.Writes.Held(owner, repeat, 0, context) is { } held)
-				return held.WritesAWay;
+				return held;
 
 			var decision = machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
 
 			machine.Writes.Record(owner, repeat, 0, context, decision);
 
-			return decision.WritesAWay;
+			return decision;
 		}
 
 		static WriteDecisions Planned(MachinePlan plan)

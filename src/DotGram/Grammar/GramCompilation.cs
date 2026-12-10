@@ -242,6 +242,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.NarrowBehindWords"/>
 	public bool NarrowBehindWords { get => Grammar.NarrowBehindWords; set => Grammar.NarrowBehindWords = value; }
 
+	/// <inheritdoc cref="GrammarOptions.SettleRegroupings"/>
+	public bool SettleRegroupings { get => Grammar.SettleRegroupings; set => Grammar.SettleRegroupings = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -380,6 +383,14 @@ sealed class GrammarOptions
 	/// the parser without it, which answers every input alike.
 	/// </summary>
 	public bool NarrowBehindWords { get; set; } = true;
+
+	/// <summary>
+	/// Whether a repetition is proved never to give a turn back where the turn could be taken only by the
+	/// same repetition in another reading of its rule, which would read the same text grouped the other way
+	/// (<c>Regrouping</c>). On by default and not offered in the attribute; off is for a test that holds the
+	/// parser with the proof to the parser without it, which answers every input alike.
+	/// </summary>
+	public bool SettleRegroupings { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,

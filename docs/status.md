@@ -1931,6 +1931,34 @@ that the nest costs its depth rather than two to it. The historical timings
 and generated-size table were measured for the removed per-rule generator and must be
 remeasured against the current automaton before making performance claims.
 
+**A construct that runs to the right, nested in a loop of the rule it ends with**, was one more
+such search over characters, and where it can be shown to be nothing else it is not read any
+more. `"let" & E` or `'-' & E` under `E = E & '+' & P`, the same loop written as a repetition
+(`P & ('+' & P)*`, `'n' & ('+' & E)*`), the `else` of `"if" & C & S & ("else" & S)?`, an operand
+that may be followed by something optional (`E & '+' & E & 'x'? << 1`, a ternary whose else may
+be left out) and a prefix weaker than the operand it stands in: what the inner loop gives back,
+the loop around it takes, the same text grouped the other way, and an input refused after it
+was read in every grouping, three and four times the work for every level. The reading the
+outer loop makes there is one the inner loop made first, so a turn given back is wanted only
+by what follows the loop *other* than the loop itself; where that cannot begin as a turn does,
+the generator writes no way back for the turn, by methods and in the engine, and the refusal
+is read once: the work of thirteen levels of `let`, 84 million rule entries, is 6 thousand for a
+thousand levels. Every input is answered as before, the message of a refusal included
+(`RegroupingTests` holds the parser with the proof to the one without it).
+
+It is shown only where the two readings differ in nothing but the grouping, and the grammar is
+compiled as it was wherever they might: a lookahead, a guard or braces between the inner loop
+and the outer one, which answer by where the inner loop stopped (`"let" & E & ?='+'` accepts
+`let n+n` only through the turn given back); a guard in the turn itself, or one that asks for
+the value being grouped; operators of different strengths that begin alike; something after
+the loop that begins as a turn does; a repetition with a fewest; a grammar that recovers, that
+has a `context`, or that enters a rule again where it stands. The seam may stand between the
+two loops where it is a run in braces, `trivia = { ' '* }`, or one that gives back what it
+read; then nothing may tell where the spaces went, as a guard on the text of the statement
+would. Such a grammar still reads a refusal in every grouping, and so does a loop written in a
+rule of its own (`E = P & Tail`, `Tail = ('+' & P)*`): write the repetition in the rule. Over
+tokens nothing gave a turn back to the rule around it in the first place.
+
 Adjacent repetitions that can take the same characters — `ws* & x? & ws*`, or
 `R = 'o'* & 'o'?` written k times — are tried in every way the input can be shared between
 them before a refusal after them is final: about n^k ways, on both machines, and that is the

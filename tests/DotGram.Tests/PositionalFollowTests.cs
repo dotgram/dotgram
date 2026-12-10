@@ -383,6 +383,9 @@ public sealed class PositionalFollowTests
 	[
 		"NeverGivesBack", "Possessive", "LiteralRun", "LiteralGroup", "LaterSettled", "SettledText", "Scannable",
 		"Choice", "Repetition", "OfChoice", "OfRepetition",
+
+		// NeverGivesBack's own proof, asked of what follows a repetition other than itself (Regrouping).
+		"GivesNothingBack",
 	];
 
 	/// <summary>
