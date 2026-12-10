@@ -139,9 +139,56 @@ public sealed class WordChoiceTests
 			Num   = { ['0'..'9']+ }
 			""",
 			["int", "intersect", "into", "is", "exec", "execute", "1", " ", ".", "x", "inte"]),
+
+		new("words walked from one another",
+			"""
+			wordboundary = ['a'..'z' | 'A'..'Z' | '0'..'9' | '_']
+			trivia = { ' '* }
+			Key   = "in"i | "inner"i | "insert"i | "int"i | "integer"i | "into"i | "is"i | "i"i | "a"i | "ab"i | "abc"i | "abd"i
+			Start = (Key & (Key & '!' | '=' & Num)?)+ & '.'
+			Num   = { ['0'..'9']+ }
+			""",
+			["in", "inner", "insert", "int", "integer", "into", "is", "i", "a", "ab", "abc", "abd", "INTEGER", "inte", "intox", "abx", " ", "!", "=", "1", ".", "x"]),
+
+		new("words the look lets go on",
+			"""
+			Word  = ("a-b"i | "a"i | "abc"i | "b"i | "b-"i) & ?!['a'..'z']
+			Start = (Word & ' ')* & '.'
+			""",
+			["a-b", "a", "abc", "b", "b-", "a-", "ab", "-", " ", ".", "x"]),
 	];
 
+	/// <summary>The rows whose groups of words are walked as a tree, and one whose are not.</summary>
+	public static TheoryData<string, bool> Walked => new()
+	{
+		{ "words that begin others", true },
+		{ "longer words first", true },
+		{ "words with the checks of a word boundary", true },
+		{ "words right after a number", true },
+		{ "words walked from one another", true },
+		{ "words the look lets go on", false },
+	};
+
 	public static TheoryData<string> Names => new(Rows.Select(static row => row.Name));
+
+	/// <summary>
+	/// Where every character of every word continues a word, the groups of two words or more are walked
+	/// as a tree (Machine.Words); where a word holds a character the look lets go on with, they are not.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Walked))]
+	public void A_group_is_walked_where_its_characters_all_continue_a_word(string name, bool walked)
+	{
+		var row    = Rows.Single(one => one.Name == name);
+		var result = GramCompiler.Compile(row.Grammar + "\nparse Start\n", new GramCompilerOptions
+		{
+			ClassName = "Grammar", Carrier = CarrierKind.Deferred, Direct = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		Assert.Equal(walked, Assert.Single(result.Sources).Text.Contains("RecognizeWalk", StringComparison.Ordinal));
+	}
 
 	[Theory]
 	[MemberData(nameof(Names))]

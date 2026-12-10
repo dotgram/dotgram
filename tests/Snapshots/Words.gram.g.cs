@@ -458,13 +458,13 @@ namespace DotGram.Snapshots
 						wg0 = 0;
 						break;
 					case 'E': case 'e':
-						wg0 = 20;
+						wg0 = 21;
 						break;
 					case 'I': case 'i':
-						wg0 = 37;
+						wg0 = 39;
 						break;
 					case 'K': case 'k':
-						wg0 = 65;
+						wg0 = 68;
 						break;
 					case 'P': case 'p':
 						{
@@ -542,39 +542,90 @@ namespace DotGram.Snapshots
 							wy1 = ways.Open(0, wn1 - 1);
 					}
 
-					var wo1 = wg0 + 2;
-
-					for (var wj1 = 0; wj1 < wk1; wj1++)
-						wo1 += Words0_DotGram_Statement[wo1] + 2;
-
 					var wf1 = -1;
 
-					for (; wk1 < wn1; wk1++, wo1 += Words0_DotGram_Statement[wo1] + 2)
+					var wa1 = Words0_DotGram_Statement[wg0 + 2] != 0;
+
+					if (wa1)
 					{
-						var wr1 = RecognizeWord_DotGram_Statement(text, p, Words0_DotGram_Statement, wo1, true, ref failure);
+						var wz1 = RecognizeWalk_DotGram_Statement(text, p, Words0_DotGram_Statement, Words0_DotGram_Statement[wg0 + 2], true);
 
-						if (wr1 >= 0 && (uint)wr1 < (uint)text.Length)
+						if (wz1 > 0)
 						{
-							c = text[wr1];
+							var wt1 = wz1 >> 15;
+							var we1 = p + (wz1 & 0x7FFF);
 
-							if (c <= 255 && RecognizeClass0_DotGram_Statement[c] != 0)
+							if (Words0_DotGram_Statement[wt1] - 1 >= wk1)
 							{
-								Refused_DotGram(ref failure, wr1, null);
-								if (wy1 < 0)
-									return -1;
+								var wh1 = true;
 
-								wr1 = -1;
+								if ((uint)we1 < (uint)text.Length)
+								{
+									c = text[we1];
+									wh1 = !(c <= 255 && RecognizeClass0_DotGram_Statement[c] != 0);
+								}
+
+								if (wh1)
+								{
+									var ws1 = (int)Words0_DotGram_Statement[wt1 + 1];
+
+									if (ws1 != 0)
+									{
+										if (failure.Quiet && wk1 == 0)
+										{
+											if (failure.Looking == 0 && p + Words0_DotGram_Statement[ws1 + 1] > failure.Position)
+												failure.Position = p + Words0_DotGram_Statement[ws1 + 1];
+
+											if (Words0_DotGram_Statement[ws1 + 2] != 0 && (uint)we1 >= (uint)text.Length && p + 1 > failure.OutOfInput)
+												failure.OutOfInput = p + 1;
+										}
+										else
+											RecognizeWordsBefore_DotGram_Statement(text, p, Words0_DotGram_Statement, ws1, wk1, ref failure);
+									}
+
+									if (wy1 >= 0 && Words0_DotGram_Statement[wt1] - 1 > wk1)
+										ways.Next(wy1, Words0_DotGram_Statement[wt1] - 1, wn1 - 1);
+
+									wf1 = we1;
+								}
 							}
 						}
+					}
 
-						if (wr1 >= 0)
+					if (wf1 < 0)
+					{
+						var wo1 = wg0 + 3;
+
+						for (var wj1 = 0; wj1 < wk1; wj1++)
+							wo1 += Words0_DotGram_Statement[wo1] + 2;
+
+						for (; wk1 < wn1; wk1++, wo1 += Words0_DotGram_Statement[wo1] + 2)
 						{
-							wf1 = wr1;
-							break;
-						}
+							var wr1 = RecognizeWord_DotGram_Statement(text, p, Words0_DotGram_Statement, wo1, true, ref failure);
 
-						if (wy1 >= 0 && wk1 < wn1 - 1)
-							ways.Next(wy1, wk1 + 1, wn1 - 1);
+							if (wr1 >= 0 && (uint)wr1 < (uint)text.Length)
+							{
+								c = text[wr1];
+
+								if (c <= 255 && RecognizeClass0_DotGram_Statement[c] != 0)
+								{
+									Refused_DotGram(ref failure, wr1, null);
+									if (wy1 < 0)
+										return -1;
+
+									wr1 = -1;
+								}
+							}
+
+							if (wr1 >= 0)
+							{
+								wf1 = wr1;
+								break;
+							}
+
+							if (wy1 >= 0 && wk1 < wn1 - 1)
+								ways.Next(wy1, wk1 + 1, wn1 - 1);
+						}
 					}
 
 					if (wf1 < 0)
@@ -879,10 +930,10 @@ namespace DotGram.Snapshots
 						wg0 = 0;
 						break;
 					case 'S': case 's':
-						wg0 = 8;
+						wg0 = 9;
 						break;
 					case 'W': case 'w':
-						wg0 = 28;
+						wg0 = 30;
 						break;
 					default:
 						RefusedSet_DotGram(ref failure, p, 18);
@@ -904,52 +955,128 @@ namespace DotGram.Snapshots
 						wy1 = ways.Open(0, wn1 - 1);
 				}
 
-				var wo1 = wg0 + 2;
-
-				for (var wj1 = 0; wj1 < wk1; wj1++)
-					wo1 += Words0_DotGram_Spaced_List[wo1] + 2;
-
 				var wf1 = -1;
 
-				for (; wk1 < wn1; wk1++, wo1 += Words0_DotGram_Spaced_List[wo1] + 2)
+				var wa1 = Words0_DotGram_Spaced_List[wg0 + 2] != 0;
+				var wq1 = -1;
+
+				if (wa1 && p > 0)
 				{
-					var wr1 = -1;
-					var wb1 = false;
+					c = text[p - 1];
+					wa1 = !(c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0);
+				}
 
-					if (p > 0)
-					{
-						c = text[p - 1];
-						wb1 = c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0;
-					}
+				if (wa1)
+				{
+					var wz1 = RecognizeWalk_DotGram_Spaced_List(text, p, Words0_DotGram_Spaced_List, Words0_DotGram_Spaced_List[wg0 + 2], true);
 
-					if (wb1)
+					if (wz1 > 0)
 					{
-						RefusedSet_DotGram(ref failure, p, 21);
-					}
-					else
-					{
-						wr1 = RecognizeWord_DotGram_Spaced_List(text, p, Words0_DotGram_Spaced_List, wo1, true, ref failure);
+						var wt1 = wz1 >> 15;
+						var we1 = p + (wz1 & 0x7FFF);
 
-						if (wr1 >= 0 && (uint)wr1 < (uint)text.Length)
+						if (Words0_DotGram_Spaced_List[wt1] - 1 >= wk1)
 						{
-							c = text[wr1];
+							var wh1 = true;
 
-							if (c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0)
+							if ((uint)we1 < (uint)text.Length)
 							{
-								Refused_DotGram(ref failure, wr1, null);
-								wr1 = -1;
+								c = text[we1];
+								wh1 = !(c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0);
 							}
+
+							if (wh1)
+							{
+								var ws1 = (int)Words0_DotGram_Spaced_List[wt1 + 1];
+
+								if (ws1 != 0)
+								{
+									if (failure.Quiet && wk1 == 0)
+									{
+										if (failure.Looking == 0 && p + Words0_DotGram_Spaced_List[ws1 + 1] > failure.Position)
+											failure.Position = p + Words0_DotGram_Spaced_List[ws1 + 1];
+
+										if (Words0_DotGram_Spaced_List[ws1 + 2] != 0 && (uint)we1 >= (uint)text.Length && p + 1 > failure.OutOfInput)
+											failure.OutOfInput = p + 1;
+									}
+									else
+										RecognizeWordsBefore_DotGram_Spaced_List(text, p, Words0_DotGram_Spaced_List, ws1, wk1, ref failure);
+								}
+
+								if (wy1 >= 0 && Words0_DotGram_Spaced_List[wt1] - 1 > wk1)
+									ways.Next(wy1, Words0_DotGram_Spaced_List[wt1] - 1, wn1 - 1);
+
+								wf1 = we1;
+							}
+							else
+								wq1 = (wz1 & 0x7FFF) << 1;
 						}
 					}
+					else
+						wq1 = ~wz1;
+				}
 
-					if (wr1 >= 0)
+				if (wq1 >= 0 && wk1 == 0 && failure.Quiet)
+				{
+					if (failure.Looking == 0 && p + (wq1 >> 1) > failure.Position)
+						failure.Position = p + (wq1 >> 1);
+
+					if ((wq1 & 1) != 0 && p + 1 > failure.OutOfInput)
+						failure.OutOfInput = p + 1;
+
+					if (wy1 >= 0 && wn1 > 1)
+						ways.Next(wy1, wn1 - 1, wn1 - 1);
+
+					return -1;
+				}
+
+				if (wf1 < 0)
+				{
+					var wo1 = wg0 + 3;
+
+					for (var wj1 = 0; wj1 < wk1; wj1++)
+						wo1 += Words0_DotGram_Spaced_List[wo1] + 2;
+
+					for (; wk1 < wn1; wk1++, wo1 += Words0_DotGram_Spaced_List[wo1] + 2)
 					{
-						wf1 = wr1;
-						break;
-					}
+						var wr1 = -1;
+						var wb1 = false;
 
-					if (wy1 >= 0 && wk1 < wn1 - 1)
-						ways.Next(wy1, wk1 + 1, wn1 - 1);
+						if (p > 0)
+						{
+							c = text[p - 1];
+							wb1 = c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0;
+						}
+
+						if (wb1)
+						{
+							RefusedSet_DotGram(ref failure, p, 21);
+						}
+						else
+						{
+							wr1 = RecognizeWord_DotGram_Spaced_List(text, p, Words0_DotGram_Spaced_List, wo1, true, ref failure);
+
+							if (wr1 >= 0 && (uint)wr1 < (uint)text.Length)
+							{
+								c = text[wr1];
+
+								if (c <= 255 && RecognizeClass1_DotGram_Spaced_List[c] != 0)
+								{
+									Refused_DotGram(ref failure, wr1, null);
+									wr1 = -1;
+								}
+							}
+						}
+
+						if (wr1 >= 0)
+						{
+							wf1 = wr1;
+							break;
+						}
+
+						if (wy1 >= 0 && wk1 < wn1 - 1)
+							ways.Next(wy1, wk1 + 1, wn1 - 1);
+					}
 				}
 
 				if (wf1 < 0)
@@ -1099,7 +1226,7 @@ namespace DotGram.Snapshots
 			return moves ? reach : p;
 		}
 
-		const string Words0_DotGram_Statement = "\u0003\u0000\u0004\u0006drop\u0004\u0005deny\u0004\u0004dump\u0002\u0001\u0004\u0008exec\u0007\u0007execute\u0004\u0001\u0003\u000Cint\u0009\u000Bintersect\u0004\u000Ainto\u0002\u0009is\u0001\u0000\u0004\u000Dkill";
+		const string Words0_DotGram_Statement = "\u0003\u0000n\u0004\u0006drop\u0004\u0005deny\u0004\u0004dump\u0002\u0001\u0085\u0004\u0008exec\u0007\u0007execute\u0004\u0001\u00C4\u0003\u000Cint\u0009\u000Bintersect\u0004\u000Ainto\u0002\u0009is\u0001\u0000\u0000\u0004\u000Dkill\u0002op\u0001\u0000\u0000\u0001\u0000\u0000\u0000\u0003\u0001\u0002ny\u0002S\u0000\u0002\u0000\u0000\u0000\u0003\u0001\u0001\u0009\u0001\u0002mp\u0003_\u0000\u0001d\u0000\u0000\u0003rMeYuh\u0001\u0004\u0000\u0000\u0018\u8004\u0002te\u0002y\u0000\u0004exec\u0001\u0000\u0001u\u007F\u0001\u0003\u0000\u0000*\u8003\u0005rsect\u0002\u008F\u0000\u0002\u0003\u0000\u0000*\u8003\u0001/\u0003\u0000\u0003\u009E\u0000\u0001t\u0001\u0000\u0002e\u0095o\u00A7\u0003\u0000\u0000\u0000*\u0001\u0001/\u0001\u0002:\u0001\u0000\u0004\u00B4\u0000\u0001i\u0000\u0000\u0002n\u00ABs\u00C0";
 
 		static int RecognizeWord_DotGram_Statement(global::System.ReadOnlySpan<char> text, int p, string words, int word, bool fold, ref Failure failure)
 		{
@@ -1137,11 +1264,100 @@ namespace DotGram.Snapshots
 			return -1;
 		}
 
+		static int RecognizeWalk_DotGram_Statement(global::System.ReadOnlySpan<char> text, int p, string words, int node, bool fold)
+		{
+			var from    = p;
+			var deepest = 0;
+
+			while (true)
+			{
+				var stop = node + 1 + words[node];
+
+				for (var at = node + 1; at < stop; at++, p++)
+				{
+					if ((uint)p >= (uint)text.Length)
+						return ~(deepest << 1 | 1);
+
+					var r = text[p];
+
+					if (r != words[at] && (!fold || (uint)(r - 'A') > 'Z' - 'A' || (char)(r | 0x20) != words[at]))
+						return ~(deepest << 1);
+				}
+
+				if (words[stop + 2] == 0)
+					return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);
+
+				if ((uint)p >= (uint)text.Length)
+				{
+					if (words[stop] != 0)
+						return stop << 15 | p - from;
+
+					return ~(deepest << 1 | 1);
+				}
+
+				var c = text[p];
+
+				if (fold && (uint)(c - 'A') <= 'Z' - 'A')
+					c = (char)(c | 0x20);
+
+				var next = 0;
+				var last = stop + 3 + 2 * words[stop + 2];
+
+				for (var at = stop + 3; at < last; at += 2)
+				{
+					if (words[at] == c)
+					{
+						next = words[at + 1];
+						break;
+					}
+				}
+
+				if (next == 0)
+					return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);
+
+				if (words[stop] != 0)
+					deepest = p - from;
+
+				node = next;
+				p++;
+			}
+		}
+
+		static void RecognizeWordsBefore_DotGram_Statement(global::System.ReadOnlySpan<char> text, int p, string words, int refusals, int from, ref Failure failure)
+		{
+			var last = refusals + 3 + 3 * words[refusals];
+
+			for (var one = refusals + 3; one < last; one += 3)
+			{
+				if (words[one] < from)
+					continue;
+
+				var stood = (int)words[one + 2];
+
+				if (stood >= 0x8000)
+				{
+					Refused_DotGram(ref failure, p + stood - 0x8000, null);
+					continue;
+				}
+
+				var id = (int)words[words[one + 1] + 1];
+				var at = p + stood;
+
+				if ((uint)at >= (uint)text.Length && p + 1 > failure.OutOfInput)
+					failure.OutOfInput = p + 1;
+
+				if (failure.Quiet)
+					at = p;
+
+				RefusedSet_DotGram(ref failure, at, id);
+			}
+		}
+
 		static readonly byte[] RecognizeClass0_DotGram_Statement = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
 		static readonly byte[] RecognizeClass1_DotGram_Statement = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
-		const string Words0_DotGram_Spaced_List = "\u0001\u0000\u0004\u0017from\u0002\u0001\u0006\u0019select\u0008\u0018selected\u0002\u0001\u0005\u0016where\u0004\u0014with";
+		const string Words0_DotGram_Spaced_List = "\u0001\u0000\u0000\u0004\u0017from\u0002\u00019\u0006\u0019select\u0008\u0018selected\u0002\u0001X\u0005\u0016where\u0004\u0014with\u0001\u0006\u0000\u0000\u000C\u8006\u0001d\u0002.\u0000\u0006select\u0001\u0000\u0001e4\u0003ere\u0001\u0000\u0000\u0001\u0000\u0000\u0000!\u0001\u0002th\u0002L\u0000\u0001w\u0000\u0000\u0002hEiR";
 
 		static int RecognizeWord_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, int p, string words, int word, bool fold, ref Failure failure)
 		{
@@ -1177,6 +1393,95 @@ namespace DotGram.Snapshots
 			RefusedSet_DotGram(ref failure, at, id);
 
 			return -1;
+		}
+
+		static int RecognizeWalk_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, int p, string words, int node, bool fold)
+		{
+			var from    = p;
+			var deepest = 0;
+
+			while (true)
+			{
+				var stop = node + 1 + words[node];
+
+				for (var at = node + 1; at < stop; at++, p++)
+				{
+					if ((uint)p >= (uint)text.Length)
+						return ~(deepest << 1 | 1);
+
+					var r = text[p];
+
+					if (r != words[at] && (!fold || (uint)(r - 'A') > 'Z' - 'A' || (char)(r | 0x20) != words[at]))
+						return ~(deepest << 1);
+				}
+
+				if (words[stop + 2] == 0)
+					return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);
+
+				if ((uint)p >= (uint)text.Length)
+				{
+					if (words[stop] != 0)
+						return stop << 15 | p - from;
+
+					return ~(deepest << 1 | 1);
+				}
+
+				var c = text[p];
+
+				if (fold && (uint)(c - 'A') <= 'Z' - 'A')
+					c = (char)(c | 0x20);
+
+				var next = 0;
+				var last = stop + 3 + 2 * words[stop + 2];
+
+				for (var at = stop + 3; at < last; at += 2)
+				{
+					if (words[at] == c)
+					{
+						next = words[at + 1];
+						break;
+					}
+				}
+
+				if (next == 0)
+					return words[stop] != 0 ? stop << 15 | p - from : ~(deepest << 1);
+
+				if (words[stop] != 0)
+					deepest = p - from;
+
+				node = next;
+				p++;
+			}
+		}
+
+		static void RecognizeWordsBefore_DotGram_Spaced_List(global::System.ReadOnlySpan<char> text, int p, string words, int refusals, int from, ref Failure failure)
+		{
+			var last = refusals + 3 + 3 * words[refusals];
+
+			for (var one = refusals + 3; one < last; one += 3)
+			{
+				if (words[one] < from)
+					continue;
+
+				var stood = (int)words[one + 2];
+
+				if (stood >= 0x8000)
+				{
+					Refused_DotGram(ref failure, p + stood - 0x8000, null);
+					continue;
+				}
+
+				var id = (int)words[words[one + 1] + 1];
+				var at = p + stood;
+
+				if ((uint)at >= (uint)text.Length && p + 1 > failure.OutOfInput)
+					failure.OutOfInput = p + 1;
+
+				if (failure.Quiet)
+					at = p;
+
+				RefusedSet_DotGram(ref failure, at, id);
+			}
 		}
 
 		static readonly byte[] RecognizeClass0_DotGram_Spaced_List = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
