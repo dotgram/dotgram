@@ -158,6 +158,9 @@ X{3}  X{2,4}  X{2,}     exactly, between, at least — the body must consume som
 ?!X                     negative lookahead: X does not match here, and nothing is produced
 
 @M                      an external recognizer, `bool M(ParserInput<char> input, ref int pos)`
+@M:+                    the same, which reads at least one item on every success: checked, and
+                        a rule coming back to itself past it is no left recursion (below);
+                        repeated as `@{M:+}+`
 name: X                 a capture
 $q: X                   a binding: q is the text X matched, and no capture
 $q                      the same text again (a back-reference)
@@ -258,6 +261,12 @@ Beside the captures, a `=>` or a `when` can name what the parse worked out: `par
 `ParseExact` of a date that is not one, a missing key — leaves `TryParseR` as it leaves `ParseR`.
 Ask first with a `when`, or read numbers with `Std.Integer`/`Std.Long`, which refuse what does
 not fit; the input is then refused instead.
+
+**A guard and a recognizer are questions.** They may be asked more than once, on readings the parse
+then gives up, and a guard may not be asked at all in a reading that records no refusal, where the
+token that has to follow it is not in hand. Asked again at the same position, each must answer the
+same — so no cursor, counter or cache of its own that changes the answer. A guard must not change
+what it is handed: the construction after it may get the same array, not a copy.
 
 ## A typed record from one line
 
@@ -391,6 +400,11 @@ trivia = { [' ' | '\t']* }
 
 **It must accept empty input** (`GRAM4003`) — it stands between every pair of operands, so
 a required match would demand whitespace everywhere. `Std.Spacing?`, not `Std.Spacing`.
+
+**`trivia = { Std.Spacing? }` is the seam to start from**: spaces, tabs and line ends, braced. Add
+comments as a braced star, `{ (Std.Spacing | Std.LineComment("//"))* }`. Unbraced, `Std.Spacing?` may
+read nothing at one seam and the run at the next, so a `?!Keyword` at the start of a rule looks at the
+space rather than the word and lets a keyword through as a name.
 
 **Write it in braces.** `{ … }` makes what trivia read stay read. Without them, trivia beside
 a class that reads the same characters — `trivia = ' '*` beside `Field = [^ ',' | '\n']+` —
@@ -916,6 +930,62 @@ a message per line — are each a `TryParseLine`, with no `eol` in the grammar. 
 `parse … stream yield` over a `TextReader`, with `recover` so that a bad line is reported by
 its number and the rest are still read (below).
 
+## Writing it so that a refusal stays cheap
+
+An accepted input is read about once. A refused one is refused only after every reading of it has been
+tried, so wherever the grammar can read one text in two ways, a refusal pays for both — and where the
+ways multiply, a few dozen refused characters take seconds. Untrusted input is mostly refused input.
+Write these shapes from the start:
+
+- **Every lexeme and the trivia in braces.** `Name = { ['a'..'z']+ }`: a run read to its end, once.
+  `Name = ['a'..'z']+` repeated, `Name+`, reads `abc` as one name or three (`GRAM4052`). Braces commit,
+  so do not brace what a later operand may need given back.
+- **A list is the first item and turns that begin with the separator**: `Item & (',' & Item)*`. Never
+  something optional on both sides of the repeated part, `(Space? & Word & Space?)+`: write
+  `Space? & (Word & Space?)+`.
+- **Operators: one rule per level, or binding powers.** The operand at the end of an alternative is the
+  next level down, never the expression again — `E & '+' & E`, or `E & '+' & O` over `O = E | 'x'`, is
+  `GRAM4002`. A right-associative level is an optional tail, `Power = Atom & ('^' & Power)?` (`GRAM4016`).
+- **A construct that runs to the right inside a loop of operators** — `let … in E`, a prefix weaker than
+  the operators around it — braces the call it ends with, `"in" & { Sum }`. Publish an expression
+  braced too, `Whole = { Sum }`.
+- **Keywords**: declare `wordboundary`, and an identifier is `?!Keyword & Name`.
+- **A hook in a rule that comes back to itself** goes after the call back, `g: G & @Ws & '+' & d: D`,
+  not before it; where it cannot, and it always reads, mark it `@Op:+`. A rule that comes back past an
+  unmarked hook, and is held to be read as written by a guard or a `context`, compiles only where its
+  cycle is a chain whose readings cannot multiply; anything else is `GRAM5021`, an error naming the fix.
+
+```csharp
+[Gram("""
+	trivia       = { Std.Spacing? }
+	wordboundary = ['a'..'z' | '0'..'9']
+
+	Name    = { ['a'..'z']+ }
+	Number  = { ['0'..'9']+ }
+	Keyword = "let" | "in"
+	Ident   = ?!Keyword & Name
+
+	Sum   = Sum & ['+' | '-'] & Term | Term
+	Term  = Term & ['*' | '/'] & Atom | Atom
+	Atom  = "let" & Ident & '=' & Sum & "in" & { Sum }
+	      | '(' & Sum & ')'
+	      | Call
+	      | Number
+	Call  = Ident & ('(' & Args? & ')')?
+	Args  = Sum & (',' & Sum)*
+	Whole = { Sum }
+
+	parse Whole
+	""")]
+public static partial class Formula;
+```
+
+The build names what it can see — `GRAM4052`, `GRAM4051`, `GRAM4016`, `GRAM4002`, `GRAM5021`, and
+`GRAM4054` (information) for two alternatives that read a nested instance of their recursion before
+either is refused — but silence is no proof. The language guide's
+[Writing grammars that stay fast](https://github.com/dotgram/dotgram/blob/main/docs/guide/language/18-fast-grammars.md)
+runs each shape, refused and rewritten, and this grammar.
+
 ## Diagnostics worth knowing before you meet them
 
 | | |
@@ -923,17 +993,22 @@ its number and the rest are still read (below).
 | `GRAM0002` | the host class is not `partial` |
 | `GRAM0003` | no grammar file: add it to `<AdditionalFiles>`, and name it `[Gram("X.gram")]` or call it after the class |
 | `GRAM2001` | the grammar does not read as the notation — often `@using Ns` without its `;` |
+| `GRAM2027` | a hook's read-length mark misspelt or misplaced: `@Op:+` is the one mark, `@{Op:+}+` when repeated |
 | `GRAM3002` | a name that is no rule, parameter or capture — often a standard rule without `Std.` |
 | `GRAM3004` | a `@Type` the grammar names is not in view — add `@using Ns;` inside the grammar, which is separate from the file's |
 | `GRAM4001` | a repetition's body can match nothing (an empty row): make each turn read something, `?!eof` before an optional part |
+| `GRAM4002` | recursion the parser cannot read: an alternative recursive on both sides (`E & '+' & E`, or through the rule it ends with), or left recursion through a rule that does something of its own |
 | `GRAM4003` | `trivia` must accept empty input |
 | `GRAM4008` | a `=>` on a rule that does not say what type it builds, or on some alternatives only; a string with a piece that has no text (a number, a span); a type no route builds or names the constructor of |
 | `GRAM4018` | a rule nothing reaches, and so nothing compiled — publish it or delete it |
 | `GRAM4051` | `trivia` without braces beside a class that reads its characters: write `trivia = { … }` |
-| `GRAM4052` | a repetition reads some text two ways, exponential on refusal — usually `eol` beside an empty line: `{ eol }` |
+| `GRAM4052` | a repetition reads some text two ways, exponential on refusal — usually `eol` beside an empty line: `{ eol }`; braces count only where they read one way |
+| `GRAM4068` | information: the analysis behind `GRAM4054` stopped at its budget; the parser is correct, nothing to do |
 | `GRAM5001` | a publication got no reader overload, and why |
 | `GRAM5002` | a repetition can begin with the same input as what follows it |
+| `GRAM5004` | `Lexical = true` not given: the grammar is read over characters, correct and slower — often a token reached past a seam one way and touching another (`'(' & Word? ~ Num`): give it one spacing on every way |
 | `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
+| `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
 
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.

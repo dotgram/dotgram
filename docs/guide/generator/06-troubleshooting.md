@@ -103,6 +103,99 @@ Read the message first — most point at something worth changing in the grammar
 right as it stands, silence that one number at the narrowest place, with the reason beside it
 ([diagnostics](07-diagnostics.md)).
 
+0.4.0 sees more of the shapes that make a refused input cost exponential time, and says so:
+
+- **`GRAM4052`** reads braces as what they hold where they read one way — so `T+` over
+  `T = { ['a'..'z']+ } | any` is told — and a rule that calls itself one level deep, and the trivia a
+  word that builds its value from its pieces reads between them. Each such grammar took seconds on a
+  refused input before; rewrite the repetition so that each text has one reading.
+- **`GRAM5004`**, over tokens: a token reached past a seam on one way and touching what is before it on
+  another (`'(' & Word? ~ Num`) leaves the grammar read over characters. Give the token one spacing on
+  every way ([reading over tokens](../language/06-lexical.md#a-grammar-that-cannot-be-cut)).
+
+These shapes are explained, each with its rewrite run, in
+[Writing grammars that stay fast](../language/18-fast-grammars.md).
+
+## A grammar that built before is refused (GRAM5021, GRAM4002)
+
+Two shapes that compiled with no word in 0.3.0, and could take seconds to refuse a short input, are
+errors in 0.4.0.
+
+**A rule that comes back to itself past a hook that may not move**, where a guard or a `context` keeps
+it from being read as a left recursion, compiles only where its cycle is a chain whose readings cannot
+multiply. Polish notation over a host's table of operators is the common case: the build cannot know
+that `@Op` always reads, and `E` would come back to itself, where it stands, on both sides of the
+operator:
+
+```csharp example=polish GRAM5021
+using System;
+
+using DotGram;
+
+[Gram("""
+	E = 'n' | @Op & E & E
+
+	parse E
+	""")]
+public static partial class Polish
+{
+	static bool Op(ReadOnlySpan<char> input, ref int pos)
+	{
+		if (pos < input.Length && "+-*/".IndexOf(input[pos]) >= 0)
+		{
+			pos++;
+
+			return true;
+		}
+
+		return false;
+	}
+}
+```
+
+The message names the condition, the rule, the call back and the fixes. Here the hook always reads, so
+its site says so, `@Op:+`; a success that reads nothing then throws rather than going unnoticed:
+
+```csharp example=polish-marked
+using System;
+
+using DotGram;
+
+[Gram("""
+	E = 'n' | @Op:+ & E & E
+
+	parse E
+	""")]
+public static partial class Polish
+{
+	static bool Op(ReadOnlySpan<char> input, ref int pos)
+	{
+		if (pos < input.Length && "+-*/".IndexOf(input[pos]) >= 0)
+		{
+			pos++;
+
+			return true;
+		}
+
+		return false;
+	}
+}
+```
+
+```text run example=polish-marked
+Polish.ParseE("+n*nn") → "+n*nn"
+Polish.TryParseE("+n").IsSuccess → false
+```
+
+For a hook that may read nothing — white space, say — move it after the call back
+(`g: G & @Ws & '+' & d: D`), which is ordinary left recursion, or read the white space as braced
+`trivia` and drop the hook.
+
+**An alternative recursive on both sides through the rule it ends with** is refused as the one written
+in a single alternative is: `E & '+' & O` over `O = E | 'x'` reads as `E & '+' & E`, which groups to the
+right what is written to the left. Write the operand at the next level down, `E = O | E & '+' & O`, or use
+binding powers ([rules](../language/04-rules.md#left-recursion)).
+
 ## The parser behaves like an older grammar
 
 The grammar was edited, the build succeeded, and the parser still answers as before.

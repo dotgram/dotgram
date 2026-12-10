@@ -412,8 +412,42 @@ ParseCommitted("aab") → "aab"
 
 Write the repetition so every text has one reading — this keeps the language — or brace it, which
 commits the first reading and so may change the language where a later operand needed a turn given
-back. The warning is exact for what it sees and blind past a call to a recursive or braced rule; a
-lookahead or a guard that removes one reading is not seen, so it may warn where there is no second
+back. The warning is exact for what it sees. It reads braces as what they hold where they read one
+way inside — literals and classes ending in at most one run, read to its end — and a rule that calls
+itself one level deep; past deeper recursion and past other braces it is blind, so silence is no proof.
+A lookahead or a guard that removes one reading is not seen, so it may warn where there is no second
 reading ([`syntax.md` §3.3](../../syntax.md#33-quantifiers--postfix-as-in-regular-expressions)).
 It is the one warning that can be raised to an error alone:
 `<WarningsAsErrors>GRAM4052</WarningsAsErrors>`.
+
+Two shapes are easy to miss. A recursive rule beside a class that reads its first character — a fence
+that steps over nested braces character by character — reads `{}` as the braces or as two characters:
+
+```dotgram GRAM4052 pending
+Braces = '{' & (Braces | [^ '{' | '}'])* & '}'
+Fence  = (Braces | ?!'!' & any)* & '!'
+
+parse Fence
+```
+
+And a word that builds its value from its pieces, repeated with optional trivia between, reads `ab` as one
+word or two:
+
+```dotgram GRAM4052 pending
+trivia = { ' '* }
+
+namespace L
+{
+	trivia = none
+
+	Letters = ['a'..'z']+
+}
+
+Word  : @string = w: L.Letters => @("W:" + w)
+Words : @string = Word+ & '.'
+
+parse Words
+```
+
+Brace the run of letters, `Letters = { ['a'..'z']+ }`, as every lexeme is, or give the repetition a
+separator.
