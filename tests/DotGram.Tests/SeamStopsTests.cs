@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -33,6 +34,23 @@ public sealed class SeamStopsTests
 	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",   " x",      "q")]
 	// A choice no two alternatives of which begin alike stops only where a turn begins.
 	[InlineData("(' ' | '\\t' | \"--\")*",                    " \t-",    "x")]
+	// Comments that read one way, unbraced: a block comment ends only after its first close, an escaped string only
+	// at a quote no escape stands before, and a nested one where its pairs balance; so each stops only where it
+	// begins, and a choice of them only where one of them does.
+	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                          " \t\r\n/", "x*+")]
+	[InlineData("(Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))*", " \n/",      "x*")]
+	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\"))*",                                         " /",        "x*")]
+	[InlineData("Std.BlockComment(\"/*\", \"*/\")?",                                          "/",         " x*")]
+	[InlineData("(' ' | Std.Escaped('\"', '\\\\'))*",                                          " \"",       "x\\a")]
+	[InlineData("(' ' | \"/*\" & (?!\"*/\" & any)* & \"*/\")*",                                 " /",        "x*")]
+	[InlineData("(' ' | Std.BlockComment(\"rem\"i, \"end\"i))*",                                " rR",       "xeE")]
+	// And those that do not: a quoted string, which may end on the first quote of a doubled pair, a comment whose
+	// close is not what its body stops before, an escape that does not refuse the escape on its plain side, and a
+	// nested pair made something else by a with. Each may stop anywhere it reads.
+	[InlineData("(' ' | Std.Quoted('\\''))*",                                                  " 'x*",      "")]
+	[InlineData("(' ' | \"/*\" & (?!\"*/\" & any)* & '*')*",                                     " /*x",      "")]
+	[InlineData("(' ' | '\"' & (?!'\"' & ('\\\\' & any | any))* & '\"')*",                         " \"x\\",    "")]
+	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\") with (any = 'x'))*",                          " /*x",      "a")]
 		// As they were: in braces nothing, a star of characters where each character begins.
 	[InlineData("{ Std.Spacing? }",                          "",        " x")]
 	[InlineData("{ ' '* }",                                  "",        " x")]
@@ -77,6 +95,10 @@ public sealed class SeamStopsTests
 	[InlineData("{ ' '+ }?",                                Let,  "E:Settled", "E:Follows")]
 	[InlineData("Std.Spacing*",                             Let,  "E:Settled", "E:Follows")]
 	[InlineData("(Std.Spacing | Std.LineComment(\"#\"))*", Let,  "E:Settled", "E:Follows")]
+	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                          Let, "E:Settled", "E:Follows")]
+	[InlineData("(Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))*", Let, "E:Settled", "E:Follows")]
+	[InlineData("(Std.Spacing | Std.Nested(\"/*\", \"*/\"))*",                                Let, "E:Settled", "E:Follows")]
+	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                          Else, "S:Settled", "S:Settled")]
 	// An else is no turn that leads with the seam: settled either way.
 	[InlineData("Std.Spacing?",                             Else, "S:Settled", "S:Settled")]
 	public void A_loop_that_leads_with_such_a_seam_is_settled(string trivia, string grammar, string said, string without)
@@ -139,6 +161,7 @@ public sealed class SeamStopsTests
 			data.Add("trivia = { ' '+ }?\n" + Let,                                "",      0, "n", " + let n",    " !", 6, direct);
 			data.Add("trivia = Std.Spacing*\n" + Let,                             "",      0, "n", "\n+ let n",   " !", 6, direct);
 			data.Add("trivia = (Std.Spacing | Std.LineComment(\"#\"))*\n" + Let, "",      0, "n", " #c\n+ let n", " !", 6, direct);
+			data.Add("trivia = (Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*\n" + Let, "", 0, "n", " /*c*/+ let n", " !", 6, direct);
 		}
 
 		return data;
@@ -217,6 +240,78 @@ public sealed class SeamStopsTests
 			}
 	}
 
+	/// <summary>The probe's host: where each reading handed to it ended.</summary>
+	const string Probe = """
+		public static readonly System.Collections.Generic.HashSet<int> Ends = new System.Collections.Generic.HashSet<int>();
+		static bool Tick(string read) { Ends.Add(read.Length); return false; }
+		static bool Tick(System.ReadOnlySpan<char> read) { Ends.Add(read.Length); return false; }
+		""";
+
+	/// <summary>
+	/// What <see cref="Determinism.Contained"/> says of a seam, held to every reading the parser has of it: the seam read
+	/// alone from the start of every text of up to six characters of its own, a guard after it noting where each
+	/// reading ends and refusing it, so that every reading is handed over; what may follow is anything, so that no
+	/// reading is ruled out by what follows. Every place a reading stops short of the longest stands before a
+	/// character the answer names.
+	/// </summary>
+	[Theory]
+	[InlineData("(\"ab\" | 'a')*",                                                           "ab x")]
+	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",                                     " xq")]
+	[InlineData("(Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*",                          " \n/*x")]
+	[InlineData("(Std.Spacing | Std.LineComment(\"//\") | Std.BlockComment(\"/*\", \"*/\"))*", " \n/*x")]
+	[InlineData("(' ' | Std.Nested(\"/*\", \"*/\"))*",                                         " /*x")]
+	[InlineData("Std.BlockComment(\"/*\", \"*/\")?",                                          " /*x")]
+	[InlineData("(' ' | Std.Escaped('\"', '\\\\'))*",                                          " \"\\a")]
+	[InlineData("(' ' | \"/*\" & (?!\"*/\" & any)* & \"*/\")*",                                 " /*x")]
+	[InlineData("(' ' | Std.BlockComment(\"rem\"i, \"end\"i))*",                                " rEeNd")]
+	[InlineData("(' ' | Std.Quoted('\\''))*",                                                  " 'x")]
+	[InlineData("(' ' | '\"' & (?!'\"' & ('\\\\' & any | any))* & '\"')*",                         " \"\\a")]
+	public void A_seam_stops_inside_what_it_read_only_where_it_is_said_to(string trivia, string alphabet)
+	{
+		var contained = Contained(trivia, seamStops: true);
+		var lines     = trivia.Split('\n');
+		var probe     = $"Zz = x: ({lines[0]}) & when @(Tick(x)) & any*\n{string.Join("\n", lines.Skip(1))}\nparse Zz";
+
+		foreach (var direct in new[] { true, false })
+		{
+			var compiled = RegroupingTests.Compiled(probe, direct);
+
+			Assert.DoesNotContain(compiled.Diagnostics, static one => one.Severity == DotGram.Grammar.GramSeverity.Error);
+
+			var parser = EmittedCode.Compile(
+				compiled.Sources[0].Text, "Grammar", declarationMembers: Probe, sourceParts: compiled.Sources.Skip(1).Select(static one => one.Text));
+			var type   = parser.GetType("Grammar")!;
+			var ends   = (HashSet<int>)type.GetField("Ends")!.GetValue(null)!;
+			var parse  = type.GetMethod("TryParseZz", [typeof(string)])!;
+			var texts  = new List<string> { "" };
+
+			for (var start = 0; texts[start].Length < 6; start++)
+				foreach (var c in alphabet)
+					texts.Add(texts[start] + c);
+
+			var stops = 0;
+
+			foreach (var text in texts)
+			{
+				ends.Clear();
+				parse.Invoke(null, [text]);
+
+				foreach (var end in ends)
+					if (end < ends.Max())
+					{
+						stops++;
+
+						Assert.True(
+							contained.Overlaps(Char(text[end])),
+							$"{(direct ? "By methods" : "In the engine")} '{text}' is read to {ends.Max()} and to {end}, before '{text[end]}', which {trivia} is said never to stop before");
+					}
+			}
+
+			// A seam that has no stops inside what it read proves nothing here.
+			Assert.True(stops > 0, trivia);
+		}
+	}
+
 	public static TheoryData<string, string, string> Differentials()
 	{
 		return new TheoryData<string, string, string>
@@ -228,6 +323,9 @@ public sealed class SeamStopsTests
 			{ "trivia = { ' '+ }?\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nlet+; ", "n let _ +n +let _let ;" },
 			{ "trivia = Std.Spacing*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nlet+; \n", "n let _ +n +let \n ;" },
 			{ "trivia = (Std.Spacing | Std.LineComment(\"#\"))*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "nl+; #\n", "n let _ +n +let #c\n ;" },
+			{ "trivia = (Std.Spacing | Std.BlockComment(\"/*\", \"*/\"))*\nT : @string = e: E & ';' => @(e)\nE : @string = p: P => @(p) | l: E & '+' & r: P => @(\"(\" + l + \"+\" + r + \")\")\nP : @string = n: Num => @(n) | \"let\" & e: E => @(\"L\" + e)\nNum = ['0'..'9']+\nparse T", "1+; /*", "1 _/*_a_*/_ + /*_b_*/ let _ /* */ ;" },
+			{ "trivia = (Std.Spacing | Std.Nested(\"/*\", \"*/\"))*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "n+; /*", "n let _ +n /*_/*_*/_*/ /* */ ;" },
+			{ "trivia = (Std.Spacing | Std.Escaped('\"', '\\\\'))*\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | \"let\" & E\nparse T", "n+; \"\\", "n let _ +n \"a\\\"b\" \" \\ ;" },
 		};
 	}
 

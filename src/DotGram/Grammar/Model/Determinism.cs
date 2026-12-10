@@ -768,42 +768,246 @@ static class Determinism
 	}
 
 	/// <summary>
-	/// Whether a node reads at most one way from wherever it begins: a character, a literal, a group in braces, a
-	/// call of a rule that is a group in braces, a sequence of these, and a choice of them no two of which can begin
-	/// on one character, so that at most one can be read anywhere. The braces count only where the graph
-	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>.
+	/// Whether a node reads at most one way from wherever it begins: a character, a literal, a sequence of these, and a
+	/// choice of them no two of which can be read at one place. Where the graph
+	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>, also: a group in braces, <c>any</c>, a look, a call of a rule
+	/// whose body reads one way, <c>Std.Nested</c>, and in a sequence a repetition that reads up to what follows it.
 	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// That repetition is the until idiom, <c>(?!X &amp; I)* &amp; X …</c>, with <c>I</c> reading one way and every
+	/// reading of what follows beginning with <c>X</c>: it stops at the first place where <c>X</c> reads, or where
+	/// <c>I</c> cannot, and it can give no turn back, since the turn it would give back began where <c>X</c> did not
+	/// read and what follows has to begin with <c>X</c> there. So <c>Std.BlockComment</c> ends only after the first
+	/// <c>close</c>, and <c>Std.Escaped</c>, whose two ways inside a turn are told apart by the escape, reads one way.
+	/// </para>
+	/// <para>
+	/// <c>Std.Nested</c> reaches itself, which no other rule here may; its one reading is what lets a scanner read it
+	/// with a counter, and holds wherever the counter's conditions on its arguments do (<see cref="NestedPair"/>).
+	/// <c>Std.Quoted</c> reads two ways — it may end on the first quote of a doubled pair — and is not one of these.
+	/// </para>
+	/// </remarks>
 	static bool OneReading(Node node, RecognitionGraph graph)
 	{
-		return node switch
-		{
-			Node.Element or Node.Literal        => true,
-			Node.Atomic                         => graph.NarrowsSeamStops,
-			Node.Call(var called, { Count: 0 }) => graph.NarrowsSeamStops && graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic,
-			Node.Sequence(var parts)            => parts.All(part => OneReading(part, graph)),
-			Node.Choice(var alternatives)       => Apart(alternatives, graph),
-			_                                   => false,
-		};
+		return OneReading(node, graph, []);
+	}
 
-		static bool Apart(IReadOnlyList<Node> alternatives, RecognitionGraph graph)
+	static bool OneReading(Node node, RecognitionGraph graph, HashSet<RuleSymbol> entered)
+	{
+		switch (node)
 		{
-			var begun = FirstSets.First.None;
+			case Node.Element or Node.Literal:
+				return true;
 
-			foreach (var alternative in alternatives)
+			// A look reads nothing, and once: what it holds is never asked again for another way.
+			case Node.Atomic or Node.Lookahead or Node.Behind or Node.Call({ IsBuiltIn: true, Name: "any" }, { Count: 0 }):
+				return graph.NarrowsSeamStops;
+
+			case Node.Call(var called, { Count: 0 }):
 			{
-				if (!OneReading(alternative, graph) || FirstSets.Nullable(alternative, graph))
+				if (!graph.NarrowsSeamStops || !graph.Bodies.TryGetValue(called, out var body))
 					return false;
 
-				var first = FirstSets.Of(alternative, graph);
+				if (body is Node.Atomic || NestedPair.ReadsOnce(called, graph))
+					return true;
 
-				if (!first.IsKnown || first.Overlaps(begun))
+				// A rule met again on the way in is one only the proof of Nested reads.
+				if (!entered.Add(called))
 					return false;
 
-				begun = begun.Or(first);
+				var once = OneReading(body, graph, entered);
+
+				entered.Remove(called);
+
+				return once;
 			}
 
-			return true;
+			case Node.Sequence(var parts):
+			{
+				for (var i = 0; i < parts.Count; i++)
+					if (!OneReading(parts[i], graph, entered) &&
+						!(graph.NarrowsSeamStops && Until(parts[i], parts.Skip(i + 1).ToList(), graph, entered)))
+						return false;
+
+				return true;
+			}
+
+			case Node.Choice(var alternatives):
+				return Apart(alternatives, graph, entered);
+
+			default:
+				return false;
 		}
+	}
+
+	/// <summary>
+	/// Whether a part of a sequence is <c>(?!X &amp; I)*</c> with <c>I</c> reading one way, and every reading of the
+	/// parts after it begins with <c>X</c>: it then stops in one place.
+	/// </summary>
+	static bool Until(Node part, IReadOnlyList<Node> rest, RecognitionGraph graph, HashSet<RuleSymbol> entered)
+	{
+		if (part is not Node.Repeat(Node.Sequence({ Count: >= 2 } turn), _, null) ||
+			turn[0] is not Node.Lookahead(false, var refused and (Node.Literal { Text.Length: > 0 } or Node.Element)))
+			return false;
+
+		var inner = turn.Count == 2 ? turn[1] : new Node.Sequence([.. turn.Skip(1)]);
+
+		return rest.Count > 0 &&
+			!FirstSets.Nullable(inner, graph) &&
+			OneReading(inner, graph, entered) &&
+			!FirstSets.Nullable(new Node.Sequence(rest), graph) &&
+			Leads(rest, refused, graph, []);
+	}
+
+	/// <summary>
+	/// Whether every reading of these parts in turn that reads something begins with a reading of <paramref name="lead"/>,
+	/// a literal or a character set.
+	/// </summary>
+	static bool Leads(IReadOnlyList<Node> parts, Node lead, RecognitionGraph graph, HashSet<RuleSymbol> entered)
+	{
+		foreach (var part in parts)
+		{
+			if (!Leads(part, lead, graph, entered))
+				return false;
+
+			if (!FirstSets.Nullable(part, graph))
+				return true;
+		}
+
+		return true;
+	}
+
+	static bool Leads(Node node, Node lead, RecognitionGraph graph, HashSet<RuleSymbol> entered)
+	{
+		switch (node)
+		{
+			case Node.Literal literal:
+				return lead switch
+				{
+					Node.Literal led => literal.IgnoreCase == led.IgnoreCase && literal.Text.StartsWith(led.Text, StringComparison.Ordinal),
+					Node.Element set => literal.Text.Length > 0 && Within(Character(literal.Text[0], literal.IgnoreCase), set),
+					_                => false,
+				};
+
+			case Node.Element element:
+				return lead is Node.Element bounding && Within(FirstSets.OfElement(element), bounding);
+
+			case Node.Sequence(var parts):
+				return Leads(parts, lead, graph, entered);
+
+			case Node.Choice(var alternatives):
+				return alternatives.All(alternative => Leads(alternative, lead, graph, entered));
+
+			case Node.Repeat(var body, _, _):   return Leads(body, lead, graph, entered);
+			case Node.Atomic(var body):         return Leads(body, lead, graph, entered);
+			case Node.Capture(_, var body):     return Leads(body, lead, graph, entered);
+			case Node.Construct(var body, _):   return Leads(body, lead, graph, entered);
+			case Node.Marked(var body, _):      return Leads(body, lead, graph, entered);
+
+			case Node.Call(var called, { Count: 0 }) when graph.Bodies.TryGetValue(called, out var body) && entered.Add(called):
+			{
+				var leads = Leads(body, lead, graph, entered);
+
+				entered.Remove(called);
+
+				return leads;
+			}
+
+			default:
+				return false;
+		}
+
+		static bool Within(FirstSets.First read, Node.Element bound)
+		{
+			var allowed = FirstSets.OfElement(bound);
+
+			return read.IsKnown && allowed.IsKnown && allowed.Covers(read);
+		}
+	}
+
+	/// <summary>
+	/// Whether no two of a choice's alternatives can be read at one place, each reads one way and none reads nothing,
+	/// so that the choice reads one way.
+	/// </summary>
+	/// <remarks>
+	/// Two alternatives are apart where no character begins both; where the graph
+	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>, also where the literals they begin with differ at a place
+	/// both reach (<c>"//"</c> and <c>"/*"</c>), and where one refuses what the other begins with
+	/// (<c>escape &amp; any | ?!escape &amp; any</c>).
+	/// </remarks>
+	static bool Apart(IReadOnlyList<Node> alternatives, RecognitionGraph graph, HashSet<RuleSymbol> entered)
+	{
+		foreach (var alternative in alternatives)
+			if (!OneReading(alternative, graph, entered) || FirstSets.Nullable(alternative, graph))
+				return false;
+
+		for (var i = 0; i < alternatives.Count; i++)
+			for (var j = i + 1; j < alternatives.Count; j++)
+				if (!Exclusive(alternatives[i], alternatives[j], graph))
+					return false;
+
+		return true;
+	}
+
+	static bool Exclusive(Node one, Node other, RecognitionGraph graph)
+	{
+		var first      = FirstSets.Of(one,   graph);
+		var otherFirst = FirstSets.Of(other, graph);
+
+		if (first.IsKnown && otherFirst.IsKnown && !first.Overlaps(otherFirst))
+			return true;
+
+		if (!graph.NarrowsSeamStops)
+			return false;
+
+		var lead      = Lead(one,   graph);
+		var otherLead = Lead(other, graph);
+
+		if (lead is Node.Literal literal && otherLead is Node.Literal otherLiteral)
+		{
+			for (var i = 0; i < Math.Min(literal.Text.Length, otherLiteral.Text.Length); i++)
+				if (!Character(literal.Text[i], literal.IgnoreCase).Overlaps(Character(otherLiteral.Text[i], otherLiteral.IgnoreCase)))
+					return true;
+
+			return false;
+		}
+
+		return otherLead is Node.Lookahead(false, var refused) && Leads(one, refused, graph, []) ||
+			lead is Node.Lookahead(false, var otherRefused) && Leads(other, otherRefused, graph, []);
+	}
+
+	/// <summary>What a node reads first, where it must: through a sequence's first part, braces and calls.</summary>
+	static Node Lead(Node node, RecognitionGraph graph)
+	{
+		var entered = new HashSet<RuleSymbol>();
+
+		while (true)
+		{
+			switch (node)
+			{
+				case Node.Sequence({ Count: > 0 } parts) when parts[0] is Node.Lookahead || !FirstSets.Nullable(parts[0], graph):
+					node = parts[0];
+					break;
+
+				case Node.Atomic(var body):       node = body; break;
+				case Node.Capture(_, var body):   node = body; break;
+				case Node.Construct(var body, _): node = body; break;
+				case Node.Marked(var body, _):    node = body; break;
+
+				case Node.Call(var called, { Count: 0 }) when entered.Add(called) && graph.Bodies.TryGetValue(called, out var body):
+					node = body;
+					break;
+
+				default:
+					return node;
+			}
+		}
+	}
+
+	/// <summary>What one character of a literal reads.</summary>
+	static FirstSets.First Character(char c, bool ignoreCase)
+	{
+		return FirstSets.First.Chars(ignoreCase ? CaseFold.Ranges(c) : [new CharRange(c, c)]);
 	}
 
 	/// <summary>

@@ -79,10 +79,30 @@ static class NestedPair
 	/// </remarks>
 	public static Delimiters? Of(RuleSymbol rule, RecognitionGraph graph)
 	{
-		return !graph.Segmented && graph.Bodies.TryGetValue(rule, out var body) &&
-			Shape(body) is ({ } open, { } close) && Refusal(open, close) is null &&
-			Faithful(rule, body, open, close)
-				? new Delimiters(open.Text, open.IgnoreCase, close.Text, close.IgnoreCase)
+		return !graph.Segmented && Qualified(rule, graph) is (var open, var close)
+			? new Delimiters(open.Text, open.IgnoreCase, close.Text, close.IgnoreCase)
+			: null;
+	}
+
+	/// <summary>
+	/// Whether <paramref name="rule"/> is <c>Std.Nested</c>, or a specialization of it whose arguments a counter could
+	/// read: then it reads at most one way from wherever it begins.
+	/// </summary>
+	/// <remarks>
+	/// The argument the counter rests on, without its condition on <c>eos</c>, which is about the counter and not
+	/// about the body: in a grammar cut into segments the body still reads one way.
+	/// </remarks>
+	public static bool ReadsOnce(RuleSymbol rule, RecognitionGraph graph)
+	{
+		return Is(rule) && Qualified(rule, graph) is not null;
+	}
+
+	/// <summary>The delimiters of a specialization whose arguments qualify, read off its body.</summary>
+	static (Node.Literal Open, Node.Literal Close)? Qualified(RuleSymbol rule, RecognitionGraph graph)
+	{
+		return graph.Bodies.TryGetValue(rule, out var body) && Shape(body) is ({ } open, { } close) &&
+			Refusal(open, close) is null && Faithful(rule, body, open, close)
+				? (open, close)
 				: null;
 	}
 
