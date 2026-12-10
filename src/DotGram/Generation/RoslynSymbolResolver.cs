@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 using DotGram.Grammar;
 
@@ -928,7 +929,9 @@ sealed class RoslynSymbolResolver(
 		if (_types.TryGetValue(qualifiedName, out var known))
 			return known;
 
-		var resolved = ResolveType(qualifiedName);
+		// Most names asked are no type at all (the questions cross every name with every way it may
+		// be qualified), and each probe of a miss looks through every referenced assembly.
+		var resolved = Declared(qualifiedName) ? ResolveType(qualifiedName) : null;
 
 		// Both hits and misses belong to this resolver's fixed compilation and host.
 		_types.Add(qualifiedName, resolved);
@@ -936,7 +939,79 @@ sealed class RoslynSymbolResolver(
 		return resolved;
 	}
 
-	INamedTypeSymbol? ResolveType(string qualifiedName)
+	/// <summary>
+	/// Whether an assembly in view declares a type by the last part of a name, generic or not.
+	/// Every probe of <see cref="ResolveType"/> asks for a type of that simple name, so where none
+	/// declares one, no way of qualifying the name finds a type, and the probes are not made.
+	/// </summary>
+	/// <remarks>
+	/// A forwarded type is declared where it is forwarded to; where that assembly is not
+	/// referenced, the lookup does not find the type either.
+	/// </remarks>
+	internal bool Declared(string qualifiedName)
+	{
+		var name   = Keywords.TryGetValue(qualifiedName, out var framework) ? framework : qualifiedName;
+		var last   = Math.Max(name.LastIndexOf('.'), name.LastIndexOf('+')) + 1;
+		var tick   = name.IndexOf('`', last);
+		var simple = tick < 0 ? name.Substring(last) : name.Substring(last, tick - last);
+
+		foreach (var names in NamesInView.GetValue(_compilation, InView))
+			if (names.Contains(simple))
+				return true;
+
+		return false;
+	}
+
+	/// <summary>
+	/// The simple names of the types an assembly declares, nested ones included, without their
+	/// arity. Kept by the assembly: a reference is the same symbol in every compilation made from
+	/// another by an edit of its sources, so its names are read once a process, not once an edit.
+	/// </summary>
+	static readonly ConditionalWeakTable<IAssemblySymbol, HashSet<string>> TypeNames = new();
+
+	/// <summary>The names of the assemblies a compilation sees, its own first, gathered once a compilation.</summary>
+	static readonly ConditionalWeakTable<Compilation, HashSet<string>[]> NamesInView = new();
+
+	/// <summary>
+	/// The names of the types of a compilation's own assembly, its added modules included, and of
+	/// every assembly one of its modules references.
+	/// </summary>
+	/// <remarks>
+	/// The compilation's own assembly is new with every compilation: its names are read each time,
+	/// and kept with the compilation rather than by the assembly.
+	/// </remarks>
+	static HashSet<string>[] InView(Compilation compilation)
+	{
+		var seen = new HashSet<IAssemblySymbol>(SymbolEqualityComparer.Default);
+		var sets = new List<HashSet<string>> { NamesOf(compilation.Assembly) };
+
+		foreach (var module in compilation.Assembly.Modules)
+			foreach (var referenced in module.ReferencedAssemblySymbols)
+				if (seen.Add(referenced))
+					sets.Add(TypeNames.GetValue(referenced, NamesOf));
+
+		return [.. sets];
+	}
+
+	static HashSet<string> NamesOf(IAssemblySymbol assembly)
+	{
+		var names = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var name in assembly.TypeNames)
+		{
+			var tick = name.IndexOf('`');
+
+			names.Add(tick < 0 ? name : name.Substring(0, tick));
+		}
+
+		return names;
+	}
+
+	/// <summary>
+	/// The type a name stands for, asked of the compilation every way it may be qualified: what
+	/// <see cref="TypeNamed"/> asks where <see cref="Declared"/> lets it.
+	/// </summary>
+	internal INamedTypeSymbol? ResolveType(string qualifiedName)
 	{
 		var name = Keywords.TryGetValue(qualifiedName, out var framework) ? framework : qualifiedName;
 
