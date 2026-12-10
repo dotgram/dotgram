@@ -70,6 +70,8 @@ public sealed class SeamOverTokensTests
 		["a glue between marks"]          = "Start = '-' ~ '-' & Lexical.Word\n",
 		["a captured run"]                = "Start : @string = w: Lexical.Word* => @(string.Join(\"|\", w))\n",
 		["a namespace without trivia"]    = "namespace N\n{\n\ttrivia = none\n\tPair = Lexical.Word & ':' & Lexical.Num\n}\nStart = N.Pair & ';'\n",
+		["a run of a choice of sequences"] = "Start = (Lexical.Word & ',' | Lexical.Word & ';')*\n",
+		["choice turns after a word"]     = "Start = Lexical.Word & (',' & Lexical.Word | ';' & Lexical.Word)*\n",
 	};
 
 	/// <summary>
@@ -164,7 +166,8 @@ public sealed class SeamOverTokensTests
 		"-1", "- 1", "1", "()", "( )", "1ab;", "1 ab;", "1a b;", "1;", "a1 2", "a 1 2", "a12", "a(1)", "a (1)",
 		"a(;)", "a (;)", "ab;cd;", "ab cd;", "ab;cd ;", "(a;b)", "(a b;)", "a1b", "a1 b", "1a1b", "1 a 1 b", "a;",
 		"a ;", "a1;", "a 1;", "(1-2)", "( 1 - 2 1)", "(1 -2 3)", "([a;]1)", "([a;b;] [x] 2)", "1 a-;", "1 a- b-;",
-		"1a-b-;", "1 a -;", "(,)", "(ab, cd)", "(ab cd,ef)", "( 1", "(1;", "(a1", "(a 1", "(1"
+		"1a-b-;", "1 a -;", "(,)", "(ab, cd)", "(ab cd,ef)", "( 1", "(1;", "(a1", "(a 1", "(1",
+		"a,b;", "a ,b ;", "a , b ;", "<a,b;>", "< a ,b ; >", "< a , b ; >", "a , b; c", "a , b ; c", "a,b;c"
 	];
 
 	public static TheoryData<string> Names => [.. Grammars.Keys];
