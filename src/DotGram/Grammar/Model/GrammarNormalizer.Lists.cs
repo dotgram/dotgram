@@ -46,38 +46,56 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	void SpaceLists()
 	{
+		var replaced = new List<Node>();
+
+		Node? loop = null;
+
 		foreach (var rule in _rules)
 		{
-			// A fold's loop and a climb's calls are node-keyed facts; a rule that owns
-			// either keeps its shape. A rule with no seam has nothing to insert.
-			if (_folds.ContainsKey(rule) ||
-				_climbing.ContainsKey(rule) ||
-				!_trivia.TryGetValue(rule, out var seam))
+			// A rule with no seam has nothing to insert.
+			if (!_trivia.TryGetValue(rule, out var seam))
 				continue;
 
-			_bodies[rule] = Spaced(_bodies[rule], seam);
+			// A rule that climbs or folds is spaced as any other: §4.5 says a list's turns are
+			// spaced, and the strengths say nothing about it. Only the fold's own loop is left as
+			// it is, since it is the fold's and not a run the author wrote; its steps are spaced
+			// already, from the operand they follow.
+			loop = _folds.TryGetValue(rule, out var fold) ? fold.Loop : null;
+
+			_bodies[rule] = Space(_bodies[rule], seam);
+		}
+
+		Forget(replaced);
+
+		// A node rebuilt hands on what was recorded against the one it replaces (Carry): a
+		// recovery, a climb's level, a binding power, a fold's loop and accumulators. The old one
+		// keeps them until every body is spaced, since one node may stand in several places.
+		Node Space(Node node, Node seam)
+		{
+			var spaced = Spaced(node, seam);
+
+			if (!ReferenceEquals(spaced, node))
+			{
+				Carry(node, spaced);
+
+				replaced.Add(node);
+			}
+
+			return spaced;
 		}
 
 		Node Spaced(Node node, Node seam)
 		{
 			switch (node)
 			{
-				case Node.Repeat(var turn, var min, var max) repeat
+				case Node.Repeat(var steps, var min, var max) when ReferenceEquals(node, loop):
+					return Space(steps, seam) is var stepped && ReferenceEquals(stepped, steps)
+						? node
+						: new Node.Repeat(stepped, min, max);
+
+				case Node.Repeat(var turn, var min, var max)
 					when max is not (0 or 1) && Listed(turn):
-				{
-					var spaced = new Node.Repeat(
-						new Node.Sequence([seam, Spaced(turn, seam)]), min, max);
-
-					// `recover` was recorded against the node being replaced, and
-					// everything downstream looks it up by identity.
-					if (_recoveries.TryGetValue(node, out var recovery))
-					{
-						_recoveries.Remove(node);
-						_recoveries[spaced] = recovery;
-					}
-
-					return spaced;
-				}
+					return new Node.Repeat(new Node.Sequence([seam, Space(turn, seam)]), min, max);
 
 				case Node.Sequence(var parts):
 				{
@@ -93,35 +111,35 @@ sealed partial class GrammarNormalizer
 					return rebuilt is null ? node : ((Node.Choice)node).Rebuild(rebuilt);
 				}
 
-				case Node.Repeat(var body, var min, var max) other:
-					return Spaced(body, seam) is var inner && ReferenceEquals(inner, body)
+				case Node.Repeat(var body, var min, var max):
+					return Space(body, seam) is var inner && ReferenceEquals(inner, body)
 						? node
-						: Rekeyed(other, new Node.Repeat(inner, min, max));
+						: new Node.Repeat(inner, min, max);
 
 				case Node.Atomic(var kept):
-					return Spaced(kept, seam) is var atomic && ReferenceEquals(atomic, kept)
+					return Space(kept, seam) is var atomic && ReferenceEquals(atomic, kept)
 						? node
 						: new Node.Atomic(atomic);
 
 				case Node.Marked(var kept, var text):
-					return Spaced(kept, seam) is var marked && ReferenceEquals(marked, kept)
+					return Space(kept, seam) is var marked && ReferenceEquals(marked, kept)
 						? node
 						: new Node.Marked(marked, text);
 
 				case Node.Capture(var name, var captured):
-					return Spaced(captured, seam) is var held && ReferenceEquals(held, captured)
+					return Space(captured, seam) is var held && ReferenceEquals(held, captured)
 						? node
 						: new Node.Capture(name, held);
 
 				case Node.Construct(var built, var how):
-					return Spaced(built, seam) is var made && ReferenceEquals(made, built)
+					return Space(built, seam) is var made && ReferenceEquals(made, built)
 						? node
 						: new Node.Construct(made, how);
 
 				// A binding's text is what its body read, seams between turns included, as a
 				// capture's is.
 				case Node.Bind bind:
-					return Spaced(bind.Body, seam) is var bound && ReferenceEquals(bound, bind.Body)
+					return Space(bind.Body, seam) is var bound && ReferenceEquals(bound, bind.Body)
 						? node
 						: bind with { Body = bound };
 
@@ -129,10 +147,10 @@ sealed partial class GrammarNormalizer
 				// number rules out a second turn: a length is not known to be 0 or 1 here.
 				case Node.Counted(var turn, var min, var max)
 					when max is not CountBound.Items { Count: 0 or 1 } && Listed(turn):
-					return new Node.Counted(new Node.Sequence([seam, Spaced(turn, seam)]), min, max);
+					return new Node.Counted(new Node.Sequence([seam, Space(turn, seam)]), min, max);
 
 				case Node.Counted(var body, var min, var max):
-					return Spaced(body, seam) is var counted && ReferenceEquals(counted, body)
+					return Space(body, seam) is var counted && ReferenceEquals(counted, body)
 						? node
 						: new Node.Counted(counted, min, max);
 
@@ -147,7 +165,7 @@ sealed partial class GrammarNormalizer
 
 			for (var i = 0; i < nodes.Count; i++)
 			{
-				var spaced = Spaced(nodes[i], seam);
+				var spaced = Space(nodes[i], seam);
 
 				if (rebuilt is null && !ReferenceEquals(spaced, nodes[i]))
 					rebuilt = [.. nodes.Take(i)];
@@ -156,17 +174,6 @@ sealed partial class GrammarNormalizer
 			}
 
 			return rebuilt;
-		}
-
-		Node.Repeat Rekeyed(Node old, Node.Repeat rewritten)
-		{
-			if (_recoveries.TryGetValue(old, out var recovery))
-			{
-				_recoveries.Remove(old);
-				_recoveries[rewritten] = recovery;
-			}
-
-			return rewritten;
 		}
 	}
 

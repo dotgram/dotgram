@@ -245,6 +245,75 @@ public sealed class SeamOverTokensTests
 		Assert.False(Read(tokens, "ab cd").IsSuccess);
 	}
 
+	/// <summary>
+	/// Rules with binding powers, and a rule that comes back to itself on the left, with a run in
+	/// them: a run of a rule that builds a value is a list and spaced (§4.5) in such a rule as in any
+	/// other, over characters as over tokens. Before, a rule that climbs or folds kept its runs as
+	/// written, so over characters <c>1 a b</c> was refused where the reading over tokens took it.
+	/// </summary>
+	static readonly Dictionary<string, string> Climbing = new()
+	{
+		["bp-run-in-atom"]      = Item + "E : @string = left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num & items: Item* => @(n + \":\" + string.Join(\"|\", items))\n" + Climbs,
+		["bp-run-one-or-more"]  = Item + "E : @string = left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num & items: Item+ => @(n + \":\" + string.Join(\"|\", items))\n" + Climbs,
+		["bp-run-in-postfix"]   = Item + "E : @string = left: E & '*' & '[' & items: Item* & ']' << 2 => @(left + \"*\" + string.Join(\"|\", items))\n\t| left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num => @(n)\n" + Climbs,
+		["bp-run-in-prefix"]    = Item + "E : @string = '-' & items: Item* & operand: E >> 3 => @(\"-\" + string.Join(\"|\", items) + operand)\n\t| left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num => @(n)\n" + Climbs,
+		["bp-run-bare"]         = Item + "E : @string = left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num & Item* => @(n)\n" + Climbs,
+		["bp-run-valueless"]    = "E : @string = left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num & w: Lexical.Word* => @(n + \":\" + string.Join(\"|\", w))\n" + Climbs,
+		["bp-run-of-changes"]   = "Change : @string = \"with\" & '{' & w: Lexical.Word & '}' => @(w)\nE : @string = left: E & '+' & right: E << 1 => @(left + \"+\" + right)\n\t| n: Lexical.Num & changes: Change* => @(n + \":\" + string.Join(\"|\", changes))\n" + Climbs,
+		["fold-run-in-base"]    = Item + "E : @string = left: E & '+' & n: Lexical.Num => @(left + \"+\" + n)\n\t| n: Lexical.Num & items: Item* => @(n + \":\" + string.Join(\"|\", items))\n" + Climbs,
+		["fold-run-in-tail"]    = Item + "E : @string = left: E & '*' & items: Item* => @(left + \"*\" + string.Join(\"|\", items))\n\t| n: Lexical.Num => @(n)\n" + Climbs,
+	};
+
+	const string Item   = "Item : @string = w: Lexical.Word => @(w)\n";
+	const string Climbs = "Start : @string = e: E => @(e)\n";
+
+	static readonly string[] ClimbingInputs =
+	[
+		"", "1", "1 ", "1a", "1 a", "1 a b", "1 ab cd", "1 a  b ", "1ab", "1+2", "1 + 2", "1 a b + 2 c d", "1 a b+2 c",
+		"1*a b", "1 * a b", "1 * a b * c", "1*a b+2", "1*[a b]", "1 * [ a b ] * [c]", "1*[a b]+2", "1*[]", "-a b 1", "- a b 1", "-1", "- 1 + 2", "-a b -c 1",
+		"1 with {a}", "1 with {a} with {b}", "1 with{a}with{b}", "1with{a} with {b} + 2 with {c}", "1 with { a } with",
+		"a", "+1", "1 +", "1 a +",
+	];
+
+	public static TheoryData<string> ClimbingNames => [.. Climbing.Keys];
+
+	/// <summary>
+	/// A run in a rule that climbs or folds reads the same over characters as over tokens. A fold step
+	/// that collects values is read by the shared engine (GRAM5005), which reads what methods would.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(ClimbingNames))]
+	public void A_run_in_a_climbing_rule_reads_the_same_both_ways(string name)
+	{
+		var source     = Terminals + Climbing[name] + "parse Start\n";
+		var characters = Compile(source, lexical: false, "GRAM5005");
+		var tokens     = Compile(source, lexical: true, "GRAM5005");
+
+		foreach (var input in ClimbingInputs)
+			Assert.Equal((input, Read(characters, input)), (input, Read(tokens, input)));
+	}
+
+	/// <summary>
+	/// Over characters a list in a rule with binding powers is spaced between its turns, as one in
+	/// any other rule is: <c>1 a b</c> and <c>1 with {a} with {b}</c> are read, and a run of a
+	/// valueless thing still stops at a space.
+	/// </summary>
+	[Fact]
+	public void A_list_in_a_rule_with_binding_powers_is_spaced_over_characters()
+	{
+		var listed  = Compile(Terminals + Climbing["bp-run-in-atom"] + "parse Start\n", lexical: false);
+		var changes = Compile(Terminals + Climbing["bp-run-of-changes"] + "parse Start\n", lexical: false);
+		var tail    = Compile(Terminals + Climbing["fold-run-in-tail"] + "parse Start\n", lexical: false, "GRAM5005");
+		var bare    = Compile(Terminals + Climbing["bp-run-valueless"] + "parse Start\n", lexical: false);
+
+		Assert.Equal((true, 0L, "1:a|b"), Read(listed, "1 a b"));
+		Assert.Equal((true, 0L, "1:a|b+2:c"), Read(listed, "1 a b + 2 c"));
+		Assert.Equal((true, 0L, "1:a|b"), Read(changes, "1 with {a} with {b}"));
+		Assert.Equal((true, 0L, "1*a|b*c"), Read(tail, "1 * a b * c"));
+		Assert.Equal((true, 0L, "1:ab"), Read(bare, "1 ab"));
+		Assert.False(Read(bare, "1 a b").IsSuccess);
+	}
+
 	// ── Helpers ─────────────────────────────────────────────────────────────────
 
 	static GramCompilerOptions Options(bool lexical)
@@ -258,12 +327,12 @@ public sealed class SeamOverTokensTests
 	}
 
 	/// <summary>The grammar compiled one way; over tokens it must have been split.</summary>
-	static Assembly Compile(string grammar, bool lexical)
+	static Assembly Compile(string grammar, bool lexical, params string[] allowed)
 	{
 		var result = GramCompiler.Compile(grammar, Options(lexical));
 
 		// Not every grammar calls both terminals (GRAM4018); anything else, a GRAM5004 over tokens above all, fails.
-		EmittedCode.Quiet(result.Diagnostics, "GRAM4018");
+		EmittedCode.Quiet(result.Diagnostics, ["GRAM4018", .. allowed]);
 
 		return EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
 	}
