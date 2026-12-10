@@ -207,6 +207,79 @@ public sealed class ChoiceRunTests
 			[";", "ab;", "a1;", "ab", "1", "(ab;)"],
 			Engine: false),
 
+		// A called rule that looks before its first item: what the look reads first is kept out of
+		// the class beside it, as it is where the rule is written in the choice.
+		new("called looks",
+			"""
+			X     = ?!"xy" & ['a'..'c']
+			Body  = (X | ['x'..'z']{G})*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcxyz;()", "class",
+			[";", "x", "xy", "axy;", "ax", "x;", "xyz;", "(ax;)", "aax", "cx"]),
+
+		new("called looks saying",
+			"""
+			X on fail "Expected an x." = ?!"xy" & ['a'..'c']
+			Body  = (X | ['x'..'z']{G})*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcxyz;()", "class",
+			[";", "x", "xy", "axy;", "ax", "x;", "xyz;", "(ax;)", "aax", "cx"],
+			Engine: false),
+
+		new("called saying second",
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar on fail "Expected a path character." = '%' & Hex & Hex | ['a'..'z' | ':']{G}
+			Body  = Pchar*
+			Start : @int = b: Body & ';' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ab:%0fG;()", "class",
+			[";", "ab;", "a%0fb;", "%0f;", "a%0g;", "a%0", "a%", "ab", "(ab;)", "abG"],
+			Engine: false),
+
+		// The rows of `refused before` with the choice a rule of its own.
+		new("refused before called",
+			"""
+			P     = 'x' & any | any{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"axq()", null,
+			["aaaq", "axaq", "q", "aaa", "xq", "(aq)"]),
+
+		new("refused before repeated call",
+			"""
+			P     = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: P* & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax"]),
+
+		new("look before call",
+			"""
+			P     = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax", "axq", "ax1"]),
+
+		new("look before call saying",
+			"""
+			P on fail "E." = 'x' & '1' | ['a'..'w']{G}
+			Start : @int = b: ((?!'q' & P)*) & ?!'q' & 'q' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"ax1q()", null,
+			["aaaq", "ax1aq", "q", "aaa", "x1q", "(aq)", "ax", "axq", "ax1"],
+			Engine: false),
+
 		new("std escaped",
 			"""
 			Start : @int = e: Std.Escaped('"', '\\') => @(e.Length)
@@ -300,6 +373,49 @@ public sealed class ChoiceRunTests
 					$"the class [{string.Join(", ", actual)}]");
 			}
 		}
+	}
+
+	/// <summary>
+	/// A chain of called rules, each of whose alternatives looks before it calls the next, is asked
+	/// what its turns read once a rule: asked twice a link, as it was, twenty links were a million
+	/// walks of the bottom rule and a generator that did not finish. The rules say their refusals, so
+	/// they are called and not written into one another, which would cost the size of the expansion
+	/// whatever this asked. Twenty links ask some sixty bodies; the bound is minutes, far above what
+	/// that takes on a loaded machine and far below what the doubling took.
+	/// </summary>
+	[Fact]
+	public void A_chain_of_called_rules_is_asked_once_a_link()
+	{
+		const int Links = 20;
+
+		var grammar = new StringBuilder();
+
+		for (var link = 0; link < Links; link++)
+			grammar.Append($"R{link} on fail \"Expected R{link}.\" = ?!'q' & R{link + 1} | ?!'r' & R{link + 1} | 'z'\n");
+
+		grammar.Append($"R{Links} = ['a'..'c']\n");
+		grammar.Append("Start : @int = b: R0* & ';' => @(b.Length)\nparse Start\n");
+
+		var options = new GramCompilerOptions { ClassName = "Grammar", CSharpScanner = RoslynCSharpScanner.Instance };
+		var thrown  = (Exception?)null;
+		var compile = new System.Threading.Thread(
+			() =>
+			{
+				try
+				{
+					EmittedCode.Quiet(GramCompiler.Compile(grammar.ToString(), options).Diagnostics);
+				}
+				catch (Exception exception)
+				{
+					thrown = exception;
+				}
+			},
+			64 * 1024 * 1024) { IsBackground = true };
+
+		compile.Start();
+
+		Assert.True(compile.Join(TimeSpan.FromMinutes(2)), $"A chain of {Links} called rules took more than two minutes to compile.");
+		Assert.Null(thrown);
 	}
 
 	/// <summary>
