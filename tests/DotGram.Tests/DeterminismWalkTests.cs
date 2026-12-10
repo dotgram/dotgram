@@ -66,7 +66,9 @@ public sealed class DeterminismWalkTests
 	/// The reference is that walk, written as plain recursion over the same steps (the turn's test,
 	/// the choice's, and what precedes a part), and without the answers kept across walks for rules
 	/// outside every cycle — so those are checked against it as well. It is exponential on a tower,
-	/// so it is given a budget and a question it cannot finish within it is left out and counted.
+	/// so it is given a budget, and a question it cannot finish within it is left out, counted, and
+	/// held to one in a hundred of those answered. Every answered question is asked again with what
+	/// the walk does not read of its continuation changed, and must answer the same.
 	/// </para>
 	/// <para>
 	/// The grammars are made to reach the shapes where remembering more could matter: rules that
@@ -98,6 +100,7 @@ public sealed class DeterminismWalkTests
 
 		Assert.Empty(tally.Differences);
 		Assert.True(tally.Grammars > 400, $"{tally.Grammars} grammars");
+		Assert.True(tally.Unfinished * 100 <= tally.Yes + tally.No, $"{tally.Unfinished} questions past the reference's budget");
 		Assert.True(tally.Yes > 1_000 && tally.No > 1_000, $"{tally.Yes} yes, {tally.No} no");
 	}
 
@@ -119,6 +122,7 @@ public sealed class DeterminismWalkTests
 
 		Assert.Empty(tally.Differences);
 		Assert.True(tally.Grammars > 20, $"{tally.Grammars} grammars");
+		Assert.True(tally.Unfinished * 100 <= tally.Yes + tally.No, $"{tally.Unfinished} questions past the reference's budget");
 		Assert.True(tally.Yes > 1_000 && tally.No > 1_000, $"{tally.Yes} yes, {tally.No} no");
 	}
 
@@ -211,8 +215,28 @@ public sealed class DeterminismWalkTests
 
 				if (answer != expected && tally.Differences.Count < 20)
 					tally.Differences.Add($"{rule.Name}: {question} under {following.Plain}: {answer}, the path alone {expected}\n{text}");
+
+				// The walk takes two continuations alike in their plain halves and their halves after
+				// the seam for one question, so nothing else of a continuation may change an answer.
+				foreach (var (changed, how) in Unread(following))
+					if (Determinism.Of(question, changed, graph, seamed) != answer && tally.Differences.Count < 20)
+						tally.Differences.Add($"{rule.Name}: {question} under {following.Plain}: {answer}, {how}: {!answer}\n{text}");
 			}
 		}
+	}
+
+	/// <summary>
+	/// A continuation with what the walk does not read of it changed: its lead, what it begins with
+	/// behind a word, and its view, each dropped and each set to something else.
+	/// </summary>
+	static IEnumerable<(FollowSets.Continuation Changed, string How)> Unread(FollowSets.Continuation following)
+	{
+		yield return (new FollowSets.Continuation(following.Plain, following.AfterSeam), "with the two halves alone");
+
+		yield return (
+			(following with { Lead = FollowSets.Lead.Ending, View = new FollowSets.Split(FollowSets.Continuation.Stop) })
+				.NarrowedBehind(FirstSets.First.None, FirstSets.First.All),
+			"with another lead, view and narrowing");
 	}
 
 	/// <summary>

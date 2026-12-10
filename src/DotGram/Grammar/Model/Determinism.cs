@@ -744,6 +744,10 @@ static class Determinism
 	/// asks of a turn before it asks whether the turn matches one way, and the continuation that
 	/// question is asked under: what follows the repetition, or another turn.
 	/// </summary>
+	/// <remarks>
+	/// Reads the plain half and the half after the seam of what follows, and nothing else of it: a
+	/// walk takes two continuations alike in those two for one question (<see cref="SameQuestion"/>).
+	/// </remarks>
 	internal static bool Turns(
 		Node body, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam,
 		out FollowSets.Continuation within)
@@ -988,9 +992,18 @@ static class Determinism
 		// Met again anywhere else, followed by the same thing, it is a question this walk has
 		// already asked, and everything it reaches has been asked or is still to be: the walk is
 		// one conjunction, so asking it twice can only repeat a yes, and a no would have ended the
-		// walk the first time. Each step of the walk reads nothing of a continuation but its plain
-		// half and the half after the seam (Turns, FollowSets.Precedes), so those two are the
-		// whole question. Forgotten on the way out instead, as the walk once did, a tower of rules
+		// walk the first time. Whether two continuations make one question is SameQuestion's to say.
+		//
+		// What that leaves open is the answer kept for a rule outside every cycle (Settled), which
+		// other walks read, so it may rest on nothing still assumed. A pair its walk meets again is
+		// either open — still on the way down, so it reaches the rule and the rule reaches it: a
+		// cycle — or finished. A finished pair's yes may itself have rested on a pair that was open
+		// when it was asked; the rule reaches that one through it, and were it still open it would
+		// be above the rule and reach it: a cycle again. If it has finished since, the same holds of
+		// what it rested on, and so on down, each finished before the last. So when the rule's walk
+		// ends, everything it reaches has been asked and answered yes, whichever walk asked it first.
+		//
+		// Forgotten on the way out instead, as the walk once did, a tower of rules
 		// each looping over the next — `E0 = E0 & '+' & E1 | E1` and so on down — had every level
 		// walked again from each place the level above calls it: exponentially many walks in the
 		// tower's depth.
@@ -1012,8 +1025,7 @@ static class Determinism
 			if (asked.TryGetValue(rule, out var already))
 			{
 				foreach (var seen in already)
-					if (FirstSets.Same(seen.Plain, after.Plain) &&
-						FirstSets.Same(seen.AfterSeam, after.AfterSeam))
+					if (SameQuestion(seen, after))
 						return true;
 			}
 			else
@@ -1025,6 +1037,24 @@ static class Determinism
 
 			return false;
 		}
+	}
+
+	/// <summary>
+	/// Whether a rule asked under one continuation and under the other is one question: whether the
+	/// plain halves and the halves after the seam are the same.
+	/// </summary>
+	/// <remarks>
+	/// Those two are all the walk reads of a continuation: <see cref="Turns"/> and
+	/// <see cref="Distinguishable"/> read them, and <see cref="FollowSets.Precedes"/> makes the two
+	/// halves before a part from the two after it alone. A step of the walk that read anything more —
+	/// the lead, what the continuation begins with behind a word, the view — would make two
+	/// continuations this calls one ask different things, and a walk that does not walk the second
+	/// would answer it from the first. Such a step widens this first; <c>DeterminismWalkTests</c>
+	/// asks every question again with those parts changed and holds the answers equal.
+	/// </remarks>
+	static bool SameQuestion(FollowSets.Continuation one, FollowSets.Continuation other)
+	{
+		return FirstSets.Same(one.Plain, other.Plain) && FirstSets.Same(one.AfterSeam, other.AfterSeam);
 	}
 
 	enum QuestionKind
@@ -1103,7 +1133,9 @@ static class Determinism
 	/// <para>
 	/// One walk's, and only for that walk. A yes inside it may rest on a question still open
 	/// above it, which another walk would not have asked; across walks only the answers of rules
-	/// outside every cycle are kept (<see cref="ContinuationCache.Determinate"/>). More than one
+	/// outside every cycle are kept (<see cref="ContinuationCache.Determinate"/>), and such a rule
+	/// meets no pair that is open, nor a finished one whose yes rests on one still open: either
+	/// would put it on a cycle (the reasoning is at <c>Entered</c>). More than one
 	/// continuation per rule, because a rule reached under a different one is a different
 	/// question and gets asked.
 	/// </para>
