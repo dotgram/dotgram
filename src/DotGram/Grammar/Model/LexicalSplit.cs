@@ -50,8 +50,10 @@ sealed partial class LexicalSplit
 		IReadOnlyList<RuleSymbol> valued,
 		TerminalInventory inventory,
 		IReadOnlyList<string> blocked,
-		IReadOnlyList<RuleSymbol> bare)
+		IReadOnlyList<RuleSymbol> bare,
+		int gapKind)
 	{
+		GapKind   = gapKind;
 		Syntax    = syntax;
 		Source    = source;
 		Trivia    = trivia;
@@ -110,6 +112,16 @@ sealed partial class LexicalSplit
 	/// published forms refuse where trivia stands before its first token or after its last.
 	/// </remarks>
 	public IReadOnlyList<RuleSymbol> Bare { get; }
+
+	/// <summary>
+	/// The kind of the token the tokenizer writes for the trivia between two tokens, or 0 where it
+	/// writes none and the trivia is skipped.
+	/// </summary>
+	/// <remarks>
+	/// Written only where a token can be reached past a seam on one way and with none on another,
+	/// which no glue placed before the input is read can tell apart. A seam then reads the gap.
+	/// </remarks>
+	public int GapKind { get; }
 
 	/// <summary>What the split could not do, empty where it did all of it.</summary>
 	public IReadOnlyList<string> Blocked { get; }
@@ -301,6 +313,7 @@ sealed partial class LexicalSplit
 				PositionalFollow = graph.PositionalFollow,
 				PositionalSplit  = graph.PositionalSplit,
 				OverKinds        = true,
+				GapKind          = GapKind,
 
 				// A rule that is told where it was written goes on being told: the split
 				// changes what the syntactic machine reads, not what its values are.
@@ -336,7 +349,8 @@ sealed partial class LexicalSplit
 				valued,
 				inventory,
 				blocked,
-				bare);
+				bare,
+				GapKind);
 		}
 
 		/// <summary>

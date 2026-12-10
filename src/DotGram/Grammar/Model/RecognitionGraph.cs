@@ -1110,6 +1110,12 @@ sealed class RecognitionGraph(
 	public bool OverKinds { get; init; }
 
 	/// <summary>
+	/// Over kinds, the kind of the token that stands for the trivia between two tokens, which every seam reads
+	/// (<see cref="LexicalSplit.GapKind"/>); 0 where the trivia is skipped and no seam is left.
+	/// </summary>
+	public int GapKind { get; init; }
+
+	/// <summary>
 	/// Whether the grammar names <c>eos</c>, so that its input is a sequence of segments, each read
 	/// with the joiner after it (<see cref="GrammarNormalizer.Joiner"/>), and its publications take
 	/// sequences and nothing else.

@@ -135,16 +135,6 @@ public sealed class SeamOverTokensTests
 	/// <summary>The reviewed grammars that are read over characters, with GRAM5004, and why.</summary>
 	static readonly Dictionary<string, string> OverCharacters = new()
 	{
-		["opt-opt"]        = "an optional entered past a seam and tight, before another",
-		["sign-opt"]       = "the same with a mark",
-		["opt-glue"]       = "an optional mark before a glue, after a seam",
-		["opt-glue-start"] = "the same at the start of the text",
-		["opt-seam"]       = "an optional seam between two glues",
-		["star-then-glue"] = "a run before a glue: no turns past the seam, some tight",
-		["both-ctx-run"]   = "a rule that may read nothing, called past a seam and tight",
-		["both-ctx-opt"]   = "the same with an optional",
-		["k7-backtrack"]   = "an optional beside a glue, after a seam, in a choice",
-		["recover-run"]    = "a run that recovers is not written out",
 	};
 
 	/// <summary>
@@ -210,6 +200,8 @@ public sealed class SeamOverTokensTests
 			OverCharacters.ContainsKey(name),
 			result.Diagnostics.Any(static one => one.Id == "GRAM5004"));
 
+		Assert.Equal(!OverCharacters.ContainsKey(name), result.Sources.Any(static one => one.Text.Contains("Tokenize_DotGram")));
+
 		// A recovery runs on the shared engine over tokens (GRAM5005), which is not what is asked here.
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4018", "GRAM5004", "GRAM5005");
 
@@ -235,7 +227,8 @@ public sealed class SeamOverTokensTests
 		var source = Terminals + "Start = '(' & Lexical.Word? ~ Lexical.Num\nparse Start\n";
 		var result = GramCompiler.Compile(source, Options(lexical: true));
 
-		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5004" && one.Message.Contains("before Num"));
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == "GRAM5004");
+		Assert.Contains("Tokenize_DotGram", result.Sources[0].Text);
 
 		var tokens = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
 

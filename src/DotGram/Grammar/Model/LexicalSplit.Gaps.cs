@@ -181,14 +181,51 @@ sealed partial class LexicalSplit
 
 			_glued.Clear();
 
+			var walkedBodies = new Dictionary<RuleSymbol, Node>();
+			var undecided    = new List<string>();
+
 			foreach (var rule in rules)
 			{
-				var (node, _, glued) = Walk(_bodies[rule], Entry(rule), rule, blocked);
+				var (node, _, glued) = Walk(_bodies[rule], Entry(rule), rule, undecided);
 				var walked           = glued ? Prepended(node) : node;
 
 				_glued[bodies[rule]] = walked;
-				bodies[rule]         = walked;
+				walkedBodies[rule]   = walked;
 			}
+
+			// A token reached tight on one way and past a seam on another has no single glue. The
+			// gap is then made a token of its own, between every two tokens with trivia between
+			// them, and every seam reads it where it stands: the reading over tokens is then the
+			// reading over characters with each run of trivia read as one item, and nothing has
+			// to be decided before the input is read.
+			if (undecided.Count > 0)
+			{
+				_glued.Clear();
+
+				GapKind = inventory.Kinds.Count + 1;
+
+				foreach (var rule in rules)
+				{
+					var interleaved = Interleaved(_bodies[rule]);
+
+					_glued[_bodies[rule]] = interleaved;
+					bodies[rule]          = interleaved;
+				}
+
+				foreach (var one in _became.ToList())
+					if (_glued.TryGetValue(one.Value, out var glued))
+						_became[one.Key] = glued;
+					else if (ReferenceEquals(one.Value, Seam))
+						_became[one.Key] = Gapped();
+
+				foreach (var one in _resynced.ToList())
+					_resynced[one.Key] = one.Value with { Sync = Interleaved(one.Value.Sync) };
+
+				return;
+			}
+
+			foreach (var rule in rules)
+				bodies[rule] = walkedBodies[rule];
 
 			// The graph's tables keyed by node follow the nodes they were keyed by into the
 			// glued machine, and a recovery's synchronization loses its marks like any body.
@@ -660,6 +697,93 @@ sealed partial class LexicalSplit
 				Node.Empty or Node.Glue         => node,
 				_                               => node with { },
 			};
+		}
+
+		/// <summary>The kind of the gap where seams are read as tokens, 0 where they are not.</summary>
+		public int GapKind { get; private set; }
+
+		/// <summary>A seam over gap tokens: the gap where one stands.</summary>
+		Node Gapped()
+		{
+			return new Node.Repeat(new Node.Literal(((char)GapKind).ToString()), 0, 1);
+		}
+
+		/// <summary>
+		/// A node with every mark of a seam read as the gap token, and every glue gone: a gap that
+		/// no seam reads is a token nothing reads, so two tokens with no seam between them meet
+		/// only where nothing stood between them.
+		/// </summary>
+		Node Interleaved(Node node)
+		{
+			if (ReferenceEquals(node, Seam))
+				return Gapped();
+
+			Node interleaved;
+
+			switch (node)
+			{
+				case Node.Glue:
+					return Node.Empty.Instance;
+
+				case Node.Sequence(var parts):
+				{
+					var kept = parts.Select(Interleaved).Where(static one => one is not Node.Empty).ToList();
+
+					return Sequence(node, kept, parts);
+				}
+
+				case Node.Choice(var alternatives):
+				{
+					var kept = alternatives.Select(Interleaved).ToList();
+
+					interleaved = kept.Select((one, i) => ReferenceEquals(one, alternatives[i])).All(static one => one)
+						? node
+						: ((Node.Choice)node).Rebuild(kept);
+					break;
+				}
+
+				case Node.Repeat(var body, var min, var max):
+				{
+					var turn = Interleaved(body);
+
+					// `trivia?` is the gap or nothing, which the gap read as a seam already is.
+					interleaved = ReferenceEquals(turn, body) ? node
+						: turn is Node.Empty ? Node.Empty.Instance
+						: ReferenceEquals(body, Seam) && max == 1 ? turn
+						: new Node.Repeat(turn, min, max);
+					break;
+				}
+
+				case Node.Lookahead(_, var seen):
+					interleaved = Interleaved(seen) is var watched && ReferenceEquals(watched, seen) ? node
+						: watched is Node.Empty ? Node.Empty.Instance : ((Node.Lookahead)node) with { Body = watched };
+					break;
+
+				case Node.Atomic(var kept):
+					interleaved = Interleaved(kept) is var inner && ReferenceEquals(inner, kept) ? node
+						: inner is Node.Empty ? Node.Empty.Instance : new Node.Atomic(inner);
+					break;
+
+				case Node.Marked(var kept, var text):
+					interleaved = Interleaved(kept) is var noted && ReferenceEquals(noted, kept) ? node
+						: noted is Node.Empty ? Node.Empty.Instance : new Node.Marked(noted, text);
+					break;
+
+				case Node.Capture(var name, var held):
+					interleaved = Interleaved(held) is var captured && ReferenceEquals(captured, held) ? node
+						: new Node.Capture(name, captured);
+					break;
+
+				case Node.Construct(var built, var how):
+					interleaved = Interleaved(built) is var made && ReferenceEquals(made, built) ? node
+						: new Node.Construct(made, how);
+					break;
+
+				default:
+					return node;
+			}
+
+			return ReferenceEquals(interleaved, node) ? node : Replaced(node, interleaved);
 		}
 
 		/// <summary>A node with every mark of a seam in it taken out, and nothing else changed.</summary>

@@ -260,7 +260,8 @@ public sealed class JoinedTriviaTests
 			grammar + "\nparse Start",
 			new GramCompilerOptions { ClassName = "Grammar", Lexical = true, Carrier = carrier, Direct = direct, CSharpScanner = RoslynCSharpScanner.Instance });
 
-		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5004");
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Id == "GRAM5004");
+		Assert.Contains(result.Sources, static one => one.Text.Contains("Tokenize_DotGram"));
 
 		CollectibleContext.Run(
 			nameof(JoinedTriviaTests),

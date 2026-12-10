@@ -1988,7 +1988,8 @@ sealed partial class Machine
 		// read none, since the input there was given before the piece. Over characters the seam's text is its own.
 		if (member.Trails)
 		{
-			if (!OverKinds)
+			// Where the gap is a token, the seam after the piece reads it and has its text, as over characters.
+			if (!OverKinds || _graph.GapKind > 0)
 				return "string.Empty";
 
 			_gaps = true;
@@ -1996,7 +1997,7 @@ sealed partial class Machine
 			return $"(({length}) > 0 ? {Tag.Named("Gap")}(parserSource, parserStarts, parserLengths, {from} + ({length})) : string.Empty)";
 		}
 
-		if (!OverKinds || !member.Seam)
+		if (!OverKinds || !member.Seam || _graph.GapKind > 0)
 			return Cut(from, length);
 
 		_gaps = true;

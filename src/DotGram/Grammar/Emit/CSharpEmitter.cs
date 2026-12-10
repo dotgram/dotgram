@@ -4626,6 +4626,32 @@ file.Line("return spare;");
 
 				file.Line();
 
+				// Where a seam reads the gap as a token (LexicalSplit.GapKind), the trivia between two
+				// tokens is one, and a gap no seam reads is a token nothing reads. Not before the first
+				// token nor after the last: what stands at the edges is skipped, as it always was.
+				if (lexical.GapKind > 0)
+				{
+					using (file.Block("if (count > 0 && starts[count - 1] + lengths[count - 1] < p)"))
+					{
+						using (file.Block("if (count == kinds.Length)"))
+						{
+							file.Line("tokens.Grow(count);");
+							file.Line();
+							file.Line("kinds   = tokens.Kinds;");
+							file.Line("starts  = tokens.Starts;");
+							file.Line("lengths = tokens.Lengths;");
+						}
+
+						file.Line();
+						file.Line($"kinds  [count] = (char){lexical.GapKind};");
+						file.Line("starts [count] = starts[count - 1] + lengths[count - 1];");
+						file.Line("lengths[count] = p - starts[count];");
+						file.Line("count++;");
+					}
+
+					file.Line();
+				}
+
 				using (file.Block("if (count == kinds.Length)"))
 				{
 					file.Line("tokens.Grow(count);");
