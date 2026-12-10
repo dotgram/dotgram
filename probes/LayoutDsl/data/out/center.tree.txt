@@ -1,0 +1,54 @@
+layout Toolbar
+  columns: auto | auto | auto
+  rows:    auto
+  [0,0] span 1x1  Back  h:Start v:Stretch
+  [0,1] span 1x1  Title  h:Center v:Stretch
+  [0,2] span 1x1  Save  h:End v:Stretch
+  the remainder goes in before column 1 (nothing fills across)
+  the remainder goes in before column 2 (nothing fills across)
+layout Empty
+  columns: <> 1*
+  rows:    auto | auto
+  [0,0] span 1x1  __Empty_base_0 -> layout __Empty_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Empty_base_1 -> layout __Empty_base_1  h:Stretch v:Stretch
+layout __Empty_base_0
+  columns: auto
+  rows:    auto
+  [0,0] span 1x1  Message  h:Center v:Stretch
+  the remainder goes in before column 0 (nothing fills across)
+  the remainder goes in after column 0 (nothing fills across)
+layout __Empty_base_1
+  columns: auto
+  rows:    auto
+  [0,0] span 1x1  Retry  h:Center v:Stretch
+  the remainder goes in before column 0 (nothing fills across)
+  the remainder goes in after column 0 (nothing fills across)
+layout Dialog
+  columns: auto | <> 1* | auto
+  rows:    auto | auto
+  [0,0] span 2x1  Icon  h:Start v:Stretch
+  [0,1] span 1x2  Caption  h:Center v:Stretch
+  [1,1] span 1x1  Text  h:Stretch v:Stretch
+  [1,2] span 1x1  Close  h:End v:Stretch
+layout Header
+  columns: auto | auto
+  rows:    auto
+  [0,0] span 1x1  Logo  h:Start v:Stretch
+  [0,1] span 1x1  Title  h:Center v:Stretch
+  the remainder goes in before column 1 (nothing fills across)
+  the remainder goes in after column 1 (nothing fills across)
+layout Bar
+  columns: <> 1* | auto | <> 1*
+  rows:    auto
+  [0,0] span 1x1  Left -> layout Left  h:Stretch v:Stretch
+  [0,1] span 1x1  Title  h:Center v:Stretch
+  [0,2] span 1x1  Right -> layout Right  h:Stretch v:Stretch
+layout Left
+  columns: auto
+  rows:    auto
+  [0,0] span 1x1  Back  h:Start v:Stretch
+layout Right
+  columns: auto
+  rows:    auto
+  [0,0] span 1x1  Save  h:End v:Stretch
+  the remainder goes in before column 0 (nothing fills across)

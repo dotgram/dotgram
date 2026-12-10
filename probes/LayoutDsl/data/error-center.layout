@@ -1,0 +1,8 @@
+// Refused: `/\` on the name's line (up and down are written on a line of their own). Accepted
+// with a warning: `Save >` before the centred title stands at the left, where the picture puts it.
+Layout:
+Title /\ | Body <>
+;
+Layout Bar :
+Save > | Title ><
+;

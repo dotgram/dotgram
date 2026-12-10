@@ -10,11 +10,14 @@ public enum Align
 	/// <summary>Nothing written: the element fills its cell.</summary>
 	Stretch,
 
-	/// <summary><c>&lt;</c> on the name's line (left), or alone on a line below it (top).</summary>
+	/// <summary><c>&lt;</c> on the name's line (left), or <c>/\</c> on a line of its own (top).</summary>
 	Start,
 
-	/// <summary><c>&gt;</c>: right, or bottom.</summary>
+	/// <summary><c>&gt;</c> (right), or <c>\/</c> on a line of its own (bottom).</summary>
 	End,
+
+	/// <summary><c>&gt;&lt;</c>: in the middle, across or down.</summary>
+	Center,
 }
 
 public enum TrackKind
@@ -104,8 +107,14 @@ public sealed class GridLayout
 
 	public bool HasComments { get; set; }
 
-	/// <summary>Where nothing fills across: the remainder goes in before this column (the gap between docked cells).</summary>
-	public int? ColumnGap { get; set; }
+	/// <summary>
+	/// Where nothing fills across: the remainder goes in before each of these columns, in equal parts
+	/// (the gaps between docked cells). An index equal to the number of columns is a gap after the last.
+	/// </summary>
+	public List<int> ColumnGaps { get; } = [];
+
+	/// <summary>The same down the picture: where nothing fills down, the remainder goes in before each of these rows.</summary>
+	public List<int> RowGaps { get; } = [];
 
 	/// <summary>A band of another layout's picture, named after it; not written by the author.</summary>
 	public bool IsBand { get; init; }

@@ -124,37 +124,37 @@ public static class HtmlRenderer
 				}
 			}
 
-			// The gap between cells docked to the start and to the end (nothing fills across) is an
-			// empty column of its own; a cell that spans over it covers it.
-			var gap     = variant.ColumnGap;
-			var columns = variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)).ToList();
-
-			if (gap is not null)
-				columns.Insert(gap.Value, "minmax(0, 1fr)");
+			// A gap between docked cells (nothing fills that way) is an empty track of its own; a cell
+			// that spans over it covers it.
+			var columns  = WithGaps(variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)).ToList(), variant.ColumnGaps);
+			var rowSizes = WithGaps(variant.Rows.Select((t, i) => Track(t, prefix + "r" + i)).ToList(), variant.RowGaps);
 
 			string Area(int r, int c)
 			{
 				return areas[r, c] ?? ".";
 			}
 
-			var rows = Enumerable.Range(0, variant.Rows.Length).Select(r =>
+			// A gap takes the area of the tracks on both sides of it when they hold one cell, and is
+			// empty otherwise (or at an edge).
+			string Covering(int[] rs, int[] cs)
 			{
-				var names = Enumerable.Range(0, variant.Columns.Length).Select(c => Area(r, c)).ToList();
+				var found = rs.SelectMany(r => cs.Select(c => Area(r, c))).Distinct().ToList();
 
-				if (gap is { } g)
-					names.Insert(g, g > 0 && Area(r, g - 1) == Area(r, g) ? Area(r, g) : ".");
+				return found.Count == 1 ? found[0] : ".";
+			}
 
-				return "\"" + string.Join(" ", names) + "\"";
-			});
+			var columnSlots = Slots(variant.Columns.Length, variant.ColumnGaps);
+			var rows        = Slots(variant.Rows.Length, variant.RowGaps)
+				.Select(rs => "\"" + string.Join(" ", columnSlots.Select(cs => Covering(rs, cs))) + "\"");
 
 			inner.Append(CultureInfo.InvariantCulture, $".lx-L-{layout} {{\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-columns: {string.Join(" ", columns)};\n");
-			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-rows: {string.Join(" ", variant.Rows.Select((t, i) => Track(t, prefix + "r" + i)))};\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-rows: {string.Join(" ", rowSizes)};\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-areas:\n    {string.Join("\n    ", rows)};\n");
 
 			// No track fills: the grid takes the size of its content instead of spreading it.
-			inner.Append(CultureInfo.InvariantCulture, $"  justify-content: {(variant.Columns.Any(t => t.Kind == TrackKind.Fill) || gap is not null ? "normal" : "start")};\n");
-			inner.Append(CultureInfo.InvariantCulture, $"  align-content: {(variant.Rows.Any(t => t.Kind == TrackKind.Fill) ? "normal" : "start")};\n}}\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  justify-content: {(variant.Columns.Any(t => t.Kind == TrackKind.Fill) || variant.ColumnGaps.Count > 0 ? "normal" : "start")};\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  align-content: {(variant.Rows.Any(t => t.Kind == TrackKind.Fill) || variant.RowGaps.Count > 0 ? "normal" : "start")};\n}}\n");
 
 			foreach (var id in ids)
 			{
@@ -183,6 +183,32 @@ public static class HtmlRenderer
 			else
 				css.Append(CultureInfo.InvariantCulture, $"@container lxroot (min-width: {Breakpoints[variant.Variant]}px) {{\n{inner}}}\n");
 		}
+	}
+
+	/// <summary>The track sizes with an empty share in front of each gap's track (or at the end).</summary>
+	static List<string> WithGaps(List<string> tracks, List<int> gaps)
+	{
+		foreach (var gap in gaps.OrderDescending())
+			tracks.Insert(gap, "minmax(0, 1fr)");
+
+		return tracks;
+	}
+
+	/// <summary>The tracks of the drawn grid in order: a track of the picture, or a gap with the tracks on either side of it.</summary>
+	static List<int[]> Slots(int count, List<int> gaps)
+	{
+		var slots = new List<int[]>();
+
+		for (var i = 0; i <= count; i++)
+		{
+			if (gaps.Contains(i))
+				slots.Add(i > 0 && i < count ? [i - 1, i] : []);
+
+			if (i < count)
+				slots.Add([i]);
+		}
+
+		return slots;
 	}
 
 	static string Key(GridLayout variant)
@@ -232,12 +258,15 @@ public static class HtmlRenderer
 				var a      = tracks[splitter.Index - 1];
 				var b      = tracks[splitter.Index];
 				var axis   = splitter.BetweenColumns ? "col" : "row";
-				var gap    = splitter.BetweenColumns ? variant.ColumnGap : null;
-				var left   = Shift(splitter.Index - 1, gap);
-				var right  = Shift(splitter.Index, gap);
+				var along  = splitter.BetweenColumns ? variant.ColumnGaps : variant.RowGaps;
+				var across = splitter.BetweenColumns ? variant.RowGaps : variant.ColumnGaps;
+				var left   = Shift(splitter.Index - 1, along);
+				var right  = Shift(splitter.Index, along);
+				var from   = Shift(splitter.From, across);
+				var to     = Shift(splitter.To, across);
 				var place  = splitter.BetweenColumns
-					? $"grid-column: {left + 1} / {left + 2}; grid-row: {splitter.From + 1} / {splitter.To + 2};"
-					: $"grid-row: {splitter.Index} / {splitter.Index + 1}; grid-column: {splitter.From + 1} / {splitter.To + 2};";
+					? $"grid-column: {left + 1} / {left + 2}; grid-row: {from + 1} / {to + 2};"
+					: $"grid-row: {left + 1} / {left + 2}; grid-column: {from + 1} / {to + 2};";
 
 				html.Append(CultureInfo.InvariantCulture,
 					$"<div class=\"lx-split lx-split-{axis} lx-s-{layout}-{Key(variant)}\" style=\"{place}\" data-axis=\"{axis}\" data-prefix=\"{prefix}{axis[0]}\" " +
@@ -249,9 +278,9 @@ public static class HtmlRenderer
 		html.Append("</div>\n");
 	}
 
-	static int Shift(int track, int? gap)
+	static int Shift(int track, List<int> gaps)
 	{
-		return gap is not null && track >= gap ? track + 1 : track;
+		return track + gaps.Count(g => g <= track);
 	}
 
 	/// <summary>
@@ -285,7 +314,7 @@ public static class HtmlRenderer
 	/// <summary>A cell that sizes its track fills it: the size is the element's. Otherwise the marker places it.</summary>
 	static string Self(AxisSpec axis)
 	{
-		return axis.SaysSize ? "stretch" : axis.Align switch { Align.Start => "start", Align.End => "end", _ => "stretch" };
+		return axis.SaysSize ? "stretch" : axis.Align switch { Align.Start => "start", Align.End => "end", Align.Center => "center", _ => "stretch" };
 	}
 
 	static string Class(string name)

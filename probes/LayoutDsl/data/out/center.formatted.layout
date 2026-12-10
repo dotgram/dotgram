@@ -1,0 +1,39 @@
+// `><`: the element in the middle of its track. Like `<` and `>` it sizes its track by the
+// content; where nothing fills across, the remainder goes in equal parts on both sides of the
+// centred tracks, so the title stands in the middle of what Back and Save leave.
+Layout Toolbar :
+Back < | Title >< | Save >
+;
+
+// Centred alone: equal gaps on both sides, so the button stands in the middle of the panel (with
+// `<` it would stand at the left).
+Layout Empty :
+Message ><
+----------
+Retry ><
+;
+
+// A centred cell over two columns is centred across both; it says nothing about their sizes,
+// which come from the cells below it.
+Layout Dialog :
+Icon < | Caption ><
+       |---------+---------
+       | Text <> | Close >
+;
+
+// Centred last: the gap after it is at the right edge.
+Layout Header :
+Logo < | Title ><
+;
+
+// Exactly in the middle of the bar, whatever Back and Save measure: the sides take equal shares
+// and the title is between them.
+Layout Bar :
+Left <> | Title >< | Right <>
+;
+Layout Left :
+Back <
+;
+Layout Right :
+Save >
+;

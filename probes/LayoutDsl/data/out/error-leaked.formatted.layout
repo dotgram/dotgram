@@ -1,0 +1,8 @@
+// Refused: `;` was put after the definition instead of before it, so `Hdr : Label` is read as two
+// cells and a draggable boundary. A warning says it looks like a definition.
+Layout:
+Hdr <
+-----
+Body <>
+Hdr : Label
+;

@@ -176,8 +176,19 @@ public static class Program
 				tree.AppendLine($"  [{cell.Row},{cell.Column}] span {cell.RowSpan}x{cell.ColumnSpan}  {what}  h:{cell.Horizontal.Align} v:{cell.Vertical.Align}");
 			}
 
-			if (layout.ColumnGap is { } gap)
-				tree.AppendLine($"  the remainder goes in before column {gap} (nothing fills across)");
+			foreach (var gap in layout.ColumnGaps)
+			{
+				tree.AppendLine(gap < layout.Columns.Length
+					? $"  the remainder goes in before column {gap} (nothing fills across)"
+					: $"  the remainder goes in after column {gap - 1} (nothing fills across)");
+			}
+
+			foreach (var gap in layout.RowGaps)
+			{
+				tree.AppendLine(gap < layout.Rows.Length
+					? $"  the remainder goes in before row {gap} (nothing fills down)"
+					: $"  the remainder goes in after row {gap - 1} (nothing fills down)");
+			}
 
 			foreach (var splitter in layout.Splitters)
 				tree.AppendLine($"  splitter between {(splitter.BetweenColumns ? "columns" : "rows")} {splitter.Index - 1} and {splitter.Index}, across {splitter.From}..{splitter.To}");

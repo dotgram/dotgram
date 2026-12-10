@@ -1,0 +1,10 @@
+vertical.layout(6,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(6,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(6,23): warning LX0040: `Avatar` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(9,1): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(12,1): warning LX0040: `Status` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(22,1): warning LX0040: `Name` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(24,1): warning LX0040: `Password` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(26,1): warning LX0040: `Enter` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(31,1): warning LX0040: `Summary` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(34,1): warning LX0040: `Actions` is neither defined nor a layout; drawn as a placeholder.

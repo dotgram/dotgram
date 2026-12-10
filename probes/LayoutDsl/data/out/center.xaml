@@ -1,0 +1,113 @@
+<!-- Toolbar -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="Back" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Center" />
+  <ContentControl x:Name="Save" Grid.Row="0" Grid.Column="4" HorizontalAlignment="Right" />
+</Grid>
+<!-- Empty -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <!-- __Empty_base_0: layout __Empty_base_0 -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />  <!-- the gap after the centred cells -->
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Message" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" />
+  </Grid>
+  <!-- __Empty_base_1: layout __Empty_base_1 -->
+  <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />  <!-- the gap after the centred cells -->
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Retry" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" />
+  </Grid>
+</Grid>
+<!-- Dialog -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="Icon" Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Caption" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Center" />
+  <ContentControl x:Name="Text" Grid.Row="1" Grid.Column="1" />
+  <ContentControl x:Name="Close" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
+</Grid>
+<!-- Header -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap after the centred cells -->
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="Logo" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Center" />
+</Grid>
+<!-- Bar -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*" />
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <!-- Left: layout Left -->
+  <Grid Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Back" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+  </Grid>
+  <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" />
+  <!-- Right: layout Right -->
+  <Grid Grid.Row="0" Grid.Column="2" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <ContentControl x:Name="Save" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Right" />
+  </Grid>
+</Grid>

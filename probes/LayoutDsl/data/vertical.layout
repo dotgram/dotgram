@@ -1,0 +1,36 @@
+// Down the picture, on a line of its own below (or above) the name: `/\` top, `\/` bottom, `><`
+// middle, `<>` fill. The sideways arrows `<` and `>` stay refused there. The same rules as across:
+// a docked row is as tall as its content, and where nothing fills down, the remainder goes where
+// the docking changes.
+Layout:
+Logo < | Title <>   | Avatar >
+><     | ><         | ><
+-------+------------+---------
+Body <>
+<>
+------------------------------
+Status
+\/
+;
+
+// Nothing fills either way: the form stands in the middle of the panel, across and down.
+Layout Login :
+Form ><
+><
+;
+Layout Form :
+Name <>
+-----------
+Password <>
+-----------
+Enter >
+;
+
+// Nothing fills down and the last row is docked to the bottom: the remainder goes above it.
+Layout Sheet :
+Summary <>
+/\
+----------
+Actions >
+\/
+;

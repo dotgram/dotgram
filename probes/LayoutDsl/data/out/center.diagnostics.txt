@@ -1,0 +1,14 @@
+center.layout(5,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
+center.layout(5,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(5,21): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+center.layout(11,1): warning LX0040: `Message` is neither defined nor a layout; drawn as a placeholder.
+center.layout(13,1): warning LX0040: `Retry` is neither defined nor a layout; drawn as a placeholder.
+center.layout(19,1): warning LX0040: `Icon` is neither defined nor a layout; drawn as a placeholder.
+center.layout(19,10): warning LX0040: `Caption` is neither defined nor a layout; drawn as a placeholder.
+center.layout(21,10): warning LX0040: `Text` is neither defined nor a layout; drawn as a placeholder.
+center.layout(21,20): warning LX0040: `Close` is neither defined nor a layout; drawn as a placeholder.
+center.layout(26,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+center.layout(26,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(32,11): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(35,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
+center.layout(38,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.

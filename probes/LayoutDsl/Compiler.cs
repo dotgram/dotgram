@@ -156,6 +156,23 @@ public static class Compiler
 		layout.Columns = [new Track(TrackKind.Fill, 1, null, null)];
 		layout.Rows    = [.. layout.Bands.Select(b => b.Rows.Any(r => r.Kind == TrackKind.Fill) ? new Track(TrackKind.Fill, 1, null, null) : new Track(TrackKind.Auto, 0, null, null))];
 
+		// Down the picture the bands are the rows: a band is docked as the cells in it that lie in one
+		// of its rows say, and the remainder is shared out between bands as between rows.
+		if (!layout.Rows.Any(r => r.Kind == TrackKind.Fill))
+		{
+			bool[] Docked(Align align)
+			{
+				return [.. layout.Bands.Select(b => b.Cells.Any(c => c.RowSpan == 1 && c.Vertical.Align == align))];
+			}
+
+			int OffsetOf(int band)
+			{
+				return layout.Bands[band].Cells.First(c => c.RowSpan == 1 && c.Vertical.Align is Align.Start or Align.End).Vertical.Offset;
+			}
+
+			PlaceGaps(Docked(Align.Start), Docked(Align.Center), Docked(Align.End), layout.RowGaps, OffsetOf, document.Diagnostics);
+		}
+
 		var seen = new HashSet<string>(StringComparer.Ordinal);
 
 		foreach (var cell in layout.Bands.SelectMany(b => b.Cells).Where(c => c.Id is not null))
@@ -271,19 +288,37 @@ public static class Compiler
 			if (axis.Offset < 0 && token.Kind is PicKind.Mark or PicKind.Size)
 				axis.Offset = token.Offset;
 
-			if (token.Kind == PicKind.Mark && vertical && token.Text != "<>")
+			// `<>` and `><` point outwards and inwards, which reads the same on either axis; an arrow
+			// that points left or right says nothing about up and down, and the other way round.
+			if (token.Kind == PicKind.Mark && vertical && token.Text is "<" or ">")
 			{
 				diagnostics.Add(new(Severity.Error, "LX0027",
-					$"`{token.Text}` on a line of its own would mean top or bottom, which nobody reads from an arrow: below or above a name only `<>` (fill the height) is written, with its size.",
-					token.Offset, 1));
+					$"`{token.Text}` on a line of its own would mean top or bottom, which nobody reads from an arrow pointing sideways: write `/\\` (top), `\\/` (bottom), `><` (middle) or `<>` (fill the height).",
+					token.Offset, token.Text.Length));
+
+				continue;
+			}
+
+			if (token.Kind == PicKind.Mark && !vertical && token.Text is "/\\" or "\\/")
+			{
+				diagnostics.Add(new(Severity.Error, "LX0029",
+					$"`{token.Text}` points up or down, and the name's line says the width: write it on a line of its own below or above the name (`<` left, `>` right, `><` middle, `<>` fill here).",
+					token.Offset, token.Text.Length));
 
 				continue;
 			}
 
 			if (token.Kind == PicKind.Mark)
 			{
-				axis.Align = token.Text switch { "<" => Align.Start, ">" => Align.End, _ => Align.Stretch };
-				fill       = token.Text == "<>";
+				axis.Align = token.Text switch
+				{
+					"<" or "/\\" => Align.Start,
+					">" or "\\/" => Align.End,
+					"><"         => Align.Center,
+					_            => Align.Stretch,
+				};
+
+				fill = token.Text == "<>";
 			}
 			else if (token.Kind == PicKind.Size)
 			{
@@ -373,6 +408,7 @@ public static class Compiler
 		var maxes   = new int?[count];
 		var by      = new Cell?[count];
 		var starts  = new bool[count];
+		var centres = new bool[count];
 		var ends    = new bool[count];
 		var pending = new List<(int Index, int Span, int Offset)>();
 
@@ -388,10 +424,11 @@ public static class Compiler
 			if (span > 1)
 				continue;
 
-			var kind = axis.Kind ?? (axis.Align is Align.Start or Align.End ? TrackKind.Auto : null);
+			var kind = axis.Kind ?? (axis.Align is Align.Start or Align.End or Align.Center ? TrackKind.Auto : null);
 
-			starts[i] |= axis.Align == Align.Start;
-			ends[i]   |= axis.Align == Align.End;
+			starts[i]  |= axis.Align == Align.Start;
+			centres[i] |= axis.Align == Align.Center;
+			ends[i]    |= axis.Align == Align.End;
 
 			mins[i]  = Max(mins[i], axis.Min);
 			maxes[i] = MinOf(maxes[i], axis.Max);
@@ -444,22 +481,25 @@ public static class Compiler
 			}
 		}
 
-		// Nothing fills across: the remainder goes between the cells docked to the start and the first
-		// track docked to the end, as `Label < | SettingButton >` reads. (Down the picture there is
-		// nothing to dock: only `<>` is written there.)
-		if (horizontal && !kinds.Contains(TrackKind.Fill))
-		{
-			var first = Enumerable.Range(0, count).FirstOrDefault(t => ends[t] && !starts[t], -1);
+		var gaps = horizontal ? layout.ColumnGaps : layout.RowGaps;
 
-			if (first >= 0)
-				layout.ColumnGap = first;
+		// A band's rows are rows of the stack of bands: the remainder down the picture is shared out
+		// there (AddLayout), not inside one band.
+		if (!kinds.Contains(TrackKind.Fill) && (horizontal || !layout.IsBand))
+		{
+			int OffsetOf(int track)
+			{
+				var cell = layout.Cells.First(c => Of(c).Index == track && Of(c).Span == 1 && Of(c).Axis.Align is Align.Start or Align.End);
+
+				return Of(cell).Axis.Offset;
+			}
+
+			PlaceGaps(starts, centres, ends, gaps, OffsetOf, diagnostics);
 		}
 
 		foreach (var (i, span, offset) in pending)
 		{
-			var gap = horizontal ? layout.ColumnGap : null;
-
-			if (gap is null || gap <= i || gap > i + span - 1)
+			if (!gaps.Any(g => g > i && g <= i + span - 1))
 			{
 				diagnostics.Add(new(Severity.Warning, "LX0032",
 					$"This cell fills, but every {word} it spans is docked or sized: it is as large as they are. A `<>` cell between them would take what is left.",
@@ -468,6 +508,48 @@ public static class Compiler
 		}
 
 		return [.. Enumerable.Range(0, count).Select(i => new Track(kinds[i] ?? TrackKind.Auto, amounts[i], mins[i], maxes[i]))];
+	}
+
+	/// <summary>
+	/// Nothing fills along this axis: the remainder goes where the docking changes. A track is docked
+	/// to the start if a cell in it alone says so (`<`, `/\`), else to the middle (`><`), else to the
+	/// end (`>`, `\/`). With a centred track the remainder goes in equal parts before the first one
+	/// and after the last, so they stand in the middle of what the docked tracks leave, as
+	/// `Back < | Title >< | Save >` reads; without one it goes before the first track docked to the
+	/// end, as `Label < | SettingButton >` reads. A track docked against that order is placed by the
+	/// order of the tracks, and the compiler says so.
+	/// </summary>
+	static void PlaceGaps(bool[] starts, bool[] centres, bool[] ends, List<int> gaps, Func<int, int> offsetOf, List<Diagnostic> diagnostics)
+	{
+		var count  = starts.Length;
+		var centre = Enumerable.Range(0, count).Where(t => centres[t] && !starts[t]).ToList();
+		var end    = Enumerable.Range(0, count).Where(t => ends[t] && !starts[t] && !centres[t]).ToList();
+
+		if (centre.Count > 0)
+		{
+			gaps.Add(centre[0]);
+			gaps.Add(centre[^1] + 1);
+		}
+		else if (end.Count > 0)
+		{
+			gaps.Add(end[0]);
+		}
+
+		if (gaps.Count == 0)
+			return;
+
+		// A track docked to the end before the first gap, or one docked only to the start after the
+		// last centred track (or after the gap before the end), stays where the picture puts it.
+		var pureStart = Enumerable.Range(0, count).Where(t => starts[t] && !centres[t] && !ends[t]).ToList();
+		var after     = centre.Count > 0 ? centre[^1] : gaps[0];
+		var against   = end.Where(t => t < gaps[0]).Concat(pureStart.Where(t => t > after)).Order().ToList();
+
+		if (against.Count == 0)
+			return;
+
+		diagnostics.Add(new(Severity.Warning, "LX0033",
+			$"Nothing fills this way, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes {(centre.Count > 0 ? "on both sides of the centred cells" : "before the first cell docked to the end")}. Reorder the cells, or let one fill (`<>`).",
+			offsetOf(against[0]), 1));
 	}
 
 	static int? Max(int? a, int? b)

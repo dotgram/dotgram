@@ -1,0 +1,6 @@
+error-center.layout(4,7): error LX0029: `/\` points up or down, and the name's line says the width: write it on a line of its own below or above the name (`<` left, `>` right, `><` middle, `<>` fill here).
+error-center.layout(7,6): warning LX0033: Nothing fills this way, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`<>`).
+error-center.layout(4,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(4,12): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(7,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(7,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.

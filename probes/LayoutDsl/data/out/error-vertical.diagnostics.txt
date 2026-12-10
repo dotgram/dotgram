@@ -1,4 +1,4 @@
-error-vertical.layout(5,1): error LX0027: `>` on a line of its own would mean top or bottom, which nobody reads from an arrow: below or above a name only `<>` (fill the height) is written, with its size.
+error-vertical.layout(5,1): error LX0027: `>` on a line of its own would mean top or bottom, which nobody reads from an arrow pointing sideways: write `/\` (top), `\/` (bottom), `><` (middle) or `<>` (fill the height).
 error-vertical.layout(4,18): error LX0028: A share has no upper bound: CSS cannot hold one on a share, so the web and the desktop would differ. Bound the content instead (`< 320..520`), or give a fixed size.
 error-vertical.layout(4,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
 error-vertical.layout(4,13): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
