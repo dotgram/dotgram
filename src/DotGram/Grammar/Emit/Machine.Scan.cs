@@ -750,7 +750,7 @@ sealed partial class Machine
 			var rule = pair.Key;
 			var body = ScanBody(rule);
 
-			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule))
+			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule), ScanThrough)
 			{
 				Seam = SeamReached.Contains(rule) && Tag != MachineTag.Seam,
 			};
@@ -1219,7 +1219,8 @@ sealed partial class Machine
 		Func<Node, char[]?>? stops = null,
 		bool recordsRunOut = false,
 		bool marksRunOut = false,
-		bool marksTold = false)
+		bool marksTold = false,
+		Func<Node, UntilScan?>? through = null)
 	{
 		/// <summary>How many negative looks the node being written is inside: nothing in one marks the input as run out.</summary>
 		int _negating;
@@ -2248,6 +2249,11 @@ sealed partial class Machine
 
 			code.Line($"{loop}:");
 
+			// Every turn begins past the turns that read one character of the class alone, after an escape as at
+			// the start.
+			if (max is null && through?.Invoke(body) is { Through: { } passed } until)
+				EmitThrough(code, passed, until.Longest, counted ? $"turns{turn}" : null);
+
 			if (max is { } limit)
 				code.Line($"if (turns{turn} >= {limit}) goto {done};");
 
@@ -2313,6 +2319,46 @@ sealed partial class Machine
 
 			if (quietly)
 				code.Line($"{past}: ;");
+		}
+
+		/// <summary>
+		/// Moves <c>p</c> past the turns of a repetition that each read one character of <paramref name="passed"/>
+		/// and nothing else (Machine.ThroughTurns), as the readers do: to the first character outside it, or to
+		/// the end of the input, or, where an alternative tried before holds a literal of more than one character,
+		/// to where that literal would no longer fit. The loop after it reads on from there as it always did.
+		/// </summary>
+		/// <remarks>
+		/// At such a character every alternative tried before the one that reads it refuses at its first item,
+		/// having read nothing, and so raises nothing on how far the scan got; and none after it is tried. A turn
+		/// there leaves nothing but the position, which is all a scan keeps.
+		/// </remarks>
+		/// <param name="turns">A count of turns to add the passed-over ones to, or null.</param>
+		void EmitThrough(Writer code, IReadOnlyList<CharRange> passed, int longest, string? turns)
+		{
+			var test  = ranges(passed);
+			var from  = $"through{_labels}";
+			var end   = $"throughEnd{_labels++}";
+			var room  = longest > 1 ? $"p < {end}" : "(uint)p < (uint)text.Length";
+
+			_character = true;
+
+			if (longest > 1)
+				code.Line($"var {end} = text.Length - {longest - 1};");
+
+			if (turns is not null)
+				code.Line($"var {from} = p;");
+
+			code.Line($"while ({room})");
+
+			using (code.Block(""))
+			{
+				code.Line("c = text[p];");
+				code.Line($"if (!({test})) break;");
+				code.Line("p++;");
+			}
+
+			if (turns is not null)
+				code.Line($"{turns} += p - {from};");
 		}
 
 		/// <summary>
