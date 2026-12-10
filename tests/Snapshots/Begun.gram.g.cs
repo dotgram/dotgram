@@ -1903,7 +1903,7 @@ namespace DotGram.Snapshots
 			L0_turn:
 			if ((uint)p >= (uint)text.Length) goto L1_done;
 			c = text[p];
-			if (!(c <= 255 && RecognizeClassSeam0_DotGram[c] != 0)) goto L1_done;
+			if (!(c <= 255 && (RecognizeClassSeam0_DotGram[c] & 1) != 0)) goto L1_done;
 			if (!((c == '\n' || c == ' '))) goto L3_or;
 			p++;
 			goto L0_turn;

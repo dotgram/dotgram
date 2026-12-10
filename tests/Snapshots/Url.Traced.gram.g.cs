@@ -659,7 +659,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass6_DotGram[c] != 0) goto S215;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 64) != 0) goto S215;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S215;
 					}
@@ -711,7 +711,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(26));
 								goto S62;
@@ -786,7 +786,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(26));
 								goto S26;
@@ -1269,7 +1269,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -1282,7 +1282,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S77;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S77;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -1387,7 +1387,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -1400,7 +1400,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S86;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S86;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -1492,7 +1492,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S88;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S88;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S88;
 					}
@@ -1583,7 +1583,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -1596,7 +1596,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S103;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S103;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -1688,7 +1688,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S105;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S105;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S105;
 					}
@@ -1779,7 +1779,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -1792,7 +1792,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S117;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S117;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -1861,7 +1861,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S119;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S119;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S119;
 					}
@@ -1952,7 +1952,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -1965,7 +1965,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S129;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S129;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -2008,7 +2008,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S131;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S131;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S131;
 					}
@@ -2099,7 +2099,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (!(c <= 255 && RecognizeClass8_DotGram[c] != 0))
+							if (!(c <= 255 && (RecognizeClass1_DotGram[c] & 1) != 0))
 							{
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(27));
 								goto S150;
@@ -2112,7 +2112,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S141;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S141;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -2155,7 +2155,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S143;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S143;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S143;
 					}
@@ -2246,7 +2246,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S152;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S152;
 						}
 						if (lookahead < 0 && !failure.Quiet)
 						{
@@ -2289,7 +2289,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass7_DotGram[c] != 0) goto S154;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0) goto S154;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S154;
 					}
@@ -2872,8 +2872,8 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S213;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S212;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S213;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S212;
 						if (c == '%') goto S205;
 						expected = ExpectedSet_DotGram(18);
 						goto Fail;
@@ -3012,8 +3012,8 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S243;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S242;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S243;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S242;
 						if (c == '%') goto S236;
 						if (c == ':') goto S220;
 						expected = ExpectedSet_DotGram(24);
@@ -3048,8 +3048,8 @@ namespace DotGram.Snapshots
 							goto S223;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S235;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S234;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S235;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S234;
 						if (c == '%') goto S228;
 						if (c == ':') goto S227;
 						expected = ExpectedSet_DotGram(24);
@@ -3434,7 +3434,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass3_DotGram[c] != 0) goto S258;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 8) != 0) goto S258;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S258;
 					}
@@ -3502,10 +3502,10 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S268;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S267;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S268;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S267;
 						if (c == '%') goto S262;
-						if (c <= 255 && RecognizeClass2_DotGram[c] != 0) goto S261;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 4) != 0) goto S261;
 						expected = ExpectedSet_DotGram(6);
 						goto Fail;
 					}
@@ -3518,7 +3518,7 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass2_DotGram[c] != 0))
+						if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 4) != 0))
 						{
 							expected = ExpectedSet_DotGram(5);
 							goto Fail;
@@ -3665,7 +3665,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass3_DotGram[c] != 0) goto S278;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 8) != 0) goto S278;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S278;
 					}
@@ -3733,10 +3733,10 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S288;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S287;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S288;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S287;
 						if (c == '%') goto S282;
-						if (c <= 255 && RecognizeClass2_DotGram[c] != 0) goto S281;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 4) != 0) goto S281;
 						expected = ExpectedSet_DotGram(6);
 						goto Fail;
 					}
@@ -3749,7 +3749,7 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (!(c <= 255 && RecognizeClass2_DotGram[c] != 0))
+						if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 4) != 0))
 						{
 							expected = ExpectedSet_DotGram(5);
 							goto Fail;
@@ -3887,7 +3887,7 @@ namespace DotGram.Snapshots
 						if (((uint)p < (uint)text.Length || !(failure.Starved = true)))
 						{
 							c = text[p];
-							if (c <= 255 && RecognizeClass4_DotGram[c] != 0) goto S295;
+							if (c <= 255 && (RecognizeClass0_DotGram[c] & 16) != 0) goto S295;
 						}
 						if (lookahead < 0 && !failure.Quiet) goto S295;
 						goto S292;
@@ -3912,8 +3912,8 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 						c = text[p];
-						if (c <= 255 && RecognizeClass0_DotGram[c] != 0) goto S304;
-						if (c <= 255 && RecognizeClass1_DotGram[c] != 0) goto S303;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0) goto S304;
+						if (c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0) goto S303;
 						if (c == '%') goto S298;
 						if (c == ':' || c == '@') { p++; goto S296; }
 						expected = ExpectedSet_DotGram(9);
@@ -4191,7 +4191,7 @@ namespace DotGram.Snapshots
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass0_DotGram[c] != 0)) goto Refuse;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0)) goto Refuse;
 				p++;
 
 				if (p >= text.Length) failure.Starved = true;
@@ -4210,7 +4210,7 @@ namespace DotGram.Snapshots
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass1_DotGram[c] != 0)) goto Refuse;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0)) goto Refuse;
 				p++;
 
 				if (p >= text.Length) failure.Starved = true;
@@ -4235,11 +4235,11 @@ namespace DotGram.Snapshots
 				p += 1;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L0_undo;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L0_undo;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L0_undo;
 				p++;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L0_undo;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L0_undo;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L0_undo;
 				p++;
 				goto L1_on;
 				L0_undo:
@@ -4268,7 +4268,7 @@ namespace DotGram.Snapshots
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto Refuse;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto Refuse;
 				p++;
 
 				if (p >= text.Length) failure.Starved = true;
@@ -4311,12 +4311,12 @@ namespace DotGram.Snapshots
 				L0_turn:
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L1_done;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass6_DotGram[c] != 0)) goto L1_done;
-				if (!(c <= 255 && RecognizeClass0_DotGram[c] != 0)) goto L3_or;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 64) != 0)) goto L1_done;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 1) != 0)) goto L3_or;
 				p++;
 				goto L2_took;
 				L3_or: ;
-				if (!(c <= 255 && RecognizeClass1_DotGram[c] != 0)) goto L4_or;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 2) != 0)) goto L4_or;
 				p++;
 				goto L2_took;
 				L4_or: ;
@@ -4325,11 +4325,11 @@ namespace DotGram.Snapshots
 				p += 1;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L6_undo;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L6_undo;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L6_undo;
 				p++;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L6_undo;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L6_undo;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L6_undo;
 				p++;
 				goto L2_took;
 				L6_undo:
@@ -4369,7 +4369,7 @@ namespace DotGram.Snapshots
 				if (turns0 >= 4) goto L1_done;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L1_done;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L1_done;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L1_done;
 				p++;
 				turns0++;
 				goto L0_turn;
@@ -4399,7 +4399,7 @@ namespace DotGram.Snapshots
 				if (turns0 >= 4) goto L3_done;
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L3_done;
 				c = text[p];
-				if (!(c <= 255 && RecognizeClass7_DotGram[c] != 0)) goto L3_done;
+				if (!(c <= 255 && (RecognizeClass0_DotGram[c] & 128) != 0)) goto L3_done;
 				p++;
 				turns0++;
 				goto L2_turn;
@@ -4736,23 +4736,9 @@ namespace DotGram.Snapshots
 				}
 			}
 
-			static readonly byte[] RecognizeClass0_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+			static readonly byte[] RecognizeClass0_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,122,0,0,122,120,122,122,122,122,122,122,122,121,121,12,249,249,249,249,249,249,249,249,249,249,92,122,0,122,0,12,28,249,249,249,249,249,249,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,0,0,0,0,121,0,249,249,249,249,249,249,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,121,0,0,0,121,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
-			static readonly byte[] RecognizeClass1_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass2_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass3_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass4_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass5_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,0,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass6_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass7_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
-
-			static readonly byte[] RecognizeClass8_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
+			static readonly byte[] RecognizeClass1_DotGram = { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 };
 
 			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 			/// <remarks>
