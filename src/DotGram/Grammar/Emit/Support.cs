@@ -4189,7 +4189,8 @@ static partial class CSharpEmitter
 					var last = Items[way * 2 + 1];
 
 					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
-					// seals' pointer: a retry that walked on past a sealed stretch reaches further than it.
+					// seals' pointer, which never reaches further: a retry that walks on past a sealed
+					// stretch writes the further reach, and a seal that ends at a retry's pointer moves it on.
 					if (last < 0)
 					{
 						way = -last - 2;
@@ -4277,7 +4278,7 @@ static partial class CSharpEmitter
 					#endif
 
 					// What a retry found spent (Retry) is spent already, and keeps its pointer, which is
-					// asked first, as a retry asks it.
+					// asked first, as a retry asks it, and is moved on below where this seal reaches further.
 					if (Items[way * 2 + 1] < 0)
 					{
 						way = -Items[way * 2 + 1] - 2;
@@ -4299,7 +4300,14 @@ static partial class CSharpEmitter
 				}
 
 				if (Cursor > segment)
+				{
 					Skip[Cursor - 1] = segment + 1;
+
+					// A retry's pointer at this way that stops short of where this seal began is moved on
+					// to there: it is the one asked first, so it reaches at least as far as the seal's.
+					if (Items[Cursor * 2 - 1] < -segment - 1)
+						Items[Cursor * 2 - 1] = -segment - 1;
+				}
 			}
 
 			/// <summary>

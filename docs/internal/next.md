@@ -26881,13 +26881,16 @@ finds none now leaves one in the tape: the reach of the last way it looked at ho
 found spent begins, below zero, so that the way reads as spent wherever it is asked, and a retry steps over
 the stretch in one move. Nothing touches a spent way but a cut at or below it and `Open`, which writes a
 reach of its own. Where the last way looked at also ends a sealed stretch, both pointers stand at it, and
-the retry's is asked first, by retries and by seals: it reaches at least as far, and asked second it was
-never read — `A = 'x' & { W } & 'y' | 'x' & { W } & A & 'z'` stayed at the square, 1,011,002 counted at
-1,000 levels. 6d ways now for the plain shapes, 48,006 at 8,000; the 20,000 characters take 40 ms, and
-80,000, carried over two extra stacks, 86 ms.
+the retry's is asked first, by retries and by seals. With the seal's asked first, `A = 'x' & { W } & 'y' |
+'x' & { W } & A & 'z'` stayed at the square, 1,011,002 counted at 1,000 levels: the retry had walked on past
+the sealed stretch, and its further reach was not the one taken. So the retry's is kept the further of the
+two in either order: a retry that walks past a seal's writes the further reach, and a seal that ends at a
+way where a retry had found none first, and began before it — a group that went on after a negative look
+whose body was refused — moves the retry's pointer on to where the seal began. 6d ways now for the plain
+shapes, 48,006 at 8,000; the 20,000 characters take 40 ms, and 80,000, carried over two extra stacks, 86 ms.
 
 No answer moves. `SpentRetryTests` holds the parser to itself with the one line that writes the pointer
-taken out, on every input to five, six or seven characters of eleven shapes — choices, repetitions, options,
+taken out, on every input to five, six or seven characters of twelve shapes — choices, repetitions, options,
 looks, braces, values — and to the engine on ladders of 1,000 to 8,000 levels, counted. The count is
 `RetrySteps`, under `DOTGRAM_COUNTS`; the cost harness does not sum it yet, which is how a square of ways
 stood behind linear entries unseen. Every parser that keeps ways carries 25 lines more of support, and 9

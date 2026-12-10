@@ -2932,7 +2932,8 @@ namespace DotGram.Snapshots
 					var last = Items[way * 2 + 1];
 
 					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
-					// seals' pointer: a retry that walked on past a sealed stretch reaches further than it.
+					// seals' pointer, which never reaches further: a retry that walks on past a sealed
+					// stretch writes the further reach, and a seal that ends at a retry's pointer moves it on.
 					if (last < 0)
 					{
 						way = -last - 2;

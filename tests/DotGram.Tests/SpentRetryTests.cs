@@ -59,6 +59,7 @@ public sealed class SpentRetryTests
 		("mutual",   "T = A & 'c'\nA = 'x' & 'y' | 'x' & B & 'z'\nB = 'x' & 'w' | 'x' & A & 'v'",                "x",  "xyzwvc", 5, true),
 		("braced",   Braced,                                                                                     "(a", "(a!)",   7, false),
 		("sealed",   "T = A & 'c'\nA = 'x' & { W } & 'y' | 'x' & { W } & A & 'z'\nW = 'w' | 'w' & 'w' | none",   "xw", "xwyzc",  6, true),
+		("sealover", "T = A & 'c'\nA = 'x' & { C } & 'y' | 'x' & A & 'z'\nC = ?!('x' & A & 'q') & 'x'* | 'w'",       "",   "xyzqwc", 6, true),
 		("list",     "T = S & 'c'\nS = P & S | P\nP = 'x' & 'y' | 'x' & S & 'z' | 'x'",                          "",   "xyzc",   6, true),
 		("turns",    "T = A & 'c'\nA = ('x' | 'x' & 'x')* & 'y' | 'x' & A & 'z'",                                "",   "xyzc",   6, true),
 		("optional", "T = A & 'c'\nA = 'x'? & 'x' & A? & 'z'? & 'y' | 'x' & A",                                  "",   "xyzc",   6, true),
@@ -226,7 +227,7 @@ public sealed class SpentRetryTests
 		var without = Build(grammar, direct: true, pointer: false, counts: true);
 
 		// The shapes with braces or a look seal, and are read with the seals' pointers beside the tape as well.
-		Assert.Equal(name is "braced" or "sealed" or "look", with.GetNestedType("Ways_DotGram", BindingFlags.NonPublic)!.GetField("Skip", BindingFlags.NonPublic | BindingFlags.Instance) is not null);
+		Assert.Equal(name is "braced" or "sealed" or "sealover" or "look", with.GetNestedType("Ways_DotGram", BindingFlags.NonPublic)!.GetField("Skip", BindingFlags.NonPublic | BindingFlags.Instance) is not null);
 
 		var (compared, looked, lookedWithout) = (0, 0L, 0L);
 
@@ -248,6 +249,34 @@ public sealed class SpentRetryTests
 			$"{name}: {looked} ways looked at with the pointer and {lookedWithout} without, over {compared} inputs.");
 
 		TestContext.Current.SendDiagnosticMessage($"{name}: {compared} inputs answered alike; ways looked at {looked:N0} with the pointer, {lookedWithout:N0} without");
+	}
+
+	/// <summary>
+	/// Where a retry's pointer and a seal's stand at one way, the retry's, which is asked first, reaches at least as far:
+	/// also where the retry found none first and a seal that began before it then ended at the same way, as the group of
+	/// <c>sealover</c> does after a negative look whose body was refused. Counted over every input to six characters; on
+	/// <c>xxxxx</c> a seal's pointer reached further twice a reading before the seal moved the retry's on.
+	/// </summary>
+	[Fact]
+	public void A_retry_pointer_reaches_at_least_as_far_as_a_seal_pointer_at_the_same_way()
+	{
+		var (_, grammar, _, alphabet, longest, _) = Shapes.Single(static shape => shape.Name == "sealover");
+
+		var ways    = Build(grammar, direct: true, pointer: true, counts: true).GetNestedType("Ways_DotGram", BindingFlags.NonPublic)!;
+		var both    = ways.GetField("MetBoth", BindingFlags.NonPublic | BindingFlags.Static)!;
+		var further = ways.GetField("SealFurther", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+		both.SetValue(null, 0L);
+		further.SetValue(null, 0L);
+
+		foreach (var input in Inputs(alphabet, longest).Prepend("xxxxx"))
+		{
+			Worked(ways.DeclaringType!, input);
+
+			Assert.True((long)further.GetValue(null)! == 0, $"\"{input}\": a seal's pointer reached further than the retry's at the same way.");
+		}
+
+		Assert.True((long)both.GetValue(null)! > 0, "no retry met both pointers at one way.");
 	}
 
 	/// <summary>The line of the support that writes the pointer, which <see cref="Build"/> takes out for the parser without it.</summary>
@@ -280,6 +309,16 @@ public sealed class SpentRetryTests
 
 			if (!pointer)
 				sources = [.. sources.Select(static one => one.Replace(Pointer, "{ }", StringComparison.Ordinal))];
+
+			// Where the parser seals, two counts of its own: the ways at which a retry met both pointers, and those
+			// of them where the seal's reached further than the retry's, which is asked first.
+			if (direct && sources.Exists(static one => one.Contains("internal int[] Skip", StringComparison.Ordinal)))
+				sources =
+				[
+					.. sources.Select(static one => one
+						.Replace("internal static long RetrySteps = 0;", "internal static long RetrySteps = 0; internal static long MetBoth = 0; internal static long SealFurther = 0;", StringComparison.Ordinal)
+						.Replace("way = -last - 2;", "if (Skip[way] > 0) { MetBoth++; if (Skip[way] - 2 < -last - 2) SealFurther++; } way = -last - 2;", StringComparison.Ordinal)),
+				];
 
 			var parser = EmittedCode.Compile(
 				sources[0], className: "Probe", declarationMembers: Host, sourceParts: sources.Skip(1),
