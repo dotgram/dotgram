@@ -192,6 +192,81 @@ public sealed class ExpressionBlowUpTests
 	/// this holds.
 	/// </para>
 	/// </remarks>
+	/// <summary>
+	/// A name a <c>&lt;</c> follows is read as a generic type once from each <c>&lt;</c>, and a chain of
+	/// comparisons costs its length, refused or taken.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Every name that is an operand is tried as a type first, and a <c>&lt;</c> after it as that
+	/// type's arguments. Over a parameter, <c>a &lt; a &lt; … &lt;</c> read the arguments from the
+	/// first <c>&lt;</c> to the end of the text, refused them there, read them again from the second
+	/// as the right operand's own type, and so on: the square of the operands, six seconds to refuse
+	/// eight thousand of them. A cast, an argument and a local read the same way, and so does a chain
+	/// that is taken — over a type whose <c>&lt;</c> answers with itself, which C# allows.
+	/// </para>
+	/// <para>
+	/// Counted by the places a declared name is looked up at (<c>State.Places</c>), which every
+	/// reading of the name as a type asks once, and judged by the exponent of the increments as
+	/// <see cref="What_nests_is_read_once_a_level"/> judges them. The defect reads 1.98 here at every
+	/// doubling — 4,434, 17,042, 66,834 places at 64, 128, 256 operands, left open — and the fix 1.0:
+	/// 528, 1,040, 2,064.
+	/// </para>
+	/// </remarks>
+	[Theory]
+	[InlineData("a chain left open",      "(int a) => ",                                             "a < ", "")]
+	[InlineData("a chain closed",         "(int a) => ",                                             "a < ", "a")]
+	[InlineData("a chain in a cast",      "(int a) => (",                                            "a < ", "")]
+	[InlineData("a chain in an argument", "(string a) => a.Equals(",                                 "a < ", "")]
+	[InlineData("a chain over a local",   "(int a) => { var x = a; return ",                         "x < ", "; }")]
+	[InlineData("a chain that is taken",  "using DotGram.Tests.ExpressionLanguage; (Chained a) => ", "a < ", "a")]
+	public void A_chain_of_comparisons_reads_each_name_as_a_type_once(string what, string head, string piece, string tail)
+	{
+		var counts    = new long[Operands.Length];
+		var exponents = new double[Operands.Length - 2];
+
+		var thread = new Thread(
+			() =>
+			{
+				for (var at = 0; at < Operands.Length; at++)
+					counts[at] = LookedUp(head + Repeated(piece, Operands[at]) + tail);
+			},
+			16 * 1024 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		for (var at = 0; at < exponents.Length; at++)
+			exponents[at] = Exponent(counts[at + 1] - counts[at], counts[at + 2] - counts[at + 1]);
+
+		Assert.True(
+			Array.TrueForAll(exponents, one => one <= Linear),
+			$"{what}: {string.Join(", ", counts)} places at {string.Join(", ", Operands)} operands, increment " +
+			$"exponents {string.Join(", ", Array.ConvertAll(exponents, one => one.ToString("F2")))}. An operand " +
+			"is to cost what the one before it did, not what every one after it does.");
+	}
+
+	/// <summary>How many operands the chains above are written with.</summary>
+	static readonly int[] Operands = [64, 128, 256, 512];
+
+	/// <summary>The places one reading looked a declared name up at; whether it refused the text, or its tree did, is the theory's to vary.</summary>
+	static long LookedUp(string text)
+	{
+		var state = new ExpressionParser.State(typeof(Chained).Assembly) { Text = text };
+
+		try
+		{
+			ExpressionParser.TryParseLambda(text, state);
+		}
+		catch (InvalidOperationException)
+		{
+			// `a < a < a` over an int is read in full and refused by the tree, which has no `<`
+			// over a bool and an int: the reading is what is counted, and it ran.
+		}
+
+		return state.Places;
+	}
+
 	[Fact]
 	public void Nested_interpolated_strings_allocate_as_much_a_level()
 	{
@@ -485,5 +560,19 @@ public sealed class ExpressionBlowUpTests
 			built.Append(piece);
 
 		return built.ToString();
+	}
+}
+
+/// <summary>A type whose comparisons answer with the type, so that a chain of them is taken.</summary>
+public sealed class Chained
+{
+	public static Chained operator <(Chained left, Chained right)
+	{
+		return left;
+	}
+
+	public static Chained operator >(Chained left, Chained right)
+	{
+		return left;
 	}
 }

@@ -774,20 +774,40 @@ namespace DotGram.ExpressionLanguage;
 	// so where the parts run on past that depth the rest of them is read whole (`Further`) for
 	// the arguments to follow, and such a name is refused where it is built, as it always was.
 	//
-	// `args` is the `<` alone, which says that there are arguments and is all the rule asks of
-	// it. Captured as the whole of `<…>`, it was the text of every nest inside it, copied again at
-	// every level: `List<List<…>>` of n levels built the square of n in characters, accepted or not.
+	// `args` is the arguments as the types they name, and nothing of the text: captured as the whole
+	// of `<…>`, it was the text of every nest inside it, copied again at every level, and
+	// `List<List<…>>` of n levels built the square of n in characters, accepted or not.
 	NamedType? : @Type
 		= ?!Keyword & head: Word & ('.' & part: Identifier & when @(context.Nests(parserSpan)))*
-		  & ( '.' & when @(context.Deepest(parserSpan)) & more: Further
-		      & args: '<' & first: Type & (',' & rest: Type)* & '>'
-		    | args: '<' & first: Type & (',' & rest: Type)* & '>')?
+		  & ('.' & when @(context.Deepest(parserSpan)) & more: Further & args: TypeArguments | args: TypeArguments)?
 		  & when @(!context.Binds(head, parserSpan) &&
 		           (args != null || context.Resolves(ExpressionParser.Dotted(head, part)))) on fail "Expected a known type."
 		  => @(args is null
 		       ? context.Here(parserSpan).TypeNamed(ExpressionParser.Dotted(head, part))
-		       : context.Here(parserSpan).Generic(
-		           ExpressionParser.Dotted(head, part, more), ExpressionParser.Types(first!, rest)))
+		       : context.Here(parserSpan).Generic(ExpressionParser.Dotted(head, part, more), args))
+
+	// A generic type's arguments, read once at a `<` and not again there.
+	//
+	// A name that a `<` follows is tried as a generic type wherever a type can begin, and that is
+	// wherever an operand can: so `a < a < … <`, with `a` a parameter, read the arguments from the
+	// first `<` to the end of the text, refused them, and read them again from the second `<` as
+	// the right operand's own type, and again from the third: n operands cost the square of n,
+	// six seconds at eight thousand. The same holds for every name that is an operand and may be
+	// read as a type first — a local, `Math.PI`, a member a `using static` brought into reach —
+	// and for every place an operand begins with a type tried: a cast, a lambda's parameters.
+	//
+	// The generator's memory of failures (§6.5) is what answers this shape in a grammar that asks
+	// no context, and this one asks it at every name: whether a name is declared changes as the
+	// text is read. So the context remembers instead, for this rule alone — the one whose reading
+	// runs on to the end of the text: where arguments began, whether they closed, and how much the
+	// text had declared and imported by then (`Opens`, `Closes`). Arguments begun at a `<` where they began
+	// before and never closed, with nothing declared or imported since, are refused at once.
+	// What that leaves out is nothing: the first reading was read in full and recorded what it
+	// refused, and a second one could only record it again — which is the argument §6.5 makes for
+	// the generator's own memory, and the reason it is kept per reading (`Rollback`, `Apart`).
+	TypeArguments : @Type[]
+		= '<' & when @(context.Opens(parserSpan)) & first: Type & (',' & rest: Type)* & '>' & when @(context.Closes(parserSpan))
+		  => @(ExpressionParser.Types(first, rest))
 
 	// What is left of a dotted name where it has more parts than any type in reach, read whole: a
 	// rule over kinds gives nothing back, so a name that turns out to be no generic type is not
@@ -2230,7 +2250,7 @@ public static partial class ExpressionParser
 				continue;
 			}
 
-			var match = read(input, part.At, part.Length, context);
+			var match = context.Apart(read, input, part.At, part.Length);
 
 			if (!match.IsSuccess)
 			{
@@ -4393,6 +4413,10 @@ public static partial class ExpressionParser
 			_refusal   = at.Refusal;
 			_deferred  = at.Deferred;
 
+			// The second reading records what the first did not, so it reads every argument list
+			// the first refused again.
+			_unclosed?.Clear();
+
 			static void Truncate<T>(List<T>? list, int count)
 			{
 				if (list is not null && list.Count > count)
@@ -4856,6 +4880,78 @@ public static partial class ExpressionParser
 		internal bool Binds(string name, SourceSpan at)
 		{
 			return Find(name, at) is not null;
+		}
+
+		/// <summary>Whether type arguments may be read from the <c>&lt;</c> this span begins at.</summary>
+		/// <remarks>
+		/// <para>
+		/// Not where they were begun before in this reading, under the same declarations and
+		/// imports, and did not close: they would be refused again, after the same reading to the
+		/// same place (the grammar's <c>TypeArguments</c> says why that place can be the end of the
+		/// text, and why nothing is lost by not going there twice).
+		/// </para>
+		/// <para>
+		/// What a type is read by is what the text declared and imported before it, and nothing
+		/// else: whether a name is declared, which the lists counted in <see cref="Extent"/>
+		/// answer, and what the `using`s bring into reach. A reading adds to those lists and never
+		/// takes from them — only <see cref="Rollback"/> does, between two readings, and it forgets
+		/// all of this — so the sum of their lengths changes exactly where anything was written.
+		/// </para>
+		/// <para>
+		/// Only arguments that have not closed are kept: where they close they are a type that is
+		/// read again wherever it is asked for, as it always was, and most texts that write a <c>&lt;</c>
+		/// write a comparison, whose right operand is no type and keeps one entry.
+		/// </para>
+		/// </remarks>
+		internal bool Opens(SourceSpan at)
+		{
+			var now = Extent();
+
+			if (_unclosed is not null && _unclosed.TryGetValue(at.Start, out var under) && under == now)
+				return false;
+
+			(_unclosed ??= [])[at.Start] = now;
+
+			return true;
+		}
+
+		/// <summary>Forgets the type arguments begun at this span's <c>&lt;</c>, which closed. Always true.</summary>
+		internal bool Closes(SourceSpan at)
+		{
+			_unclosed?.Remove(at.Start);
+
+			return true;
+		}
+
+		/// <summary>How much the text has declared and imported: the lengths of the lists a type is read by.</summary>
+		int Extent()
+		{
+			return (_declared?.Count ?? 0) + (_scopes?.Count ?? 0) + _imports.Count +
+				(_aliases?.Count ?? 0) + (_statics?.Count ?? 0);
+		}
+
+		/// <summary>Type arguments begun in this reading and not closed, by the place of their <c>&lt;</c>: how much the text had written then.</summary>
+		Dictionary<int, int>? _unclosed;
+
+		/// <summary>
+		/// Reads a window of the text — a hole, or a lambda's body again — over this context, with
+		/// what <see cref="Opens"/> remembers set aside: that window is a reading of its own, which
+		/// records its own refusals, and arguments this one left unclosed inside it are no answer there.
+		/// </summary>
+		internal Match<Expression> Apart(Func<string, int, int, State, Match<Expression>> read, string text, int at, int length)
+		{
+			var held = _unclosed;
+
+			_unclosed = null;
+
+			try
+			{
+				return read(text, at, length, this);
+			}
+			finally
+			{
+				_unclosed = held;
+			}
 		}
 
 		/// <summary>The type that name means.</summary>
@@ -5495,7 +5591,7 @@ public static partial class ExpressionParser
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
-				var match = read(text, body.At, body.Length, this);
+				var match = Apart(read, text, body.At, body.Length);
 
 				if (!match.IsSuccess)
 					throw new FormatException(match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));

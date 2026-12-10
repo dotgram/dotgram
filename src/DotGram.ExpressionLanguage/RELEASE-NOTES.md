@@ -12,6 +12,7 @@ NEW
 FIXED
 
 - A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
+- A chain of comparisons over a name, a < b < c < …, took the square of its length to read, refused or taken: every name was tried as a generic type, and the arguments after its < were read to the end of the text again from every <. 8,000 terms took six seconds to refuse, and now take about a tenth of one. Over a parameter, a local, a static member and a name a using static brings in alike; what a text means and what a refusal says are unchanged.
 - Under Native AOT the first type name a text read threw PlatformNotSupportedException, since an assembly's references cannot be listed there; a scope there reaches every assembly the application has, all of which are loaded from its start.
 
 0.3.0
