@@ -126,35 +126,33 @@ public static class HtmlRenderer
 
 			// A gap between docked cells (nothing fills that way) is an empty track of its own; a cell
 			// that spans over it covers it.
-			var columns  = WithGaps(variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)).ToList(), variant.ColumnGaps);
-			var rowSizes = WithGaps(variant.Rows.Select((t, i) => Track(t, prefix + "r" + i)).ToList(), variant.RowGaps);
+			var columns = WithGaps(variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)).ToList(), variant.ColumnGaps);
 
 			string Area(int r, int c)
 			{
 				return areas[r, c] ?? ".";
 			}
 
-			// A gap takes the area of the tracks on both sides of it when they hold one cell, and is
+			// A gap takes the area of the columns on both sides of it when they hold one cell, and is
 			// empty otherwise (or at an edge).
-			string Covering(int[] rs, int[] cs)
+			string Covering(int r, int[] cs)
 			{
-				var found = rs.SelectMany(r => cs.Select(c => Area(r, c))).Distinct().ToList();
+				var found = cs.Select(c => Area(r, c)).Distinct().ToList();
 
 				return found.Count == 1 ? found[0] : ".";
 			}
 
-			var columnSlots = Slots(variant.Columns.Length, variant.ColumnGaps);
-			var rows        = Slots(variant.Rows.Length, variant.RowGaps)
-				.Select(rs => "\"" + string.Join(" ", columnSlots.Select(cs => Covering(rs, cs))) + "\"");
+			var slots = Slots(variant.Columns.Length, variant.ColumnGaps);
+			var rows  = Enumerable.Range(0, variant.Rows.Length).Select(r => "\"" + string.Join(" ", slots.Select(cs => Covering(r, cs))) + "\"");
 
 			inner.Append(CultureInfo.InvariantCulture, $".lx-L-{layout} {{\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-columns: {string.Join(" ", columns)};\n");
-			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-rows: {string.Join(" ", rowSizes)};\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-rows: {string.Join(" ", variant.Rows.Select((t, i) => Track(t, prefix + "r" + i)))};\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-areas:\n    {string.Join("\n    ", rows)};\n");
 
 			// No track fills: the grid takes the size of its content instead of spreading it.
 			inner.Append(CultureInfo.InvariantCulture, $"  justify-content: {(variant.Columns.Any(t => t.Kind == TrackKind.Fill) || variant.ColumnGaps.Count > 0 ? "normal" : "start")};\n");
-			inner.Append(CultureInfo.InvariantCulture, $"  align-content: {(variant.Rows.Any(t => t.Kind == TrackKind.Fill) || variant.RowGaps.Count > 0 ? "normal" : "start")};\n}}\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  align-content: {(variant.Rows.Any(t => t.Kind == TrackKind.Fill) ? "normal" : "start")};\n}}\n");
 
 			foreach (var id in ids)
 			{
@@ -185,7 +183,7 @@ public static class HtmlRenderer
 		}
 	}
 
-	/// <summary>The track sizes with an empty share in front of each gap's track (or at the end).</summary>
+	/// <summary>The column sizes with an empty share in front of each gap's column (or at the end).</summary>
 	static List<string> WithGaps(List<string> tracks, List<int> gaps)
 	{
 		foreach (var gap in gaps.OrderDescending())
@@ -194,7 +192,7 @@ public static class HtmlRenderer
 		return tracks;
 	}
 
-	/// <summary>The tracks of the drawn grid in order: a track of the picture, or a gap with the tracks on either side of it.</summary>
+	/// <summary>The columns of the drawn grid in order: a column of the picture, or a gap with the columns on either side of it.</summary>
 	static List<int[]> Slots(int count, List<int> gaps)
 	{
 		var slots = new List<int[]>();
@@ -258,8 +256,8 @@ public static class HtmlRenderer
 				var a      = tracks[splitter.Index - 1];
 				var b      = tracks[splitter.Index];
 				var axis   = splitter.BetweenColumns ? "col" : "row";
-				var along  = splitter.BetweenColumns ? variant.ColumnGaps : variant.RowGaps;
-				var across = splitter.BetweenColumns ? variant.RowGaps : variant.ColumnGaps;
+				var along  = splitter.BetweenColumns ? variant.ColumnGaps : [];
+				var across = splitter.BetweenColumns ? [] : variant.ColumnGaps;
 				var left   = Shift(splitter.Index - 1, along);
 				var right  = Shift(splitter.Index, along);
 				var from   = Shift(splitter.From, across);

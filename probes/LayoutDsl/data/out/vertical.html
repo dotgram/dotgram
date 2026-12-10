@@ -39,16 +39,16 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 .lx-L-main > .lx-i-main-__main_base_2 { display: grid; grid-area: a-__main_base_2; justify-self: stretch; align-self: stretch; }
 .lx-L-main > .lx-s-main-base { display: block; }
 .lx-L-__main_base_0 {
-  grid-template-columns: var(--lx-__main_base_0-base-c0, auto) var(--lx-__main_base_0-base-c1, minmax(0, 1fr)) var(--lx-__main_base_0-base-c2, auto);
-  grid-template-rows: var(--lx-__main_base_0-base-r0, auto);
+  grid-template-columns: var(--lx-__main_base_0-base-c0, auto) var(--lx-__main_base_0-base-c1, minmax(0, 1fr)) var(--lx-__main_base_0-base-c2, auto) var(--lx-__main_base_0-base-c3, auto);
+  grid-template-rows: var(--lx-__main_base_0-base-r0, 80px);
   grid-template-areas:
-    "a-Logo a-Title a-Avatar";
+    "a-Logo a-Title a-Avatar .";
   justify-content: normal;
   align-content: start;
 }
 .lx-L-__main_base_0 > .lx-i-__main_base_0-Logo { display: block; grid-area: a-Logo; justify-self: start; align-self: center; }
-.lx-L-__main_base_0 > .lx-i-__main_base_0-Title { display: block; grid-area: a-Title; justify-self: stretch; align-self: center; }
-.lx-L-__main_base_0 > .lx-i-__main_base_0-Avatar { display: block; grid-area: a-Avatar; justify-self: end; align-self: center; }
+.lx-L-__main_base_0 > .lx-i-__main_base_0-Title { display: block; grid-area: a-Title; justify-self: stretch; align-self: start; }
+.lx-L-__main_base_0 > .lx-i-__main_base_0-Avatar { display: block; grid-area: a-Avatar; justify-self: end; align-self: end; }
 .lx-L-__main_base_0 > .lx-s-__main_base_0-base { display: block; }
 .lx-L-__main_base_1 {
   grid-template-columns: var(--lx-__main_base_1-base-c0, minmax(0, 1fr));
@@ -71,17 +71,47 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 .lx-L-__main_base_2 > .lx-i-__main_base_2-Status { display: block; grid-area: a-Status; justify-self: stretch; align-self: end; }
 .lx-L-__main_base_2 > .lx-s-__main_base_2-base { display: block; }
 .lx-L-Login {
-  grid-template-columns: minmax(0, 1fr) var(--lx-Login-base-c0, auto) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) var(--lx-Login-base-r0, auto) minmax(0, 1fr);
+  grid-template-columns: var(--lx-Login-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-Login-base-r0, minmax(0, 1fr)) var(--lx-Login-base-r1, auto) var(--lx-Login-base-r2, minmax(0, 1fr));
   grid-template-areas:
-    ". . ."
-    ". a-Form ."
-    ". . .";
+    "a-__Login_base_0"
+    "a-__Login_base_1"
+    "a-__Login_base_2";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Login > .lx-i-Login-Form { display: grid; grid-area: a-Form; justify-self: center; align-self: center; }
+.lx-L-Login > .lx-i-Login-__Login_base_0 { display: grid; grid-area: a-__Login_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Login > .lx-i-Login-__Login_base_1 { display: grid; grid-area: a-__Login_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Login > .lx-i-Login-__Login_base_2 { display: grid; grid-area: a-__Login_base_2; justify-self: stretch; align-self: stretch; }
 .lx-L-Login > .lx-s-Login-base { display: block; }
+.lx-L-__Login_base_0 {
+  grid-template-columns: var(--lx-__Login_base_0-base-c0, auto);
+  grid-template-rows: var(--lx-__Login_base_0-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    ".";
+  justify-content: start;
+  align-content: normal;
+}
+.lx-L-__Login_base_0 > .lx-s-__Login_base_0-base { display: block; }
+.lx-L-__Login_base_1 {
+  grid-template-columns: minmax(0, 1fr) var(--lx-__Login_base_1-base-c0, auto) minmax(0, 1fr);
+  grid-template-rows: var(--lx-__Login_base_1-base-r0, auto);
+  grid-template-areas:
+    ". a-Form .";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Login_base_1 > .lx-i-__Login_base_1-Form { display: grid; grid-area: a-Form; justify-self: center; align-self: stretch; }
+.lx-L-__Login_base_1 > .lx-s-__Login_base_1-base { display: block; }
+.lx-L-__Login_base_2 {
+  grid-template-columns: var(--lx-__Login_base_2-base-c0, auto);
+  grid-template-rows: var(--lx-__Login_base_2-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    ".";
+  justify-content: start;
+  align-content: normal;
+}
+.lx-L-__Login_base_2 > .lx-s-__Login_base_2-base { display: block; }
 .lx-L-Form {
   grid-template-columns: var(--lx-Form-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-Form-base-r0, auto) var(--lx-Form-base-r1, auto) var(--lx-Form-base-r2, auto);
@@ -126,39 +156,6 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 }
 .lx-L-__Form_base_2 > .lx-i-__Form_base_2-Enter { display: block; grid-area: a-Enter; justify-self: end; align-self: stretch; }
 .lx-L-__Form_base_2 > .lx-s-__Form_base_2-base { display: block; }
-.lx-L-Sheet {
-  grid-template-columns: var(--lx-Sheet-base-c0, minmax(0, 1fr));
-  grid-template-rows: var(--lx-Sheet-base-r0, auto) minmax(0, 1fr) var(--lx-Sheet-base-r1, auto);
-  grid-template-areas:
-    "a-__Sheet_base_0"
-    "."
-    "a-__Sheet_base_1";
-  justify-content: normal;
-  align-content: normal;
-}
-.lx-L-Sheet > .lx-i-Sheet-__Sheet_base_0 { display: grid; grid-area: a-__Sheet_base_0; justify-self: stretch; align-self: stretch; }
-.lx-L-Sheet > .lx-i-Sheet-__Sheet_base_1 { display: grid; grid-area: a-__Sheet_base_1; justify-self: stretch; align-self: stretch; }
-.lx-L-Sheet > .lx-s-Sheet-base { display: block; }
-.lx-L-__Sheet_base_0 {
-  grid-template-columns: var(--lx-__Sheet_base_0-base-c0, minmax(0, 1fr));
-  grid-template-rows: var(--lx-__Sheet_base_0-base-r0, auto);
-  grid-template-areas:
-    "a-Summary";
-  justify-content: normal;
-  align-content: start;
-}
-.lx-L-__Sheet_base_0 > .lx-i-__Sheet_base_0-Summary { display: block; grid-area: a-Summary; justify-self: stretch; align-self: start; }
-.lx-L-__Sheet_base_0 > .lx-s-__Sheet_base_0-base { display: block; }
-.lx-L-__Sheet_base_1 {
-  grid-template-columns: minmax(0, 1fr) var(--lx-__Sheet_base_1-base-c0, auto);
-  grid-template-rows: var(--lx-__Sheet_base_1-base-r0, auto);
-  grid-template-areas:
-    ". a-Actions";
-  justify-content: normal;
-  align-content: start;
-}
-.lx-L-__Sheet_base_1 > .lx-i-__Sheet_base_1-Actions { display: block; grid-area: a-Actions; justify-self: end; align-self: end; }
-.lx-L-__Sheet_base_1 > .lx-s-__Sheet_base_1-base { display: block; }
 
 </style>
 </head>
@@ -214,7 +211,10 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>Login</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Login">
-<div class="lx-g lx-L-Form lx-i lx-i-Login-Form">
+<div class="lx-g lx-L-__Login_base_0 lx-i lx-i-Login-__Login_base_0">
+</div>
+<div class="lx-g lx-L-__Login_base_1 lx-i lx-i-Login-__Login_base_1">
+<div class="lx-g lx-L-Form lx-i lx-i-__Login_base_1-Form">
 <div class="lx-g lx-L-__Form_base_0 lx-i lx-i-Form-__Form_base_0">
 <div class="lx-i lx-leaf lx-i-__Form_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
 </div>
@@ -224,12 +224,18 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <div class="lx-g lx-L-__Form_base_2 lx-i lx-i-Form-__Form_base_2">
 <div class="lx-i lx-leaf lx-i-__Form_base_2-Enter" title="not defined"><span class="lx-id">Enter</span><span class="lx-type">(placeholder)</span></div>
 </div>
+</div>
+</div>
+<div class="lx-g lx-L-__Login_base_2 lx-i lx-i-Login-__Login_base_2">
 </div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Login">
-<div class="lx-g lx-L-Form lx-i lx-i-Login-Form">
+<div class="lx-g lx-L-__Login_base_0 lx-i lx-i-Login-__Login_base_0">
+</div>
+<div class="lx-g lx-L-__Login_base_1 lx-i lx-i-Login-__Login_base_1">
+<div class="lx-g lx-L-Form lx-i lx-i-__Login_base_1-Form">
 <div class="lx-g lx-L-__Form_base_0 lx-i lx-i-Form-__Form_base_0">
 <div class="lx-i lx-leaf lx-i-__Form_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
 </div>
@@ -239,12 +245,18 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <div class="lx-g lx-L-__Form_base_2 lx-i lx-i-Form-__Form_base_2">
 <div class="lx-i lx-leaf lx-i-__Form_base_2-Enter" title="not defined"><span class="lx-id">Enter</span><span class="lx-type">(placeholder)</span></div>
 </div>
+</div>
+</div>
+<div class="lx-g lx-L-__Login_base_2 lx-i lx-i-Login-__Login_base_2">
 </div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Login">
-<div class="lx-g lx-L-Form lx-i lx-i-Login-Form">
+<div class="lx-g lx-L-__Login_base_0 lx-i lx-i-Login-__Login_base_0">
+</div>
+<div class="lx-g lx-L-__Login_base_1 lx-i lx-i-Login-__Login_base_1">
+<div class="lx-g lx-L-Form lx-i lx-i-__Login_base_1-Form">
 <div class="lx-g lx-L-__Form_base_0 lx-i lx-i-Form-__Form_base_0">
 <div class="lx-i lx-leaf lx-i-__Form_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
 </div>
@@ -256,36 +268,7 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 </div>
 </div>
 </div>
-</div></figure>
-</div></section>
-<section><h2>Sheet</h2><div class="frames">
-<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
-<div class="lx-g lx-L-Sheet">
-<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Summary" title="not defined"><span class="lx-id">Summary</span><span class="lx-type">(placeholder)</span></div>
-</div>
-<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Actions" title="not defined"><span class="lx-id">Actions</span><span class="lx-type">(placeholder)</span></div>
-</div>
-</div>
-</div></figure>
-<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
-<div class="lx-g lx-L-Sheet">
-<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Summary" title="not defined"><span class="lx-id">Summary</span><span class="lx-type">(placeholder)</span></div>
-</div>
-<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Actions" title="not defined"><span class="lx-id">Actions</span><span class="lx-type">(placeholder)</span></div>
-</div>
-</div>
-</div></figure>
-<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
-<div class="lx-g lx-L-Sheet">
-<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Summary" title="not defined"><span class="lx-id">Summary</span><span class="lx-type">(placeholder)</span></div>
-</div>
-<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
-<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Actions" title="not defined"><span class="lx-id">Actions</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__Login_base_2 lx-i lx-i-Login-__Login_base_2">
 </div>
 </div>
 </div></figure>
@@ -293,24 +276,31 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 
 <h2>Source</h2>
 <pre>// Down the picture, on a line of its own below (or above) the name: `/\` top, `\/` bottom, `&gt;&lt;`
-// middle, `&lt;&gt;` fill. The sideways arrows `&lt;` and `&gt;` stay refused there. The same rules as across:
-// a docked row is as tall as its content, and where nothing fills down, the remainder goes where
-// the docking changes.
+// middle, `&lt;&gt;` fill. They place the element in its row and size the row by its content; the
+// remainder down the picture goes only to rows that fill. The sideways arrows `&lt;` and `&gt;` stay
+// refused there. The empty cell at the end of the bar makes its row 80 tall, so that the places
+// show.
 Layout:
-Logo &lt; | Title &lt;&gt;   | Avatar &gt;
-&gt;&lt;     | &gt;&lt;         | &gt;&lt;
--------+------------+---------
+Logo &lt; | Title &lt;&gt; | Avatar &gt; | .
+&gt;&lt;     | /\       | \/       | 80
+-------+----------+----------+----
 Body &lt;&gt;
 &lt;&gt;
-------------------------------
+----------------------------------
 Status
 \/
 ;
 
-// Nothing fills either way: the form stands in the middle of the panel, across and down.
+// Nothing fills either way: the form stands in the middle of the panel across (`&gt;&lt;`); down, the
+// rows above and below it fill and so put it in the middle.
 Layout Login :
+.
+&lt;&gt;
+-------
 Form &gt;&lt;
-&gt;&lt;
+-------
+.
+&lt;&gt;
 ;
 Layout Form :
 Name &lt;&gt;
@@ -319,26 +309,15 @@ Password &lt;&gt;
 -----------
 Enter &gt;
 ;
-
-// Nothing fills down and the last row is docked to the bottom: the remainder goes above it.
-Layout Sheet :
-Summary &lt;&gt;
-/\
-----------
-Actions &gt;
-\/
-;
 </pre>
-<h2>Diagnostics</h2><pre>vertical.layout(6,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(6,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(6,23): warning LX0040: `Avatar` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(9,1): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(12,1): warning LX0040: `Status` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(22,1): warning LX0040: `Name` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(24,1): warning LX0040: `Password` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(26,1): warning LX0040: `Enter` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(31,1): warning LX0040: `Summary` is neither defined nor a layout; drawn as a placeholder.
-vertical.layout(34,1): warning LX0040: `Actions` is neither defined nor a layout; drawn as a placeholder.</pre>
+<h2>Diagnostics</h2><pre>vertical.layout(7,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(7,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(7,21): warning LX0040: `Avatar` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(10,1): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(13,1): warning LX0040: `Status` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(29,1): warning LX0040: `Name` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(31,1): warning LX0040: `Password` is neither defined nor a layout; drawn as a placeholder.
+vertical.layout(33,1): warning LX0040: `Enter` is neither defined nor a layout; drawn as a placeholder.</pre>
 <script>
 // A draggable splitter resizes the track beside it that does not fill; the size is kept in a
 // custom property of that grid, so another width class keeps its own picture.

@@ -34,7 +34,7 @@ public static class XamlRenderer
 		var splitColumns = layout.Splitters.Where(s => s.BetweenColumns).Select(s => s.Index).Distinct().Order().ToList();
 		var splitRows    = layout.Splitters.Where(s => !s.BetweenColumns).Select(s => s.Index).Distinct().Order().ToList();
 
-		// A gap between docked cells is a `*` track of its own.
+		// A gap between docked cells is a `*` column of its own.
 		int Column(int c)
 		{
 			return c + splitColumns.Count(k => k <= c) + layout.ColumnGaps.Count(g => g <= c);
@@ -42,11 +42,11 @@ public static class XamlRenderer
 
 		int Row(int r)
 		{
-			return r + splitRows.Count(k => k <= r) + layout.RowGaps.Count(g => g <= r);
+			return r + splitRows.Count(k => k <= r);
 		}
 
 		var fillsWidth  = layout.Columns.Any(t => t.Kind == TrackKind.Fill) || layout.ColumnGaps.Count > 0;
-		var fillsHeight = layout.Rows.Any(t => t.Kind == TrackKind.Fill) || layout.RowGaps.Count > 0;
+		var fillsHeight = layout.Rows.Any(t => t.Kind == TrackKind.Fill);
 
 		xaml.Append(CultureInfo.InvariantCulture, $"{indent}<Grid{place}{(fillsWidth ? "" : " HorizontalAlignment=\"Left\"")}{(fillsHeight ? "" : " VerticalAlignment=\"Top\"")}>\n");
 		xaml.Append(CultureInfo.InvariantCulture, $"{indent}  <Grid.ColumnDefinitions>\n");
@@ -69,17 +69,11 @@ public static class XamlRenderer
 
 		for (var r = 0; r < layout.Rows.Length; r++)
 		{
-			if (layout.RowGaps.Contains(r))
-				xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <RowDefinition Height=\"*\" />  <!-- the gap between docked cells -->\n");
-
 			if (splitRows.Contains(r))
 				xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <RowDefinition Height=\"5\" />\n");
 
 			xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <RowDefinition{Size(layout.Rows[r], "Height")} />\n");
 		}
-
-		if (layout.RowGaps.Contains(layout.Rows.Length))
-			xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <RowDefinition Height=\"*\" />  <!-- the gap after the centred cells -->\n");
 
 		xaml.Append(CultureInfo.InvariantCulture, $"{indent}  </Grid.RowDefinitions>\n");
 

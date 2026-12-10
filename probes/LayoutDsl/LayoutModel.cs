@@ -113,9 +113,6 @@ public sealed class GridLayout
 	/// </summary>
 	public List<int> ColumnGaps { get; } = [];
 
-	/// <summary>The same down the picture: where nothing fills down, the remainder goes in before each of these rows.</summary>
-	public List<int> RowGaps { get; } = [];
-
 	/// <summary>A band of another layout's picture, named after it; not written by the author.</summary>
 	public bool IsBand { get; init; }
 

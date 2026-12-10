@@ -156,23 +156,6 @@ public static class Compiler
 		layout.Columns = [new Track(TrackKind.Fill, 1, null, null)];
 		layout.Rows    = [.. layout.Bands.Select(b => b.Rows.Any(r => r.Kind == TrackKind.Fill) ? new Track(TrackKind.Fill, 1, null, null) : new Track(TrackKind.Auto, 0, null, null))];
 
-		// Down the picture the bands are the rows: a band is docked as the cells in it that lie in one
-		// of its rows say, and the remainder is shared out between bands as between rows.
-		if (!layout.Rows.Any(r => r.Kind == TrackKind.Fill))
-		{
-			bool[] Docked(Align align)
-			{
-				return [.. layout.Bands.Select(b => b.Cells.Any(c => c.RowSpan == 1 && c.Vertical.Align == align))];
-			}
-
-			int OffsetOf(int band)
-			{
-				return layout.Bands[band].Cells.First(c => c.RowSpan == 1 && c.Vertical.Align is Align.Start or Align.End).Vertical.Offset;
-			}
-
-			PlaceGaps(Docked(Align.Start), Docked(Align.Center), Docked(Align.End), layout.RowGaps, OffsetOf, document.Diagnostics);
-		}
-
 		var seen = new HashSet<string>(StringComparer.Ordinal);
 
 		foreach (var cell in layout.Bands.SelectMany(b => b.Cells).Where(c => c.Id is not null))
@@ -481,11 +464,13 @@ public static class Compiler
 			}
 		}
 
-		var gaps = horizontal ? layout.ColumnGaps : layout.RowGaps;
+		// Down the picture a marker places its element in its row and nothing more: the remainder goes
+		// only to rows that fill. A row's own line marks the element, and the rows of a picture are not
+		// a line of docked things the way the cells along one line are: a header whose items stand in
+		// the middle of their row would otherwise move to the middle of the panel.
+		var gaps = horizontal ? layout.ColumnGaps : [];
 
-		// A band's rows are rows of the stack of bands: the remainder down the picture is shared out
-		// there (AddLayout), not inside one band.
-		if (!kinds.Contains(TrackKind.Fill) && (horizontal || !layout.IsBand))
+		if (horizontal && !kinds.Contains(TrackKind.Fill))
 		{
 			int OffsetOf(int track)
 			{
@@ -511,9 +496,8 @@ public static class Compiler
 	}
 
 	/// <summary>
-	/// Nothing fills along this axis: the remainder goes where the docking changes. A track is docked
-	/// to the start if a cell in it alone says so (`<`, `/\`), else to the middle (`><`), else to the
-	/// end (`>`, `\/`). With a centred track the remainder goes in equal parts before the first one
+	/// Nothing fills across: the remainder goes where the docking changes. A column is docked to the
+	/// start if a cell in it alone says so (`<`), else to the middle (`><`), else to the end (`>`). With a centred track the remainder goes in equal parts before the first one
 	/// and after the last, so they stand in the middle of what the docked tracks leave, as
 	/// `Back < | Title >< | Save >` reads; without one it goes before the first track docked to the
 	/// end, as `Label < | SettingButton >` reads. A track docked against that order is placed by the

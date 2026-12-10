@@ -5,11 +5,12 @@ layout (main)
   [1,0] span 1x1  __main_base_1 -> layout __main_base_1  h:Stretch v:Stretch
   [2,0] span 1x1  __main_base_2 -> layout __main_base_2  h:Stretch v:Stretch
 layout __main_base_0
-  columns: auto | <> 1* | auto
-  rows:    auto
+  columns: auto | <> 1* | auto | auto
+  rows:    80
   [0,0] span 1x1  Logo  h:Start v:Center
-  [0,1] span 1x1  Title  h:Stretch v:Center
-  [0,2] span 1x1  Avatar  h:End v:Center
+  [0,1] span 1x1  Title  h:Stretch v:Start
+  [0,2] span 1x1  Avatar  h:End v:End
+  [0,3] span 1x1  (empty)  h:Stretch v:Stretch
 layout __main_base_1
   columns: <> 1*
   rows:    <> 1*
@@ -19,13 +20,25 @@ layout __main_base_2
   rows:    auto
   [0,0] span 1x1  Status  h:Stretch v:End
 layout Login
+  columns: <> 1*
+  rows:    <> 1* | auto | <> 1*
+  [0,0] span 1x1  __Login_base_0 -> layout __Login_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Login_base_1 -> layout __Login_base_1  h:Stretch v:Stretch
+  [2,0] span 1x1  __Login_base_2 -> layout __Login_base_2  h:Stretch v:Stretch
+layout __Login_base_0
+  columns: auto
+  rows:    <> 1*
+  [0,0] span 1x1  (empty)  h:Stretch v:Stretch
+layout __Login_base_1
   columns: auto
   rows:    auto
-  [0,0] span 1x1  Form -> layout Form  h:Center v:Center
+  [0,0] span 1x1  Form -> layout Form  h:Center v:Stretch
   the remainder goes in before column 0 (nothing fills across)
   the remainder goes in after column 0 (nothing fills across)
-  the remainder goes in before row 0 (nothing fills down)
-  the remainder goes in after row 0 (nothing fills down)
+layout __Login_base_2
+  columns: auto
+  rows:    <> 1*
+  [0,0] span 1x1  (empty)  h:Stretch v:Stretch
 layout Form
   columns: <> 1*
   rows:    auto | auto | auto
@@ -44,19 +57,4 @@ layout __Form_base_2
   columns: auto
   rows:    auto
   [0,0] span 1x1  Enter  h:End v:Stretch
-  the remainder goes in before column 0 (nothing fills across)
-layout Sheet
-  columns: <> 1*
-  rows:    auto | auto
-  [0,0] span 1x1  __Sheet_base_0 -> layout __Sheet_base_0  h:Stretch v:Stretch
-  [1,0] span 1x1  __Sheet_base_1 -> layout __Sheet_base_1  h:Stretch v:Stretch
-  the remainder goes in before row 1 (nothing fills down)
-layout __Sheet_base_0
-  columns: <> 1*
-  rows:    auto
-  [0,0] span 1x1  Summary  h:Stretch v:Start
-layout __Sheet_base_1
-  columns: auto
-  rows:    auto
-  [0,0] span 1x1  Actions  h:End v:End
   the remainder goes in before column 0 (nothing fills across)
