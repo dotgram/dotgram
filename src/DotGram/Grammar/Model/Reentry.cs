@@ -188,7 +188,7 @@ static class Reentry
 			var through  = cycle.Through.Count == 0 ? "" : $" through {Joined([.. cycle.Through.Select(static name => $"'{name}'")])}";
 			var standing = cycle.Recognizers.Count == 0 ? "a recognizer of the host" : Joined([.. cycle.Recognizers.Select(static name => "@" + name)]);
 			var succeed  = cycle.Recognizers.Count > 1 ? "succeed" : "succeeds";
-			var marked   = MarkedElsewhere(cycle.Recognizers, graph);
+			var marked   = Marked(cycle.Recognizers, graph);
 
 			// A counted cycle that is not a chain is refused, whatever else was said of it.
 			if (unchained is not null)
@@ -201,13 +201,15 @@ static class Reentry
 							"may be skipped either: a cycle like this one cannot be read in time bounded by a power of the input."
 						: "";
 
+				var fixes = Fixes(unchained, tried, marked, out var named);
+
 				told.Add(new GramDiagnostic(
 					Reenters,
 					$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} {succeed} without " +
 					"moving (docs/syntax.md §7.2), and its cycle is not a chain, the one shape whose count alone adds no more than a " +
 					$"power of the input to a refusal: {unchained.Reason}. Read as it is written, a refused input could " +
 					$"take time that grows faster than any power of its length, so the rule is refused.{unbounded}" +
-					$"{Fixes(unchained, tried)}{marked}",
+					$"{fixes}{MarkedElsewhere(marked, named)}",
 					at?.Position ?? 0,
 					at?.Length ?? 0,
 					GramSeverity.Error));
@@ -252,7 +254,7 @@ static class Reentry
 				$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} " +
 				$"{succeed} without moving, which a recognizer may do (docs/syntax.md §7.2). {said} Written as a " +
 				"repetition — 'Frames = @ReadFrame* & eof' for 'Frames = @ReadFrame & Frames | eof' — the rule needs " +
-				$"no such check.{marked}",
+				$"no such check.{MarkedElsewhere(marked, null)}",
 				at?.Position ?? 0,
 				at?.Length ?? 0,
 				GramSeverity.Info));
@@ -262,10 +264,10 @@ static class Reentry
 	}
 
 	/// <summary>
-	/// What is said of the recognizers a cycle stands through that another site of the grammar marks to read something
-	/// (<c>@Op:+</c>): the site on the cycle is not marked, and may be meant to be. Empty where none is.
+	/// The recognizers a cycle stands through that another site of the grammar marks to read something (<c>@Op:+</c>):
+	/// the site on the cycle is not marked, and may be meant to be.
 	/// </summary>
-	static string MarkedElsewhere(IReadOnlyCollection<string> standing, RecognitionGraph graph)
+	static SortedSet<string> Marked(IReadOnlyCollection<string> standing, RecognitionGraph graph)
 	{
 		var marked = new SortedSet<string>(StringComparer.Ordinal);
 
@@ -273,6 +275,17 @@ static class Reentry
 			foreach (var node in NodeWalk.Descendants(body))
 				if (node is Node.External { Least: > 0, Name: var name } && standing.Contains(name))
 					marked.Add(name);
+
+		return marked;
+	}
+
+	/// <summary>
+	/// What is said of the recognizers another site marks to read something (<see cref="Marked"/>), but the hook the fixes
+	/// already named so (<paramref name="named"/>), which they told to mark this site. Empty where none is left.
+	/// </summary>
+	static string MarkedElsewhere(SortedSet<string> all, string? named)
+	{
+		var marked = all.Where(name => "@" + name != named).ToList();
 
 		if (marked.Count == 0)
 			return "";
@@ -1322,9 +1335,13 @@ static class Reentry
 	/// input, with at most a warning (GRAM4052) to say so.
 	/// </para>
 	/// </remarks>
-	static string Fixes(Break broken, Func<Rewrite, string?>? tried)
+	/// <param name="marked">The recognizers another site of the grammar marks to read something (<see cref="Marked"/>).</param>
+	/// <param name="named">The hook told to mark this site, where it is one of <paramref name="marked"/>; null otherwise.</param>
+	static string Fixes(Break broken, Func<Rewrite, string?>? tried, SortedSet<string> marked, out string? named)
 	{
 		var shaped = broken.Condition is Unchained.Calls or Unchained.Nested or Unchained.Inside or Unchained.Prefix or Unchained.Remainder;
+
+		named = null;
 
 		if (!shaped || broken.Hook is not { } hook)
 			return " " + broken.Fix;
@@ -1338,7 +1355,17 @@ static class Reentry
 		// What a hook that always reads something reads can be written in the grammar whatever the rule's shape: that
 		// is advice, and no rewrite the build could try.
 		if (!Spaces(hook))
-			fixes += $" {(fixes.Length == 0 ? "Where" : "Or, where")} {hook} always reads something, say so at this site, '{hook}:+', or read that in the grammar instead.";
+		{
+			// Where another site marks it already, that is said here once, with the advice to mark this one.
+			var elsewhere = marked.Contains(hook.TrimStart('@'));
+
+			if (elsewhere)
+				named = hook;
+
+			fixes += $" {(fixes.Length == 0 ? "Where" : "Or, where")} {hook} always reads something" +
+				$"{(elsewhere ? ", as another site of the grammar marks it to, say so at this site too" : ", say so at this site")}, " +
+				$"'{hook}:+', or read that in the grammar instead.";
+		}
 		else if (broken.Moving is { } dropping && tried is not null && tried(dropping with { Drop = true }) is not null)
 			fixes += $" {(fixes.Length == 0 ? "Read" : "Or read")} the white space as a braced 'trivia' ('trivia = {{ [' ']* }}') and drop " +
 				$"{hook}{(moved is not null && moved.Contains("', and so in the other alternatives", StringComparison.Ordinal) ? " and the hooks of the other alternatives" : "")}.";

@@ -138,17 +138,20 @@ public sealed class HookReadLengthTests
 
 	/// <summary>
 	/// A site that stands still on the cycle where another site of the same hook is marked: told that the other is, and
-	/// how to mark this one.
+	/// how to mark this one — once, in the fixes, not again after them.
 	/// </summary>
-	[Fact]
-	public void An_unmarked_site_on_a_cycle_is_told_of_a_marked_one()
+	[Theory]
+	[InlineData("T = E & eof\nE = ['0'..'9'] | @Op:+ & E & F\nF = 'x' | @Op & F & F\nparse T")]
+	[InlineData("T = E & eof | U & eof\nE = 'n' | @Op & E & E\nU = @Op:+ & 'x'\nparse T")]
+	public void An_unmarked_site_on_a_cycle_is_told_of_a_marked_one(string grammar)
 	{
-		var result  = Compile("T = E & eof\nE = ['0'..'9'] | @Op:+ & E & F\nF = 'x' | @Op & F & F\nparse T");
+		var result  = Compile(grammar);
 		var refused = Assert.Single(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
 		Assert.Equal("GRAM5021", refused.Id);
-		Assert.Contains("@Op is marked to read something at another site", refused.Message, StringComparison.Ordinal);
-		Assert.Contains("'@Op:+'", refused.Message, StringComparison.Ordinal);
+		Assert.Contains("@Op always reads something, as another site of the grammar marks it to, say so at this site too, '@Op:+'", refused.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("is marked to read something at another site", refused.Message, StringComparison.Ordinal);
+		Assert.Single(System.Text.RegularExpressions.Regex.Matches(refused.Message, "'@Op:\\+'"));
 	}
 
 	/// <summary>
