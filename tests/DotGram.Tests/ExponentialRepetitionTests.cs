@@ -73,7 +73,28 @@ public sealed class ExponentialRepetitionTests
 
 		// The witness is what both readings read at each step: after the braced run, only what the run left.
 		("W = { ['a'..'z']+ }\nR = (W & ['0'..'9' | 'a'..'z'] | ['a'..'z'] & ['0'..'9' | 'a'..'z'])+ & '!'", "['a'..'z'] ['0'..'9']"),
+
+		// A rule that builds its value from the text of its pieces reads the trivia between them through a rule made to
+		// hand that text on: a seam all the same, which reads nothing here. A repeated word that builds a string, and a
+		// joined string of such words.
+		(Lettered + "R = Word+ & '!'", "['a'..'z'] ['a'..'z']"),
+		(Lettered + "R = Word* & '!'", "['a'..'z'] ['a'..'z']"),
+		(Lettered + "R : @string = (Word & ';'?)+ & '!'", "['a'..'z'] ['a'..'z']"),
+
+		// A rule that calls itself is read one level deep, with every call in it to such a rule one letter: what that
+		// level reads is read another way beside it. Nested braces in a fence, through a second rule, nested parentheses,
+		// and a rule that reads a character a turn also reads.
+		("Braces = '{' & (Braces | [^ '{' | '}'])* & '}'\nR = (Braces | ?!'!' & any)* & '!'", "'{' '}'"),
+		("Inner = Braces | [^ '{' | '}']\nBraces = '{' & Inner* & '}'\nR = (Braces | ?!'!' & any)* & '!'", "'{' '}'"),
+		("P = '(' & P? & ')'\nR = (P | '(' | ')')+ & '!'", "'(' ')'"),
+		("X = 'a' | '(' & X & ')'\nR = (X | 'a')+ & 'b'", "'a'"),
 	];
+
+	/// <summary>Words of letters read in a namespace without trivia, each building a string, with spaces between them optional.</summary>
+	const string Lettered =
+		"trivia = { ' '* }\n" +
+		"namespace L\n{\n\ttrivia = none\n\tLetters = ['a'..'z']+\n}\n" +
+		"Word : @string = w: L.Letters => @(\"W:\" + w)\n";
 
 	public static TheoryData<string, string> TwoWays()
 	{
@@ -129,13 +150,14 @@ public sealed class ExponentialRepetitionTests
 	[MemberData(nameof(Witnessed))]
 	public void Every_witness_shown_is_read_two_ways_by_the_parser(string grammar)
 	{
-		var told = Assert.Single(Analyse(grammar).Found);
+		var graph = Graph(grammar, lexical: false, out var split);
+		var told  = Assert.Single(ExponentialRepetition.Check(graph, split).Found);
 
 		Assert.NotNull(told.Text);
 
 		foreach (var direct in grammar.Contains("\"xy\" | \"xy\"", StringComparison.Ordinal) ? new[] { true } : [true, false])
 		{
-			var readings = Readings(grammar, told, direct);
+			var readings = Readings(grammar, graph, told, direct);
 
 			Assert.True(readings >= 2, $"{(direct ? "By methods" : "In the engine")} '{told.Loop}' reads \"{told.Text}\" in {readings} ways:\n{grammar}");
 		}
@@ -148,10 +170,11 @@ public sealed class ExponentialRepetitionTests
 	[Fact]
 	public void The_pinned_false_report_is_read_one_way_by_the_parser()
 	{
-		var told = Assert.Single(Analyse(LongLook).Found);
+		var graph = Graph(LongLook, lexical: false, out var split);
+		var told  = Assert.Single(ExponentialRepetition.Check(graph, split).Found);
 
-		Assert.Equal(1, Readings(LongLook, told, direct: true));
-		Assert.Equal(1, Readings(LongLook, told, direct: false));
+		Assert.Equal(1, Readings(LongLook, graph, told, direct: true));
+		Assert.Equal(1, Readings(LongLook, graph, told, direct: false));
 	}
 
 	/// <summary>The probe's host: how many of the readings handed to it end at each length.</summary>
@@ -168,9 +191,9 @@ public sealed class ExponentialRepetitionTests
 	/// read more than once, and the count is taken for one of those times: as a multiple of how often one character,
 	/// read one way, is handed over by the same parser.
 	/// </summary>
-	static double Readings(string grammar, ExponentialRepetition.Told told, bool direct)
+	static double Readings(string grammar, RecognitionGraph graph, ExponentialRepetition.Told told, bool direct)
 	{
-		var probe    = $"{grammar}\nZz = x: {Written(told.Loop)} & when @(Tick(x))\nZo = x: any & when @(Tick(x))\nparse Zz\nparse Zo\n";
+		var probe    = $"{grammar}\nZz = x: {Written(told.Loop, graph)} & when @(Tick(x))\nZo = x: any & when @(Tick(x))\nparse Zz\nparse Zo\n";
 		var compiled = GramCompiler.Compile(probe, new GramCompilerOptions
 		{
 			ClassName      = "Grammar",
@@ -200,9 +223,10 @@ public sealed class ExponentialRepetitionTests
 
 	/// <summary>
 	/// A repetition written back in the grammar's notation, every group in parentheses, so that it reads the same
-	/// written alone in a rule of its own; the trivia woven at a seam is written as the call it is.
+	/// written alone in a rule of its own; the trivia woven at a seam is written as the call it is, and a rule the compiler
+	/// made, which the grammar does not name, as what it reads.
 	/// </summary>
-	static string Written(Node node)
+	static string Written(Node node, RecognitionGraph graph)
 	{
 		switch (node)
 		{
@@ -225,18 +249,18 @@ public sealed class ExponentialRepetitionTests
 					if (text.Length > 0 && !text.ToString().EndsWith(" ~ ", StringComparison.Ordinal))
 						text.Append(" & ");
 
-					text.Append(Written(part));
+					text.Append(Written(part, graph));
 				}
 
 				return $"({text})";
 			}
 
 			case Node.Choice { Selection: null } choice:
-				return $"({string.Join(" | ", choice.Nodes.Select(Written))})";
+				return $"({string.Join(" | ", choice.Nodes.Select(alternative => Written(alternative, graph)))})";
 
 			case Node.Repeat(var body, var min, var max):
 			{
-				var turn = Written(body);
+				var turn = Written(body, graph);
 
 				return (min, max) switch
 				{
@@ -247,19 +271,22 @@ public sealed class ExponentialRepetitionTests
 				};
 			}
 
+			case Node.Call(var called, { Count: 0 }) when called.Declaration is { } declaration && declaration.Name != called.Name:
+				return Written(graph.Bodies[called], graph);
+
 			case Node.Call(var called, { Count: 0 }):
 				return called.Name;
 
 			case Node.Atomic(var body):
-				return $"{{ {Written(body)} }}";
+				return $"{{ {Written(body, graph)} }}";
 
 			case Node.Lookahead(var positive, var body):
-				return $"{(positive ? "?=" : "?!")}{Written(body)}";
+				return $"{(positive ? "?=" : "?!")}{Written(body, graph)}";
 
-			case Node.Capture(_, var body):    return Written(body);
-			case Node.Marked(var body, _):     return Written(body);
-			case Node.Construct(var body, _):  return Written(body);
-			case Node.Bind(_, var body, _):    return Written(body);
+			case Node.Capture(_, var body):    return Written(body, graph);
+			case Node.Marked(var body, _):     return Written(body, graph);
+			case Node.Construct(var body, _):  return Written(body, graph);
+			case Node.Bind(_, var body, _):    return Written(body, graph);
 
 			default:
 				throw new NotSupportedException($"'{node}' is not written back here.");
@@ -451,6 +478,40 @@ public sealed class ExponentialRepetitionTests
 		Assert.Empty(result.Found);
 	}
 
+	/// <summary>Words that build a string, each ended by what no word reads: the trivia handed on between them cuts no word in two.</summary>
+	[Fact]
+	public void A_seam_a_joined_string_reads_is_not_told()
+	{
+		Assert.Empty(Analyse(Lettered + "R : @string = (Word & ';')+ & '!'\nparse R\n").Found);
+		Assert.Empty(Analyse(Lettered + "R = (Word & ',')+ & '!'\nparse R\n").Found);
+	}
+
+	/// <summary>A rule that calls itself, read once, beside what reads none of its text: every text is read one way.</summary>
+	[Fact]
+	public void A_recursive_rule_that_reads_one_way_is_not_told()
+	{
+		Assert.Empty(Analyse("Braces = '{' & (Braces | [^ '{' | '}'])* & '}'\nR = (Braces | [^ '{' | '}' | '!'])* & '!'\nparse R\n").Found);
+		Assert.Empty(Analyse("P = '(' & P? & ')'\nR = (P | 'x')+ & '!'\nparse R\n").Found);
+	}
+
+	/// <summary>
+	/// A miss, pinned: a rule that calls itself is read one level deep, and a call in it to another such rule is one opaque
+	/// letter, which overlaps only itself. Here only the second level reads the <c>a</c> a turn also reads, so it is not
+	/// seen. Not told is not proved safe.
+	/// </summary>
+	[Fact]
+	public void An_ambiguity_two_levels_of_recursion_deep_is_a_miss()
+	{
+		var result = Analyse(
+			"X = '(' & X & ')' | Y\n" +
+			"Y = 'a' | '[' & X & ']'\n" +
+			"R = (X | 'a')+ & 'b'\n" +
+			"parse R\n");
+
+		Assert.Empty(result.Found);
+		Assert.True(result.Opaque > 0);
+	}
+
 	const string Split =
 		"trivia = { ' '* }\n" +
 		"namespace Token { trivia = none\n Id = ['a'..'z']+ }\n";
@@ -506,23 +567,6 @@ public sealed class ExponentialRepetitionTests
 			"Start = Token.Id+ & eof\n" +
 			"parse Start\n",
 			lexical: true).Found);
-	}
-
-	/// <summary>
-	/// A miss, pinned: a call to a recursive rule is one opaque letter, which overlaps only
-	/// itself, so a turn that reads the same text through it and through a character is not
-	/// seen. Not told is not proved safe.
-	/// </summary>
-	[Fact]
-	public void A_recursive_call_reading_the_same_text_is_a_miss()
-	{
-		var result = Analyse(
-			"X = 'a' | '(' & X & ')'\n" +
-			"R = (X | 'a')+ & 'b'\n" +
-			"parse R\n");
-
-		Assert.Empty(result.Found);
-		Assert.True(result.Opaque > 0);
 	}
 
 	/// <summary>

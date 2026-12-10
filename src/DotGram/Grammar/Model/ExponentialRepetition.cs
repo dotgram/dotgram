@@ -27,10 +27,12 @@ namespace DotGram.Grammar.Model;
 /// <c>any</c>, which overlap where their characters do. Braces that read one way inside and end
 /// in at most one run of one class are read as what they hold, exactly: the run is read to its
 /// end, and a step out of the group reads nothing of the run's class (<see cref="Automaton.Exact"/>).
-/// Other braces, a back-reference, an external recognizer, a <c>switch</c>, a call to a
-/// recursive rule, or a call past the inlining budget is opaque, and overlaps only itself. Other
-/// calls are inlined; captures, bindings and marks are transparent; looks, guards and the trivia
-/// woven at a seam read nothing. A repetition is exponentially ambiguous exactly where two
+/// Other braces, a back-reference, an external recognizer, a <c>switch</c>, a call back to a
+/// rule being written out, or a call past the inlining budget is opaque, and overlaps only itself.
+/// Other calls are inlined, a rule that calls itself one level deep, with every call in it to
+/// such a rule an opaque letter; captures, bindings and marks are transparent; looks, guards and
+/// the trivia woven at a seam, or the rule a joined string reads it through, read nothing. A
+/// repetition is exponentially ambiguous exactly where two
 /// different paths lead from some state back to it over one word (Weber and Seidl): where the
 /// product of the trimmed automaton with itself has a strongly connected component holding a
 /// pair of one state and a pair of two, or holding an edge the automaton offers twice.
@@ -234,6 +236,12 @@ static partial class ExponentialRepetition
 		foreach (var woven in over.Trivia.Values)
 			if (woven is Node.Call(var called, _))
 				seams.Add(called);
+
+		// A rule made to hand on the text a seam read, which a joined string, or a rule that builds its value from the
+		// pieces of one, calls in the seam's place: it reads the trivia and nothing else, and is the seam all the same.
+		foreach (var pair in over.Bodies)
+			if (pair.Value is Node.Construct(Node.Capture(_, Node.Call(var read, _)), Construction.Expression) && seams.Contains(read))
+				seams.Add(pair.Key);
 
 		var context   = new Context(over, kinds ? lexical!.Inventory : null, seams);
 		var unfailing = new Unfailing(over, context);
@@ -993,6 +1001,9 @@ static partial class ExponentialRepetition
 		/// <summary>How many calls are being written out, each to be taken back where it does not fit.</summary>
 		int _attempts;
 
+		/// <summary>How many rules that call themselves are being written out: one at most (<see cref="Called"/>).</summary>
+		int _cycles;
+
 		/// <summary>How many answers of <see cref="OneClass"/> were cut short by the path or the depth, so far.</summary>
 		int _cuts;
 
@@ -1367,10 +1378,11 @@ static partial class ExponentialRepetition
 				switch (part)
 				{
 					// The trivia woven between two operands is a seam, GRAM4051's, and reads nothing
-					// here. One the author joined with `~` is no seam, and is read as any call is:
-					// `(trivia ~ 'a')*` over `trivia = 'a'*` is `('a'* & 'a')*`. Where every part is
-					// followed, a seam is read as the call it is.
-					case Node.Call(var called, _) when !context.Followed && context.Seams.Contains(called) &&
+					// here, captured for the text a joined string gives between two pieces too. One the
+					// author joined with `~` is no seam, and is read as any call is: `(trivia ~ 'a')*`
+					// over `trivia = 'a'*` is `('a'* & 'a')*`. Where every part is followed, a seam is
+					// read as the call it is.
+					case Node.Call or Node.Capture when !context.Followed && Woven(part) is { } called && context.Seams.Contains(called) &&
 						!(at > 0 && parts[at - 1] is Node.Glue) && !(at + 1 < parts.Count && parts[at + 1] is Node.Glue):
 						continue;
 
@@ -1425,6 +1437,15 @@ static partial class ExponentialRepetition
 				fragment = Then(fragment, Fragment.Look(Joined(refused, wanted is null ? null : Outside(wanted))));
 
 			return fragment;
+		}
+
+		/// <summary>The rule a part calls, through a capture of the call; null for any other part.</summary>
+		static RuleSymbol? Woven(Node part)
+		{
+			if (part is Node.Capture(_, var held))
+				part = held;
+
+			return part is Node.Call(var called, _) ? called : null;
 		}
 
 		/// <summary>What a call to a rule without arguments stands for, through every such call: <c>eof</c> is a look.</summary>
@@ -1799,9 +1820,16 @@ static partial class ExponentialRepetition
 			var called = call.Rule;
 
 			// Past the calls a walk follows, one letter: a chain of thousands of calls that read
-			// nothing would otherwise be followed one frame each.
+			// nothing would otherwise be followed one frame each. A rule that calls itself is written
+			// out once, and every call in it to a rule that calls itself is the letter: what the
+			// automaton reads is then some of what the rule reads, each way the parser reads it, so
+			// that two ways found are two the parser has. `'{' & (Braces | any)* & '}'` read once
+			// holds `'{' '}'`, which `any` reads too. One level, and not the whole cycle: a tower of
+			// expressions written out rule by rule is past every budget.
+			var recursive = graph.Calls.Recurses(called);
+
 			if (call.Arguments.Count > 0 || !graph.Bodies.TryGetValue(called, out var body) ||
-				graph.Calls.Recurses(called) || _inlining.Contains(called) || _inlining.Count > Deepest ||
+				_inlining.Contains(called) || _inlining.Count > Deepest || recursive && _cycles > 0 ||
 				context.OverKinds && !called.IsBuiltIn && !called.GivesBack)
 				return Opaqued(called, called.Name, call);
 
@@ -1818,6 +1846,7 @@ static partial class ExponentialRepetition
 
 			_inlining.Add(called);
 			_attempts++;
+			_cycles += recursive ? 1 : 0;
 
 			try
 			{
@@ -1832,6 +1861,7 @@ static partial class ExponentialRepetition
 			{
 				_inlining.Remove(called);
 				_attempts--;
+				_cycles -= recursive ? 1 : 0;
 			}
 
 			Letters.RemoveRange(letters, Letters.Count - letters);
