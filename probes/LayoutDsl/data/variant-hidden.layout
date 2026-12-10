@@ -1,0 +1,10 @@
+// Accepted with a warning: `Help` is in the phone's picture and not in the wide one, so it is
+// hidden there. Also: `Done < | Period >` with nothing filling; the remainder goes between them.
+Layout Panel :
+Done < | Period >
+-----------------
+Help <>
+;
+Layout Panel when wide :
+Done < | Period >
+;

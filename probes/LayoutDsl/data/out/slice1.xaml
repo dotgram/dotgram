@@ -9,7 +9,7 @@
     <RowDefinition Height="Auto" />
     <RowDefinition Height="Auto" />
   </Grid.RowDefinitions>
-  <!-- Bar: layout Bar -->
+  <!-- __Lines_base_0: layout __Lines_base_0 -->
   <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
@@ -21,25 +21,48 @@
     <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
     <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
   </Grid>
-  <List x:Name="Working" Grid.Row="1" Grid.Column="0" />
-  <Collapsible x:Name="Paused" Grid.Row="2" Grid.Column="0" />
-  <Collapsible x:Name="Closed" Grid.Row="3" Grid.Column="0" />
+  <!-- __Lines_base_1: layout __Lines_base_1 -->
+  <Grid Grid.Row="1" Grid.Column="0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <List x:Name="Working" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Lines_base_2: layout __Lines_base_2 -->
+  <Grid Grid.Row="2" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Collapsible x:Name="Paused" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Lines_base_3: layout __Lines_base_3 -->
+  <Grid Grid.Row="3" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Collapsible x:Name="Closed" Grid.Row="0" Grid.Column="0" />
+  </Grid>
 </Grid>
 <!-- Lines when regular: chosen by the host when the panel is regular (no media queries in XAML) -->
 <Grid>
   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="*" MinWidth="320" MaxWidth="520" />
-    <ColumnDefinition Width="5" />
     <ColumnDefinition Width="*" />
   </Grid.ColumnDefinitions>
   <Grid.RowDefinitions>
     <RowDefinition Height="Auto" />
     <RowDefinition Height="*" />
-    <RowDefinition Height="Auto" />
-    <RowDefinition Height="Auto" />
   </Grid.RowDefinitions>
-  <!-- Bar: layout Bar -->
-  <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Top">
+  <!-- __Lines_regular_0: layout __Lines_regular_0 -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
@@ -50,11 +73,24 @@
     <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
     <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
   </Grid>
-  <List x:Name="Working" Grid.Row="1" Grid.Column="0" />
-  <NodePanel x:Name="Line" Grid.Row="1" Grid.Column="2" Grid.RowSpan="3" />
-  <Collapsible x:Name="Paused" Grid.Row="2" Grid.Column="0" />
-  <Collapsible x:Name="Closed" Grid.Row="3" Grid.Column="0" />
-  <GridSplitter Grid.Column="1" Grid.Row="1" Grid.RowSpan="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+  <!-- __Lines_regular_1: layout __Lines_regular_1 -->
+  <Grid Grid.Row="1" Grid.Column="0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" MinWidth="320" MaxWidth="520" />
+      <ColumnDefinition Width="5" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <List x:Name="Working" Grid.Row="0" Grid.Column="0" />
+    <NodePanel x:Name="Line" Grid.Row="0" Grid.Column="2" Grid.RowSpan="3" />
+    <Collapsible x:Name="Paused" Grid.Row="1" Grid.Column="0" />
+    <Collapsible x:Name="Closed" Grid.Row="2" Grid.Column="0" />
+    <GridSplitter Grid.Column="1" Grid.Row="0" Grid.RowSpan="3" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
+  </Grid>
 </Grid>
 <!-- LineCard -->
 <Grid VerticalAlignment="Top">
@@ -88,29 +124,72 @@
     <RowDefinition Height="Auto" />
     <RowDefinition Height="Auto" />
   </Grid.RowDefinitions>
-  <!-- Bar: layout Bar -->
+  <!-- __Questions_base_0: layout __Questions_base_0 -->
   <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
-    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+    <!-- Bar: layout Bar -->
+    <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+      <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+    </Grid>
   </Grid>
-  <AlertList x:Name="Alerts" Grid.Row="1" Grid.Column="0" />
-  <List x:Name="Cards" Grid.Row="2" Grid.Column="0" />
-  <Collapsible x:Name="Deferred" Grid.Row="3" Grid.Column="0" />
-  <Collapsible x:Name="Answered" Grid.Row="4" Grid.Column="0" />
+  <!-- __Questions_base_1: layout __Questions_base_1 -->
+  <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <AlertList x:Name="Alerts" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Questions_base_2: layout __Questions_base_2 -->
+  <Grid Grid.Row="2" Grid.Column="0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <List x:Name="Cards" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Questions_base_3: layout __Questions_base_3 -->
+  <Grid Grid.Row="3" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Collapsible x:Name="Deferred" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Questions_base_4: layout __Questions_base_4 -->
+  <Grid Grid.Row="4" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Collapsible x:Name="Answered" Grid.Row="0" Grid.Column="0" />
+  </Grid>
 </Grid>
 <!-- QuestionCard -->
 <Grid VerticalAlignment="Top">
   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" />
     <ColumnDefinition Width="*" />
-    <ColumnDefinition Width="Auto" />
   </Grid.ColumnDefinitions>
   <Grid.RowDefinitions>
     <RowDefinition Height="Auto" />
@@ -120,22 +199,78 @@
     <RowDefinition Height="Auto" />
     <RowDefinition Height="Auto" />
   </Grid.RowDefinitions>
-  <Badge x:Name="Tone" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
-  <Text x:Name="Context" Grid.Row="0" Grid.Column="1" />
-  <Time x:Name="Time" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
-  <Markdown x:Name="Question" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" />
-  <OptionList x:Name="Options" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" />
-  <TextInput x:Name="Answer" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3" />
-  <Button x:Name="Later" Grid.Row="4" Grid.Column="0" HorizontalAlignment="Left" />
-  <Button x:Name="Send" Grid.Row="4" Grid.Column="2" HorizontalAlignment="Right" />
-  <MessageList x:Name="Thread" Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3" />
+  <!-- __QuestionCard_base_0: layout __QuestionCard_base_0 -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Badge x:Name="Tone" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <Text x:Name="Context" Grid.Row="0" Grid.Column="1" />
+    <Time x:Name="Time" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
+  </Grid>
+  <!-- __QuestionCard_base_1: layout __QuestionCard_base_1 -->
+  <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Markdown x:Name="Question" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __QuestionCard_base_2: layout __QuestionCard_base_2 -->
+  <Grid Grid.Row="2" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <OptionList x:Name="Options" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __QuestionCard_base_3: layout __QuestionCard_base_3 -->
+  <Grid Grid.Row="3" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextInput x:Name="Answer" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __QuestionCard_base_4: layout __QuestionCard_base_4 -->
+  <Grid Grid.Row="4" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Button x:Name="Later" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <Button x:Name="Send" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
+  </Grid>
+  <!-- __QuestionCard_base_5: layout __QuestionCard_base_5 -->
+  <Grid Grid.Row="5" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <MessageList x:Name="Thread" Grid.Row="0" Grid.Column="0" />
+  </Grid>
 </Grid>
 <!-- Day -->
 <Grid>
   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" />
     <ColumnDefinition Width="*" />
-    <ColumnDefinition Width="Auto" />
   </Grid.ColumnDefinitions>
   <Grid.RowDefinitions>
     <RowDefinition Height="Auto" />
@@ -144,21 +279,68 @@
     <RowDefinition Height="Auto" />
     <RowDefinition Height="*" />
   </Grid.RowDefinitions>
-  <!-- Bar: layout Bar -->
-  <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Top">
+  <!-- __Day_base_0: layout __Day_base_0 -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
-    <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+    <!-- Bar: layout Bar -->
+    <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <Text x:Name="Brand" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+      <TabBar x:Name="Tabs" Grid.Row="0" Grid.Column="1" />
+    </Grid>
   </Grid>
-  <Note x:Name="Summary" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" />
-  <RunList x:Name="Running" Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" />
-  <Text x:Name="Done" Grid.Row="3" Grid.Column="0" HorizontalAlignment="Left" />
-  <Segmented x:Name="Period" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Right" />
-  <Timeline x:Name="Events" Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" />
+  <!-- __Day_base_1: layout __Day_base_1 -->
+  <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Note x:Name="Summary" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Day_base_2: layout __Day_base_2 -->
+  <Grid Grid.Row="2" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <RunList x:Name="Running" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __Day_base_3: layout __Day_base_3 -->
+  <Grid Grid.Row="3" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+      <ColumnDefinition Width="Auto" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Text x:Name="Done" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+    <Segmented x:Name="Period" Grid.Row="0" Grid.Column="2" HorizontalAlignment="Right" />
+  </Grid>
+  <!-- __Day_base_4: layout __Day_base_4 -->
+  <Grid Grid.Row="4" Grid.Column="0">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <Timeline x:Name="Events" Grid.Row="0" Grid.Column="0" />
+  </Grid>
 </Grid>

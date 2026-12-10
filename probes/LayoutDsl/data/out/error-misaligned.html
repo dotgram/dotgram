@@ -24,6 +24,41 @@ h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
 .lx-split-col { justify-self: end; width: 6px; margin-right: -3px; cursor: col-resize; }
 .lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
 pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
+.lx-L-main {
+  grid-template-columns: var(--lx-main-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, minmax(0, 1fr)) var(--lx-main-base-r2, auto);
+  grid-template-areas:
+    "a-__main_base_0"
+    "a-__main_base_1"
+    "a-__main_base_2";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-main > .lx-i-main-__main_base_0 { display: grid; grid-area: a-__main_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_1 { display: grid; grid-area: a-__main_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_2 { display: grid; grid-area: a-__main_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_0 {
+  grid-template-columns: var(--lx-__main_base_0-base-c0, auto) var(--lx-__main_base_0-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Brand a-Tabs";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__main_base_0 > .lx-i-__main_base_0-Brand { display: block; grid-area: a-Brand; justify-self: start; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-i-__main_base_0-Tabs { display: block; grid-area: a-Tabs; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-s-__main_base_0-base { display: block; }
+.lx-L-__main_base_1 {
+  grid-template-columns: var(--lx-__main_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Working";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-__main_base_1 > .lx-i-__main_base_1-Working { display: block; grid-area: a-Working; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_1 > .lx-s-__main_base_1-base { display: block; }
 
 </style>
 </head>
@@ -32,14 +67,41 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>(main)</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Brand" title="not defined"><span class="lx-id">Brand</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-Tabs" title="not defined"><span class="lx-id">Tabs</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Working" title="not defined"><span class="lx-id">Working</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Brand" title="not defined"><span class="lx-id">Brand</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-Tabs" title="not defined"><span class="lx-id">Tabs</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Working" title="not defined"><span class="lx-id">Working</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Brand" title="not defined"><span class="lx-id">Brand</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-Tabs" title="not defined"><span class="lx-id">Tabs</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Working" title="not defined"><span class="lx-id">Working</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+</div>
 </div>
 </div></figure>
 </div></section>
@@ -57,7 +119,10 @@ Paused &lt;  | Count &gt;
 Closed &lt;&gt;
 ;
 </pre>
-<h2>Diagnostics</h2><pre>error-misaligned.layout(9,12): error LX0010: Column shifted: this junction `+` is 1 column(s) away from the boundary it joins.</pre>
+<h2>Diagnostics</h2><pre>error-misaligned.layout(8,11): error LX0017: The boundaries on this line (columns 11) do not meet the junctions `+` of the rule below (columns 12): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.
+error-misaligned.layout(3,1): warning LX0040: `Brand` is neither defined nor a layout; drawn as a placeholder.
+error-misaligned.layout(3,11): warning LX0040: `Tabs` is neither defined nor a layout; drawn as a placeholder.
+error-misaligned.layout(5,1): warning LX0040: `Working` is neither defined nor a layout; drawn as a placeholder.</pre>
 <script>
 // A draggable splitter resizes the track beside it that does not fill; the size is kept in a
 // custom property of that grid, so another width class keeps its own picture.
@@ -65,13 +130,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

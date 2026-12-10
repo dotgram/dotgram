@@ -1,38 +1,92 @@
 <!-- (main) -->
 <Grid>
   <Grid.ColumnDefinitions>
-    <ColumnDefinition Width="Auto" />
     <ColumnDefinition Width="*" />
   </Grid.ColumnDefinitions>
   <Grid.RowDefinitions>
     <RowDefinition Height="Auto" />
     <RowDefinition Height="*" />
   </Grid.RowDefinitions>
-  <Toolbar x:Name="Header" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" />
-  <!-- Side: layout Panel -->
+  <!-- __main_base_0: layout __main_base_0 -->
+  <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Toolbar x:Name="Header" Grid.Row="0" Grid.Column="0" />
+  </Grid>
+  <!-- __main_base_1: layout __main_base_1 -->
   <Grid Grid.Row="1" Grid.Column="0">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
-    <ContentControl x:Name="Avatar" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
-    <ContentControl x:Name="Name" Grid.Row="0" Grid.Column="1" />
-    <ContentControl x:Name="Details" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" />
-  </Grid>
-  <!-- Body: layout Body -->
-  <Grid Grid.Row="1" Grid.Column="1">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="*" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
-    <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="0" />
-    <ContentControl x:Name="Text" Grid.Row="1" Grid.Column="0" />
+    <!-- Side: layout Panel -->
+    <Grid Grid.Row="0" Grid.Column="0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <!-- __Panel_base_0: layout __Panel_base_0 -->
+      <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ContentControl x:Name="Avatar" Grid.Row="0" Grid.Column="0" HorizontalAlignment="Left" />
+        <ContentControl x:Name="Name" Grid.Row="0" Grid.Column="1" />
+      </Grid>
+      <!-- __Panel_base_1: layout __Panel_base_1 -->
+      <Grid Grid.Row="1" Grid.Column="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ContentControl x:Name="Details" Grid.Row="0" Grid.Column="0" />
+      </Grid>
+    </Grid>
+    <!-- Body: layout Body -->
+    <Grid Grid.Row="0" Grid.Column="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <!-- __Body_base_0: layout __Body_base_0 -->
+      <Grid Grid.Row="0" Grid.Column="0" VerticalAlignment="Top">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ContentControl x:Name="Title" Grid.Row="0" Grid.Column="0" />
+      </Grid>
+      <!-- __Body_base_1: layout __Body_base_1 -->
+      <Grid Grid.Row="1" Grid.Column="0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ContentControl x:Name="Text" Grid.Row="0" Grid.Column="0" />
+      </Grid>
+    </Grid>
   </Grid>
 </Grid>

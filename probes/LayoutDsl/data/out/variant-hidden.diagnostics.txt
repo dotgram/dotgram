@@ -1,0 +1,6 @@
+variant-hidden.layout(8,1): warning LX0049: `Help` is in the phone's picture and not in this one: hidden at this width.
+variant-hidden.layout(4,1): warning LX0040: `Done` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(4,10): warning LX0040: `Period` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(6,1): warning LX0040: `Help` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(9,1): warning LX0040: `Done` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(9,10): warning LX0040: `Period` is neither defined nor a layout; drawn as a placeholder.

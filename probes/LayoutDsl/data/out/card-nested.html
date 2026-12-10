@@ -25,43 +25,103 @@ h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
 .lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
 pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
 .lx-L-main {
-  grid-template-columns: var(--lx-main-base-c0, auto) var(--lx-main-base-c1, minmax(0, 1fr));
+  grid-template-columns: var(--lx-main-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, minmax(0, 1fr));
   grid-template-areas:
-    "a-Header a-Header"
+    "a-__main_base_0"
+    "a-__main_base_1";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-main > .lx-i-main-__main_base_0 { display: grid; grid-area: a-__main_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_1 { display: grid; grid-area: a-__main_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_0 {
+  grid-template-columns: var(--lx-__main_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Header";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__main_base_0 > .lx-i-__main_base_0-Header { display: block; grid-area: a-Header; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-s-__main_base_0-base { display: block; }
+.lx-L-__main_base_1 {
+  grid-template-columns: var(--lx-__main_base_1-base-c0, auto) var(--lx-__main_base_1-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
     "a-Side a-Body";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-main > .lx-i-main-Header { display: block; grid-area: a-Header; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-Side { display: grid; grid-area: a-Side; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-Body { display: grid; grid-area: a-Body; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_1 > .lx-i-__main_base_1-Side { display: grid; grid-area: a-Side; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_1 > .lx-i-__main_base_1-Body { display: grid; grid-area: a-Body; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_1 > .lx-s-__main_base_1-base { display: block; }
 .lx-L-Panel {
-  grid-template-columns: var(--lx-Panel-base-c0, auto) var(--lx-Panel-base-c1, minmax(0, 1fr));
+  grid-template-columns: var(--lx-Panel-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-Panel-base-r0, auto) var(--lx-Panel-base-r1, minmax(0, 1fr));
   grid-template-areas:
-    "a-Avatar a-Name"
-    "a-Details a-Details";
+    "a-__Panel_base_0"
+    "a-__Panel_base_1";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Panel > .lx-i-Panel-Avatar { display: block; grid-area: a-Avatar; justify-self: start; align-self: stretch; }
-.lx-L-Panel > .lx-i-Panel-Name { display: block; grid-area: a-Name; justify-self: stretch; align-self: stretch; }
-.lx-L-Panel > .lx-i-Panel-Details { display: block; grid-area: a-Details; justify-self: stretch; align-self: stretch; }
+.lx-L-Panel > .lx-i-Panel-__Panel_base_0 { display: grid; grid-area: a-__Panel_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Panel > .lx-i-Panel-__Panel_base_1 { display: grid; grid-area: a-__Panel_base_1; justify-self: stretch; align-self: stretch; }
 .lx-L-Panel > .lx-s-Panel-base { display: block; }
+.lx-L-__Panel_base_0 {
+  grid-template-columns: var(--lx-__Panel_base_0-base-c0, auto) var(--lx-__Panel_base_0-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Panel_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Avatar a-Name";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Panel_base_0 > .lx-i-__Panel_base_0-Avatar { display: block; grid-area: a-Avatar; justify-self: start; align-self: stretch; }
+.lx-L-__Panel_base_0 > .lx-i-__Panel_base_0-Name { display: block; grid-area: a-Name; justify-self: stretch; align-self: stretch; }
+.lx-L-__Panel_base_0 > .lx-s-__Panel_base_0-base { display: block; }
+.lx-L-__Panel_base_1 {
+  grid-template-columns: var(--lx-__Panel_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Panel_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Details";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-__Panel_base_1 > .lx-i-__Panel_base_1-Details { display: block; grid-area: a-Details; justify-self: stretch; align-self: stretch; }
+.lx-L-__Panel_base_1 > .lx-s-__Panel_base_1-base { display: block; }
 .lx-L-Body {
   grid-template-columns: var(--lx-Body-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-Body-base-r0, auto) var(--lx-Body-base-r1, minmax(0, 1fr));
   grid-template-areas:
-    "a-Title"
+    "a-__Body_base_0"
+    "a-__Body_base_1";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-Body > .lx-i-Body-__Body_base_0 { display: grid; grid-area: a-__Body_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Body > .lx-i-Body-__Body_base_1 { display: grid; grid-area: a-__Body_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Body > .lx-s-Body-base { display: block; }
+.lx-L-__Body_base_0 {
+  grid-template-columns: var(--lx-__Body_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Body_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Title";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Body_base_0 > .lx-i-__Body_base_0-Title { display: block; grid-area: a-Title; justify-self: stretch; align-self: stretch; }
+.lx-L-__Body_base_0 > .lx-s-__Body_base_0-base { display: block; }
+.lx-L-__Body_base_1 {
+  grid-template-columns: var(--lx-__Body_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Body_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
     "a-Text";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Body > .lx-i-Body-Title { display: block; grid-area: a-Title; justify-self: stretch; align-self: stretch; }
-.lx-L-Body > .lx-i-Body-Text { display: block; grid-area: a-Text; justify-self: stretch; align-self: stretch; }
-.lx-L-Body > .lx-s-Body-base { display: block; }
+.lx-L-__Body_base_1 > .lx-i-__Body_base_1-Text { display: block; grid-area: a-Text; justify-self: stretch; align-self: stretch; }
+.lx-L-__Body_base_1 > .lx-s-__Body_base_1-base { display: block; }
 
 </style>
 </head>
@@ -70,43 +130,79 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>(main)</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-g lx-L-Panel lx-i lx-i-main-Side">
-<div class="lx-i lx-leaf lx-i-Panel-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
 </div>
-<div class="lx-g lx-L-Body lx-i lx-i-main-Body">
-<div class="lx-i lx-leaf lx-i-Body-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Body-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-g lx-L-Panel lx-i lx-i-__main_base_1-Side">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
+<div class="lx-g lx-L-Body lx-i lx-i-__main_base_1-Body">
+<div class="lx-g lx-L-__Body_base_0 lx-i lx-i-Body-__Body_base_0">
+<div class="lx-i lx-leaf lx-i-__Body_base_0-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Body_base_1 lx-i lx-i-Body-__Body_base_1">
+<div class="lx-i lx-leaf lx-i-__Body_base_1-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
 </div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-g lx-L-Panel lx-i lx-i-main-Side">
-<div class="lx-i lx-leaf lx-i-Panel-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
 </div>
-<div class="lx-g lx-L-Body lx-i lx-i-main-Body">
-<div class="lx-i lx-leaf lx-i-Body-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Body-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-g lx-L-Panel lx-i lx-i-__main_base_1-Side">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
+<div class="lx-g lx-L-Body lx-i lx-i-__main_base_1-Body">
+<div class="lx-g lx-L-__Body_base_0 lx-i lx-i-Body-__Body_base_0">
+<div class="lx-i lx-leaf lx-i-__Body_base_0-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Body_base_1 lx-i lx-i-Body-__Body_base_1">
+<div class="lx-i lx-leaf lx-i-__Body_base_1-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
 </div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-g lx-L-Panel lx-i lx-i-main-Side">
-<div class="lx-i lx-leaf lx-i-Panel-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Panel-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-Header" title="Toolbar"><span class="lx-id">Header</span><span class="lx-type">Toolbar</span></div>
 </div>
-<div class="lx-g lx-L-Body lx-i lx-i-main-Body">
-<div class="lx-i lx-leaf lx-i-Body-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-Body-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-g lx-L-Panel lx-i lx-i-__main_base_1-Side">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Avatar" title="not defined"><span class="lx-id">Avatar</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Name" title="not defined"><span class="lx-id">Name</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Details" title="not defined"><span class="lx-id">Details</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
+<div class="lx-g lx-L-Body lx-i lx-i-__main_base_1-Body">
+<div class="lx-g lx-L-__Body_base_0 lx-i lx-i-Body-__Body_base_0">
+<div class="lx-i lx-leaf lx-i-__Body_base_0-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Body_base_1 lx-i lx-i-Body-__Body_base_1">
+<div class="lx-i lx-leaf lx-i-__Body_base_1-Text" title="not defined"><span class="lx-id">Text</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
 </div>
 </div>
 </div></figure>
@@ -148,13 +244,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

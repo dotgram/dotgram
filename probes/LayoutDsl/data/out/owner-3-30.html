@@ -25,20 +25,50 @@ h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
 .lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
 pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
 .lx-L-main {
-  grid-template-columns: var(--lx-main-base-c0, minmax(200px, 400px)) var(--lx-main-base-c1, minmax(0, 1fr));
+  grid-template-columns: var(--lx-main-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, minmax(0, 1fr)) var(--lx-main-base-r2, auto);
   grid-template-areas:
-    "a-bar a-bar"
-    "a-tree a-editor"
-    "a-status a-status";
+    "a-__main_base_0"
+    "a-__main_base_1"
+    "a-__main_base_2";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-main > .lx-i-main-bar { display: block; grid-area: a-bar; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-tree { display: block; grid-area: a-tree; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-editor { display: block; grid-area: a-editor; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-status { display: block; grid-area: a-status; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_0 { display: grid; grid-area: a-__main_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_1 { display: grid; grid-area: a-__main_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_2 { display: grid; grid-area: a-__main_base_2; justify-self: stretch; align-self: stretch; }
 .lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_0 {
+  grid-template-columns: var(--lx-__main_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-bar";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__main_base_0 > .lx-i-__main_base_0-bar { display: block; grid-area: a-bar; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-s-__main_base_0-base { display: block; }
+.lx-L-__main_base_1 {
+  grid-template-columns: var(--lx-__main_base_1-base-c0, fit-content(400px)) var(--lx-__main_base_1-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-tree a-editor";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-__main_base_1 > .lx-i-__main_base_1-tree { display: block; grid-area: a-tree; justify-self: stretch; align-self: stretch; min-width: 200px; }
+.lx-L-__main_base_1 > .lx-i-__main_base_1-editor { display: block; grid-area: a-editor; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_1 > .lx-s-__main_base_1-base { display: block; }
+.lx-L-__main_base_2 {
+  grid-template-columns: var(--lx-__main_base_2-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__main_base_2-base-r0, auto);
+  grid-template-areas:
+    "a-status";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__main_base_2 > .lx-i-__main_base_2-status { display: block; grid-area: a-status; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-s-__main_base_2-base { display: block; }
 
 </style>
 </head>
@@ -47,29 +77,47 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>(main)</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-i lx-leaf lx-i-main-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
-<div class="lx-i lx-leaf lx-i-main-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
-<div class="lx-i lx-leaf lx-i-main-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
-<div class="lx-split lx-split-col lx-s-main-base" style="grid-column: 1 / 2; grid-row: 2 / 3;" data-axis="col" data-prefix="--lx-main-base-c" data-a="0" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_1-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
+<div class="lx-split lx-split-col lx-s-__main_base_1-base" style="grid-column: 1 / 2; grid-row: 1 / 2;" data-axis="col" data-prefix="--lx-__main_base_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-i lx-leaf lx-i-main-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
-<div class="lx-i lx-leaf lx-i-main-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
-<div class="lx-i lx-leaf lx-i-main-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
-<div class="lx-split lx-split-col lx-s-main-base" style="grid-column: 1 / 2; grid-row: 2 / 3;" data-axis="col" data-prefix="--lx-main-base-c" data-a="0" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_1-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
+<div class="lx-split lx-split-col lx-s-__main_base_1-base" style="grid-column: 1 / 2; grid-row: 1 / 2;" data-axis="col" data-prefix="--lx-__main_base_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
-<div class="lx-i lx-leaf lx-i-main-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
-<div class="lx-i lx-leaf lx-i-main-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
-<div class="lx-i lx-leaf lx-i-main-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
-<div class="lx-split lx-split-col lx-s-main-base" style="grid-column: 1 / 2; grid-row: 2 / 3;" data-axis="col" data-prefix="--lx-main-base-c" data-a="0" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-bar" title="Toolbar"><span class="lx-id">bar</span><span class="lx-type">Toolbar</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-tree" title="Tree"><span class="lx-id">tree</span><span class="lx-type">Tree</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_1-editor" title="Editor"><span class="lx-id">editor</span><span class="lx-type">Editor</span></div>
+<div class="lx-split lx-split-col lx-s-__main_base_1-base" style="grid-column: 1 / 2; grid-row: 1 / 2;" data-axis="col" data-prefix="--lx-__main_base_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="200" data-a-max="400" data-b-min="" data-b-max=""></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-status" title="StatusLine"><span class="lx-id">status</span><span class="lx-type">StatusLine</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
@@ -89,13 +137,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

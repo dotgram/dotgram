@@ -81,13 +81,14 @@ public static class HtmlRenderer
 			  handle.addEventListener('pointerdown', down => {
 			    const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
 			    const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-			    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-			    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+			    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+			    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+			    const sign = useB ? -1 : 1, from = sizes[index];
 			    const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
 			    handle.setPointerCapture(down.pointerId);
 			    const move = e => {
 			      const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-			      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+			      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
 			    };
 			    handle.addEventListener('pointermove', move);
 			    handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });
@@ -123,16 +124,36 @@ public static class HtmlRenderer
 				}
 			}
 
-			var rows = Enumerable.Range(0, variant.Rows.Length)
-				.Select(r => "\"" + string.Join(" ", Enumerable.Range(0, variant.Columns.Length).Select(c => areas[r, c] ?? ".")) + "\"");
+			// The gap between cells docked to the start and to the end (nothing fills across) is an
+			// empty column of its own; a cell that spans over it covers it.
+			var gap     = variant.ColumnGap;
+			var columns = variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)).ToList();
+
+			if (gap is not null)
+				columns.Insert(gap.Value, "minmax(0, 1fr)");
+
+			string Area(int r, int c)
+			{
+				return areas[r, c] ?? ".";
+			}
+
+			var rows = Enumerable.Range(0, variant.Rows.Length).Select(r =>
+			{
+				var names = Enumerable.Range(0, variant.Columns.Length).Select(c => Area(r, c)).ToList();
+
+				if (gap is { } g)
+					names.Insert(g, g > 0 && Area(r, g - 1) == Area(r, g) ? Area(r, g) : ".");
+
+				return "\"" + string.Join(" ", names) + "\"";
+			});
 
 			inner.Append(CultureInfo.InvariantCulture, $".lx-L-{layout} {{\n");
-			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-columns: {string.Join(" ", variant.Columns.Select((t, i) => Track(t, prefix + "c" + i)))};\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-columns: {string.Join(" ", columns)};\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-rows: {string.Join(" ", variant.Rows.Select((t, i) => Track(t, prefix + "r" + i)))};\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-areas:\n    {string.Join("\n    ", rows)};\n");
 
 			// No track fills: the grid takes the size of its content instead of spreading it.
-			inner.Append(CultureInfo.InvariantCulture, $"  justify-content: {(variant.Columns.Any(t => t.Kind == TrackKind.Fill) ? "normal" : "start")};\n");
+			inner.Append(CultureInfo.InvariantCulture, $"  justify-content: {(variant.Columns.Any(t => t.Kind == TrackKind.Fill) || gap is not null ? "normal" : "start")};\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  align-content: {(variant.Rows.Any(t => t.Kind == TrackKind.Fill) ? "normal" : "start")};\n}}\n");
 
 			foreach (var id in ids)
@@ -149,7 +170,7 @@ public static class HtmlRenderer
 				var display = document.ResolveLayout(id) is null ? "block" : "grid";
 
 				inner.Append(CultureInfo.InvariantCulture,
-					$".lx-L-{layout} > .lx-i-{layout}-{id} {{ display: {display}; grid-area: a-{id}; justify-self: {Self(cell.Horizontal)}; align-self: {Self(cell.Vertical)}; }}\n");
+					$".lx-L-{layout} > .lx-i-{layout}-{id} {{ display: {display}; grid-area: a-{id}; justify-self: {Self(cell.Horizontal)}; align-self: {Self(cell.Vertical)};{MinSize(cell)} }}\n");
 			}
 
 			foreach (var other in variants.Where(v => v != variant))
@@ -211,13 +232,16 @@ public static class HtmlRenderer
 				var a      = tracks[splitter.Index - 1];
 				var b      = tracks[splitter.Index];
 				var axis   = splitter.BetweenColumns ? "col" : "row";
+				var gap    = splitter.BetweenColumns ? variant.ColumnGap : null;
+				var left   = Shift(splitter.Index - 1, gap);
+				var right  = Shift(splitter.Index, gap);
 				var place  = splitter.BetweenColumns
-					? $"grid-column: {splitter.Index} / {splitter.Index + 1}; grid-row: {splitter.From + 1} / {splitter.To + 2};"
+					? $"grid-column: {left + 1} / {left + 2}; grid-row: {splitter.From + 1} / {splitter.To + 2};"
 					: $"grid-row: {splitter.Index} / {splitter.Index + 1}; grid-column: {splitter.From + 1} / {splitter.To + 2};";
 
 				html.Append(CultureInfo.InvariantCulture,
 					$"<div class=\"lx-split lx-split-{axis} lx-s-{layout}-{Key(variant)}\" style=\"{place}\" data-axis=\"{axis}\" data-prefix=\"{prefix}{axis[0]}\" " +
-					$"data-a=\"{splitter.Index - 1}\" data-a-fill=\"{(a.Kind == TrackKind.Fill ? 1 : 0)}\" data-b-fill=\"{(b.Kind == TrackKind.Fill ? 1 : 0)}\" " +
+					$"data-a=\"{left}\" data-b=\"{right}\" data-av=\"{splitter.Index - 1}\" data-bv=\"{splitter.Index}\" data-a-fill=\"{(a.Kind == TrackKind.Fill ? 1 : 0)}\" data-b-fill=\"{(b.Kind == TrackKind.Fill ? 1 : 0)}\" " +
 					$"data-a-min=\"{a.Min}\" data-a-max=\"{a.Max}\" data-b-min=\"{b.Min}\" data-b-max=\"{b.Max}\"></div>\n");
 			}
 		}
@@ -225,6 +249,16 @@ public static class HtmlRenderer
 		html.Append("</div>\n");
 	}
 
+	static int Shift(int track, int? gap)
+	{
+		return gap is not null && track >= gap ? track + 1 : track;
+	}
+
+	/// <summary>
+	/// One meaning on both platforms, the desktop's: content clamped to its bounds (`Auto` with
+	/// `MinWidth`/`MaxWidth`) is `fit-content(max)` here, the least size held by the element; a share
+	/// with a least size is `minmax(min, share)`. A share has no upper bound (the compiler refuses one).
+	/// </summary>
 	static string Track(Track track, string variable)
 	{
 		var min = track.Min is null ? null : track.Min + "px";
@@ -232,16 +266,20 @@ public static class HtmlRenderer
 
 		var css = track.Kind switch
 		{
-			// A fill track may not hold less than its content would force otherwise (`minmax(0, …)`),
-			// and CSS has no upper bound for a share: a bounded fill grows up to its bound instead.
-			TrackKind.Fill when max is not null => $"minmax({min ?? "0"}, {max})",
 			TrackKind.Fill                      => $"minmax({min ?? "0"}, {track.Amount.ToString(CultureInfo.InvariantCulture)}fr)",
 			TrackKind.Fixed                     => track.Amount.ToString(CultureInfo.InvariantCulture) + "px",
-			_ when min is not null || max is not null => $"minmax({min ?? "auto"}, {max ?? "auto"})",
+			_ when max is not null              => $"fit-content({max})",
+			_ when min is not null              => $"minmax({min}, auto)",
 			_                                   => "auto",
 		};
 
 		return $"var({variable}, {css})";
+	}
+
+	/// <summary>The least size a cell set on its own track, held by its element (CSS has no least size for `fit-content`).</summary>
+	static string MinSize(Cell cell)
+	{
+		return (cell.Horizontal.Min is { } w ? $" min-width: {w}px;" : "") + (cell.Vertical.Min is { } h ? $" min-height: {h}px;" : "");
 	}
 
 	/// <summary>A cell that sizes its track fills it: the size is the element's. Otherwise the marker places it.</summary>

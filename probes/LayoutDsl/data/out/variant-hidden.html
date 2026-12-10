@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>variant-hidden.layout</title>
+<style>
+body { font: 14px/1.35 system-ui, sans-serif; margin: 16px; background: #f4f4f2; color: #222; }
+h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+.frames { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.frame { margin: 0; background: #fff; border: 1px solid #999; border-radius: 6px; overflow: hidden; }
+.frame figcaption { font-size: 11px; color: #666; padding: 2px 6px; border-bottom: 1px solid #ddd; }
+.frame.phone { width: 390px; height: 700px; }
+.frame.tablet { width: 720px; height: 560px; }
+.frame.desktop { width: 1200px; height: 560px; }
+.lx-root { container: lxroot / inline-size; width: 100%; height: calc(100% - 20px); }
+.lx-root > .lx-g { width: 100%; height: 100%; }
+.lx-g { display: grid; min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-i { min-width: 0; min-height: 0; box-sizing: border-box; }
+.lx-leaf { overflow: auto; margin: 2px; padding: 4px 6px; border: 1px dashed #8aa; border-radius: 4px; background: #eef5f6; }
+.lx-id { font-weight: 600; } .lx-type { display: block; color: #557; font-size: 12px; }
+.lx-split { z-index: 2; background: #c9c9c9; touch-action: none; }
+.lx-split:hover { background: #6a9; }
+.lx-split-col { justify-self: end; width: 6px; margin-right: -3px; cursor: col-resize; }
+.lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
+pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
+.lx-L-Panel {
+  grid-template-columns: var(--lx-Panel-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-Panel-base-r0, auto) var(--lx-Panel-base-r1, auto);
+  grid-template-areas:
+    "a-__Panel_base_0"
+    "a-__Panel_base_1";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-Panel > .lx-i-Panel-__Panel_base_0 { display: grid; grid-area: a-__Panel_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Panel > .lx-i-Panel-__Panel_base_1 { display: grid; grid-area: a-__Panel_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Panel > .lx-i-Panel-Done { display: none; }
+.lx-L-Panel > .lx-i-Panel-Period { display: none; }
+.lx-L-Panel > .lx-s-Panel-wide { display: none; }
+.lx-L-Panel > .lx-s-Panel-base { display: block; }
+@container lxroot (min-width: 1024px) {
+.lx-L-Panel {
+  grid-template-columns: var(--lx-Panel-wide-c0, auto) minmax(0, 1fr) var(--lx-Panel-wide-c1, auto);
+  grid-template-rows: var(--lx-Panel-wide-r0, auto);
+  grid-template-areas:
+    "a-Done . a-Period";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-Panel > .lx-i-Panel-__Panel_base_0 { display: none; }
+.lx-L-Panel > .lx-i-Panel-__Panel_base_1 { display: none; }
+.lx-L-Panel > .lx-i-Panel-Done { display: block; grid-area: a-Done; justify-self: start; align-self: stretch; }
+.lx-L-Panel > .lx-i-Panel-Period { display: block; grid-area: a-Period; justify-self: end; align-self: stretch; }
+.lx-L-Panel > .lx-s-Panel-base { display: none; }
+.lx-L-Panel > .lx-s-Panel-wide { display: block; }
+}
+.lx-L-__Panel_base_0 {
+  grid-template-columns: var(--lx-__Panel_base_0-base-c0, auto) minmax(0, 1fr) var(--lx-__Panel_base_0-base-c1, auto);
+  grid-template-rows: var(--lx-__Panel_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Done . a-Period";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Panel_base_0 > .lx-i-__Panel_base_0-Done { display: block; grid-area: a-Done; justify-self: start; align-self: stretch; }
+.lx-L-__Panel_base_0 > .lx-i-__Panel_base_0-Period { display: block; grid-area: a-Period; justify-self: end; align-self: stretch; }
+.lx-L-__Panel_base_0 > .lx-s-__Panel_base_0-base { display: block; }
+.lx-L-__Panel_base_1 {
+  grid-template-columns: var(--lx-__Panel_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Panel_base_1-base-r0, auto);
+  grid-template-areas:
+    "a-Help";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Panel_base_1 > .lx-i-__Panel_base_1-Help { display: block; grid-area: a-Help; justify-self: stretch; align-self: stretch; }
+.lx-L-__Panel_base_1 > .lx-s-__Panel_base_1-base { display: block; }
+
+</style>
+</head>
+<body>
+<h1>variant-hidden.layout</h1>
+<section><h2>Panel</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Panel">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Help" title="not defined"><span class="lx-id">Help</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-Panel-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Panel-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Panel">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Help" title="not defined"><span class="lx-id">Help</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-Panel-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Panel-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Panel">
+<div class="lx-g lx-L-__Panel_base_0 lx-i lx-i-Panel-__Panel_base_0">
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__Panel_base_0-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Panel_base_1 lx-i lx-i-Panel-__Panel_base_1">
+<div class="lx-i lx-leaf lx-i-__Panel_base_1-Help" title="not defined"><span class="lx-id">Help</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-i lx-leaf lx-i-Panel-Done" title="not defined"><span class="lx-id">Done</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Panel-Period" title="not defined"><span class="lx-id">Period</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+</div></section>
+
+<h2>Source</h2>
+<pre>// Accepted with a warning: `Help` is in the phone&#39;s picture and not in the wide one, so it is
+// hidden there. Also: `Done &lt; | Period &gt;` with nothing filling; the remainder goes between them.
+Layout Panel :
+Done &lt; | Period &gt;
+-----------------
+Help &lt;&gt;
+;
+Layout Panel when wide :
+Done &lt; | Period &gt;
+;
+</pre>
+<h2>Diagnostics</h2><pre>variant-hidden.layout(8,1): warning LX0049: `Help` is in the phone&#39;s picture and not in this one: hidden at this width.
+variant-hidden.layout(4,1): warning LX0040: `Done` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(4,10): warning LX0040: `Period` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(6,1): warning LX0040: `Help` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(9,1): warning LX0040: `Done` is neither defined nor a layout; drawn as a placeholder.
+variant-hidden.layout(9,10): warning LX0040: `Period` is neither defined nor a layout; drawn as a placeholder.</pre>
+<script>
+// A draggable splitter resizes the track beside it that does not fill; the size is kept in a
+// custom property of that grid, so another width class keeps its own picture.
+for (const handle of document.querySelectorAll('.lx-split')) {
+  handle.addEventListener('pointerdown', down => {
+    const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
+    const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
+    const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
+    handle.setPointerCapture(down.pointerId);
+    const move = e => {
+      const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });
+  });
+}
+</script>
+</body>
+</html>

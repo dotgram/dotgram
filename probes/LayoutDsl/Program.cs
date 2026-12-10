@@ -132,8 +132,7 @@ public static class Program
 						Console.WriteLine($"UNEXPECTED: formatting {name} changed its meaning or is not stable");
 					}
 
-					if (again.HasErrors)
-						Console.WriteLine($"note: {name} is refused after formatting too");
+					Console.WriteLine(again.HasErrors ? $"note: {name} is refused after formatting too" : document.HasErrors ? $"note: {name} is repaired by the formatter" : "");
 				}
 
 				// A file named error-* is meant to be refused; any other is meant to be accepted.
@@ -176,6 +175,9 @@ public static class Program
 
 				tree.AppendLine($"  [{cell.Row},{cell.Column}] span {cell.RowSpan}x{cell.ColumnSpan}  {what}  h:{cell.Horizontal.Align} v:{cell.Vertical.Align}");
 			}
+
+			if (layout.ColumnGap is { } gap)
+				tree.AppendLine($"  the remainder goes in before column {gap} (nothing fills across)");
 
 			foreach (var splitter in layout.Splitters)
 				tree.AppendLine($"  splitter between {(splitter.BetweenColumns ? "columns" : "rows")} {splitter.Index - 1} and {splitter.Index}, across {splitter.From}..{splitter.To}");

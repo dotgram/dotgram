@@ -17,7 +17,7 @@ public static class Compiler
 
 		if (!match.IsSuccess)
 		{
-			document.Diagnostics.Add(new(Severity.Error, "LX0000", match.Error ?? "Syntax error.", (int)match.Position, 1));
+			document.Diagnostics.Add(SyntaxError(text, (int)match.Position, match.Error));
 
 			return document;
 		}
@@ -57,7 +57,7 @@ public static class Compiler
 
 		if (!match.IsSuccess)
 		{
-			document.Diagnostics.Add(new(Severity.Error, "LX0000", match.Error ?? "Syntax error.", (int)match.Position, 1));
+			document.Diagnostics.Add(SyntaxError(text, (int)match.Position, match.Error));
 
 			return document;
 		}
@@ -74,6 +74,18 @@ public static class Compiler
 		var firstWord = text.TrimStart().Split([' ', ':', '\n', '\r'], 2)[0];
 
 		return firstWord == "Layout" || text.Contains("\nLayout", StringComparison.Ordinal) ? CompileDocument(text) : CompilePicture(text);
+	}
+
+	/// <summary>A refusal of the grammar; a `Layout` header where a picture line was expected means a `;` is missing.</summary>
+	static Diagnostic SyntaxError(string text, int position, string? error)
+	{
+		var start = text.LastIndexOf('\n', Math.Max(0, Math.Min(position, text.Length) - 1)) + 1;
+		var line  = text[start..].TrimStart();
+		var hint  = line.StartsWith("Layout", StringComparison.Ordinal)
+			? " A picture ends with `;` on a line of its own: is one missing above this line?"
+			: "";
+
+		return new(Severity.Error, "LX0000", (error ?? "Syntax error.") + hint, position, 1);
 	}
 
 	static bool CheckTabs(string text, LayoutDocument document)
@@ -106,9 +118,75 @@ public static class Compiler
 		if (document.Layouts.Any(l => l.Name == name && l.Variant == variant))
 			document.Diagnostics.Add(new(Severity.Error, "LX0045", $"The layout {layout.Title} is declared twice.", offset, 6));
 
-		var geometry = Geometry.Build(document.Text, lines, layout, document.Diagnostics);
-
 		document.Layouts.Add(layout);
+
+		WarnDefinitionLines(lines, document.Diagnostics);
+
+		var bands = Geometry.FindBands(lines);
+
+		if (bands.Count == 1)
+		{
+			FillGrid(document, layout, lines);
+
+			return;
+		}
+
+		// A full-width rule that no boundary crosses starts a band: an independent grid. The layout
+		// is then a stack of bands, one column and a row for each.
+		for (var i = 0; i < bands.Count; i++)
+		{
+			var band = new GridLayout
+			{
+				Name    = $"__{(name.Length == 0 ? "main" : name)}_{(variant.Length == 0 ? "base" : variant)}_{i}",
+				Variant = "",
+				Offset  = offset,
+				IsBand  = true,
+			};
+
+			document.Layouts.Add(band);
+			FillGrid(document, band, bands[i].Lines);
+
+			layout.Bands.Add(band);
+			layout.Cells.Add(new Cell { Id = band.Name, Row = i, Column = 0, Offset = offset });
+
+			if (bands[i].DraggableAbove)
+				layout.Splitters.Add(new Splitter(false, i, 0, 0));
+		}
+
+		layout.Columns = [new Track(TrackKind.Fill, 1, null, null)];
+		layout.Rows    = [.. layout.Bands.Select(b => b.Rows.Any(r => r.Kind == TrackKind.Fill) ? new Track(TrackKind.Fill, 1, null, null) : new Track(TrackKind.Auto, 0, null, null))];
+
+		var seen = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var cell in layout.Bands.SelectMany(b => b.Cells).Where(c => c.Id is not null))
+		{
+			if (!seen.Add(cell.Id!))
+			{
+				document.Diagnostics.Add(new(Severity.Error, "LX0043",
+					$"`{cell.Id}` stands in two cells of one layout; a name is one element in one place.", cell.Offset, cell.Id!.Length));
+			}
+		}
+	}
+
+	/// <summary>`Hdr : Label` inside a picture is two cells and a draggable boundary; most likely a `;` was forgotten above it.</summary>
+	static void WarnDefinitionLines(LineSyntax[] lines, List<Diagnostic> diagnostics)
+	{
+		foreach (var line in lines)
+		{
+			var t = line.Tokens;
+
+			if (t.Length == 3 && t[0].Kind == PicKind.Name && t[1] is { Kind: PicKind.Wall, Text: ":" } && t[2].Kind == PicKind.Name)
+			{
+				diagnostics.Add(new(Severity.Warning, "LX0050",
+					$"`{t[0].Text} : {t[2].Text}` reads like a definition, but it is inside a picture, where `:` is a boundary to drag. Is a `;` missing above it?",
+					t[0].Offset, t[2].Offset + t[2].Text.Length - t[0].Offset));
+			}
+		}
+	}
+
+	static void FillGrid(LayoutDocument document, GridLayout layout, LineSyntax[] lines)
+	{
+		var geometry = Geometry.Build(document.Text, lines, layout, document.Diagnostics);
 
 		if (geometry is null)
 			return;
@@ -176,13 +254,13 @@ public static class Compiler
 					"A second line of markers in one cell: the name's line says the width, one line below or above it the height.", tokens[0].Offset, tokens[0].Text.Length));
 			}
 
-			ReadAxis(axis, tokens, diagnostics);
+			ReadAxis(axis, tokens, vertical: y != headLine, diagnostics);
 		}
 
 		return cell;
 	}
 
-	static void ReadAxis(AxisSpec axis, List<PicToken> tokens, List<Diagnostic> diagnostics)
+	static void ReadAxis(AxisSpec axis, List<PicToken> tokens, bool vertical, List<Diagnostic> diagnostics)
 	{
 		var fill   = false;
 		double? weight = null;
@@ -192,6 +270,15 @@ public static class Compiler
 		{
 			if (axis.Offset < 0 && token.Kind is PicKind.Mark or PicKind.Size)
 				axis.Offset = token.Offset;
+
+			if (token.Kind == PicKind.Mark && vertical && token.Text != "<>")
+			{
+				diagnostics.Add(new(Severity.Error, "LX0027",
+					$"`{token.Text}` on a line of its own would mean top or bottom, which nobody reads from an arrow: below or above a name only `<>` (fill the height) is written, with its size.",
+					token.Offset, 1));
+
+				continue;
+			}
 
 			if (token.Kind == PicKind.Mark)
 			{
@@ -251,6 +338,13 @@ public static class Compiler
 				"`<>` fills what is left and a fixed size does not: keep one of them (bounds are `<> 120..300`).", axis.Offset, 1));
 		}
 
+		if (fill && axis.Max is not null)
+		{
+			diagnostics.Add(new(Severity.Error, "LX0028",
+				"A share has no upper bound: CSS cannot hold one on a share, so the web and the desktop would differ. Bound the content instead (`< 320..520`), or give a fixed size.",
+				axis.Offset, 2));
+		}
+
 		if (fill)
 		{
 			axis.Kind   = TrackKind.Fill;
@@ -278,6 +372,9 @@ public static class Compiler
 		var mins    = new int?[count];
 		var maxes   = new int?[count];
 		var by      = new Cell?[count];
+		var starts  = new bool[count];
+		var ends    = new bool[count];
+		var pending = new List<(int Index, int Span, int Offset)>();
 
 		(int Index, int Span, AxisSpec Axis) Of(Cell cell)
 		{
@@ -292,6 +389,9 @@ public static class Compiler
 				continue;
 
 			var kind = axis.Kind ?? (axis.Align is Align.Start or Align.End ? TrackKind.Auto : null);
+
+			starts[i] |= axis.Align == Align.Start;
+			ends[i]   |= axis.Align == Align.End;
 
 			mins[i]  = Max(mins[i], axis.Min);
 			maxes[i] = MinOf(maxes[i], axis.Max);
@@ -335,16 +435,35 @@ public static class Compiler
 			var free = Enumerable.Range(i, span).Where(t => kinds[t] is null).ToList();
 
 			if (free.Count == 0)
-			{
-				diagnostics.Add(new(Severity.Warning, "LX0032",
-					$"This cell fills, but every {word} it spans is docked or sized: it is as large as they are. A `<>` cell between them would take what is left.",
-					axis.Offset, 2));
-			}
+				pending.Add((i, span, axis.Offset));
 
 			foreach (var t in free)
 			{
 				kinds[t]   = TrackKind.Fill;
 				amounts[t] = 1;
+			}
+		}
+
+		// Nothing fills across: the remainder goes between the cells docked to the start and the first
+		// track docked to the end, as `Label < | SettingButton >` reads. (Down the picture there is
+		// nothing to dock: only `<>` is written there.)
+		if (horizontal && !kinds.Contains(TrackKind.Fill))
+		{
+			var first = Enumerable.Range(0, count).FirstOrDefault(t => ends[t] && !starts[t], -1);
+
+			if (first >= 0)
+				layout.ColumnGap = first;
+		}
+
+		foreach (var (i, span, offset) in pending)
+		{
+			var gap = horizontal ? layout.ColumnGap : null;
+
+			if (gap is null || gap <= i || gap > i + span - 1)
+			{
+				diagnostics.Add(new(Severity.Warning, "LX0032",
+					$"This cell fills, but every {word} it spans is docked or sized: it is as large as they are. A `<>` cell between them would take what is left.",
+					offset, 2));
 			}
 		}
 
@@ -392,6 +511,30 @@ public static class Compiler
 			}
 		}
 
+		// A name the phone's picture has and a wider one has not is hidden at that width; say so, since
+		// a forgotten cell vanishes without a trace otherwise.
+		foreach (var group in document.Layouts.Where(l => !l.IsBand).GroupBy(l => l.Name))
+		{
+			var baseLayout = group.FirstOrDefault(l => l.Variant.Length == 0);
+
+			if (baseLayout is null)
+				continue;
+
+			var baseIds = LeafIds(document, baseLayout).ToHashSet(StringComparer.Ordinal);
+
+			foreach (var variant in group.Where(l => l.Variant.Length > 0))
+			{
+				var missing = baseIds.Except(LeafIds(document, variant)).ToList();
+
+				if (missing.Count > 0)
+				{
+					document.Diagnostics.Add(new(Severity.Warning, "LX0049",
+						$"{string.Join(", ", missing.Select(m => "`" + m + "`"))} {(missing.Count == 1 ? "is" : "are")} in the phone's picture and not in this one: hidden at this width.",
+						variant.Offset, 6));
+				}
+			}
+		}
+
 		if (document.Layouts.Count(l => l.Name.Length == 0 && l.Variant.Length == 0) > 1)
 			document.Diagnostics.Add(new(Severity.Error, "LX0047", "Two unnamed layouts: a file has one main layout.", document.Layouts[1].Offset, 6));
 
@@ -419,7 +562,8 @@ public static class Compiler
 			}
 		}
 
-		foreach (var definition in document.Definitions.Values.Where(d => !used.Contains(d.Id)))
+		// Names of a picture that was refused were never read: no word about unused definitions then.
+		foreach (var definition in document.Definitions.Values.Where(d => !used.Contains(d.Id) && !document.HasErrors))
 		{
 			document.Diagnostics.Add(new(Severity.Warning, "LX0041",
 				$"`{definition.Id}` is defined and stands in no picture.", definition.Offset, definition.Id.Length));
@@ -438,6 +582,14 @@ public static class Compiler
 				break;
 			}
 		}
+	}
+
+	/// <summary>The names in a layout's cells, looking through its bands.</summary>
+	static IEnumerable<string> LeafIds(LayoutDocument document, GridLayout layout)
+	{
+		var bands = layout.Bands.Count > 0 ? layout.Bands : [layout];
+
+		return bands.SelectMany(b => b.Cells).Select(c => c.Id).OfType<string>();
 	}
 
 	static bool FindCycle(LayoutDocument document, string name, List<string> path)

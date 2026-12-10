@@ -1,17 +1,41 @@
 layout (main)
-  columns: auto | <> 1* | auto
+  columns: <> 1*
   rows:    auto | <> 1*
-  [0,0] span 1x3  Hdr : Label(text: "Projects")  h:Start v:Stretch
-  [1,0] span 1x1  A -> layout A  h:Start v:Stretch
-  [1,1] span 1x1  B -> layout B  h:Stretch v:Stretch
-  [1,2] span 1x1  C  h:End v:Stretch
+  [0,0] span 1x1  __main_base_0 -> layout __main_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __main_base_1 -> layout __main_base_1  h:Stretch v:Stretch
+layout __main_base_0
+  columns: auto
+  rows:    auto
+  [0,0] span 1x1  Hdr : Label(text: "Projects")  h:Start v:Stretch
+layout __main_base_1
+  columns: auto | <> 1* | auto
+  rows:    <> 1*
+  [0,0] span 1x1  A -> layout A  h:Start v:Stretch
+  [0,1] span 1x1  B -> layout B  h:Stretch v:Stretch
+  [0,2] span 1x1  C  h:End v:Stretch
 layout A
   columns: <> 1*
   rows:    auto | <> 1*
+  [0,0] span 1x1  __A_base_0 -> layout __A_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __A_base_1 -> layout __A_base_1  h:Stretch v:Stretch
+layout __A_base_0
+  columns: auto
+  rows:    auto
   [0,0] span 1x1  Title  h:Stretch v:Stretch
-  [1,0] span 1x1  Tree  h:Stretch v:Stretch
+layout __A_base_1
+  columns: <> 1*
+  rows:    <> 1*
+  [0,0] span 1x1  Tree  h:Stretch v:Stretch
 layout B
   columns: <> 1*
   rows:    auto | <> 1*
+  [0,0] span 1x1  __B_base_0 -> layout __B_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __B_base_1 -> layout __B_base_1  h:Stretch v:Stretch
+layout __B_base_0
+  columns: auto
+  rows:    auto
   [0,0] span 1x1  Toolbar  h:Stretch v:Stretch
-  [1,0] span 1x1  Text  h:Stretch v:Stretch
+layout __B_base_1
+  columns: <> 1*
+  rows:    <> 1*
+  [0,0] span 1x1  Text  h:Stretch v:Stretch

@@ -39,40 +39,107 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
   grid-template-columns: var(--lx-Lines-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-Lines-base-r0, auto) var(--lx-Lines-base-r1, minmax(0, 1fr)) var(--lx-Lines-base-r2, auto) var(--lx-Lines-base-r3, auto);
   grid-template-areas:
-    "a-Bar"
-    "a-Working"
-    "a-Paused"
-    "a-Closed";
+    "a-__Lines_base_0"
+    "a-__Lines_base_1"
+    "a-__Lines_base_2"
+    "a-__Lines_base_3";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Lines > .lx-i-Lines-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Working { display: block; grid-area: a-Working; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Paused { display: block; grid-area: a-Paused; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Closed { display: block; grid-area: a-Closed; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Line { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_0 { display: grid; grid-area: a-__Lines_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_1 { display: grid; grid-area: a-__Lines_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_2 { display: grid; grid-area: a-__Lines_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_3 { display: grid; grid-area: a-__Lines_base_3; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-i-Lines-__Lines_regular_0 { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_regular_1 { display: none; }
 .lx-L-Lines > .lx-s-Lines-regular { display: none; }
 .lx-L-Lines > .lx-s-Lines-base { display: block; }
 @container lxroot (min-width: 600px) {
 .lx-L-Lines {
-  grid-template-columns: var(--lx-Lines-regular-c0, minmax(320px, 520px)) var(--lx-Lines-regular-c1, minmax(0, 1fr));
-  grid-template-rows: var(--lx-Lines-regular-r0, auto) var(--lx-Lines-regular-r1, minmax(0, 1fr)) var(--lx-Lines-regular-r2, auto) var(--lx-Lines-regular-r3, auto);
+  grid-template-columns: var(--lx-Lines-regular-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-Lines-regular-r0, auto) var(--lx-Lines-regular-r1, minmax(0, 1fr));
   grid-template-areas:
-    "a-Bar a-Bar"
+    "a-__Lines_regular_0"
+    "a-__Lines_regular_1";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-Lines > .lx-i-Lines-__Lines_base_0 { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_1 { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_2 { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_base_3 { display: none; }
+.lx-L-Lines > .lx-i-Lines-__Lines_regular_0 { display: grid; grid-area: a-__Lines_regular_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-i-Lines-__Lines_regular_1 { display: grid; grid-area: a-__Lines_regular_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Lines > .lx-s-Lines-base { display: none; }
+.lx-L-Lines > .lx-s-Lines-regular { display: block; }
+}
+.lx-L-__Lines_base_0 {
+  grid-template-columns: var(--lx-__Lines_base_0-base-c0, auto) var(--lx-__Lines_base_0-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Brand a-Tabs";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Lines_base_0 > .lx-i-__Lines_base_0-Brand { display: block; grid-area: a-Brand; justify-self: start; align-self: stretch; }
+.lx-L-__Lines_base_0 > .lx-i-__Lines_base_0-Tabs { display: block; grid-area: a-Tabs; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_base_0 > .lx-s-__Lines_base_0-base { display: block; }
+.lx-L-__Lines_base_1 {
+  grid-template-columns: var(--lx-__Lines_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_base_1-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Working";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-__Lines_base_1 > .lx-i-__Lines_base_1-Working { display: block; grid-area: a-Working; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_base_1 > .lx-s-__Lines_base_1-base { display: block; }
+.lx-L-__Lines_base_2 {
+  grid-template-columns: var(--lx-__Lines_base_2-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_base_2-base-r0, auto);
+  grid-template-areas:
+    "a-Paused";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Lines_base_2 > .lx-i-__Lines_base_2-Paused { display: block; grid-area: a-Paused; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_base_2 > .lx-s-__Lines_base_2-base { display: block; }
+.lx-L-__Lines_base_3 {
+  grid-template-columns: var(--lx-__Lines_base_3-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_base_3-base-r0, auto);
+  grid-template-areas:
+    "a-Closed";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Lines_base_3 > .lx-i-__Lines_base_3-Closed { display: block; grid-area: a-Closed; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_base_3 > .lx-s-__Lines_base_3-base { display: block; }
+.lx-L-__Lines_regular_0 {
+  grid-template-columns: var(--lx-__Lines_regular_0-base-c0, auto) var(--lx-__Lines_regular_0-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_regular_0-base-r0, auto);
+  grid-template-areas:
+    "a-Brand a-Tabs";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Lines_regular_0 > .lx-i-__Lines_regular_0-Brand { display: block; grid-area: a-Brand; justify-self: start; align-self: stretch; }
+.lx-L-__Lines_regular_0 > .lx-i-__Lines_regular_0-Tabs { display: block; grid-area: a-Tabs; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_regular_0 > .lx-s-__Lines_regular_0-base { display: block; }
+.lx-L-__Lines_regular_1 {
+  grid-template-columns: var(--lx-__Lines_regular_1-base-c0, fit-content(520px)) var(--lx-__Lines_regular_1-base-c1, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Lines_regular_1-base-r0, minmax(0, 1fr)) var(--lx-__Lines_regular_1-base-r1, auto) var(--lx-__Lines_regular_1-base-r2, auto);
+  grid-template-areas:
     "a-Working a-Line"
     "a-Paused a-Line"
     "a-Closed a-Line";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Lines > .lx-i-Lines-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Working { display: block; grid-area: a-Working; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Paused { display: block; grid-area: a-Paused; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Closed { display: block; grid-area: a-Closed; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-i-Lines-Line { display: block; grid-area: a-Line; justify-self: stretch; align-self: stretch; }
-.lx-L-Lines > .lx-s-Lines-base { display: none; }
-.lx-L-Lines > .lx-s-Lines-regular { display: block; }
-}
+.lx-L-__Lines_regular_1 > .lx-i-__Lines_regular_1-Working { display: block; grid-area: a-Working; justify-self: stretch; align-self: stretch; min-width: 320px; }
+.lx-L-__Lines_regular_1 > .lx-i-__Lines_regular_1-Line { display: block; grid-area: a-Line; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_regular_1 > .lx-i-__Lines_regular_1-Paused { display: block; grid-area: a-Paused; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_regular_1 > .lx-i-__Lines_regular_1-Closed { display: block; grid-area: a-Closed; justify-self: stretch; align-self: stretch; }
+.lx-L-__Lines_regular_1 > .lx-s-__Lines_regular_1-base { display: block; }
 .lx-L-LineCard {
   grid-template-columns: var(--lx-LineCard-base-c0, auto) var(--lx-LineCard-base-c1, minmax(0, 1fr)) var(--lx-LineCard-base-c2, auto);
   grid-template-rows: var(--lx-LineCard-base-r0, auto) var(--lx-LineCard-base-r1, auto) var(--lx-LineCard-base-r2, auto) var(--lx-LineCard-base-r3, auto);
@@ -95,62 +162,222 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
   grid-template-columns: var(--lx-Questions-base-c0, minmax(0, 1fr));
   grid-template-rows: var(--lx-Questions-base-r0, auto) var(--lx-Questions-base-r1, auto) var(--lx-Questions-base-r2, minmax(0, 1fr)) var(--lx-Questions-base-r3, auto) var(--lx-Questions-base-r4, auto);
   grid-template-areas:
-    "a-Bar"
-    "a-Alerts"
-    "a-Cards"
-    "a-Deferred"
-    "a-Answered";
+    "a-__Questions_base_0"
+    "a-__Questions_base_1"
+    "a-__Questions_base_2"
+    "a-__Questions_base_3"
+    "a-__Questions_base_4";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Questions > .lx-i-Questions-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
-.lx-L-Questions > .lx-i-Questions-Alerts { display: block; grid-area: a-Alerts; justify-self: stretch; align-self: stretch; }
-.lx-L-Questions > .lx-i-Questions-Cards { display: block; grid-area: a-Cards; justify-self: stretch; align-self: stretch; }
-.lx-L-Questions > .lx-i-Questions-Deferred { display: block; grid-area: a-Deferred; justify-self: stretch; align-self: stretch; }
-.lx-L-Questions > .lx-i-Questions-Answered { display: block; grid-area: a-Answered; justify-self: stretch; align-self: stretch; }
+.lx-L-Questions > .lx-i-Questions-__Questions_base_0 { display: grid; grid-area: a-__Questions_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Questions > .lx-i-Questions-__Questions_base_1 { display: grid; grid-area: a-__Questions_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Questions > .lx-i-Questions-__Questions_base_2 { display: grid; grid-area: a-__Questions_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-Questions > .lx-i-Questions-__Questions_base_3 { display: grid; grid-area: a-__Questions_base_3; justify-self: stretch; align-self: stretch; }
+.lx-L-Questions > .lx-i-Questions-__Questions_base_4 { display: grid; grid-area: a-__Questions_base_4; justify-self: stretch; align-self: stretch; }
 .lx-L-Questions > .lx-s-Questions-base { display: block; }
-.lx-L-QuestionCard {
-  grid-template-columns: var(--lx-QuestionCard-base-c0, auto) var(--lx-QuestionCard-base-c1, minmax(0, 1fr)) var(--lx-QuestionCard-base-c2, auto);
-  grid-template-rows: var(--lx-QuestionCard-base-r0, auto) var(--lx-QuestionCard-base-r1, auto) var(--lx-QuestionCard-base-r2, auto) var(--lx-QuestionCard-base-r3, auto) var(--lx-QuestionCard-base-r4, auto) var(--lx-QuestionCard-base-r5, auto);
+.lx-L-__Questions_base_0 {
+  grid-template-columns: var(--lx-__Questions_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Questions_base_0-base-r0, auto);
   grid-template-areas:
-    "a-Tone a-Context a-Time"
-    "a-Question a-Question a-Question"
-    "a-Options a-Options a-Options"
-    "a-Answer a-Answer a-Answer"
-    "a-Later . a-Send"
-    "a-Thread a-Thread a-Thread";
+    "a-Bar";
   justify-content: normal;
   align-content: start;
 }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Tone { display: block; grid-area: a-Tone; justify-self: start; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Context { display: block; grid-area: a-Context; justify-self: stretch; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Time { display: block; grid-area: a-Time; justify-self: end; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Question { display: block; grid-area: a-Question; justify-self: stretch; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Options { display: block; grid-area: a-Options; justify-self: stretch; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Answer { display: block; grid-area: a-Answer; justify-self: stretch; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Later { display: block; grid-area: a-Later; justify-self: start; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Send { display: block; grid-area: a-Send; justify-self: end; align-self: stretch; }
-.lx-L-QuestionCard > .lx-i-QuestionCard-Thread { display: block; grid-area: a-Thread; justify-self: stretch; align-self: stretch; }
-.lx-L-QuestionCard > .lx-s-QuestionCard-base { display: block; }
-.lx-L-Day {
-  grid-template-columns: var(--lx-Day-base-c0, auto) var(--lx-Day-base-c1, minmax(0, 1fr)) var(--lx-Day-base-c2, auto);
-  grid-template-rows: var(--lx-Day-base-r0, auto) var(--lx-Day-base-r1, auto) var(--lx-Day-base-r2, auto) var(--lx-Day-base-r3, auto) var(--lx-Day-base-r4, minmax(0, 1fr));
+.lx-L-__Questions_base_0 > .lx-i-__Questions_base_0-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_0 > .lx-s-__Questions_base_0-base { display: block; }
+.lx-L-__Questions_base_1 {
+  grid-template-columns: var(--lx-__Questions_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Questions_base_1-base-r0, auto);
   grid-template-areas:
-    "a-Bar a-Bar a-Bar"
-    "a-Summary a-Summary a-Summary"
-    "a-Running a-Running a-Running"
-    "a-Done . a-Period"
-    "a-Events a-Events a-Events";
+    "a-Alerts";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Questions_base_1 > .lx-i-__Questions_base_1-Alerts { display: block; grid-area: a-Alerts; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_1 > .lx-s-__Questions_base_1-base { display: block; }
+.lx-L-__Questions_base_2 {
+  grid-template-columns: var(--lx-__Questions_base_2-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Questions_base_2-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Cards";
   justify-content: normal;
   align-content: normal;
 }
-.lx-L-Day > .lx-i-Day-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
-.lx-L-Day > .lx-i-Day-Summary { display: block; grid-area: a-Summary; justify-self: stretch; align-self: stretch; }
-.lx-L-Day > .lx-i-Day-Running { display: block; grid-area: a-Running; justify-self: stretch; align-self: stretch; }
-.lx-L-Day > .lx-i-Day-Done { display: block; grid-area: a-Done; justify-self: start; align-self: stretch; }
-.lx-L-Day > .lx-i-Day-Period { display: block; grid-area: a-Period; justify-self: end; align-self: stretch; }
-.lx-L-Day > .lx-i-Day-Events { display: block; grid-area: a-Events; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_2 > .lx-i-__Questions_base_2-Cards { display: block; grid-area: a-Cards; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_2 > .lx-s-__Questions_base_2-base { display: block; }
+.lx-L-__Questions_base_3 {
+  grid-template-columns: var(--lx-__Questions_base_3-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Questions_base_3-base-r0, auto);
+  grid-template-areas:
+    "a-Deferred";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Questions_base_3 > .lx-i-__Questions_base_3-Deferred { display: block; grid-area: a-Deferred; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_3 > .lx-s-__Questions_base_3-base { display: block; }
+.lx-L-__Questions_base_4 {
+  grid-template-columns: var(--lx-__Questions_base_4-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Questions_base_4-base-r0, auto);
+  grid-template-areas:
+    "a-Answered";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Questions_base_4 > .lx-i-__Questions_base_4-Answered { display: block; grid-area: a-Answered; justify-self: stretch; align-self: stretch; }
+.lx-L-__Questions_base_4 > .lx-s-__Questions_base_4-base { display: block; }
+.lx-L-QuestionCard {
+  grid-template-columns: var(--lx-QuestionCard-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-QuestionCard-base-r0, auto) var(--lx-QuestionCard-base-r1, auto) var(--lx-QuestionCard-base-r2, auto) var(--lx-QuestionCard-base-r3, auto) var(--lx-QuestionCard-base-r4, auto) var(--lx-QuestionCard-base-r5, auto);
+  grid-template-areas:
+    "a-__QuestionCard_base_0"
+    "a-__QuestionCard_base_1"
+    "a-__QuestionCard_base_2"
+    "a-__QuestionCard_base_3"
+    "a-__QuestionCard_base_4"
+    "a-__QuestionCard_base_5";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_0 { display: grid; grid-area: a-__QuestionCard_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_1 { display: grid; grid-area: a-__QuestionCard_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_2 { display: grid; grid-area: a-__QuestionCard_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_3 { display: grid; grid-area: a-__QuestionCard_base_3; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_4 { display: grid; grid-area: a-__QuestionCard_base_4; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-i-QuestionCard-__QuestionCard_base_5 { display: grid; grid-area: a-__QuestionCard_base_5; justify-self: stretch; align-self: stretch; }
+.lx-L-QuestionCard > .lx-s-QuestionCard-base { display: block; }
+.lx-L-__QuestionCard_base_0 {
+  grid-template-columns: var(--lx-__QuestionCard_base_0-base-c0, auto) var(--lx-__QuestionCard_base_0-base-c1, minmax(0, 1fr)) var(--lx-__QuestionCard_base_0-base-c2, auto);
+  grid-template-rows: var(--lx-__QuestionCard_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Tone a-Context a-Time";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_0 > .lx-i-__QuestionCard_base_0-Tone { display: block; grid-area: a-Tone; justify-self: start; align-self: stretch; }
+.lx-L-__QuestionCard_base_0 > .lx-i-__QuestionCard_base_0-Context { display: block; grid-area: a-Context; justify-self: stretch; align-self: stretch; }
+.lx-L-__QuestionCard_base_0 > .lx-i-__QuestionCard_base_0-Time { display: block; grid-area: a-Time; justify-self: end; align-self: stretch; }
+.lx-L-__QuestionCard_base_0 > .lx-s-__QuestionCard_base_0-base { display: block; }
+.lx-L-__QuestionCard_base_1 {
+  grid-template-columns: var(--lx-__QuestionCard_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__QuestionCard_base_1-base-r0, auto);
+  grid-template-areas:
+    "a-Question";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_1 > .lx-i-__QuestionCard_base_1-Question { display: block; grid-area: a-Question; justify-self: stretch; align-self: stretch; }
+.lx-L-__QuestionCard_base_1 > .lx-s-__QuestionCard_base_1-base { display: block; }
+.lx-L-__QuestionCard_base_2 {
+  grid-template-columns: var(--lx-__QuestionCard_base_2-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__QuestionCard_base_2-base-r0, auto);
+  grid-template-areas:
+    "a-Options";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_2 > .lx-i-__QuestionCard_base_2-Options { display: block; grid-area: a-Options; justify-self: stretch; align-self: stretch; }
+.lx-L-__QuestionCard_base_2 > .lx-s-__QuestionCard_base_2-base { display: block; }
+.lx-L-__QuestionCard_base_3 {
+  grid-template-columns: var(--lx-__QuestionCard_base_3-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__QuestionCard_base_3-base-r0, auto);
+  grid-template-areas:
+    "a-Answer";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_3 > .lx-i-__QuestionCard_base_3-Answer { display: block; grid-area: a-Answer; justify-self: stretch; align-self: stretch; }
+.lx-L-__QuestionCard_base_3 > .lx-s-__QuestionCard_base_3-base { display: block; }
+.lx-L-__QuestionCard_base_4 {
+  grid-template-columns: var(--lx-__QuestionCard_base_4-base-c0, auto) var(--lx-__QuestionCard_base_4-base-c1, minmax(0, 1fr)) var(--lx-__QuestionCard_base_4-base-c2, auto);
+  grid-template-rows: var(--lx-__QuestionCard_base_4-base-r0, auto);
+  grid-template-areas:
+    "a-Later . a-Send";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_4 > .lx-i-__QuestionCard_base_4-Later { display: block; grid-area: a-Later; justify-self: start; align-self: stretch; }
+.lx-L-__QuestionCard_base_4 > .lx-i-__QuestionCard_base_4-Send { display: block; grid-area: a-Send; justify-self: end; align-self: stretch; }
+.lx-L-__QuestionCard_base_4 > .lx-s-__QuestionCard_base_4-base { display: block; }
+.lx-L-__QuestionCard_base_5 {
+  grid-template-columns: var(--lx-__QuestionCard_base_5-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__QuestionCard_base_5-base-r0, auto);
+  grid-template-areas:
+    "a-Thread";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__QuestionCard_base_5 > .lx-i-__QuestionCard_base_5-Thread { display: block; grid-area: a-Thread; justify-self: stretch; align-self: stretch; }
+.lx-L-__QuestionCard_base_5 > .lx-s-__QuestionCard_base_5-base { display: block; }
+.lx-L-Day {
+  grid-template-columns: var(--lx-Day-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-Day-base-r0, auto) var(--lx-Day-base-r1, auto) var(--lx-Day-base-r2, auto) var(--lx-Day-base-r3, auto) var(--lx-Day-base-r4, minmax(0, 1fr));
+  grid-template-areas:
+    "a-__Day_base_0"
+    "a-__Day_base_1"
+    "a-__Day_base_2"
+    "a-__Day_base_3"
+    "a-__Day_base_4";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-Day > .lx-i-Day-__Day_base_0 { display: grid; grid-area: a-__Day_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Day > .lx-i-Day-__Day_base_1 { display: grid; grid-area: a-__Day_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Day > .lx-i-Day-__Day_base_2 { display: grid; grid-area: a-__Day_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-Day > .lx-i-Day-__Day_base_3 { display: grid; grid-area: a-__Day_base_3; justify-self: stretch; align-self: stretch; }
+.lx-L-Day > .lx-i-Day-__Day_base_4 { display: grid; grid-area: a-__Day_base_4; justify-self: stretch; align-self: stretch; }
 .lx-L-Day > .lx-s-Day-base { display: block; }
+.lx-L-__Day_base_0 {
+  grid-template-columns: var(--lx-__Day_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Day_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Bar";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Day_base_0 > .lx-i-__Day_base_0-Bar { display: grid; grid-area: a-Bar; justify-self: stretch; align-self: stretch; }
+.lx-L-__Day_base_0 > .lx-s-__Day_base_0-base { display: block; }
+.lx-L-__Day_base_1 {
+  grid-template-columns: var(--lx-__Day_base_1-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Day_base_1-base-r0, auto);
+  grid-template-areas:
+    "a-Summary";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Day_base_1 > .lx-i-__Day_base_1-Summary { display: block; grid-area: a-Summary; justify-self: stretch; align-self: stretch; }
+.lx-L-__Day_base_1 > .lx-s-__Day_base_1-base { display: block; }
+.lx-L-__Day_base_2 {
+  grid-template-columns: var(--lx-__Day_base_2-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Day_base_2-base-r0, auto);
+  grid-template-areas:
+    "a-Running";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Day_base_2 > .lx-i-__Day_base_2-Running { display: block; grid-area: a-Running; justify-self: stretch; align-self: stretch; }
+.lx-L-__Day_base_2 > .lx-s-__Day_base_2-base { display: block; }
+.lx-L-__Day_base_3 {
+  grid-template-columns: var(--lx-__Day_base_3-base-c0, auto) minmax(0, 1fr) var(--lx-__Day_base_3-base-c1, auto);
+  grid-template-rows: var(--lx-__Day_base_3-base-r0, auto);
+  grid-template-areas:
+    "a-Done . a-Period";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Day_base_3 > .lx-i-__Day_base_3-Done { display: block; grid-area: a-Done; justify-self: start; align-self: stretch; }
+.lx-L-__Day_base_3 > .lx-i-__Day_base_3-Period { display: block; grid-area: a-Period; justify-self: end; align-self: stretch; }
+.lx-L-__Day_base_3 > .lx-s-__Day_base_3-base { display: block; }
+.lx-L-__Day_base_4 {
+  grid-template-columns: var(--lx-__Day_base_4-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Day_base_4-base-r0, minmax(0, 1fr));
+  grid-template-areas:
+    "a-Events";
+  justify-content: normal;
+  align-content: normal;
+}
+.lx-L-__Day_base_4 > .lx-i-__Day_base_4-Events { display: block; grid-area: a-Events; justify-self: stretch; align-self: stretch; }
+.lx-L-__Day_base_4 > .lx-s-__Day_base_4-base { display: block; }
 
 </style>
 </head>
@@ -159,41 +386,86 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>Lines</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Lines">
-<div class="lx-g lx-L-Bar lx-i lx-i-Lines-Bar">
-<div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+<div class="lx-g lx-L-__Lines_base_0 lx-i lx-i-Lines-__Lines_base_0">
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Lines-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
-<div class="lx-split lx-split-col lx-s-Lines-regular" style="grid-column: 1 / 2; grid-row: 2 / 5;" data-axis="col" data-prefix="--lx-Lines-regular-c" data-a="0" data-a-fill="1" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__Lines_base_1 lx-i lx-i-Lines-__Lines_base_1">
+<div class="lx-i lx-leaf lx-i-__Lines_base_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_2 lx-i lx-i-Lines-__Lines_base_2">
+<div class="lx-i lx-leaf lx-i-__Lines_base_2-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_3 lx-i lx-i-Lines-__Lines_base_3">
+<div class="lx-i lx-leaf lx-i-__Lines_base_3-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_0 lx-i lx-i-Lines-__Lines_regular_0">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_1 lx-i lx-i-Lines-__Lines_regular_1">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-split lx-split-col lx-s-__Lines_regular_1-base" style="grid-column: 1 / 2; grid-row: 1 / 4;" data-axis="col" data-prefix="--lx-__Lines_regular_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Lines">
-<div class="lx-g lx-L-Bar lx-i lx-i-Lines-Bar">
-<div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+<div class="lx-g lx-L-__Lines_base_0 lx-i lx-i-Lines-__Lines_base_0">
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Lines-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
-<div class="lx-split lx-split-col lx-s-Lines-regular" style="grid-column: 1 / 2; grid-row: 2 / 5;" data-axis="col" data-prefix="--lx-Lines-regular-c" data-a="0" data-a-fill="1" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__Lines_base_1 lx-i lx-i-Lines-__Lines_base_1">
+<div class="lx-i lx-leaf lx-i-__Lines_base_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_2 lx-i lx-i-Lines-__Lines_base_2">
+<div class="lx-i lx-leaf lx-i-__Lines_base_2-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_3 lx-i lx-i-Lines-__Lines_base_3">
+<div class="lx-i lx-leaf lx-i-__Lines_base_3-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_0 lx-i lx-i-Lines-__Lines_regular_0">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_1 lx-i lx-i-Lines-__Lines_regular_1">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-split lx-split-col lx-s-__Lines_regular_1-base" style="grid-column: 1 / 2; grid-row: 1 / 4;" data-axis="col" data-prefix="--lx-__Lines_regular_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Lines">
-<div class="lx-g lx-L-Bar lx-i lx-i-Lines-Bar">
-<div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+<div class="lx-g lx-L-__Lines_base_0 lx-i lx-i-Lines-__Lines_base_0">
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_base_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Lines-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Lines-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
-<div class="lx-split lx-split-col lx-s-Lines-regular" style="grid-column: 1 / 2; grid-row: 2 / 5;" data-axis="col" data-prefix="--lx-Lines-regular-c" data-a="0" data-a-fill="1" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+<div class="lx-g lx-L-__Lines_base_1 lx-i lx-i-Lines-__Lines_base_1">
+<div class="lx-i lx-leaf lx-i-__Lines_base_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_2 lx-i lx-i-Lines-__Lines_base_2">
+<div class="lx-i lx-leaf lx-i-__Lines_base_2-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_base_3 lx-i lx-i-Lines-__Lines_base_3">
+<div class="lx-i lx-leaf lx-i-__Lines_base_3-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_0 lx-i lx-i-Lines-__Lines_regular_0">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_0-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
+</div>
+<div class="lx-g lx-L-__Lines_regular_1 lx-i lx-i-Lines-__Lines_regular_1">
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Working" title="List(source: WorkingLines, item: LineCard)"><span class="lx-id">Working</span><span class="lx-type">List</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Line" title="NodePanel(node: Selected, panel: Main)"><span class="lx-id">Line</span><span class="lx-type">NodePanel</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Paused" title="Collapsible(title: &quot;Paused&quot;, source: PausedLines, item: LineCard)"><span class="lx-id">Paused</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-i lx-leaf lx-i-__Lines_regular_1-Closed" title="Collapsible(title: &quot;Closed&quot;, source: ClosedLines, item: LineCard)"><span class="lx-id">Closed</span><span class="lx-type">Collapsible</span></div>
+<div class="lx-split lx-split-col lx-s-__Lines_regular_1-base" style="grid-column: 1 / 2; grid-row: 1 / 4;" data-axis="col" data-prefix="--lx-__Lines_regular_1-base-c" data-a="0" data-b="1" data-av="0" data-bv="1" data-a-fill="0" data-b-fill="1" data-a-min="320" data-a-max="520" data-b-min="" data-b-max=""></div>
+</div>
 </div>
 </div></figure>
 </div></section>
@@ -232,120 +504,216 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>Questions</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Questions">
-<div class="lx-g lx-L-Bar lx-i lx-i-Questions-Bar">
+<div class="lx-g lx-L-__Questions_base_0 lx-i lx-i-Questions-__Questions_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Questions_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Questions-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_1 lx-i lx-i-Questions-__Questions_base_1">
+<div class="lx-i lx-leaf lx-i-__Questions_base_1-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_2 lx-i lx-i-Questions-__Questions_base_2">
+<div class="lx-i lx-leaf lx-i-__Questions_base_2-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_3 lx-i lx-i-Questions-__Questions_base_3">
+<div class="lx-i lx-leaf lx-i-__Questions_base_3-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_4 lx-i lx-i-Questions-__Questions_base_4">
+<div class="lx-i lx-leaf lx-i-__Questions_base_4-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Questions">
-<div class="lx-g lx-L-Bar lx-i lx-i-Questions-Bar">
+<div class="lx-g lx-L-__Questions_base_0 lx-i lx-i-Questions-__Questions_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Questions_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Questions-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_1 lx-i lx-i-Questions-__Questions_base_1">
+<div class="lx-i lx-leaf lx-i-__Questions_base_1-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_2 lx-i lx-i-Questions-__Questions_base_2">
+<div class="lx-i lx-leaf lx-i-__Questions_base_2-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_3 lx-i lx-i-Questions-__Questions_base_3">
+<div class="lx-i lx-leaf lx-i-__Questions_base_3-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_4 lx-i lx-i-Questions-__Questions_base_4">
+<div class="lx-i lx-leaf lx-i-__Questions_base_4-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Questions">
-<div class="lx-g lx-L-Bar lx-i lx-i-Questions-Bar">
+<div class="lx-g lx-L-__Questions_base_0 lx-i lx-i-Questions-__Questions_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Questions_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Questions-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
-<div class="lx-i lx-leaf lx-i-Questions-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_1 lx-i lx-i-Questions-__Questions_base_1">
+<div class="lx-i lx-leaf lx-i-__Questions_base_1-Alerts" title="AlertList(source: Alerts)"><span class="lx-id">Alerts</span><span class="lx-type">AlertList</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_2 lx-i lx-i-Questions-__Questions_base_2">
+<div class="lx-i lx-leaf lx-i-__Questions_base_2-Cards" title="List(source: OpenQuestions, item: QuestionCard)"><span class="lx-id">Cards</span><span class="lx-type">List</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_3 lx-i lx-i-Questions-__Questions_base_3">
+<div class="lx-i lx-leaf lx-i-__Questions_base_3-Deferred" title="Collapsible(title: &quot;Deferred&quot;, source: DeferredQuestions, item: QuestionCard)"><span class="lx-id">Deferred</span><span class="lx-type">Collapsible</span></div>
+</div>
+<div class="lx-g lx-L-__Questions_base_4 lx-i lx-i-Questions-__Questions_base_4">
+<div class="lx-i lx-leaf lx-i-__Questions_base_4-Answered" title="Collapsible(title: &quot;Answered&quot;, source: AnsweredQuestions, item: QuestionCard)"><span class="lx-id">Answered</span><span class="lx-type">Collapsible</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
 <section><h2>QuestionCard</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-QuestionCard">
-<div class="lx-i lx-leaf lx-i-QuestionCard-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+<div class="lx-g lx-L-__QuestionCard_base_0 lx-i lx-i-QuestionCard-__QuestionCard_base_0">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_1 lx-i lx-i-QuestionCard-__QuestionCard_base_1">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_1-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_2 lx-i lx-i-QuestionCard-__QuestionCard_base_2">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_2-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_3 lx-i lx-i-QuestionCard-__QuestionCard_base_3">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_3-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_4 lx-i lx-i-QuestionCard-__QuestionCard_base_4">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_5 lx-i lx-i-QuestionCard-__QuestionCard_base_5">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_5-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-QuestionCard">
-<div class="lx-i lx-leaf lx-i-QuestionCard-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+<div class="lx-g lx-L-__QuestionCard_base_0 lx-i lx-i-QuestionCard-__QuestionCard_base_0">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_1 lx-i lx-i-QuestionCard-__QuestionCard_base_1">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_1-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_2 lx-i lx-i-QuestionCard-__QuestionCard_base_2">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_2-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_3 lx-i lx-i-QuestionCard-__QuestionCard_base_3">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_3-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_4 lx-i lx-i-QuestionCard-__QuestionCard_base_4">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_5 lx-i lx-i-QuestionCard-__QuestionCard_base_5">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_5-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-QuestionCard">
-<div class="lx-i lx-leaf lx-i-QuestionCard-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
-<div class="lx-i lx-leaf lx-i-QuestionCard-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+<div class="lx-g lx-L-__QuestionCard_base_0 lx-i lx-i-QuestionCard-__QuestionCard_base_0">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Tone" title="Badge(value: item.Tone)"><span class="lx-id">Tone</span><span class="lx-type">Badge</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Context" title="Text(value: item.Context)"><span class="lx-id">Context</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_0-Time" title="Time(value: item.CreatedAt)"><span class="lx-id">Time</span><span class="lx-type">Time</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_1 lx-i lx-i-QuestionCard-__QuestionCard_base_1">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_1-Question" title="Markdown(value: item.Text)"><span class="lx-id">Question</span><span class="lx-type">Markdown</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_2 lx-i lx-i-QuestionCard-__QuestionCard_base_2">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_2-Options" title="OptionList(source: item.Options)"><span class="lx-id">Options</span><span class="lx-type">OptionList</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_3 lx-i lx-i-QuestionCard-__QuestionCard_base_3">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_3-Answer" title="TextInput(value: Draft)"><span class="lx-id">Answer</span><span class="lx-type">TextInput</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_4 lx-i lx-i-QuestionCard-__QuestionCard_base_4">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Later" title="Button(label: &quot;Later&quot;)"><span class="lx-id">Later</span><span class="lx-type">Button</span></div>
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_4-Send" title="Button(label: &quot;Answer&quot;)"><span class="lx-id">Send</span><span class="lx-type">Button</span></div>
+</div>
+<div class="lx-g lx-L-__QuestionCard_base_5 lx-i lx-i-QuestionCard-__QuestionCard_base_5">
+<div class="lx-i lx-leaf lx-i-__QuestionCard_base_5-Thread" title="MessageList(source: item.Thread)"><span class="lx-id">Thread</span><span class="lx-type">MessageList</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
 <section><h2>Day</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Day">
-<div class="lx-g lx-L-Bar lx-i lx-i-Day-Bar">
+<div class="lx-g lx-L-__Day_base_0 lx-i lx-i-Day-__Day_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Day_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Day-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_1 lx-i lx-i-Day-__Day_base_1">
+<div class="lx-i lx-leaf lx-i-__Day_base_1-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_2 lx-i lx-i-Day-__Day_base_2">
+<div class="lx-i lx-leaf lx-i-__Day_base_2-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_3 lx-i lx-i-Day-__Day_base_3">
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_4 lx-i lx-i-Day-__Day_base_4">
+<div class="lx-i lx-leaf lx-i-__Day_base_4-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Day">
-<div class="lx-g lx-L-Bar lx-i lx-i-Day-Bar">
+<div class="lx-g lx-L-__Day_base_0 lx-i lx-i-Day-__Day_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Day_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Day-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_1 lx-i lx-i-Day-__Day_base_1">
+<div class="lx-i lx-leaf lx-i-__Day_base_1-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_2 lx-i lx-i-Day-__Day_base_2">
+<div class="lx-i lx-leaf lx-i-__Day_base_2-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_3 lx-i lx-i-Day-__Day_base_3">
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_4 lx-i lx-i-Day-__Day_base_4">
+<div class="lx-i lx-leaf lx-i-__Day_base_4-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Day">
-<div class="lx-g lx-L-Bar lx-i lx-i-Day-Bar">
+<div class="lx-g lx-L-__Day_base_0 lx-i lx-i-Day-__Day_base_0">
+<div class="lx-g lx-L-Bar lx-i lx-i-__Day_base_0-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Brand" title="Text(value: &quot;MPS&quot;)"><span class="lx-id">Brand</span><span class="lx-type">Text</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Tabs" title="TabBar(source: Screens)"><span class="lx-id">Tabs</span><span class="lx-type">TabBar</span></div>
 </div>
-<div class="lx-i lx-leaf lx-i-Day-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
-<div class="lx-i lx-leaf lx-i-Day-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_1 lx-i lx-i-Day-__Day_base_1">
+<div class="lx-i lx-leaf lx-i-__Day_base_1-Summary" title="Note(value: DailySummary)"><span class="lx-id">Summary</span><span class="lx-type">Note</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_2 lx-i lx-i-Day-__Day_base_2">
+<div class="lx-i lx-leaf lx-i-__Day_base_2-Running" title="RunList(source: Running)"><span class="lx-id">Running</span><span class="lx-type">RunList</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_3 lx-i lx-i-Day-__Day_base_3">
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Done" title="Text(value: &quot;Done&quot;)"><span class="lx-id">Done</span><span class="lx-type">Text</span></div>
+<div class="lx-i lx-leaf lx-i-__Day_base_3-Period" title="Segmented(value: Period)"><span class="lx-id">Period</span><span class="lx-type">Segmented</span></div>
+</div>
+<div class="lx-g lx-L-__Day_base_4 lx-i lx-i-Day-__Day_base_4">
+<div class="lx-i lx-leaf lx-i-__Day_base_4-Events" title="Timeline(source: Recent)"><span class="lx-id">Events</span><span class="lx-type">Timeline</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
@@ -355,7 +723,9 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 // phone (the base) and may have one for a wider panel (`when regular`): a name the wide picture
 // has and the narrow one has not is not shown on the phone, and the other way round.
 // Every name is defined below the pictures; the types are components of the CL catalog.
-// The bar on top is one layout that all three screens place in their first row.
+// &quot;Lines&quot; draws its bar in its own picture: the rule under the bar is crossed by no boundary, so
+// the bar is a band of its own and its `|` cuts nothing below. &quot;Questions&quot; and &quot;Day&quot; place a
+// shared layout `Bar` instead; both ways are the same grid.
 
 Layout Bar :
 Brand &lt; | Tabs &lt;&gt;
@@ -364,8 +734,8 @@ Brand &lt; | Tabs &lt;&gt;
 // ---- Screen 1. Lines ---------------------------------------------------------------------
 
 Layout Lines :
-Bar &lt;&gt;
------------------
+Brand &lt; | Tabs &lt;&gt;
+--------+--------
 Working &lt;&gt;
 &lt;&gt;
 -----------------
@@ -374,17 +744,17 @@ Paused &lt;&gt;
 Closed &lt;&gt;
 ;
 
-// A panel 600 px and wider: the list on the left, the open line beside it (screen 1b), and a
-// splitter between them that keeps the list between 320 and 520 px.
+// A wider panel: the list on the left, as wide as its content within 320..520 px, the open line
+// beside it (screen 1b), and a splitter between them.
 Layout Lines when regular :
-Bar &lt;&gt;
-------------------------------------------
-Working &lt;&gt; 320..520 : Line &lt;&gt;
-&lt;&gt;                  : &lt;&gt;
---------------------:
-Paused              :
---------------------:
-Closed              :
+Brand &lt; | Tabs &lt;&gt;
+--------+---------------------------------
+Working &lt; 320..520 : Line &lt;&gt;
+&lt;&gt;                 : &lt;&gt;
+-------------------:
+Paused             :
+-------------------:
+Closed             :
 ;
 
 // One line in the list.
@@ -436,8 +806,8 @@ Summary &lt;&gt;
 --------------------
 Running &lt;&gt;
 --------------------
-Done &lt;  | &lt;&gt;  | Period &gt;
---------+-----+---------
+Done &lt;       | Period &gt;
+-------------+---------
 Events &lt;&gt;
 &lt;&gt;
 ;
@@ -483,13 +853,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

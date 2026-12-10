@@ -1,0 +1,1 @@
+error-renamed.layout(9,27): error LX0017: The boundaries on this line (columns 27, 45) are not over those of the line below (columns 17, 35): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.

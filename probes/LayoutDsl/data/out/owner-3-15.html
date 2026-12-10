@@ -71,13 +71,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

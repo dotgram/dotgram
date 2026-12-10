@@ -151,8 +151,12 @@ public static class CSharpCheck
 				for (var j = skip; j < line.Length; j++)
 					map.Add(position + j);
 
+				// The value keeps the file's line break, one character or two.
 				if (i < lines.Length - 2)
-					map.Add(position + line.Length);
+				{
+					for (var j = line.Length; j < lines[i].Length + 1; j++)
+						map.Add(position + j);
+				}
 
 				position += lines[i].Length + 1;
 			}

@@ -1,20 +1,20 @@
 // owner-2 with the row of A, B and C filling the height: a marker on a line of its own is vertical.
 Layout:
 Hdr <
-----+------+-----
+----------------
 A < | B <> | C >
     | <>   |
 ;
 Hdr : Label(text: "Projects")
 Layout A :
 Title
---------
+-------
 Tree <>
 <>
 ;
 Layout B :
 Toolbar
---------
+-------
 Text <>
 <>
 ;

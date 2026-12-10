@@ -1,0 +1,1 @@
+error-semicolon.layout(8,1): error LX0000: Expected Word, '.', "<>", '<', '>', Digits, "..", '*', Wall, Comment, Eol or ';'. A picture ends with `;` on a line of its own: is one missing above this line?

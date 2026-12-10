@@ -104,6 +104,15 @@ public sealed class GridLayout
 
 	public bool HasComments { get; set; }
 
+	/// <summary>Where nothing fills across: the remainder goes in before this column (the gap between docked cells).</summary>
+	public int? ColumnGap { get; set; }
+
+	/// <summary>A band of another layout's picture, named after it; not written by the author.</summary>
+	public bool IsBand { get; init; }
+
+	/// <summary>The bands this layout's picture is cut into by full-width rules; empty when it is one grid.</summary>
+	public List<GridLayout> Bands { get; } = [];
+
 	/// <summary>The picture's text: from the start of its first line to the end of its last, the line break left out.</summary>
 	public int PictureStart { get; set; }
 

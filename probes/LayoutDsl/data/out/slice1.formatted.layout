@@ -2,7 +2,9 @@
 // phone (the base) and may have one for a wider panel (`when regular`): a name the wide picture
 // has and the narrow one has not is not shown on the phone, and the other way round.
 // Every name is defined below the pictures; the types are components of the CL catalog.
-// The bar on top is one layout that all three screens place in their first row.
+// "Lines" draws its bar in its own picture: the rule under the bar is crossed by no boundary, so
+// the bar is a band of its own and its `|` cuts nothing below. "Questions" and "Day" place a
+// shared layout `Bar` instead; both ways are the same grid.
 
 Layout Bar :
 Brand < | Tabs <>
@@ -11,27 +13,27 @@ Brand < | Tabs <>
 // ---- Screen 1. Lines ---------------------------------------------------------------------
 
 Layout Lines :
-Bar <>
------------
+Brand < | Tabs <>
+-----------------
 Working <>
 <>
------------
+-----------------
 Paused <>
------------
+-----------------
 Closed <>
 ;
 
-// A panel 600 px and wider: the list on the left, the open line beside it (screen 1b), and a
-// splitter between them that keeps the list between 320 and 520 px.
+// A wider panel: the list on the left, as wide as its content within 320..520 px, the open line
+// beside it (screen 1b), and a splitter between them.
 Layout Lines when regular :
-Bar <>
---------------------+---------
-Working <> 320..520 : Line <>
-<>                  : <>
---------------------:
-Paused              :
---------------------:
-Closed              :
+Brand < | Tabs <>
+----------------------------
+Working < 320..520 : Line <>
+<>                 : <>
+-------------------:
+Paused             :
+-------------------:
+Closed             :
 ;
 
 // One line in the list.
@@ -49,28 +51,28 @@ Rank < | Title <> | Move >
 
 Layout Questions :
 Bar <>
-------------
+-----------
 Alerts <>
-------------
+-----------
 Cards <>
 <>
-------------
+-----------
 Deferred <>
-------------
+-----------
 Answered <>
 ;
 
 Layout QuestionCard :
-Tone <  | Context <> | Time >
---------+------------+--------
+Tone < | Context <> | Time >
+----------------------------
 Question <>
-------------------------------
+----------------------------
 Options <>
-------------------------------
+----------------------------
 Answer <>
---------+------------+--------
-Later < | . <>       | Send >
---------+------------+--------
+----------------------------
+Later < | . <> | Send >
+----------------------------
 Thread <>
 ;
 
@@ -78,13 +80,13 @@ Thread <>
 
 Layout Day :
 Bar <>
------------------------
+-----------------
 Summary <>
------------------------
+-----------------
 Running <>
--------+----+----------
-Done < | <> | Period >
--------+----+----------
+-----------------
+Done < | Period >
+-----------------
 Events <>
 <>
 ;

@@ -106,6 +106,12 @@ public static class Geometry
 		var errors = diagnostics.Count;
 
 		ExtendRaggedRules(chars, width);
+
+		// A line edited out of step with its neighbours: said once, on that line, instead of as
+		// boundaries that end inside cells all around it.
+		if (CheckEditedLines(chars, width, height, Offset, diagnostics))
+			return null;
+
 		CheckVerticals(chars, width, height, Offset, diagnostics);
 		CheckRules(chars, width, height, Offset, diagnostics);
 
@@ -157,6 +163,146 @@ public static class Geometry
 		FindSplitters(chars, width, height, result);
 
 		return result;
+	}
+
+	/// <summary>
+	/// Cuts a picture into bands: a rule from edge to edge that no boundary crosses (one may end on it
+	/// from above or start on it below, none goes through) begins an independent grid.
+	/// </summary>
+	public static List<(LineSyntax[] Lines, bool DraggableAbove)> FindBands(LineSyntax[] lines)
+	{
+		var first = Array.FindIndex(lines, l => l.Tokens.Length > 0);
+		var last  = Array.FindLastIndex(lines, l => l.Tokens.Length > 0);
+
+		if (first < 0 || last - first < 2)
+			return [(lines, false)];
+
+		var rows   = lines[first..(last + 1)];
+		var indent = rows.Where(l => l.Tokens.Length > 0).Min(l => l.Tokens[0].Offset - l.Start);
+		var width  = rows.SelectMany(l => l.Tokens.Select(t => t.Offset - l.Start - indent + t.Text.Length)).Max();
+		var chars  = new char[rows.Length][];
+
+		for (var y = 0; y < rows.Length; y++)
+		{
+			chars[y] = new string(' ', width).ToCharArray();
+
+			foreach (var token in rows[y].Tokens)
+				token.Text.CopyTo(0, chars[y], token.Offset - rows[y].Start - indent, token.Text.Length);
+		}
+
+		ExtendRaggedRules(chars, width);
+
+		var cuts = new List<int>();
+
+		for (var y = 1; y < rows.Length - 1; y++)
+		{
+			var row = chars[y];
+
+			if (!row.All(IsWall) || !row.Any(IsHorizontal))
+				continue;
+
+			// Crossed by a boundary: one grid goes on. A junction that joins nothing is a mistake the
+			// grid around it reports, so the line is not taken for a cut either.
+			if (Enumerable.Range(0, width).Any(x => IsVertical(row[x]) &&
+				(IsVertical(chars[y - 1][x]) && IsVertical(chars[y + 1][x]) || row[x] == '+' && !IsVertical(chars[y - 1][x]) && !IsVertical(chars[y + 1][x]))))
+				continue;
+
+			cuts.Add(y);
+		}
+
+		var bands = new List<(LineSyntax[], bool)>();
+		var from  = 0;
+
+		foreach (var cut in cuts.Append(rows.Length))
+		{
+			if (cut > from)
+				bands.Add((rows[from..cut], from > 0 && chars[from - 1].Contains('=')));
+
+			from = cut + 1;
+		}
+
+		return bands;
+	}
+
+	/// <summary>
+	/// Two neighbouring lines whose boundaries both break off at the same count, at other columns:
+	/// one of them was edited (a longer name, a size added). The line whose columns fewer lines
+	/// share is the edited one, and the message goes there.
+	/// </summary>
+	static bool CheckEditedLines(char[][] chars, int width, int height, Func<int, int, int> offset, List<Diagnostic> diagnostics)
+	{
+		var support = new int[width];
+
+		foreach (var row in chars)
+		{
+			for (var x = 0; x < width; x++)
+			{
+				if (IsVertical(row[x]))
+					support[x]++;
+			}
+		}
+
+		var found = false;
+
+		for (var y = 0; y + 1 < height; y++)
+		{
+			// `+` is left out: a junction may go on in one direction only.
+			var downs = Enumerable.Range(0, width).Where(x => chars[y][x] is '|' or ':' && !IsWall(chars[y + 1][x])).ToList();
+			var ups   = Enumerable.Range(0, width).Where(x => chars[y + 1][x] is '|' or ':' && !IsWall(chars[y][x])).ToList();
+
+			// A rule whose junctions join nothing, and a line whose boundaries land on the rule
+			// beside them, are the same thing seen from the rule's side.
+			if (downs.Count == 0 && ups.Count == 0)
+				continue;
+
+			if (downs.Count != ups.Count || downs.SequenceEqual(ups))
+				continue;
+
+			var edited = downs.Sum(x => support[x]) <= ups.Sum(x => support[x]) ? y : y + 1;
+			var mine   = edited == y ? downs : ups;
+			var theirs = edited == y ? ups : downs;
+
+			diagnostics.Add(new(Severity.Error, "LX0017",
+				$"The boundaries on this line (columns {string.Join(", ", mine.Select(x => x + 1))}) are not over those of the line {(edited == y ? "below" : "above")} " +
+				$"(columns {string.Join(", ", theirs.Select(x => x + 1))}): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.",
+				offset(edited, mine[0]), 1));
+
+			found = true;
+			y++;
+		}
+
+		for (var y = 0; y < height; y++)
+		{
+			if (!chars[y].Any(IsHorizontal))
+				continue;
+
+			var orphans = Enumerable.Range(0, width).Where(x => chars[y][x] == '+' && !(y > 0 && IsVertical(chars[y - 1][x])) && !(y + 1 < height && IsVertical(chars[y + 1][x]))).ToList();
+
+			if (orphans.Count == 0)
+				continue;
+
+			foreach (var other in new[] { y - 1, y + 1 })
+			{
+				if (other < 0 || other >= height)
+					continue;
+
+				var landings = Enumerable.Range(0, width).Where(x => chars[other][x] is '|' or ':' && IsHorizontal(chars[y][x])).ToList();
+
+				if (landings.Count != orphans.Count)
+					continue;
+
+				diagnostics.Add(new(Severity.Error, "LX0017",
+					$"The boundaries on this line (columns {string.Join(", ", landings.Select(x => x + 1))}) do not meet the junctions `+` of the rule {(other < y ? "below" : "above")} " +
+					$"(columns {string.Join(", ", orphans.Select(x => x + 1))}): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.",
+					offset(other, landings[0]), 1));
+
+				found = true;
+
+				break;
+			}
+		}
+
+		return found;
 	}
 
 	/// <summary>

@@ -2,7 +2,7 @@
 // layout `Panel` through a definition, so one layout can sit in two places under two names.
 Layout:
 Header <>
------+---------
+--------------
 Side | Body <>
      | <>
 ;
@@ -10,13 +10,13 @@ Side : Layout Panel
 Header : Toolbar
 Layout Panel :
 Avatar < | Name <>
----------+---------
+------------------
 Details <>
 <>
 ;
 Layout Body :
 Title <>
----------
+--------
 Text <>
 <>
 ;

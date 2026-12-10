@@ -1,0 +1,3 @@
+error-leaked.layout(7,1): warning LX0050: `Hdr : Label` reads like a definition, but it is inside a picture, where `:` is a boundary to drag. Is a `;` missing above it?
+error-leaked.layout(7,5): error LX0011: The boundary `:` ends inside a cell: continue it to a rule (`-`, `=`) or to the edge of the picture.
+error-leaked.layout(4,1): warning LX0040: `Hdr` is neither defined nor a layout; drawn as a placeholder.

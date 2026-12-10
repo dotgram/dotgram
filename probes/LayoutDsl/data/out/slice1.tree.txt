@@ -6,19 +6,45 @@ layout Bar
 layout Lines
   columns: <> 1*
   rows:    auto | <> 1* | auto | auto
-  [0,0] span 1x1  Bar -> layout Bar  h:Stretch v:Stretch
-  [1,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Stretch v:Stretch
-  [2,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
-  [3,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
+  [0,0] span 1x1  __Lines_base_0 -> layout __Lines_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Lines_base_1 -> layout __Lines_base_1  h:Stretch v:Stretch
+  [2,0] span 1x1  __Lines_base_2 -> layout __Lines_base_2  h:Stretch v:Stretch
+  [3,0] span 1x1  __Lines_base_3 -> layout __Lines_base_3  h:Stretch v:Stretch
+layout __Lines_base_0
+  columns: auto | <> 1*
+  rows:    auto
+  [0,0] span 1x1  Brand : Text(value: "MPS")  h:Start v:Stretch
+  [0,1] span 1x1  Tabs : TabBar(source: Screens)  h:Stretch v:Stretch
+layout __Lines_base_1
+  columns: <> 1*
+  rows:    <> 1*
+  [0,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Stretch v:Stretch
+layout __Lines_base_2
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
+layout __Lines_base_3
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
 layout Lines when regular
-  columns: <> 1* 320..520 | <> 1*
-  rows:    auto | <> 1* | auto | auto
-  [0,0] span 1x2  Bar -> layout Bar  h:Stretch v:Stretch
-  [1,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Stretch v:Stretch
-  [1,1] span 3x1  Line : NodePanel(node: Selected, panel: Main)  h:Stretch v:Stretch
-  [2,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
-  [3,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
-  splitter between columns 0 and 1, across 1..3
+  columns: <> 1*
+  rows:    auto | <> 1*
+  [0,0] span 1x1  __Lines_regular_0 -> layout __Lines_regular_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Lines_regular_1 -> layout __Lines_regular_1  h:Stretch v:Stretch
+layout __Lines_regular_0
+  columns: auto | <> 1*
+  rows:    auto
+  [0,0] span 1x1  Brand : Text(value: "MPS")  h:Start v:Stretch
+  [0,1] span 1x1  Tabs : TabBar(source: Screens)  h:Stretch v:Stretch
+layout __Lines_regular_1
+  columns: auto 320..520 | <> 1*
+  rows:    <> 1* | auto | auto
+  [0,0] span 1x1  Working : List(source: WorkingLines, item: LineCard)  h:Start v:Stretch
+  [0,1] span 3x1  Line : NodePanel(node: Selected, panel: Main)  h:Stretch v:Stretch
+  [1,0] span 1x1  Paused : Collapsible(title: "Paused", source: PausedLines, item: LineCard)  h:Stretch v:Stretch
+  [2,0] span 1x1  Closed : Collapsible(title: "Closed", source: ClosedLines, item: LineCard)  h:Stretch v:Stretch
+  splitter between columns 0 and 1, across 0..2
 layout LineCard
   columns: auto | <> 1* | auto
   rows:    auto | auto | auto | auto
@@ -31,31 +57,95 @@ layout LineCard
 layout Questions
   columns: <> 1*
   rows:    auto | auto | <> 1* | auto | auto
+  [0,0] span 1x1  __Questions_base_0 -> layout __Questions_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Questions_base_1 -> layout __Questions_base_1  h:Stretch v:Stretch
+  [2,0] span 1x1  __Questions_base_2 -> layout __Questions_base_2  h:Stretch v:Stretch
+  [3,0] span 1x1  __Questions_base_3 -> layout __Questions_base_3  h:Stretch v:Stretch
+  [4,0] span 1x1  __Questions_base_4 -> layout __Questions_base_4  h:Stretch v:Stretch
+layout __Questions_base_0
+  columns: <> 1*
+  rows:    auto
   [0,0] span 1x1  Bar -> layout Bar  h:Stretch v:Stretch
-  [1,0] span 1x1  Alerts : AlertList(source: Alerts)  h:Stretch v:Stretch
-  [2,0] span 1x1  Cards : List(source: OpenQuestions, item: QuestionCard)  h:Stretch v:Stretch
-  [3,0] span 1x1  Deferred : Collapsible(title: "Deferred", source: DeferredQuestions, item: QuestionCard)  h:Stretch v:Stretch
-  [4,0] span 1x1  Answered : Collapsible(title: "Answered", source: AnsweredQuestions, item: QuestionCard)  h:Stretch v:Stretch
+layout __Questions_base_1
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Alerts : AlertList(source: Alerts)  h:Stretch v:Stretch
+layout __Questions_base_2
+  columns: <> 1*
+  rows:    <> 1*
+  [0,0] span 1x1  Cards : List(source: OpenQuestions, item: QuestionCard)  h:Stretch v:Stretch
+layout __Questions_base_3
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Deferred : Collapsible(title: "Deferred", source: DeferredQuestions, item: QuestionCard)  h:Stretch v:Stretch
+layout __Questions_base_4
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Answered : Collapsible(title: "Answered", source: AnsweredQuestions, item: QuestionCard)  h:Stretch v:Stretch
 layout QuestionCard
-  columns: auto | <> 1* | auto
+  columns: <> 1*
   rows:    auto | auto | auto | auto | auto | auto
+  [0,0] span 1x1  __QuestionCard_base_0 -> layout __QuestionCard_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __QuestionCard_base_1 -> layout __QuestionCard_base_1  h:Stretch v:Stretch
+  [2,0] span 1x1  __QuestionCard_base_2 -> layout __QuestionCard_base_2  h:Stretch v:Stretch
+  [3,0] span 1x1  __QuestionCard_base_3 -> layout __QuestionCard_base_3  h:Stretch v:Stretch
+  [4,0] span 1x1  __QuestionCard_base_4 -> layout __QuestionCard_base_4  h:Stretch v:Stretch
+  [5,0] span 1x1  __QuestionCard_base_5 -> layout __QuestionCard_base_5  h:Stretch v:Stretch
+layout __QuestionCard_base_0
+  columns: auto | <> 1* | auto
+  rows:    auto
   [0,0] span 1x1  Tone : Badge(value: item.Tone)  h:Start v:Stretch
   [0,1] span 1x1  Context : Text(value: item.Context)  h:Stretch v:Stretch
   [0,2] span 1x1  Time : Time(value: item.CreatedAt)  h:End v:Stretch
-  [1,0] span 1x3  Question : Markdown(value: item.Text)  h:Stretch v:Stretch
-  [2,0] span 1x3  Options : OptionList(source: item.Options)  h:Stretch v:Stretch
-  [3,0] span 1x3  Answer : TextInput(value: Draft)  h:Stretch v:Stretch
-  [4,0] span 1x1  Later : Button(label: "Later")  h:Start v:Stretch
-  [4,1] span 1x1  (empty)  h:Stretch v:Stretch
-  [4,2] span 1x1  Send : Button(label: "Answer")  h:End v:Stretch
-  [5,0] span 1x3  Thread : MessageList(source: item.Thread)  h:Stretch v:Stretch
-layout Day
+layout __QuestionCard_base_1
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Question : Markdown(value: item.Text)  h:Stretch v:Stretch
+layout __QuestionCard_base_2
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Options : OptionList(source: item.Options)  h:Stretch v:Stretch
+layout __QuestionCard_base_3
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Answer : TextInput(value: Draft)  h:Stretch v:Stretch
+layout __QuestionCard_base_4
   columns: auto | <> 1* | auto
+  rows:    auto
+  [0,0] span 1x1  Later : Button(label: "Later")  h:Start v:Stretch
+  [0,1] span 1x1  (empty)  h:Stretch v:Stretch
+  [0,2] span 1x1  Send : Button(label: "Answer")  h:End v:Stretch
+layout __QuestionCard_base_5
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Thread : MessageList(source: item.Thread)  h:Stretch v:Stretch
+layout Day
+  columns: <> 1*
   rows:    auto | auto | auto | auto | <> 1*
-  [0,0] span 1x3  Bar -> layout Bar  h:Stretch v:Stretch
-  [1,0] span 1x3  Summary : Note(value: DailySummary)  h:Stretch v:Stretch
-  [2,0] span 1x3  Running : RunList(source: Running)  h:Stretch v:Stretch
-  [3,0] span 1x1  Done : Text(value: "Done")  h:Start v:Stretch
-  [3,1] span 1x1  (empty)  h:Stretch v:Stretch
-  [3,2] span 1x1  Period : Segmented(value: Period)  h:End v:Stretch
-  [4,0] span 1x3  Events : Timeline(source: Recent)  h:Stretch v:Stretch
+  [0,0] span 1x1  __Day_base_0 -> layout __Day_base_0  h:Stretch v:Stretch
+  [1,0] span 1x1  __Day_base_1 -> layout __Day_base_1  h:Stretch v:Stretch
+  [2,0] span 1x1  __Day_base_2 -> layout __Day_base_2  h:Stretch v:Stretch
+  [3,0] span 1x1  __Day_base_3 -> layout __Day_base_3  h:Stretch v:Stretch
+  [4,0] span 1x1  __Day_base_4 -> layout __Day_base_4  h:Stretch v:Stretch
+layout __Day_base_0
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Bar -> layout Bar  h:Stretch v:Stretch
+layout __Day_base_1
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Summary : Note(value: DailySummary)  h:Stretch v:Stretch
+layout __Day_base_2
+  columns: <> 1*
+  rows:    auto
+  [0,0] span 1x1  Running : RunList(source: Running)  h:Stretch v:Stretch
+layout __Day_base_3
+  columns: auto | auto
+  rows:    auto
+  [0,0] span 1x1  Done : Text(value: "Done")  h:Start v:Stretch
+  [0,1] span 1x1  Period : Segmented(value: Period)  h:End v:Stretch
+  the remainder goes in before column 1 (nothing fills across)
+layout __Day_base_4
+  columns: <> 1*
+  rows:    <> 1*
+  [0,0] span 1x1  Events : Timeline(source: Recent)  h:Stretch v:Stretch

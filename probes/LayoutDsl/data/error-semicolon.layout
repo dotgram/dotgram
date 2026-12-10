@@ -1,0 +1,10 @@
+// Refused: the `;` after the first picture is missing, so the next header stops the picture and
+// the error says a `;` is likely missing above it.
+Layout:
+Hdr <
+-----
+Body <>
+Hdr : Label
+Layout Body :
+Text <>
+;

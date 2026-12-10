@@ -25,27 +25,57 @@ h1 { font-size: 18px; } h2 { font-size: 15px; margin: 24px 0 8px; }
 .lx-split-row { align-self: end; height: 6px; margin-bottom: -3px; cursor: row-resize; }
 pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; font-size: 13px; }
 .lx-L-main {
-  grid-template-columns: var(--lx-main-base-c0, 120px) var(--lx-main-base-c1, minmax(0, 1fr)) var(--lx-main-base-c2, auto);
-  grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, auto) var(--lx-main-base-r2, auto) var(--lx-main-base-r3, auto);
+  grid-template-columns: var(--lx-main-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-main-base-r0, auto) var(--lx-main-base-r1, auto) var(--lx-main-base-r2, auto);
   grid-template-areas:
-    "a-A a-B a-C"
-    "a-Wide a-Wide a-Wide"
+    "a-__main_base_0"
+    "a-__main_base_1"
+    "a-__main_base_2";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-main > .lx-i-main-__main_base_0 { display: grid; grid-area: a-__main_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_1 { display: grid; grid-area: a-__main_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-i-main-__main_base_2 { display: grid; grid-area: a-__main_base_2; justify-self: stretch; align-self: stretch; }
+.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_0 {
+  grid-template-columns: var(--lx-__main_base_0-base-c0, auto) var(--lx-__main_base_0-base-c1, minmax(0, 1fr)) var(--lx-__main_base_0-base-c2, auto);
+  grid-template-rows: var(--lx-__main_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-A a-B a-C";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__main_base_0 > .lx-i-__main_base_0-A { display: block; grid-area: a-A; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-i-__main_base_0-B { display: block; grid-area: a-B; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-i-__main_base_0-C { display: block; grid-area: a-C; justify-self: end; align-self: stretch; }
+.lx-L-__main_base_0 > .lx-s-__main_base_0-base { display: block; }
+.lx-L-__main_base_1 {
+  grid-template-columns: var(--lx-__main_base_1-base-c0, 300px);
+  grid-template-rows: var(--lx-__main_base_1-base-r0, auto);
+  grid-template-areas:
+    "a-Wide";
+  justify-content: start;
+  align-content: start;
+}
+.lx-L-__main_base_1 > .lx-i-__main_base_1-Wide { display: block; grid-area: a-Wide; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_1 > .lx-s-__main_base_1-base { display: block; }
+.lx-L-__main_base_2 {
+  grid-template-columns: var(--lx-__main_base_2-base-c0, 120px) var(--lx-__main_base_2-base-c1, minmax(0, 1fr)) var(--lx-__main_base_2-base-c2, auto);
+  grid-template-rows: var(--lx-__main_base_2-base-r0, auto) var(--lx-__main_base_2-base-r1, auto);
+  grid-template-areas:
     "a-D a-E a-F"
     "a-G a-H a-I";
   justify-content: normal;
   align-content: start;
 }
-.lx-L-main > .lx-i-main-A { display: block; grid-area: a-A; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-B { display: block; grid-area: a-B; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-C { display: block; grid-area: a-C; justify-self: end; align-self: stretch; }
-.lx-L-main > .lx-i-main-Wide { display: block; grid-area: a-Wide; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-D { display: block; grid-area: a-D; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-E { display: block; grid-area: a-E; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-F { display: block; grid-area: a-F; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-G { display: block; grid-area: a-G; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-H { display: block; grid-area: a-H; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-i-main-I { display: block; grid-area: a-I; justify-self: stretch; align-self: stretch; }
-.lx-L-main > .lx-s-main-base { display: block; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-D { display: block; grid-area: a-D; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-E { display: block; grid-area: a-E; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-F { display: block; grid-area: a-F; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-G { display: block; grid-area: a-G; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-H { display: block; grid-area: a-H; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-i-__main_base_2-I { display: block; grid-area: a-I; justify-self: stretch; align-self: stretch; }
+.lx-L-__main_base_2 > .lx-s-__main_base_2-base { display: block; }
 
 </style>
 </head>
@@ -54,44 +84,62 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <section><h2>(main)</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+</div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-main">
-<div class="lx-i lx-leaf lx-i-main-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
-<div class="lx-i lx-leaf lx-i-main-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-g lx-L-__main_base_0 lx-i lx-i-main-__main_base_0">
+<div class="lx-i lx-leaf lx-i-__main_base_0-A" title="not defined"><span class="lx-id">A</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-B" title="not defined"><span class="lx-id">B</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_0-C" title="not defined"><span class="lx-id">C</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_1 lx-i lx-i-main-__main_base_1">
+<div class="lx-i lx-leaf lx-i-__main_base_1-Wide" title="not defined"><span class="lx-id">Wide</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__main_base_2 lx-i lx-i-main-__main_base_2">
+<div class="lx-i lx-leaf lx-i-__main_base_2-D" title="not defined"><span class="lx-id">D</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-E" title="not defined"><span class="lx-id">E</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-F" title="not defined"><span class="lx-id">F</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-G" title="not defined"><span class="lx-id">G</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-H" title="not defined"><span class="lx-id">H</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-__main_base_2-I" title="not defined"><span class="lx-id">I</span><span class="lx-type">(placeholder)</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
@@ -114,7 +162,6 @@ G 140 | H        | I
 error-cells.layout(4,11): error LX0022: `&lt;&gt;` fills what is left and a fixed size does not: keep one of them (bounds are `&lt;&gt; 120..300`).
 error-cells.layout(11,20): error LX0020: A second name in one cell: `I` is already here. Draw a boundary between them.
 error-cells.layout(10,3): error LX0030: This column is sized twice: `D` already says 120.
-error-cells.layout(6,6): error LX0031: This cell spans 3 columns; a size belongs to a column, so write it in a cell that lies in one.
 error-cells.layout(4,1): warning LX0040: `A` is neither defined nor a layout; drawn as a placeholder.
 error-cells.layout(4,9): warning LX0040: `B` is neither defined nor a layout; drawn as a placeholder.
 error-cells.layout(4,20): warning LX0040: `C` is neither defined nor a layout; drawn as a placeholder.
@@ -132,13 +179,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

@@ -2,6 +2,6 @@
 // both rows, so the rule starts at the boundary, with a `+` or a `|`). The formatter snaps it.
 Layout:
 Nav < | Title <> | Search >
-      |----------+----------
-      | Body <>
+---------------------------
+Body <>
 ;

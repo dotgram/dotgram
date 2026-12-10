@@ -1,1 +1,4 @@
-error-misaligned.layout(9,12): error LX0010: Column shifted: this junction `+` is 1 column(s) away from the boundary it joins.
+error-misaligned.layout(8,11): error LX0017: The boundaries on this line (columns 11) do not meet the junctions `+` of the rule below (columns 12): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.
+error-misaligned.layout(3,1): warning LX0040: `Brand` is neither defined nor a layout; drawn as a placeholder.
+error-misaligned.layout(3,11): warning LX0040: `Tabs` is neither defined nor a layout; drawn as a placeholder.
+error-misaligned.layout(5,1): warning LX0040: `Working` is neither defined nor a layout; drawn as a placeholder.

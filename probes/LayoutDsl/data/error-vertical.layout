@@ -1,0 +1,6 @@
+// Refused: `>` on a line of its own (top and bottom are not arrows; only `<>` is written below a
+// name), and a share with an upper bound (the web cannot keep one).
+Layout:
+Title <>  | Body <> 200..600
+>         | <>
+;

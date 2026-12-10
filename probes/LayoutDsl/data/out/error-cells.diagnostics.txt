@@ -2,7 +2,6 @@ error-cells.layout(4,3): error LX0021: A share (`2*`) is a share of what is left
 error-cells.layout(4,11): error LX0022: `<>` fills what is left and a fixed size does not: keep one of them (bounds are `<> 120..300`).
 error-cells.layout(11,20): error LX0020: A second name in one cell: `I` is already here. Draw a boundary between them.
 error-cells.layout(10,3): error LX0030: This column is sized twice: `D` already says 120.
-error-cells.layout(6,6): error LX0031: This cell spans 3 columns; a size belongs to a column, so write it in a cell that lies in one.
 error-cells.layout(4,1): warning LX0040: `A` is neither defined nor a layout; drawn as a placeholder.
 error-cells.layout(4,9): warning LX0040: `B` is neither defined nor a layout; drawn as a placeholder.
 error-cells.layout(4,20): warning LX0040: `C` is neither defined nor a layout; drawn as a placeholder.

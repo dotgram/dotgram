@@ -1,1 +1,1 @@
-error-shifted.layout(3,12): error LX0010: Column shifted: this `|` is 1 column left of the `|` on the line below; a boundary runs straight down.
+error-shifted.layout(3,12): error LX0017: The boundaries on this line (columns 12) are not over those of the line below (columns 13): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.

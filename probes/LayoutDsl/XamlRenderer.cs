@@ -34,9 +34,10 @@ public static class XamlRenderer
 		var splitColumns = layout.Splitters.Where(s => s.BetweenColumns).Select(s => s.Index).Distinct().Order().ToList();
 		var splitRows    = layout.Splitters.Where(s => !s.BetweenColumns).Select(s => s.Index).Distinct().Order().ToList();
 
+		// The gap between cells docked to the start and to the end is a `*` column of its own.
 		int Column(int c)
 		{
-			return c + splitColumns.Count(k => k <= c);
+			return c + splitColumns.Count(k => k <= c) + (layout.ColumnGap is { } g && c >= g ? 1 : 0);
 		}
 
 		int Row(int r)
@@ -44,7 +45,7 @@ public static class XamlRenderer
 			return r + splitRows.Count(k => k <= r);
 		}
 
-		var fillsWidth  = layout.Columns.Any(t => t.Kind == TrackKind.Fill);
+		var fillsWidth  = layout.Columns.Any(t => t.Kind == TrackKind.Fill) || layout.ColumnGap is not null;
 		var fillsHeight = layout.Rows.Any(t => t.Kind == TrackKind.Fill);
 
 		xaml.Append(CultureInfo.InvariantCulture, $"{indent}<Grid{place}{(fillsWidth ? "" : " HorizontalAlignment=\"Left\"")}{(fillsHeight ? "" : " VerticalAlignment=\"Top\"")}>\n");
@@ -52,6 +53,9 @@ public static class XamlRenderer
 
 		for (var c = 0; c < layout.Columns.Length; c++)
 		{
+			if (layout.ColumnGap == c)
+				xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <ColumnDefinition Width=\"*\" />  <!-- the gap between docked cells -->\n");
+
 			if (splitColumns.Contains(c))
 				xaml.Append(CultureInfo.InvariantCulture, $"{indent}    <ColumnDefinition Width=\"5\" />\n");
 

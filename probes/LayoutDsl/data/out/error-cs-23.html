@@ -47,7 +47,7 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <h2>Source</h2>
 <pre>l &lt;   | text &lt;&gt;
 hint &lt; | </pre>
-<h2>Diagnostics</h2><pre>error-cs.cs, NoteView line 23(1,7): error LX0010: Column shifted: this `|` is 1 column left of the `|` on the line below; a boundary runs straight down.</pre>
+<h2>Diagnostics</h2><pre>error-cs.cs, NoteView line 23(1,7): error LX0017: The boundaries on this line (columns 7) are not over those of the line below (columns 8): this line was probably edited. `layout fmt` re-aligns the picture by the order of its boundaries.</pre>
 <script>
 // A draggable splitter resizes the track beside it that does not fill; the size is kept in a
 // custom property of that grid, so another width class keeps its own picture.
@@ -55,13 +55,14 @@ for (const handle of document.querySelectorAll('.lx-split')) {
   handle.addEventListener('pointerdown', down => {
     const grid = handle.parentElement, columns = handle.dataset.axis === 'col';
     const sizes = getComputedStyle(grid)[columns ? 'gridTemplateColumns' : 'gridTemplateRows'].split(' ').map(parseFloat);
-    const a = +handle.dataset.a, useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
-    const index = useB ? a + 1 : a, sign = useB ? -1 : 1, from = sizes[index];
+    const useB = handle.dataset.aFill === '1' && handle.dataset.bFill !== '1';
+    const index = +(useB ? handle.dataset.b : handle.dataset.a), variable = useB ? handle.dataset.bv : handle.dataset.av;
+    const sign = useB ? -1 : 1, from = sizes[index];
     const min = +(useB ? handle.dataset.bMin : handle.dataset.aMin) || 24, max = +(useB ? handle.dataset.bMax : handle.dataset.aMax) || 1e6;
     handle.setPointerCapture(down.pointerId);
     const move = e => {
       const delta = (columns ? e.clientX - down.clientX : e.clientY - down.clientY) * sign;
-      grid.style.setProperty(handle.dataset.prefix + index, Math.max(min, Math.min(max, from + delta)) + 'px');
+      grid.style.setProperty(handle.dataset.prefix + variable, Math.max(min, Math.min(max, from + delta)) + 'px');
     };
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true });

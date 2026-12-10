@@ -5,39 +5,35 @@ namespace LayoutDsl;
 /// <summary>
 /// Re-aligns pictures. A picture that parses is drawn again from its grid: every column as wide as
 /// its widest cell, every row as high as its tallest, boundaries and junctions where the cells
-/// differ. A picture refused only because boundaries are a column or two off is first snapped: each
-/// group of nearly aligned boundaries moves to where most of it already stands.
+/// differ. A picture refused because a line was edited out of step is first re-aligned by the order
+/// of its boundaries (the n-th boundary of a line goes over the n-th of the line next to it, however
+/// far it moved); one refused because boundaries are a column or two off is snapped: each group of
+/// nearly aligned boundaries moves to where most of it already stands.
 /// </summary>
 public static class Formatter
 {
 	public static (string Text, List<Diagnostic> Diagnostics) Format(string text)
 	{
-		text = ExpandTabs(text);
+		text = ExpandTabs(text.Replace("\r\n", "\n", StringComparison.Ordinal));
 
 		var document = Compiler.Compile(text);
 
 		if (document.HasErrors)
 		{
-			var snapped = Snap(text, document);
+			var repaired = Repair(text, document);
 
-			if (snapped is null)
+			if (repaired is null)
 				return (text, document.Diagnostics);
 
-			var again = Compiler.Compile(snapped);
-
-			if (again.HasErrors)
-				return (text, document.Diagnostics);
-
-			text     = snapped;
-			document = again;
+			(text, document) = repaired.Value;
 		}
 
 		var result = new StringBuilder();
 		var at     = 0;
 
-		foreach (var layout in document.Layouts.OrderBy(l => l.PictureStart))
+		foreach (var layout in document.Layouts.Where(l => !l.IsBand).OrderBy(l => l.PictureStart))
 		{
-			if (layout.HasComments || layout.Columns.Length == 0)
+			if (layout.HasComments || layout.Bands.Any(b => b.HasComments) || layout.Columns.Length == 0)
 				continue;
 
 			result.Append(text, at, layout.PictureStart - at);
@@ -48,6 +44,247 @@ public static class Formatter
 		result.Append(text, at, text.Length - at);
 
 		return (result.ToString(), document.Diagnostics);
+	}
+
+	/// <summary>Re-alignment by order first, then snapping, then both; the first that the compiler accepts.</summary>
+	static (string, LayoutDocument)? Repair(string text, LayoutDocument document)
+	{
+		var realigned = Rewrite(text, document, Realign);
+
+		foreach (var candidate in new[] { realigned, Rewrite(text, document, Snap), realigned is null ? null : Rewrite(realigned, Compiler.Compile(realigned), Snap) })
+		{
+			if (candidate is null)
+				continue;
+
+			var again = Compiler.Compile(candidate);
+
+			if (!again.HasErrors)
+				return (candidate, again);
+		}
+
+		return null;
+	}
+
+	/// <summary>Applies a repair of picture lines to every picture of a text.</summary>
+	static string? Rewrite(string text, LayoutDocument document, Func<string[], string[]?> repair)
+	{
+		var result = new StringBuilder();
+		var at     = 0;
+
+		foreach (var layout in document.Layouts.Where(l => !l.IsBand && l.PictureEnd > l.PictureStart).OrderBy(l => l.PictureStart))
+		{
+			var lines = repair(text[layout.PictureStart..layout.PictureEnd].Split('\n'));
+
+			if (lines is null)
+				return null;
+
+			result.Append(text, at, layout.PictureStart - at);
+			result.Append(string.Join("\n", lines.Select(l => l.TrimEnd())));
+			at = layout.PictureEnd;
+		}
+
+		result.Append(text, at, text.Length - at);
+
+		return result.ToString();
+	}
+
+	static bool IsBoundary(char c)
+	{
+		return c is '|' or ':' or '+';
+	}
+
+	static bool IsRule(char c)
+	{
+		return c is '-' or '=';
+	}
+
+	/// <summary>
+	/// Re-alignment by order. Every boundary character joins the boundary it continues (same column,
+	/// line after line, also across a rule); where two neighbouring lines both break off at the same
+	/// number of places, the n-th of one joins the n-th of the other, and so does a junction that
+	/// joins nothing with a boundary landing on its rule. Each joined boundary then gets one column,
+	/// the least that leaves room for the text on its left on every line.
+	/// </summary>
+	static string[]? Realign(string[] source)
+	{
+		var width  = source.Max(l => l.Length) + 1;
+		var grid   = source.Select(l => l.PadRight(width).ToCharArray()).ToArray();
+		var height = grid.Length;
+		var ids    = new Dictionary<(int, int), int>();
+		var parent = new List<int>();
+
+		int Find(int a)
+		{
+			while (parent[a] != a)
+				a = parent[a] = parent[parent[a]];
+
+			return a;
+		}
+
+		void Union(int a, int b)
+		{
+			parent[Find(a)] = Find(b);
+		}
+
+		for (var y = 0; y < height; y++)
+		{
+			for (var x = 0; x < width; x++)
+			{
+				if (IsBoundary(grid[y][x]))
+				{
+					ids[(y, x)] = parent.Count;
+					parent.Add(parent.Count);
+				}
+			}
+		}
+
+		bool At(int y, int x)
+		{
+			return y >= 0 && y < height && x >= 0 && x < width && IsBoundary(grid[y][x]);
+		}
+
+		foreach (var ((y, x), id) in ids)
+		{
+			if (At(y + 1, x))
+				Union(id, ids[(y + 1, x)]);
+			else if (y + 2 < height && IsRule(grid[y + 1][x]) && At(y + 2, x))
+				Union(id, ids[(y + 2, x)]);
+		}
+
+		for (var y = 0; y + 1 < height; y++)
+		{
+			var downs = Enumerable.Range(0, width).Where(x => grid[y][x] is '|' or ':' && grid[y + 1][x] is not ('-' or '=') && !At(y + 1, x)).ToList();
+			var ups   = Enumerable.Range(0, width).Where(x => grid[y + 1][x] is '|' or ':' && grid[y][x] is not ('-' or '=') && !At(y, x)).ToList();
+
+			if (downs.Count > 0 && downs.Count == ups.Count)
+			{
+				for (var i = 0; i < downs.Count; i++)
+					Union(ids[(y, downs[i])], ids[(y + 1, ups[i])]);
+			}
+		}
+
+		for (var y = 0; y < height; y++)
+		{
+			var orphans = Enumerable.Range(0, width).Where(x => grid[y][x] == '+' && !At(y - 1, x) && !At(y + 1, x)).ToList();
+
+			foreach (var other in new[] { y - 1, y + 1 })
+			{
+				if (orphans.Count == 0 || other < 0 || other >= height)
+					continue;
+
+				var landings = Enumerable.Range(0, width).Where(x => grid[other][x] is '|' or ':' && IsRule(grid[y][x])).ToList();
+
+				if (landings.Count == orphans.Count)
+				{
+					for (var i = 0; i < orphans.Count; i++)
+						Union(ids[(y, orphans[i])], ids[(other, landings[i])]);
+
+					orphans.Clear();
+				}
+			}
+		}
+
+		// Each line as text, boundaries and the segments between them.
+		var lines = new List<(List<int> Classes, List<char> Marks, List<string> Texts, List<char> Rules)>();
+
+		foreach (var (row, y) in grid.Select((r, y) => (r, y)))
+		{
+			var classes = new List<int>();
+			var marks   = new List<char>();
+			var texts   = new List<string>();
+			var rules   = new List<char>();
+			var from    = 0;
+
+			for (var x = 0; x <= width; x++)
+			{
+				if (x < width && !IsBoundary(row[x]))
+					continue;
+
+				var segment = new string(row, from, x - from);
+				var rule    = segment.FirstOrDefault(IsRule);
+
+				texts.Add(rule != default && segment.Trim().All(c => IsRule(c)) ? "" : segment.Trim());
+				rules.Add(rule != default && segment.Trim().All(c => IsRule(c)) ? rule : ' ');
+
+				if (x < width)
+				{
+					classes.Add(Find(ids[(y, x)]));
+					marks.Add(row[x]);
+				}
+
+				from = x + 1;
+			}
+
+			lines.Add((classes, marks, texts, rules));
+		}
+
+		// The least column of each boundary that leaves room on every line; a boundary that has to
+		// stand left of itself on some line (orders that disagree) cannot be placed.
+		var column = new Dictionary<int, int>();
+
+		foreach (var c in lines.SelectMany(l => l.Classes).Distinct())
+			column[c] = 0;
+
+		for (var pass = 0; ; pass++)
+		{
+			if (pass > column.Count + 2)
+				return null;
+
+			var changed = false;
+
+			foreach (var line in lines)
+			{
+				for (var i = 0; i < line.Classes.Count; i++)
+				{
+					var left = i == 0 ? 0 : column[line.Classes[i - 1]] + 2;
+					var need = left + line.Texts[i].Length + (line.Texts[i].Length > 0 ? 1 : 0);
+
+					if (i > 0)
+						need = Math.Max(need, column[line.Classes[i - 1]] + 2);
+
+					if (column[line.Classes[i]] < need)
+					{
+						column[line.Classes[i]] = need;
+						changed = true;
+					}
+				}
+			}
+
+			if (!changed)
+				break;
+		}
+
+		var total  = lines.Max(l => l.Classes.Count == 0 ? l.Texts[0].Length : column[l.Classes[^1]] + 2 + l.Texts[^1].Length) + 1;
+		var result = new string[height];
+
+		for (var y = 0; y < height; y++)
+		{
+			var (classes, marks, texts, rules) = lines[y];
+			var row = new string(' ', total).ToCharArray();
+
+			for (var i = 0; i <= classes.Count; i++)
+			{
+				var from = i == 0 ? 0 : column[classes[i - 1]] + 1;
+				var to   = i == classes.Count ? total : column[classes[i]];
+
+				if (rules[i] != ' ')
+				{
+					for (var x = from; x < to; x++)
+						row[x] = rules[i];
+				}
+				else if (texts[i].Length > 0)
+				{
+					texts[i].CopyTo(0, row, i == 0 ? 0 : from + 1, texts[i].Length);
+				}
+
+				if (i < classes.Count)
+					row[column[classes[i]]] = marks[i];
+			}
+
+			result[y] = new string(row).TrimEnd();
+		}
+
+		return result;
 	}
 
 	static string ExpandTabs(string text)
@@ -74,82 +311,66 @@ public static class Formatter
 		return result.ToString();
 	}
 
-	/// <summary>Moves each boundary character to the column most of its neighbours within two columns stand in.</summary>
-	static string? Snap(string text, LayoutDocument document)
+	/// <summary>Moves each boundary character to the column most of its neighbours within one column stand in.</summary>
+	static string[]? Snap(string[] lines)
 	{
-		var result = new StringBuilder();
-		var at     = 0;
+		var width = lines.Max(l => l.Length) + 2;
+		var grid  = lines.Select(l => l.PadRight(width).ToCharArray()).ToArray();
 
-		foreach (var layout in document.Layouts.OrderBy(l => l.PictureStart))
+		var counts = new SortedDictionary<int, int>();
+
+		foreach (var row in grid)
 		{
-			if (layout.PictureEnd <= layout.PictureStart)
-				continue;
-
-			var lines = text[layout.PictureStart..layout.PictureEnd].Split('\n');
-			var width = lines.Max(l => l.Length) + 2;
-			var grid  = lines.Select(l => l.PadRight(width).ToCharArray()).ToArray();
-
-			var counts = new SortedDictionary<int, int>();
-
-			foreach (var row in grid)
+			for (var x = 0; x < width; x++)
 			{
-				for (var x = 0; x < width; x++)
-				{
-					if (row[x] is '|' or ':' or '+')
-						counts[x] = counts.GetValueOrDefault(x) + 1;
-				}
+				if (row[x] is '|' or ':' or '+')
+					counts[x] = counts.GetValueOrDefault(x) + 1;
 			}
-
-			var target = new Dictionary<int, int>();
-			var keys   = counts.Keys.ToList();
-
-			for (var i = 0; i < keys.Count;)
-			{
-				var j = i;
-
-				while (j + 1 < keys.Count && keys[j + 1] - keys[j] <= 1)
-					j++;
-
-				var group = keys.GetRange(i, j - i + 1);
-				var best  = group.OrderByDescending(x => counts[x]).ThenBy(x => x).First();
-
-				foreach (var x in group)
-					target[x] = best;
-
-				i = j + 1;
-			}
-
-			foreach (var row in grid)
-			{
-				var moves = Enumerable.Range(0, width).Where(x => row[x] is '|' or ':' or '+' && target[x] != x).ToList();
-
-				foreach (var x in moves)
-				{
-					var c    = row[x];
-					var rule = x > 0 && row[x - 1] is '-' or '=' || x + 1 < width && row[x + 1] is '-' or '=';
-					var to   = target[x];
-
-					if (row[to] != ' ' && row[to] is not '-' and not '=')
-						return null;
-
-					row[x]  = rule ? (row[x - 1] is '-' or '=' ? row[x - 1] : row[x + 1]) : ' ';
-					row[to] = c;
-				}
-			}
-
-			var columns = target.Values.Distinct().ToList();
-
-			foreach (var row in grid)
-				SnapRuleEnds(row, columns);
-
-			result.Append(text, at, layout.PictureStart - at);
-			result.Append(string.Join("\n", grid.Select(r => new string(r).TrimEnd())));
-			at = layout.PictureEnd;
 		}
 
-		result.Append(text, at, text.Length - at);
+		var target = new Dictionary<int, int>();
+		var keys   = counts.Keys.ToList();
 
-		return result.ToString();
+		for (var i = 0; i < keys.Count;)
+		{
+			var j = i;
+
+			while (j + 1 < keys.Count && keys[j + 1] - keys[j] <= 1)
+				j++;
+
+			var group = keys.GetRange(i, j - i + 1);
+			var best  = group.OrderByDescending(x => counts[x]).ThenBy(x => x).First();
+
+			foreach (var x in group)
+				target[x] = best;
+
+			i = j + 1;
+		}
+
+		foreach (var row in grid)
+		{
+			var moves = Enumerable.Range(0, width).Where(x => row[x] is '|' or ':' or '+' && target[x] != x).ToList();
+
+			foreach (var x in moves)
+			{
+				var c    = row[x];
+				var rule = x > 0 && row[x - 1] is '-' or '=' || x + 1 < width && row[x + 1] is '-' or '=';
+				var to   = target[x];
+
+				if (row[to] != ' ' && row[to] is not '-' and not '=')
+					return null;
+
+				row[x]  = rule ? (row[x - 1] is '-' or '=' ? row[x - 1] : row[x + 1]) : ' ';
+				row[to] = c;
+			}
+		}
+
+		var columns = target.Values.Distinct().ToList();
+
+		foreach (var row in grid)
+			SnapRuleEnds(row, columns);
+
+		return [.. grid.Select(r => new string(r))];
 	}
 
 	/// <summary>A rule that begins or ends a column or two from a boundary is made to meet it with a `+`.</summary>
@@ -183,6 +404,22 @@ public static class Formatter
 	/// <summary>The canonical drawing of one grid.</summary>
 	public static string Draw(GridLayout layout)
 	{
+		if (layout.Bands.Count > 0)
+		{
+			var drawn = layout.Bands.Select(Draw).ToList();
+			var width = drawn.Max(d => d.Split('\n').Max(l => l.Length));
+			var text  = new StringBuilder(drawn[0]);
+
+			for (var i = 1; i < drawn.Count; i++)
+			{
+				var rule = layout.Splitters.Any(s => !s.BetweenColumns && s.Index == i) ? '=' : '-';
+
+				text.Append('\n').Append(rule, width).Append('\n').Append(drawn[i]);
+			}
+
+			return text.ToString();
+		}
+
 		var columns = layout.Columns.Length;
 		var rows    = layout.Rows.Length;
 		var owner   = new int[rows, columns];
