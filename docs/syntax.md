@@ -1894,12 +1894,18 @@ long it is. The same grammar reads the same language either way, which is the po
 The question is asked wherever the reading over characters crosses no seam between two
 tokens, and not only where a `~` is written: between the turns of a run of one valueless
 thing, so that `Several = Word*` stops at the space in `ab cd` over tokens too, and between
-the operands of a rule declared where `trivia = none`. What counts is whether a seam lies
+the operands of a rule declared where `trivia = none`. A look is asked it too: `Name ~ ?='('`
+looks for a bracket that touches the name, and a run inside a look is held together as it is
+outside one. What counts is whether a seam lies
 between the two tokens on the way the parse took, so `'(' & Word? ~ Num` reads `( 1` — where
 there is no word, the seam after the bracket is the last thing crossed — and not `(a 1`. A
 grammar in which one token is reached past a seam on one way and with none on another, as
 `Num` is there, has no single answer for that place over tokens, and is read over characters
-with a `GRAM5004` that names the token.
+with a `GRAM5004` that names the token. So is one with a run whose turns meet with no seam
+and which is entered past one, where the run recovers or its turn holds another such run:
+over tokens the first turn of such a run is written out in front of the others, and a run
+that recovers is not written out, nor one whose turn would be copied with a run of its own,
+twice the parser for every level of nesting.
 
 **Inside a lexical namespace it says nothing**, and is allowed for that reason rather than
 refused: `trivia = none` there means there was never a seam to withhold.

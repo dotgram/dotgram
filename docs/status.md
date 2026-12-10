@@ -1596,7 +1596,7 @@ of the seam, or a helper a terminal calls); a published terminal that builds a v
 which over tokens only its callers read; or a token the reading over characters reaches with a
 seam before it on one way and with none on another (`'(' & Word? ~ Num`), which over tokens is
 one place. Where no seam stands between two tokens over characters — between the turns of a
-run of one valueless thing, across a `~`, in a namespace without trivia — the syntactic half
+run of one valueless thing, across a `~`, in a namespace without trivia, inside a look — the syntactic half
 asks the token positions whether anything stood between them, so `Word*` stops at the space in
 `ab cd` over tokens as it does over characters. A warning, because the two readings are not always the same
 parser.

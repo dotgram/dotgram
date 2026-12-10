@@ -50,9 +50,15 @@ namespace DotGram.Grammar.Model;
 /// that says what it means.
 /// </para>
 /// <para>
-/// Lookaheads are left as they are written. What one sees after a seam is the next
-/// character over characters and the next token over tokens, which <c>GRAM5004</c> already
-/// says is a difference between the two readings; a <c>~</c> written inside one stays.
+/// A lookahead is walked like anything else, with the gap in front of it: <c>Word ~ ?=Num</c>
+/// asks for a number that touches the word, and a run inside a look is held together as it
+/// is outside one. What a look reads it gives back, so what follows it stands in front of the
+/// same gap.
+/// </para>
+/// <para>
+/// The first turn is written out only where it can be once: a run of one turn has no later
+/// turns, and a turn that holds a run which would be written out in turn would be copied with
+/// it, twice the machine for every level of nesting. Both are read over characters.
 /// </para>
 /// </remarks>
 sealed partial class LexicalSplit
@@ -100,6 +106,9 @@ sealed partial class LexicalSplit
 		readonly Dictionary<Node, Edge>                          _leads   = new(NodeIdentity.Instance);
 		readonly Dictionary<Node, Edge>                          _trails  = new(NodeIdentity.Instance);
 
+		/// <summary>The syntactic rules' bodies as the rewrite left them, which every walk starts from.</summary>
+		Dictionary<RuleSymbol, Node> _bodies = [];
+
 		/// <summary>The rules a walk has just widened what they are entered with.</summary>
 		readonly HashSet<RuleSymbol> _raised = [];
 
@@ -113,6 +122,7 @@ sealed partial class LexicalSplit
 		void Glued(IReadOnlyList<RuleSymbol> rules, Dictionary<RuleSymbol, Node> bodies, List<string> blocked)
 		{
 			_walked.UnionWith(rules);
+			_bodies = bodies;
 
 			Keyed();
 			Summarized(rules, bodies);
@@ -373,8 +383,20 @@ sealed partial class LexicalSplit
 				case Node.Glue:
 					return (Node.Empty.Instance, gap, false);
 
-				case Node.Lookahead:
-					return (Unmarked(node), gap, false);
+				// A look asks its question of the tokens in front of it as the reading would, so it is
+				// walked with the gap in front of it: `Word ~ ?=Num` looks for a number that touches
+				// the word. What it reads is given back, so what follows it is in front of the same gap.
+				case Node.Lookahead lookahead:
+				{
+					var (inner, _, glued) = Walk(lookahead.Body, gap, owner, refused);
+
+					inner = glued ? Prepended(inner) : inner;
+
+					if (ReferenceEquals(inner, lookahead.Body))
+						return (node, gap, false);
+
+					return (Replaced(node, inner is Node.Empty ? Node.Empty.Instance : lookahead with { Body = inner }), gap, false);
+				}
 
 				case Node.Sequence(var parts):
 				{
@@ -424,8 +446,8 @@ sealed partial class LexicalSplit
 					// Entered one way and its turns meeting the other: the first turn goes in front,
 					// and every turn after it meets the one before as the rest do. Only where a turn
 					// always reads and ends one way, which is what makes the rest one way.
-					if (head == (Gap.Tight | Gap.Free) && (trail & Edge.Through) == 0 && turn != head &&
-						(Edges(body, true) & Edge.Read) != 0 && Unrolls(node))
+					if (max is null or > 1 && head == (Gap.Tight | Gap.Free) && (trail & Edge.Through) == 0 &&
+						turn != head && Unrolls(node) && Divided(body, head, owner))
 					{
 						var rest     = new Node.Repeat(Copied(body), Math.Max(min - 1, 0), max - 1);
 						var unrolled = (Node)new Node.Sequence([body, rest]);
@@ -512,12 +534,82 @@ sealed partial class LexicalSplit
 			return node.ToString();
 		}
 
-		/// <summary>A repetition whose first turn can be written out in front of it: nothing in the turn is keyed or builds.</summary>
+		/// <summary>
+		/// Whether a turn entered both ways reads differently on the two: a token or a look in it is
+		/// reached tight on one and past a seam on the other.
+		/// </summary>
+		/// <remarks>
+		/// Asked by walking the turn and putting back what the walk told the rules it calls, so that
+		/// a turn that reads the same either way is not written out twice for nothing.
+		/// </remarks>
+		bool Divided(Node body, Gap head, RuleSymbol owner)
+		{
+			var entries = new Dictionary<RuleSymbol, Gap>(_entries);
+			var raised  = new HashSet<RuleSymbol>(_raised);
+			var refused = new List<string>();
+
+			Walk(body, head, owner, refused);
+
+			// A rule the turn calls, entered both ways by it, is walked so too: what it reads first
+			// may be a token or a look as well. Each one once.
+			var seen    = new HashSet<RuleSymbol>();
+			var pending = new Stack<RuleSymbol>(
+				_entries.Where(one => one.Value == (Gap.Tight | Gap.Free) && Known(entries, one.Key) != one.Value)
+					.Select(one => one.Key));
+
+			while (refused.Count == 0 && pending.Count > 0)
+			{
+				var rule = pending.Pop();
+
+				if (!seen.Add(rule) || !_bodies.TryGetValue(rule, out var called))
+					continue;
+
+				var before = new Dictionary<RuleSymbol, Gap>(_entries);
+
+				Walk(called, Gap.Tight | Gap.Free, rule, refused);
+
+				foreach (var one in _entries)
+					if (one.Value == (Gap.Tight | Gap.Free) && Known(before, one.Key) != one.Value)
+						pending.Push(one.Key);
+			}
+
+			var divided = refused.Count > 0;
+
+			_entries.Clear();
+
+			foreach (var one in entries)
+				_entries[one.Key] = one.Value;
+
+			_raised.Clear();
+			_raised.UnionWith(raised);
+
+			return divided;
+		}
+
+		/// <summary>What a rule was entered with, none where nothing had entered it.</summary>
+		static Gap Known(Dictionary<RuleSymbol, Gap> entries, RuleSymbol rule)
+		{
+			return entries.TryGetValue(rule, out var entry) ? entry : Gap.None;
+		}
+
+		/// <summary>
+		/// A repetition whose first turn can be written out in front of it: nothing in the turn is keyed or
+		/// builds, and no repetition in it can be written out in turn.
+		/// </summary>
+		/// <remarks>
+		/// The last is what keeps the machine linear in the grammar. A turn that holds such a repetition
+		/// would be copied with it, and each copy would copy the inner one again: twice the machine for
+		/// every level of nesting. Such a repetition has no single answer over tokens and is read over
+		/// characters instead.
+		/// </remarks>
 		bool Unrolls(Node repeat)
 		{
 			return !_keyed.Contains(repeat) &&
 				!NodeWalk.Descendants(((Node.Repeat)repeat).Body).Any(one =>
-					_keyed.Contains(one) || one is Node.Capture or Node.Construct or Node.Bind or Node.Same or Node.Counted);
+					_keyed.Contains(one) ||
+					one is Node.Capture or Node.Construct or Node.Bind or Node.Same or Node.Counted ||
+					one is Node.Repeat(var inner, _, var most) && most is null or > 1 &&
+						(Edges(inner, true) & Edge.Read) != 0 && (Edges(inner, false) & Edge.Read) != 0);
 		}
 
 		/// <summary>The same nodes, new ones, so that no node stands twice in the machine.</summary>

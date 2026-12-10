@@ -897,7 +897,10 @@ namespace DotGram.ExpressionLanguage;
 	// a guard that refuses has read its word, and a word after an operand is what most texts
 	// that go wrong there have — `a + b  c` would be refused past the `c` rather than at it.
 	// Where a brace does follow, another word is refused past itself, as a misspelled `_` arm is.
-	Change : @Setting[] = ?=(Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
+	//
+	// It begins with the seam the look stands past: `Binary` climbs, so it keeps `Change*` as written,
+	// with no seam between one change and the next (§4.5), and `with { … } with { … }` is spaced.
+	Change : @Setting[] = trivia & ?=(Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
 
 	// `new(…)` with the type left out, as C# leaves it out where the place it stands in says what
 	// it is: `List<int> list = new();`, `Next = new() { … }`, `M(new(1))`. Built once that place
