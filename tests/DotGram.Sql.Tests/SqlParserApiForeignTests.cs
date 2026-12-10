@@ -124,6 +124,119 @@ public sealed class SqlParserApiForeignTests
 		Alike(inner.TryParseValue(text, 29), parser.TryParseValue(text, 29));
 	}
 
+	/// <summary>
+	/// Each entry's texts, which go on past every place a window of them could end: a word, a string, a comment, a list
+	/// in parentheses.
+	/// </summary>
+	public static TheoryData<string, string> Windows()
+	{
+		var data = new TheoryData<string, string>();
+
+		foreach (var dialect in new[] { "TransactSql", "StandardSql", "Sql92", "PostgreSql" })
+			foreach (var entry in new[] { "Script", "Sql", "Statement", "SearchCondition", "Expression", "Value", "DataType" })
+				data.Add(dialect, entry);
+
+		return data;
+	}
+
+	static readonly Dictionary<string, string[]> Windowed = new()
+	{
+		["Script"]          = ["SELECT a FROM t; SELECT 'x' -- c\n", "SELECT a FROM t\nGO\nSELECT b FROM u"],
+		["Sql"]             = ["SELECT a, b FROM t WHERE c = 'it''s' /* c */", "SELECT a FROM t; SELECT 2"],
+		["Statement"]       = ["SELECT a FROM t WHERE b IN (1, 2)", "INSERT INTO t VALUES (1, 'x')"],
+		["SearchCondition"] = ["a = 1 AND b <> 'x' OR c IS NULL", "NOT (a < 10) AND b LIKE 'a%'"],
+		["Expression"]      = ["a + 1.5e3 * (b - 2)", "CASE WHEN a = 1 THEN 'x' ELSE 'y' END"],
+		["Value"]           = ["'it''s'", "12.5", "1e10"],
+		["DataType"]        = ["varchar(10)", "numeric(5, 2)", "int"],
+	};
+
+	/// <summary>
+	/// A window reads nothing past its end, wherever the end falls: every entry, from where the value begins after a word
+	/// of its own, with the rest of the value and a stray tail after the window. The whole value in its window is the
+	/// value the whole form reads of the value alone where that one reads it; any other window is refused at most at its
+	/// end, or reads what fits in it, as a window may stop short of its end. On the package's parser and through a
+	/// decorator of it, which answers the same.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Windows))]
+	public void Every_entry_reads_only_its_window(string dialect, string entry)
+	{
+		var inner    = Inner(dialect);
+		var parser   = new Logging(inner);
+		var compared = 0;
+		var wrong    = new List<string>();
+
+		foreach (var value in Windowed[entry])
+		{
+			var text  = "xx " + value + " )";
+			var alone = Whole(inner, entry, value);
+
+			for (var length = 0; length <= value.Length; length++)
+			{
+				var window    = Window(inner, entry, text, 3, length);
+				var decorated = Window(parser, entry, text, 3, length);
+				var what      = $"{dialect} {entry} '{value[..length]}' of '{text}' at 3";
+
+				if (!Same(window, decorated))
+					wrong.Add($"{what}: {Said(window)}, through the decorator {Said(decorated)}");
+
+				if (length == value.Length && alone.IsSuccess)
+				{
+					if (!Same(alone with { Position = 3 }, window))
+						wrong.Add($"{what}: {Said(window)}, alone {Said(alone)}");
+				}
+				else if (window.IsSuccess ? window.Position != 3 || window.Length > length : window.Position > 3 + length)
+				{
+					wrong.Add($"{what}: {Said(window)}, past the window");
+				}
+
+				compared++;
+			}
+		}
+
+		Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(20)));
+		Assert.True(compared > 10, $"{compared} windows compared");
+	}
+
+	static bool Same(Answer expected, Answer actual)
+	{
+		return expected.Outcome == actual.Outcome && expected.Position == actual.Position && expected.Length == actual.Length &&
+			expected.Error == actual.Error && Equal(expected.Value, actual.Value);
+	}
+
+	/// <summary>Two values as the tree holds them equal, a sequence item by item.</summary>
+	static bool Equal(object? expected, object? actual)
+	{
+		if (expected is System.Collections.IEnumerable many and not string && actual is System.Collections.IEnumerable others)
+			return many.Cast<object?>().SequenceEqual(others.Cast<object?>());
+
+		return Equals(expected, actual);
+	}
+
+	static string Said(Answer answer)
+	{
+		return $"{answer.Outcome} at {answer.Position} for {answer.Length}: {answer.Error ?? Said(answer.Value)}";
+	}
+
+	static string Said(object? value)
+	{
+		return value is System.Collections.IEnumerable many and not string ? "[" + string.Join(", ", many.Cast<object?>()) + "]" : value?.ToString() ?? "null";
+	}
+
+	static Answer Window(ISqlParser parser, string entry, string text, int at, int length)
+	{
+		return entry switch
+		{
+			"Script"          => Boxed(parser.TryParseScript(text, at, length)),
+			"Sql"             => Boxed(parser.TryParseSql(text, at, length)),
+			"Statement"       => Boxed(parser.TryParseStatement(text, at, length)),
+			"SearchCondition" => Boxed(parser.TryParseSearchCondition(text, at, length)),
+			"Expression"      => Boxed(parser.TryParseExpression(text, at, length)),
+			"Value"           => Boxed(parser.TryParseValue(text, at, length)),
+			_                 => Boxed(parser.TryParseDataType(text, at, length)),
+		};
+	}
+
 	static Answer Whole(ISqlParser parser, string entry, string text)
 	{
 		return entry switch

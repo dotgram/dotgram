@@ -197,20 +197,40 @@ public sealed class HookReadLengthTests
 		static bool Op(ParserInput<byte> input, ref int p) { if (input.Peek(p, out var c) && c == (byte)'~') { p++; return true; } return false; }
 		static bool Lie(ParserInput<char> input, ref int p) { return true; }
 		static bool Lie(ParserInput<byte> input, ref int p) { return true; }
+		static bool Count(ParserInput<char> input, ref int p, out int value) { var s = p; while (input.Peek(p, out var c) && c == '~') p++; value = p - s; return p > s; }
+		static bool Count(ParserInput<byte> input, ref int p, out int value) { var s = p; while (input.Peek(p, out var c) && c == (byte)'~') p++; value = p - s; return p > s; }
+		static bool LieCount(ParserInput<char> input, ref int p, out int value) { value = 7; return true; }
+		static bool LieCount(ParserInput<byte> input, ref int p, out int value) { value = 7; return true; }
 		""";
 
 	static Assembly Build(string grammar, string host, bool direct, bool tape, bool buffered, ISymbolResolver? resolver = null)
 	{
-		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+		return Build(grammar + "\nparse T", host, direct, tape, buffered, trace: false, resolver, out _);
+	}
+
+	/// <summary>
+	/// The grammar, publications included, built for methods or for the engine: the engine with nothing lowered to the
+	/// flat machine, so that it is the engine that is held to the mark. <paramref name="unbuffered"/> is whether the
+	/// generator said it gives some publication no reader (GRAM5001).
+	/// </summary>
+	static Assembly Build(
+		string grammar, string host, bool direct, bool tape, bool buffered, bool trace, ISymbolResolver? resolver, out bool unbuffered)
+	{
+		var options = new GramCompilerOptions
 		{
 			ClassName      = "Probe",
 			Direct         = direct,
 			Carrier        = tape ? CarrierKind.Deferred : CarrierKind.Auto,
+			Trace          = trace,
 			BufferedInput  = buffered,
 			BufferedBytes  = buffered,
 			SymbolResolver = resolver ?? (buffered ? StandingTurnTests.ViewResolver.Instance : PermissiveSymbolResolver.Instance),
 			CSharpScanner  = RoslynCSharpScanner.Instance,
-		});
+		};
+
+		var result = MachineAxis.Compile(grammar, options, lowers: direct);
+
+		unbuffered = result.Diagnostics.Any(static one => one.Id == GramCompiler.BufferedUnsupported);
 
 		EmittedCode.Quiet(result.Diagnostics.Where(static one => one.Id != GramCompiler.BufferedUnsupported));
 
@@ -272,19 +292,92 @@ public sealed class HookReadLengthTests
 		{
 			var reading = (direct ? "direct" : "engine") + (tape ? "/tape" : "/immediate");
 			var span    = Build(grammar, SpanHost, direct, tape, buffered: false);
-			var view    = Build(grammar, ViewHost, direct, tape, buffered: true);
+			var view    = Build(grammar + "\nparse T", ViewHost, direct, tape, buffered: true, trace: false, null, out var unbuffered);
 
 			answers.Add((reading + "/span", Answer(span, input, typeof(string))));
 			answers.Add((reading + "/view", Answer(view, input, typeof(string))));
+
+			// Read over a reader and a stream unless the build said it gives the publication no reader (GRAM5001): a
+			// form missing where nothing said so answers "none", which is no answer expected.
+			if (unbuffered)
+				continue;
+
 			answers.Add((reading + "/reader", Answer(view, input, typeof(TextReader))));
 			answers.Add((reading + "/bytes", Answer(view, input, typeof(Stream))));
 		}
 
-		var given = answers.Where(static one => one.Answer != "none").ToArray();
-
 		Assert.True(
-			given.All(one => one.Answer == expected),
-			$"{grammar} on \"{input}\":\n" + string.Join("\n", given.Select(static one => $"  {one.Reading}: {one.Answer}")));
+			answers.All(one => one.Answer == expected),
+			$"{grammar} on \"{input}\":\n" + string.Join("\n", answers.Select(static one => $"  {one.Reading}: {one.Answer}")));
+	}
+
+	/// <summary>
+	/// The readings the theory above does not ask: a <c>find</c>, a form that begins where it is told, a trace build, a
+	/// yield over a string, a reader and a stream, a grammar that reads segments, and a cycle of Polish notation that a
+	/// lying hook would otherwise enter without end. Each throws the same words, by methods and by the engine, on both
+	/// carriers.
+	/// </summary>
+	[Theory]
+	[InlineData("find",       "T = @Lie:+ & 'a'\nfind T")]
+	[InlineData("positional", "T = @Lie:+ & 'a'\npositional parse T")]
+	[InlineData("traced",     "T = @Lie:+ & 'a'\nparse T")]
+	[InlineData("yield",      "T : @int = @Lie:+ & 'a' => @(1)\nTs : @int[] = T*\nparse Ts as Each yield")]
+	[InlineData("reader",     "T : @int = @Lie:+ & 'a' => @(1)\nTs : @int[] = T*\nparse Ts as Each stream yield")]
+	[InlineData("bytes",      "T : @int = @Lie:+ & 'a' => @(1)\nTs : @int[] = T*\nparse Ts as Each stream bytes yield")]
+	[InlineData("segments",   "T : @int = @Lie:+ & 'a' & eos => @(1)\nTs : @int[] = T*\nparse Ts")]
+	[InlineData("polish",     "T = E & eof\nE = ['0'..'9'] | @Lie:+ & E & E\nparse T")]
+	public void A_broken_mark_throws_in_the_other_readings(string reading, string grammar)
+	{
+		const string expected = "threw @Lie read 0 items, against its mark ':+'";
+
+		var answers = new List<string>();
+
+		foreach (var direct in new[] { true, false })
+		foreach (var tape in new[] { false, true })
+		{
+			var buffered = reading is "reader" or "bytes";
+			var parser   = Build(grammar, buffered ? ViewHost : SpanHost, direct, tape, buffered, trace: reading == "traced", null, out _);
+			var type     = parser.GetType("Probe")!;
+
+			object? Read()
+			{
+				return reading switch
+				{
+					"find"       => type.GetMethod("FindT", [typeof(string)])!.Invoke(null, ["xa"]),
+					"positional" => type.GetMethod("TryParseT", [typeof(string), typeof(int)])!.Invoke(null, ["xa", 1]),
+					"yield"      => type.GetMethod("Each", [typeof(string)])!.Invoke(null, ["a"]),
+					"reader"     => type.GetMethod("Each", [typeof(TextReader), typeof(int?), typeof(int?)])!.Invoke(null, [new StringReader("a"), 1, 1 << 16]),
+					"bytes"      => type.GetMethod("Each", [typeof(Stream), typeof(int?), typeof(int?)])!.Invoke(null, [new MemoryStream("a"u8.ToArray()), 1, 1 << 16]),
+					"segments"   => type.GetMethod("TryParseTs", [typeof(IReadOnlyList<string>)])!.Invoke(null, [new[] { "a" }]),
+					_            => type.GetMethod("TryParseT", [typeof(string)])!.Invoke(null, ["x"]),
+				};
+			}
+
+			string answer;
+
+			try
+			{
+				var read = Read();
+
+				// A lazy form reads when it is walked.
+				if (read is System.Collections.IEnumerable walked)
+					_ = walked.Cast<object?>().Count();
+
+				answer = "read";
+			}
+			catch (TargetInvocationException thrown) when (thrown.InnerException is InvalidOperationException broken)
+			{
+				answer = "threw " + broken.Message;
+			}
+			catch (InvalidOperationException broken)
+			{
+				answer = "threw " + broken.Message;
+			}
+
+			answers.Add($"{(direct ? "direct" : "engine")}/{(tape ? "tape" : "immediate")}: {answer}");
+		}
+
+		Assert.True(answers.All(static one => one.EndsWith(expected, StringComparison.Ordinal)), $"{reading}:\n  " + string.Join("\n  ", answers));
 	}
 
 	/// <summary>A hook with a value of its own, read again for the value under the same mark.</summary>
@@ -296,7 +389,15 @@ public sealed class HookReadLengthTests
 	{
 		foreach (var direct in new[] { true, false })
 		foreach (var tape in new[] { false, true })
+		{
+			var reading = (direct ? "direct" : "engine") + (tape ? "/tape" : "/immediate");
+			var view    = Build(grammar, ViewHost, direct, tape, buffered: true, ValuedResolver.View);
+
 			Assert.Equal(expected, Answer(Build(grammar, SpanHost, direct, tape, buffered: false, ValuedResolver.Instance), input, typeof(string)));
+			Assert.Equal((reading, expected), (reading, Answer(view, input, typeof(string))));
+			Assert.Equal((reading, expected), (reading, Answer(view, input, typeof(TextReader))));
+			Assert.Equal((reading, expected), (reading, Answer(view, input, typeof(Stream))));
+		}
 	}
 
 	/// <summary>A terminal the host measures, alone or after a beginning the lexer reads, held to its mark.</summary>
@@ -326,13 +427,32 @@ public sealed class HookReadLengthTests
 			parse Start
 			""";
 
-		var result = Compile(grammar, lexical: true);
+		// By methods and by the engine: the lexer is the same, and what reads its tokens is not.
+		foreach (var direct in new[] { true, false })
+			Assert.Equal((direct, expected), (direct, LexicalAnswer(grammar, direct, input)));
+	}
+
+	static string LexicalAnswer(string grammar, bool direct, string input)
+	{
+		var options = new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			Direct         = direct,
+			Lexical        = true,
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		};
+
+		var result = MachineAxis.Compile(grammar, options, lowers: direct);
 
 		EmittedCode.Quiet(result.Diagnostics, GramCompiler.Unanchored);
 
 		var text = Assert.Single(result.Sources).Text;
 
 		Assert.Contains("Tokenize_DotGram(", text, StringComparison.Ordinal);
+
+		if (!direct)
+			Assert.Equal(["engine"], MachineAxis.Machines(result));
 
 		// Reads to the next '>' where there is one before a space, and says yes reading nothing at a '!'.
 		var parser = EmittedCode.Compile(text, className: "Probe", declarationMembers: """
@@ -353,18 +473,14 @@ public sealed class HookReadLengthTests
 			}
 			""");
 
-		string answer;
-
 		try
 		{
-			answer = EmittedCode.Match(parser, "Probe", "TryParseStart", input).IsSuccess ? "ok" : "no";
+			return EmittedCode.Match(parser, "Probe", "TryParseStart", input).IsSuccess ? "ok" : "no";
 		}
 		catch (TargetInvocationException thrown) when (thrown.InnerException is InvalidOperationException broken)
 		{
-			answer = "threw " + broken.Message;
+			return "threw " + broken.Message;
 		}
-
-		Assert.Equal(expected, answer);
 	}
 
 	/// <summary>The Polish notation of a host operator table, which the mark lets compile as it did in 0.3.0.</summary>
@@ -388,10 +504,15 @@ public sealed class HookReadLengthTests
 		}
 	}
 
-	/// <summary>Says <c>Count</c> and <c>LieCount</c> hand back an <c>int</c>, as the host's overloads with a value do.</summary>
-	sealed class ValuedResolver : ISymbolResolver
+	/// <summary>
+	/// Says <c>Count</c> and <c>LieCount</c> hand back an <c>int</c>, as the host's overloads with a value do; and, in
+	/// <see cref="View"/>, that the host's recognizers take the input view, as a host read from a reader writes them.
+	/// </summary>
+	sealed class ValuedResolver(bool view) : ISymbolResolver
 	{
-		public static readonly ValuedResolver Instance = new();
+		public static readonly ValuedResolver Instance = new(false);
+
+		public static readonly ValuedResolver View = new(true);
 
 		static readonly PermissiveSymbolResolver Permissive = PermissiveSymbolResolver.Instance;
 
@@ -429,7 +550,7 @@ public sealed class HookReadLengthTests
 
 		public ExternalMethodResolution ResolveExternalMethod(string methodName, ExternalMethodRole role)
 		{
-			return Permissive.ResolveExternalMethod(methodName, role);
+			return view && role == ExternalMethodRole.Recognizer ? ExternalMethodResolution.FoundInput : Permissive.ResolveExternalMethod(methodName, role);
 		}
 
 		public bool Rewinds(string qualifiedName)

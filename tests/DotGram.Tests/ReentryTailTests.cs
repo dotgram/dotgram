@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using DotGram.Generation;
 using DotGram.Grammar;
@@ -256,6 +257,152 @@ public sealed class ReentryTailTests
 	}
 
 	/// <summary>
+	/// Read from a string by methods, the refusal of a counted rule goes as deep as the input is long, one level a
+	/// character: with <c>MaxExtraStacks</c> set, a long refused input ends in <see cref="InsufficientExecutionStackException"/>
+	/// once those stacks are used, and one the stacks hold, or any with no limit, is refused (docs/untrusted-input.md). The
+	/// engine keeps its own stack and refuses the long input under the same limit.
+	/// </summary>
+	/// <remarks>
+	/// Read on a thread of a stack of 1 MiB, so that 20,000 characters need an extra stack wherever the test runs; an
+	/// extra stack holds some 50,000 levels, so 120,000 need more than one. A refusal by methods costs about the square of
+	/// the input (2 s at 20,000 characters, 20 s at 40,000), which is why the refusal is read at the smaller length.
+	/// </remarks>
+	[Fact]
+	public void A_long_refusal_of_a_counted_rule_ends_where_its_extra_stacks_are_used()
+	{
+		const string grammar = "T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)";
+		const string stacks  = """
+
+			#nullable enable
+			public static int Handed;
+			public static void SetStacks(int most) { Limits = ParserLimits.Default.WithMaxExtraStacks(most); }
+			""";
+		const string handing = "static partial void OnHandingOff(ref object? state) { Handed++; }";
+
+		var methods = Build(grammar, direct: true, unchecked_: false, host: LongHost + stacks + handing).Parser.GetType("Probe")!;
+		var engine  = Build(grammar, direct: false, unchecked_: false, host: LongHost + stacks).Parser.GetType("Probe")!;
+
+		Assert.Equal("refused, handed off", Read(methods, 20_000, 1));
+		Assert.Equal("refused, handed off", Read(methods, 20_000, 0));
+		Assert.Equal("InsufficientExecutionStackException", Read(methods, 120_000, 1));
+		Assert.StartsWith("refused", Read(engine, 120_000, 1), StringComparison.Ordinal);
+
+		static string Read(Type parser, int length, int stacks)
+		{
+			var said = "";
+
+			parser.GetField("Handed")!.SetValue(null, 0);
+			parser.GetMethod("SetStacks")!.Invoke(null, [stacks]);
+
+			var thread = new System.Threading.Thread(
+				() =>
+				{
+					try
+					{
+						var match = parser.GetMethod("TryParseT", [typeof(string)])!.Invoke(null, [new string('b', length)])!;
+
+						said = (bool)match.GetType().GetProperty("IsSuccess")!.GetValue(match)! ? "read" : "refused";
+					}
+					catch (TargetInvocationException thrown)
+					{
+						said = thrown.InnerException!.GetType().Name;
+					}
+				},
+				1024 * 1024);
+
+			thread.Start();
+			thread.Join();
+			parser.GetMethod("SetStacks")!.Invoke(null, [0]);
+
+			return said + ((int)parser.GetField("Handed")!.GetValue(null)! > 0 && said == "refused" ? ", handed off" : "");
+		}
+	}
+
+	/// <summary>
+	/// A counted rule read a collection's element at a time and found inside a text: every input up to five characters
+	/// ends, in every form that reads it, and answers as the language says. The recognizer reads nothing, so <c>A</c> is
+	/// <c>a</c> and then any number of <c>b</c>, and <c>T</c> that and a <c>c</c>; the parser without the count goes
+	/// round on nearly every one of these inputs.
+	/// </summary>
+	[Theory]
+	[InlineData(true,  CarrierKind.Auto)]
+	[InlineData(true,  CarrierKind.Deferred)]
+	[InlineData(false, CarrierKind.Auto)]
+	[InlineData(false, CarrierKind.Deferred)]
+	public void A_counted_rule_yielded_and_found_ends_and_answers_as_the_language_says(bool direct, CarrierKind carrier)
+	{
+		const string grammar = """
+			Ts : @int[] = T*
+			T  : @int   = A & 'c' => @(1)
+			A  = 'a' | @Still & A & 'b' & when @(true)
+			""";
+		const string publish = "parse Ts as Each yield\nparse Ts as Streamed stream yield\nfind T";
+
+		var parser   = Build(grammar, direct, unchecked_: false, buffered: true, host: Host + ViewOverloads, publish: publish, carrier: carrier).Parser;
+		var compared = 0;
+
+		foreach (var input in Inputs("abc", 5))
+		{
+			var whole = Regex.IsMatch(input, "^(ab*c)*$");
+			var each  = Walked(parser, "Each", input);
+
+			Assert.True(each != "LOOP", $"Each \"{input}\" goes round");
+			Assert.True(whole == !each.Contains(" threw ", StringComparison.Ordinal), $"Each \"{input}\": {each}");
+
+			foreach (var form in new[] { "Streamed reader", "Streamed stream" })
+				Assert.True(Walked(parser, form, input) == each, $"{form} \"{input}\": {Walked(parser, form, input)}, where Each read {each}");
+
+			var found    = Walked(parser, "FindT", input);
+			var expected = string.Join(",", Regex.Matches(input, "ab*c").Select(static one => "@" + one.Index));
+
+			Assert.True(found == expected, $"FindT \"{input}\": {found} against {expected}");
+			compared++;
+		}
+
+		Assert.True(compared > 300, $"{compared} inputs compared");
+	}
+
+	/// <summary>The recognizers of <see cref="Host"/> over the input view, for a reader and a stream, counted alike.</summary>
+	const string ViewOverloads = """
+		static bool Still(ParserInput<char> input, ref int p) { Count(); return true; }
+		static bool Still(ParserInput<byte> input, ref int p) { Count(); return true; }
+		""";
+
+	/// <summary>What a lazy form handed over, item by item, or what it threw; <c>LOOP</c> where the recognizers went past their cap.</summary>
+	static string Walked(Assembly parser, string form, string input)
+	{
+		var type = parser.GetType("Probe")!;
+
+		type.GetMethod("Reset")!.Invoke(null, null);
+
+		var items = new List<string>();
+
+		try
+		{
+			var read = form switch
+			{
+				"Each"            => type.GetMethod("Each", [typeof(string)])!.Invoke(null, [input]),
+				"Streamed reader" => type.GetMethod("Streamed", [typeof(TextReader), typeof(int?), typeof(int?)])!.Invoke(null, [new StringReader(input), null, 1 << 20]),
+				"Streamed stream" => type.GetMethod("Streamed", [typeof(Stream), typeof(int?), typeof(int?)])!.Invoke(null, [new MemoryStream(Encoding.ASCII.GetBytes(input)), null, 1 << 20]),
+				_                 => type.GetMethod(form, [typeof(string)])!.Invoke(null, [input]),
+			};
+
+			foreach (var item in (System.Collections.IEnumerable)read!)
+				items.Add(item is { } match && match.GetType().GetProperty("Position") is { } position ? $"@{position.GetValue(match)}" : $"{item}");
+
+			return string.Join(",", items);
+		}
+		catch (Exception thrown) when ((thrown as TargetInvocationException)?.InnerException?.Message == "went round" || thrown.Message == "went round")
+		{
+			return "LOOP";
+		}
+		catch (FormatException refused)
+		{
+			return string.Join(",", items) + " threw " + refused.Message;
+		}
+	}
+
+	/// <summary>
 	/// A cycle that may come back with nothing read after the call back, whose call back something besides the rest of
 	/// its alternative sees (here a repetition marked recover), whose reading depends on a value it builds or on the
 	/// context, or that a strength reads, is not cut at once but counted, in every reading form: every input it is given
@@ -433,7 +580,9 @@ public sealed class ReentryTailTests
 		return (answer, counters.Sum(static counter => (long)counter.GetValue(null)!));
 	}
 
-	static (Assembly Parser, string Source) Build(string grammar, bool direct, bool unchecked_, bool buffered = false, string? host = null, bool counts = false)
+	static (Assembly Parser, string Source) Build(
+		string grammar, bool direct, bool unchecked_, bool buffered = false, string? host = null, bool counts = false, string publish = "parse T",
+		CarrierKind carrier = CarrierKind.Auto)
 	{
 		GramCompilation result;
 
@@ -443,10 +592,11 @@ public sealed class ReentryTailTests
 
 		try
 		{
-			result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+			result = GramCompiler.Compile(grammar + "\n" + publish, new GramCompilerOptions
 			{
 				ClassName      = "Probe",
 				Direct         = direct,
+				Carrier        = carrier,
 				BufferedInput  = buffered,
 				BufferedBytes  = buffered,
 				CountRules     = counts,

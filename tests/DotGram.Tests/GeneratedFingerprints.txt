@@ -1,0 +1,35 @@
+# What the generator writes for each grammar the packages ship: `package/file fingerprint`.
+# GeneratedFingerprintTests holds the build to it. Written by the test, not by hand:
+# DOTGRAM_RECORD_GENERATED_FINGERPRINTS=1.
+DotGram.ExpressionLanguage/DotGram.Attributes.g.cs dd4df587c2f086ce
+DotGram.ExpressionLanguage/DotGram.ExpressionLanguage.ExpressionParser.g.cs cc9c6446fd1727de
+DotGram.ExpressionLanguage/Microsoft.CodeAnalysis.EmbeddedAttribute.cs 6a64194fee5533b2
+DotGram.Finance/DotGram.Attributes.g.cs dd4df587c2f086ce
+DotGram.Finance/DotGram.Finance.Fix.FixGrammar.g.cs 4893c66bc90b24dc
+DotGram.Finance/Microsoft.CodeAnalysis.EmbeddedAttribute.cs 6a64194fee5533b2
+DotGram.QueryLanguage/DotGram.Attributes.g.cs dd4df587c2f086ce
+DotGram.QueryLanguage/DotGram.QueryLanguage.QlGrammar.g.cs b9e2bd2ebb932612
+DotGram.QueryLanguage/Microsoft.CodeAnalysis.EmbeddedAttribute.cs 6a64194fee5533b2
+DotGram.Sql/DotGram.Attributes.g.cs dd4df587c2f086ce
+DotGram.Sql/DotGram.Sql.PostgreSql.PostgreSqlParser.Located.g.cs 51f68ff6c3eff49a
+DotGram.Sql/DotGram.Sql.PostgreSql.PostgreSqlParser.g.cs 784eb9f177cdad8e
+DotGram.Sql/DotGram.Sql.PostgreSql.PostgreSqlParser.gram-shared.g.cs a832ca3531ef0aa9
+DotGram.Sql/DotGram.Sql.Standard.Sql92Parser.g.cs 7fa1d846e140aa23
+DotGram.Sql/DotGram.Sql.Standard.SqlStandardParser.g.cs 78f3028874ec9ac8
+DotGram.Sql/DotGram.Sql.TransactSql.TransactSqlParser.g.cs 68bd0c790f1938b0
+DotGram.Sql/Microsoft.CodeAnalysis.EmbeddedAttribute.cs 6a64194fee5533b2
+DotGram.Web/DotGram.Attributes.g.cs dd4df587c2f086ce
+DotGram.Web/DotGram.Web.Rfc3339.g.cs 8703617b88a16d97
+DotGram.Web/DotGram.Web.Rfc3986.g.cs 7f6c18c16b5477dc
+DotGram.Web/DotGram.Web.Rfc5322.g.cs f70fc8e340afe37e
+DotGram.Web/DotGram.Web.Rfc5646.g.cs 551fa1ced5f946fa
+DotGram.Web/DotGram.Web.Rfc6265.g.cs 6692f959167d6f4d
+DotGram.Web/DotGram.Web.Rfc6266.g.cs 6effcf4be4261d36
+DotGram.Web/DotGram.Web.Rfc6570.g.cs 76fb69b4a6a07be2
+DotGram.Web/DotGram.Web.Rfc6901.g.cs 196b5c137305ff0a
+DotGram.Web/DotGram.Web.Rfc7239.g.cs 31a47092f959aa4b
+DotGram.Web/DotGram.Web.Rfc8259.g.cs ebf5b0dbd5ad7dd5
+DotGram.Web/DotGram.Web.Rfc8288.g.cs 8b8c5a26851ed9c4
+DotGram.Web/DotGram.Web.Rfc9110.g.cs 4b472e37c0b3d681
+DotGram.Web/DotGram.Web.Rfc9651.g.cs 0193979f690a0cff
+DotGram.Web/Microsoft.CodeAnalysis.EmbeddedAttribute.cs 6a64194fee5533b2
