@@ -1017,6 +1017,7 @@ sealed class Cell(int rule, int start, string kappa)
 	public readonly List<int> Ends = [];
 	public readonly Dictionary<int, int> Index = [];
 	public bool Complete;
+	public bool Claimed;
 	public long Returns;
 	public HashSet<(long, long)>? Marks;
 
@@ -1064,6 +1065,7 @@ sealed class Entry
 	public Cell? Cell;
 	public (long, long) Sig;
 	public long Returns;
+	public bool Would;
 }
 
 /// <summary>The machine: ways back on a stack, popped where a reading fails; plain, or with the memo.</summary>
@@ -1143,6 +1145,13 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	public static string Broken = Environment.GetEnvironmentVariable("MODEL_BREAK") ?? "";
 
 	/// <summary>How often each path of the memo was taken, over every machine: that a differential reached them at all.</summary>
+	// The Critic's probes: how often a maker was exhausted with a longer list, with the list not yet called complete, with
+	// an answer lost; an answer appended to a list after that event; a mark nothing came through that another strength
+	// had set, and what came of the reading it would have cut.
+	public static long GrowthEnd, GrowthEndIncomplete, GrowthEndLost, AppendAfterGrowthEnd, PowerWouldCut, PowerCameThrough, PowerNothing;
+
+	readonly Dictionary<(long, long, string, int), int> _failedByPower = [];
+
 	public static long ServedFirst, ServedNext, SwitchedAtReturn, SwitchedAtEnd, ServedThenRead, Duplicates, CutByCell, CutByPlace, Completed, CutByCount, RereadCount, CutByWanted;
 
 	public Outcome Parse()
@@ -1747,6 +1756,9 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 						}
 						else
 						{
+							if (cell.Claimed)
+								AppendAfterGrowthEnd++;
+
 							cell.Index[_p] = cell.Ends.Count;
 							cell.Ends.Add(_p);
 							gen.Aux++;
@@ -1942,7 +1954,12 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 			return false;
 		}
 
-		Push(new Entry { Kind = Full ? 8 : 6, Cell = cell, Sig = sig, Returns = cell.Returns });
+		var would = _failedByPower.TryGetValue((sig.Item1, sig.Item2, PlaceKappa(cell, _p), PlaceClass(cell, _look, _negating, _inner) & 3), out var power) && power != cell.Power;
+
+		if (would)
+			PowerWouldCut++;
+
+		Push(new Entry { Kind = Full ? 8 : 6, Cell = cell, Sig = sig, Returns = cell.Returns, Would = would });
 
 		return true;
 	}
@@ -2129,6 +2146,14 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 	{
 		var cell = entry.Cell!;
 
+		if (entry.Would)
+		{
+			if (cell.Returns == entry.Returns)
+				PowerNothing++;
+			else
+				PowerCameThrough++;
+		}
+
 		// Over the limit, and where the cell lost an answer a reading through here may have ended at: not remembered.
 		if (Full || cell.Lost)
 			return;
@@ -2137,7 +2162,10 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 
 		// No reading of the rule came through here: nothing can, whatever entered the rule.
 		if (cell.Returns == entry.Returns)
+		{
 			_failed.Add((entry.Sig.Item1, entry.Sig.Item2, PlaceKappa(cell, entry.P), PlaceClass(cell, entry.Look, entry.Negating, entry.Inner)));
+			_failedByPower[(entry.Sig.Item1, entry.Sig.Item2, PlaceKappa(cell, entry.P), PlaceClass(cell, entry.Look, entry.Negating, entry.Inner) & 3)] = cell.Power;
+		}
 		else if (Broken == "globalmarks")
 			_failed.Add((entry.Sig.Item1, entry.Sig.Item2, "", PlaceClass(cell, entry.Look, entry.Negating, entry.Inner)));
 		else
@@ -2243,6 +2271,18 @@ sealed class Machine(Grammar g, string text, bool armed, long limit)
 					// What another reading of the same entry added since is this one's to be served.
 					if (cell.Ends.Count > entry.Aux && Broken is not ("nogrowth" or "nogrowthend"))
 					{
+						GrowthEnd++;
+
+						if (!cell.Complete)
+						{
+							GrowthEndIncomplete++;
+
+							if (cell.Lost)
+								GrowthEndLost++;
+							else
+								cell.Claimed = true;
+						}
+
 						// (A variant: the list is called complete here, one event early.)
 						if (Broken == "eagergrowth")
 							cell.Complete = true;

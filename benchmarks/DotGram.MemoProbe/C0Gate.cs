@@ -27,6 +27,9 @@ static partial class C0Gate
 	{
 		switch (args.Length > 1 ? args[1] : "")
 		{
+			case "critic":
+				return Critic(args);
+
 			// c0 gram "<rules>"                    the grammar as the generator reads it
 			case "gram":
 				Console.Write(args[2].StartsWith("inline:", StringComparison.Ordinal) ? C0Convert.ToGramInline(C0Text.Parse(args[2][7..]), find: true) : C0Convert.ToGram(C0Text.Parse(args[2]), find: true));
