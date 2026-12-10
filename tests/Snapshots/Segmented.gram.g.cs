@@ -909,7 +909,7 @@ namespace DotGram.Snapshots
 
 					var q0 = -1;
 
-					q0 = ReadPart3_Std_Quoted_0(p);
+					q0 = ReadPart0_Std_Quoted_0(p);
 
 					if (q0 < 0)
 					{
@@ -919,22 +919,6 @@ namespace DotGram.Snapshots
 
 					p = q0;
 				}
-				return p;
-			}
-
-			public int ReadPart3_Std_Quoted_0(int pos)
-			{
-				var p = pos;
-				failure.Looking++;
-				var q0 = ReadPart1_Std_Quoted_0(p);
-				failure.Looking--;
-
-
-				if (q0 >= 0)
-					return -1;
-				var q1 = Read_any(p);
-				if (q1 < 0) return -1;
-				p = q1;
 				return p;
 			}
 
