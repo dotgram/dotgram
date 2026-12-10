@@ -107,6 +107,37 @@ public sealed class RefusalAgreementTests
 			""",
 			false, "q", "az", "c", "azx"),
 
+		// A choice that keeps no way back to the alternatives after the first on the character standing there, inside
+		// braces: what they want is not said, since nothing would come back for them (A_choice_s_way_back_is_kept).
+		["wayBackBraced"] = new(
+			"""
+			Row = { 'a'* | 'b' } & 'c'
+			parse Row
+			""",
+			false, "d") { Alphabet = "abcd", Max = 3 },
+
+		// A look outside any lexeme refuses where it began and names nothing: neither itself, nor what its body wanted,
+		// nor what its body read and gave back. The engine read a look of one character as a test and named it, kept what
+		// a positive look's body wanted, and recorded what a negative look's body gave back.
+		["looks"] = new(
+			"""
+			Row  = ?!'a' & ?=("b" & "c") & ?!("bc"+ & 'b') & Tail
+			Tail = ['a'..'c']+ & ';'
+			parse Row
+			""",
+			false, "bc;", "a", "bcb;", "bd") { Alphabet = "abc;", Max = 4 },
+
+		// A lexeme a publication also reads from the top, named where another rule calls it: the engine's call of it,
+		// which builds a value, named it nowhere, while the methods named it.
+		["calledPublication"] = new(
+			"""
+			Row  : @string = w: Word & ';' => @(w)
+			Word : @string = ['a'..'b'] => @("w")
+			parse Row
+			find Word
+			""",
+			false, "c", ";") { Apart = ["FindWord"], Alphabet = "ab;c", Max = 2 },
+
 		// A rule that reads one lexeme, named where a repetition of it could not begin.
 		["lexeme"] = new(
 			"""
@@ -360,6 +391,34 @@ public sealed class RefusalAgreementTests
 	}
 
 	/// <summary>
+	/// A choice that keeps no way back to its alternatives after the first, where none of them can begin on the character
+	/// standing there, keeps it in a reading that records: what they want is said where the parse comes back for them, as
+	/// the methods' reader, which keeps every way back, says it. Over a string: a buffered form does not name the turn of
+	/// <c>"ab"*</c> refused where it began, in any rendering, before this change as after it.
+	/// </summary>
+	[Theory]
+	[InlineData("b",   "no@0 Expected \"ab\", 'c' or \"aa\".")]
+	[InlineData("",    "no@0 Expected \"ab\", 'c' or \"aa\".")]
+	[InlineData("aab", "no@2 Expected 'c'.")]
+	[InlineData("abb", "no@2 Expected \"ab\" or 'c'.")]
+	public void A_choice_s_way_back_is_kept(string input, string expected)
+	{
+		const string Grammar = """
+			Row = ("ab"* | "aa") & 'c'
+			parse Row
+			""";
+
+		foreach (var rendering in Renderings)
+		{
+			var result   = GramCompiler.Compile(Grammar, Options(rendering, buffered: false));
+			var assembly = EmittedCode.Compile(result.Sources[0].Text, "Grammar", sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+			var match    = EmittedCode.Match(assembly, "Grammar", "TryParseRow", input);
+
+			Assert.Equal(expected, $"no@{match.Position} {match.Error}");
+		}
+	}
+
+	/// <summary>
 	/// A buffered yield over a trace build tells the sink of the refusal it throws, as every other form
 	/// tells it, in the words it throws: the sink was handed nothing of an element a reader refused.
 	/// </summary>
@@ -420,7 +479,8 @@ public sealed class RefusalAgreementTests
 				return ((IEnumerable)each.Invoke(null, arguments)!).Cast<object>().ToList();
 			})])!;
 
-			Assert.Equal("3 Expected \"ab\", \"ac\", 'b' or end of input.;", heard);
+			// Row is published as well, and named all the same where the collection calls it.
+			Assert.Equal("3 Expected Row or end of input.;", heard);
 		}
 	}
 

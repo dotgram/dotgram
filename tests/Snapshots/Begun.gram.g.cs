@@ -2360,7 +2360,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S25;
 							}
-							goto S24;
+							if (failure.Quiet) goto S24;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 25, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2517,7 +2517,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S37;
 							}
-							goto S36;
+							if (failure.Quiet) goto S36;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 37, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2616,7 +2616,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S44;
 							}
-							goto S43;
+							if (failure.Quiet) goto S43;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 44, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2708,7 +2708,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S51;
 							}
-							goto S50;
+							if (failure.Quiet) goto S50;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 51, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3069,7 +3069,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S76;
 							}
-							goto S75;
+							if (failure.Quiet) goto S75;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 76, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3168,7 +3168,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S83;
 							}
-							goto S82;
+							if (failure.Quiet) goto S82;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 83, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3260,7 +3260,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S90;
 							}
-							goto S89;
+							if (failure.Quiet) goto S89;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 90, p, call, atomic, repeat, lookahead, 0));
 					}
