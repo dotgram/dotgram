@@ -58,7 +58,10 @@ namespace DotGram.Examples.Languages;
 		Word         = [\p{L} | '_']
 		WordOrDigit  = [\p{L} | \p{Nd} | '_']
 
-		Identifier   = Word & WordOrDigit*
+		// In braces, as Std.Identifier is (§3.2): read whole, an identifier is never given back
+		// as a shorter one, so `state:AB=x` is not also `state:A` before a rule `B=x`, and a
+		// refused list of declarations is not read again in every such cut.
+		Identifier   = { Word & WordOrDigit* }
 		Int          = ['0'..'9']+
 
 		Hex          = ['0'..'9' | 'a'..'f' | 'A'..'F']
