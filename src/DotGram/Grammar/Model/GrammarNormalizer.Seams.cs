@@ -137,10 +137,10 @@ sealed partial class GrammarNormalizer
 						? node
 						: new Node.Construct(built, how);
 
-				case Node.Lookahead(var positive, var seen):
+				case Node.Lookahead { Body: var seen } look:
 					return Hoist(seen) is var looked && ReferenceEquals(looked, seen)
 						? node
-						: new Node.Lookahead(positive, looked);
+						: look with { Body = looked };
 
 				// Inside a binding: what the body reads, start to end, is the same text after the
 				// move. No seam moves across its edge, since the binding is no seam.

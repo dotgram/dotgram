@@ -174,7 +174,7 @@ sealed partial class GrammarNormalizer
 						? node
 						: Kept(node, new Node.Construct(built, how));
 
-				case Node.Lookahead(var positive, var seen):
+				case Node.Lookahead { Body: var seen }:
 				{
 					looking++;
 
@@ -182,7 +182,7 @@ sealed partial class GrammarNormalizer
 
 					looking--;
 
-					return ReferenceEquals(looked, seen) ? node : Kept(node, new Node.Lookahead(positive, looked));
+					return ReferenceEquals(looked, seen) ? node : Kept(node, ((Node.Lookahead)node) with { Body = looked });
 				}
 
 				// A binding was lifted out of its own repetitions while lowering; what is left is

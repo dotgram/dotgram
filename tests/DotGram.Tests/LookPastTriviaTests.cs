@@ -3,6 +3,9 @@ using System.Linq;
 
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Binding;
+using DotGram.Grammar.Model;
+using DotGram.Grammar.Parsing;
 using DotGram.Language;
 
 using Xunit;
@@ -116,6 +119,7 @@ public sealed class LookPastTriviaTests
 
 		// A look inside the trivia's own rules tests where it stands: the seams are taken out of them.
 		new("in the trivia itself", Spaced("(' ' | '<' & (?!'>' & any)* & '>')*", "Let = Name & Name"), [Yes("a < > b"), Yes("a <c> b"), No("a < b")]),
+		new("through a template and a rebinding", Spaced(Unbraced, Templated), [No("let in do"), No("let x do"), Yes("let x let"), Yes("let x in"), Yes("let @x in")]),
 		new("in a rule the trivia calls", Spaced("(' ' | Comment)*", "Comment = '<' & (?!'>' & any)* & '>'\nLet = Name & Name"), [Yes("a < > b"), Yes("a <c> b"), No("a < b")]),
 		new("in a rule the trivia calls, braced", Spaced("{ (' ' | Comment)* }", "Comment = '<' & (?!'>' & any)* & '>'\nLet = Name & Name"), [Yes("a < > b"), Yes("a <c> b"), No("a < b")]),
 		new("in the trivia itself, braced", Spaced("{ (' ' | '<' & (?!'>' & any)* & '>')* }", "Let = Name & Name"), [Yes("a < > b"), Yes("a <c> b"), No("a < b")]),
@@ -130,7 +134,36 @@ public sealed class LookPastTriviaTests
 		new("split: heading an alternative", Split(Braced, "Let = \"let\" & (?!Keyword & Mod? & Name | '(' & Name & ')')"), [No("let in"), Yes("let (in)"), Yes("let x")], Lexical: true),
 	];
 
+	/// <summary>A look in a template's body, specialised twice, once under a rebinding.</summary>
+	const string Templated =
+		"Other   = \"do\"\n" +
+		"Ident(kw) = ?!kw & '@'? & Name\n" +
+		"Let = \"let\" & Ident(Keyword) & (Ident(Keyword) with (Keyword = Other))";
+
 	public static TheoryData<string> Names => [.. Rows.Select(static row => row.Name)];
+
+	/// <summary>
+	/// A look past the trivia keeps saying so through every rewrite of the grammar: a template specialised, a rebinding,
+	/// the passes that rebuild a rule's body. One rebuilt without it still runs the same, but every proof that reads
+	/// the operand it tests, and the warning, would no longer see it.
+	/// </summary>
+	[Fact]
+	public void No_look_past_the_trivia_loses_its_flag()
+	{
+		var graph = GrammarNormalizer.Normalize(
+			GrammarBinder.Bind(
+				GramParser.Parse(GramLexer.Tokenize(Spaced(Unbraced, Templated), RoslynCSharpScanner.Instance)).File));
+
+		var seams = graph.Trivia.Values.OfType<Node.Call>().Select(static call => call.Rule).ToHashSet();
+		var looks = graph.Bodies.Values.SelectMany(NodeWalk.Descendants).OfType<Node.Lookahead>().ToList();
+
+		Assert.Contains(looks, static look => look.PastTrivia);
+		Assert.DoesNotContain(
+			looks,
+			look => !look.PastTrivia &&
+				look.Body is Node.Sequence { Nodes: [Node.Atomic(Node.Call(var called, _)), _] } &&
+				seams.Contains(called));
+	}
 
 	/// <summary>The ways a row is compiled: over characters or tokens, a carrier, the engine or methods.</summary>
 	static IEnumerable<(string Way, GramCompilerOptions Options)> Ways(Row row)
@@ -191,6 +224,7 @@ public sealed class LookPastTriviaTests
 	[InlineData(Unbraced, "Var = Name ~ ?='\\n'\nLet = Var & Name", false)]
 	[InlineData(Unbraced, "Kw = \"end\" & ?!['a'..'z']\nLet = Kw & Name", false)]
 	[InlineData("{ (Std.Spacing | Std.LineComment(\"//\"))* }", "Let = Name & ?!'/' & Name", false)]
+	[InlineData("' '+ | '\\t'*", "Let = Name & ?='\\t' & ' ' & '\\t' & Name", false)]
 	public void A_look_that_answers_the_same_everywhere_is_told(string trivia, string rules, bool told)
 	{
 		var result = GramCompiler.Compile(

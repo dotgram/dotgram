@@ -719,7 +719,7 @@ sealed partial class GrammarNormalizer
 			Node.Atomic   (var body)                                                => new Node.Atomic(SpliceWithSites(body, rewrites)),
 			Node.Marked   (var body, var text)                                      => new Node.Marked(SpliceWithSites(body, rewrites), text),
 			Node.Repeat   (var body, var min, var max)                              => new Node.Repeat(SpliceWithSites(body, rewrites), min, max),
-			Node.Lookahead(var positive, var body)                                  => new Node.Lookahead(positive, SpliceWithSites(body, rewrites)),
+			Node.Lookahead look                                                     => look with { Body = SpliceWithSites(look.Body, rewrites) },
 			Node.Behind   (var test)                                                => new Node.Behind(Same(test)),
 			Node.Reading  (var readings)                                            => new Node.Reading(readings),
 			Node.Capture  (var name, var body)                                      => new Node.Capture(name, SpliceWithSites(body, rewrites)),

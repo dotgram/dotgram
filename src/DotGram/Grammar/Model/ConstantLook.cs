@@ -119,6 +119,11 @@ static class ConstantLook
 	}
 
 	/// <summary>The characters the trivia reads up: after it, the next character is none of them.</summary>
+	/// <remarks>
+	/// Over a choice, the characters every alternative reads up: the trivia is kept as one alternative read it, and
+	/// after <c>' '+ | '\t'*</c> has read spaces a tab may come next. Inside one turn of a repetition the alternatives
+	/// add up instead (<see cref="Single"/>): the repetition takes another turn while any of them matches.
+	/// </remarks>
 	static FirstSets.First Swallowed(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
 	{
 		return node switch
@@ -126,7 +131,7 @@ static class ConstantLook
 			Node.Repeat(var turn, _, null)     => Single(turn, graph, []),
 			Node.Repeat(var once, 0, 1)        => Swallowed(once, graph, seen),
 			Node.Atomic(var kept)              => Swallowed(kept, graph, seen),
-			Node.Choice(var alternatives)      => alternatives.Aggregate(FirstSets.First.None, (all, one) => all.Or(Swallowed(one, graph, seen))),
+			Node.Choice(var alternatives)      => alternatives.Skip(1).Aggregate(Swallowed(alternatives[0], graph, seen), (all, one) => all.And(Swallowed(one, graph, seen))),
 			Node.Call(var called, { Count: 0 }) when seen.Add(called) && graph.Bodies.TryGetValue(called, out var body)
 			                                   => Swallowed(body, graph, seen),
 			_                                  => FirstSets.First.None,

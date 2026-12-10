@@ -235,10 +235,10 @@ sealed partial class GrammarNormalizer
 						? node
 						: new Node.Construct(body2, how);
 
-				case Node.Lookahead(var positive, var seen):
+				case Node.Lookahead { Body: var seen } look:
 					return Inline(seen) is var looked && ReferenceEquals(looked, seen)
 						? node
-						: new Node.Lookahead(positive, looked);
+						: look with { Body = looked };
 
 				// A source reads what the forwarder read, so the text a binding records is the same.
 				case Node.Bind bind:
