@@ -171,8 +171,29 @@ static class SharedRecursion
 
 		var over = lexical?.Syntax ?? graph;
 
-		return new Search(over, lexical?.Inventory, scale).Run();
+		var result = new Search(over, lexical?.Inventory, scale).Run();
+
+		// Scratch: every result of the search, for comparing two builds.
+#pragma warning disable RS1035
+		if (Environment.GetEnvironmentVariable("DOTGRAM_SR_DUMP") is { Length: > 0 } dump)
+		{
+			var line = new StringBuilder();
+
+			line.Append($"rules={result.Rules} cycles={result.Cycles} recursive={result.Recursive} choices={result.Choices} pairs={result.Pairs} pastStates={result.PastStates} pastDepth={result.PastDepth} callsCut={result.CallsCut} work={result.Work} budget={result.Budget} pastSpread={result.PastSpread} pastEffort={result.PastEffort} scale={scale}");
+			line.Append(" incomplete=[" + string.Join(",", result.Incomplete.Select(static r => r.Name)) + "]");
+
+			foreach (var pair in result.Found)
+				line.Append($" | {pair.Rule.Name} {pair.Shape} {pair.First}/{pair.Second} L{pair.Level} g={pair.Guarded} w={pair.Witness} j={string.Join(";", pair.Joint.Select(static j => string.Join(",", j.Select(static r => r.Name))))}");
+
+			lock (DumpLock)
+				System.IO.File.AppendAllText(dump, line.ToString().Replace("\n", "\\n") + "\n");
+		}
+
+#pragma warning restore RS1035
+		return result;
 	}
+
+	static readonly object DumpLock = new();
 
 	/// <summary>The rest of a reading: a node to read or a rule to return from, then the rest. Interned, so compared by reference.</summary>
 	/// <remarks>
