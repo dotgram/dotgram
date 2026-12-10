@@ -5073,7 +5073,7 @@ sealed partial class Machine
 				var glued = Reserve(out var atGlue);
 
 				atGlue.Line(
-					"if (p > 0 && p < text.Length && " +
+					"if (p > failure.First && p < text.Length && " +
 					"parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p])");
 
 				using (atGlue.Block(""))
@@ -7195,6 +7195,10 @@ sealed partial class Machine
 			Node.Literal(var text)    => text.Length == 1,
 			Node.Atomic (var kept)    => FailsWhereItBegan(kept),
 			Node.Marked (var kept, _) => FailsWhereItBegan(kept),
+
+			// A token that has to touch the last: the glue reads nothing, so where it refuses the
+			// token's test would have refused too (LexicalSplit.Gaps.cs).
+			Node.Sequence([Node.Glue, var touching]) => FailsWhereItBegan(touching),
 			_                         => false,
 		};
 	}
@@ -10739,6 +10743,14 @@ sealed partial class Machine
 
 	/// <summary>Whether a reading counts how many readings of the trivia it is inside: only where a rule is shared (<see cref="Shared"/>).</summary>
 	internal bool CountsSeam => Tag != MachineTag.Seam && Shared.Count > 0;
+
+	/// <summary>
+	/// Whether this machine asks two tokens whether they touch, which it asks past the token its reading
+	/// began at (the failure's <c>First</c>, Support.FirstField).
+	/// </summary>
+	internal bool Glues => _glues ??= OverKinds && _graph.Bodies.Values.Any(static body => NodeWalk.Descendants(body).Any(static node => node is Node.Glue));
+
+	bool? _glues;
 
 	/// <summary>The rules the trivia of each namespace is: what a reading enters the seam by.</summary>
 	HashSet<RuleSymbol> SeamRoots => _seamRoots ??= new HashSet<RuleSymbol>(_graph.Trivia.Values.OfType<Node.Call>().Select(static call => call.Rule));

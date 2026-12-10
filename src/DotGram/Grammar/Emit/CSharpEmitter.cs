@@ -1292,6 +1292,8 @@ static partial class CSharpEmitter
 				// How many readings of the trivia a reading is inside, where a rule both the trivia and
 				// the grammar call records as the call stands (Machine.CountsSeam).
 				(machines.Exists(static compiled => compiled.Machine.CountsSeam) ? FailureFields.Seaming : 0) |
+				// The token a reading over tokens began at, which a glue lets through (Machine.Glues).
+				(machines.Exists(static compiled => compiled.Machine.Glues) ? FailureFields.First : 0) |
 				// A reading whose failure nothing reads records none (Q7.2): a `find` over text, and the
 				// lexer measuring or valuing a token again.
 				(quietField ? FailureFields.Quiet : 0) |
@@ -2748,6 +2750,15 @@ static partial class CSharpEmitter
 			return $"new {FailureType} {{ Limits = failure.Limits{(unasked ? ", Unasked = true" : "")} }}";
 		}
 
+		// The token a reading over tokens begins at, where it is not the first of its tokens: a reading
+		// from a position over the tokens of the whole text. A glue lets that token through as the
+		// first token of the reading (Support.FirstField).
+		void First(string begins)
+		{
+			if (overKinds && begins != "0" && compiled.Machine.Glues)
+				file.Line($"failure.First = {begins};");
+		}
+
 		// A refusal the call answers with, told to the sink on its way out in a trace build.
 		void Refusing(string line)
 		{
@@ -3187,6 +3198,7 @@ static partial class CSharpEmitter
 								: "var parserWhole = global::System.MemoryExtensions.AsMemory(input);");
 
 				file.Line($"var failure = {Fresh(quietFirst)};");
+				First(positional ? begins : "0");
 				file.Line();
 				Begun(positional ? begins : "0", windowed);
 				Reads($"{(positional ? reader : WholeOf(publication.Rule))}(text, {(positional ? begins : "0")}{hands})", declare: true);
@@ -3456,6 +3468,7 @@ static partial class CSharpEmitter
 					file.Line("var mark    = context.Mark();");
 
 				file.Line($"var failure = {Fresh(quietFirst)};");
+				First(begins);
 				file.Line();
 				Begun(begins, windowed);
 				Reads($"{reader}(text, {begins}{hands})", declare: true);
@@ -3473,6 +3486,7 @@ static partial class CSharpEmitter
 							file.Line("context.Rollback(mark);");
 
 						file.Line($"failure = {Again(unasked)};");
+						First(begins);
 						Begun(begins, windowed, declare: false);
 						Reads(
 							$"{reader}(text, {begins}" +

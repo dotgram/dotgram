@@ -246,11 +246,10 @@ public sealed class JoinedTriviaTests
 	}
 
 	/// <summary>
-	/// Turns that are a choice meet with no seam between them, over tokens as over characters: the reading over tokens
-	/// has no single answer for the first turn, which a seam stands before, and the later ones, which touch the turn
-	/// before, where each turn is a piece of a joined string, so the grammar is read over characters (GRAM5004). It
-	/// reads what it read over tokens where the turns touch, and refuses trivia between two of them, which over tokens
-	/// it read.
+	/// Turns that are a choice meet with no seam between them, over tokens as over characters: the reading reads what
+	/// it read over tokens where the turns touch, with the same value, and refuses trivia between two of them, which
+	/// over tokens it read. Where the first turn stands past a seam and each turn is a piece of a joined string, the
+	/// first turn cannot be written out in front of the others, and the grammar is read over characters (GRAM5004).
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(ChoiceTurns))]
@@ -260,7 +259,7 @@ public sealed class JoinedTriviaTests
 			grammar + "\nparse Start",
 			new GramCompilerOptions { ClassName = "Grammar", Lexical = true, Carrier = carrier, Direct = direct, CSharpScanner = RoslynCSharpScanner.Instance });
 
-		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM5004");
+		Assert.Equal(!grammar.Contains("Start : @string = (Word", StringComparison.Ordinal), result.Diagnostics.Any(static one => one.Id == "GRAM5004"));
 
 		CollectibleContext.Run(
 			nameof(JoinedTriviaTests),

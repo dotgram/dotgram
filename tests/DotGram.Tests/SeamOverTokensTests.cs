@@ -138,9 +138,7 @@ public sealed class SeamOverTokensTests
 		["opt-opt"]        = "an optional entered past a seam and tight, before another",
 		["sign-opt"]       = "the same with a mark",
 		["opt-glue"]       = "an optional mark before a glue, after a seam",
-		["opt-glue-start"] = "the same at the start of the text",
 		["opt-seam"]       = "an optional seam between two glues",
-		["star-then-glue"] = "a run before a glue: no turns past the seam, some tight",
 		["both-ctx-run"]   = "a rule that may read nothing, called past a seam and tight",
 		["both-ctx-opt"]   = "the same with an optional",
 		["k7-backtrack"]   = "an optional beside a glue, after a seam, in a choice",
@@ -254,6 +252,44 @@ public sealed class SeamOverTokensTests
 		Assert.False(Read(tokens, "ab cd").IsSuccess);
 	}
 
+	/// <summary>
+	/// A reading that begins where it is told begins past whatever stood before it, over tokens as over characters: the
+	/// first token it reads is let through by the glue in front of it, though the token before it in the text is apart
+	/// from it — read from a position over the tokens of the whole text, and in a window cut from there.
+	/// </summary>
+	[Theory]
+	[InlineData(CarrierKind.Deferred)]
+	[InlineData(CarrierKind.Immediate)]
+	public void A_reading_from_a_position_begins_past_what_stood_before_it(CarrierKind carrier)
+	{
+		foreach (var body in new[]
+		{
+			"Start = Lexical.Word* & Lexical.Num\n",
+			"Start = (Lexical.Word | Lexical.Num)+\n",
+			"Start = Lexical.Word ~ Lexical.Num\n",
+		})
+		{
+			var source     = Terminals + body + "positional parse Start\n";
+			var characters = Compile(source, lexical: false, carrier);
+			var tokens     = Compile(source, lexical: true, carrier);
+
+			foreach (var (input, at, length) in new (string, int, int?)[]
+			{
+				("x ab1", 2, null), ("x ab1", 2, 3), ("x ab 1", 2, null), ("x ab 1", 2, 4), ("x a1b2 y", 2, null),
+				("x a1b2 y", 2, 4), ("x  ab1 ", 3, null), ("x 1", 2, null), ("x ab", 2, 2),
+			})
+			{
+				var over = EmittedCode.Positioned(characters, "Grammar", "TryParseStart", input, at, length);
+				var read = EmittedCode.Positioned(tokens, "Grammar", "TryParseStart", input, at, length);
+
+				Assert.Equal((body, input, at, length, over.IsSuccess), (body, input, at, length, read.IsSuccess));
+
+				if (over.IsSuccess)
+					Assert.Equal((body, input, at, over.Position, over.Length), (body, input, at, read.Position, read.Length));
+			}
+		}
+	}
+
 	// ── Helpers ─────────────────────────────────────────────────────────────────
 
 	static GramCompilerOptions Options(bool lexical)
@@ -267,9 +303,13 @@ public sealed class SeamOverTokensTests
 	}
 
 	/// <summary>The grammar compiled one way; over tokens it must have been split.</summary>
-	static Assembly Compile(string grammar, bool lexical)
+	static Assembly Compile(string grammar, bool lexical, CarrierKind carrier = CarrierKind.Auto)
 	{
-		var result = GramCompiler.Compile(grammar, Options(lexical));
+		var options = Options(lexical);
+
+		options.Carrier = carrier;
+
+		var result = GramCompiler.Compile(grammar, options);
 
 		// Not every grammar calls both terminals (GRAM4018); anything else, a GRAM5004 over tokens above all, fails.
 		EmittedCode.Quiet(result.Diagnostics, "GRAM4018");

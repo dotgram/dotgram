@@ -2718,7 +2718,7 @@ sealed partial class Machine
 					if (machine.OverKinds)
 					{
 						using (code.Block(
-							"if (p > 0 && p < text.Length && " +
+							"if (p > failure.First && p < text.Length && " +
 							"parserStarts[p - 1] + parserLengths[p - 1] != parserStarts[p])"))
 						{
 							Refused(code, Expected(node, 0, () => new TerminalSite { Items = Said(machine.ReaderDisplays(node)) }));

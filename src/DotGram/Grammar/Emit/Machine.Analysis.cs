@@ -844,7 +844,7 @@ sealed partial class Machine
 			// glue's comparison of where the last token ended and this one begins, the glue's own.
 			case Node.Sequence([Node.Glue, var touching]) when OverKinds:
 				return WrittenTest(touching) is { } touches
-					? $"({touches}) && (p == 0 || parserStarts[p - 1] + parserLengths[p - 1] == parserStarts[p])"
+					? $"({touches}) && (p == failure.First || parserStarts[p - 1] + parserLengths[p - 1] == parserStarts[p])"
 					: null;
 
 			// Alternatives that each consume exactly one character and keep nothing are a

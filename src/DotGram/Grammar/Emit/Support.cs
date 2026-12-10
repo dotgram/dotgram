@@ -1242,6 +1242,7 @@ static partial class CSharpEmitter
 			("Unasked",    "Unasked = true",        "no reading of this grammar is made for its message alone"),
 			("Doors",      "Doors = ",              "no reading of this grammar records after a quiet one"),
 			("Began",      "failure.Began = ",      "no reading that begins where it is told is emitted"),
+			("First",      "failure.First = ",      "no reading of this grammar begins past the first token"),
 			("Ended",      "failure.Ended = ",      "no whole reading of a rule's text is emitted"),
 			("OutOfInput", "failure.OutOfInput = ", "every test in this grammar wants one character"),
 			("Trace",      "Trace = ",              "no reading of this file is begun where a sink could be set"),
@@ -1408,6 +1409,7 @@ static partial class CSharpEmitter
 		OriginLines     = 1 << 14,
 		Seaming         = 1 << 15,
 		Limits          = 1 << 16,
+		First           = 1 << 17,
 	}
 
 	/// <summary>
@@ -1470,6 +1472,9 @@ static partial class CSharpEmitter
 				"\t{{limits}}" + Lines.Ending,
 				(fields & FailureFields.Limits) != 0 ? Lines.Normalize(LimitsField) + Lines.Ending : "")
 			.Replace(
+				"\t{{first}}" + Lines.Ending,
+				(fields & FailureFields.First) != 0 ? Lines.Normalize(FirstField) + Lines.Ending : "")
+			.Replace(
 				"\t{{trace}}" + Lines.Ending,
 				(fields & FailureFields.Trace) != 0 ? Lines.Normalize(TraceField) + Lines.Ending : "")
 			// Whether each of these fields needs its suppression is not known here: the field is
@@ -1486,6 +1491,8 @@ static partial class CSharpEmitter
 			.Replace("{{restore:Unasked}}", Mark("Unasked", false))
 			.Replace("{{suppress:Doors}}", Mark("Doors", true))
 			.Replace("{{restore:Doors}}", Mark("Doors", false))
+			.Replace("{{suppress:First}}", Mark("First", true))
+			.Replace("{{restore:First}}", Mark("First", false))
 			.Replace("{{suppress:Began}}", Mark("Began", true))
 			.Replace("{{restore:Began}}", Mark("Began", false))
 			.Replace("{{suppress:Ended}}", Mark("Ended", true))
@@ -1504,6 +1511,22 @@ static partial class CSharpEmitter
 	/// where it is told writes it once, after the trivia and before the rule, and <c>Position</c>
 	/// is read off it (§6.3): a value begins where it begins, not where the caller was looking.
 	/// </remarks>
+	/// <summary>The token a reading over tokens began at, which a glue in front of it lets through.</summary>
+	/// <remarks>
+	/// A glue asks whether the token in front of it touches the one before (§4.5's `~`, and every place
+	/// no seam stands). The first token a reading reads has no token before it in that reading, so the
+	/// glue lets it through: the reading began past any seam it was handed, which over characters reads
+	/// whatever stood there. Zero where the reading's tokens begin with its own, as a whole reading's do;
+	/// the token at the caller's position where it reads tokens cut from the whole text.
+	/// </remarks>
+	const string FirstField = """
+
+			/// <summary>The token this reading began at: no glue asks about the one before it.</summary>
+			{{suppress:First}}
+			public int First;
+			{{restore:First}}
+		""";
+
 	const string BeganField = """
 		/// <summary>Where the value begins: past the trivia the reading started on.</summary>
 		{{suppress:Began}}
@@ -1593,6 +1616,7 @@ static partial class CSharpEmitter
 			{{suppress:OutOfInput}}
 			public int OutOfInput;
 			{{restore:OutOfInput}}
+			{{first}}
 			{{began}}
 			{{ended}}
 			{{origin}}
