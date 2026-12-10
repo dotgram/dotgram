@@ -74,6 +74,15 @@
 		<Compile Include="..\DotGram.Tests\DeepCallGraphs.cs" Link="Shared\DeepCallGraphs.cs" />
 		<Compile Include="..\DotGram.Tests\ParseCostHarness.cs" Link="Shared\ParseCostHarness.cs" />
 		<Compile Include="..\DotGram.Tests\ParseCostHarness.Families.cs" Link="Shared\ParseCostHarness.Families.cs" />
+		<Compile Include="..\DotGram.Tests\CountedChainTests.Cycles.cs" Link="Shared\CountedChainTests.Cycles.cs" />
+		<Compile Include="..\DotGram.Tests\SharedRecursionBudgetTests.Grammars.cs" Link="Shared\SharedRecursionBudgetTests.Grammars.cs" />
+		<Compile Include="..\DotGram.Tests\ExponentialRepetitionTests.Witnesses.cs" Link="Shared\ExponentialRepetitionTests.Witnesses.cs" />
+		<Compile Include="..\DotGram.Tests\RefusalAgreementTests.Shapes.cs" Link="Shared\RefusalAgreementTests.Shapes.cs" />
+		<Compile Include="..\DotGram.Tests\ScanCharacterTests.Rows.cs" Link="Shared\ScanCharacterTests.Rows.cs" />
+		<Compile Include="..\DotGram.Tests\WordBehindRunTests.Rows.cs" Link="Shared\WordBehindRunTests.Rows.cs" />
+		<Compile Include="..\DotGram.Tests\StandingTurnTests.ViewResolver.cs" Link="Shared\StandingTurnTests.ViewResolver.cs" />
+		<Compile Include="..\DotGram.Tests\ReentryTailTests.Build.cs" Link="Shared\ReentryTailTests.Build.cs" />
+		<Compile Include="..\DotGram.Tests\ReentryHarnessTests.Harness.cs" Link="Shared\ReentryHarnessTests.Harness.cs" />
 	</ItemGroup>
 
 	<!-- Written once, in the benchmarks (which prints every series as an audit), and read here as a guard held to a baseline (D57). -->

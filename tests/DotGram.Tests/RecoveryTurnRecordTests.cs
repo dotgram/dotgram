@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -45,6 +46,17 @@ public sealed class RecoveryTurnRecordTests
 	const string Host = "public static void Reset() { }";
 
 	/// <summary>
+	/// The parsers of <see cref="Grammar"/>, plain and optional, by methods and in the engine, over a string and a reader:
+	/// built once each and read by every row, which built its four again.
+	/// </summary>
+	static readonly ConcurrentDictionary<(bool Optional, bool Direct, bool Buffered), Assembly> Parsers = new();
+
+	static Assembly Built(bool optional, bool direct, bool buffered)
+	{
+		return Parsers.GetOrAdd((optional, direct, buffered), static key => Build(Grammar(key.Optional), key.Direct, key.Buffered, Host));
+	}
+
+	/// <summary>
 	/// Readings given back after a guard built values over them, where a turn record stood among what is given back:
 	/// each answers, accepting or refusing, as the grammar says.
 	/// </summary>
@@ -65,8 +77,8 @@ public sealed class RecoveryTurnRecordTests
 	{
 		foreach (var direct in new[] { true, false })
 		{
-			var span = Build(Grammar(optional), direct, buffered: false, host: Host);
-			var view = Build(Grammar(optional), direct, buffered: true, host: Host);
+			var span = Built(optional, direct, buffered: false);
+			var view = Built(optional, direct, buffered: true);
 
 			Assert.Equal(expected, Answer(span, input, typeof(string)));
 			Assert.Equal(expected, Answer(view, input, typeof(TextReader)));

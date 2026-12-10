@@ -30,7 +30,7 @@ namespace DotGram.Tests;
 /// input here comes near, so a regression fails at once instead of hanging the run.
 /// </para>
 /// </remarks>
-public sealed class StandingTurnTests
+public sealed partial class StandingTurnTests
 {
 	/// <summary>The host: recognizers over a span and over the buffered input view, which count their calls.</summary>
 	const string Host = """
@@ -254,59 +254,6 @@ public sealed class StandingTurnTests
 		return EmittedCode.Compile(
 			result.Sources[0].Text, className: "Probe", declarationMembers: host,
 			sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
-	}
-
-	/// <summary>Says every recognizer reads the input view, as the host's overloads over <c>ParserInput</c> do.</summary>
-	internal sealed class ViewResolver : ISymbolResolver
-	{
-		public static readonly ViewResolver Instance = new();
-
-		static readonly PermissiveSymbolResolver Permissive = PermissiveSymbolResolver.Instance;
-
-		public bool TypeExists(string qualifiedName)
-		{
-			return Permissive.TypeExists(qualifiedName);
-		}
-
-		public bool IsAssignable(string from, string to)
-		{
-			return Permissive.IsAssignable(from, to);
-		}
-
-		public bool TryResolveConstructors(string qualifiedName, out IReadOnlyList<IReadOnlyList<MethodParameter>> constructors)
-		{
-			return Permissive.TryResolveConstructors(qualifiedName, out constructors);
-		}
-
-		public bool TryResolveSettableProperties(string qualifiedName, out IReadOnlyList<ObjectMember> properties)
-		{
-			return Permissive.TryResolveSettableProperties(qualifiedName, out properties);
-		}
-
-		public ExternalValueResolution TryResolveExternalValue(string methodName, string? against, out string? valueType)
-		{
-			return Permissive.TryResolveExternalValue(methodName, against, out valueType);
-		}
-
-		public ExternalMethodResolution ResolveExternalMethod(string methodName, ExternalMethodRole role)
-		{
-			return role == ExternalMethodRole.Recognizer ? ExternalMethodResolution.FoundInput : Permissive.ResolveExternalMethod(methodName, role);
-		}
-
-		public bool Rewinds(string qualifiedName)
-		{
-			return Permissive.Rewinds(qualifiedName);
-		}
-
-		public bool IsReferenceType(string qualifiedName)
-		{
-			return Permissive.IsReferenceType(qualifiedName);
-		}
-
-		public bool IsNullable(string qualifiedName)
-		{
-			return Permissive.IsNullable(qualifiedName);
-		}
 	}
 
 	static void Reset(Assembly parser)
