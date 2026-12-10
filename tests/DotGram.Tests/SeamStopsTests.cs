@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 using DotGram.Grammar.Model;
@@ -25,7 +26,14 @@ public sealed class SeamStopsTests
 	[InlineData("Std.Spacing*",                              " \n",     "x+")]
 	[InlineData("(Std.Spacing | Std.LineComment(\"#\"))*",  " \n#",    "x+")]
 	[InlineData("{ ' '+ }*",                                 " ",       "\tx")]
-	// As they were: in braces nothing, a star of characters where each character begins.
+	// A choice one alternative of which may end inside another's reading stops there too: before the `b` of `ab`
+	// where it read the `a` alone, before the `\n` of a line ending where it read the `\r`.
+	[InlineData("(\"ab\" | 'a')*",                          "ab",      "x")]
+	[InlineData("(\"\\r\\n\" | '\\r' | '\\n')*",            "\r\n",    "x ")]
+	[InlineData("(B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }",   " x",      "q")]
+	// A choice no two alternatives of which begin alike stops only where a turn begins.
+	[InlineData("(' ' | '\\t' | \"--\")*",                    " \t-",    "x")]
+		// As they were: in braces nothing, a star of characters where each character begins.
 	[InlineData("{ Std.Spacing? }",                          "",        " x")]
 	[InlineData("{ ' '* }",                                  "",        " x")]
 	[InlineData("' '*",                                      " ",       "x")]
@@ -49,6 +57,7 @@ public sealed class SeamStopsTests
 	[InlineData("Std.Blank?")]
 	[InlineData("{ ' '+ }?")]
 	[InlineData("Std.Spacing*")]
+	[InlineData("(\"ab\" | 'a')*")]
 	public void Without_it_such_a_seam_could_stop_anywhere(string trivia)
 	{
 		Assert.True(Contained(trivia, seamStops: false).Anything);
@@ -148,6 +157,64 @@ public sealed class SeamStopsTests
 		var settled = RegroupingTests.Emitted(RegroupingTests.Compiled(grammar, direct, countRules: true), counted: true);
 
 		RegroupingTests.ReadOnce(plain, settled, head, heads, middle, unit, end, levels);
+	}
+
+	/// <summary>
+	/// A seam whose turn is a choice one alternative of which may end inside another's reading stops there too: the
+	/// shorter alternative's end is a stop, before a character the longer one reads after it. Each input is read only
+	/// through that stop.
+	/// </summary>
+	[Theory]
+	[InlineData("trivia = (\"ab\" | 'a')*\nR = 'x' & 'b'\nparse R", "xab")]
+	[InlineData("trivia = (B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }\nR = 'q' & 'x'\nparse R", "q x")]
+	[InlineData("trivia = (\"\\r\\n\" | '\\r' | '\\n')*\nR = 'x' & '\\n' & 'y'\nparse R", "x\r\ny")]
+	[InlineData("trivia = (' ' & 'x' | ' ')*\nR = 'q' & 'x'\nparse R", "q x")]
+	public void A_seam_stops_where_one_alternative_ends_inside_another(string grammar, string input)
+	{
+		foreach (var seamStops in new[] { true, false })
+			foreach (var direct in new[] { true, false })
+			{
+				var parser = RegroupingTests.Emitted(RegroupingTests.Compiled(grammar, direct, seamStops: seamStops));
+
+				Assert.True(
+					EmittedCode.Match(parser, "Grammar", "TryParseR", input).IsSuccess,
+					$"'{input}' {(direct ? "by methods" : "in the engine")}, {(seamStops ? "with" : "without")}");
+			}
+	}
+
+	/// <summary>
+	/// Every text of up to six characters of a seam grammar's own is read as the grammar reads it where the seam is
+	/// taken to stop anywhere it could, which no proof past the seam narrows: by methods and in the engine, with and
+	/// without what is known of seams in braces.
+	/// </summary>
+	[Theory]
+	[InlineData("trivia = (\"ab\" | 'a')*\nR = 'x' & 'b' & 'x'?\nparse R", "xab")]
+	[InlineData("trivia = (B | A)*\nB = { ' ' & 'x' }\nA = { ' ' }\nR = 'q' & 'x' & 'q'?\nparse R", "qx ")]
+	[InlineData("trivia = (\"\\r\\n\" | '\\r' | '\\n')*\nR = 'x' & ('\\n' & 'y')? & 'x'\nparse R", "x\r\ny")]
+	[InlineData("trivia = (' ' | \"/*\" & (?!\"*/\" & any)* & \"*/\")*\nR = 'x' & ('/' & 'x')* & 'x'\nparse R", "x /*")]
+	[InlineData("trivia = Std.Spacing?\nT = E & ';'\nE = P | E & '+' & P\nP = 'n' | 'l' & E\nparse T", "nl+; ")]
+	[InlineData("trivia = { ' '+ }?\nT = '(' & I & (',' & I)* & ')'\nI = 'a'+\nparse T", "(a, )")]
+	public void Every_short_text_under_a_seam_is_read_as_the_grammar_reads_it(string grammar, string alphabet)
+	{
+		var honest = RegroupingTests.Compiled(grammar, seamStops: false).Graph!;
+		var root   = honest.Publications[0].Rule;
+		var method = "TryParse" + root.Name;
+		var texts  = new List<string> { "" };
+
+		for (var start = 0; texts[start].Length < 6; start++)
+			foreach (var c in alphabet)
+				texts.Add(texts[start] + c);
+
+		foreach (var seamStops in new[] { true, false })
+			foreach (var direct in new[] { true, false })
+			{
+				var parser = RegroupingTests.Emitted(RegroupingTests.Compiled(grammar, direct, seamStops: seamStops));
+
+				foreach (var text in texts)
+					Assert.True(
+						ReferenceInterpreter.Parses(honest, root, text) == EmittedCode.Match(parser, "Grammar", method, text).IsSuccess,
+						$"'{text}' {(direct ? "by methods" : "in the engine")}, {(seamStops ? "with" : "without")}");
+			}
 	}
 
 	public static TheoryData<string, string, string> Differentials()

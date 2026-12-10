@@ -733,6 +733,12 @@ static class Determinism
 	/// run begins with. So do <c>{ ' '+ }?</c>, <c>Std.Blank?</c> and a star of any of them, whose turns can stop only
 	/// where another begins.
 	/// </para>
+	/// <para>
+	/// A turn that may read more than one way may stop wherever one of its readings ends inside another:
+	/// <c>("ab" | 'a')*</c> stops before the <c>b</c> where it took the <c>a</c> alone. Every such stop, and every
+	/// other inside the span the seam read, stands on a character the seam read, so what a seam can read at all
+	/// bounds it (<see cref="Readable"/>) where nothing narrower is known.
+	/// </para>
 	/// </remarks>
 	internal static FirstSets.First Contained(RuleSymbol seam, RecognitionGraph graph)
 	{
@@ -748,24 +754,23 @@ static class Determinism
 			Node.Repeat(Node.Call(var inner, { Count: 0 }), 0, 1) when Starred(inner, graph) is { } unit
 			                            => Boundaries(unit, graph),
 			Node.Repeat(var unit, _, _) => Boundaries(unit, graph),
-			_                           => FirstSets.First.All,
-		};
-	}
-
-	static FirstSets.First Boundaries(Node unit, RecognitionGraph graph)
-	{
-		return unit switch
-		{
-			Node.Choice(var alternatives) => alternatives.Aggregate(
-				FirstSets.First.None, (set, alternative) => set.Or(Boundaries(alternative, graph))),
-			_ when OneReading(unit, graph) => FirstSets.Of(unit, graph),
-			_ => FirstSets.First.All,
+			_                           => Readable(body, graph),
 		};
 	}
 
 	/// <summary>
+	/// Where a repetition of a unit may stop short of a reading it took: before what a turn begins with, where the
+	/// turn reads one way only; anywhere the unit reads, where it may read more.
+	/// </summary>
+	static FirstSets.First Boundaries(Node unit, RecognitionGraph graph)
+	{
+		return OneReading(unit, graph) ? FirstSets.Of(unit, graph) : Readable(unit, graph);
+	}
+
+	/// <summary>
 	/// Whether a node reads at most one way from wherever it begins: a character, a literal, a group in braces, a
-	/// call of a rule that is a group in braces, and a sequence of these. The braces count only where the graph
+	/// call of a rule that is a group in braces, a sequence of these, and a choice of them no two of which can begin
+	/// on one character, so that at most one can be read anywhere. The braces count only where the graph
 	/// <see cref="RecognitionGraph.NarrowsSeamStops"/>.
 	/// </summary>
 	static bool OneReading(Node node, RecognitionGraph graph)
@@ -776,8 +781,90 @@ static class Determinism
 			Node.Atomic                         => graph.NarrowsSeamStops,
 			Node.Call(var called, { Count: 0 }) => graph.NarrowsSeamStops && graph.Bodies.TryGetValue(called, out var body) && body is Node.Atomic,
 			Node.Sequence(var parts)            => parts.All(part => OneReading(part, graph)),
+			Node.Choice(var alternatives)       => Apart(alternatives, graph),
 			_                                   => false,
 		};
+
+		static bool Apart(IReadOnlyList<Node> alternatives, RecognitionGraph graph)
+		{
+			var begun = FirstSets.First.None;
+
+			foreach (var alternative in alternatives)
+			{
+				if (!OneReading(alternative, graph) || FirstSets.Nullable(alternative, graph))
+					return false;
+
+				var first = FirstSets.Of(alternative, graph);
+
+				if (!first.IsKnown || first.Overlaps(begun))
+					return false;
+
+				begun = begun.Or(first);
+			}
+
+			return true;
+		}
+	}
+
+	/// <summary>
+	/// Every character a reading of a node could consume: anything where the node reaches something that reads what is
+	/// not written out (<c>any</c> or a class past what a set says, a recognizer of the host, a text read again), and
+	/// anything where the graph does not <see cref="RecognitionGraph.NarrowsSeamStops"/>.
+	/// </summary>
+	static FirstSets.First Readable(Node node, RecognitionGraph graph)
+	{
+		if (!graph.NarrowsSeamStops)
+			return FirstSets.First.All;
+
+		var entered = new HashSet<RuleSymbol>();
+
+		return Of(node);
+
+		FirstSets.First Of(Node node)
+		{
+			switch (node)
+			{
+				case Node.Element:
+					return FirstSets.Of(node, graph);
+
+				case Node.Literal literal:
+				{
+					var read = FirstSets.First.None;
+
+					foreach (var c in literal.Text)
+						read = read.Or(FirstSets.First.Chars(literal.IgnoreCase ? CaseFold.Ranges(c) : [new CharRange(c, c)]));
+
+					return read;
+				}
+
+				// What reads nothing.
+				case Node.Empty or Node.Guard or Node.Condition or Node.Lookahead or Node.Behind or Node.Glue:
+					return FirstSets.First.None;
+
+				case Node.Sequence(var parts):
+					return parts.Aggregate(FirstSets.First.None, (read, part) => read.Or(Of(part)));
+
+				case Node.Choice(var alternatives):
+					return alternatives.Aggregate(FirstSets.First.None, (read, alternative) => read.Or(Of(alternative)));
+
+				case Node.Repeat(var body, _, _):   return Of(body);
+				case Node.Counted(var body, _, _):  return Of(body);
+				case Node.Atomic(var body):         return Of(body);
+				case Node.Capture(_, var body):     return Of(body);
+				case Node.Construct(var body, _):   return Of(body);
+				case Node.Marked(var body, _):      return Of(body);
+				case Node.Bind(_, var body, _):     return Of(body);
+
+				// A rule met again reads nothing it has not been counted for already.
+				case Node.Call(var called, { Count: 0 }):
+					return !entered.Add(called)
+						? FirstSets.First.None
+						: graph.Bodies.TryGetValue(called, out var calledBody) ? Of(calledBody) : FirstSets.First.All;
+
+				default:
+					return FirstSets.First.All;
+			}
+		}
 	}
 
 	static bool Possessive(
