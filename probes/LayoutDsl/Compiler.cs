@@ -81,8 +81,11 @@ public static class Compiler
 	{
 		var start = text.LastIndexOf('\n', Math.Max(0, Math.Min(position, text.Length) - 1)) + 1;
 		var line  = text[start..].TrimStart();
+		var at    = position >= 0 && position < text.Length ? text[position] : '\0';
 		var hint  = line.StartsWith("Layout", StringComparison.Ordinal)
 			? " A picture ends with `;` on a line of its own: is one missing above this line?"
+			: at is '/' or '\\'
+			? " `/\\` is top and `\\/` bottom, one of them in a cell; a comment is `//` after a space."
 			: "";
 
 		return new(Severity.Error, "LX0000", (error ?? "Syntax error.") + hint, position, 1);
@@ -199,6 +202,19 @@ public static class Compiler
 		layout.Columns = SizeTracks(layout, geometry.ColumnStarts.Count, horizontal: true, document.Diagnostics);
 		layout.Rows    = SizeTracks(layout, geometry.RowStarts.Count, horizontal: false, document.Diagnostics);
 
+		// A draggable boundary beside a gap would move the gap on the desktop and a docked column on the
+		// web; a boundary to drag wants a column that fills, and then there is no gap.
+		if (layout.ColumnGaps.Count > 0 && layout.Splitters.FirstOrDefault(s => s.BetweenColumns) is { } splitter)
+		{
+			var right = layout.Cells.FirstOrDefault(c => c.Column == splitter.Index && c.Row >= splitter.From && c.Row <= splitter.To);
+
+			document.Diagnostics.Add(new(Severity.Error, "LX0035",
+				"A boundary to drag (`:`) in a picture where nothing fills across: what would it give its space to? Let a column beside it fill (`<>`).",
+				right?.Offset ?? layout.Offset, 1));
+		}
+
+		WarnPlacesNothing(layout, document.Diagnostics);
+
 		var duplicates = layout.Cells.Where(c => c.Id is not null).GroupBy(c => c.Id).Where(g => g.Count() > 1);
 
 		foreach (var duplicate in duplicates)
@@ -208,6 +224,26 @@ public static class Compiler
 			document.Diagnostics.Add(new(Severity.Error, "LX0043",
 				$"`{duplicate.Key}` stands in two cells of one layout; a name is one element in one place (a cell that spans is drawn without the boundary between).",
 				second.Offset, duplicate.Key!.Length));
+		}
+	}
+
+	/// <summary>
+	/// A marker that places an element in a row as tall as the element itself shows nothing: the only
+	/// cell of a row sized by its content. `\/` there does not reach the bottom of the panel, which is
+	/// what it is written for. (Across, the same holds for `><` in a column of its own beside a filling
+	/// one, but that is also how the exact middle of a bar is written, between two equal shares.)
+	/// </summary>
+	static void WarnPlacesNothing(GridLayout layout, List<Diagnostic> diagnostics)
+	{
+		foreach (var cell in layout.Cells.Where(c => c.Id is not null))
+		{
+			var aloneInRow = cell.RowSpan == 1 && layout.Rows[cell.Row].Kind == TrackKind.Auto && layout.Cells.Count(c => c.Row <= cell.Row && cell.Row < c.Row + c.RowSpan) == 1;
+			if (aloneInRow && cell.Vertical.Align != Align.Stretch && !cell.Vertical.SaysSize)
+			{
+				diagnostics.Add(new(Severity.Warning, "LX0036",
+					"This row is as tall as this element, so placing it up, down or in the middle shows nothing; it does not reach the bottom of the panel. To push it down, put an empty row above it: `.` with `<>` on the line below.",
+					cell.Vertical.Offset, 2));
+			}
 		}
 	}
 
@@ -474,7 +510,7 @@ public static class Compiler
 		{
 			int OffsetOf(int track)
 			{
-				var cell = layout.Cells.First(c => Of(c).Index == track && Of(c).Span == 1 && Of(c).Axis.Align is Align.Start or Align.End);
+				var cell = layout.Cells.First(c => Of(c).Index == track && Of(c).Span == 1 && Of(c).Axis.Align is Align.Start or Align.End or Align.Center);
 
 				return Of(cell).Axis.Offset;
 			}
@@ -497,11 +533,12 @@ public static class Compiler
 
 	/// <summary>
 	/// Nothing fills across: the remainder goes where the docking changes. A column is docked to the
-	/// start if a cell in it alone says so (`<`), else to the middle (`><`), else to the end (`>`). With a centred track the remainder goes in equal parts before the first one
-	/// and after the last, so they stand in the middle of what the docked tracks leave, as
-	/// `Back < | Title >< | Save >` reads; without one it goes before the first track docked to the
-	/// end, as `Label < | SettingButton >` reads. A track docked against that order is placed by the
-	/// order of the tracks, and the compiler says so.
+	/// start if a cell in it alone says so (`<`), else to the middle (`><`), else to the end (`>`).
+	/// With a centred column the remainder goes in equal parts before the first one and after the
+	/// last, so they stand in the middle of what the docked columns leave, as `Back < | Title >< | Save >`
+	/// reads; without one it goes before the first column docked to the end, as
+	/// `Label < | SettingButton >` reads. A column docked against that order is placed by the order of
+	/// the columns, and the compiler says so.
 	/// </summary>
 	static void PlaceGaps(bool[] starts, bool[] centres, bool[] ends, List<int> gaps, Func<int, int> offsetOf, List<Diagnostic> diagnostics)
 	{
@@ -522,18 +559,26 @@ public static class Compiler
 		if (gaps.Count == 0)
 			return;
 
-		// A track docked to the end before the first gap, or one docked only to the start after the
-		// last centred track (or after the gap before the end), stays where the picture puts it.
+		// A column whose cells dock differently row by row takes the first kind of start, middle, end.
+		foreach (var t in Enumerable.Range(0, count).Where(t => (starts[t] ? 1 : 0) + (centres[t] ? 1 : 0) + (ends[t] ? 1 : 0) > 1))
+		{
+			diagnostics.Add(new(Severity.Warning, "LX0034",
+				$"The cells of this column dock differently in different rows; for sharing out what is left it counts as docked to the {(starts[t] ? "start" : "middle")}.",
+				offsetOf(t), 1));
+		}
+
+		// A column docked to the end before the first gap, or one docked only to the start after the
+		// last centred column (or after the gap before the end), stays where the picture puts it. One
+		// docked to the start between two centred columns joins them, as a centred one does.
 		var pureStart = Enumerable.Range(0, count).Where(t => starts[t] && !centres[t] && !ends[t]).ToList();
 		var after     = centre.Count > 0 ? centre[^1] : gaps[0];
-		var against   = end.Where(t => t < gaps[0]).Concat(pureStart.Where(t => t > after)).Order().ToList();
 
-		if (against.Count == 0)
-			return;
-
-		diagnostics.Add(new(Severity.Warning, "LX0033",
-			$"Nothing fills this way, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes {(centre.Count > 0 ? "on both sides of the centred cells" : "before the first cell docked to the end")}. Reorder the cells, or let one fill (`<>`).",
-			offsetOf(against[0]), 1));
+		foreach (var t in end.Where(t => t < gaps[0]).Concat(pureStart.Where(t => t > after)).Order())
+		{
+			diagnostics.Add(new(Severity.Warning, "LX0033",
+				$"Nothing fills across, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes {(centre.Count > 0 ? "on both sides of the centred cells" : "before the first cell docked to the end")}. Reorder the cells, or let one fill (`<>`).",
+				offsetOf(t), 1));
+		}
 	}
 
 	static int? Max(int? a, int? b)

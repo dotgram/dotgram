@@ -1,0 +1,3 @@
+error-gap-splitter.layout(4,7): error LX0035: A boundary to drag (`:`) in a picture where nothing fills across: what would it give its space to? Let a column beside it fill (`<>`).
+error-gap-splitter.layout(4,1): warning LX0040: `A` is neither defined nor a layout; drawn as a placeholder.
+error-gap-splitter.layout(4,7): warning LX0040: `B` is neither defined nor a layout; drawn as a placeholder.

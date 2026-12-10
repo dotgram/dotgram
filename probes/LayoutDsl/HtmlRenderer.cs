@@ -133,17 +133,19 @@ public static class HtmlRenderer
 				return areas[r, c] ?? ".";
 			}
 
-			// A gap takes the area of the columns on both sides of it when they hold one cell, and is
-			// empty otherwise (or at an edge).
-			string Covering(int r, int[] cs)
+			// A gap takes the area of the cell that covers it on this row, and is empty otherwise.
+			string Slot(int r, (int Column, bool IsGap) slot)
 			{
-				var found = cs.Select(c => Area(r, c)).Distinct().ToList();
+				if (!slot.IsGap)
+					return Area(r, slot.Column);
 
-				return found.Count == 1 ? found[0] : ".";
+				var cell = variant.Cells.FirstOrDefault(c => c.Row <= r && r < c.Row + c.RowSpan && c.Id is not null && variant.Covers(c, slot.Column));
+
+				return cell is null ? "." : "a-" + cell.Id;
 			}
 
 			var slots = Slots(variant.Columns.Length, variant.ColumnGaps);
-			var rows  = Enumerable.Range(0, variant.Rows.Length).Select(r => "\"" + string.Join(" ", slots.Select(cs => Covering(r, cs))) + "\"");
+			var rows  = Enumerable.Range(0, variant.Rows.Length).Select(r => "\"" + string.Join(" ", slots.Select(s => Slot(r, s))) + "\"");
 
 			inner.Append(CultureInfo.InvariantCulture, $".lx-L-{layout} {{\n");
 			inner.Append(CultureInfo.InvariantCulture, $"  grid-template-columns: {string.Join(" ", columns)};\n");
@@ -192,18 +194,18 @@ public static class HtmlRenderer
 		return tracks;
 	}
 
-	/// <summary>The columns of the drawn grid in order: a column of the picture, or a gap with the columns on either side of it.</summary>
-	static List<int[]> Slots(int count, List<int> gaps)
+	/// <summary>The columns of the drawn grid in order: a column of the picture, or the gap before it (or after the last).</summary>
+	static List<(int Column, bool IsGap)> Slots(int count, List<int> gaps)
 	{
-		var slots = new List<int[]>();
+		var slots = new List<(int Column, bool IsGap)>();
 
 		for (var i = 0; i <= count; i++)
 		{
 			if (gaps.Contains(i))
-				slots.Add(i > 0 && i < count ? [i - 1, i] : []);
+				slots.Add((i, true));
 
 			if (i < count)
-				slots.Add([i]);
+				slots.Add((i, false));
 		}
 
 		return slots;

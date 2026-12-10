@@ -1,6 +1,18 @@
-error-center.layout(4,7): error LX0029: `/\` points up or down, and the name's line says the width: write it on a line of its own below or above the name (`<` left, `>` right, `><` middle, `<>` fill here).
-error-center.layout(7,6): warning LX0033: Nothing fills this way, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`<>`).
-error-center.layout(4,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(4,12): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(7,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(7,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(6,7): error LX0029: `/\` points up or down, and the name's line says the width: write it on a line of its own below or above the name (`<` left, `>` right, `><` middle, `<>` fill here).
+error-center.layout(9,6): warning LX0033: Nothing fills across, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`<>`).
+error-center.layout(9,26): warning LX0033: Nothing fills across, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`<>`).
+error-center.layout(12,16): warning LX0034: The cells of this column dock differently in different rows; for sharing out what is left it counts as docked to the start.
+error-center.layout(20,1): warning LX0036: This row is as tall as this element, so placing it up, down or in the middle shows nothing; it does not reach the bottom of the panel. To push it down, put an empty row above it: `.` with `<>` on the line below.
+error-center.layout(6,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(6,12): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,21): warning LX0040: `Menu` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,21): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,1): warning LX0040: `X` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,10): warning LX0040: `Sub` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,21): warning LX0040: `Y` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(17,1): warning LX0040: `Form` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(19,1): warning LX0040: `Footer` is neither defined nor a layout; drawn as a placeholder.

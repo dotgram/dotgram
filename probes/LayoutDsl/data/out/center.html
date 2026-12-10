@@ -52,7 +52,7 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
   grid-template-columns: minmax(0, 1fr) var(--lx-__Empty_base_0-base-c0, auto) minmax(0, 1fr);
   grid-template-rows: var(--lx-__Empty_base_0-base-r0, auto);
   grid-template-areas:
-    ". a-Message .";
+    "a-Message a-Message a-Message";
   justify-content: normal;
   align-content: start;
 }
@@ -62,7 +62,7 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
   grid-template-columns: minmax(0, 1fr) var(--lx-__Empty_base_1-base-c0, auto) minmax(0, 1fr);
   grid-template-rows: var(--lx-__Empty_base_1-base-r0, auto);
   grid-template-areas:
-    ". a-Retry .";
+    "a-Retry a-Retry a-Retry";
   justify-content: normal;
   align-content: start;
 }
@@ -82,6 +82,20 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 .lx-L-Dialog > .lx-i-Dialog-Text { display: block; grid-area: a-Text; justify-self: stretch; align-self: stretch; }
 .lx-L-Dialog > .lx-i-Dialog-Close { display: block; grid-area: a-Close; justify-self: end; align-self: stretch; }
 .lx-L-Dialog > .lx-s-Dialog-base { display: block; }
+.lx-L-Promo {
+  grid-template-columns: var(--lx-Promo-base-c0, auto) var(--lx-Promo-base-c1, auto) minmax(0, 1fr) var(--lx-Promo-base-c2, auto) minmax(0, 1fr);
+  grid-template-rows: var(--lx-Promo-base-r0, auto) var(--lx-Promo-base-r1, auto);
+  grid-template-areas:
+    "a-Nav a-Banner a-Banner a-Banner a-Banner"
+    "a-Nav a-Logo . a-Title .";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-Promo > .lx-i-Promo-Nav { display: block; grid-area: a-Nav; justify-self: start; align-self: stretch; }
+.lx-L-Promo > .lx-i-Promo-Banner { display: block; grid-area: a-Banner; justify-self: stretch; align-self: stretch; }
+.lx-L-Promo > .lx-i-Promo-Logo { display: block; grid-area: a-Logo; justify-self: start; align-self: stretch; }
+.lx-L-Promo > .lx-i-Promo-Title { display: block; grid-area: a-Title; justify-self: center; align-self: stretch; }
+.lx-L-Promo > .lx-s-Promo-base { display: block; }
 .lx-L-Header {
   grid-template-columns: var(--lx-Header-base-c0, auto) minmax(0, 1fr) var(--lx-Header-base-c1, auto) minmax(0, 1fr);
   grid-template-rows: var(--lx-Header-base-r0, auto);
@@ -211,6 +225,32 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 </div>
 </div></figure>
 </div></section>
+<section><h2>Promo</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Promo">
+<div class="lx-i lx-leaf lx-i-Promo-Nav" title="not defined"><span class="lx-id">Nav</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Banner" title="not defined"><span class="lx-id">Banner</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Logo" title="not defined"><span class="lx-id">Logo</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Promo">
+<div class="lx-i lx-leaf lx-i-Promo-Nav" title="not defined"><span class="lx-id">Nav</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Banner" title="not defined"><span class="lx-id">Banner</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Logo" title="not defined"><span class="lx-id">Logo</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Promo">
+<div class="lx-i lx-leaf lx-i-Promo-Nav" title="not defined"><span class="lx-id">Nav</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Banner" title="not defined"><span class="lx-id">Banner</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Logo" title="not defined"><span class="lx-id">Logo</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Promo-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+</div></section>
 <section><h2>Header</h2><div class="frames">
 <figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Header">
@@ -291,6 +331,13 @@ Icon &lt; | Caption &gt;&lt;
        | Text &lt;&gt; | Close &gt;
 ;
 
+// A banner over the centred title reaches the right edge, and so covers the gap there too.
+Layout Promo :
+Nav &lt; | Banner
+      +--------+-----------
+      | Logo &lt; | Title &gt;&lt;
+;
+
 // Centred last: the gap after it is at the right edge.
 Layout Header :
 Logo &lt; | Title &gt;&lt;
@@ -317,11 +364,15 @@ center.layout(19,1): warning LX0040: `Icon` is neither defined nor a layout; dra
 center.layout(19,10): warning LX0040: `Caption` is neither defined nor a layout; drawn as a placeholder.
 center.layout(21,10): warning LX0040: `Text` is neither defined nor a layout; drawn as a placeholder.
 center.layout(21,20): warning LX0040: `Close` is neither defined nor a layout; drawn as a placeholder.
-center.layout(26,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
-center.layout(26,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
-center.layout(32,11): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
-center.layout(35,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
-center.layout(38,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.</pre>
+center.layout(26,1): warning LX0040: `Nav` is neither defined nor a layout; drawn as a placeholder.
+center.layout(26,9): warning LX0040: `Banner` is neither defined nor a layout; drawn as a placeholder.
+center.layout(28,9): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+center.layout(28,18): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(33,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+center.layout(33,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(39,11): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+center.layout(42,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
+center.layout(45,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.</pre>
 <script>
 // A draggable splitter resizes the track beside it that does not fill; the size is kept in a
 // custom property of that grid, so another width class keeps its own picture.

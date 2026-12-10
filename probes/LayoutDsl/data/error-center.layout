@@ -1,8 +1,21 @@
-// Refused: `/\` on the name's line (up and down are written on a line of their own). Accepted
-// with a warning: `Save >` before the centred title stands at the left, where the picture puts it.
+// Refused: `/\` on the name's line (up and down are written on a line of their own).
+// Warnings: `Save >` and `Menu <` stand against the order around the centred title (LX0033, both);
+// a column docked differently in two rows (LX0034); a footer alone in its row, where `\/` shows
+// nothing (LX0036).
 Layout:
 Title /\ | Body <>
 ;
 Layout Bar :
-Save > | Title ><
+Save > | Title >< | Menu <
+;
+Layout Mixed :
+Back < | Title >< | Save >
+-------+----------+-------
+X <    | Sub <    | Y >
+;
+Layout Sheet :
+Form <>
+-------
+Footer
+\/
 ;

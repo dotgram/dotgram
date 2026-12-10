@@ -36,16 +36,65 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 .lx-L-main > .lx-i-main-Body { display: block; grid-area: a-Body; justify-self: stretch; align-self: stretch; }
 .lx-L-main > .lx-s-main-base { display: block; }
 .lx-L-Bar {
-  grid-template-columns: var(--lx-Bar-base-c0, auto) minmax(0, 1fr) var(--lx-Bar-base-c1, auto) minmax(0, 1fr);
+  grid-template-columns: var(--lx-Bar-base-c0, auto) minmax(0, 1fr) var(--lx-Bar-base-c1, auto) minmax(0, 1fr) var(--lx-Bar-base-c2, auto);
   grid-template-rows: var(--lx-Bar-base-r0, auto);
   grid-template-areas:
-    "a-Save . a-Title .";
+    "a-Save . a-Title . a-Menu";
   justify-content: normal;
   align-content: start;
 }
 .lx-L-Bar > .lx-i-Bar-Save { display: block; grid-area: a-Save; justify-self: end; align-self: stretch; }
 .lx-L-Bar > .lx-i-Bar-Title { display: block; grid-area: a-Title; justify-self: center; align-self: stretch; }
+.lx-L-Bar > .lx-i-Bar-Menu { display: block; grid-area: a-Menu; justify-self: start; align-self: stretch; }
 .lx-L-Bar > .lx-s-Bar-base { display: block; }
+.lx-L-Mixed {
+  grid-template-columns: var(--lx-Mixed-base-c0, auto) var(--lx-Mixed-base-c1, auto) minmax(0, 1fr) var(--lx-Mixed-base-c2, auto);
+  grid-template-rows: var(--lx-Mixed-base-r0, auto) var(--lx-Mixed-base-r1, auto);
+  grid-template-areas:
+    "a-Back a-Title . a-Save"
+    "a-X a-Sub . a-Y";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-Mixed > .lx-i-Mixed-Back { display: block; grid-area: a-Back; justify-self: start; align-self: stretch; }
+.lx-L-Mixed > .lx-i-Mixed-Title { display: block; grid-area: a-Title; justify-self: center; align-self: stretch; }
+.lx-L-Mixed > .lx-i-Mixed-Save { display: block; grid-area: a-Save; justify-self: end; align-self: stretch; }
+.lx-L-Mixed > .lx-i-Mixed-X { display: block; grid-area: a-X; justify-self: start; align-self: stretch; }
+.lx-L-Mixed > .lx-i-Mixed-Sub { display: block; grid-area: a-Sub; justify-self: start; align-self: stretch; }
+.lx-L-Mixed > .lx-i-Mixed-Y { display: block; grid-area: a-Y; justify-self: end; align-self: stretch; }
+.lx-L-Mixed > .lx-s-Mixed-base { display: block; }
+.lx-L-Sheet {
+  grid-template-columns: var(--lx-Sheet-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-Sheet-base-r0, auto) var(--lx-Sheet-base-r1, auto);
+  grid-template-areas:
+    "a-__Sheet_base_0"
+    "a-__Sheet_base_1";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-Sheet > .lx-i-Sheet-__Sheet_base_0 { display: grid; grid-area: a-__Sheet_base_0; justify-self: stretch; align-self: stretch; }
+.lx-L-Sheet > .lx-i-Sheet-__Sheet_base_1 { display: grid; grid-area: a-__Sheet_base_1; justify-self: stretch; align-self: stretch; }
+.lx-L-Sheet > .lx-s-Sheet-base { display: block; }
+.lx-L-__Sheet_base_0 {
+  grid-template-columns: var(--lx-__Sheet_base_0-base-c0, minmax(0, 1fr));
+  grid-template-rows: var(--lx-__Sheet_base_0-base-r0, auto);
+  grid-template-areas:
+    "a-Form";
+  justify-content: normal;
+  align-content: start;
+}
+.lx-L-__Sheet_base_0 > .lx-i-__Sheet_base_0-Form { display: block; grid-area: a-Form; justify-self: stretch; align-self: stretch; }
+.lx-L-__Sheet_base_0 > .lx-s-__Sheet_base_0-base { display: block; }
+.lx-L-__Sheet_base_1 {
+  grid-template-columns: var(--lx-__Sheet_base_1-base-c0, auto);
+  grid-template-rows: var(--lx-__Sheet_base_1-base-r0, auto);
+  grid-template-areas:
+    "a-Footer";
+  justify-content: start;
+  align-content: start;
+}
+.lx-L-__Sheet_base_1 > .lx-i-__Sheet_base_1-Footer { display: block; grid-area: a-Footer; justify-self: stretch; align-self: end; }
+.lx-L-__Sheet_base_1 > .lx-s-__Sheet_base_1-base { display: block; }
 
 </style>
 </head>
@@ -76,38 +125,130 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
 <div class="lx-g lx-L-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Bar-Menu" title="not defined"><span class="lx-id">Menu</span><span class="lx-type">(placeholder)</span></div>
 </div>
 </div></figure>
 <figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Bar-Menu" title="not defined"><span class="lx-id">Menu</span><span class="lx-type">(placeholder)</span></div>
 </div>
 </div></figure>
 <figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
 <div class="lx-g lx-L-Bar">
 <div class="lx-i lx-leaf lx-i-Bar-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
 <div class="lx-i lx-leaf lx-i-Bar-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Bar-Menu" title="not defined"><span class="lx-id">Menu</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+</div></section>
+<section><h2>Mixed</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Mixed">
+<div class="lx-i lx-leaf lx-i-Mixed-Back" title="not defined"><span class="lx-id">Back</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-X" title="not defined"><span class="lx-id">X</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Sub" title="not defined"><span class="lx-id">Sub</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Y" title="not defined"><span class="lx-id">Y</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Mixed">
+<div class="lx-i lx-leaf lx-i-Mixed-Back" title="not defined"><span class="lx-id">Back</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-X" title="not defined"><span class="lx-id">X</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Sub" title="not defined"><span class="lx-id">Sub</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Y" title="not defined"><span class="lx-id">Y</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Mixed">
+<div class="lx-i lx-leaf lx-i-Mixed-Back" title="not defined"><span class="lx-id">Back</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Title" title="not defined"><span class="lx-id">Title</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Save" title="not defined"><span class="lx-id">Save</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-X" title="not defined"><span class="lx-id">X</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Sub" title="not defined"><span class="lx-id">Sub</span><span class="lx-type">(placeholder)</span></div>
+<div class="lx-i lx-leaf lx-i-Mixed-Y" title="not defined"><span class="lx-id">Y</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div></figure>
+</div></section>
+<section><h2>Sheet</h2><div class="frames">
+<figure class="frame phone"><figcaption>phone, 390 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Sheet">
+<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Form" title="not defined"><span class="lx-id">Form</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Footer" title="not defined"><span class="lx-id">Footer</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
+</div></figure>
+<figure class="frame tablet"><figcaption>panel, 720 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Sheet">
+<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Form" title="not defined"><span class="lx-id">Form</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Footer" title="not defined"><span class="lx-id">Footer</span><span class="lx-type">(placeholder)</span></div>
+</div>
+</div>
+</div></figure>
+<figure class="frame desktop"><figcaption>desktop, 1200 px</figcaption><div class="lx-root">
+<div class="lx-g lx-L-Sheet">
+<div class="lx-g lx-L-__Sheet_base_0 lx-i lx-i-Sheet-__Sheet_base_0">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_0-Form" title="not defined"><span class="lx-id">Form</span><span class="lx-type">(placeholder)</span></div>
+</div>
+<div class="lx-g lx-L-__Sheet_base_1 lx-i lx-i-Sheet-__Sheet_base_1">
+<div class="lx-i lx-leaf lx-i-__Sheet_base_1-Footer" title="not defined"><span class="lx-id">Footer</span><span class="lx-type">(placeholder)</span></div>
+</div>
 </div>
 </div></figure>
 </div></section>
 
 <h2>Source</h2>
-<pre>// Refused: `/\` on the name&#39;s line (up and down are written on a line of their own). Accepted
-// with a warning: `Save &gt;` before the centred title stands at the left, where the picture puts it.
+<pre>// Refused: `/\` on the name&#39;s line (up and down are written on a line of their own).
+// Warnings: `Save &gt;` and `Menu &lt;` stand against the order around the centred title (LX0033, both);
+// a column docked differently in two rows (LX0034); a footer alone in its row, where `\/` shows
+// nothing (LX0036).
 Layout:
 Title /\ | Body &lt;&gt;
 ;
 Layout Bar :
-Save &gt; | Title &gt;&lt;
+Save &gt; | Title &gt;&lt; | Menu &lt;
+;
+Layout Mixed :
+Back &lt; | Title &gt;&lt; | Save &gt;
+-------+----------+-------
+X &lt;    | Sub &lt;    | Y &gt;
+;
+Layout Sheet :
+Form &lt;&gt;
+-------
+Footer
+\/
 ;
 </pre>
-<h2>Diagnostics</h2><pre>error-center.layout(4,7): error LX0029: `/\` points up or down, and the name&#39;s line says the width: write it on a line of its own below or above the name (`&lt;` left, `&gt;` right, `&gt;&lt;` middle, `&lt;&gt;` fill here).
-error-center.layout(7,6): warning LX0033: Nothing fills this way, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`&lt;&gt;`).
-error-center.layout(4,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(4,12): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(7,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
-error-center.layout(7,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.</pre>
+<h2>Diagnostics</h2><pre>error-center.layout(6,7): error LX0029: `/\` points up or down, and the name&#39;s line says the width: write it on a line of its own below or above the name (`&lt;` left, `&gt;` right, `&gt;&lt;` middle, `&lt;&gt;` fill here).
+error-center.layout(9,6): warning LX0033: Nothing fills across, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`&lt;&gt;`).
+error-center.layout(9,26): warning LX0033: Nothing fills across, and this cell is docked against the order of the picture: it stays where the picture puts it, the remainder goes on both sides of the centred cells. Reorder the cells, or let one fill (`&lt;&gt;`).
+error-center.layout(12,16): warning LX0034: The cells of this column dock differently in different rows; for sharing out what is left it counts as docked to the start.
+error-center.layout(20,1): warning LX0036: This row is as tall as this element, so placing it up, down or in the middle shows nothing; it does not reach the bottom of the panel. To push it down, put an empty row above it: `.` with `&lt;&gt;` on the line below.
+error-center.layout(6,1): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(6,12): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,1): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(9,21): warning LX0040: `Menu` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,1): warning LX0040: `Back` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(12,21): warning LX0040: `Save` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,1): warning LX0040: `X` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,10): warning LX0040: `Sub` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(14,21): warning LX0040: `Y` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(17,1): warning LX0040: `Form` is neither defined nor a layout; drawn as a placeholder.
+error-center.layout(19,1): warning LX0040: `Footer` is neither defined nor a layout; drawn as a placeholder.</pre>
 <script>
 // A draggable splitter resizes the track beside it that does not fill; the size is kept in a
 // custom property of that grid, so another width class keeps its own picture.

@@ -79,9 +79,9 @@ public static class XamlRenderer
 
 		foreach (var cell in layout.Cells.Where(c => c.Id is not null))
 		{
-			var first   = Column(cell.Column);
+			var first   = Column(cell.Column) - (layout.ColumnGaps.Contains(0) && layout.Covers(cell, 0) ? 1 : 0);
 			var top     = Row(cell.Row);
-			var columns = Column(cell.Column + cell.ColumnSpan - 1) - first + 1;
+			var columns = Column(cell.Column + cell.ColumnSpan - 1) - first + 1 + (layout.ColumnGaps.Contains(layout.Columns.Length) && layout.Covers(cell, layout.Columns.Length) ? 1 : 0);
 			var rows    = Row(cell.Row + cell.RowSpan - 1) - top + 1;
 			var at      = $" Grid.Row=\"{top}\" Grid.Column=\"{first}\"{(rows > 1 ? $" Grid.RowSpan=\"{rows}\"" : "")}{(columns > 1 ? $" Grid.ColumnSpan=\"{columns}\"" : "")}"
 			            + Alignment(cell.Horizontal, "HorizontalAlignment", "Left", "Right") + Alignment(cell.Vertical, "VerticalAlignment", "Top", "Bottom");

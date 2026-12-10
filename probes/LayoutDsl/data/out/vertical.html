@@ -97,7 +97,7 @@ pre { background: #fff; border: 1px solid #ccc; padding: 8px; overflow: auto; fo
   grid-template-columns: minmax(0, 1fr) var(--lx-__Login_base_1-base-c0, auto) minmax(0, 1fr);
   grid-template-rows: var(--lx-__Login_base_1-base-r0, auto);
   grid-template-areas:
-    ". a-Form .";
+    "a-Form a-Form a-Form";
   justify-content: normal;
   align-content: start;
 }
@@ -310,7 +310,8 @@ Password &lt;&gt;
 Enter &gt;
 ;
 </pre>
-<h2>Diagnostics</h2><pre>vertical.layout(7,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
+<h2>Diagnostics</h2><pre>vertical.layout(14,1): warning LX0036: This row is as tall as this element, so placing it up, down or in the middle shows nothing; it does not reach the bottom of the panel. To push it down, put an empty row above it: `.` with `&lt;&gt;` on the line below.
+vertical.layout(7,1): warning LX0040: `Logo` is neither defined nor a layout; drawn as a placeholder.
 vertical.layout(7,10): warning LX0040: `Title` is neither defined nor a layout; drawn as a placeholder.
 vertical.layout(7,21): warning LX0040: `Avatar` is neither defined nor a layout; drawn as a placeholder.
 vertical.layout(10,1): warning LX0040: `Body` is neither defined nor a layout; drawn as a placeholder.

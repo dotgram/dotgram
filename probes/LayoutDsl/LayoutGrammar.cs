@@ -76,7 +76,7 @@ namespace LayoutDsl;
 		| '.' & ?!'.'       => @(new PicToken(PicKind.Dot, ".", parserSpan.Start))
 
 	// `<` start, `>` end, `><` centre, `<>` fill; `/\` top and `\/` bottom, written on a line of their own.
-	Mark : @PicToken = ("<>" | "><" | '<' | '>' | '/' & '\\' | '\\' & '/') => @(new PicToken(PicKind.Mark, parserText, parserSpan.Start))
+	Mark : @PicToken = ("<>" | "><" | '<' | '>' | '/' & '\\' | '\\' & '/' & ?!'/') => @(new PicToken(PicKind.Mark, parserText, parserSpan.Start))
 
 	// 200 (fixed), 2* or * (a share of what is left), 120..300, 120.. or ..300 (bounds).
 	Size : @PicToken = { Digits? & ".." & Digits? | Digits & '*' | '*' | Digits }

@@ -113,6 +113,27 @@ public sealed class GridLayout
 	/// </summary>
 	public List<int> ColumnGaps { get; } = [];
 
+	/// <summary>
+	/// Whether a cell covers a gap. A gap between two columns is covered by a cell over both. A gap at
+	/// an edge is covered by a cell that reaches that edge and covers the gap on the other side of the
+	/// centred cells too, as a banner over the whole width does; the centred cell itself does not.
+	/// </summary>
+	public bool Covers(Cell cell, int gap)
+	{
+		var first = cell.Column;
+		var last  = cell.Column + cell.ColumnSpan - 1;
+
+		if (gap > 0 && gap < Columns.Length)
+			return first < gap && gap <= last;
+
+		var other = ColumnGaps.FirstOrDefault(g => g != gap, -1);
+
+		if (gap == 0)
+			return first == 0 && other >= 0 && (other == Columns.Length ? last == Columns.Length - 1 : last >= other);
+
+		return last == Columns.Length - 1 && other >= 0 && (other == 0 ? first == 0 : first < other);
+	}
+
 	/// <summary>A band of another layout's picture, named after it; not written by the author.</summary>
 	public bool IsBand { get; init; }
 

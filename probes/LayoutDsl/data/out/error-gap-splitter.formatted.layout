@@ -1,0 +1,5 @@
+// Refused: a boundary to drag where nothing fills across; the web would move a docked column and
+// the desktop the gap.
+Layout:
+A < : B >
+;

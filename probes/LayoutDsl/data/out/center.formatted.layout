@@ -21,6 +21,13 @@ Icon < | Caption ><
        | Text <> | Close >
 ;
 
+// A banner over the centred title reaches the right edge, and so covers the gap there too.
+Layout Promo :
+Nav < | Banner
+      |--------+----------
+      | Logo < | Title ><
+;
+
 // Centred last: the gap after it is at the right edge.
 Layout Header :
 Logo < | Title ><

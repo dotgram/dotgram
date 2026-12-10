@@ -1,0 +1,5 @@
+// Refused: `\/` followed at once by `//` would hide the rest of the line in a comment.
+Layout:
+Title <> | Avatar >
+\///     | ><
+;

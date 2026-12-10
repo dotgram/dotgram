@@ -33,7 +33,7 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <ContentControl x:Name="Message" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" />
+    <ContentControl x:Name="Message" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" />
   </Grid>
   <!-- __Empty_base_1: layout __Empty_base_1 -->
   <Grid Grid.Row="1" Grid.Column="0" VerticalAlignment="Top">
@@ -45,7 +45,7 @@
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
-    <ContentControl x:Name="Retry" Grid.Row="0" Grid.Column="1" HorizontalAlignment="Center" />
+    <ContentControl x:Name="Retry" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" HorizontalAlignment="Center" />
   </Grid>
 </Grid>
 <!-- Dialog -->
@@ -63,6 +63,24 @@
   <ContentControl x:Name="Caption" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Center" />
   <ContentControl x:Name="Text" Grid.Row="1" Grid.Column="1" />
   <ContentControl x:Name="Close" Grid.Row="1" Grid.Column="2" HorizontalAlignment="Right" />
+</Grid>
+<!-- Promo -->
+<Grid VerticalAlignment="Top">
+  <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap between docked cells -->
+    <ColumnDefinition Width="Auto" />
+    <ColumnDefinition Width="*" />  <!-- the gap after the centred cells -->
+  </Grid.ColumnDefinitions>
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto" />
+    <RowDefinition Height="Auto" />
+  </Grid.RowDefinitions>
+  <ContentControl x:Name="Nav" Grid.Row="0" Grid.Column="0" Grid.RowSpan="2" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Banner" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="4" />
+  <ContentControl x:Name="Logo" Grid.Row="1" Grid.Column="1" HorizontalAlignment="Left" />
+  <ContentControl x:Name="Title" Grid.Row="1" Grid.Column="3" HorizontalAlignment="Center" />
 </Grid>
 <!-- Header -->
 <Grid VerticalAlignment="Top">
