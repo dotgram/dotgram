@@ -459,4 +459,114 @@ public sealed class GeneratedShapeTests
 			}
 		}
 	}
+
+	// ── A repetition of a rule that says what it expected ────────────────────
+
+	/// <summary>
+	/// A repetition whose body is a rule declared with <c>on fail</c>, in a rule that recurses or
+	/// under a <c>find</c>, compiles, whatever the bounds of the repetition. The loop keeps where a
+	/// turn began in a local that was declared only where the door the turn's refusals leave by was
+	/// written; a body that says what it expected leaves by another way, and the local its entry
+	/// sets went undeclared (CS0103) on the engine.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Ways))]
+	public void A_repetition_of_a_rule_that_says_what_it_expected_compiles(CarrierKind carrier, bool direct)
+	{
+		foreach (var repeated in new[] { "Pchar+", "Pchar*", "Pchar{2,4}", "Pchar{2}", "Pchar?", "(?=Pchar & Pchar)" })
+		{
+			var grammar =
+				$"""
+				Hex   = ['0'..'9' | 'a'..'f']
+				Pchar on fail "Expected a path character." = ['a'..'z' | ':'] & "" | '%' & Hex & Hex
+				Body  = {repeated}
+				Start : @int = b: Body & ';' => @(b.Length)
+				      | '(' & inner: Start & ')' => @(inner)
+				parse Start
+				""";
+
+			var assembly = Compiled(grammar, carrier, direct);
+
+			if (repeated is "Pchar+" or "Pchar*")
+			{
+				Assert.Equal(6, EmittedCode.Match(assembly, "Grammar", "TryParseStart", "ab%4f:;").Value);
+				Assert.Equal(2, EmittedCode.Match(assembly, "Grammar", "TryParseStart", "(ab;)").Value);
+				Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", "a%4;").IsSuccess);
+			}
+		}
+
+		const string found =
+			"""
+			Hex   = ['0'..'9' | 'a'..'f']
+			Pchar on fail "Expected a path character." = ['a'..'z' | ':'] & "" | '%' & Hex & Hex
+			Body  = Pchar+
+			Start : @int = b: Body & ';' => @(b.Length)
+			parse Start
+			find Start
+			""";
+
+		var finding = Compiled(found, carrier, direct);
+
+		Assert.Equal([0L, 4L], EmittedCode.FoundAt(finding, "Grammar", "FindStart", "ab;-%4f;"));
+	}
+
+	/// <summary>
+	/// A repetition of a rule that says what it expected, in a publication a flat method can read, says
+	/// that sentence as the refusal in every carrier and rendering: the method is still made where it was,
+	/// and the readers do not list what could have stood there instead.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Ways))]
+	public void A_repetition_of_a_rule_that_says_what_it_expected_keeps_saying_it(CarrierKind carrier, bool direct)
+	{
+		foreach (var repeated in new[] { "Pchar+", "Pchar*" })
+		{
+			var grammar =
+				$"""
+				Hex   = ['0'..'9' | 'a'..'f']
+				Pchar on fail "Expected a path character." = ['a'..'z' | ':'] & "" | '%' & Hex & Hex
+				Body  = {repeated}
+				Start : @int = b: Body & ';' => @(b.Length)
+				parse Start
+				""";
+
+			var assembly = Compiled(grammar, carrier, direct);
+
+			var ended  = EmittedCode.Match(assembly, "Grammar", "TryParseStart", "ab");
+			var begun  = EmittedCode.Match(assembly, "Grammar", "TryParseStart", repeated == "Pchar+" ? ";" : "X;");
+
+			Assert.Equal(("Expected a path character.", 2L), (ended.Error, ended.Position));
+			Assert.Equal(("Expected a path character.", 0L), (begun.Error, begun.Position));
+		}
+	}
+
+	// ── Nothing written after a jump nothing passes ──────────────────────────
+
+	/// <summary>
+	/// A scan whose look can only refuse, or only hold, compiles without code after the jump out.
+	/// <c>?!any</c> in the middle of a sequence refuses whenever the character is there, so what
+	/// the sequence reads after it, and the ways back from that, are written after a jump nothing
+	/// passes: C#'s CS0162, an error under warnings as errors.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Ways))]
+	public void A_scan_with_a_look_that_cannot_hold_compiles(CarrierKind carrier, bool direct)
+	{
+		foreach (var never in new[] { "?!any & any", "?!any & 'x' & any", "?!any & 'x' & 'y'", "?!(any & any) & any", "?!any & any & 'x'?" })
+		{
+			var grammar =
+				$"""
+				Never = {never}
+				C     = 'a' | Never
+				Start : @int = b: C* & ';' => @(b.Length)
+				parse Start
+				""";
+
+			var assembly = Compiled(grammar, carrier, direct);
+
+			Assert.Equal(2, EmittedCode.Match(assembly, "Grammar", "TryParseStart", "aa;").Value);
+			Assert.Equal(0, EmittedCode.Match(assembly, "Grammar", "TryParseStart", ";").Value);
+			Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseStart", "ab;").IsSuccess);
+		}
+	}
 }

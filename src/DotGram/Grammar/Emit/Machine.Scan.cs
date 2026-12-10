@@ -2399,8 +2399,12 @@ sealed partial class Machine
 					lines[i] = lines[i].Replace($"goto {target};", $"goto {resolved};");
 			}
 
-			for (var pass = 0; pass < 2; pass++)
+			// Until nothing changes: what a pass removes may leave a label nothing jumps to, or code no jump
+			// reaches, for the next.
+			for (var changed = true; changed;)
 			{
+			var before = string.Join("\n", lines);
+
 			// A jump to the label it falls into anyway says nothing.
 			for (var i = 0; i < lines.Count; i++)
 			{
@@ -2512,6 +2516,9 @@ sealed partial class Machine
 					!trimmed.StartsWith("return ", StringComparison.Ordinal);
 			}
 
+			RemoveUnreached(lines);
+
+			changed = before != string.Join("\n", lines);
 			}
 
 			var kept = new List<string>(lines.Count);
@@ -2521,6 +2528,138 @@ sealed partial class Machine
 					kept.Add(line);
 
 			return string.Join("\r\n", kept) + "\r\n";
+		}
+
+		/// <summary>
+		/// Blanks what no jump and no fall-through reaches: a look that cannot refuse leaves the code after its
+		/// refusal (<c>?!any &amp; any</c>), and a loop or a way back inside it jumps to labels that only the
+		/// unreached code jumps from, so a label counts as reached only by a jump from a line that is.
+		/// C# reports such code as CS0162, an error under warnings as errors.
+		/// </summary>
+		/// <remarks>
+		/// It reads the shapes the scanner writes and no others: a statement a line long, a label, a jump,
+		/// a one-line <c>if … goto</c>, a two-line <c>if</c> (its condition on one line, its branch the
+		/// next, a statement or a block of braces each on a line of its own), and the exit marks. A line
+		/// of any other shape (<c>else</c>, <c>switch</c>, a loop, a condition over several lines) would
+		/// be taken for something it is not and reachable code blanked, so the walk is not made then.
+		/// </remarks>
+		static void RemoveUnreached(List<string> lines)
+		{
+			foreach (var line in lines)
+			{
+				var shape = line.Trim();
+
+				if (shape.StartsWith("else", StringComparison.Ordinal) || shape.StartsWith("switch", StringComparison.Ordinal) ||
+					shape.StartsWith("case ", StringComparison.Ordinal) || shape.StartsWith("while", StringComparison.Ordinal) ||
+					shape.StartsWith("for", StringComparison.Ordinal) || shape.StartsWith("do", StringComparison.Ordinal) && !shape.StartsWith("done", StringComparison.Ordinal) ||
+					shape.StartsWith("if ", StringComparison.Ordinal) && shape.Count(static one => one == '(') != shape.Count(static one => one == ')'))
+				{
+					global::System.Diagnostics.Debug.Fail($"The scanner wrote a line RemoveUnreached does not read: {shape}");
+
+					return;
+				}
+			}
+
+			var labels = new HashSet<string> { "Refuse" };
+			var live   = new bool[lines.Count];
+
+			for (var more = true; more;)
+			{
+				more = false;
+
+				var falling = true;
+				var header  = false;
+				var opened  = new Stack<bool>();
+
+				// What an exit mark holds is two texts of which one is written (Exits), so the second
+				// begins where the first did and what follows the mark is reached by either.
+				var exits   = new Stack<(bool Began, bool Ended)>();
+
+				for (var i = 0; i < lines.Count; i++)
+				{
+					var trimmed = lines[i].Trim();
+
+					live[i] = false;
+
+					if (trimmed.Length == 0)
+						continue;
+
+					if (trimmed == ExitOpen)
+					{
+						live[i] = true;
+						exits.Push((falling, falling));
+
+						continue;
+					}
+
+					if (trimmed == ExitElse && exits.Count > 0)
+					{
+						live[i] = true;
+
+						var (began, _) = exits.Pop();
+
+						exits.Push((began, falling));
+						falling = began;
+
+						continue;
+					}
+
+					if (trimmed == ExitClose && exits.Count > 0)
+					{
+						live[i] = true;
+						falling = falling || exits.Pop().Ended;
+
+						continue;
+					}
+
+					// A block's closing brace is reached when its opening was, whatever its last line did.
+					var reached = trimmed == "}" && opened.Count > 0 ? opened.Peek() : falling;
+
+					if (IsLabel(lines[i], out var name, out _))
+						reached = falling || labels.Contains(name);
+
+					live[i] = reached;
+
+					if (reached)
+					{
+						var at = 0;
+
+						while ((at = lines[i].IndexOf("goto ", at, StringComparison.Ordinal)) >= 0)
+						{
+							var end = lines[i].IndexOf(';', at);
+
+							if (end < 0)
+								break;
+
+							more |= labels.Add(lines[i][(at + "goto ".Length)..end].Trim());
+							at = end + 1;
+						}
+					}
+
+					if (trimmed == "{")
+					{
+						opened.Push(reached);
+						falling = reached;
+					}
+					else if (trimmed == "}")
+						falling = opened.Count > 0 ? opened.Pop() : reached;
+					else if (header)
+						falling = reached;
+					else if (trimmed.StartsWith("if ", StringComparison.Ordinal) && !trimmed.EndsWith(";", StringComparison.Ordinal))
+						falling = reached;
+					else if (IsLabel(lines[i], out _, out _))
+						falling = reached;
+					else
+						falling = reached && !trimmed.StartsWith("goto ", StringComparison.Ordinal) &&
+							!trimmed.StartsWith("return ", StringComparison.Ordinal);
+
+					header = trimmed.StartsWith("if ", StringComparison.Ordinal) && !trimmed.EndsWith(";", StringComparison.Ordinal);
+				}
+			}
+
+			for (var i = 0; i < lines.Count; i++)
+				if (!live[i])
+					lines[i] = "";
 		}
 
 		internal static bool IsLabel(string line, out string name, out string rest)

@@ -37,7 +37,7 @@ sealed partial class Machine
 		var loops  = new HashSet<int>();
 
 		foreach (var turn in _turns)
-			if (Written(turn.State))
+			if (WrittenAs(turn.State))
 			{
 				depths.Add(turn.Depth);
 
@@ -306,9 +306,9 @@ sealed partial class Machine
 
 		_valuesInLocals = true;
 
-		return Silent(
+		return AskingLowerable(() => Silent(
 			BodyOf(rule, whole),
-			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All);
+			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All));
 	}
 
 	/// <summary>

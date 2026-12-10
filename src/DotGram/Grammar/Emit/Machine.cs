@@ -1424,9 +1424,43 @@ sealed partial class Machine
 
 		_checkpointsAllowed = true;
 
-		return Silent(
+		return AskingLowerable(() => Silent(
 			BodyOf(rule, whole),
-			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All);
+			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All));
+	}
+
+	/// <summary>Asks <paramref name="ask"/> as the question whether a flat method can be made (<see cref="_askingLowerable"/>).</summary>
+	bool AskingLowerable(Func<bool> ask)
+	{
+		var asking = _askingLowerable;
+
+		_askingLowerable = true;
+
+		try
+		{
+			return ask();
+		}
+		finally
+		{
+			_askingLowerable = asking;
+		}
+	}
+
+	/// <summary>
+	/// Whether <see cref="CanLower"/> is asking: a publication it admits is compiled as a flat method, which
+	/// reads a call by scanning it and says the rule's own refusal at its door, as the engine does not.
+	/// </summary>
+	bool _askingLowerable;
+
+	/// <summary>
+	/// Whether the engine enters a call of <paramref name="rule"/> as a call entry <c>Fail:</c> pops, rather
+	/// than scanning it or reading it in place: a rule that says its own refusal, which no scan says all of
+	/// (Compile's Call case). A flat method does neither, and the question of whether one can be made
+	/// is asked as if it were being made.
+	/// </summary>
+	bool EngineEnters(RuleSymbol rule)
+	{
+		return !_lowering && !_askingLowerable && SaysOf(rule) is not null && !ScanSaysAll(rule);
 	}
 
 	public int Register(Node node)
@@ -2889,7 +2923,7 @@ sealed partial class Machine
 				var depths = new HashSet<int>();
 
 				foreach (var turn in _turns)
-					if (Written(turn.State))
+					if (WrittenAs(turn.State))
 						depths.Add(turn.Depth);
 
 				for (var i = 0; i <= _depth + _turns.Count; i++)
@@ -5211,6 +5245,8 @@ sealed partial class Machine
 						atFlatEnter.Line($"{start} = p;");
 						atFlatEnter.Line($"goto {Label(atFlatEnter, flatInner)};");
 
+						_turns.Add((mine, flatState));
+
 						_depth = mine;
 						_checkpointsAllowed = checkpoints;
 
@@ -7484,7 +7520,14 @@ sealed partial class Machine
 			}
 
 			if (!direct)
+			{
 				atLoop.Line($"turn{mine} = p;");
+
+				// Declared wherever it is written, and not only where the door that reads it is: a
+				// body whose refusals leave another way (a rule that says what it expected) never
+				// writes that door, and the local went undeclared (CS0103).
+				_turns.Add((mine, loop));
+			}
 			if (mine == 0 && CanReleaseBuffered)
 				atLoop.Line("text.ReleaseBefore(p);");
 
@@ -7505,7 +7548,10 @@ sealed partial class Machine
 				var began = Reserve(out var atBegan);
 
 				if (!direct)
+				{
 					atBegan.Line($"turn{mine} = p;");
+					_turns.Add((mine, began));
+				}
 
 				atBegan.Line($"goto {Label(atBegan, target)};");
 
