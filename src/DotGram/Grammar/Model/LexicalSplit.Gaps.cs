@@ -56,9 +56,11 @@ namespace DotGram.Grammar.Model;
 /// same gap.
 /// </para>
 /// <para>
-/// The first turn is written out only where it can be once: a run of one turn has no later
-/// turns, and a turn that holds a run which would be written out in turn would be copied with
-/// it, twice the machine for every level of nesting. Both are read over characters.
+/// The first turn is written out only where it reads differently from the others, and only for a
+/// run that can take a second turn. Past a glue the walk placed, what follows is walked as asked:
+/// free for a token, whose question was answered, and tight for a glue another way needs, which
+/// asks the same pair again. So a run nested in a written-out turn is held together, not written
+/// out again, and the copies grow with the depth of nesting and not with its width.
 /// </para>
 /// </remarks>
 sealed partial class LexicalSplit
@@ -96,6 +98,27 @@ sealed partial class LexicalSplit
 
 			/// <summary>A seam was crossed since the last token, or nothing was read yet.</summary>
 			Free  = 2,
+
+			/// <summary>
+			/// A glue the walk placed has asked whether the next token touches the last, and nothing
+			/// has been read or crossed since.
+			/// </summary>
+			/// <remarks>
+			/// Free for a token: the question has been answered for it. Tight for a glue that
+			/// another way needs as well: asked again, it asks the same pair the same question.
+			/// </remarks>
+			Asked = 4,
+		}
+
+		/// <summary>A gap with what was asked settled: tight beside a way that is tight, free otherwise.</summary>
+		static Gap Settled(Gap gap)
+		{
+			if ((gap & Gap.Asked) == 0)
+				return gap;
+
+			var rest = gap & ~Gap.Asked;
+
+			return (rest & Gap.Tight) != 0 ? rest : rest | Gap.Free;
 		}
 
 		readonly Dictionary<RuleSymbol, (Edge Lead, Edge Trail)> _edges   = [];
@@ -122,7 +145,10 @@ sealed partial class LexicalSplit
 		void Glued(IReadOnlyList<RuleSymbol> rules, Dictionary<RuleSymbol, Node> bodies, List<string> blocked)
 		{
 			_walked.UnionWith(rules);
-			_bodies = bodies;
+
+			// A copy: the final walk replaces each body in `bodies` as it goes, and every walk,
+			// `Divided`'s included, starts from what the rewrite left.
+			_bodies = new Dictionary<RuleSymbol, Node>(bodies);
 
 			Keyed();
 			Summarized(rules, bodies);
@@ -144,7 +170,7 @@ sealed partial class LexicalSplit
 				var rule = pending.Dequeue();
 
 				queued.Remove(rule);
-				Walk(bodies[rule], Entry(rule), rule, []);
+				Walk(_bodies[rule], Entry(rule), rule, []);
 
 				foreach (var raised in _raised)
 					if (queued.Add(raised))
@@ -157,7 +183,7 @@ sealed partial class LexicalSplit
 
 			foreach (var rule in rules)
 			{
-				var (node, _, glued) = Walk(bodies[rule], Entry(rule), rule, blocked);
+				var (node, _, glued) = Walk(_bodies[rule], Entry(rule), rule, blocked);
 				var walked           = glued ? Prepended(node) : node;
 
 				_glued[bodies[rule]] = walked;
@@ -339,9 +365,9 @@ sealed partial class LexicalSplit
 
 			// As far out as it goes: in front of everything that reads a token before any seam
 			// on every way through it, which then reads on as if past one.
-			if (gap == Gap.Tight && Edges(node, true) == Edge.Read)
+			if (Settled(gap) == Gap.Tight && Edges(node, true) == Edge.Read)
 			{
-				var (inner, after, _) = Walk(node, Gap.Free, owner, refused);
+				var (inner, after, _) = Walk(node, Gap.Asked, owner, refused);
 
 				return (inner, after, true);
 			}
@@ -354,7 +380,7 @@ sealed partial class LexicalSplit
 				case Node.Literal or Node.Element or Node.External:
 				case Node.Call(var called, _) when !_walked.Contains(called):
 				{
-					if ((gap & Gap.Tight) != 0)
+					if ((Settled(gap) & Gap.Tight) != 0)
 					{
 						refused.Add(
 							$"in {owner.Name}, trivia may stand before {Written(node)} on one way of reaching it and " +
@@ -442,12 +468,13 @@ sealed partial class LexicalSplit
 					var trail = Edges(body, false);
 					var turn  = After(trail, Gap.None);
 					var head  = max == 1 ? gap : gap | After(trail, gap);
+					var both  = Settled(head);
 
 					// Entered one way and its turns meeting the other: the first turn goes in front,
 					// and every turn after it meets the one before as the rest do. Only where a turn
 					// always reads and ends one way, which is what makes the rest one way.
-					if (max is null or > 1 && head == (Gap.Tight | Gap.Free) && (trail & Edge.Through) == 0 &&
-						turn != head && Unrolls(node) && Divided(body, head, owner))
+					if (max is null or > 1 && both == (Gap.Tight | Gap.Free) && (trail & Edge.Through) == 0 &&
+						turn != both && Unrolls(node) && Divided(body, head, owner))
 					{
 						var rest     = new Node.Repeat(Copied(body), Math.Max(min - 1, 0), max - 1);
 						var unrolled = (Node)new Node.Sequence([body, rest]);
@@ -546,6 +573,7 @@ sealed partial class LexicalSplit
 		{
 			var entries = new Dictionary<RuleSymbol, Gap>(_entries);
 			var raised  = new HashSet<RuleSymbol>(_raised);
+			var glued   = new Dictionary<Node, Node>(_glued, NodeIdentity.Instance);
 			var refused = new List<string>();
 
 			Walk(body, head, owner, refused);
@@ -554,7 +582,7 @@ sealed partial class LexicalSplit
 			// may be a token or a look as well. Each one once.
 			var seen    = new HashSet<RuleSymbol>();
 			var pending = new Stack<RuleSymbol>(
-				_entries.Where(one => one.Value == (Gap.Tight | Gap.Free) && Known(entries, one.Key) != one.Value)
+				_entries.Where(one => Settled(one.Value) == (Gap.Tight | Gap.Free) && Known(entries, one.Key) != one.Value)
 					.Select(one => one.Key));
 
 			while (refused.Count == 0 && pending.Count > 0)
@@ -569,7 +597,7 @@ sealed partial class LexicalSplit
 				Walk(called, Gap.Tight | Gap.Free, rule, refused);
 
 				foreach (var one in _entries)
-					if (one.Value == (Gap.Tight | Gap.Free) && Known(before, one.Key) != one.Value)
+					if (Settled(one.Value) == (Gap.Tight | Gap.Free) && Known(before, one.Key) != one.Value)
 						pending.Push(one.Key);
 			}
 
@@ -583,6 +611,11 @@ sealed partial class LexicalSplit
 			_raised.Clear();
 			_raised.UnionWith(raised);
 
+			_glued.Clear();
+
+			foreach (var one in glued)
+				_glued[one.Key] = one.Value;
+
 			return divided;
 		}
 
@@ -593,23 +626,21 @@ sealed partial class LexicalSplit
 		}
 
 		/// <summary>
-		/// A repetition whose first turn can be written out in front of it: nothing in the turn is keyed or
-		/// builds, and no repetition in it can be written out in turn.
+		/// A repetition whose first turn can be written out in front of it: nothing in the turn is keyed
+		/// or builds.
 		/// </summary>
 		/// <remarks>
-		/// The last is what keeps the machine linear in the grammar. A turn that holds such a repetition
-		/// would be copied with it, and each copy would copy the inner one again: twice the machine for
-		/// every level of nesting. Such a repetition has no single answer over tokens and is read over
-		/// characters instead.
+		/// A run inside the turn is written out again only in the first turn. The copy is walked past
+		/// the glue in front of it as asked (<see cref="Gap.Asked"/>), so a run inside it meets the
+		/// turns before it tight both ways and is glued, not written out: one copy of a run for each
+		/// level of nesting, not one for each way down.
 		/// </remarks>
 		bool Unrolls(Node repeat)
 		{
 			return !_keyed.Contains(repeat) &&
 				!NodeWalk.Descendants(((Node.Repeat)repeat).Body).Any(one =>
 					_keyed.Contains(one) ||
-					one is Node.Capture or Node.Construct or Node.Bind or Node.Same or Node.Counted ||
-					one is Node.Repeat(var inner, _, var most) && most is null or > 1 &&
-						(Edges(inner, true) & Edge.Read) != 0 && (Edges(inner, false) & Edge.Read) != 0);
+					one is Node.Capture or Node.Construct or Node.Bind or Node.Same or Node.Counted);
 		}
 
 		/// <summary>The same nodes, new ones, so that no node stands twice in the machine.</summary>
