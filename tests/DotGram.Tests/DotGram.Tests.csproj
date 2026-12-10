@@ -92,6 +92,10 @@
 		<_DotGramTwoFrameworks Include="..\..\src\DotGram.Finance\DotGram.Finance.csproj" />
 		<_DotGramTwoFrameworks Include="..\..\src\DotGram.ExpressionLanguage\DotGram.ExpressionLanguage.csproj" />
 		<_DotGramTwoFrameworks Include="..\..\src\DotGram.QueryLanguage\DotGram.QueryLanguage.csproj" />
+
+		<!-- The one of them nothing here references: referenced without its assembly so that a restore of this project
+		     restores it too, and building this project alone does not fail for want of its assets file. -->
+		<ProjectReference Include="..\..\src\DotGram.QueryLanguage\DotGram.QueryLanguage.csproj" ReferenceOutputAssembly="false" />
 	</ItemGroup>
 
 	<Target Name="DotGramTwoFrameworks" BeforeTargets="GetAssemblyAttributes" Condition="'$(DesignTimeBuild)' != 'true'">
