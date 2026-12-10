@@ -101,7 +101,8 @@ sealed partial class LexicalSplit
 
 			/// <summary>
 			/// A glue the walk placed has asked whether the next token touches the last, and nothing
-			/// has been read or crossed since.
+			/// has been read or crossed since; or a publication's reading has read nothing yet, where
+			/// a glue lets the first token through.
 			/// </summary>
 			/// <remarks>
 			/// Free for a token: the question has been answered for it. Tight for a glue that
@@ -158,9 +159,12 @@ sealed partial class LexicalSplit
 			// What a rule is entered with is what its callers have read. A call adds to it, so a
 			// rule is walked again whenever what it is entered with grows, until nothing grows;
 			// then every rule is walked once more with what it is entered with, and that is kept.
+			// A publication begins at the first token its reading reads, which a glue lets through
+			// (the failure's `First`): asked, as past a glue the walk placed, so that a run its first
+			// turn begins is glued at every turn and its first is let through where the reading began.
 			foreach (var rule in rules)
 				if (graph.Publications.Any(one => one.Rule == rule))
-					_entries[rule] = Gap.Free;
+					_entries[rule] = Gap.Asked;
 
 			var pending = new Queue<RuleSymbol>(rules);
 			var queued  = new HashSet<RuleSymbol>(rules);
