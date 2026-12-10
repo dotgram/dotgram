@@ -223,11 +223,15 @@ sealed partial class GrammarNormalizer
 	/// change only the parser printed); not by a question about the graph itself.
 	/// </param>
 	/// <param name="behind">What <see cref="RecognitionGraph.NarrowsBehind"/> says.</param>
+	/// <param name="seamStops">
+	/// What <see cref="RecognitionGraph.NarrowsSeamStops"/> says, in the graph made here and in every one normalization
+	/// asks its own questions of.
+	/// </param>
 	/// <param name="commitClimbs">Whether calls of climbing rules are read committed where that changes no answer (<see cref="CommitClimbCalls"/>).</param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
 		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
-		bool behind = true, bool commitClimbs = false)
+		bool behind = true, bool commitClimbs = false, bool seamStops = true)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -243,6 +247,7 @@ sealed partial class GrammarNormalizer
 			_positionalSplit  = positionalSplit,
 			_behind           = behind,
 			_commitClimbs     = commitClimbs,
+			_seamStops        = seamStops,
 		};
 
 		normalizer.Collect(model.Root);
@@ -499,6 +504,8 @@ sealed partial class GrammarNormalizer
 			PositionalFollow = positionalFollow,
 			PositionalSplit  = positionalFollow && positionalSplit,
 			NarrowsBehind    = behind,
+
+			NarrowsSeamStops   = seamStops,
 		};
 	}
 

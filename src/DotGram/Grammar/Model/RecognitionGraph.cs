@@ -1104,6 +1104,13 @@ sealed class RecognitionGraph(
 	public bool NarrowsBehind { get; init; }
 
 	/// <summary>
+	/// Whether a seam built of runs in braces is known to stop short only where such a run begins
+	/// (<c>Determinism.Contained</c>). On wherever a graph is made, unless the normalizer was asked otherwise
+	/// (<see cref="GramCompilerOptions.NarrowSeamStops"/>).
+	/// </summary>
+	public bool NarrowsSeamStops { get; init; } = true;
+
+	/// <summary>
 	/// Whether the rules read kinds: the syntactic half of a grammar cut in two
 	/// (<see cref="LexicalSplit"/>), where a choice is decided by the token in front of it and
 	/// nothing gives a turn back (docs/syntax.md §4).
