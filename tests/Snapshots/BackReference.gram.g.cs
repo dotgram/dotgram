@@ -2048,7 +2048,7 @@ namespace DotGram.Snapshots
 
 					var q0 = -1;
 
-					var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 					q0 = Read_Tag(p);
 					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(9), nq0, false);
 
@@ -2286,7 +2286,7 @@ namespace DotGram.Snapshots
 						{
 							p += 1;
 							a0 = p;
-							var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+							var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 							var q0 = Read_Word(p);
 							if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 							if (q0 < 0) return -1;
@@ -2303,7 +2303,7 @@ namespace DotGram.Snapshots
 					case 'a': case 'b': case 'c': case 'd': case 'e': case 'f': case 'g': case 'h': case 'i': case 'j': case 'k': case 'l': case 'm': case 'n': case 'o': case 'p': case 'q': case 'r': case 's': case 't': case 'u': case 'v': case 'w': case 'x': case 'y': case 'z':
 						{
 							a0 = p;
-							var nq1 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+							var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 							var q1 = Read_Word(p);
 							if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq1, false);
 							if (q1 < 0) return -1;
@@ -2429,7 +2429,7 @@ namespace DotGram.Snapshots
 				var a0 = -1;
 				var b0 = -1;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 				var q0 = Read_Title(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(22), nq0, false);
 				if (q0 < 0) return -1;
@@ -2928,7 +2928,7 @@ namespace DotGram.Snapshots
 				}
 				p += 1;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 				var q0 = Read_Word(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 				if (q0 < 0) return -1;
@@ -3473,7 +3473,7 @@ namespace DotGram.Snapshots
 				var b2 = -1;
 				a2 = p;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 				var q0 = Read_Word(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 				if (q0 < 0) return -1;
@@ -4765,6 +4765,11 @@ namespace DotGram.Snapshots
 
 			Untied_DotGram(more, stood);
 			Refuse_DotGram(ref failure, at, expected);
+		}
+
+		static int TiedHere_DotGram(ref Failure failure)
+		{
+			return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 		}
 
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)

@@ -3564,8 +3564,7 @@ sealed partial class Machine
 			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
 			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
 			var before =
-				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
-				"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
+				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p ? -1 : TiedHere_DotGram(ref failure);";
 
 			return (before, () =>
 			{
@@ -3636,7 +3635,7 @@ sealed partial class Machine
 			if (kept is not null)
 				code.Line(
 					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
-					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
+					$"var {kept}c = TiedHere_DotGram(ref failure);");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");

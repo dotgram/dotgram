@@ -107,6 +107,36 @@ public sealed class RefusalAgreementTests
 			""",
 			false, "q", "az", "c", "azx"),
 
+		// A choice that keeps no way back to the alternatives after the first on the character standing there: where the
+		// parse comes back for them, a turn of the repetition refused where it began is named in every form, a buffer's too.
+		["wayBack"] = new(
+			"""
+			Row = ("ab"* | "aa") & 'c'
+			parse Row
+			""",
+			false, "b", "abb", "aab") { Alphabet = "abc", Max = 3 },
+
+		// A rule that is nothing but a look, named where it refused, in every form.
+		["lookRule"] = new(
+			"""
+			Row  = Not & Tail
+			Not  = ?!'a'
+			Tail = ['a'..'c']+
+			parse Row
+			""",
+			false, "a", "b") { Alphabet = "abc", Max = 3 },
+
+		// A refusal tied where the reading began, before a call the reader scans first and gives back what it recorded:
+		// what was tied there before the call stays. The methods' reader kept no count of it, as nothing was named
+		// there yet, and the call that matched took it back: `Expected ',' or end of input.` on `*`.
+		["givenBackAtTheStart"] = new(
+			"""
+			S  : @int   = ['a'..'z']+ => @(1) | none => @(0)
+			Ss : @int[] = S & (',' & S)*
+			parse Ss
+			""",
+			false, "*", ",*", "a,*") { Alphabet = "a,*", Max = 3 },
+
 		// A choice that keeps no way back to the alternatives after the first on the character standing there, inside
 		// braces: what they want is not said, since nothing would come back for them (A_choice_s_way_back_is_kept).
 		["wayBackBraced"] = new(
@@ -393,9 +423,9 @@ public sealed class RefusalAgreementTests
 	/// <summary>
 	/// A choice that keeps no way back to its alternatives after the first, where none of them can begin on the character
 	/// standing there, keeps it in a reading that records: what they want is said where the parse comes back for them, as
-	/// the methods' reader, which keeps every way back, says it. Over a string: a buffered form does not name the turn of
-	/// <c>"ab"*</c> refused where it began, in any rendering. Where the passed-over alternative stood beside an entry cut
-	/// at once, the engine said nothing at all (ReentryTests, <c>cutnamed</c>).
+	/// the methods' reader, which keeps every way back, says it. Over a string here; every form of it is held to one
+	/// sentence by the shape <c>wayBack</c>. Where the passed-over alternative stood beside an entry cut at once, the engine
+	/// said nothing at all (ReentryTests, <c>cutnamed</c>).
 	/// </summary>
 	[Theory]
 	[InlineData("b",   "no@0 Expected \"ab\", 'c' or \"aa\".")]
@@ -419,6 +449,46 @@ public sealed class RefusalAgreementTests
 		}
 	}
 
+	/// <summary>
+	/// Over tokens a refusal names the tokens a group can begin with, never the numbers the kinds are read as: the engine
+	/// printed a repetition of a choice of kinds as written, <c>(('\u0004' | '\u0005')+ | '\u0002')+</c>. Every rendering
+	/// and carrier says one sentence, and it names no kind by its number.
+	/// </summary>
+	[Fact]
+	public void A_refusal_over_tokens_names_no_kind_by_its_number()
+	{
+		const string Grammar = """
+			trivia = { ' '* }
+			namespace Lexical
+			{
+				trivia = none
+				Word = { ['a'..'z']+ }
+				Num  = { ['0'..'9']+ }
+			}
+			Start = '(' & (((Lexical.Word | Lexical.Num)+ | '-')+ | Lexical.Num)+ & ')'
+			parse Start
+			""";
+
+		var said = new List<string>();
+
+		foreach (var rendering in Renderings)
+		{
+			var options = Options(rendering, buffered: false);
+
+			options.Lexical = true;
+
+			var result   = GramCompiler.Compile(Grammar, options);
+			var assembly = EmittedCode.Compile(result.Sources[0].Text, "Grammar", sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+			var match    = EmittedCode.Match(assembly, "Grammar", "TryParseStart", "(  )");
+
+			said.Add($"{rendering.Name}: no@{match.Position} {match.Error}");
+		}
+
+		TestContext.Current.TestOutputHelper?.WriteLine(string.Join(Environment.NewLine, said));
+
+		Assert.All(said, static one => Assert.DoesNotContain(one, static c => c < ' '));
+		Assert.Single(said.Select(static one => one[(one.IndexOf(':') + 2)..]).Distinct());
+	}
 	/// <summary>
 	/// A buffered yield over a trace build tells the sink of the refusal it throws, as every other form
 	/// tells it, in the words it throws: the sink was handed nothing of an element a reader refused.
