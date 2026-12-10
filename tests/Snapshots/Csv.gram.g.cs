@@ -654,11 +654,10 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos)
 		{
 			var p = pos;
-			var mark0 = 0;
+			int mark0;
 
 			mark0 = p;
 			if ((uint)p >= (uint)text.Length) goto L0_absent;
-			p++;
 			p = mark0;
 			goto Refuse;
 			L0_absent: ;

@@ -4187,7 +4187,7 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_Unreserved(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
@@ -4206,7 +4206,7 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_SubDelim(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
@@ -4225,8 +4225,8 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_PctEncoded(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
 			{
 				var p = pos;
-				var c = '\0';
-				var mark0 = 0;
+				char c;
+				int mark0;
 				var furthest = pos;
 
 				mark0 = p;
@@ -4264,7 +4264,7 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_Hex(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
@@ -4283,7 +4283,7 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_Digit(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 				c = text[p];
@@ -4302,9 +4302,9 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_UserInfo(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
 			{
 				var p = pos;
-				var c = '\0';
-				var mark0 = 0;
-				var turns0 = 0;
+				char c;
+				int mark0;
+				int turns0;
 				var furthest = pos;
 
 				turns0 = 0;
@@ -4361,8 +4361,8 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_H16(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
-				var c = '\0';
-				var turns0 = 0;
+				char c;
+				int turns0;
 
 				turns0 = 0;
 				L0_turn:
@@ -4388,9 +4388,9 @@ namespace DotGram.Snapshots
 			static int Scan_DotGram_Group(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
 			{
 				var p = pos;
-				var c = '\0';
-				var mark0 = 0;
-				var turns0 = 0;
+				char c;
+				int mark0;
+				int turns0;
 				var furthest = pos;
 
 				mark0 = p;

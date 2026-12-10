@@ -1374,8 +1374,8 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_Count_DotGram_Record(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
-			var c = '\0';
-			var turns0 = 0;
+			char c;
+			int turns0;
 
 			turns0 = 0;
 			L0_turn:
@@ -1400,7 +1400,7 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_Digit_DotGram_Record(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
-			var c = '\0';
+			char c;
 
 			if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 			c = text[p];

@@ -2033,7 +2033,7 @@ namespace DotGram.Snapshots
 			static int ScanSeam_DotGram_trivia(global::System.ReadOnlySpan<char> text, int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 
 				L0_turn:
 				var throughEnd2 = text.Length - 1;

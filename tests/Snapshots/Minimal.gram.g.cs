@@ -7305,11 +7305,10 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_eof_DotGram_Sheet(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
-			var mark0 = 0;
+			int mark0;
 
 			mark0 = p;
 			if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto L0_absent;
-			p++;
 			p = mark0;
 			goto Refuse;
 			L0_absent: ;
@@ -7652,7 +7651,7 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_Spaced_trivia_DotGram_Spaced_Pair(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
 		{
 			var p = pos;
-			var c = '\0';
+			char c;
 			var furthest = pos;
 
 			L0_turn:

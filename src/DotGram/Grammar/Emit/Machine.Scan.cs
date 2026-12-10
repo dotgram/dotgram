@@ -755,7 +755,6 @@ sealed partial class Machine
 			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule), ScanThrough)
 			{
 				Seam = SeamReached.Contains(rule) && Tag != MachineTag.Seam,
-				LocalsBare = only is not null,
 			};
 			var inner = scan.Render(body, ScannerReports(rule));
 
@@ -1315,15 +1314,6 @@ sealed partial class Machine
 		public bool Seam { get; init; }
 
 		/// <summary>
-		/// Whether the scanner's locals that are always written before they are read — the character, a mark and a
-		/// repetition's counter — are declared with no value: the character is loaded before it is tested, a mark
-		/// is set where its sequence begins, and a counted repetition sets its counter to 0 right before its loop, so
-		/// a value given where each is declared is never read. Set for the scanners a reader asks first
-		/// (Machine.ScanFirst), which are written for the first time beside it; the engine's keep their form.
-		/// </summary>
-		public bool LocalsBare { get; init; }
-
-		/// <summary>
 		/// A step of the position right before it is put back where a look began (<c>p++;</c> then <c>p = mark0;</c>):
 		/// the look's last item moved on, and the look gives the position back, so the step is never read.
 		/// </summary>
@@ -1534,8 +1524,7 @@ sealed partial class Machine
 
 			var written = Exits(Threaded(Reloaded(code.ToString())), reports || starves);
 
-			if (LocalsBare)
-				written = StepBeforeRestore.Replace(written, "");
+			written = StepBeforeRestore.Replace(written, "");
 
 			var head = new Writer(0);
 
@@ -1545,18 +1534,18 @@ sealed partial class Machine
 				head.Line("var quietAt = pos;");
 
 			if (_character)
-				head.Line(LocalsBare ? "char c;" : "var c = '\\0';");
+				head.Line("char c;");
 
 			// Only the locals the code actually reads: a mark reserved for a sequence
 			// whose later parts turned out unable to fail is never touched, and an
 			// assigned-never-read local is a warning in somebody else's build.
 			for (var i = 0; i < _deepestMark; i++)
 				if (written.Contains($"mark{i}", StringComparison.Ordinal))
-				head.Line(LocalsBare ? $"int mark{i};" : $"var mark{i} = 0;");
+				head.Line($"int mark{i};");
 
 			for (var i = 0; i < _turns; i++)
 				if (written.Contains($"turns{i}", StringComparison.Ordinal))
-				head.Line(LocalsBare ? $"int turns{i};" : $"var turns{i} = 0;");
+				head.Line($"int turns{i};");
 
 			// How far the scan ever came, which is not where it ends up: a scanner gives
 			// input back to itself as it tries the ways through, and what a refusal has to

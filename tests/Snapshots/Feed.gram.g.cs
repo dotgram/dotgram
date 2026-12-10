@@ -2384,13 +2384,13 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_Amount_DotGram_Row(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out int reachedAt)
 		{
 			var p = pos;
-			var c = '\0';
-			var mark0 = 0;
-			var mark1 = 0;
-			var turns0 = 0;
-			var turns1 = 0;
-			var turns2 = 0;
-			var turns3 = 0;
+			char c;
+			int mark0;
+			int mark1;
+			int turns0;
+			int turns1;
+			int turns2;
+			int turns3;
 			var furthest = pos;
 
 			mark0 = p;
@@ -2465,7 +2465,7 @@ namespace DotGram.Snapshots
 		static int Scan_DotGram_Digit_DotGram_Row(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
-			var c = '\0';
+			char c;
 
 			if (((uint)p >= (uint)text.Length && (failure.Starved = true))) goto Refuse;
 			c = text[p];
