@@ -218,6 +218,34 @@ ParseOption("ONLINE = OFF") → "ONLINE = OFF"
 ParseOption("= 80") → refused
 ```
 
+The same question is asked wherever the reading over characters crosses no seam between two tokens, not
+only at a `~`: between the turns of a run of one valueless thing, as `Lex.Name*` is, and inside a look.
+So a run of names stops at a space over tokens as it does over characters; where a space is meant, write the
+run spaced, `(trivia & Lex.Name)*`:
+
+```dotgram Lexical pending
+namespace Lex
+{
+	trivia = none
+
+	Name = ['a'..'z']+
+}
+
+trivia = { ' '* }
+
+Tight  = Lex.Name* & ';'
+Spaced = Lex.Name & (trivia & Lex.Name)* & ';'
+
+parse Tight
+parse Spaced
+```
+
+```text examples
+ParseTight("ab;") → "ab;"
+ParseTight("a b;") → refused
+ParseSpaced("a b;") → "a b;"
+```
+
 ## Bindings, and terminals that measure themselves
 
 An automaton reads only regular languages: comments that nest, strings whose closing depends on their
@@ -338,6 +366,60 @@ parse Pair
 
 ```text examples
 ParsePair("a = b") → "a = b"
+```
+
+So is a grammar in which one token is reached past a seam on one way and with none on another. Below, with
+no word, the seam after the bracket stands before the number; with a word, the number touches it. Over
+tokens that is one place with two answers, so the grammar is read over characters — correct, and slower —
+and `GRAM5004` names the token:
+
+```dotgram Lexical GRAM5004 pending
+namespace Lex
+{
+	trivia = none
+
+	Word = ['a'..'z']+
+	Num  = ['0'..'9']+
+}
+
+trivia = { ' '* }
+
+Call = '(' & Lex.Word? ~ Lex.Num & ')'
+
+parse Call
+```
+
+```text examples
+ParseCall("( 1)") → "( 1)"
+ParseCall("(a1)") → "(a1)"
+ParseCall("(a 1)") → refused
+```
+
+The shapes: an optional or a run before a `~` that stands past a seam, as here; `trivia?` across a `~`; a
+rule that may read nothing, or begins with an optional token, called both past a seam and after a `~`; and
+a run that recovers whose turns meet with no seam. Give the token one spacing on every way — the tight use
+an alternative of its own — and the grammar is cut:
+
+```dotgram Lexical pending
+namespace Lex
+{
+	trivia = none
+
+	Word = ['a'..'z']+
+	Num  = ['0'..'9']+
+}
+
+trivia = { ' '* }
+
+Call = '(' & (Lex.Word ~ Lex.Num | Lex.Num) & ')'
+
+parse Call
+```
+
+```text examples
+ParseCall("( 1)") → "( 1)"
+ParseCall("(a1)") → "(a1)"
+ParseCall("(a 1)") → refused
 ```
 
 Notes:

@@ -395,6 +395,10 @@ is the only one that can be the whole text, so committing to it changes nothing 
 accepts or says; it lets a text with something left over, `1 + 2 )`, be refused in time
 linear in its length rather than after every other way of grouping it has been tried.
 
+What else decides what a refused input costs — braces, lists, a `let` inside a loop of operators,
+keywords, a hook in a recursion — is in the guide's
+[Writing grammars that stay fast](guide/language/18-fast-grammars.md), each shape run refused and rewritten.
+
 The actions do not change either. `left + right` is C#, and what it adds up to is the C#
 compiler's: over `int` it is addition, and over `Node` it is the operator declared beside
 the grammar, which builds a node. The grammar says where an operator goes and which

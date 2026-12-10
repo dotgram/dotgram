@@ -263,7 +263,17 @@ Notes:
 - **Their answers depend on their arguments and the text only.** A reader over tokens remembers where a rule
   failed and answers the next entry there without reading again; a guard that reads a static field which
   changes during the parse may be answered from before the change. State that changes belongs in `context`,
-  which the generator can see ([context and state](15-context-and-state.md)).
+  which the generator can see ([context and state](15-context-and-state.md)). So a hook asked again at the
+  same position answers the same — the same verdict and, for a recognizer, the same end and value — from
+  whichever rule it is asked; the check that a counted cycle is a chain (below) counts on it.
+- **A guard is a question, and may not be asked.** In a quiet reading — a parse that keeps no record of
+  what it refused — a guard may be left uncalled where the token that has to follow it is not in hand,
+  since the path fails whatever it would answer. A reading that says what it refused calls it where it is
+  written, so a refusal's words do not depend on this. Count neither on how often a guard is called nor on
+  its being called.
+- **A guard does not change what it is handed.** The construction after it may be handed the same
+  instance, an array of a run above all, not a copy: a guard that sorts the list it was given changes what
+  is built from it. Nor may it keep the value to change later.
 - **A recognizer restores the position on failure**, and may succeed without moving it, unless its site is
   marked `@M:+`, where a success that stood throws: inside a repetition,
   past its fewest turns, a turn that does not move ends the repetition. A rule that comes back to itself
