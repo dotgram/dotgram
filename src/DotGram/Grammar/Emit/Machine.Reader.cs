@@ -6836,16 +6836,10 @@ sealed partial class Machine
 		}
 
 		/// <summary>
-		/// Whether a repetition writes a way on the tape (<see cref="WriteProofs.Repetition"/>), proved
-		/// and read as a choice's is. What it is decided against is what follows it, the rule's trivia,
-		/// and the stop it is read past where the sequence it stands in put one before what follows.
+		/// Whether a repetition writes a way where it stands (<see cref="WriteProofs.Repetition"/>), and the proof where
+		/// it does not: proved and read as a choice's is. What it is decided against is what follows it, the rule's
+		/// trivia, and the stop it is read past where the sequence it stands in put one before what follows.
 		/// </summary>
-		bool WritesAWay(Node.Repeat repeat, FollowSets.Continuation following)
-		{
-			return Written(repeat, following).WritesAWay;
-		}
-
-		/// <summary>Whether a repetition writes a way where it stands, and the proof where it does not.</summary>
 		WriteDecision Written(Node.Repeat repeat, FollowSets.Continuation following)
 		{
 			(char Stop, FollowSets.Continuation Beyond)? stopped =
