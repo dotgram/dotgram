@@ -272,7 +272,14 @@ Statements("a; b, c;") → ["a", "c"]
 
 `?!Keyword` refuses `iffy` as well: `"if"` matches at its start. Saying "a keyword is a whole word"
 is the job of `wordboundary` ([keyword boundaries](05-trivia-and-words.md#wordboundary)), or of a
-lookahead after the keyword: `"if" & ?![\p{L}]`.
+lookahead right after the keyword: `"if" ~ ?![\p{L}]`.
+
+Where trivia is woven ([trivia](05-trivia-and-words.md)), a lookahead tests the next token: it reads
+the trivia first and looks at what comes after it, as a parser over tokens does. `Ident = ?!Keyword &
+Name` refuses `let in` as a name wherever it stands, whatever the trivia is. Written after `~`, a
+lookahead tests the place it stands instead, which is why the keyword above is joined to its lookahead
+with `~`: with `&`, `"if" & ?![\p{L}]` would ask whether the next word begins with a letter, and refuse
+`if x`.
 
 A positive lookahead may be captured, and then holds what the operand would have given, without
 having moved:

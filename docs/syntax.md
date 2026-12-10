@@ -482,6 +482,15 @@ Captured, `n: ?=Number` holds what `n: Number` would: the value of a rule that b
 one, of that rule's type. Where `X` is a pattern, or a rule whose value is the text it
 matched, the capture holds the text the lookahead saw, and a captured `?!X` holds `""`.
 
+**Where a lookahead looks.** In a namespace with trivia (§4.5) a lookahead tests the
+**next token**: it reads the trivia first, keeping what it read, and tests `X` after it —
+what a parser over tokens sees, where the lexer skipped the trivia before the tokens were
+made. So `?!Keyword & Name` refuses a keyword as a name wherever it stands and whatever the
+trivia is, braced or not. Written right after `~`, a lookahead tests the place it stands:
+`"if" ~ ?![\p{L}]` asks about the character after `if`, where `"if" & ?![\p{L}]` asks
+whether the next word begins with a letter. A lookahead whose operand can only begin with
+characters the trivia reads up answers the same everywhere, and is told (`GRAM4069`).
+
 Postfix `?` and prefix `?=`/`?!` do not clash: the postfix follows an operand, the
 prefix opens one, and between operands there is always `&` or `|`.
 
@@ -1714,6 +1723,11 @@ where the operand before it ended — which is also what its `parserSpan` says �
 alternative that ends in a guard ends where its last reading operand did, exactly as its
 guard-free twin does.
 
+**Nor between a lookahead and what follows it.** A lookahead reads nothing either; the seam
+stands before it, and it tests the next token (§3.4). Woven on both sides of it, two seams
+that may give back what they read would split the whitespace between them in every way they
+can, and the lookahead would test a place inside it where nothing begins.
+
 ```dotgram
 trivia = { Whitespace }
 
@@ -1857,9 +1871,11 @@ with the imported one at either placement. Two imports at one scope that each de
 between two imports (§5). Declaring the one meant settles it, `trivia = Spaces.trivia`.
 
 **`trivia` must be nullable** — it has to accept empty input, or the build fails. That
-condition is what makes unconditional insertion safe: a second application consumes
-nothing, so nothing is ever doubled and no rule of the form "insert after a literal
-but not after a structural call" is needed. The single exception is one insertion at
+condition is what makes unconditional insertion safe: two seams in a row accept what one
+does, so nothing is ever doubled and no rule of the form "insert after a literal
+but not after a structural call" is needed. (A seam that keeps what it read leaves the
+second nothing to read; one that gives back may share a run with the next, which is why a
+lookahead does not stand between two of them.) The single exception is one insertion at
 the start of a published rule, for leading whitespace.
 
 When `trivia` is empty the insertions are dropped entirely during normalization:

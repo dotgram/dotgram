@@ -146,11 +146,13 @@ static class Determinism
 		// "that rule, or the end" is as good as the rule alone. And the lead is unknown
 		// wherever a continuation may read nothing (FollowSets.LeadOf), so nothing here
 		// rests on following an empty continuation to whatever stands behind it.
-		if (Leading(read) is Node.Lookahead(false, var refused) && following.Lead.Refuses(refused))
+		if (Leading(read) is Node.Lookahead { IsPositive: false } refusing &&
+			following.Lead.Refuses(FirstSets.TestedHere(refusing, graph)))
 			return true;
 
 		// The same, where what follows first reads optional padding: SettlesPaddedRun.
-		if (Leading(read) is Node.Lookahead(false, var delimiter) && PaddedLeadRefuses(delimiter, following.Lead, graph))
+		if (Leading(read) is Node.Lookahead { IsPositive: false } padded &&
+			PaddedLeadRefuses(FirstSets.TestedHere(padded, graph), following.Lead, graph))
 			return true;
 
 		if (seam is not null &&

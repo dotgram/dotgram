@@ -156,6 +156,11 @@ sealed partial class GrammarNormalizer
 			case Node.Construct(var built, var how):
 				return new Node.Construct(Unwoven(built, seam), how);
 
+			// A look inside the seam's own rules tests where it stands: the seam is being taken
+			// out of them, and the trivia it would read first is the rule it stands in.
+			case Node.Lookahead { PastTrivia: true } past:
+				return new Node.Lookahead(past.IsPositive, Unwoven(past.Tested, seam));
+
 			case Node.Lookahead(var positive, var watched):
 				return new Node.Lookahead(positive, Unwoven(watched, seam));
 

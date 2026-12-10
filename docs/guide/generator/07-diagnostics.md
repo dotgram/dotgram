@@ -273,6 +273,7 @@ reference, and a test fails where the two differ.
 | [`GRAM4065`](../../diagnostics.md#gram4065) | Error | A piece of grammar, a group or an operator, written where a value goes. |
 | [`GRAM4067`](../../diagnostics.md#gram4067) | Info | A value that may be absent joins an array that skips it where it is null. |
 | [`GRAM4068`](../../diagnostics.md#gram4068) | Warning | The analysis behind `GRAM4054` reached its budget, and what it says of the rules named is incomplete. |
+| [`GRAM4069`](../../diagnostics.md#gram4069) | Warning | A look tests the next token, past the trivia, and the trivia reads every character it can begin with. |
 | [`GRAM5001`](../../diagnostics.md#gram5001) | Info | A publication gets no overload taking a reader, or, in a grammar that names `eos`, reads its segments whole. |
 | [`GRAM5002`](../../diagnostics.md#gram5002) | Info | A repetition can begin with the same input as what follows it. |
 | [`GRAM5003`](../../diagnostics.md#gram5003) | Warning | A generated method is left past the size at which the JIT stops optimizing it. |

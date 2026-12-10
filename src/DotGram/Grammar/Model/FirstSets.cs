@@ -1879,7 +1879,8 @@ static class FirstSets
 			// tells `?!Reserved & Identifier` from the keywords over kinds, where a word is
 			// one kind whether it is reserved or not.
 			if (nothing &&
-				parts[i] is Node.Lookahead(false, var refused) &&
+				parts[i] is Node.Lookahead { IsPositive: false } negative &&
+				TestedHere(negative, graph) is var refused &&
 				OneCharacter(refused, graph, []) &&
 				Inner(refused, graph, byRule) is { IsKnown: true } barred)
 			{
@@ -1921,6 +1922,22 @@ static class FirstSets
 	public static First Of(Node node, RecognitionGraph graph)
 	{
 		return Inner(node, graph, ByRule(graph));
+	}
+
+	/// <summary>
+	/// What a look tests, read as if at the place it stands: its operand where nothing the look reads past can begin
+	/// where the operand can, else the whole body (trivia included), which proves less.
+	/// </summary>
+	/// <remarks>
+	/// A look past the trivia (§4.5) reads the trivia first and tests its operand after it. Where the operand cannot
+	/// begin with anything the trivia can, an operand that matches at a place leaves no trivia to read there, so it is
+	/// tested at that very place: a proof about "the operand at the place the look stands" holds as it did.
+	/// </remarks>
+	public static Node TestedHere(Node.Lookahead look, RecognitionGraph graph)
+	{
+		return look.Skipped is { } skipped && !Of(look.Tested, graph).Overlaps(Of(skipped, graph))
+			? look.Tested
+			: look.Body;
 	}
 
 	/// <summary>

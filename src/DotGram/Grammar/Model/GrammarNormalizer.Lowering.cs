@@ -94,7 +94,7 @@ sealed partial class GrammarNormalizer
 			Expr.Capture(var name, var operand) => LowerCapture(name, operand, ns),
 			Expr.Bind(var name, var operand) => LowerBind(expression, name, operand, ns),
 			Expr.Same(var name) => LowerSame(expression, name),
-			Expr.Lookahead(var positive, var operand) => new Node.Lookahead(positive, Lower(operand, ns)),
+			Expr.Lookahead(var positive, var operand) => Looked(positive, Lower(operand, ns), ns),
 			Expr.Guard(var value) { OnFail: var said } => Guarded(NotARule(value)) is var guard && said is not null
 				? ((Node.Guard)guard) with { OnFail = said }
 				: guard,
@@ -1652,7 +1652,7 @@ sealed partial class GrammarNormalizer
 
 		spaced.AddRange(operands);
 
-		return new Node.Repeat(new Node.Sequence(spaced), min, max);
+		return new Node.Repeat(new Node.Sequence(LooksPlaced(spaced, trivia)), min, max);
 	}
 
 	Node LowerSequence(IReadOnlyList<Expr> operands, GrammarNamespace ns)
@@ -1660,18 +1660,23 @@ sealed partial class GrammarNormalizer
 		var nodes  = new List<Node>();
 		var trivia = TriviaFor(ns);
 
+		// Whether an operand that reads stands earlier in this sequence, and where the run of
+		// looks right before the next one begins.
+		var read  = false;
+		var looks = -1;
+
 		foreach (var operand in operands)
 		{
 			var lowered = Lower(operand, ns);
 
-			// Not next to trivia the author already wrote. §4.5's own argument for
-			// unconditional insertion is that a second application consumes nothing;
-			// withholding ours where theirs already stands is the same statement made
-			// without multiplying readings — `trivia & trivia` is one seam, and every
-			// spelling of it the search would otherwise walk is the same span split two
-			// ways.
-			//
-			// And not before a `when`. §4.5 separates operands, and a guard is not one:
+			if (trivia is null)
+			{
+				nodes.Add(lowered);
+
+				continue;
+			}
+
+			// Not before a `when`. §4.5 separates operands, and a guard is not one:
 			// it reads nothing, so there is no token on its other side for a seam to
 			// separate. Weaving one anyway cost a trivia scan per guard and did
 			// something worse than cost — it made the extent of an alternative depend
@@ -1679,14 +1684,140 @@ sealed partial class GrammarNormalizer
 			// passed than when its unguarded twin matched the same text. The guard
 			// evaluates where the operand before it ended, which is also what its
 			// `parserSpan` now says.
-			if (nodes.Count > 0 && trivia is not null && lowered is not Node.Guard &&
-				!IsSeam(nodes[^1], trivia) && !IsSeam(lowered, trivia))
-				nodes.Add(trivia);
+			if (lowered is Node.Guard)
+			{
+				nodes.Add(lowered);
+				looks = -1;
+
+				continue;
+			}
+
+			// Nor between a look and the operand after it. A look reads nothing either, and
+			// woven on both sides of one, the two seams split the trivia between them in every
+			// way they can: the look then tested a place inside the whitespace where nothing
+			// begins, and `?!Keyword & Name` let a keyword through as a name. The seam goes
+			// before the run of looks, which stand where the operand after them begins.
+			if (IsLook(lowered))
+			{
+				if (looks < 0)
+					looks = nodes.Count;
+
+				nodes.Add(lowered);
+
+				continue;
+			}
+
+			// Not next to trivia the author already wrote. §4.5's own argument for
+			// unconditional insertion is that a second application consumes nothing;
+			// withholding ours where theirs already stands is the same statement made
+			// without multiplying readings — `trivia & trivia` is one seam, and every
+			// spelling of it the search would otherwise walk is the same span split two
+			// ways.
+			if (read && !IsSeam(lowered, trivia))
+			{
+				var at = looks >= 0 ? looks : nodes.Count;
+
+				if (!IsSeam(nodes[at - 1], trivia))
+					nodes.Insert(at, trivia);
+			}
 
 			nodes.Add(lowered);
+
+			read  = true;
+			looks = -1;
 		}
 
-		return Flatten(MergeLiterals(nodes, _withRoots), _withRoots);
+		// Looks with nothing after them that reads keep the seam before them: they look at
+		// what follows the sequence, past its trivia.
+		if (trivia is not null && looks >= 0 && read && !IsSeam(nodes[looks - 1], trivia))
+			nodes.Insert(looks, trivia);
+
+		return LooksPlaced(Flatten(MergeLiterals(nodes, _withRoots), _withRoots), trivia);
+	}
+
+	/// <summary>
+	/// <c>?=X</c> or <c>?!X</c>: in a spaced namespace, a test of the next token (§3.4, §4.5).
+	/// </summary>
+	/// <remarks>
+	/// Over tokens a look sees the next token, because the lexer skipped the trivia before it.
+	/// Over characters it stands at a seam, and a seam that may give back what it read leaves the
+	/// place it tests undecided: anywhere inside the whitespace. So the look reads the trivia
+	/// itself, kept, and tests what comes after it — the same place on every reading of the seam,
+	/// and the place a token would begin. Where it provably stands there already — right after a
+	/// seam that keeps what it read — it is put back as written (<see cref="LooksPlaced(Node, Node?)"/>);
+	/// right after <c>~</c> it tests right here, which is what <c>~</c> says.
+	/// </remarks>
+	Node Looked(bool positive, Node tested, GrammarNamespace ns)
+	{
+		return TriviaFor(ns) is { } trivia
+			? Node.Lookahead.Past(positive, tested, trivia)
+			: new Node.Lookahead(positive, tested);
+	}
+
+	/// <summary>Whether a node is a look, captured or not: an operand that reads nothing.</summary>
+	static bool IsLook(Node node)
+	{
+		return node is Node.Lookahead or Node.Capture(_, Node.Lookahead);
+	}
+
+	/// <summary>
+	/// A sequence with every look that stands right after a seam that keeps what it read, or right
+	/// after <c>~</c>, put back to test where it stands.
+	/// </summary>
+	Node LooksPlaced(Node node, Node? trivia)
+	{
+		return node is Node.Sequence(var parts) && LooksPlaced(parts, trivia) is var placed && !ReferenceEquals(placed, parts)
+			? new Node.Sequence(placed)
+			: node;
+	}
+
+	IReadOnlyList<Node> LooksPlaced(IReadOnlyList<Node> parts, Node? trivia)
+	{
+		var        keeps  = trivia is not null && Keeps(trivia);
+		List<Node>? placed = null;
+
+		for (var i = 0; i < parts.Count; i++)
+		{
+			if (!IsPast(parts[i]))
+				continue;
+
+			// Looks and guards read nothing, so the ones before this one stand where it does.
+			var before = i - 1;
+
+			while (before >= 0 && (IsLook(parts[before]) || parts[before] is Node.Guard))
+				before--;
+
+			if (before < 0 || !(parts[before] is Node.Glue || keeps && IsSeam(parts[before], trivia!)))
+				continue;
+
+			placed ??= [.. parts];
+
+			placed[i] = parts[i] switch
+			{
+				Node.Lookahead look                             => look.Here(),
+				Node.Capture(_, Node.Lookahead look) captured => captured with { Body = look.Here() },
+				var other                                       => other,
+			};
+		}
+
+		return placed ?? parts;
+	}
+
+	static bool IsPast(Node node)
+	{
+		return node is Node.Lookahead { PastTrivia: true } or Node.Capture(_, Node.Lookahead { PastTrivia: true });
+	}
+
+	/// <summary>Whether the trivia keeps what it read: braced, or forwarding to a rule that is.</summary>
+	bool Keeps(Node trivia)
+	{
+		var seen = new HashSet<RuleSymbol>();
+		var node = trivia;
+
+		while (node is Node.Call(var rule, _) && seen.Add(rule))
+			node = BodyOf(rule);
+
+		return node is Node.Atomic;
 	}
 
 	/// <summary>
@@ -1715,7 +1846,7 @@ sealed partial class GrammarNormalizer
 			nodes.Add(Lower(operand, ns));
 		}
 
-		return Flatten(nodes, _withRoots);
+		return LooksPlaced(Flatten(nodes, _withRoots), TriviaFor(ns));
 	}
 
 	/// <summary>Whether a node is a bare application of the namespace's own trivia.</summary>

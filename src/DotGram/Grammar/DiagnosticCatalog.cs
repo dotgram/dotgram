@@ -171,6 +171,7 @@ static class DiagnosticCatalog
 		["GRAM4065"] = new("A piece of grammar, a group or an operator, written where a value goes", GramSeverity.Error),
 		["GRAM4067"] = new("A value that may be absent joins an array that skips it where it is null", GramSeverity.Info),
 		["GRAM4068"] = new("The analysis behind GRAM4054 reached its budget, and what it says of the rules named is incomplete", GramSeverity.Warning),
+		["GRAM4069"] = new("A look tests the next token, past the trivia, and the trivia reads every character it can begin with", GramSeverity.Warning),
 		["GRAM5001"] = new("A publication gets no overload taking a reader, or, in a grammar that names eos, reads its segments whole", GramSeverity.Info),
 		["GRAM5002"] = new("A repetition can begin with the same input as what follows it", GramSeverity.Info),
 		["GRAM5003"] = new("A generated method is left past the size at which the JIT stops optimizing it", GramSeverity.Warning),

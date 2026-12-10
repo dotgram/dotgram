@@ -224,11 +224,63 @@ abstract record Node
 		/// </summary>
 		public bool BeforeSegmentEnd { get; init; }
 
+		/// <summary>
+		/// Whether the look tests the next token rather than the place it stands: its body reads
+		/// the trivia there first, atomically, and then <see cref="Tested"/> (§4.5).
+		/// </summary>
+		/// <remarks>
+		/// The body is the whole of what runs, so every emitter and every walk reads the look as
+		/// it behaves without knowing about this flag; an analysis that wants the operand the
+		/// author wrote reads <see cref="Tested"/>, and has to allow for the trivia read before it.
+		/// A rewrite that rebuilds the look without the flag keeps the body, and with it the
+		/// meaning: only the analyses that read <see cref="Tested"/> lose anything.
+		/// </remarks>
+		public bool PastTrivia { get; init; }
+
+		/// <summary>What the author wrote after <c>?=</c> or <c>?!</c>.</summary>
+		public Node Tested => PastTrivia && Body is Sequence { Nodes: [Atomic, var tested] } ? tested : Body;
+
+		/// <summary>The trivia a look past it reads first, or null.</summary>
+		public Node? Skipped => PastTrivia && Body is Sequence { Nodes: [Atomic(var skipped), _] } ? skipped : null;
+
+		/// <summary>A look at the next token: <paramref name="tested"/> after the trivia <paramref name="seam"/> reads, kept.</summary>
+		public static Lookahead Past(bool positive, Node tested, Node seam)
+		{
+			return new Lookahead(positive, new Sequence([new Atomic(seam), tested])) { PastTrivia = true };
+		}
+
+		/// <summary>
+		/// Two looks are one where they test the same operand in the same way: the body of a look past the trivia is a
+		/// sequence made for it, which would otherwise make every two of them different, and keep a choice from seeing
+		/// that its alternatives begin alike.
+		/// </summary>
+		public bool Equals(Lookahead? other)
+		{
+			return other is not null &&
+				IsPositive == other.IsPositive &&
+				PastTrivia == other.PastTrivia &&
+				BeforeSegmentEnd == other.BeforeSegmentEnd &&
+				(PastTrivia
+					? Equals(Tested, other.Tested) && Equals(Skipped, other.Skipped)
+					: Equals(Body, other.Body));
+		}
+
+		public override int GetHashCode()
+		{
+			return HashCode.Combine(IsPositive, PastTrivia, BeforeSegmentEnd, Tested);
+		}
+
+		/// <summary>The same look, testing where it stands.</summary>
+		public Lookahead Here()
+		{
+			return PastTrivia ? new Lookahead(IsPositive, Tested) { BeforeSegmentEnd = BeforeSegmentEnd } : this;
+		}
+
 		public override IEnumerable<Node> Children => [Body];
 
 		public override string ToString()
 		{
-			return $"{(IsPositive ? "?=" : "?!")}{Body}";
+			return $"{(IsPositive ? "?=" : "?!")}{Tested}";
 		}
 	}
 

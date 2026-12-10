@@ -174,6 +174,11 @@ sealed partial class GrammarNormalizer
 	{
 		var lowered = Lower(operand, ns);
 
+		// A captured positive look holds what it saw (§3.4), so it sees it where it stands: read
+		// past the trivia, the text would begin with the whitespace.
+		if (lowered is Node.Lookahead { IsPositive: true, PastTrivia: true } seen)
+			lowered = seen.Here();
+
 		if (lowered is Node.Bind bind)
 			return bind with { Body = new Node.Capture(name, bind.Body) };
 

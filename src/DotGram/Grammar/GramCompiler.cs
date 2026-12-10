@@ -281,6 +281,11 @@ static partial class GramCompiler
 		if (lexical is null && !HasErrors(diagnostics))
 			diagnostics.AddRange(TriviaOverlap.Check(graph));
 
+		// A look past the trivia whose operand only the trivia's own characters begin: it answers the same everywhere.
+		// Over tokens too — what the trivia reads is not a token either.
+		if (!HasErrors(diagnostics))
+			diagnostics.AddRange(ConstantLook.Check(graph));
+
 		// A repetition that can read one run of text in two ways: a refused input is read again
 		// for every way the run can be cut. Over characters, and in a grammar cut in two over the
 		// kinds of the rules that give back what they read.
