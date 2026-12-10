@@ -33,6 +33,37 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	internal static readonly System.Threading.AsyncLocal<bool> PublicationsUnasked = new();
 
+	/// <summary>
+	/// For one test only: a word that may end its alternative is apart from a longer one it begins whatever their
+	/// order, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> ShorterFirstUnasked = new();
+
+	/// <summary>
+	/// For one test only: an alternative that begins with a call or a run is taken to read one character there, and
+	/// what it reads after that is the rest of its word, as after a literal, so that the test can show the parsers
+	/// then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> PseudoWordsAfter = new();
+
+	/// <summary>
+	/// For one test only: a shorter word is apart from a longer one it begins whatever the shorter one's alternative
+	/// reads next, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> AfterUnasked = new();
+
+	/// <summary>
+	/// For one test only: what a word's alternative reads next is asked past the seam that leads it, as if the seam
+	/// read nothing, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> InnerSeamUnasked = new();
+
+	/// <summary>
+	/// For one test only: two tails of a loop are settled by their order alone whatever their strengths, so that the
+	/// test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> StrengthsUnasked = new();
+
 	/// <summary>What <see cref="RecognitionGraph.SealedNodes"/> will say.</summary>
 	readonly HashSet<Node> _sealedNodes = new(NodeIdentity.Instance);
 
@@ -58,8 +89,10 @@ sealed partial class GrammarNormalizer
 	/// own strength or one above, and every prefix reads its operand at the highest power the rule
 	/// reads one at, which is never below r. So whatever an operand gives back, at any depth, is an
 	/// operator of strength r or more, and every loop between it and the operand's own alternative
-	/// carries a ceiling of r or less, which takes only weaker ones: none of them takes it, no turn
-	/// of another strength begins with the same character, and the reading ends there. A prefix that
+	/// carries a ceiling of r or less, which takes only weaker ones: none of them takes it, no other
+	/// tail can be read where it was, whatever its strength, since the tails are apart by their
+	/// operators' words (<see cref="Apart(IReadOnlyList{Node}, RuleSymbol?, RecognitionGraph, FirstSets.First, IReadOnlyDictionary{Node, int}?)"/>),
+	/// and the reading ends there. A prefix that
 	/// read its operand lower would let its operand take a weak operator inside a strong operand,
 	/// and give it back to a loop further out, which takes it: a second reading, grouped otherwise,
 	/// ending where the first did, which a guard after the call reading the value tells apart
@@ -144,6 +177,12 @@ sealed partial class GrammarNormalizer
 			Proved(_bodies[rule], _sealedNodes);
 			proved.Remove(rule);
 		}
+
+		// A node is named in the set alone, not with the rule it stands in, so none of them may stand under braces
+		// or a look of a sealed body too, where it needs its way: no pass shares a node so today.
+		System.Diagnostics.Debug.Assert(
+			SealedUnderBraces.Value || _sealedClimbs.All(rule => !Kept(_bodies[rule]).Any(_sealedNodes.Contains)),
+			"A node the seal drops the way of also stands under braces or a look of a sealed body.");
 
 		if (proved.Count == 0)
 			return;
@@ -268,6 +307,27 @@ sealed partial class GrammarNormalizer
 			Proved(child, proved);
 	}
 
+	/// <summary>
+	/// The choices, by first alternative, and the repetitions of a body that stand under braces or a look, which keep
+	/// their ways (<see cref="Proved"/>).
+	/// </summary>
+	static IEnumerable<Node> Kept(Node body)
+	{
+		foreach (var held in NodeWalk.Descendants(body))
+		{
+			if (held is not (Node.Atomic or Node.Lookahead))
+				continue;
+
+			foreach (var node in NodeWalk.Descendants(held))
+			{
+				if (node is Node.Choice { Nodes.Count: > 0 } choice)
+					yield return choice.Nodes[0];
+				else if (node is Node.Repeat)
+					yield return node;
+			}
+		}
+	}
+
 	/// <summary>The operands of a climbing rule: the calls of it each alternative that leaves a ceiling may read last.</summary>
 	HashSet<Node> Operands(RuleSymbol rule)
 	{
@@ -300,8 +360,8 @@ sealed partial class GrammarNormalizer
 	/// What <see cref="Committable"/> asks that needs no follow set: nothing the rule reaches reads
 	/// state or the host (<see cref="Plain"/>); every alternative that may end with an operand leaves
 	/// the loop a ceiling (one operand, at one power); every prefix reads its operand at the highest
-	/// power any operand is read at; and tails of different strengths begin, past the seam, with
-	/// different characters.
+	/// power any operand is read at; and tails of different strengths are apart by their words past
+	/// the seam, as far as that is known without what follows the loop.
 	/// </summary>
 	bool Shaped(RuleSymbol rule, RecognitionGraph graph)
 	{
@@ -338,20 +398,21 @@ sealed partial class GrammarNormalizer
 		if (!PrefixPowersUnasked.Value && prefixes.Any(power => power < highest))
 			return false;
 
-		// Tails of two strengths cannot begin with one character past the seam: what an operand gave
-		// back is not taken by a weaker turn of the loop around it.
-		var begins = new List<(int Level, FirstSets.First First)>(levels.Count);
+		// Tails of two strengths are apart by their words past the seam, as far as that can be said without what
+		// follows the loop: Committable asks every two tails again with it, and this only spares it the follow sets.
+		var spelled = new List<(int Level, IReadOnlyList<Word> Words)>(levels.Count);
+		var order   = 0;
 
 		foreach (var tail in levels)
 		{
-			if (Begins(tail.Key, seam, graph) is not { } first)
+			if (Spelled(tail.Key, order++, seam, graph) is not { } words)
 				return false;
 
-			foreach (var other in begins)
-				if (other.Level != tail.Value && other.First.Overlaps(first))
+			foreach (var other in spelled)
+				if (other.Level != tail.Value && !Apart(other.Words, words, following: null))
 					return false;
 
-			begins.Add((tail.Value, first));
+			spelled.Add((tail.Value, words));
 		}
 
 		return true;
@@ -392,8 +453,8 @@ sealed partial class GrammarNormalizer
 
 		// Whether a node has one reading that what follows it can take: an operand of the rule (the
 		// ceiling sees to it), a call of the rule or of another proved one under a continuation that
-		// cannot begin its turn, a choice told apart by a character past the seam, or anything with
-		// one match where it stands.
+		// cannot begin its turn, a choice whose alternatives are apart by their words past the seam,
+		// or anything with one match where it stands.
 		bool OneReading(Node node, FollowSets.Continuation following)
 		{
 			// Follows the body only, so it is as deep as the rule is written (DeepStack).
@@ -429,7 +490,8 @@ sealed partial class GrammarNormalizer
 				}
 
 				case Node.Choice { Selection: null } choice:
-					return Apart(choice.Nodes, seam, graph) && choice.Nodes.All(option => OneReading(option, following));
+					return Apart(choice.Nodes, seam, graph, following.Plain, ReferenceEquals(choice, loop.Body) ? _climbing[rule] : null) &&
+						choice.Nodes.All(option => OneReading(option, following));
 
 				case Node.Capture(_, var captured): return OneReading(captured, following);
 				case Node.Construct(var built, _):  return OneReading(built,    following);
@@ -491,11 +553,7 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	static FirstSets.First? Begins(Node node, RuleSymbol? seam, RecognitionGraph graph)
 	{
-		var read = seam is not null && Unwrapped(node) is Node.Sequence(var parts) && parts.Count > 1 &&
-			parts[0] is Node.Call(var leading, _) && ReferenceEquals(leading, seam)
-				? new Node.Sequence([.. parts.Skip(1)])
-				: node;
-
+		var read = Unseamed(node, seam);
 		var first = FirstSets.Of(read, graph);
 
 		if (first.Anything || first.Nothing || FirstSets.Nullable(read, graph) || FirstSets.LedByRecovery(read, graph))
@@ -509,23 +567,345 @@ sealed partial class GrammarNormalizer
 		return first;
 	}
 
-	/// <summary>Whether a character past the seam tells every alternative from every other.</summary>
-	static bool Apart(IReadOnlyList<Node> alternatives, RuleSymbol? seam, RecognitionGraph graph)
+	/// <summary>An alternative past the seam it leads with, where it leads with one; the alternative itself otherwise.</summary>
+	static Node Unseamed(Node node, RuleSymbol? seam)
+	{
+		return seam is not null && Unwrapped(node) is Node.Sequence(var parts) && parts.Count > 1 &&
+			parts[0] is Node.Call(var leading, _) && ReferenceEquals(leading, seam)
+				? new Node.Sequence([.. parts.Skip(1)])
+				: node;
+	}
+
+	/// <summary>
+	/// Whether at most one alternative can be read at any place: one character tells every alternative from every
+	/// other, or every two are apart by their words (<see cref="Spelled"/>), what follows the choice beginning with
+	/// <paramref name="following"/>.
+	/// </summary>
+	/// <param name="strengths">The strength of each alternative, where they are the tails of a climb's loop.</param>
+	static bool Apart(
+		IReadOnlyList<Node> alternatives, RuleSymbol? seam, RecognitionGraph graph, FirstSets.First following,
+		IReadOnlyDictionary<Node, int>? strengths = null)
 	{
 		if (Determinism.Distinguishable(alternatives, graph))
 			return true;
 
-		var firsts = new List<FirstSets.First>(alternatives.Count);
+		var spelled = new List<IReadOnlyList<Word>>(alternatives.Count);
 
-		foreach (var alternative in alternatives)
+		for (var i = 0; i < alternatives.Count; i++)
 		{
-			if (Begins(alternative, seam, graph) is not { } first || firsts.Any(other => other.Overlaps(first)))
+			if (Spelled(alternatives[i], i, seam, graph) is not { } words)
 				return false;
 
-			firsts.Add(first);
+			if (strengths is not null)
+			{
+				if (!strengths.TryGetValue(alternatives[i], out var strength))
+					return false;
+
+				words = [.. words.Select(word => word with { Strength = strength })];
+			}
+
+			foreach (var other in spelled)
+				if (!Apart(other, words, following))
+					return false;
+
+			spelled.Add(words);
 		}
 
 		return alternatives.Count > 1;
+	}
+
+	/// <summary>
+	/// One way an alternative can begin: the operator text it must read first, a set of characters a place, and what
+	/// the alternative itself may read right after it.
+	/// </summary>
+	/// <param name="Text">The characters, one set a place; never empty.</param>
+	/// <param name="Order">Where the alternative stands in its choice.</param>
+	/// <param name="Seamed">Whether the alternative was read past the seam it leads with.</param>
+	/// <param name="After">
+	/// What the rest of the alternative can begin with, or null where that is not known: a word that is only the first
+	/// character of a call, a run or anything else that reads on, whose rest begins inside it.
+	/// </param>
+	/// <param name="Refused">The characters a look that refuses one character, standing first in the rest, keeps out.</param>
+	/// <param name="Ends">Whether the rest may read nothing, so that what follows the choice may stand after the word.</param>
+	sealed record Word(
+		IReadOnlyList<FirstSets.First> Text, int Order, bool Seamed, FirstSets.First? After, FirstSets.First Refused, bool Ends)
+	{
+		/// <summary>The strength of the tail the word begins, where its choice is a climb's loop; null elsewhere.</summary>
+		public int? Strength { get; init; }
+	}
+
+	/// <summary>
+	/// The words an alternative must read first, past the seam it leads with (<see cref="Begins"/>'s conditions
+	/// first); null where it begins with nothing known.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A word is the run of characters the alternative reads with nothing between them: literals, ignoring case
+	/// as the matcher does, single characters, literals glued together, through a capture and through a choice of
+	/// such (<c>op: ('+' | "||")</c> is two words). Before it, what reads nothing is stepped over, since it only
+	/// narrows where the word can stand (the look behind a keyword). It ends at anything else, and what is left is
+	/// the rest: <c>?!wordboundary &amp; seam &amp; operand</c> after a keyword.
+	/// </para>
+	/// <para>
+	/// An alternative that begins with anything else — a call, a run — has one word of one place, the characters it
+	/// begins with, and nothing is known of what follows that character: the call may read on.
+	/// </para>
+	/// </remarks>
+	static IReadOnlyList<Word>? Spelled(Node alternative, int order, RuleSymbol? seam, RecognitionGraph graph)
+	{
+		if (Begins(alternative, seam, graph) is not { } first)
+			return null;
+
+		var read   = Unseamed(alternative, seam);
+		var seamed = !ReferenceEquals(read, alternative);
+		var words  = new List<Word>();
+		var paths  = new List<(List<FirstSets.First> Text, List<Node> Past)>();
+
+		if (!Paths([read], [], paths, graph))
+			return [new Word([first], order, seamed, null, FirstSets.First.None, false)];
+
+		foreach (var (text, rest) in paths)
+		{
+			if (text.Count > 0)
+			{
+				words.Add(Spelling(text, rest));
+
+				continue;
+			}
+
+			// Under a test's mutation only: read one character deep as if past it the call read no more.
+			if (PseudoWordsAfter.Value && rest.Count > 0)
+			{
+				words.Add(Spelling([first], rest.GetRange(1, rest.Count - 1)));
+
+				continue;
+			}
+
+			// What begins with a call or a run is a word of one place, and the call may read on past it.
+			words.Add(new Word([first], order, seamed, null, FirstSets.First.None, false));
+		}
+
+		return words;
+
+		Word Spelling(List<FirstSets.First> text, List<Node> rest)
+		{
+			// A look that refuses one character, first in the rest, keeps that character from standing after the
+			// word: `?!wordboundary` behind a keyword, `?!'|'` behind `'|'`.
+			var refused = FirstSets.First.None;
+			var at      = 0;
+
+			for (; at < rest.Count; at++)
+			{
+				var part = Unwrapped(rest[at]);
+
+				if (part is Node.Glue or Node.Empty || InnerSeamUnasked.Value && part is Node.Call(var called, _) && ReferenceEquals(called, seam))
+					continue;
+
+				if (part is not Node.Lookahead(false, var seen) || OneCharacter(seen, graph, []) is not { } one)
+					break;
+
+				refused = refused.Or(one);
+			}
+
+			if (at == rest.Count)
+				return new Word(text, order, seamed, FirstSets.First.None, refused, Ends: true);
+
+			var after  = at == rest.Count - 1 ? rest[at] : new Node.Sequence(rest.GetRange(at, rest.Count - at));
+			var begins = FirstSets.Of(after, graph);
+			var ends   = FirstSets.Nullable(after, graph);
+
+			// What reads on from there is not known, or knows nothing it must read.
+			if (begins.Anything || begins.Nothing && !ends || FirstSets.LedByRecovery(after, graph))
+				return new Word(text, order, seamed, null, refused, ends);
+
+			return new Word(text, order, seamed, begins, refused, ends);
+		}
+	}
+
+	/// <summary>The most ways through the choices of one alternative its words are worked out for.</summary>
+	const int MostPaths = 64;
+
+	/// <summary>
+	/// Every way through <paramref name="pending"/> to the end of its first word: the word, and what is left after it.
+	/// False where there are more than <see cref="MostPaths"/>.
+	/// </summary>
+	static bool Paths(
+		List<Node> pending, List<FirstSets.First> text, List<(List<FirstSets.First> Text, List<Node> Past)> paths,
+		RecognitionGraph graph)
+	{
+		for (var at = 0; at < pending.Count;)
+		{
+			switch (Unwrapped(pending[at]))
+			{
+				case Node.Sequence(var parts):
+					pending = [.. pending.Take(at), .. parts, .. pending.Skip(at + 1)];
+
+					continue;
+
+				case Node.Glue or Node.Empty or Node.Literal { Text.Length: 0 }:
+					at++;
+
+					continue;
+
+				// What reads nothing before the word only narrows where it stands.
+				case Node.Behind or Node.Lookahead when text.Count == 0:
+					at++;
+
+					continue;
+
+				case Node.Literal literal:
+					foreach (var character in literal.Text)
+						text.Add(literal.IgnoreCase ? FirstSets.Folded(character) : FirstSets.First.Chars([new CharRange(character, character)]));
+
+					at++;
+
+					continue;
+
+				case Node.Element element when FirstSets.OfElement(element) is { Anything: false, Nothing: false } one:
+					text.Add(one);
+					at++;
+
+					continue;
+
+				case Node.Choice { Selection: null, Nodes.Count: > 0 } choice:
+					foreach (var alternative in choice.Nodes)
+						if (!Paths([alternative, .. pending.Skip(at + 1)], [.. text], paths, graph))
+							return false;
+
+					return true;
+			}
+
+			paths.Add((text, pending.GetRange(at, pending.Count - at)));
+
+			return paths.Count <= MostPaths;
+		}
+
+		paths.Add((text, []));
+
+		return paths.Count <= MostPaths;
+	}
+
+	/// <summary>
+	/// The characters a node reads as one character, or null: a single character, a literal of one, or a call of a rule
+	/// that is one, through any chain of calls (<c>wordboundary</c> is a rule).
+	/// </summary>
+	static FirstSets.First? OneCharacter(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
+	{
+		return Unwrapped(node) switch
+		{
+			Node.Element element                    => FirstSets.OfElement(element) is { Anything: false } one ? one : null,
+			Node.Literal { Text.Length: 1 } literal => literal.IgnoreCase
+				? FirstSets.Folded(literal.Text[0])
+				: FirstSets.First.Chars([new CharRange(literal.Text[0], literal.Text[0])]),
+			Node.Call(var called, { Count: 0 }) when seen.Add(called) && graph.Bodies.TryGetValue(called, out var body)
+			                                        => OneCharacter(body, graph, seen),
+			_                                       => null,
+		};
+	}
+
+	/// <summary>
+	/// Whether no two words of two alternatives can both be read at one place, what follows their choice beginning with
+	/// <paramref name="following"/> — or, where that is null, as far as can be said without it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Two words that differ at a place cannot both be read there. Where one begins the other, the shorter one is
+	/// read only if what its alternative reads next can begin with the character the longer one goes on with, and
+	/// where the rest of it must read something, that is all: <c>-</c> and <c>-&gt;</c> before an operand that cannot
+	/// begin with <c>&gt;</c>, <c>Or</c> and <c>OrElse</c> where the look behind <c>Or</c> refuses the <c>E</c>.
+	/// </para>
+	/// <para>
+	/// Where the rest of the shorter one may read nothing, what follows the choice can stand after it, and it decides
+	/// nothing either: a way back into the choice is taken exactly because what followed failed. Then only the order
+	/// <see cref="Plan.WriteProofs.PrefixSettled"/> settles is settled: the longer word written first, so that the
+	/// shorter one is tried only after the longer one failed, and what follows cannot begin with the character the
+	/// longer one goes on with. Without what follows (<see cref="Shaped"/>) such a pair is left to be decided where
+	/// it is known.
+	/// </para>
+	/// <para>
+	/// Between two tails of a climb's loop the longer one must also be no weaker. A ceiling takes the tails of its
+	/// strength or stronger, so one that lets the shorter be read and not the longer leaves the longer untried where
+	/// the shorter held inside an operand; that reading gives the shorter back, and a loop further out reads the
+	/// longer at the same place: <c>a!=b!=c;</c> with a postfix <c>!</c> stronger than <c>!=</c>, read as
+	/// <c>(a != b) != c</c> only by coming back.
+	/// </para>
+	/// <para>
+	/// A word of one place whose rest is not known says nothing past that place.
+	/// </para>
+	/// </remarks>
+	static bool Apart(IReadOnlyList<Word> ones, IReadOnlyList<Word> others, FirstSets.First? following)
+	{
+		foreach (var one in ones)
+			foreach (var other in others)
+				if (!Apart(one, other, following))
+					return false;
+
+		return true;
+	}
+
+	static bool Apart(Word one, Word other, FirstSets.First? following)
+	{
+		// Read past different seams the places do not line up past the first.
+		var common = one.Seamed == other.Seamed ? Math.Min(one.Text.Count, other.Text.Count) : 1;
+
+		for (var at = 0; at < common; at++)
+			if (!one.Text[at].Overlaps(other.Text[at]))
+				return true;
+
+		if (one.Seamed != other.Seamed || one.Text.Count == other.Text.Count)
+			return false;
+
+		var (shorter, longer) = one.Text.Count < other.Text.Count ? (one, other) : (other, one);
+
+		if (AfterUnasked.Value)
+			return true;
+
+		if (shorter.After is not { } after)
+			return false;
+
+		var next = Without(longer.Text[shorter.Text.Count], shorter.Refused);
+
+		if (next.Overlaps(after))
+			return false;
+
+		if (!shorter.Ends || following is null)
+			return true;
+
+		// Between the tails of a loop, a ceiling that lets the shorter one be read must let the longer one be read
+		// too, or it was never tried where the shorter one held.
+		var tried = longer.Strength is not { } stronger || shorter.Strength is { } weaker && stronger >= weaker || StrengthsUnasked.Value;
+
+		return (longer.Order < shorter.Order || ShorterFirstUnasked.Value) && tried && following.IsKnown && !next.Overlaps(following);
+	}
+
+	/// <summary>The characters of <paramref name="set"/> outside <paramref name="refused"/>, a known set.</summary>
+	static FirstSets.First Without(FirstSets.First set, FirstSets.First refused)
+	{
+		if (refused.Nothing || refused.Ranges.Count == 0)
+			return set;
+
+		var left = new List<CharRange>();
+
+		foreach (var range in set.Ranges)
+		{
+			var from = (int)range.From;
+
+			foreach (var cut in refused.Ranges)
+			{
+				if (cut.To < from || cut.From > range.To)
+					continue;
+
+				if (cut.From > from)
+					left.Add(new CharRange((char)from, (char)(cut.From - 1)));
+
+				from = cut.To + 1;
+			}
+
+			if (from <= range.To)
+				left.Add(new CharRange((char)from, range.To));
+		}
+
+		return FirstSets.First.Chars(left);
 	}
 
 	/// <summary>A node past what only names, builds, marks or binds it.</summary>

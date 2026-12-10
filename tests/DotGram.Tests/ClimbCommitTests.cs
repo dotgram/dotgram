@@ -106,6 +106,50 @@ public sealed class ClimbCommitTests
 
 		""";
 
+	/// <summary>
+	/// A C-like table of binary operators over characters, many of which begin alike (<c>= ==</c>, <c>&lt; &lt;&lt; &lt;= &lt;&lt;=</c>,
+	/// <c>| ||</c>, <c>&amp; &amp;&amp;</c>), the shorter written first; prefixes at the highest power, none of them <c>&amp;</c>.
+	/// </summary>
+	const string CLike = """
+		trivia = { ' '* }
+
+		Value : @int = d: { ['0'..'9']+ } => @(int.Parse(d) % 100)
+
+		Expr : @int = l: Expr & '='   & r: Expr >> 1  => @(r)
+		            | l: Expr & "<<=" & r: Expr >> 1  => @(l << (r & 7))
+		            | l: Expr & "||"  & r: Expr << 2  => @(l != 0 || r != 0 ? 1 : 0)
+		            | l: Expr & "&&"  & r: Expr << 3  => @(l != 0 && r != 0 ? 1 : 0)
+		            | l: Expr & '|'   & r: Expr << 4  => @(l | r)
+		            | l: Expr & '^'   & r: Expr << 5  => @(l ^ r)
+		            | l: Expr & '&'   & r: Expr << 6  => @(l & r)
+		            | l: Expr & "=="  & r: Expr << 7  => @(l == r ? 1 : 0)
+		            | l: Expr & "!="  & r: Expr << 7  => @(l != r ? 1 : 0)
+		            | l: Expr & '<'   & r: Expr << 8  => @(l < r ? 1 : 0)
+		            | l: Expr & "<="  & r: Expr << 8  => @(l <= r ? 1 : 0)
+		            | l: Expr & '>'   & r: Expr << 8  => @(l > r ? 1 : 0)
+		            | l: Expr & ">="  & r: Expr << 8  => @(l >= r ? 1 : 0)
+		            | l: Expr & "<<"  & r: Expr << 9  => @(l << (r & 7))
+		            | l: Expr & ">>"  & r: Expr << 9  => @(l >> (r & 7))
+		            | l: Expr & '+'   & r: Expr << 10 => @(l + r)
+		            | l: Expr & '-'   & r: Expr << 10 => @(l - r)
+		            | l: Expr & '*'   & r: Expr << 11 => @(l * r)
+		            | l: Expr & '/'   & r: Expr << 11 => @(r == 0 || r == -1 ? 0 : l / r)
+		            | l: Expr & '%'   & r: Expr << 11 => @(r == 0 || r == -1 ? 0 : l % r)
+		            | '!' & o: Expr          >> 12 => @(o == 0 ? 1 : 0)
+		            | '-' & o: Expr          >> 12 => @(-o)
+		            | '~' & o: Expr          >> 12 => @(~o)
+		            | '(' & inner: Expr & ')'      => @(inner)
+		            | v: Value                     => @(v)
+
+		""";
+
+	/// <summary>The pieces the C-like inputs are made of: every operator whole, and its characters alone.</summary>
+	static readonly string[] COperators =
+	[
+		"1", "23", " ", "=", "==", "!", "!=", "<", "<=", "<<", "<<=", ">", ">=", ">>", "|", "||", "&", "&&", "^", "+", "-", "*",
+		"/", "%", "~", "(", ")", ";",
+	];
+
 	static readonly Row[] Rows =
 	[
 		new("the calculator published bare", Calculator + """
@@ -254,8 +298,162 @@ public sealed class ClimbCommitTests
 		new("operators of two strengths begin alike", """
 			Expr  = Expr & '-' & Expr << 1 | Expr & "->" & Expr << 2 | ['0'..'9']
 			Start = Expr & ';'
-			""", ["1", "-", "->", ">", ";", ")"], false,
+			""", ["1", "-", "->", ">", ";", ")"], true,
 			[("1-", "1)"), ("1->", "1)")]),
+
+		// Operators that begin alike, told apart by their words and by what an operand can begin with.
+		new("a C-like table published bare", CLike + """
+			Start : @int = e: Expr & ';' => @(e)
+			""", COperators, true,
+			[
+				("1-", "1)"), ("1<", "1)"), ("1<<", "1)"), ("1<=", "1)"), ("1==", "1)"), ("1=", "1)"), ("1&&", "1)"), ("1&", "1)"),
+				("1<<1<1==1&&", "1)"),
+			]),
+
+		new("a C-like table, with a guard after the call", CLike + """
+			Start : @int = e: Expr & when @(e == 10) & ';' => @(e)
+			""", COperators, true,
+			[("1<", "1)")]),
+
+		new("a C-like table published itself", CLike.Replace("Expr", "Start"), COperators, true,
+			[("1 - ", "1 -"), ("1<<", "1<"), ("1 == 1 <= ", "1 <"), ("1&&1|", "1&")]),
+
+		new("a C-like table published itself, positional", CLike.Replace("Expr", "Start"), COperators, true,
+			[("1 <= ", "1 <")], Positional: true),
+
+		new("keywords that begin alike", """
+			wordboundary = ['a'..'z' | 'A'..'Z']
+			trivia = { ' '* }
+
+			Expr  = Expr & "OrElse" & Expr << 1 | Expr & "AndAlso" & Expr << 2 | Expr & "Or" & Expr << 3 | Expr & "And" & Expr << 4
+			      | "Not" & Expr >> 5 | '(' & Expr & ')' | ['a'..'z']
+			Start = Expr & ';'
+			""", ["a", "b", " ", "Or", "OrElse", "And", "AndAlso", "Else", "Also", "Not", " Or ", " OrElse ", "(", ")", ";"], true,
+			[("a OrElse ", "a)"), ("a Or ", "a)"), ("a AndAlso ", "a)"), ("a And ", "a)")]),
+
+		new("keywords that begin alike, ignoring case", """
+			wordboundary = ['a'..'z' | 'A'..'Z']
+			trivia = { ' '* }
+
+			Expr  = Expr & "orelse"i & Expr << 1 | Expr & "or"i & Expr << 2 | "not"i & Expr >> 3 | '(' & Expr & ')' | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "2", " ", "or", "OR", "orelse", "OrElse", "else", "not", " or ", "(", ")", ";"], true,
+			[("1 ORELSE ", "1)"), ("1 or ", "1)")]),
+
+		new("operators spelled with a look and glued", """
+			trivia = { ' '* }
+
+			Expr  = Expr & '|' & ?!'|' & Expr << 3 | Expr & "||" & Expr << 1 | Expr & '<' ~ '<' & Expr << 5 | Expr & '<' & Expr << 4
+			      | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", " ", "|", "||", "<", "<<", "< <", ";", ")"], true,
+			[("1|", "1)"), ("1<<", "1)"), ("1<", "1)")], Reference: false),
+
+		new("a choice of operators in a tail, the longer first", """
+			trivia = { ' '* }
+
+			Expr  = Expr & ("<=" | '<') & Expr << 1 | Expr & '+' & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", " ", "<", "=", "<=", "+", ";", ")"], true,
+			[("1<", "1)"), ("1<=", "1)")]),
+
+		// A shorter word that may end what reads it is settled only written after the longer one: tried first, it
+		// holds, what follows fails at the character the longer one goes on with, and only the way back reads that.
+		new("a choice of operators in a tail, the shorter first", """
+			trivia = { ' '* }
+
+			Expr  = Expr & ('<' | "<=") & Expr << 1 | Expr & '+' & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", " ", "<", "=", "<=", "+", ";", ")"], false,
+			[("1<=", "1)")]),
+
+		new("a postfix operator after the binary one it begins", """
+			Expr  = Expr & "!=" & Expr << 2 | Expr & '!' << 1 | ['a'..'z']
+			Start = Expr & ';'
+			""", ["a", "b", "!", "=", "!=", ";", ")"], true,
+			[("a!=", "a)"), ("a!!=", "a)")]),
+
+		new("a postfix operator before the binary one it begins", """
+			Expr  = Expr & '!' << 1 | Expr & "!=" & Expr << 2 | ['a'..'z']
+			Start = Expr & ';'
+			""", ["a", "b", "!", "=", "!=", ";", ")"], false,
+			[("a!=", "a)")]),
+
+		// Written after it but stronger: inside the operand of `!=` the ceiling lets only the postfix be read, and
+		// `a!=b!=c;` is read as `(a != b) != c` only by giving that postfix back to the loop outside.
+		new("a postfix operator after the binary one it begins, and stronger", """
+			Expr  = Expr & "!=" & Expr << 1 | Expr & '!' << 2 | ['a'..'z']
+			Start = Expr & ';'
+			""", ["a", "b", "!", "=", "!=", ";", ")"], false,
+			[("a!=", "a)")]),
+
+		new("a base in braces in a C-like climb", """
+			trivia = { ' '* }
+
+			Expr  : @int = l: Expr & '-' & r: Expr << 1 => @(l - r) | l: Expr & "->" & r: Expr << 2 => @(l * 10 + r)
+			             | l: Expr & '<' & r: Expr << 3 => @(l < r ? 1 : 0) | l: Expr & "<<" & r: Expr << 4 => @(l + r)
+			             | t: { ['a'..'z']+ & 's' } => @(t.Length)
+			Start : @int = e: Expr & ';' => @(e)
+			""", ["as", "bs", "abs", "a", "s", " ", "-", "->", ">", "<", "<<", ";"], true,
+			[("as->", "as)"), ("as<", "as)")], Reference: false),
+
+		// The rest of the class: pairs that have two readings, and pairs the words do not settle.
+		new("a unary operator that begins a binary one, with a guard after the call", """
+			Expr  : @int = l: Expr & "&&" & r: Expr << 1 => @(l + r + 100) | l: Expr & '&' & r: Expr << 2 => @(l + r)
+			             | '&' & o: Expr >> 3 => @(o + 10) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e == 12) & ';' => @(e)
+			""", ["1", "2", "&", "&&", ";", ")"], false,
+			[]),
+
+		new("a unary minus with a postfix decrement", """
+			Expr  = Expr & '-' & Expr << 1 | Expr & "--" << 2 | '-' & Expr >> 3 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "-", "--", ";", ")"], false,
+			[("1-", "1)")]),
+
+		new("an operator written with trivia between its characters", """
+			trivia = { ' '* }
+
+			Expr  = Expr & '-' & Expr << 1 | Expr & '-' & '>' & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", " ", "-", ">", "->", "- >", ";", ")"], false,
+			[("1-", "1)")]),
+
+		new("one operator at two strengths", """
+			Expr  = Expr & '+' & Expr << 1 | Expr & '+' & Expr << 2 | ['0'..'9']
+			Start = Expr & ';'
+			""", ["1", "+", ";", ")"], false,
+			[]),
+
+		new("trivia that can begin what the longer operator goes on with", """
+			trivia = { (' ' | '#' & ['a'..'z']*)* }
+
+			Expr  : @int = l: Expr & "-#" & r: Expr << 2 => @(l * 10 + r) | l: Expr & '-' & r: Expr << 1 => @(l - r)
+			             | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e == -1) & ';' => @(e)
+			""", ["1", "2", " ", "-", "#", "-#", "#ab", ";", ")"], false,
+			[("1-", "1)")]),
+
+		new("what follows the call begins with an operator that begins alike", """
+			Expr  = Expr & '-' & Expr << 1 | Expr & "->" & Expr << 2 | ['0'..'9']
+			Start = Expr & ("->" & 'x')? & ';'
+			""", ["1", "-", "->", ">", "x", ";", ")"], false,
+			[("1-", "1)")]),
+
+		new("an operator read by a rule against the same operator written out, with a guard after the call", """
+			Minus = '-' ~ '>'
+
+			Expr  : @int = l: Expr & Minus & r: Expr << 1 => @(l - r) | l: Expr & "->" & r: Expr << 2 => @(l * 10 + r)
+			             | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e == 12) & ';' => @(e)
+			""", ["1", "2", "-", ">", "->", ";", ")"], false,
+			[]),
+
+		new("a C-like table with a weak prefix, with a guard after the call",
+			CLike.Replace("'-' & o: Expr          >> 12", "'-' & o: Expr          >> 1 ") + """
+			Start : @int = e: Expr & when @(e == 0) & ';' => @(e)
+			""", COperators, false,
+			[]),
 
 		new("a guard in a tail", """
 			Expr  : @int = l: Expr & '+' & r: Expr & when @(r < 5) << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
@@ -318,10 +516,12 @@ public sealed class ClimbCommitTests
 	/// the guard after it no longer sees the second grouping (<c>1*-1+1;</c> accepted without the braces,
 	/// refused with them): the differential sees a pass that leaves out the condition on prefixes.
 	/// </summary>
-	[Fact]
-	public void With_a_weak_prefix_let_through_the_braces_change_an_answer_and_the_differential_sees_it()
+	[Theory]
+	[InlineData("a prefix weaker than an operand, with a guard after the call")]
+	[InlineData("a C-like table with a weak prefix, with a guard after the call")]
+	public void With_a_weak_prefix_let_through_the_braces_change_an_answer_and_the_differential_sees_it(string name)
 	{
-		var row = Rows.Single(static one => one.Name == "a prefix weaker than an operand, with a guard after the call");
+		var row = Rows.Single(one => one.Name == name);
 
 		GrammarNormalizer.PrefixPowersUnasked.Value = true;
 
@@ -370,6 +570,53 @@ public sealed class ClimbCommitTests
 		finally
 		{
 			GrammarNormalizer.SealedUnderBraces.Value = false;
+		}
+	}
+
+	/// <summary>
+	/// Each condition the words of operators are held to, left out for this test, lets the pass brace or seal a row
+	/// whose operators the words do not settle, and the differential finds the input then answered otherwise: a
+	/// shorter word that may end what reads it, written first (<c>1&lt;=1;</c>, <c>a!=a;</c>), or written after the longer
+	/// one in a loop but stronger (<c>a!=b!=a;</c>); a call taken to read one character and no more (<c>1-&gt;2;</c>, read
+	/// by <c>Minus</c>); a shorter word apart whatever its alternative reads next (<c>1&amp;&amp;1;</c>, with a unary
+	/// <c>&amp;</c>); what follows a word asked without the trivia before it (<c>1-#2;</c>).
+	/// </summary>
+	[Theory]
+	[InlineData("order",    "a choice of operators in a tail, the shorter first", "1<=1;")]
+	[InlineData("order",    "a postfix operator before the binary one it begins", "a!=a;")]
+	[InlineData("strength", "a postfix operator after the binary one it begins, and stronger", "a!=b!=a;")]
+	[InlineData("pseudo",   "an operator read by a rule against the same operator written out, with a guard after the call", "1->2;")]
+	[InlineData("after",    "a unary operator that begins a binary one, with a guard after the call", "1&&1;")]
+	[InlineData("seam",     "trivia that can begin what the longer operator goes on with", "1-#2;")]
+	public void With_a_condition_on_words_left_out_an_answer_changes_and_the_differential_sees_it(string left, string name, string input)
+	{
+		var row  = Rows.Single(one => one.Name == name);
+		var flag = left switch
+		{
+			"order"    => GrammarNormalizer.ShorterFirstUnasked,
+			"strength" => GrammarNormalizer.StrengthsUnasked,
+			"pseudo"   => GrammarNormalizer.PseudoWordsAfter,
+			"after"    => GrammarNormalizer.AfterUnasked,
+			_          => GrammarNormalizer.InnerSeamUnasked,
+		};
+
+		flag.Value = true;
+
+		try
+		{
+			var withPass    = Source(row.Published, direct: true, counts: false, commit: true);
+			var withoutPass = Source(row.Published, direct: true, counts: false, commit: false);
+			var differ      = Differences(row, row.Published, ceilings: true, reference: null);
+
+			TestContext.Current.SendDiagnosticMessage(string.Join("\n", differ.Take(3)));
+
+			Assert.True(withPass != withoutPass, "the call should be braced or the rule sealed once the condition is left out");
+			Assert.NotEqual(Answer(EmittedCode.Compile(withoutPass), input), Answer(EmittedCode.Compile(withPass), input));
+			Assert.NotEmpty(differ);
+		}
+		finally
+		{
+			flag.Value = false;
 		}
 	}
 
@@ -472,8 +719,10 @@ public sealed class ClimbCommitTests
 	}
 
 	/// <summary>
-	/// A chain in a rule the pass does not reach is read as it was, and says how it grows: operators of two
-	/// strengths that begin alike are the next class, still quadratic over characters.
+	/// A chain in a rule the pass does not reach is read as it was, and says how it grows: operators that begin alike
+	/// and that their words do not tell apart — a unary operator that begins a binary one, a shorter word written
+	/// before the longer one it begins and able to end what reads it, trivia between an operator's characters — are
+	/// what is left of the class, still quadratic over characters.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Unreached))]
@@ -635,6 +884,8 @@ public sealed class ClimbCommitTests
 			"1*-1+1;", "2*-1+2;", "1*-1+1;;", "-1*1+1;", "1+-1*1;",
 			"1 + 1 +", "(1 + 2) * 3 - 4 / 5 ^ 2 + 6", "(1", "1 + (2 * 3", "- - 1 ^ 2", "1 ^ 2 ^",
 			"xy", "xy;", "xy+;x", "xy+xy;", "x+xy;", "1--1;", "1-1;", "1---1;", "1+1|;", "1|;", "1+|1;", "1 + 2 x 1+2", "1+2;3;", "1;2+;",
+			"1<=1;", "1< =1;", "1<<=1;", "1<<1<1==1&&1;", "a!=a;", "a!=b!=a;", "a!!=b!=a;", "a!!=a;", "a! =a;", "1->2;", "1- >2;", "1&&1;", "1& &1;", "1-#2;",
+			"1-#ab2;", "1--1;", "a OrElse b;", "a Or Else b;", "a OrElseb;", "a ORELSE b;", "abs->bs;", "as<<bs;",
 		};
 
 		foreach (var piece in row.Pieces)
