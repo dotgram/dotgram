@@ -45,9 +45,10 @@ public sealed class CarrierReasonTests
 	/// </summary>
 	/// <remarks>
 	/// Both alternatives go on with <c>'!'</c>, so the way into the choice after <c>Value</c> is written
-	/// and <c>Value</c> is read for a derivation that may not stand. A second alternative that reads
-	/// nothing more would settle the choice (<c>WriteProofs.NullableLast</c>), and the warning asks for
-	/// such a derivation.
+	/// and <c>Value</c> is read for a derivation that may not stand, which is what the warning looks for
+	/// today. Where the second alternative reads nothing more, the choice is settled
+	/// (<c>WriteProofs.NullableLast</c>) and the warning is lost though the values still differ: the test
+	/// after this one.
 	/// </remarks>
 	[Fact]
 	public void A_construction_reading_what_a_guard_writes_later_warns_and_builds_another_value()
@@ -65,6 +66,37 @@ public sealed class CarrierReasonTests
 
 		Assert.Equal("1", Answer(host.Tape, "aa!"));
 		Assert.Equal("0", Answer(host.Auto, "aa!"));
+	}
+
+	/// <summary>
+	/// The same construction and guard where the second alternative reads nothing more: a known gap,
+	/// held as it stands. The choice after <c>Value</c> is settled (<c>WriteProofs.NullableLast</c>), so no
+	/// derivation of <c>Value</c> may fail to stand and GRAM5016 is not said, yet the two carriers still
+	/// build different values, on the text the first alternative accepts and on the one the second does.
+	/// </summary>
+	/// <remarks>
+	/// Not what the warning is meant to do: the order of a construction and a guard that share the context
+	/// differs between the carriers whether or not a derivation is given up. When the warning is asked of
+	/// that order rather than of a way back, this test fails and is turned into the one above.
+	/// </remarks>
+	[Fact]
+	public void A_construction_reading_what_a_guard_writes_later_in_a_settled_choice_builds_another_value_unwarned()
+	{
+		var host = Hosted(
+			"""
+			context : @Ctx
+			Start : @int = v: Value & when @((context.N = 1) == 1) & '!' => @(v)
+			             | v: Value => @(v)
+			Value : @int = 'a'+ => @(context.N)
+			parse Start
+			""");
+
+		Assert.Equal(["GRAM5013"], host.Told.Select(static one => one.Id));
+
+		Assert.Equal("1", Answer(host.Tape, "aa!"));
+		Assert.Equal("0", Answer(host.Auto, "aa!"));
+		Assert.Equal("1", Answer(host.Tape, "aa"));
+		Assert.Equal("0", Answer(host.Auto, "aa"));
 	}
 
 	/// <summary>

@@ -123,6 +123,18 @@ public sealed class DeepDescentTests
 		parse Start
 		""";
 
+	// Stood as it was first written, with P's choice settled (WriteProofs.NullableLast): carried immediately,
+	// the refusal of "(aaaa)" no longer runs the constructions of the cuts that are given up, so the cut 1/3
+	// that throws is never built and the answer is the deferred carrier's refusal. Before the proof it threw.
+	public const string StoodSettled = """
+		Start : @int = p: P & '!' => @(p)
+		P     : @int = '(' & inner: P & ')' => @(inner)
+		             | x: Xs & y: Ys => @(Pair(x, y))
+		Xs    : @int = t: 'a'* => @(t.Length)
+		Ys    : @int = t: ('a' & 'a' & 'a')* => @(t.Length)
+		parse Start
+		""";
+
 	public const string Guard = """
 		Start : @int = p: P & '!' => @(p)
 		P     : @int = '(' & inner: P & ')' & when @(inner >= 0) => @(inner + 1)
@@ -167,6 +179,7 @@ public sealed class DeepDescentTests
 		["Built"]     = Built,
 		["BuiltZero"] = BuiltZero,
 		["Stood"]     = Stood,
+		["StoodSettled"] = StoodSettled,
 		["Guard"]     = Guard,
 		["Prefix"]    = Prefix,
 		["Sealed"]    = Sealed,
@@ -188,6 +201,8 @@ public sealed class DeepDescentTests
 	[InlineData("BuiltZero", "1(bbbb)1!",          "accepted 401")]
 	[InlineData("Stood",     "(aaaa)",             "throws pair 1/3")]
 	[InlineData("Stood",     "((aaaaaa))!",        "accepted 600")]
+	[InlineData("StoodSettled", "(aaaa)",          "refused at 6: Expected '!'.")]
+	[InlineData("StoodSettled", "((aaaaaa))!",     "accepted 600")]
 	[InlineData("Guard",     "((bbb))!",           "accepted 5")]
 	[InlineData("Guard",     "((bbb))",            "refused at 7: Expected '!'.")]
 	[InlineData("Prefix",    "(a(aa(bbb)))",       "refused at 12: Expected '!'.")]
