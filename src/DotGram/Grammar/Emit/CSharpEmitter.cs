@@ -1529,6 +1529,7 @@ static partial class CSharpEmitter
 
 			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
+				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")

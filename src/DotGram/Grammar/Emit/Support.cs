@@ -4743,9 +4743,10 @@ static partial class CSharpEmitter
 		/// nothing — where the reading began, before anything was refused — leaves <c>Expected</c> null and ties what is
 		/// named after it; those sets count, or what a call gives back would wipe them.
 		/// </summary>
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		static int TiedHere_DotGram(ref Failure failure)
 		{
-			return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+			return /*TIEDHERE*/;
 		}
 		// </tiedhere>
 		// <gave>

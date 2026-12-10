@@ -726,7 +726,7 @@ sealed partial class Machine
 	/// How many sets tie where the furthest refusal stands, or -1 where nothing is named there, as C#. A refusal there
 	/// that named nothing — where the reading began, before anything was refused — leaves <c>Expected</c> null and ties
 	/// what is named after it: those sets are counted, or a turn beginning there takes them for its own
-	/// (<c>Expecting_DotGram</c>). The support's <c>TiedHere_DotGram</c> is the same, for a reader that has it.
+	/// (<c>Expecting_DotGram</c>). The support's <c>TiedHere_DotGram</c> is written from it, for a reader's calls.
 	/// </summary>
 	internal const string TiedHere =
 		"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0";

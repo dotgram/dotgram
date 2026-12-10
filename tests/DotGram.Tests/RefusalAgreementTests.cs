@@ -117,6 +117,27 @@ public sealed class RefusalAgreementTests
 			""",
 			false, "ab;", "abz", "abcd;", "a;", "z") { Alphabet = "abcdz;", Max = 3 },
 
+		// A look inside a lexeme another rule calls, refused past where the lexeme began: nothing names it there — no
+		// lexeme's name stands in for it — and it names nothing, as the methods said. The engine said the look as written,
+		// `Expected ?!'z'.`; inside a recovering repetition that went into the recovered element's message, a value.
+		["lookPastLexemeStart"] = new(
+			"""
+			Word = ['a'..'d']+ & ?!'z'
+			Row  = Word & ';' & Word? & ';'
+			parse Word
+			parse Row
+			""",
+			false, "az", "ab;", "a;az") { Apart = ["Word", "Row"], Alphabet = "abz;", Max = 4 },
+		["lookPastLexemeStartRecovered"] = new(
+			"""
+			Item  : @string   = 'a' & ?!'x' & ['a'..'c'] => @("i")
+			Start : @string[] = Item* recover ';' => @(parserMessage)
+			parse Item
+			parse Start
+			parse Start as Each yield
+			""",
+			false, "ax;ab", "ab;ax;") { Apart = ["Item"], Alphabet = "abx;", Max = 4 },
+
 		// A recovered element at the place the reading began, after something before the repetition was refused there:
 		// its message is what the element wanted, not what was wanted before its turn began
 		// (A_recovered_element_says_what_its_own_turn_wanted).
@@ -500,7 +521,7 @@ public sealed class RefusalAgreementTests
 	/// <summary>
 	/// Over tokens a refusal names the tokens a group can begin with, never the numbers the kinds are read as: the engine
 	/// printed a repetition of a choice of kinds as written, <c>(('\u0004' | '\u0005')+ | '\u0002')+</c>. Every rendering
-	/// and carrier says one sentence, and it names no kind by its number.
+	/// and carrier says the one sentence the methods said, which names the tokens.
 	/// </summary>
 	[Fact]
 	public void A_refusal_over_tokens_names_no_kind_by_its_number()
@@ -517,8 +538,6 @@ public sealed class RefusalAgreementTests
 			parse Start
 			""";
 
-		var said = new List<string>();
-
 		foreach (var rendering in Renderings)
 		{
 			var options = Options(rendering, buffered: false);
@@ -529,14 +548,10 @@ public sealed class RefusalAgreementTests
 			var assembly = EmittedCode.Compile(result.Sources[0].Text, "Grammar", sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
 			var match    = EmittedCode.Match(assembly, "Grammar", "TryParseStart", "(  )");
 
-			said.Add($"{rendering.Name}: no@{match.Position} {match.Error}");
+			Assert.True(match.Error == "Expected Word, Num or '-'." && match.Position == 3, $"{rendering.Name}: {match.Position} {match.Error}");
 		}
-
-		TestContext.Current.TestOutputHelper?.WriteLine(string.Join(Environment.NewLine, said));
-
-		Assert.All(said, static one => Assert.DoesNotContain(one, static c => c < ' '));
-		Assert.Single(said.Select(static one => one[(one.IndexOf(':') + 2)..]).Distinct());
 	}
+
 	/// <summary>
 	/// A buffered yield over a trace build tells the sink of the refusal it throws, as every other form
 	/// tells it, in the words it throws: the sink was handed nothing of an element a reader refused.

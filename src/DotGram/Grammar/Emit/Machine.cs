@@ -847,7 +847,7 @@ sealed partial class Machine
 			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
 			// the top, which nothing called.
 			_withinLexeme = ReadsOneLexeme(rule);
-			_lexemeFromTheTop = _withinLexeme && ReadFromTheTop(rule);
+			_lexemeFromTheTop = _withinLexeme && _graph.Publications.Any(one => one.Kind == Parsing.PublishKind.Parse && one.Rule.Equals(rule));
 
 			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
 				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
@@ -1542,9 +1542,9 @@ sealed partial class Machine
 	bool _withinLexeme;
 
 	/// <summary>
-	/// Whether the states being compiled are a lexeme's own that a publication also reads from the top (<see
-	/// cref="ReadFromTheTop"/>): read so, on the arena's first entry, it is no lexeme — nothing called it — and is said
-	/// by what its body wanted, as any rule is (<see cref="RecordGivenBack"/>).
+	/// Whether the states being compiled are a lexeme's own that a publication also parses from the top: read so, on the
+	/// arena's first entry, it is no lexeme — nothing called it — and is said by what its body wanted, as any rule is
+	/// (<see cref="RecordGivenBack"/>). Not for a search (<c>find</c>), which says no refusal.
 	/// </summary>
 	bool _lexemeFromTheTop;
 
@@ -5235,13 +5235,13 @@ sealed partial class Machine
 							atSilent.Line($"goto {Label(atSilent, failed)};");
 						}
 
-						// Nor on the reading's first entry of a lexeme a publication reads from the top, which nothing
-						// called (LookUnnamedFromTheTop).
-						else if (LookUnnamedFromTheTop(node))
+						// Nor inside a lexeme where nothing names it: past where the lexeme began, or on the reading's first
+						// entry of one a publication reads from the top (LookUnnamedWhere).
+						else if (LookUnnamedWhere(node) is { } unnamed)
 						{
 							outward = Reserve(out var atSilent);
 
-							atSilent.Line("if (call == 0) expected = null;");
+							atSilent.Line($"if ({unnamed}) expected = null;");
 							atSilent.Line($"goto {Label(atSilent, failed)};");
 						}
 
@@ -5389,10 +5389,15 @@ sealed partial class Machine
 					atSuccess.Line($"expected = {Unrecorded()};");
 				else if (!isPositive && !LooksNamedByLexeme)
 					atSuccess.Line("expected = null;");
-				else if (!isPositive && LookUnnamedFromTheTop(node))
-					atSuccess.Line("if (call == 0) expected = null;");
-				else if (!isPositive && !_lowering && Sentinel is not null)
-					atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
+				else if (!isPositive)
+				{
+					// Inside a lexeme, where no lexeme's name stands in for it, it names nothing (LookUnnamedWhere).
+					if (LookUnnamedWhere(node) is { } unnamed)
+						atSuccess.Line($"if ({unnamed}) expected = null;");
+
+					if (!_lowering && Sentinel is not null)
+						atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
+				}
 
 				atSuccess.Line($"goto {(isPositive ? Label(atSuccess, next) : "Fail")};");
 
@@ -9027,11 +9032,10 @@ sealed partial class Machine
 			return;
 		}
 
-		// On the reading's first entry of a lexeme a publication reads from the top, nothing called the lexeme and no
-		// door names it: the look names nothing there, as anywhere outside a lexeme (LookUnnamedFromTheTop).
-		if (LookUnnamedFromTheTop(look))
+		// Where no lexeme's name stands in for it, the look names nothing, as outside a lexeme (LookUnnamedWhere).
+		if (LookUnnamedWhere(look) is { } unnamed)
 		{
-			writer.Line("if (call == 0)");
+			writer.Line($"if ({unnamed})");
 
 			using (writer.Block(""))
 			{
@@ -9044,15 +9048,25 @@ sealed partial class Machine
 	}
 
 	/// <summary>
-	/// Whether a look named only because the states being compiled are a lexeme's own (<see cref="LooksNamedByLexeme"/>)
-	/// is one a publication also reads from the top (<see cref="_lexemeFromTheTop"/>), where on the reading's first
-	/// entry it is no lexeme and its look's refusal names nothing (<see cref="LookSaid"/>) — but where it is the end of
-	/// the input or of a segment, or a positive look whose body reads a lexeme. Asked of the reading at <c>call == 0</c>.
+	/// Where a look inside a lexeme names nothing, as C#: a look's refusal names nothing (<see cref="LookSaid"/>), and
+	/// inside a lexeme it is said only so that the lexeme's name can stand in for it where the lexeme began — its door
+	/// (<see cref="CompileNaming"/>) or its call (<see cref="LexemeCalled"/>) renames a refusal there. Anywhere else no
+	/// name stands in, and what the look would say is the look as written: past where every lexeme it is inside began,
+	/// and on the reading's first entry of a lexeme a publication parses from the top, which nothing called. Null where
+	/// the look is said everywhere it refuses: outside a lexeme's states and doors, inside a look entered on the arena,
+	/// at the end of the input or of a segment, and for a positive look whose body reads a lexeme, which it names.
 	/// </summary>
-	bool LookUnnamedFromTheTop(Node look)
+	string? LookUnnamedWhere(Node look)
 	{
-		return _lexemeFromTheTop && !_lowering && _namingDoors.Count == 0 && _lookNaming == 0 && !LookIsAnEnd(look) &&
-			!(look is Node.Lookahead(true, var body) && ReadsALexeme(body));
+		if (_lookNaming > 0 || LookIsAnEnd(look) || look is Node.Lookahead(true, var body) && ReadsALexeme(body))
+			return null;
+
+		var apart = _namingDoors.Select(static door => $"p != {door.Start}").ToList();
+
+		if (_withinLexeme && !_lowering)
+			apart.Add(_lexemeFromTheTop ? "(call == 0 || p != entries[call].Position)" : "p != entries[call].Position");
+
+		return apart.Count == 0 ? null : string.Join(" && ", apart);
 	}
 
 	/// <summary>

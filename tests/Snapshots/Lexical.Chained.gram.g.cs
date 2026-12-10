@@ -2765,6 +2765,7 @@ namespace DotGram.Snapshots
 				return true;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			static int TiedHere_DotGram(ref Failure failure)
 			{
 				return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;

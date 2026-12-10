@@ -372,7 +372,7 @@ public sealed class TokenReadingFindingsTests
 		"ax", "NoMatch at 1: when @(Reject()) said no.", null)]
 	[InlineData(
 		"Start = (\"mn\")? & Expr & ?!'x' & when @(Keep())\nExpr : @int = l: Expr & ?!'x' & '+' & 'a' => @(l + 1) | 'a' => @(1)\npositional parse Start\n",
-		"ax", "NoMatch at 1: Input does not match 'Start'.", "NoMatch at 1: Expected ?!'x'.")]
+		"ax", "NoMatch at 1: Input does not match 'Start'.", null)]
 	public void A_turn_behind_a_shut_door_below_where_the_quiet_reading_got_is_said_as_it_was(string grammar, string input, string said, string? saidByTheEngine)
 	{
 		const string members = "public static bool Keep() { return true; } public static bool Reject() { return false; }";

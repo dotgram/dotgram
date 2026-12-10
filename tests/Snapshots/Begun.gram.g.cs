@@ -2503,6 +2503,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3055,6 +3056,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3544,6 +3546,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3682,6 +3685,11 @@ namespace DotGram.Snapshots
 							c = text[p];
 							if (c == '"')
 							{
+								if (p != entries[call].Position)
+								{
+									expected = null;
+									goto Fail;
+								}
 								expected = ExpectedSet_DotGram(28);
 								goto Fail;
 							}
@@ -3795,6 +3803,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -4875,6 +4884,7 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 		static int TiedHere_DotGram(ref Failure failure)
 		{
 			return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
