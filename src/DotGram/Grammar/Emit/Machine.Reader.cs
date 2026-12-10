@@ -4794,9 +4794,10 @@ sealed partial class Machine
 				_kept.Add(slot);
 
 			var outer = Open();
-			var shape = $"{string.Join(",", given)}|{string.Join(",", taken)}|{string.Join(",", outer)}|{wider}|{quiet}";
+			var shape = $"{string.Join(",", given)}|{string.Join(",", taken)}|" +
+				$"{string.Join(",", outer)}|{wider}|{quiet}";
 
-			// The same part asked for again under the same terms is the method already written for it.
+			// A part asked for again under the same terms is the method already written for it.
 			if (Written(part, following, shape) is { } same)
 			{
 				ObservedOpen |= same.ObservedOpen;
@@ -4850,8 +4851,8 @@ sealed partial class Machine
 				_written.Add(part, asked = []);
 
 			asked.Add(new WrittenPart(
-				following, shape, name, ceilings, opens, writesOpen, apart.ObservedOpen, apart._pushed, apart._failsPushed,
-				[.. apart.Cold]));
+				following, shape, name, ceilings, opens, writesOpen,
+				apart.ObservedOpen, apart._pushed, apart._failsPushed, [.. apart.Cold]));
 
 			return (
 				$"{name}(p{Handing(given, taken, "", wider, ceilings)})",

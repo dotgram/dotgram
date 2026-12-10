@@ -102,8 +102,9 @@ public sealed class InlineNestingSizeTests
 			named[depth]  = Size(Named(depth), lexical);
 		}
 
-		TestContext.Current.SendDiagnosticMessage(string.Join(
-			"\n", Enumerable.Range(2, 9).Select(depth => $"depth {depth}: inline {inline[depth]}, rules {named[depth]}")));
+		var ladder = Enumerable.Range(2, 9).Select(depth => $"depth {depth}: inline {inline[depth]}, rules {named[depth]}");
+
+		TestContext.Current.SendDiagnosticMessage(string.Join("\n", ladder));
 
 		// What a level costs once the ladder is past its first rungs, where a level still changes
 		// what the levels around it need.
