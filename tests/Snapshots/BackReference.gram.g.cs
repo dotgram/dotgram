@@ -1900,7 +1900,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart1_LongString(p, a0, b0);
 
@@ -2045,7 +2045,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 					q0 = Read_Tag(p);
@@ -2122,7 +2122,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart1_DollarQuoted(p, a0, b0);
 
@@ -2954,7 +2954,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var w0 = -1;
+					int w0;
 					var d0 = 0;
 
 					if (ways.Cursor < ways.Count)
@@ -2972,7 +2972,7 @@ namespace DotGram.Snapshots
 						break;
 
 					var s2  = ways.Cursor;
-					var q1 = -1;
+					int q1;
 
 					while (true)
 					{

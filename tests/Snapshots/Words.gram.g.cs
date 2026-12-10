@@ -368,7 +368,7 @@ namespace DotGram.Snapshots
 					}
 
 					var s2  = ways.Cursor;
-					var q0 = -1;
+					int q0;
 
 					while (true)
 					{
@@ -731,7 +731,7 @@ namespace DotGram.Snapshots
 					}
 
 					var s2  = ways.Cursor;
-					var q0 = -1;
+					int q0;
 
 					while (true)
 					{

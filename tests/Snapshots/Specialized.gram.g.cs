@@ -546,7 +546,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q1 = -1;
+					int q1;
 
 					q1 = ReadPart0_List(p, rb_0);
 
@@ -731,7 +731,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q1 = -1;
+					int q1;
 
 					q1 = ReadPart0_List_With1(p, rb_0);
 
@@ -916,7 +916,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q1 = -1;
+					int q1;
 
 					q1 = ReadPart0_List_With2(p, rb_0);
 

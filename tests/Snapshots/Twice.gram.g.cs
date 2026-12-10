@@ -657,7 +657,7 @@ namespace DotGram.Snapshots
 					var s2  = ways.Cursor;
 					var lm2 = ways.Snap();
 					var rr2 = ways.RefsCount;
-					var q2 = -1;
+					int q2;
 
 					while (true)
 					{
@@ -786,7 +786,7 @@ namespace DotGram.Snapshots
 							}
 							p = q3;
 							r1 = ways.Last;
-							var w0  = -1;
+							int w0;
 							var d0 = 0;
 							if (ways.Cursor < ways.Count)
 							{

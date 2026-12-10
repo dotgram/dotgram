@@ -762,7 +762,7 @@ namespace DotGram.Snapshots
 					var s2  = ways.Cursor;
 					var u2  = 0;
 					var rr2_2 = values.Count2;
-					var q1 = -1;
+					int q1;
 
 					while (true)
 					{
@@ -1056,7 +1056,7 @@ namespace DotGram.Snapshots
 						}
 					case '\r':
 						{
-							var w0  = -1;
+							int w0;
 							var d0 = 0;
 							if (ways.Cursor < ways.Count)
 							{
@@ -1342,7 +1342,7 @@ namespace DotGram.Snapshots
 						break;
 					}
 
-					var q0 = -1;
+					int q0;
 
 					q0 = ReadPart0_Amount(p);
 
