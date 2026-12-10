@@ -403,7 +403,54 @@ static class SharedRecursion
 
 		/// <summary>Whether that rule itself was.</summary>
 		public bool Self { get; set; }
+
+		/// <summary>
+		/// Whether the letter is ranges and nothing else (<see cref="Search.IsPlain"/>); null until
+		/// it is asked.
+		/// </summary>
+		public bool? Plain { get; set; }
 	}
+
+	/// <summary>
+	/// The letters of one side of a pair state laid out by their ranges, so that the letters another
+	/// can meet are found without comparing it with every one.
+	/// </summary>
+	/// <remarks>
+	/// Two plain letters meet exactly where a range of one overlaps a range of the other. The ranges
+	/// of the plain letters are sorted by where they begin, each with the furthest end among those up
+	/// to it, so the ranges that overlap one are read backwards from the last that begins at or
+	/// before its end, until none before can reach its beginning. A letter that is not plain is
+	/// compared with every letter, as without the layout.
+	/// </remarks>
+	sealed class Joined
+	{
+		/// <summary>
+		/// Below this many steps a side is compared letter by letter: the layout costs more than it
+		/// saves.
+		/// </summary>
+		public const int Least = 4;
+
+		/// <summary>The ranges of the plain letters, by where they begin.</summary>
+		public Laid[] Ranges = [];
+
+		/// <summary>The steps whose letter is not plain, in order.</summary>
+		public int[] Others = [];
+
+		/// <summary>
+		/// For each step, how many steps before it have a letter: its place in the count of
+		/// <see cref="Result.Work"/>.
+		/// </summary>
+		public int[] Place = [];
+
+		/// <summary>How many steps have a letter.</summary>
+		public int Lettered;
+	}
+
+	/// <summary>
+	/// A range of a plain letter in <see cref="Joined.Ranges"/>: where it begins and ends, the
+	/// furthest end of it and of those before it, and the step whose letter it is of.
+	/// </summary>
+	readonly record struct Laid(char From, char To, char Furthest, int Step);
 
 	/// <summary>
 	/// One joint letter of a witness, with what each side entered on the way to it where both
@@ -659,6 +706,162 @@ static class SharedRecursion
 		int _callsCut;
 
 		long _work;
+
+		/// <summary>The second sides laid out to be joined, by their steps: one expansion is read in many states.</summary>
+		readonly Dictionary<Step[], Joined>             _joins     = [];
+
+		/// <summary>The steps a letter can meet, kept for the next letter.</summary>
+		readonly List<int>                              _meeting   = [];
+
+		/// <summary>The ranges and the steps not plain of the side being laid out, kept for the next.</summary>
+		readonly List<(char From, char To, int Step)>   _laying    = [];
+		readonly List<int>                              _others    = [];
+
+		/// <summary>
+		/// Whether a step's letter is ranges and nothing else — no end, no stop, not anything,
+		/// not nothing, sorted and apart — so that it meets another such letter exactly where
+		/// their ranges overlap (<see cref="Meet"/>). Worked out once per step.
+		/// </summary>
+		static bool IsPlain(Step step)
+		{
+			step.Plain ??= step.Letter is { Ends: false, Stops: false, Anything: false, Nothing: false } letter &&
+				Maximal(letter.Ranges);
+
+			return step.Plain.Value;
+		}
+
+		Joined JoinOf(Step[] steps)
+		{
+			if (_joins.TryGetValue(steps, out var join))
+				return join;
+
+			join = new Joined { Place = new int[steps.Length] };
+
+			var ranges = _laying;
+			var others = _others;
+
+			ranges.Clear();
+			others.Clear();
+
+			for (var at = 0; at < steps.Length; at++)
+			{
+				join.Place[at] = join.Lettered;
+
+				if (steps[at].Letter is not { } letter)
+					continue;
+
+				join.Lettered++;
+
+				if (!IsPlain(steps[at]))
+				{
+					others.Add(at);
+
+					continue;
+				}
+
+				for (var range = 0; range < letter.Ranges.Count; range++)
+					ranges.Add((letter.Ranges[range].From, letter.Ranges[range].To, at));
+			}
+
+			ranges.Sort(static (one, other) =>
+				one.From != other.From ? one.From.CompareTo(other.From) : one.Step.CompareTo(other.Step));
+
+			join.Ranges = new Laid[ranges.Count];
+			join.Others = [.. others];
+
+			var furthest = '\0';
+
+			for (var at = 0; at < ranges.Count; at++)
+			{
+				var (from, to, step) = ranges[at];
+
+				if (to > furthest)
+					furthest = to;
+
+				join.Ranges[at] = new Laid(from, to, furthest, step);
+			}
+
+			return _joins[steps] = join;
+		}
+
+		/// <summary>
+		/// The steps of a side a plain letter can meet, in their order: those with a range that
+		/// overlaps one of its own, and those that are not plain.
+		/// </summary>
+		List<int> Meeting(Joined join, FirstSets.First letter)
+		{
+			var found = _meeting;
+
+			found.Clear();
+
+			for (var range = 0; range < letter.Ranges.Count; range++)
+			{
+				var from = letter.Ranges[range].From;
+				var to   = letter.Ranges[range].To;
+
+				// Past the last range that begins at or before the end of this one.
+				var laid = join.Ranges;
+				var low  = 0;
+				var high = laid.Length;
+
+				while (low < high)
+				{
+					var middle = (low + high) >> 1;
+
+					if (laid[middle].From <= to)
+						low = middle + 1;
+					else
+						high = middle;
+				}
+
+				for (var at = low - 1; at >= 0 && laid[at].Furthest >= from; at--)
+					if (laid[at].To >= from)
+						found.Add(laid[at].Step);
+			}
+
+			found.AddRange(join.Others);
+
+			// A step is found once for each of its ranges that overlaps.
+			if (found.Count > 1)
+			{
+				found.Sort();
+
+				var kept = 1;
+
+				for (var at = 1; at < found.Count; at++)
+					if (found[at] != found[kept - 1])
+						found[kept++] = found[at];
+
+				found.RemoveRange(kept, found.Count - kept);
+			}
+
+			return found;
+		}
+
+		/// <summary>
+		/// Counts so many comparisons of letters into <see cref="Result.Work"/> as the search
+		/// counts them, one at a time, and says whether the count went past the effort at one of
+		/// them: the search stops there, with the count as it then stood.
+		/// </summary>
+		bool Compared(int letters)
+		{
+			if (letters <= 0)
+				return false;
+
+			// The comparisons still within the effort; less than none where the count is past it.
+			var left = _effort - _work;
+
+			if (letters > left)
+			{
+				_work += Math.Max(1, left + 1);
+
+				return true;
+			}
+
+			_work += letters;
+
+			return false;
+		}
 
 		public Result Run()
 		{
@@ -945,6 +1148,7 @@ static class SharedRecursion
 				{
 					var one   = Expand(state.A);
 					var other = Expand(state.B);
+					var join  = other.Length >= Joined.Least ? JoinOf(other) : null;
 
 					foreach (var a in one)
 					{
@@ -954,13 +1158,35 @@ static class SharedRecursion
 						var inA       = InCycle(a, component, rule);
 						var forbidOne = state.ForbidA.Or(a.Forbidden);
 
-						foreach (var b in other)
+						// A plain letter is compared only with the letters it can meet. Each it
+						// passes over is counted all the same, at its place, as a comparison that
+						// met nothing: the work, and where it runs past the effort, are what
+						// comparing every one gives.
+						var meeting = join is not null && IsPlain(a) ? Meeting(join, a.Letter) : null;
+						var width   = meeting?.Count ?? other.Length;
+						var counted = 0;
+
+						for (var index = 0; index < width; index++)
 						{
+							var b = other[meeting is null ? index : meeting[index]];
+
 							if (b.Letter is null)
 								continue;
 
-							if (++_work > _effort)
-								return Told();
+							if (meeting is null)
+							{
+								if (++_work > _effort)
+									return Told();
+							}
+							else
+							{
+								var place = join!.Place[meeting[index]];
+
+								if (Compared(place + 1 - counted))
+									return Told();
+
+								counted = place + 1;
+							}
 
 							var joint = Meet(a.Letter, b.Letter);
 
@@ -1034,7 +1260,12 @@ static class SharedRecursion
 								return new Trail(letter, entered ? a.Entered : null, entered ? b.Entered : null, state.Trail);
 							}
 						}
+
+						// The letters after the last it could meet.
+						if (meeting is not null && Compared(join!.Lettered - counted))
+							return Told();
 					}
+
 				}
 
 				(frontier, next) = (next, frontier);
