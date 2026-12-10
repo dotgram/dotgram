@@ -188,11 +188,11 @@ public sealed class ExponentialRepetitionScalingTests
 		Linearly(shape);
 	}
 
-	/// <summary>The miss the diagnostics page names: a recursive rule is one opaque step, so this is not told, and is exponential.</summary>
+	/// <summary>The miss the diagnostics page names: a rule that calls itself is written out one level deep, so an ambiguity only its second level shows is not told, and is exponential.</summary>
 	[Fact]
-	public void A_recursive_rule_reading_what_a_character_reads_is_not_told_and_exponential()
+	public void A_recursive_rule_reading_what_a_character_reads_only_two_levels_deep_is_not_told_and_exponential()
 	{
-		var shape = new Shape("X = 'a' | '(' & X & ')'\nR = (X | 'a')+ & 'b'", "a", "!", "b", 8, 16);
+		var shape = new Shape("X = '(' & X & ')' | Y\nY = 'a' | '[' & X & ']'\nR = (X | 'a')+ & 'b'", "a", "!", "b", 8, 16);
 
 		Assert.False(Says(shape.Grammar, shape.Lexical, shape.Start));
 
@@ -354,11 +354,16 @@ public sealed class ExponentialRepetitionScalingTests
 	/// <summary>The bounds of the work: what was measured, and a quarter more.</summary>
 	static class Bounds
 	{
-		// 768,397 steps on 31.10.2026, building the automata and what can fail counted.
-		public const int TransactSql = 960_000;
+		// 1,436,103 steps on 10.12.2026, with a margin of a quarter (1,800,000). It was 768,397 on 31.10.2026, and
+		// about 812,000 before a rule that calls itself was written out one level deep: that is the whole rise, a
+		// repetition's automaton is its own and writes the rule out again, and the letters of the T-SQL expression
+		// and option rules that are too wide to fit are built and taken back at each place they are called.
+		// The seam a joined string captures costs nothing here.
+		public const int TransactSql = 1_800_000;
 
-		// 2,041 steps on 31.10.2026.
-		public const int Rfc5322 = 2_600;
+		// 2,734 steps on 10.12.2026, with a margin of a quarter (3,450); 2,069 before the one level of recursion,
+		// which the five nested comment rules of the address grammar pay for.
+		public const int Rfc5322 = 3_450;
 	}
 
 	/// <summary>A grammar file's text, or the grammar of the one <c>[Gram]</c> in a C# file.</summary>
