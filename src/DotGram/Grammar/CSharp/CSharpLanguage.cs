@@ -470,11 +470,9 @@ sealed class CSharpLanguage : ITargetLanguage
 			graph, more, ClassOf(options), options.Namespace, DotGram.Grammar.Emit.CSharpEmitter.ClassesOf(options), options.Lexical);
 	}
 
-	public bool ScansSeam(Model.LexicalSplit split)
+	public bool ScansSeam(Model.LexicalSplit split, Binding.RuleSymbol trivia)
 	{
-		var seam = DotGram.Grammar.Emit.CSharpEmitter.Seam(split);
-
-		return split.Trivia.Any(rule => seam.Scanner(rule) is not null);
+		return DotGram.Grammar.Emit.CSharpEmitter.Seam(split).Scanner(trivia) is not null;
 	}
 
 	/// <summary>The class the publications are written into, as a chain: the host, and the reading nested in it.</summary>

@@ -124,10 +124,10 @@ interface ITargetLanguage
 	GramNames NamesOf(Model.RecognitionGraph graph, IReadOnlyList<Model.RecognitionGraph> more, GramCompilerOptions options);
 
 	/// <summary>
-	/// Whether the seam between the tokens of a grammar cut in two can be skipped by the code this
-	/// language writes for it: some of its trivia read by committing to a first reading.
+	/// Whether one trivia of a grammar cut in two can skip the seam between its tokens in the code
+	/// this language writes for it: read by committing to a first reading.
 	/// </summary>
-	bool ScansSeam(Model.LexicalSplit split);
+	bool ScansSeam(Model.LexicalSplit split, Binding.RuleSymbol trivia);
 
 	// ── Values a grammar writes, rendered as the generated code writes them ───────────
 
