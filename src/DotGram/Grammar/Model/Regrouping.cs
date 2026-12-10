@@ -149,6 +149,10 @@ static class Regrouping
 		// The rules whose value something asks for while reading, worked out where a repetition first asks.
 		HashSet<RuleSymbol>? asked = null;
 
+		// What a node may read of the seam other than by reading the seam first, by seam: it does not depend on the
+		// repetition, and every repetition asks it of most of the grammar.
+		var spaced = new Dictionary<RuleSymbol, Dictionary<Node, Ahead>>();
+
 		foreach (var rule in graph.Rules)
 		{
 			// Another reading of the rule stands inside this one only where the rule comes back to itself.
@@ -162,7 +166,7 @@ static class Regrouping
 				if (node is not Node.Repeat { Min: 0 } repeat || repeat.Max == 0 || !last.Contains(repeat))
 					continue;
 
-				var reach = new Reach(graph, repeat, seam);
+				var reach = new Reach(graph, repeat, seam, SpacedUnder(seam));
 				var ahead = reach.After();
 
 				// No turn of it follows where it stops: what it gives back, something else takes.
@@ -187,6 +191,17 @@ static class Regrouping
 		}
 
 		return found;
+
+		Dictionary<Node, Ahead> SpacedUnder(RuleSymbol? seam)
+		{
+			if (seam is null)
+				return new Dictionary<Node, Ahead>(NodeIdentity.Instance);
+
+			if (!spaced.TryGetValue(seam, out var known))
+				spaced[seam] = known = new Dictionary<Node, Ahead>(NodeIdentity.Instance);
+
+			return known;
+		}
 	}
 
 	/// <summary>
@@ -422,7 +437,8 @@ static class Regrouping
 	/// what follows any call of it, round until nothing changes. A turn that ends is followed by the repetition's next
 	/// turn, and so is what stands before the repetition in its sequence.
 	/// </remarks>
-	internal sealed class Reach(RecognitionGraph graph, Node.Repeat repeat, RuleSymbol? seam)
+	/// <param name="spaced">What <c>Spaced</c> has said of a node under this seam, shared by every repetition asked.</param>
+	internal sealed class Reach(RecognitionGraph graph, Node.Repeat repeat, RuleSymbol? seam, Dictionary<Node, Ahead> spaced)
 	{
 		readonly Node                          _origin  = graph.Original(repeat);
 		readonly Dictionary<RuleSymbol, Ahead> _ends    = [];
@@ -581,10 +597,17 @@ static class Regrouping
 		/// <summary>Whether a node may read what the seam reads other than by reading the seam first.</summary>
 		Ahead Spaced(Node node)
 		{
-			return _spaces is not null &&
-				FollowSets.Precedes(node, FollowSets.Continuation.None, graph, seam).AfterSeam.Overlaps(_spaces)
+			if (_spaces is null)
+				return Ahead.None;
+
+			if (!spaced.TryGetValue(node, out var known))
+			{
+				spaced[node] = known = FollowSets.Precedes(node, FollowSets.Continuation.None, graph, seam).AfterSeam.Overlaps(_spaces)
 					? Ahead.Spaced
 					: Ahead.None;
+			}
+
+			return known;
 		}
 
 		/// <summary>
