@@ -123,6 +123,9 @@ sealed partial class LexicalSplit
 	/// </remarks>
 	public int GapKind { get; }
 
+	/// <summary>Scratch: a mutant of the gap token for the differential to catch ("noread", "noemit").</summary>
+	internal static string? GapMutant;
+
 	/// <summary>What the split could not do, empty where it did all of it.</summary>
 	public IReadOnlyList<string> Blocked { get; }
 

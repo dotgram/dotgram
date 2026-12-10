@@ -705,6 +705,10 @@ sealed partial class LexicalSplit
 		/// <summary>A seam over gap tokens: the gap where one stands.</summary>
 		Node Gapped()
 		{
+			// Scratch mutant: a seam that does not read the gap.
+			if (LexicalSplit.GapMutant == "noread")
+				return Node.Empty.Instance;
+
 			return new Node.Repeat(new Node.Literal(((char)GapKind).ToString()), 0, 1);
 		}
 

@@ -4629,7 +4629,8 @@ file.Line("return spare;");
 				// Where a seam reads the gap as a token (LexicalSplit.GapKind), the trivia between two
 				// tokens is one, and a gap no seam reads is a token nothing reads. Not before the first
 				// token nor after the last: what stands at the edges is skipped, as it always was.
-				if (lexical.GapKind > 0)
+				// Scratch mutant: no gap is written.
+				if (lexical.GapKind > 0 && LexicalSplit.GapMutant != "noemit")
 				{
 					using (file.Block("if (count > 0 && starts[count - 1] + lengths[count - 1] < p)"))
 					{

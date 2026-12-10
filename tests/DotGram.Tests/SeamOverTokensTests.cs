@@ -247,6 +247,47 @@ public sealed class SeamOverTokensTests
 		Assert.False(Read(tokens, "ab cd").IsSuccess);
 	}
 
+	/// <summary>Scratch: the grammars that read the gap as a token, against a mutant of it.</summary>
+	static readonly string[] Gapped =
+		["opt-opt", "sign-opt", "opt-glue", "opt-glue-start", "opt-seam", "star-then-glue", "both-ctx-run", "both-ctx-opt", "k7-backtrack", "recover-run"];
+
+	/// <summary>Scratch: each mutant of the gap token makes the differential differ on some of those grammars.</summary>
+	[Theory]
+	[InlineData("noread")]
+	[InlineData("noemit")]
+	public void Scratch_a_mutant_of_the_gap_is_caught(string mutant)
+	{
+		var caught = new List<string>();
+
+		try
+		{
+			DotGram.Grammar.Model.LexicalSplit.GapMutant = mutant;
+
+			foreach (var name in Gapped)
+			{
+				var source = Terminals + Reviewed[name] + "parse Start\n";
+				var result = GramCompiler.Compile(source, Options(lexical: true));
+
+				EmittedCode.Quiet(result.Diagnostics, "GRAM4018", "GRAM5004", "GRAM5005");
+
+				var characters = Compile(source, lexical: false);
+				var tokens     = EmittedCode.Compile(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+				var differ     = Inputs.Where(input => Read(characters, input) != Read(tokens, input)).ToList();
+
+				if (differ.Count > 0)
+					caught.Add($"{name}: {differ.Count} inputs, e.g. '{differ[0]}'");
+			}
+		}
+		finally
+		{
+			DotGram.Grammar.Model.LexicalSplit.GapMutant = null;
+		}
+
+		System.IO.File.AppendAllText("/ramdisk/tmp/lexical-exact/mutants.txt", $"MUTANT {mutant}: {caught.Count}/{Gapped.Length} grammars differ\n  " + string.Join("\n  ", caught) + "\n");
+
+		Assert.NotEmpty(caught);
+	}
+
 	// ── Helpers ─────────────────────────────────────────────────────────────────
 
 	static GramCompilerOptions Options(bool lexical)
