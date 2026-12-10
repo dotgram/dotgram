@@ -398,13 +398,145 @@ sealed partial class Machine
 	/// What such a rule recorded where it ended, having matched, is what it would have taken next, and the reading
 	/// after it says what is wanted there (docs/syntax.md §7.5): the scan that matched records nothing, as it always
 	/// did. Where it refused, or matched short of where it read to (<see cref="ScannerReports"/>), the reading in
-	/// place says what it wanted further in. The reader reads in place and gives back what a call that matched
-	/// recorded no further than where it ended (Refuse_DotGram_Gave), which is the same but where the call moved the
-	/// furthest refusal on: the reader keeps three numbers and not the sets, and leaves nothing named where it stood.
+	/// place says what it wanted further in. The reader scans first too (<see cref="ScanFirst"/>), and where it reads
+	/// in place gives back what a call that matched recorded no further than where it ended (Refuse_DotGram_Gave),
+	/// which is the same but where the call moved the furthest refusal on: the reader keeps three numbers and not the
+	/// sets, and leaves nothing named where it stood.
 	/// </remarks>
 	internal bool ScansFirst(RuleSymbol rule)
 	{
 		return ScannerOf(rule) is not null && !SeamReached.Contains(rule) && !ScanSaysAll(rule);
+	}
+
+	/// <summary>
+	/// The scan a reader makes of a call of <paramref name="rule"/> before the rule's own method is asked, as the call of
+	/// the scanner the reader writes; null where the call is read by the method alone.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A rule with a scanner keeps no records and has one reading wherever it is called (<see cref="Scans"/>), so the
+	/// scan ends where the method would end, and refuses where it would refuse. The two differ only in what they write
+	/// down, and the reader asks the scan where nothing the method would have written is wanted:
+	/// </para>
+	/// <para>
+	/// In the quiet reading, of every such rule. That reading writes down one thing, how far it got, which the reading
+	/// that records after it takes as the place below which it tries no turn behind a shut door
+	/// (<c>Failure.Doors</c>). A scan that matched writes nothing, and the method that matched leaves that place where
+	/// it was or further on, never nearer: so the reading that records begins its doors no later than it did, and says
+	/// what it said.
+	/// </para>
+	/// <para>
+	/// In the reading that records, of a rule the engine scans first (<see cref="ScansFirst"/>), where the scan matched
+	/// and read no further than where it ended: the reader gives back whatever a call of such a rule recorded there
+	/// (Refuse_DotGram_Gave), so the method's records are not wanted either, and the engine does the same.
+	/// </para>
+	/// <para>
+	/// Where the scan refused, or matched short of where it read to, the method is asked as it always was, and writes
+	/// what it always wrote. Not in a trace build, whose sink is told every rule entered, nor in a counted one, which
+	/// counts every entry of a rule; not over kinds, where no rule is scanned; not where a window feeds the reading,
+	/// which asks every scanner whether the input ran out; not a rule the trivia reaches, which is read under the
+	/// trivia's own rule of what is recorded; not a rule that is a token or a few (<see cref="Trivial"/>), whose method
+	/// is written where it is called, so that a scan of it would be a call where there was none, nor one that reads no
+	/// character at all, a look (<c>eof</c>) or nothing (<c>none</c>), which costs a call either way; and not a rule
+	/// that holds what a scanner must not meet (<see cref="HoldsWhatNeverReads"/>).
+	/// </para>
+	/// </remarks>
+	/// <param name="reached">
+	/// The variable that takes how far the scan read, where its scanner says (<see cref="ScannerReports"/>); null
+	/// where nobody asks.
+	/// </param>
+	internal string? ScanFirst(RuleSymbol rule, string? reached)
+	{
+		if (Tracing is not null || CountsRules || BufferedInput || OverKinds || _settings.Starves)
+			return null;
+
+		if (SeamReached.Contains(rule) || Trivial(rule) || !_graph.Bodies.TryGetValue(rule, out var body) || body is Node.Lookahead or Node.Empty ||
+			ScannerOf(rule) is not { } scanner || ScannerRunsOut(rule) || HoldsWhatNeverReads(rule))
+			return null;
+
+		_scanned.Add(rule);
+		_scannedFirst.Add(rule);
+
+		// The mark of a literal the input ended inside is not wanted: the quiet reading hands none on, and in the
+		// reading that records the method's would have been given back.
+		return
+			$"{scanner}(text, p{(ScannerTakesFailure(rule) ? ", ref failure" : "")}{(ScannerMarks(rule) ? ", false" : "")}" +
+			$"{(ScannerReports(rule) ? reached is null ? ", out _" : $", out var {reached}" : "")})";
+	}
+
+	/// <summary>
+	/// Whether a rule holds, or reaches through its calls, what a scan made before the rule's own method must not meet:
+	/// something that reads at no character at all, or a predicate of the host.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <c>Never = ?!any &amp; any</c> reads at no character, which RFC 5322's strict parsers put in place of the obsolete
+	/// forms. A scanner writes such a part out as it stands, with statements after it that nothing reaches, which the
+	/// compiler says of the consumer's build (CS0162).
+	/// </para>
+	/// <para>
+	/// A class that names a predicate of the host, <c>[@IsLetter]</c>, asks the host about a character. A scan that
+	/// refused is followed by the method, which asks again of the same characters: the answers are the same, but the
+	/// host would be asked more often than it was, which a host that counts its calls would see.
+	/// </para>
+	/// </remarks>
+	bool HoldsWhatNeverReads(RuleSymbol rule)
+	{
+		if (_holdsNever.TryGetValue(rule, out var known))
+			return known;
+
+		var holds = false;
+
+		foreach (var reached in _graph.Reaches(rule).Append(rule))
+		{
+			if (HoldsItself(reached))
+			{
+				holds = true;
+				break;
+			}
+		}
+
+		_holdsNever[rule] = holds;
+
+		return holds;
+
+		// Asked of each body once: a rule is reached from many, and the answer is the body's own.
+		bool HoldsItself(RuleSymbol one)
+		{
+			if (_holdsNeverItself.TryGetValue(one, out var said))
+				return said;
+
+			var found = false;
+
+			if (_graph.Bodies.TryGetValue(one, out var body))
+			{
+				foreach (var node in NodeWalk.Descendants(body))
+				{
+					if (node is Node.Element { References.Count: > 0 } ||
+						node is Node.Sequence or Node.Call && !FirstSets.Nullable(node, _graph) && FirstSets.Of(node, _graph).Nothing)
+					{
+						found = true;
+						break;
+					}
+				}
+			}
+
+			_holdsNeverItself[one] = found;
+
+			return found;
+		}
+	}
+
+	readonly Dictionary<RuleSymbol, bool> _holdsNever       = [];
+	readonly Dictionary<RuleSymbol, bool> _holdsNeverItself = [];
+
+	/// <summary>The rules a reader scans before it asks their methods (<see cref="ScanFirst"/>).</summary>
+	readonly HashSet<RuleSymbol> _scannedFirst = [];
+
+	/// <summary>The scanners the readers of this machine call (<see cref="ScanFirst"/>), rendered as methods.</summary>
+	public string RenderReaderScanners()
+	{
+		return _scannedFirst.Count == 0 ? "" : RenderScanners(_scannedFirst);
 	}
 
 	/// <summary>
@@ -598,22 +730,29 @@ sealed partial class Machine
 
 	public string RenderScanners()
 	{
+		return RenderScanners(null);
+	}
+
+	/// <param name="only">The rules whose scanners are written, where not every one a call was compiled to is.</param>
+	string RenderScanners(HashSet<RuleSymbol>? only)
+	{
 		Printing();
 
 		var file    = new Writer(0);
 		var reaches = false;
 
-		RenderScalarScanners(file);
+		if (only is null)
+			RenderScalarScanners(file);
 
 		foreach (var pair in _scanners)
 		{
-			if (pair.Value is not { } name || !_scanned.Contains(pair.Key))
+			if (pair.Value is not { } name || !_scanned.Contains(pair.Key) || only is not null && !only.Contains(pair.Key))
 				continue;
 
 			var rule = pair.Key;
 			var body = ScanBody(rule);
 
-			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule))
+			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule), ScanThrough)
 			{
 				Seam = SeamReached.Contains(rule) && Tag != MachineTag.Seam,
 			};
@@ -1082,7 +1221,8 @@ sealed partial class Machine
 		Func<Node, char[]?>? stops = null,
 		bool recordsRunOut = false,
 		bool marksRunOut = false,
-		bool marksTold = false)
+		bool marksTold = false,
+		Func<Node, UntilScan?>? through = null)
 	{
 		/// <summary>How many negative looks the node being written is inside: nothing in one marks the input as run out.</summary>
 		int _negating;
@@ -2111,6 +2251,11 @@ sealed partial class Machine
 
 			code.Line($"{loop}:");
 
+			// Every turn begins past the turns that read one character of the class alone, after an escape as at
+			// the start.
+			if (max is null && through?.Invoke(body) is { Through: { } passed } until)
+				EmitThrough(code, passed, until.Longest, counted ? $"turns{turn}" : null);
+
 			if (max is { } limit)
 				code.Line($"if (turns{turn} >= {limit}) goto {done};");
 
@@ -2176,6 +2321,46 @@ sealed partial class Machine
 
 			if (quietly)
 				code.Line($"{past}: ;");
+		}
+
+		/// <summary>
+		/// Moves <c>p</c> past the turns of a repetition that each read one character of <paramref name="passed"/>
+		/// and nothing else (Machine.ThroughTurns), as the readers do: to the first character outside it, or to
+		/// the end of the input, or, where an alternative tried before holds a literal of more than one character,
+		/// to where that literal would no longer fit. The loop after it reads on from there as it always did.
+		/// </summary>
+		/// <remarks>
+		/// At such a character every alternative tried before the one that reads it refuses at its first item,
+		/// having read nothing, and so raises nothing on how far the scan got; and none after it is tried. A turn
+		/// there leaves nothing but the position, which is all a scan keeps.
+		/// </remarks>
+		/// <param name="turns">A count of turns to add the passed-over ones to, or null.</param>
+		void EmitThrough(Writer code, IReadOnlyList<CharRange> passed, int longest, string? turns)
+		{
+			var test  = ranges(passed);
+			var from  = $"through{_labels}";
+			var end   = $"throughEnd{_labels++}";
+			var room  = longest > 1 ? $"p < {end}" : "(uint)p < (uint)text.Length";
+
+			_character = true;
+
+			if (longest > 1)
+				code.Line($"var {end} = text.Length - {longest - 1};");
+
+			if (turns is not null)
+				code.Line($"var {from} = p;");
+
+			code.Line($"while ({room})");
+
+			using (code.Block(""))
+			{
+				code.Line("c = text[p];");
+				code.Line($"if (!({test})) break;");
+				code.Line("p++;");
+			}
+
+			if (turns is not null)
+				code.Line($"{turns} += p - {from};");
 		}
 
 		/// <summary>

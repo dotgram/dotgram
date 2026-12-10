@@ -3614,6 +3614,29 @@ sealed partial class Machine
 			if (around is { } before)
 				code.Line(before.Before);
 
+			// A rule that has a scanner is scanned first, and read by its method only where the method's records are
+			// wanted (Machine.ScanFirst): in the quiet reading where the scan refused; in the reading that records, of a
+			// rule the engine scans first, where it refused or matched short of where it read to, and of any other rule
+			// always. What follows, down to the refusal, is then that method's reading as it always was, written inside
+			// the test of what the scan answered; and what it keeps before the call, it keeps only there.
+			var own     = _entry && ReferenceEquals(called, owner);
+			var first   = machine.ScansFirst(called) && Seamed is null && !own;
+			var reached = first ? $"r{result}" : null;
+			var scan    = around is null && strength.Length == 0 && call is Node.Call { Arguments.Count: 0 } && !own &&
+				Seamed is null && (first || machine.Quiets)
+					? machine.ScanFirst(called, reached)
+					: null;
+
+			if (scan is not null)
+				code.Line(first ? $"var {result} = {scan};" : $"var {result} = failure.Quiet ? {scan} : -1;");
+
+			// A scan that matched short of where it read to is taken by the quiet reading, whose only record is how
+			// far it got, and not by the reading that records, which says what the method wanted further in.
+			var readPast = reached is not null && scan is not null && scan.Contains($"out var {reached}", StringComparison.Ordinal)
+				? $" || {reached} > {result}{(machine.Quiets ? " && !failure.Quiet" : "")}"
+				: "";
+			var scanned = scan is null ? null : code.Block($"if ({result} < 0{readPast})");
+
 			// What was recorded here before the call, for a refusal said over the call's own
 			// (Refuse_DotGram_Over): nothing where the furthest refusal stood short of here, and
 			// otherwise how many sets had tied here, those after them being the call's.
@@ -3640,9 +3663,7 @@ sealed partial class Machine
 			// kept is three numbers (Refuse_DotGram_Gave): where the furthest refusal stood, where the input had run
 			// out, and how many sets tied there (-1 for none named) — not the sets, so that a call that moved the
 			// furthest refusal on and then gives it back leaves nothing named where it stood before.
-			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
-				? $"k{result}"
-				: null;
+			var kept = first ? $"k{result}" : null;
 
 			if (kept is not null)
 				Site(call, 0, static () => new GaveSite());
@@ -3653,7 +3674,7 @@ sealed partial class Machine
 					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
 
 			code.Line(
-				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+				$"{(scan is null ? "var " : "")}{result} = {machine.ReaderOf(called)}(p{strength});");
 
 			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
 			// nothing.
@@ -3731,6 +3752,8 @@ sealed partial class Machine
 			{
 				code.Line($"if ({result} < 0) {Fails()}");
 			}
+
+			scanned?.Dispose();
 
 			code.Line($"p = {result};");
 		}
