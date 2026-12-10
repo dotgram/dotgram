@@ -43,6 +43,12 @@ public sealed class CarrierReasonTests
 	/// construction runs as <c>Value</c> is read, before the guard, and sees nothing written yet; on
 	/// the tape it runs after the parse has accepted, after the guard.
 	/// </summary>
+	/// <remarks>
+	/// Both alternatives go on with <c>'!'</c>, so the way into the choice after <c>Value</c> is written
+	/// and <c>Value</c> is read for a derivation that may not stand. A second alternative that reads
+	/// nothing more would settle the choice (<c>WriteProofs.NullableLast</c>), and the warning asks for
+	/// such a derivation.
+	/// </remarks>
 	[Fact]
 	public void A_construction_reading_what_a_guard_writes_later_warns_and_builds_another_value()
 	{
@@ -50,7 +56,7 @@ public sealed class CarrierReasonTests
 			"""
 			context : @Ctx
 			Start : @int = v: Value & when @((context.N = 1) == 1) & '!' => @(v)
-			             | v: Value => @(v)
+			             | v: Value & "!!" => @(v)
 			Value : @int = 'a'+ => @(context.N)
 			parse Start
 			""");

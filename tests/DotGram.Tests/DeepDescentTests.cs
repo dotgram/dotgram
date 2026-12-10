@@ -109,10 +109,15 @@ public sealed class DeepDescentTests
 		parse Start
 		""";
 
+	// The third alternative is never read here. It keeps the way into P's choice written: where the last
+	// alternative may read nothing and nothing after the choice begins with '(', no way is written
+	// (WriteProofs.NullableLast), an alternative that fails is not asked again inside its own frame, and
+	// no frame in the middle stands to build again; the refusal at the top then builds nothing.
 	public const string Stood = """
 		Start : @int = p: P & '!' => @(p)
 		P     : @int = '(' & inner: P & ')' => @(inner)
 		             | x: Xs & y: Ys => @(Pair(x, y))
+		             | '#' => @(0)
 		Xs    : @int = t: 'a'* => @(t.Length)
 		Ys    : @int = t: ('a' & 'a' & 'a')* => @(t.Length)
 		parse Start
