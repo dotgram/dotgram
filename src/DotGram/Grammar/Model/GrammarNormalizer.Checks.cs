@@ -461,7 +461,7 @@ sealed partial class GrammarNormalizer
 	/// compares that list by reference — two identical sets written twice are never equal
 	/// by it, which is exactly the case this asks about.
 	/// </remarks>
-	static bool SameSet(Node.Element one, Node.Element other)
+	internal static bool SameSet(Node.Element one, Node.Element other)
 	{
 		return one.IsNegated == other.IsNegated &&
 		one.Ranges.SequenceEqual(other.Ranges) &&

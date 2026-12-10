@@ -3785,6 +3785,9 @@ static partial class CSharpEmitter
 
 		seam.Plan = seamPlan;
 
+		// One scanner skips every seam. The cut is refused unless every trivia the grammar weaves
+		// has one and all of them are written alike (GramCompiler.Cut), so the first stands for
+		// each of the others.
 		var skipping = lexical.Trivia
 			.Select(rule => (Rule: rule, Name: seam.Scanner(rule)))
 			.FirstOrDefault(one => one.Name is not null);

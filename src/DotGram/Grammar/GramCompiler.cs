@@ -442,7 +442,9 @@ static partial class GramCompiler
 	/// misunderstanding rather than a fault. A terminal that is not a regular language cannot
 	/// be read together with the others. A <c>find</c> hunts through characters for a place
 	/// to begin, which is not a thing to do to a stream of tokens. And <c>trivia</c> not
-	/// written in braces is not a scanner, and the seam between tokens is skipped by one.
+	/// written in braces is not a scanner, and the seam between tokens is skipped by one — by
+	/// one for the whole grammar, so every trivia a namespace weaves has to be that scanner:
+	/// braced, readable by one, and written alike where there are several.
 	/// </para>
 	/// <para>
 	/// Information and not a warning: the parser that comes out is the one that would have
@@ -513,27 +515,48 @@ static partial class GramCompiler
 			return null;
 		}
 
-		if (!split.Trivia.Any(rule => graph.Bodies.TryGetValue(rule, out var body) && body is Node.Atomic))
+		// Every trivia the grammar weaves, and not some one of them. The tokenizer skips every
+		// seam with one scanner, so a seam whose trivia is not that scanner is read over tokens
+		// as another language than over characters, and nothing says so: `trivia = ' '*` in one
+		// namespace beside braced trivia at the top let `Word & ?!Num & (Num | Word)` accept
+		// `a 1` over characters, where the seam gives its space back, and refuse it over tokens.
+		foreach (var trivia in split.Trivia)
 		{
-			Say("`trivia` is not written in braces, and the seam between tokens is skipped by " +
-				"the scanner braces ask for (§4.5)");
+			if (!graph.Bodies.TryGetValue(trivia, out var body) || body is not Node.Atomic)
+			{
+				Say($"the `trivia` {WovenWhere(trivia)} is not written in braces, and the seam " +
+					"between tokens is skipped by the scanner braces ask for (§4.5)");
 
-			return null;
+				return null;
+			}
+
+			// Braces ask for a scanner and do not make one. The tokenizer skips the seam in one
+			// call, and trivia no scanner can read — a choice whose ways cannot be told apart by
+			// where they begin — was skipped by nothing at all: every space reached the syntax as
+			// input no token reads, and the parser refused what it was written to read.
+			if (!language.ScansSeam(split, trivia))
+			{
+				Say($"the `trivia` {WovenWhere(trivia)} cannot be read by committing to its first " +
+					"reading, and the seam between tokens is skipped by a scanner that does (§4.5). A " +
+					"rule in it that reaches itself is one a scanner cannot read; a comment that nests " +
+					"is written `Std.Nested(open, close)`, which it can");
+
+				return null;
+			}
 		}
 
-		// Braces ask for a scanner and do not make one. The tokenizer skips the seam in one
-		// call, and trivia no scanner can read — a choice whose ways cannot be told apart by
-		// where they begin — was skipped by nothing at all: every space reached the syntax as
-		// input no token reads, and the parser refused what it was written to read.
-		if (!language.ScansSeam(split))
-		{
-			Say("`trivia` cannot be read by committing to its first reading, and the seam " +
-				"between tokens is skipped by a scanner that does (§4.5). A rule in it that reaches " +
-				"itself is one a scanner cannot read; a comment that nests is written " +
-				"`Std.Nested(open, close)`, which it can");
+		// And one trivia, or several written alike: the scanner the tokenizer calls is the
+		// first one's, and a seam of another reads what that one reads.
+		foreach (var trivia in split.Trivia.Skip(1))
+			if (!Interchangeable(graph, split.Trivia[0], trivia))
+			{
+				Say($"the `trivia` {WovenWhere(split.Trivia[0])} and the `trivia` {WovenWhere(trivia)} " +
+					"are not the same, and the seam between tokens is skipped by one scanner for the " +
+					"whole grammar (§4.5). Declare one `trivia` for every namespace that has one, or " +
+					"write them alike");
 
-			return null;
-		}
+				return null;
+			}
 
 		// Errors and not a reason, as for a binding above: what the lexer reads is a token, the
 		// longest match of a regular language, so a repetition in it marked `recover` would be read
@@ -547,6 +570,99 @@ static partial class GramCompiler
 		}
 
 		return split;
+	}
+
+	/// <summary>Where a trivia rule was declared, said as a GRAM5004 says it.</summary>
+	static string WovenWhere(RuleSymbol trivia)
+	{
+		var names = new List<string>();
+
+		// Up to the file's own namespace, which has no name, or the root a grammar was spliced in as.
+		for (var at = trivia.Namespace; at is { Name.Length: > 0, IsRoot: false }; at = at.Parent)
+			names.Insert(0, at.Name);
+
+		return names.Count == 0 ? "at the top of the grammar" : $"of namespace '{string.Join(".", names)}'";
+	}
+
+	/// <summary>
+	/// Whether two trivia rules are written alike: the same nodes in the same places, down every
+	/// rule they call, so that one scanner reads each of them exactly as the other.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Written alike and not the same language. A scanner commits to the first reading of each
+	/// choice, so <c>{ ('a' | "aa")* }</c> and <c>{ ("aa" | 'a')* }</c> read the same strings and
+	/// stop in different places. The shapes are compared instead, and a shape not asked about
+	/// below is answered no, which costs a grammar its split and never its answers.
+	/// </para>
+	/// <para>
+	/// Two namespaces that write the same trivia each declare a rule of their own, and each calls
+	/// the library's comment as its own copy. A pair of rules is taken as alike while it is being
+	/// compared, so a rule that reaches itself is compared once.
+	/// </para>
+	/// </remarks>
+	static bool Interchangeable(RecognitionGraph graph, RuleSymbol one, RuleSymbol other)
+	{
+		var assumed = new HashSet<(RuleSymbol, RuleSymbol)>();
+
+		return Rules(one, other);
+
+		bool Rules(RuleSymbol a, RuleSymbol b)
+		{
+			if (a == b || !assumed.Add((a, b)))
+				return true;
+
+			if (graph.Bodies.TryGetValue(a, out var x) != graph.Bodies.TryGetValue(b, out var y))
+				return false;
+
+			if (x is not null && !Alike(x, y!))
+				return false;
+
+			if (graph.Trivia.TryGetValue(a, out var mine) != graph.Trivia.TryGetValue(b, out var theirs))
+				return false;
+
+			return mine is null || Alike(mine, theirs!);
+		}
+
+		bool All(IReadOnlyList<Node> a, IReadOnlyList<Node> b)
+		{
+			if (a.Count != b.Count)
+				return false;
+
+			for (var at = 0; at < a.Count; at++)
+				if (!Alike(a[at], b[at]))
+					return false;
+
+			return true;
+		}
+
+		bool Alike(Node a, Node b)
+		{
+			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => Alike(a, b));
+
+			return (a, b) switch
+			{
+				(Node.Call(var r, var p),        Node.Call(var s, var q))        => All(p, q) && Rules(r, s),
+				(Node.Sequence(var p),           Node.Sequence(var q))           => All(p, q),
+				(Node.Choice(var p),             Node.Choice(var q))             => All(p, q),
+				(Node.Atomic(var p),             Node.Atomic(var q))             => Alike(p, q),
+				(Node.Marked(var p, var m),      Node.Marked(var q, var n))      => m == n && Alike(p, q),
+				(Node.Repeat(var p, var i, var j), Node.Repeat(var q, var k, var l)) => i == k && j == l && Alike(p, q),
+				(Node.Lookahead(var i, var p),   Node.Lookahead(var j, var q))   => i == j && Alike(p, q),
+				(Node.Capture(var m, var p),     Node.Capture(var n, var q))     => m == n && Alike(p, q),
+				(Node.Counted(var p, var i, var j), Node.Counted(var q, var k, var l)) => Equals(i, k) && Equals(j, l) && Alike(p, q),
+				(Node.Element p,                 Node.Element q)                 => GrammarNormalizer.SameSet(p, q),
+				(Node.Behind(var p),             Node.Behind(var q))             => GrammarNormalizer.SameSet(p, q),
+				(Node.Literal p,                 Node.Literal q)                 => p == q,
+				(Node.Reading p,                 Node.Reading q)                 => p == q,
+				(Node.External p,                Node.External q)                => p == q,
+				(Node.Empty,                     Node.Empty)                     => true,
+				(Node.Glue,                      Node.Glue)                      => true,
+				_                                                                => false,
+			};
+		}
 	}
 
 	/// <summary>
