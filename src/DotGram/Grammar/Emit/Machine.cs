@@ -5214,26 +5214,16 @@ sealed partial class Machine
 						// Body matched: rewind and carry on. Body failed: rewind first,
 						// then fail outward — a lookahead does not report how far it
 						// looked, and both doors go through the same local.
-						var rewind    = GiveBack(next, mine, out var start);
-						var failed    = _fail;
-						var outward   = failed;
-
 						// What the body marked is put back as it was whatever the look answers, and a
 						// look refused where the body ran out — a literal of it marked the input, or a
-						// test of it was refused at the end (EmitTerminalFailure) — marks it where it
-						// began: it is refused there, and starved there (§7.5). A look that holds wants
-						// nothing more of the input, whatever its body tried on the way.
+						// test of it was refused at the end, which the body's ways back mark (GiveBack)
+						// and the way out finds it standing at — marks it where it began: it is refused
+						// there, and starved there (§7.5). A look that holds wants nothing more of the
+						// input, whatever its body tried on the way.
 						var marking   = _doorNegating == 0;
-
-						if (marking)
-						{
-							var held = Reserve(out var atHeld);
-
-							atHeld.Line($"failure.OutOfInput = ranOut{mine};");
-							atHeld.Line($"goto {Label(atHeld, rewind)};");
-
-							rewind = held;
-						}
+						var rewind    = GiveBack(next, mine, out var start, before: marking ? [$"failure.OutOfInput = ranOut{mine};"] : null, marks: false);
+						var failed    = _fail;
+						var outward   = failed;
 
 						// In the seam, what the body refused is not recorded (Unrecorded): put back,
 						// the refusal goes outward as one that records nothing.
@@ -5245,18 +5235,9 @@ sealed partial class Machine
 							atQuiet.Line($"goto {Label(atQuiet, failed)};");
 						}
 
-						var backOut   = GiveBack(outward, mine, out _);
-
-						if (marking)
-						{
-							var refusing = Reserve(out var atRefused);
-
-							atRefused.Line($"if (failure.OutOfInput > {start} && {start} + 1 > ranOut{mine}) ranOut{mine} = {start} + 1;");
-							atRefused.Line($"failure.OutOfInput = ranOut{mine};");
-							atRefused.Line($"goto {Label(atRefused, backOut)};");
-
-							backOut = refusing;
-						}
+						var backOut   = GiveBack(outward, mine, out _, before: marking
+							? [$"if ((failure.OutOfInput > {start} || {RawPast("p")}) && {start} + 1 > ranOut{mine}) ranOut{mine} = {start} + 1;", $"failure.OutOfInput = ranOut{mine};"]
+							: null, marks: false);
 
 						_fail = backOut;
 						_doorLooking++;
@@ -5301,7 +5282,7 @@ sealed partial class Machine
 						atRestored.Line($"goto {Label(atRestored, next)};");
 					}
 
-					var resume    = GiveBack(after, mine, out var begun);
+					var resume    = GiveBack(after, mine, out var begun, marks: false);
 					var matched   = Reserve(out var atMatched);
 					var arrayName = DeclareExpected(Displays(node));
 					var saved     = _fail;
@@ -6486,7 +6467,9 @@ sealed partial class Machine
 							FurtherSeamed(writer, "ranTo", "expected");
 					}
 				}
-				else if (!_lowering)
+				// And in a lowered method inside a positive look, where nothing records but the walk that
+				// agreed to the end of the input marks it as run out (Further).
+				else if (!_lowering || _doorLooking > 0 && Marks != "false")
 				{
 					_expectedUsed.Add(arrayName);
 					writer.Line($"expected = {arrayName};");
@@ -7286,7 +7269,13 @@ sealed partial class Machine
 	/// commits, which read past where it began and stopped. Null for a look around, which does
 	/// not say how far it looked.
 	/// </param>
-	int GiveBack(int next, int depth, out string start, IReadOnlyList<string>? resetLocals = null, Node? recording = null)
+	/// <param name="before">What is written before the position is put back.</param>
+	/// <param name="marks">
+	/// Whether a way back inside a positive look kept in locals marks the input as run out where the
+	/// refusal it takes back stood at the end (§7.5): the look reads the mark where it is refused. Not
+	/// the look's own ways out, nor a negative look's, whose body refusing is its holding.
+	/// </param>
+	int GiveBack(int next, int depth, out string start, IReadOnlyList<string>? resetLocals = null, Node? recording = null, IReadOnlyList<string>? before = null, bool marks = true)
 	{
 		start = "turn" + depth;
 
@@ -7298,6 +7287,15 @@ sealed partial class Machine
 		// the trivia: it reads for the grammar, so a rule the grammar calls too records there as any.
 		else if (recording is not null && _doorLooking == 0)
 			RecordFurther(writer, $"p > {start} && {(_lowering ? _sharedSeam ? "true" : RanOut("p") : Recorded("p"))}", "p", "expected");
+
+		if (before is not null)
+			foreach (var line in before)
+				writer.Line(line);
+
+		if (marks && _doorLooking > 0 && Marks is var marked && marked != "false")
+			writer.Line(MarkedPast("p", marked));
+		else if (marks && _doorLooking == 0 && !_lowering && recording is null && PositiveLooks)
+			writer.Line(MarkedPast("p", $"lookahead >= 0 && {Negating}"));
 
 		writer.Line($"p = {start};");
 
@@ -7468,6 +7466,11 @@ sealed partial class Machine
 				writer.Line($"{ReachesMarker}{at}*/");
 			}
 		}
+
+		// Inside a positive look the arena keeps nothing is recorded, and a refusal at the end of the
+		// input marks it as run out (MarkedPast), as at Fail:.
+		if (!_lowering && PositiveLooks)
+			writer.Line(MarkedPast(at, $"lookahead >= 0 && {Negating}"));
 
 		if (_lowering)
 			_recordsBeforeFail = true;
@@ -9001,20 +9004,25 @@ sealed partial class Machine
 	/// </remarks>
 	void Further(Writer writer, string at, string said)
 	{
-		if (_lowering)
-			return;
+		var walks = _ranOut is not null && at.StartsWith(_ranOut + "(", StringComparison.Ordinal);
 
 		// Nor inside a look kept in locals, which records nothing (as ShortOf): what a negative look's
 		// body wanted is not what the input was refused for, and the string form said it nowhere. The
-		// mark of input that ran out inside a literal is written all the same, where the walk marks
-		// (RanOut): a positive look keeps it (§7.5).
-		if (_doorLooking > 0)
+		// mark of input that ran out is written all the same: by the walk where it marks (RanOut), and
+		// where the literals it walked agreed to the end of the input (MarkedPast). A positive look
+		// keeps it (§7.5). Nor in a lowered method, whose literals give way through its own locals.
+		if (_doorLooking > 0 && Marks != "false")
 		{
-			if (_ranOut is not null && at.StartsWith(_ranOut + "(", StringComparison.Ordinal) && Marks != "false")
+			if (walks)
 				writer.Line($"{at};");
+			else if (PastAt(at))
+				writer.Line($"{{ var further = {at}; {MarkedPast("further", Marks)} }}");
 
 			return;
 		}
+
+		if (_lowering || _doorLooking > 0)
+			return;
 
 		// The local the walk narrows is not an array of the file's.
 		if (said != "expected")
@@ -9044,8 +9052,46 @@ sealed partial class Machine
 			return;
 		}
 
+		// Inside a positive look the arena keeps, where nothing is recorded, a walk that agreed to the end
+		// of the input marks it as run out, as a refusal at the end does there (Fail:).
+		if (PositiveLooks && PastAt(at))
+		{
+			using (writer.Block(""))
+			{
+				writer.Line($"var further = {at};");
+				writer.Line($"if (lookahead < 0) {Furthered()}(ref failure, further, {said});");
+				writer.Line($"else {MarkedPast("further", Negating)}");
+			}
+
+			return;
+		}
+
 		writer.Line($"if (lookahead < 0) {Furthered()}(ref failure, {at}, {said});");
 	}
+
+	/// <summary>
+	/// Whether a walk's answer may stand at the end of the input: not one that agrees with a literal
+	/// there was room for (Agreeing), which stops at a character that does not fit.
+	/// </summary>
+	bool PastAt(string at)
+	{
+		return !(_agreeing is not null && at.StartsWith(_agreeing + "(", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// The statement that marks the input as run out where a refusal inside a positive look stood at
+	/// its end (§7.5): the look reads the mark where it is refused. <paramref name="marks"/> is whether
+	/// marks are written here at all (<see cref="Marks"/>).
+	/// </summary>
+	string MarkedPast(string at, string marks)
+	{
+		return $"if ({(marks == "true" ? "" : marks + " && ")}{RawPast(at)} && {at} + 1 > failure.OutOfInput) failure.OutOfInput = {at} + 1;";
+	}
+
+	/// <summary>Whether the grammar holds a positive look anywhere, inside which a refusal at the end of the input marks it (<see cref="MarkedPast"/>).</summary>
+	bool PositiveLooks => _positiveLooks ??= _graph.Bodies.Values.Any(static body => NodeWalk.Descendants(body).Any(static node => node is Node.Lookahead { IsPositive: true }));
+
+	bool? _positiveLooks;
 
 	/// <summary>
 	/// <see cref="Further"/> inside the trivia: the walk runs — it marks the input that ran out — and
@@ -10818,13 +10864,6 @@ sealed partial class Machine
 			writer.Line($"expected = {Recorded("p")} ? {arrayName} : {Sentinel};");
 		else
 			writer.Line($"expected = {arrayName};");
-
-		// Inside a positive look kept in locals nothing is recorded, and the look is starved where it
-		// began if this refused at the end of the input (§7.5): said by the mark, which the look reads
-		// as it is refused, as a literal the input ended inside says it. Not inside a negative look,
-		// whose body's refusal is its holding.
-		if (_doorLooking > 0 && Marks is var marks && marks != "false")
-			writer.Line($"if ({(marks == "true" ? "" : marks + " && ")}{RawPast("p")} && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;");
 
 		writer.Line($"goto {Label(writer, fail)};");
 	}

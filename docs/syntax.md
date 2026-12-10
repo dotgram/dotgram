@@ -4400,7 +4400,12 @@ parse reached (outside the trivia, below) is either the end of the input, or a p
 something wanted more characters than remained. A literal the input ends inside has run out only where every
 character there agrees with it, and is then refused at the end; where one does not, more
 input could not change that, and the refusal is `NoMatch` at that character. So
-`T = "/*" & ';'` refuses `/` as `Starved` at 1 and `/x` as `NoMatch` at 1.
+`T = "/*" & ';'` refuses `/` as `Starved` at 1 and `/x` as `NoMatch` at 1. A positive look (`?=`)
+refused is refused where it began, and is `Starved` there where anything its body read ran out — a
+literal or a test further on included — and `NoMatch` where every refusal inside it was on input that was
+there: `'x' & ?=(['a'..'b'] & "cd") & ['a'..'b'] & "cd"` refuses `xac` as `Starved` at 1. A look that
+holds wants nothing more of the input, whatever its body tried on the way: `?=("aa" | 'a') & 'b'` refuses
+`a` as `NoMatch` at 0. What ran out inside a negative look (`?!`) is the look's business, which holds there.
 
 Over characters, inside the trivia — and in the rules it reaches, while it reads them — a
 refusal is recorded only where the input, or the window, ran out. A turn the trivia gives
