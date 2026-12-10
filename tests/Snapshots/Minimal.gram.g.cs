@@ -3835,6 +3835,11 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					start = Starts_DotGram_Item(global::System.MemoryExtensions.AsSpan(input), start);
+
+					if (start < 0)
+						yield break;
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Item(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
@@ -3867,6 +3872,11 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					start = Starts_DotGram_Item(global::System.MemoryExtensions.AsSpan(input), start);
+
+					if (start < 0)
+						yield break;
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Item(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
@@ -3904,6 +3914,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Item(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Item(window.Span(), start, ref failure, out var recognized);
@@ -3951,6 +3975,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Item(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Item(window.Span(), start, ref failure, out var recognized);
@@ -4290,6 +4328,33 @@ namespace DotGram.Snapshots
 			at = end;
 
 			return true;
+		}
+
+		static int Starts_DotGram_Item(global::System.ReadOnlySpan<char> text, int at)
+		{
+			#if NET8_0_OR_GREATER
+			if (at < text.Length)
+			{
+				var c = text[at];
+
+				if (c < 128 && ((c < 64 ? 0x0000000000000000UL >> c : 0x07FFFFFE00000000UL >> (c - 64)) & 1) != 0)
+					return at;
+			}
+
+			var found = global::System.MemoryExtensions.IndexOfAnyInRange(text.Slice(at), 'a', 'z');
+
+			return found < 0 ? -1 : at + found;
+			#else
+			for (; at < text.Length; at++)
+			{
+				var c = text[at];
+
+				if (c < 128 && ((c < 64 ? 0x0000000000000000UL >> c : 0x07FFFFFE00000000UL >> (c - 64)) & 1) != 0)
+					return at;
+			}
+
+			return -1;
+			#endif
 		}
 
 		static partial void OnHandingOff(ref object? state);

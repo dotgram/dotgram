@@ -171,6 +171,11 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					start = Starts_DotGram_Name(global::System.MemoryExtensions.AsSpan(input), start);
+
+					if (start < 0)
+						yield break;
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Name(global::System.MemoryExtensions.AsSpan(input), start, ref failure);
@@ -203,6 +208,11 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					start = Starts_DotGram_Name(global::System.MemoryExtensions.AsSpan(input), start);
+
+					if (start < 0)
+						yield break;
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Name(global::System.MemoryExtensions.AsSpan(input), start, ref failure);
@@ -240,6 +250,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Name(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Name(window.Span(), start, ref failure);
@@ -287,6 +311,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Name(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Name(window.Span(), start, ref failure);
@@ -370,6 +408,14 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					if (start >= input.Length || input[start] != 'R')
+					{
+						start = input.IndexOf("R|", start, global::System.StringComparison.Ordinal);
+
+						if (start < 0)
+							yield break;
+					}
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Row(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
@@ -402,6 +448,14 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					if (start >= input.Length || input[start] != 'R')
+					{
+						start = input.IndexOf("R|", start, global::System.StringComparison.Ordinal);
+
+						if (start < 0)
+							yield break;
+					}
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_Row(global::System.MemoryExtensions.AsSpan(input), start, ref failure, out var recognized);
@@ -439,6 +493,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Row(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Row(window.Span(), start, ref failure, out var recognized);
@@ -486,6 +554,20 @@ namespace DotGram.Snapshots
 
 				while (true)
 				{
+					var next = Starts_DotGram_Row(window.Span(), start);
+
+					if (next < 0)
+					{
+						if (window.Ended)
+							yield break;
+
+						start = window.Length;
+						window.Extend(ref start);
+						continue;
+					}
+
+					start = next;
+
 					var failure = new Failure();
 
 					var end = Rec_DotGram_Row(window.Span(), start, ref failure, out var recognized);
@@ -555,6 +637,48 @@ namespace DotGram.Snapshots
 				foreach (var item_DotGram in global::DotGram.Snapshots.Feed.Limited_DotGram_AllRows(limits, lines_DotGram))
 					yield return item_DotGram;
 			}
+		}
+
+		static int Starts_DotGram_Name(global::System.ReadOnlySpan<char> text, int at)
+		{
+			#if NET8_0_OR_GREATER
+			if (at < text.Length)
+			{
+				var c = text[at];
+
+				if (c >= 128 || ((c < 64 ? 0xFFFFFFFFFFFFDBFFUL >> c : 0xEFFFFFFFFFFFFFFFUL >> (c - 64)) & 1) != 0)
+					return at;
+			}
+
+			var found = global::System.MemoryExtensions.IndexOfAnyExcept(text.Slice(at), '\n', '\r', '|');
+
+			return found < 0 ? -1 : at + found;
+			#else
+			for (; at < text.Length; at++)
+			{
+				var c = text[at];
+
+				if (c >= 128 || ((c < 64 ? 0xFFFFFFFFFFFFDBFFUL >> c : 0xEFFFFFFFFFFFFFFFUL >> (c - 64)) & 1) != 0)
+					return at;
+			}
+
+			return -1;
+			#endif
+		}
+
+		static int Starts_DotGram_Row(global::System.ReadOnlySpan<char> text, int at)
+		{
+			if (at < text.Length)
+			{
+				var c = text[at];
+
+				if (c == 'R')
+					return at;
+			}
+
+			var found = global::System.MemoryExtensions.IndexOf(text.Slice(at), 'R');
+
+			return found < 0 ? -1 : at + found;
 		}
 
 		/// <summary>What the rule <c>Feed</c> recognized.</summary>
