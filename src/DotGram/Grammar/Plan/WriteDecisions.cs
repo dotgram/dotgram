@@ -28,6 +28,13 @@ enum WriteProof
 	/// </summary>
 	NullableLast,
 
+	/// <summary>
+	/// The choice or repetition is in the reader of a sealed climb (<c>RecognitionGraph.SealedClimbs</c>):
+	/// every part of it but its operands has one reading where it stands, its operands are sealed as it
+	/// is, and once it has answered nothing asks it again.
+	/// </summary>
+	SealedClimb,
+
 	/// <summary>The repetition takes exactly as many turns as it may.</summary>
 	Fixed,
 

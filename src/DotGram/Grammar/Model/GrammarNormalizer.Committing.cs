@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 
 using DotGram.Grammar.Binding;
+using DotGram.Grammar.Parsing;
 
 namespace DotGram.Grammar.Model;
 
@@ -10,6 +11,9 @@ sealed partial class GrammarNormalizer
 {
 	/// <summary>Whether <see cref="CommitClimbCalls"/> runs (<see cref="GramCompilerOptions.CommitClimbCalls"/>).</summary>
 	bool _commitClimbs;
+
+	/// <summary>What <see cref="RecognitionGraph.SealedClimbs"/> will say.</summary>
+	readonly HashSet<RuleSymbol> _sealedClimbs = [];
 
 	/// <summary>
 	/// For one test only: <see cref="Committable"/> does not ask that a prefix read its operand at the
@@ -58,11 +62,16 @@ sealed partial class GrammarNormalizer
 	/// own refusals.
 	/// </para>
 	/// <para>
-	/// Calls are wrapped only in rules that do not climb themselves: a call inside a climbing rule
-	/// is read under the committed call of that rule, whose braces drop its ways as well. A call a
-	/// publication makes is not in a body and stays as it was. Over characters only, not in a grammar
-	/// that recovers, and not in one with a <c>context</c> or a <c>state</c>, whose constructions a
-	/// reading dropped would have run against it.
+	/// Where every reading of a rule that qualifies, but its own operands', stands where no turn can
+	/// begin — every call of it, in any body, and every publication of it — the rule itself is sealed
+	/// (<see cref="RecognitionGraph.SealedClimbs"/>): its reader seals what it opened once it has
+	/// answered, and writes no way into its own choices and loop, whose ways nothing would ever take.
+	/// That reaches a rule published directly, which has no call to brace, and makes an accepted
+	/// reading cheaper too. Otherwise its calls that qualify are braced, in rules that do not climb
+	/// themselves: a call inside a climbing rule is read under the committed call of that rule, whose
+	/// braces drop its ways as well. Over characters only, not in a grammar that recovers, and not in
+	/// one with a <c>context</c> or a <c>state</c>, whose constructions a reading dropped would have run
+	/// against it.
 	/// </para>
 	/// <para>
 	/// The checks that read no follow set run first, and the follow sets are worked out only for a
@@ -109,11 +118,31 @@ sealed partial class GrammarNormalizer
 		if (proved.Count == 0)
 			return;
 
+		// A rule every reading of which, outside its own operands, is followed by nothing that can begin its
+		// turn — every call of it and every publication of it — gives nothing back to anyone: its reader seals
+		// what its body opened once it has answered, as a rule marked `?` does over kinds, so that its loop,
+		// its choices of operator and its operands are never asked again. A rule published directly has no
+		// call to brace, and this is what it needs; its calls then need no braces either.
+		foreach (var rule in Sealable(graph, follow, proved))
+		{
+			_sealedClimbs.Add(rule);
+			proved.Remove(rule);
+		}
+
+		if (proved.Count == 0)
+			return;
+
 		var committed = new HashSet<Node>(NodeIdentity.Instance);
 
 		foreach (var rule in _rules)
 			if (!_climbing.ContainsKey(rule) && _bodies.TryGetValue(rule, out var body))
-				CommittedSites(body, follow[rule], FollowSets.SeamOf(rule, graph), graph, proved, committed);
+				Reads(
+					body, follow[rule], FollowSets.SeamOf(rule, graph), graph, proved,
+					(call, _, held) =>
+					{
+						if (held)
+							committed.Add(call);
+					});
 
 		if (committed.Count == 0)
 			return;
@@ -121,6 +150,84 @@ sealed partial class GrammarNormalizer
 		foreach (var rule in _rules.ToList())
 			if (!_climbing.ContainsKey(rule) && _bodies.TryGetValue(rule, out var body))
 				_bodies[rule] = Committed(body, committed);
+	}
+
+	/// <summary>
+	/// The proved rules every reading of which but those of their own operands is followed by nothing that
+	/// can begin a turn of theirs: every call in every body (a call in braces is committed already), and
+	/// every publication, with what follows it there as the follow sets say it.
+	/// </summary>
+	List<RuleSymbol> Sealable(
+		RecognitionGraph graph, IReadOnlyDictionary<RuleSymbol, FollowSets.Continuation> follow,
+		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved)
+	{
+		var open     = new HashSet<RuleSymbol>(proved.Keys);
+		var operands = proved.Keys.ToDictionary(static rule => rule, Operands);
+
+		foreach (var rule in _rules)
+			if (_bodies.TryGetValue(rule, out var body))
+				Reads(
+					body, follow[rule], FollowSets.SeamOf(rule, graph), graph, proved,
+					(call, called, held) =>
+					{
+						if (!held && !operands[called].Contains(call))
+							open.Remove(called);
+					});
+
+		foreach (var publication in graph.Publications)
+		{
+			if (!open.Contains(publication.Rule))
+				continue;
+
+			var seam = FollowSets.SeamOf(publication.Rule, graph);
+			var loop = proved[publication.Rule];
+
+			foreach (var after in Entered(publication, graph, seam))
+				if (!Determinism.NeverGivesBack(loop, after.Taught, graph, seam))
+				{
+					open.Remove(publication.Rule);
+
+					break;
+				}
+		}
+
+		return [.. _rules.Where(open.Contains)];
+	}
+
+	/// <summary>
+	/// What follows a publication's rule where the entry method reads it, as <c>FollowSets</c> says it: the
+	/// end of the input for a parse, nothing that can fail for a yield's element, anything for the rest;
+	/// the trivia after the rule before it where the rule has some; and, where the graph reads a parse from
+	/// a position too, what follows it there.
+	/// </summary>
+	static IEnumerable<FollowSets.Continuation> Entered(Publication publication, RecognitionGraph graph, RuleSymbol? seam)
+	{
+		var after = publication.Kind switch
+		{
+			PublishKind.Parse => FollowSets.Continuation.End,
+			PublishKind.Yield => FollowSets.Continuation.Sealed,
+			_                 => FollowSets.Continuation.All,
+		};
+
+		yield return graph.Trivia.TryGetValue(publication.Rule, out var around) && publication.Kind != PublishKind.Yield
+			? FollowSets.Precedes(around, after, graph, seam)
+			: after;
+
+		if (graph.PositionalFollow && publication.Kind == PublishKind.Parse)
+			yield return graph.PositionalSplit ? FollowSets.Continuation.Sealed : FollowSets.Continuation.All;
+	}
+
+	/// <summary>The operands of a climbing rule: the calls of it each alternative that leaves a ceiling may read last.</summary>
+	HashSet<Node> Operands(RuleSymbol rule)
+	{
+		var operands = new HashSet<Node>(NodeIdentity.Instance);
+
+		foreach (var node in NodeWalk.Descendants(_bodies[rule]))
+			if (_ceilings.ContainsKey(node))
+				foreach (var call in LastReads(node, rule).Calls)
+					operands.Add(call);
+
+		return operands;
 	}
 
 	/// <summary>
@@ -213,12 +320,7 @@ sealed partial class GrammarNormalizer
 		var body     = _bodies[rule];
 		var sequence = (Node.Sequence)body;
 		var seam     = FollowSets.SeamOf(rule, graph);
-		var operands = new HashSet<Node>(NodeIdentity.Instance);
-
-		foreach (var node in NodeWalk.Descendants(body))
-			if (_ceilings.ContainsKey(node))
-				foreach (var call in LastReads(node, rule).Calls)
-					operands.Add(call);
+		var operands = Operands(rule);
 
 		var afterTurn = FollowSets.Precedes(loop, follow[rule], graph, seam);
 
@@ -392,19 +494,20 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
-	/// The calls in a body, of a proved climbing rule, that what follows them where they stand cannot
-	/// begin a turn of: added to <paramref name="committed"/>. A call already inside braces is left.
+	/// Every call in a body of a proved climbing rule, with whether what follows it where it stands cannot
+	/// begin a turn of that rule: handed to <paramref name="read"/>. A call inside braces is committed
+	/// already and is not handed on; a call with arguments is handed on as one that can.
 	/// </summary>
-	static void CommittedSites(
+	static void Reads(
 		Node node, FollowSets.Continuation after, RuleSymbol? seam, RecognitionGraph graph,
-		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved, HashSet<Node> committed)
+		IReadOnlyDictionary<RuleSymbol, Node.Repeat> proved, Action<Node, RuleSymbol, bool> read)
 	{
 		// Follows the body only, so it is as deep as the rule is written (DeepStack).
 		if (DeepStack.Low)
 		{
 			DeepStack.Run(() =>
 			{
-				CommittedSites(node, after, seam, graph, proved, committed);
+				Reads(node, after, seam, graph, proved, read);
 
 				return true;
 			});
@@ -414,13 +517,12 @@ sealed partial class GrammarNormalizer
 
 		switch (node)
 		{
-			case Node.Call(var called, { Count: 0 }) when proved.TryGetValue(called, out var loop):
+			case Node.Call(var called, var arguments) when proved.TryGetValue(called, out var loop):
 			{
 				var calledSeam = FollowSets.SeamOf(called, graph);
 				var told       = ReferenceEquals(calledSeam, seam) ? after : after.Unseamed();
 
-				if (Determinism.NeverGivesBack(loop, told.Taught, graph, calledSeam))
-					committed.Add(node);
+				read(node, called, arguments.Count == 0 && Determinism.NeverGivesBack(loop, told.Taught, graph, calledSeam));
 
 				return;
 			}
@@ -431,7 +533,7 @@ sealed partial class GrammarNormalizer
 
 				for (var i = parts.Count - 1; i >= 0; i--)
 				{
-					CommittedSites(parts[i], next, seam, graph, proved, committed);
+					Reads(parts[i], next, seam, graph, proved, read);
 
 					next = FollowSets.Precedes(parts[i], next, graph, seam);
 				}
@@ -441,31 +543,30 @@ sealed partial class GrammarNormalizer
 
 			case Node.Choice(var alternatives):
 				foreach (var alternative in alternatives)
-					CommittedSites(alternative, after, seam, graph, proved, committed);
+					Reads(alternative, after, seam, graph, proved, read);
 
 				return;
 
 			case Node.Repeat(var body, _, var max):
-				CommittedSites(
-					body, max == 1 ? after : FollowSets.Precedes(body, after, graph, seam).Or(after), seam, graph, proved, committed);
+				Reads(body, max == 1 ? after : FollowSets.Precedes(body, after, graph, seam).Or(after), seam, graph, proved, read);
 
 				return;
 
 			case Node.Counted(var body, _, var max):
-				CommittedSites(
+				Reads(
 					body,
 					max is CountBound.Items(1) ? after : FollowSets.Precedes(body, after, graph, seam).Or(after),
-					seam, graph, proved, committed);
+					seam, graph, proved, read);
 
 				return;
 
-			case Node.Capture(_, var captured): CommittedSites(captured, after, seam, graph, proved, committed); return;
-			case Node.Construct(var built, _):  CommittedSites(built,    after, seam, graph, proved, committed); return;
-			case Node.Marked(var kept, _):      CommittedSites(kept,     after, seam, graph, proved, committed); return;
-			case Node.Bind(_, var bound, _):    CommittedSites(bound,    after, seam, graph, proved, committed); return;
+			case Node.Capture(_, var captured): Reads(captured, after, seam, graph, proved, read); return;
+			case Node.Construct(var built, _):  Reads(built,    after, seam, graph, proved, read); return;
+			case Node.Marked(var kept, _):      Reads(kept,     after, seam, graph, proved, read); return;
+			case Node.Bind(_, var bound, _):    Reads(bound,    after, seam, graph, proved, read); return;
 
 			case Node.Lookahead(_, var seen):
-				CommittedSites(seen, FollowSets.Continuation.Sealed, seam, graph, proved, committed);
+				Reads(seen, FollowSets.Continuation.Sealed, seam, graph, proved, read);
 
 				return;
 		}

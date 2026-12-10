@@ -717,6 +717,13 @@ static class Determinism
 			Node.Sequence(var sequenceParts) when sequenceParts.All(
 				static part => part is Node.Literal or Node.Element)
 				=> FirstSets.Of(unit, graph),
+
+			// A turn that calls an atomic run — Std's `Spacing = { Whitespace+ }`, under `trivia = Std.Spacing?` —
+			// gives nothing back inside itself: the only place it can stop short is where it begins.
+			Node.Call(var called, { Count: 0 }) when graph.Bodies.TryGetValue(called, out var calledBody) &&
+				calledBody is Node.Atomic && FirstSets.Of(unit, graph) is { Anything: false } first
+				=> first,
+
 			_ => FirstSets.First.All,
 		};
 	}

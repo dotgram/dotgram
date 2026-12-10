@@ -822,6 +822,13 @@ sealed class RecognitionGraph(
 	/// </remarks>
 	public IReadOnlyDictionary<Node, int> Ceilings { get; init; } = new Dictionary<Node, int>();
 
+	/// <summary>
+	/// The climbing rules whose reader seals what it opened once it has answered: every reading of one but
+	/// its first ends where a turn of its loop begins, and nothing that reads it outside its own operands can
+	/// begin there (<c>GrammarNormalizer.CommitClimbCalls</c>).
+	/// </summary>
+	public HashSet<RuleSymbol> SealedClimbs { get; init; } = [];
+
 	/// <summary>Every rule's lowered body, one node to a line.</summary>
 	/// <remarks>
 	/// <para>
