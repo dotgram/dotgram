@@ -26,14 +26,23 @@ namespace DotGram.Tests;
 /// The rows are the shapes the protocol has to keep: a lexeme whose scanner reports a reach past where it
 /// matched (an optional fraction the input ends inside), a call that matches past where a refusal was recorded
 /// before it, a rule the engine reads as one scan (scanned in the quiet reading alone), a rule that says its own
-/// refusal, a choice that names its set over the call, a spaced grammar, and RFC 3986's path, a repetition of a
-/// choice that is more than one character on <c>%</c>. Each is read by the reader and by the engine over both
-/// carriers, and the reader is also held to the reference semantics.
+/// refusal, a choice that names its set over the call, a spaced grammar, RFC 3986's path, a repetition of a choice
+/// that is more than one character on <c>%</c>, a call that reads nothing after an alternative refused where it
+/// stands, and a repetition that recovers, which has no quiet reading. Each is read by the reader and by the engine
+/// over both carriers, and the reader is also held to the reference semantics where they read the grammar.
 /// </remarks>
 public sealed class ScanFirstTests
 {
 	/// <param name="Quiet">Whether the call is scanned in the quiet reading alone, the engine reading the rule as one scan.</param>
-	sealed record Row(string Name, string Grammar, string Alphabet, string[] Inputs, bool Quiet = false);
+	/// <param name="Engine">
+	/// Whether the engine's words are the reader's: a rule's own refusal is said where the reader calls the rule, and
+	/// the engine names the rule there, scanned first or not.
+	/// </param>
+	/// <param name="Members">What the host declares beside the grammar, where it calls any.</param>
+	/// <param name="Reference">Whether the reference semantics read the grammar: they do not recover, nor ask the host.</param>
+	sealed record Row(
+		string Name, string Grammar, string Alphabet, string[] Inputs, bool Quiet = false, bool Engine = true, string? Members = null,
+		bool Reference = true);
 
 	static readonly Row[] Rows =
 	[
@@ -76,7 +85,8 @@ public sealed class ScanFirstTests
 			      | '(' & inner: Start & ')' => @(inner)
 			""",
 			"1.;()x",
-			["1;", "1.5;", "1.;", "x;", ";", "1.x", "(1;)", "(x"]),
+			["1;", "1.5;", "1.;", "x;", ";", "1.x", "(1;)", "(x"],
+			Engine: false),
 
 		new("named in a choice",
 			"""
@@ -109,6 +119,42 @@ public sealed class ScanFirstTests
 			""",
 			"/ab:%0fG;()",
 			["/;", "/ab/c;", "/a%0f;", "/a%0g;", "/a%0", "/a%", "/a", "a;", "(/a;)", "//;"]),
+
+		// A call that reads nothing where what was tried before it refused: what that refused is said beside
+		// what is wanted after it, as the engine says it.
+		new("nothing after a refusal",
+			"""
+			S : @string? = ['a'..'z']+ | none
+			Start : @string[] = S & (',' & S)*
+			""",
+			"ab,*",
+			["a,b", "a,,b", ",", "*", "a,*", "a*", ""]),
+
+		// A repetition that recovers, which has no quiet reading: the elements it could not read come back in order,
+		// each with where it was and what it wanted there, as the engine hands them back.
+		new("recovering",
+			"""
+			Num    = ['0'..'9']+ & ('.' & ['0'..'9']+)?
+			Field : @string = t: ['a'..'z']+ & '=' & Num & ';' => @(Text(t))
+			Start : @string = fields: Field* recover ';' => @(Bad(parserText, parserOrdinal, parserMessage)) & eof => @(string.Join(",", fields))
+			""",
+			"ab=1.;",
+			["a=1;b=2.5;", "a=1;b=;c=3;", "a=1.;b=2;", "=;x=9;", "a=1;b=", "a=1.5", "a=x;b=2;"],
+			Members: """
+				static string Text(string text) { return text; }
+				static string Text(global::System.ReadOnlySpan<char> text) { return text.ToString(); }
+				static string Bad(string text, int ordinal, string message) { return "!" + text + "@" + ordinal + "/" + message; }
+				static string Bad(global::System.ReadOnlySpan<char> text, int ordinal, string message) { return Bad(text.ToString(), ordinal, message); }
+				""",
+			Reference: false),
+
+		new("nothing chosen",
+			"""
+			Start = (y: ("12" | "1"))? & switch @(y) { case "12": 'z' default: none }
+			""",
+			"12z=",
+			["12z", "1", "z", "12", "1z", "z=", ""],
+			Reference: false),
 	];
 
 	public static TheoryData<string> RowNames
@@ -135,21 +181,21 @@ public sealed class ScanFirstTests
 
 		foreach (var carrier in new[] { CarrierKind.Deferred, CarrierKind.Immediate })
 		{
-			var engine = Build(grammar, carrier, direct: false, null);
-			var reader = Build(grammar, carrier, direct: true, row.Quiet);
+			var engine = Build(grammar, carrier, direct: false, null, row.Members);
+			var reader = Build(grammar, carrier, direct: true, row.Quiet, row.Members);
 
 			foreach (var input in Inputs(row))
 			{
-				var expected = (EmittedCode.Match(engine, "Grammar", "TryParseStart", input), EmittedCode.Outcome(engine, "Grammar", "TryParseStart", input));
-				var actual   = (EmittedCode.Match(reader, "Grammar", "TryParseStart", input), EmittedCode.Outcome(reader, "Grammar", "TryParseStart", input));
+				var expected = Answer(engine, input);
+				var actual   = Answer(reader, input);
 
 				Assert.True(
-					expected.Equals(actual),
+					expected.Equals(actual) || !row.Engine && expected.IsSuccess == actual.IsSuccess,
 					$"{row.Name}, {carrier}, \"{Escaped(input)}\": the engine says {expected}, the reader {actual}");
 
 				Assert.True(
-					actual.Item1.IsSuccess == ReferenceInterpreter.Parses(graph, start, input),
-					$"{row.Name}, {carrier}, \"{Escaped(input)}\": the reader says {actual.Item1.IsSuccess}");
+					!row.Reference || actual.IsSuccess == ReferenceInterpreter.Parses(graph, start, input),
+					$"{row.Name}, {carrier}, \"{Escaped(input)}\": the reader says {actual.IsSuccess}");
 			}
 		}
 	}
@@ -177,8 +223,20 @@ public sealed class ScanFirstTests
 		}
 	}
 
+	/// <summary>
+	/// What a parse answers: whether, how far, what a refusal says, its outcome, and the value where it is a string
+	/// (what a recovering row's elements were read and handed back as).
+	/// </summary>
+	static (bool IsSuccess, string? Error, long Position, string Outcome, string? Value) Answer(Assembly assembly, string input)
+	{
+		var match = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+		return (match.IsSuccess, match.Error, match.Position, EmittedCode.Outcome(assembly, "Grammar", "TryParseStart", input), match.Value as string);
+	}
+
 	/// <param name="quiet">Whether the call is scanned in the quiet reading alone; null for the engine, which is not asked.</param>
-	static Assembly Build(string grammar, CarrierKind carrier, bool direct, bool? quiet)
+	/// <param name="members">What the host declares beside the grammar, or null.</param>
+	static Assembly Build(string grammar, CarrierKind carrier, bool direct, bool? quiet, string? members = null)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -198,7 +256,7 @@ public sealed class ScanFirstTests
 				$"Expected a call scanned first{(alone ? " in the quiet reading alone" : " in both readings")}, in:\n{grammar}");
 		}
 
-		return EmittedCode.Compile(source);
+		return EmittedCode.Compile(source, declarationMembers: members);
 	}
 
 	/// <summary>A call the reader scans first (Machine.ScanFirst), and whether only the quiet reading does.</summary>

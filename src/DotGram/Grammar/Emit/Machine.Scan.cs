@@ -398,9 +398,10 @@ sealed partial class Machine
 	/// What such a rule recorded where it ended, having matched, is what it would have taken next, and the reading
 	/// after it says what is wanted there (docs/syntax.md §7.5): the scan that matched records nothing, as it always
 	/// did. Where it refused, or matched short of where it read to (<see cref="ScannerReports"/>), the reading in
-	/// place says what it wanted further in. The reader reads in place and gives back what a call that matched
-	/// recorded no further than where it ended (Refuse_DotGram_Gave), which is the same but where the call moved the
-	/// furthest refusal on: the reader keeps three numbers and not the sets, and leaves nothing named where it stood.
+	/// place says what it wanted further in. The reader scans first too (<see cref="ScanFirst"/>), and where it reads
+	/// in place gives back what a call that matched recorded no further than where it ended (Refuse_DotGram_Gave),
+	/// which is the same but where the call moved the furthest refusal on: the reader keeps three numbers and not the
+	/// sets, and leaves nothing named where it stood.
 	/// </remarks>
 	internal bool ScansFirst(RuleSymbol rule)
 	{
@@ -435,8 +436,9 @@ sealed partial class Machine
 	/// counts every entry of a rule; not over kinds, where no rule is scanned; not where a window feeds the reading,
 	/// which asks every scanner whether the input ran out; not a rule the trivia reaches, which is read under the
 	/// trivia's own rule of what is recorded; not a rule that is a token or a few (<see cref="Trivial"/>), whose method
-	/// is written where it is called, so that a scan of it would be a call where there was none; and not a rule that
-	/// holds what a scanner must not meet (<see cref="HoldsWhatNeverReads"/>).
+	/// is written where it is called, so that a scan of it would be a call where there was none, nor one that is a look
+	/// (<c>eof</c>), which reads no character and costs a call either way; and not a rule that holds what a scanner
+	/// must not meet (<see cref="HoldsWhatNeverReads"/>).
 	/// </para>
 	/// </remarks>
 	/// <param name="reached">
@@ -448,8 +450,8 @@ sealed partial class Machine
 		if (Tracing is not null || CountsRules || BufferedInput || OverKinds || _settings.Starves)
 			return null;
 
-		if (SeamReached.Contains(rule) || Trivial(rule) || ScannerOf(rule) is not { } scanner || ScannerRunsOut(rule) ||
-			HoldsWhatNeverReads(rule))
+		if (SeamReached.Contains(rule) || Trivial(rule) || !_graph.Bodies.TryGetValue(rule, out var body) || body is Node.Lookahead ||
+			ScannerOf(rule) is not { } scanner || ScannerRunsOut(rule) || HoldsWhatNeverReads(rule))
 			return null;
 
 		_scanned.Add(rule);
