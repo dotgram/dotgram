@@ -381,6 +381,74 @@ public sealed class ClimbCommitTests
 
 		// Written after it but stronger: inside the operand of `!=` the ceiling lets only the postfix be read, and
 		// `a!=b!=c;` is read as `(a != b) != c` only by giving that postfix back to the loop outside.
+		// The review's probes of the order and the strengths: a shorter word that may end what reads it beside longer ones.
+		new("what follows the call begins with what the longer operator goes on with", """
+			Expr  : @int = l: Expr & "!=" & r: Expr << 2 => @(l * 5 + r) | l: Expr & '!' << 1 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & "=1;" => @(e)
+			""", ["1", "2", "!", "=", "!=", "=1;", ";"], false, []),
+
+		new("a postfix keyword after the one it begins, the boundary a chain of calls", """
+			Letter = ['a'..'z']
+			wordboundary = Letter
+			trivia = { ' '* }
+
+			Expr  : @int = l: Expr & "isnt" & r: Expr << 2 => @(l * 5 + r) | l: Expr & "is" << 1 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", " ", "is", "isnt", "nt", "n", ";"], true, []),
+
+		new("three operators that begin alike, the longest first and strongest", """
+			Expr  : @int = l: Expr & "!==" & r: Expr << 3 => @(l * 7 + r) | l: Expr & "!=" & r: Expr << 2 => @(l * 5 + r)
+			             | l: Expr & '!' << 1 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", "!==", ";", ")"], true, []),
+
+		new("a postfix operator after a binary one to the right of the same strength", """
+			Expr  : @int = l: Expr & "!=" & r: Expr >> 2 => @(l * 5 + r) | l: Expr & '!' << 2 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", ";", ")"], true, []),
+
+		new("a postfix operator after a weaker binary one to the right", """
+			Expr  : @int = l: Expr & "!=" & r: Expr >> 1 => @(l * 5 + r) | l: Expr & '!' << 2 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", ";", ")"], false, []),
+
+		new("a postfix operator with a ceiling between it and the binary one", """
+			Expr  : @int = l: Expr & "!=" & r: Expr << 3 => @(l * 5 + r) | l: Expr & '*' & r: Expr << 2 => @(l * r + 1)
+			             | l: Expr & '!' << 1 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", "*", ";", ")"], true, []),
+
+		new("a prefix, a postfix and a binary operator spelled alike", """
+			Expr  : @int = l: Expr & "!=" & r: Expr << 2 => @(l * 5 + r) | l: Expr & '!' << 1 => @(l + 3)
+			             | '!' & o: Expr >> 3 => @(o * 2 + 1) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", ";", ")"], true, []),
+
+		// `a!!` is `(a!)!` as well as `a !!`, and a turn can begin with `!`: refused, not sealed.
+		new("two postfix operators, one twice the other", """
+			Expr  : @int = l: Expr & "!!" << 3 => @(l * 2) | l: Expr & "!=" & r: Expr << 2 => @(l * 5 + r)
+			             | l: Expr & '!' << 1 => @(l + 3) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", "!!", ";", ")"], false, []),
+
+		new("two postfix operators, one twice the other, a binary one to the right between", """
+			Expr  : @int = l: Expr & "!!" << 3 => @(l * 2) | l: Expr & "!=" & r: Expr >> 2 => @(l * 5 + r)
+			             | l: Expr & '!' << 2 => @(l + 3) | l: Expr & '+' & r: Expr << 1 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e % 3 == 0) & ';' => @(e)
+			""", ["1", "2", "!", "=", "!=", "!!", "+", ";", ")"], false, []),
+
+		new("a postfix operator after the binary one it begins, published itself", """
+			Start : @int = l: Start & "!=" & r: Start << 2 => @(l * 5 + r) | l: Start & '!' << 1 => @(l + 3)
+			             | l: Start & '+' & r: Start << 2 => @(l + r) | d: ['0'..'9'] => @(int.Parse(d))
+			""", ["1", "2", "!", "=", "!=", "+", ";"], true, []),
+
+		// A look that refuses two characters says nothing of one: `1||1;` is `1 | (|1)` as well as `1 || 1`.
+		new("a look that refuses an operator of two characters", """
+			Expr  : @int = l: Expr & '|' & ?!"|x" & r: Expr << 1 => @(l + r) | l: Expr & "||" & r: Expr << 2 => @(l * 10 + r)
+			             | '|' & o: Expr >> 3 => @(o + 5) | d: ['0'..'9'] => @(int.Parse(d))
+			Start : @int = e: Expr & when @(e == 11) & ';' => @(e)
+			""", ["1", "2", "|", "||", "|x", "x", ";", ")"], false, []),
+
 		new("a postfix operator after the binary one it begins, and stronger", """
 			Expr  = Expr & "!=" & Expr << 1 | Expr & '!' << 2 | ['a'..'z']
 			Start = Expr & ';'
@@ -499,6 +567,11 @@ public sealed class ClimbCommitTests
 	/// first did, and the guard after the call accepts one the braces never offer it: the parsers with and
 	/// without the braces disagree, so the differential above sees a pass whose premise is broken.
 	/// </summary>
+	/// <remarks>
+	/// Asked of the calculator's row only. On the C-like table with a guard after the call it finds nothing, and that
+	/// is the guard's weakness, not a hole: the inputs it accepts are not ones another grouping reaches, so the second
+	/// readings the ceilings would forbid never meet a guard that tells them from the first.
+	/// </remarks>
 	[Fact]
 	public void Without_ceilings_the_braces_change_an_answer_and_the_differential_sees_it()
 	{
@@ -579,7 +652,9 @@ public sealed class ClimbCommitTests
 	/// shorter word that may end what reads it, written first (<c>1&lt;=1;</c>, <c>a!=a;</c>), or written after the longer
 	/// one in a loop but stronger (<c>a!=b!=a;</c>); a call taken to read one character and no more (<c>1-&gt;2;</c>, read
 	/// by <c>Minus</c>); a shorter word apart whatever its alternative reads next (<c>1&amp;&amp;1;</c>, with a unary
-	/// <c>&amp;</c>); what follows a word asked without the trivia before it (<c>1-#2;</c>).
+	/// <c>&amp;</c>); what follows a word asked without the trivia before it (<c>1-#2;</c>); what follows the choice not
+	/// asked at all (<c>1!=1;</c> before <c>"=1;"</c>); a look that refuses two characters taken to refuse the first
+	/// (<c>1||1;</c>).
 	/// </summary>
 	[Theory]
 	[InlineData("order",    "a choice of operators in a tail, the shorter first", "1<=1;")]
@@ -588,6 +663,8 @@ public sealed class ClimbCommitTests
 	[InlineData("pseudo",   "an operator read by a rule against the same operator written out, with a guard after the call", "1->2;")]
 	[InlineData("after",    "a unary operator that begins a binary one, with a guard after the call", "1&&1;")]
 	[InlineData("seam",     "trivia that can begin what the longer operator goes on with", "1-#2;")]
+	[InlineData("follow",   "what follows the call begins with what the longer operator goes on with", "1!=1;")]
+	[InlineData("refused",  "a look that refuses an operator of two characters", "1||1;")]
 	public void With_a_condition_on_words_left_out_an_answer_changes_and_the_differential_sees_it(string left, string name, string input)
 	{
 		var row  = Rows.Single(one => one.Name == name);
@@ -597,6 +674,8 @@ public sealed class ClimbCommitTests
 			"strength" => GrammarNormalizer.StrengthsUnasked,
 			"pseudo"   => GrammarNormalizer.PseudoWordsAfter,
 			"after"    => GrammarNormalizer.AfterUnasked,
+			"follow"   => GrammarNormalizer.FollowingUnasked,
+			"refused"  => GrammarNormalizer.FirstLookedCharacter,
 			_          => GrammarNormalizer.InnerSeamUnasked,
 		};
 

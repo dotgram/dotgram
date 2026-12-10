@@ -64,6 +64,24 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	internal static readonly System.Threading.AsyncLocal<bool> StrengthsUnasked = new();
 
+	/// <summary>
+	/// For one test only: a shorter word that may end its alternative is apart from a longer one written before it
+	/// whatever follows the choice, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> FollowingUnasked = new();
+
+	/// <summary>
+	/// For one test only: a look that refuses a literal of several characters is taken to refuse its first character
+	/// alone, so that the test can show the parsers then disagree.
+	/// </summary>
+	internal static readonly System.Threading.AsyncLocal<bool> FirstLookedCharacter = new();
+
+	/// <summary>A literal's first character as a literal of its own, for <see cref="FirstLookedCharacter"/>; anything else as it is.</summary>
+	static Node LeadingCharacter(Node node)
+	{
+		return Unwrapped(node) is Node.Literal { Text.Length: > 1 } literal ? literal with { Text = literal.Text[..1] } : node;
+	}
+
 	/// <summary>What <see cref="RecognitionGraph.SealedNodes"/> will say.</summary>
 	readonly HashSet<Node> _sealedNodes = new(NodeIdentity.Instance);
 
@@ -701,7 +719,12 @@ sealed partial class GrammarNormalizer
 				if (part is Node.Glue or Node.Empty || InnerSeamUnasked.Value && part is Node.Call(var called, _) && ReferenceEquals(called, seam))
 					continue;
 
-				if (part is not Node.Lookahead(false, var seen) || OneCharacter(seen, graph, []) is not { } one)
+				if (part is not Node.Lookahead(false, var seen))
+					break;
+
+				var one = OneCharacter(seen, graph, []) ?? (FirstLookedCharacter.Value ? OneCharacter(LeadingCharacter(seen), graph, []) : null);
+
+				if (one is null)
 					break;
 
 				refused = refused.Or(one);
@@ -875,7 +898,9 @@ sealed partial class GrammarNormalizer
 		// too, or it was never tried where the shorter one held.
 		var tried = longer.Strength is not { } stronger || shorter.Strength is { } weaker && stronger >= weaker || StrengthsUnasked.Value;
 
-		return (longer.Order < shorter.Order || ShorterFirstUnasked.Value) && tried && following.IsKnown && !next.Overlaps(following);
+		var unfollowed = following.IsKnown && !next.Overlaps(following) || FollowingUnasked.Value;
+
+		return (longer.Order < shorter.Order || ShorterFirstUnasked.Value) && tried && unfollowed;
 	}
 
 	/// <summary>The characters of <paramref name="set"/> outside <paramref name="refused"/>, a known set.</summary>
