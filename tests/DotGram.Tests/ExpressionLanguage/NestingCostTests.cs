@@ -99,6 +99,67 @@ public sealed class NestingCostTests
 		Assert.Equal(Tape(text), Immediate(text));
 	}
 
+	/// <summary>
+	/// Each nest above, one to three levels deep, is answered as the hand-written reader answers it: the same tree for an
+	/// accepted text, and a refusal of the same kind at the same place. The hand-written reader reads each construct the
+	/// way the language says, whichever way the grammar reads it.
+	/// </summary>
+	[Theory]
+	[InlineData("an if without else where a value is wanted",
+		"(int x, bool b) => ", "if (b) ((int v) => ", "x", ")", "")]
+	[InlineData("an if without else as an initializer",
+		"(int x, bool b) => { int r = ", "if (b) { int z = ", "1", "; } ", "; return r; }")]
+	[InlineData("an if without else after return",
+		"(int x, bool b) => { ", "return if (b) { ", "x = 1;", " }; ", "}")]
+	[InlineData("an if whose branch is an if without else",
+		"(int x, bool b) => { return ", "if (b) { return if (b) { ", "x = 1;", " } } else 0;", " }")]
+	[InlineData("an if whose branch is an expression and an else",
+		"(int x, bool b) => { ", "if (b) ((int v) => { ", "x = 1;", " }) else 1; ", "return 0; }")]
+	[InlineData("a block that ends with a value",
+		"(int x) => { ", "((int v) => { ", "x", " })", " }")]
+	[InlineData("a block that ends with a value, refused at the end",
+		"(int x) => { ", "((int v) => { ", "x", " })", " ]")]
+	[InlineData("a declaration with var that does not end, in a lambda read before its types",
+		"using System.Linq; (int[] a) => a.Select(v => { ", "var z = a.Select(v => { ", "return v;", " }).Count() return z;", " }).Count()")]
+	[InlineData("a foreach with var that does not end, in a lambda read before its types",
+		"using System.Linq; (int[] a, bool b, int x) => { ", "foreach (var i in a.Where(w => { ", "return b;", " })) x = 1", " return 0; }")]
+	public void A_nest_is_answered_as_the_hand_written_reader_answers_it(string what, string head, string open, string middle, string close, string tail)
+	{
+		Assert.NotEmpty(what);
+
+		for (var levels = 1; levels <= 3; levels++)
+			Both.Agree(Text(head, open, levels, middle, close, tail));
+	}
+
+	/// <summary>
+	/// The texts where the two places an <c>if</c> stands in read it differently, and declarations with <c>var</c> where
+	/// <c>var</c> is also the name of a parameter or is declared inside a branch, answered as the hand-written reader
+	/// answers them.
+	/// </summary>
+	[Theory]
+	[InlineData("(bool c, int x) => { if (c) x = 1; else x = 2; x }")]
+	[InlineData("(bool c, int x) => { if (c) x = 1; x }")]
+	[InlineData("(bool c, int x) => { int n = if (c) 1 else 2; n }")]
+	[InlineData("(bool c, int x) => { int n = if (c) if (c) x = 1; else x = 2; else 3; n }")]
+	[InlineData("(bool c, int x) => if (c) 1 else if (c) 2 else 3")]
+	[InlineData("(bool c, int x) => { if (c) if (c) x = 1; else x = 2; x }")]
+	[InlineData("(bool c, int x) => { while (c) if (c) x = 1; else x = 2; x }")]
+	[InlineData("(bool c, int x) => { if (c) { if (c) { x = 1; } } else { x = 2; } return x; }")]
+	[InlineData("(bool c, int x) => { var y = if (c) x else 0; y }")]
+	[InlineData("(bool c, int x) => { var y = if (c) { var z = x; z } else 0; y }")]
+	[InlineData("(int x, int var, bool c) => { if (c) x = 1; else var z = 2; return x; }")]
+	[InlineData("(int x, int var, bool c) => if (c) 1 else var z = 2;")]
+	[InlineData("(int var) => { var z = var; return z; }")]
+	[InlineData("(int var) => { var z = var * 2; z }")]
+	[InlineData("(int var, bool c) => { if (c) { var z = var; return z; } return var; }")]
+	[InlineData("using System.Linq; (int[] a) => { var z = a.Select(v => { var w = v; return w; }).Count(); return z; }")]
+	[InlineData("using System.Linq; (int[] a) => a.Select(v => { var w = if (v > 0) v else 0; w }).Count()")]
+	[InlineData("using System; (Func<int, int> f, bool c) => if (c) f else v => if (v > 0) 1 else 2")]
+	public void An_if_and_a_var_are_answered_as_the_hand_written_reader_answers_them(string text)
+	{
+		Both.Agree(text);
+	}
+
 	static string Immediate(string text)
 	{
 		try
