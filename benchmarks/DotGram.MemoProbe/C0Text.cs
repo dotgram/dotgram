@@ -244,6 +244,17 @@ static class C0Text
 				return new Atomic(inner);
 			}
 
+			// A strength, written last in an alternative: <<n or >>n.
+			if ((c == '<' || c == '>') && _at + 2 < text.Length && text[_at + 1] == c && char.IsAsciiDigit(text[_at + 2]))
+			{
+				var from = _at += 2;
+
+				while (_at < text.Length && char.IsAsciiDigit(text[_at]))
+					_at++;
+
+				return new Strength(c == '<', int.Parse(text[from.._at], CultureInfo.InvariantCulture));
+			}
+
 			if (c == '@')
 			{
 				var from = ++_at;
@@ -319,13 +330,14 @@ static class C0Text
 			case Guarded one: return g.Names[one.Call.Rule] + "~" + (char)('0' + one.Kind);
 			case Look look:  return Wrap((look.Positive ? "?=" : "?!") + Operand(g, look.Body), level > 1);
 			case Atomic one: return "{ " + Show(g, one.Body, 0) + " }";
+			case Strength s: return (s.Left ? "<<" : ">>") + s.Level.ToString(CultureInfo.InvariantCulture);
 			default:         throw new InvalidOperationException();
 		}
 	}
 
 	static string Operand(Grammar g, Node node)
 	{
-		return node is Lit or Cls or Eof or Host or CallN or Guarded or Atomic ? Show(g, node, 2) : "(" + Show(g, node, 0) + ")";
+		return node is Lit or Cls or Eof or Host or CallN or Guarded or Atomic or Strength ? Show(g, node, 2) : "(" + Show(g, node, 0) + ")";
 	}
 
 	public static string Quantifier(Rep rep)

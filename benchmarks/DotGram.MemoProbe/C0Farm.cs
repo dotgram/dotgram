@@ -17,8 +17,14 @@ sealed class Real
 	/// <summary>The parser read by methods, and the one read by the engine: null where the generator or the C# compiler refused the grammar.</summary>
 	public Func<string, string>? ParseMethods, ParseEngine, FindMethods, FindEngine;
 
+	/// <summary>
+	/// The fourth subject: the engine with the memo, held to the engine without it in everything it answers, the
+	/// message included. Null where none was asked for (<see cref="C0Farm.Fourth"/>).
+	/// </summary>
+	public Func<string, string>? ParseFourth, FindFourth;
+
 	/// <summary>Why a rendering is missing: the generator's error ids and first message, or the C# compiler's.</summary>
-	public string? RefusedMethods, RefusedEngine;
+	public string? RefusedMethods, RefusedEngine, RefusedFourth;
 
 	/// <summary>The warnings and notes the generator gave, ids only, each once.</summary>
 	public string Notes = "";
@@ -100,8 +106,25 @@ static class C0Farm
 
 	public static long GenerateMs, CompileMs;
 
+	/// <summary>
+	/// What the fourth subject is (C0_FOURTH): nothing; "engine", the engine generated once more with
+	/// <see cref="WithMemo"/> applied to its options; or "near", the control of the comparison itself, the engine of
+	/// a grammar one or two edits away, which has to be told from the engine of the grammar.
+	/// </summary>
+	public static readonly string Fourth = Environment.GetEnvironmentVariable("C0_FOURTH") ?? "";
+
+	/// <summary>
+	/// The options of the engine with the memo. The one place the engine spike changes in the gate: today nothing
+	/// in the emitter reads a memo over characters, so the fourth subject is the engine itself, and the comparison
+	/// has to say "0 different" of it.
+	/// </summary>
+	static GramCompilerOptions WithMemo(GramCompilerOptions options)
+	{
+		return options;
+	}
+
 	/// <summary>The parsers of a batch of grammars. Dispose of the context when they have been asked.</summary>
-	public static Real[] Build(IReadOnlyList<Grammar> grammars, bool find, out AssemblyLoadContext? context, bool engine = true, bool methods = true)
+	public static Real[] Build(IReadOnlyList<Grammar> grammars, bool find, out AssemblyLoadContext? context, bool engine = true, bool methods = true, bool inline = false)
 	{
 		var reals = new Real[grammars.Count];
 		var trees = new List<SyntaxTree>
@@ -111,20 +134,38 @@ static class C0Farm
 		};
 
 		var watch = System.Diagnostics.Stopwatch.StartNew();
-		var host  = C0Convert.HostText(find);
+		var host  = inline ? C0Convert.HostTextInline(find) : C0Convert.HostText(find);
 		var built = new Dictionary<string, List<SyntaxTree>>(StringComparer.Ordinal);
+
+		string Written(Grammar g)
+		{
+			return inline ? C0Convert.ToGramInline(g, find) : C0Convert.ToGram(g, find);
+		}
 
 		for (var i = 0; i < grammars.Count; i++)
 		{
-			var real = reals[i] = new Real { Gram = C0Convert.ToGram(grammars[i], find) };
+			var real = reals[i] = new Real();
 			var notes = new SortedSet<string>(StringComparer.Ordinal);
 
-			foreach (var byEngine in new[] { false, true })
+			try
 			{
-				if (byEngine ? !engine : !methods)
+				real.Gram = Written(grammars[i]);
+			}
+			catch (NotSupportedException thrown)
+			{
+				real.RefusedMethods = real.RefusedEngine = real.RefusedFourth = "NOT WRITTEN: " + thrown.Message;
+
+				continue;
+			}
+
+			foreach (var subject in "MEF")
+			{
+				var byEngine = subject != 'M';
+
+				if (subject == 'F' ? Fourth.Length == 0 || !engine : byEngine ? !engine : !methods)
 					continue;
 
-				var name    = string.Create(CultureInfo.InvariantCulture, $"G{i}{(byEngine ? "E" : "M")}");
+				var name    = string.Create(CultureInfo.InvariantCulture, $"G{i}{subject}");
 				var options = new GramCompilerOptions
 				{
 					ClassName      = name,
@@ -138,7 +179,22 @@ static class C0Farm
 
 				try
 				{
-					var result = GramCompiler.Compile(real.Gram, options);
+					var gram = real.Gram;
+
+					if (subject == 'F')
+					{
+						options = WithMemo(options);
+
+						if (Fourth == "near")
+						{
+							var random = new Random(i * 7919 + grammars[i].Nodes);
+							var other  = C0Gate.Near(grammars[i], random, C0Gate.Alphabet(grammars[i]));
+
+							gram = Written(random.Next(2) == 0 ? other : C0Gate.Near(other, random, C0Gate.Alphabet(grammars[i])));
+						}
+					}
+
+					var result = GramCompiler.Compile(gram, options);
 					var errors = result.Diagnostics.Where(static one => one.Severity == GramSeverity.Error).ToList();
 
 					foreach (var diagnostic in result.Diagnostics)
@@ -169,7 +225,9 @@ static class C0Farm
 					refused = "GENERATOR THREW " + thrown.GetType().Name + ": " + thrown.Message;
 				}
 
-				if (byEngine)
+				if (subject == 'F')
+					real.RefusedFourth = refused;
+				else if (byEngine)
 					real.RefusedEngine = refused;
 				else
 					real.RefusedMethods = refused;
@@ -223,7 +281,9 @@ static class C0Farm
 				{
 					var index = int.Parse(name.AsSpan(1, name.Length - 2), CultureInfo.InvariantCulture);
 
-					if (name.EndsWith('E'))
+					if (name.EndsWith('F'))
+						reals[index].RefusedFourth = why;
+					else if (name.EndsWith('E'))
 						reals[index].RefusedEngine = why;
 					else
 						reals[index].RefusedMethods = why;
@@ -246,7 +306,12 @@ static class C0Farm
 				var parse = Guarded(type.GetMethod("C0Parse")!.CreateDelegate<Func<string, string>>());
 				var found = find ? Guarded(type.GetMethod("C0Find")!.CreateDelegate<Func<string, string>>()) : null;
 
-				if (name.EndsWith('E'))
+				if (name.EndsWith('F'))
+				{
+					reals[index].ParseFourth = parse;
+					reals[index].FindFourth  = found;
+				}
+				else if (name.EndsWith('E'))
 				{
 					reals[index].ParseEngine = parse;
 					reals[index].FindEngine  = found;

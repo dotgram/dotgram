@@ -20,7 +20,7 @@ sealed class Oracle
 
 	public static bool Applies(Grammar g)
 	{
-		if (g.Counted.Any(static counted => counted))
+		if (g.Counted.Any(static counted => counted) || g.Climbs.Any(static climbs => climbs))
 			return false;
 
 		var nulls = new bool[g.Bodies.Count];

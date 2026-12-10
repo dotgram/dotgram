@@ -63,6 +63,75 @@ static class C0Convert
 		return text.ToString();
 	}
 
+	/// <summary>
+	/// The grammar as it is written, choices in place: no rule is made of a choice or of what a repetition repeats,
+	/// and no rule builds anything. Nothing then says which alternative a choice took, so there is no derivation to
+	/// compare: the verdict, where a reading ends and where a refusal is told. It is the only form in which a rule
+	/// that comes back to itself where it stands reaches the generator's parsers with the rules it was written
+	/// with (the count is kept per rule), and the only one a rule with strengths can be written in.
+	/// </summary>
+	public static string ToGramInline(Grammar g, bool find)
+	{
+		var text = new StringBuilder();
+
+		text.Append("Start = ").Append(RuleName(g, g.Root)).Append(" & eof\n\n");
+
+		for (var r = 0; r < g.Bodies.Count; r++)
+		{
+			var body    = g.Bodies[r];
+			var helpers = new List<string>();
+			var none    = new List<string>();
+			var count   = 0;
+
+			text.Append(RuleName(g, r)).Append('\n');
+
+			var alts = body is Alt alt ? alt.Alts : [body];
+
+			for (var i = 0; i < alts.Length; i++)
+				text.Append(i == 0 ? "\t= " : "\t| ").Append(Expr(g, r, alts[i], none, helpers, ref count, capture: false, level: 1)).Append('\n');
+
+			text.Append('\n');
+		}
+
+		text.Append("parse Start\n");
+
+		if (find)
+			text.Append("find ").Append(RuleName(g, g.Root)).Append(" as FindRoot\n");
+
+		return text.ToString();
+	}
+
+	/// <summary>The host of a grammar written with its choices in place: the recognizers, and the two answers without a value.</summary>
+	public static string HostTextInline(bool find)
+	{
+		return
+			"""
+			static bool Still(global::System.ReadOnlySpan<char> input, ref int pos) { return true; }
+			static bool Ws(global::System.ReadOnlySpan<char> input, ref int pos) { while (pos < input.Length && input[pos] == ' ') pos++; return true; }
+			static bool Op(global::System.ReadOnlySpan<char> input, ref int pos) { if (pos < input.Length && (input[pos] == '+' || input[pos] == '-')) { pos++; return true; } return false; }
+
+			public static string C0Parse(string input)
+			{
+				var m = TryParseStart(input);
+
+				return m.IsSuccess ? "ok|" : "no|" + m.Position + "|" + m.Outcome + "|" + m.Error;
+			}
+
+			""" +
+			(find
+				? """
+				public static string C0Find(string input)
+				{
+					foreach (var m in FindRoot(input))
+						return "ok|" + m.Position + "|" + (m.Position + m.Length) + "|";
+
+					return "no";
+				}
+
+				"""
+				: "");
+	}
+
 	/// <summary>What the host class declares beside the grammar: the recognizers, the join of a derivation's parts, and the two answers as text.</summary>
 	public static string HostText(bool find)
 	{
@@ -167,12 +236,21 @@ static class C0Convert
 			case Host host:
 				return host.Kind == 0 ? "@Still" : host.Kind == 1 ? "@Ws" : "@Op";
 
+			case Strength:
+				throw new NotSupportedException("a strength that is not written last in an alternative of a rule written in place");
+
 			case Seq seq:
 			{
 				var parts = new List<string>();
 
-				foreach (var item in seq.Items)
+				// A strength is written last in an alternative, after its operands and without a connector.
+				var strength = !capture && level == 1 && seq.Items.Length > 1 ? seq.Items[^1] as Strength : null;
+
+				foreach (var item in strength == null ? seq.Items : seq.Items[..^1])
 					parts.Add(Expr(g, rule, item, captures, helpers, ref count, capture, 2));
+
+				if (strength != null)
+					return string.Join(" & ", parts) + (strength.Left ? " << " : " >> ") + strength.Level.ToString(CultureInfo.InvariantCulture);
 
 				return Wrap(string.Join(" & ", parts), level > 1);
 			}

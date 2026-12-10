@@ -49,6 +49,9 @@ static partial class C0Gate
 	static volatile string? _doing;
 	static long _since;
 
+	/// <summary>Whether the grammars of the run are written with their choices in place: no derivation is compared.</summary>
+	static bool _inline;
+
 	// c0 real <seed> <grammars> <inputs> <workers> [profile]      the model and the generator's parsers over random grammars
 	static int Real(string[] args)
 	{
@@ -190,6 +193,8 @@ static partial class C0Gate
 		var profile = Profile.Named(args[6]);
 		var skip    = args[7] == "-" ? [] : args[7].Split(',').ToHashSet(StringComparer.Ordinal);
 
+		_inline = profile.Inline;
+
 		var watchdog = new Thread(() =>
 		{
 			while (true)
@@ -224,14 +229,15 @@ static partial class C0Gate
 
 				// Where a rule comes back to itself where it stands, the generator counts every rule of the cycle, the
 				// ones made of a choice or a repeated part too: the model is given the same rules to count.
-				if (profile.Real && grammars[i - first].Counted.Any(static counted => counted))
+				// Written with its choices in place, the grammar has the rules it was written with and no others.
+				if (profile.Real && !profile.Inline && grammars[i - first].Counted.Any(static counted => counted))
 					grammars[i - first] = C0Lift.Lift(grammars[i - first]);
 			}
 
 			System.Runtime.Loader.AssemblyLoadContext? context = null;
 
 			var reals = profile.Farm
-				? C0Farm.Build(grammars, find: true, out context)
+				? C0Farm.Build(grammars, find: true, out context, inline: profile.Inline)
 				: [.. grammars.Select(static _ => new Real { RefusedMethods = "not asked", RefusedEngine = "not asked" })];
 
 			tally.Add("ms generating", C0Farm.GenerateMs);
@@ -481,7 +487,7 @@ static partial class C0Gate
 			var kind =
 				answer.Threw != null ? "threw" :
 				answer.Accepted != plain.Accepted ? "verdict" :
-				answer.Accepted && answer.Derivation != plain.Derivation ? "derivation" :
+				answer.Accepted && !_inline && answer.Derivation != plain.Derivation ? "derivation" :
 				null;
 
 			if (kind != null)
@@ -498,6 +504,16 @@ static partial class C0Gate
 				{
 					tally.Add($"refusals whose furthest place differs from the model's ({name})");
 					Example($"refusal place ({name})", seed, index, text, g, "plain model: " + plain.Answer, name + ": " + said);
+				}
+				else if (answer.Outcome == "Starved" != plain.Starved)
+				{
+					// The place is the same and the outcome is not: the mark of input that ran out.
+					tally.Add($"refusals at the model's place whose outcome differs from the model's ({name})");
+					Example($"refusal outcome ({name})", seed, index, text, g, "plain model: " + plain.Answer, name + ": " + said);
+				}
+				else
+				{
+					tally.Add($"refusals with the model's place and outcome ({name})");
 				}
 			}
 
@@ -518,7 +534,7 @@ static partial class C0Gate
 				found.Threw != null ? "threw" :
 				found.Accepted != plainFind.Accepted ? "verdict" :
 				found.Accepted && (found.Start != plainFind.Start || found.End != plainFind.End) ? "place" :
-				found.Accepted && found.Derivation != plainFind.Derivation ? "derivation" :
+				found.Accepted && !_inline && found.Derivation != plainFind.Derivation ? "derivation" :
 				null;
 
 			if (findKind != null)
@@ -532,6 +548,32 @@ static partial class C0Gate
 		{
 			tally.Add("readings the generator's two renderings answer differently (message included)");
 			Example("the generator's renderings differ", seed, index, text, g, "methods: " + methods, "engine:  " + engine);
+		}
+
+		// The fourth subject, the engine with the memo: everything it answers, the message included, against the
+		// engine without it.
+		if (engine != null && real.ParseFourth != null)
+		{
+			Volatile.Write(ref _since, Stopwatch.GetTimestamp());
+			_doing = string.Create(CultureInfo.InvariantCulture, $"{index}|{turn}|fourth|seed {seed}|'{text}'|{C0Text.Show(g)}");
+
+			var fourth = real.ParseFourth(text);
+			var search = real.FindFourth != null && real.FindEngine != null && !plainFind.Gave && plainFind.Steps <= RealSteps ? (real.FindEngine(text), real.FindFourth(text)) : ((string, string)?)null;
+
+			_doing = null;
+
+			tally.Add("readings compared with the fourth subject (the engine with the memo against the engine)");
+
+			if (fourth != engine)
+			{
+				tally.Add("DIFFERENT fourth subject against the engine: whole parse");
+				Example("fourth subject", seed, index, text, g, "engine: " + engine, "fourth: " + fourth);
+			}
+			else if (search is var (without, with) && without != with)
+			{
+				tally.Add("DIFFERENT fourth subject against the engine: search");
+				Example("fourth subject, search", seed, index, text, g, "engine find: " + without, "fourth find: " + with);
+			}
 		}
 	}
 

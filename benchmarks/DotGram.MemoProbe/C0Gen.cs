@@ -46,6 +46,18 @@ sealed record Profile
 	/// <summary>Whether the grammars are also given to the generator and its parsers asked ("model" says no: the model alone, at a model's speed).</summary>
 	public bool Farm    { get; init; } = true;
 
+	/// <summary>
+	/// Written for the generator with the choices in place and nothing built: the model is not given rules made
+	/// of parts, and no derivation is compared.
+	/// </summary>
+	public bool Inline  { get; init; }
+
+	/// <summary>Grammars in a hundred that have a rule with strengths, called by the others.</summary>
+	public int Strengths { get; init; }
+
+	/// <summary>Leaves in a hundred that are a literal of three characters: an input cut short runs out inside it.</summary>
+	public int Long     { get; init; }
+
 	public static Profile Named(string name)
 	{
 		var profile = new Profile();
@@ -67,6 +79,9 @@ sealed record Profile
 				"hosts"    => profile with { Hosts = 30 },
 				"guards"   => profile with { Guards = 35 },
 				"reread"   => profile with { Share = 60, Counted = 40, NullTurn = 20, Twice = 30 },
+				"inline"   => profile with { Inline = true },
+				"strengths" => profile with { Strengths = 70 },
+				"ranout"   => profile with { Long = 30, Looks = 25 },
 				_ when part.Contains('=') => Set(profile, part),
 				_          => throw new ArgumentException($"no profile '{part}'"),
 			};
@@ -124,6 +139,13 @@ static class C0Gen
 				for (var r = 0; r < rules; r++)
 					g.Bodies[r] = Unguarded(g.Bodies[r], inLook: false);
 
+			if (profile.Strengths > 0 && random.Next(100) < profile.Strengths)
+			{
+				var climber = 1 + random.Next(rules - 1);
+
+				g.Bodies[climber] = Climber(random, climber, rules);
+			}
+
 			g.Root = 0;
 			g.Finish();
 
@@ -149,6 +171,59 @@ static class C0Gen
 			if (attempt >= 40 || Writable(g))
 				return g;
 		}
+	}
+
+	/// <summary>
+	/// A rule with strengths: atoms, and around them prefixes, infixes and postfixes whose operators are drawn from
+	/// so few texts that one input reads many ways.
+	/// </summary>
+	static Node Climber(Random random, int rule, int rules)
+	{
+		var alts = new List<Node>();
+
+		string Operator()
+		{
+			return random.Next(4) switch { 0 => "a", 1 => "b", 2 => "ab", _ => "ba" };
+		}
+
+		Node Stated()
+		{
+			return new Strength(random.Next(2) == 0, random.Next(4));
+		}
+
+		alts.Add(new Lit(random.Next(2) == 0 ? "a" : "b"));
+
+		if (random.Next(3) == 0)
+			alts.Add(new Seq([new Lit("a"), new CallN(rule), new Lit("b")]));
+
+		if (random.Next(4) == 0 && rules > 1)
+		{
+			var other = random.Next(rules - 1);
+
+			alts.Add(new Seq([new Lit("b"), new CallN(other >= rule ? other + 1 : other)]));
+		}
+
+		if (random.Next(2) == 0)
+			alts.Add(new Seq([new Lit(Operator()), new CallN(rule), new Strength(false, random.Next(4))]));
+
+		if (random.Next(6) == 0)
+			alts.Add(new Seq([new Lit(Operator()), new CallN(rule)]));
+
+		for (var infixes = 1 + random.Next(3); infixes > 0; infixes--)
+			alts.Add(new Seq([new CallN(rule), new Lit(Operator()), new CallN(rule), Stated()]));
+
+		if (random.Next(3) == 0)
+			alts.Add(new Seq([new CallN(rule), new Lit(Operator()), new Strength(true, random.Next(4))]));
+
+		// In any order: the order of the atoms among themselves and of the steps among themselves is the order they are tried in.
+		for (var at = alts.Count - 1; at > 0; at--)
+		{
+			var with = random.Next(at + 1);
+
+			(alts[at], alts[with]) = (alts[with], alts[at]);
+		}
+
+		return new Alt([.. alts]);
 	}
 
 	/// <summary>A body with no guard inside a look: there the call stands bare.</summary>
@@ -254,6 +329,7 @@ static class C0Gen
 			case Guarded g:  return nulls[g.Call.Rule];
 			case Look:       return true;
 			case Atomic one: return Nullable(one.Body, nulls);
+			case Strength:   return true;
 			default:         throw new InvalidOperationException();
 		}
 	}
@@ -297,8 +373,8 @@ static class C0Gen
 			{
 				case 0: case 1: case 2: return new Lit("a");
 				case 3: case 4:         return new Lit("b");
-				case 5:                 return new Lit("ab");
-				case 6:                 return new Lit("aa");
+				case 5:                 return new Lit(profile.Long > 0 && random.Next(100) < profile.Long ? "aba" : "ab");
+				case 6:                 return new Lit(profile.Long > 0 && random.Next(100) < profile.Long ? "aab" : "aa");
 				case 7:                 return new Cls("ab", false);
 				case 8:                 return new Cls("a", random.Next(3) == 0);
 				case 9:                 return Call(random, profile, rules);

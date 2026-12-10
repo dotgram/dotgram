@@ -20,6 +20,19 @@ static partial class C0Gate
 		if (plain.Gave)
 			return null;
 
+		// A guard that reads what a call read: the memo shows it the first reading of each end, which is another
+		// sentence than every reading. There the memo is held to the reference of its own sentence, whole parses only.
+		if (g.Bodies.Any(Guards))
+		{
+			if (find)
+				return null;
+
+			plain = new Reference(g, text, RefLimit) { FirstOfEachEnd = true }.Parse();
+
+			if (plain.Gave)
+				return null;
+		}
+
 		Machine.Broken = control;
 
 		Outcome armed;

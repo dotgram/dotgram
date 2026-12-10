@@ -29,7 +29,7 @@ static partial class C0Gate
 		{
 			// c0 gram "<rules>"                    the grammar as the generator reads it
 			case "gram":
-				Console.Write(C0Convert.ToGram(C0Text.Parse(args[2]), find: true));
+				Console.Write(args[2].StartsWith("inline:", StringComparison.Ordinal) ? C0Convert.ToGramInline(C0Text.Parse(args[2][7..]), find: true) : C0Convert.ToGram(C0Text.Parse(args[2]), find: true));
 
 				return 0;
 
@@ -49,6 +49,15 @@ static partial class C0Gate
 
 			case "families":
 				return FamiliesRun(args);
+
+			case "which":
+				return Which(args);
+
+			case "frozen":
+				return Frozen(args);
+
+			case "variants":
+				return VariantsRun(args);
 
 			case "ladder":
 				return Ladder(args);
@@ -77,12 +86,15 @@ static partial class C0Gate
 
 	static int Try(string rules, string[] inputs)
 	{
-		var g     = C0Text.Parse(rules.StartsWith("lift:", StringComparison.Ordinal) ? rules[5..] : rules);
+		// "lift:<rules>" makes rules of the choices and repeated parts first; "inline:<rules>" writes the grammar for
+		// the generator with its choices in place, nothing built (the only form a rule with strengths has).
+		var inline = rules.StartsWith("inline:", StringComparison.Ordinal);
+		var g      = C0Text.Parse(rules.StartsWith("lift:", StringComparison.Ordinal) ? rules[5..] : inline ? rules[7..] : rules);
 
 		if (rules.StartsWith("lift:", StringComparison.Ordinal))
 			g = C0Lift.Lift(g);
 
-		var reals = C0Farm.Build([g], find: true, out var context);
+		var reals = C0Farm.Build([g], find: true, out var context, inline: inline);
 		var real  = reals[0];
 
 		Console.WriteLine(C0Text.Show(g));
@@ -105,6 +117,9 @@ static partial class C0Gate
 
 			if (real.ParseEngine != null)
 				Console.WriteLine("  engine:    " + real.ParseEngine(text) + "   find: " + real.FindEngine!(text));
+
+			if (real.ParseFourth != null)
+				Console.WriteLine("  fourth:    " + real.ParseFourth(text) + "   find: " + real.FindFourth!(text));
 		}
 
 		context?.Unload();

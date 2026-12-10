@@ -110,6 +110,7 @@ static class C0Lift
 			case Guarded g:  return new Guarded(new CallN(g.Call.Rule), g.Kind);
 			case Look look:  return new Look(Copy(look.Body), look.Positive);
 			case Atomic one: return new Atomic(Copy(one.Body));
+			case Strength s: return new Strength(s.Left, s.Level);
 			default:         throw new InvalidOperationException();
 		}
 	}

@@ -7,7 +7,12 @@ namespace MemoModel;
 /// One family: a grammar aimed at one ingredient of a key, the inputs that tell, and the control that leaves the
 /// ingredient out. The design has to answer as the plain machine does on every one; the control has not.
 /// </summary>
-sealed record Family(string Name, string Class, string Ingredient, string Control, string Rules, string[] Inputs);
+/// <remarks>
+/// <paramref name="Mode"/>: "inline" where the grammar is written for the generator with its choices in place
+/// (no derivation to compare: a rule with strengths, a counted rule with the rules it was written with);
+/// "outcome" where the generator's parsers are also held to the place and the outcome of every refusal.
+/// </remarks>
+sealed record Family(string Name, string Class, string Ingredient, string Control, string Rules, string[] Inputs, string Mode = "");
 
 static partial class C0Gate
 {
@@ -60,7 +65,7 @@ static partial class C0Gate
 	}
 
 	/// <summary>A grammar near another: one part of one rule written otherwise, the rest as it was.</summary>
-	static Grammar Near(Grammar g, Random random, string alphabet)
+	internal static Grammar Near(Grammar g, Random random, string alphabet)
 	{
 		var bodies = g.Bodies.Select(C0Lift.Copy).ToList();
 		var rule   = random.Next(bodies.Count);
@@ -115,7 +120,7 @@ static partial class C0Gate
 	}
 
 	/// <summary>The characters a grammar's literals and sets are written with, and a space.</summary>
-	static string Alphabet(Grammar g)
+	internal static string Alphabet(Grammar g)
 	{
 		var chars = new SortedSet<char> { ' ' };
 
@@ -199,10 +204,20 @@ static partial class C0Gate
 		var failed  = 0;
 		var chosen  = Families.Where(family => only.Length == 0 || family.Name == only).ToArray();
 		var parsed  = chosen.Select(static family => C0Text.Parse(family.Rules)).ToArray();
-		var reals   = C0Farm.Build(parsed, find: true, out var context);
+		var reals   = new Real[chosen.Length];
+		var written = Enumerable.Range(0, chosen.Length).Where(f => !chosen[f].Mode.Contains("inline", StringComparison.Ordinal)).ToArray();
+		var inPlace = Enumerable.Range(0, chosen.Length).Where(f => chosen[f].Mode.Contains("inline", StringComparison.Ordinal)).ToArray();
+		var first1  = C0Farm.Build([.. written.Select(f => parsed[f])], find: true, out var context);
+		var second  = C0Farm.Build([.. inPlace.Select(f => parsed[f])], find: true, out var context2, inline: true);
 
-		Console.WriteLine("| family | class | ingredient | control | the design on its inputs | the control on them | generator's parsers | aimed: grammars, readings | design differs | control differs | control over the limit |");
-		Console.WriteLine("|---|---|---|---|---|---|---|---|---:|---:|---:|");
+		for (var at = 0; at < written.Length; at++)
+			reals[written[at]] = first1[at];
+
+		for (var at = 0; at < inPlace.Length; at++)
+			reals[inPlace[at]] = second[at];
+
+		Console.WriteLine("| family | class | ingredient | control | the design on its inputs | the control on them | generator's parsers | fourth subject | aimed: grammars, readings | design differs | control differs | control over the limit |");
+		Console.WriteLine("|---|---|---|---|---|---|---|---|---|---:|---:|---:|");
 
 		for (var f = 0; f < chosen.Length; f++)
 		{
@@ -222,6 +237,10 @@ static partial class C0Gate
 
 				foreach (var find in new[] { false, true })
 				{
+					// (A search of a grammar with a guard is not compared: the memo's sentence for a guard is held to whole parses.)
+					if (find && g.Bodies.Any(Guards))
+						continue;
+
 					if (Answers(g, text, "", find) is not var (plain, withMemo) || plain != withMemo)
 						ok = false;
 					else if (family.Control.Length > 0 && Answers(g, text, family.Control, find) is var (_, broken) && broken != plain && broken != "over the limit")
@@ -237,6 +256,31 @@ static partial class C0Gate
 
 			// The generator's parsers on the same inputs, where it takes the grammar as written.
 			var parsers = real.Rewritten ? "read as left recursion" : real.RefusedMethods is { } why ? "refused: " + why.Split(':')[0] : "";
+			var inline  = family.Mode.Contains("inline", StringComparison.Ordinal);
+			var outcome = family.Mode.Contains("outcome", StringComparison.Ordinal);
+			var apart   = false;
+			var fourth  = "—";
+
+			// The fourth subject, the engine with the memo: whatever the engine answers, to the letter.
+			if (real.ParseFourth != null && real.ParseEngine != null)
+			{
+				var equal = 0;
+
+				foreach (var input in family.Inputs)
+				{
+					var text = input == "-" ? "" : input;
+
+					if (real.ParseFourth(text) == real.ParseEngine(text) && real.FindFourth!(text) == real.FindEngine!(text))
+						equal++;
+				}
+
+				fourth = string.Create(CultureInfo.InvariantCulture, $"same {equal}/{family.Inputs.Length}");
+				apart  = equal != family.Inputs.Length;
+			}
+			else if (C0Farm.Fourth.Length > 0)
+			{
+				fourth = "none: " + (real.RefusedFourth ?? real.RefusedEngine ?? "").Split(':')[0];
+			}
 
 			if (parsers.Length == 0)
 			{
@@ -257,15 +301,20 @@ static partial class C0Gate
 						var answer = new RealAnswer(parse(text), false, text.Length);
 						var search = new RealAnswer(find!(text), true, text.Length);
 
-						good &= answer.Accepted == plain.Accepted && (!answer.Accepted || answer.Derivation == plain.Derivation);
-						good &= search.Accepted == found.Accepted && (!search.Accepted || search.Start == found.Start && search.End == found.End && search.Derivation == found.Derivation);
+						good &= answer.Accepted == plain.Accepted && (!answer.Accepted || inline || answer.Derivation == plain.Derivation);
+						good &= search.Accepted == found.Accepted && (!search.Accepted || search.Start == found.Start && search.End == found.End && (inline || search.Derivation == found.Derivation));
+
+						// The place and the outcome of a refusal: the mark of input that ran out, as the model has it.
+						if (outcome && !answer.Accepted && !plain.Accepted)
+							good &= answer.Position == Math.Max(0, plain.Furthest) && answer.Outcome == "Starved" == plain.Starved;
 					}
 
 					if (good)
 						agree++;
 				}
 
-				parsers = string.Create(CultureInfo.InvariantCulture, $"same {agree}/{family.Inputs.Length}");
+				parsers = string.Create(CultureInfo.InvariantCulture, $"same {agree}/{family.Inputs.Length}{(inline ? " (verdict, end)" : "")}{(outcome ? " (with place and outcome)" : "")}");
+				apart  |= agree != family.Inputs.Length;
 			}
 
 			// The generator aimed at the family.
@@ -337,20 +386,21 @@ static partial class C0Gate
 				}
 			}
 
-			var good0 = same == family.Inputs.Length && design == 0 && (family.Control.Length == 0 || tells > 0);
+			var good0 = same == family.Inputs.Length && design == 0 && (family.Control.Length == 0 || tells > 0) && !apart;
 
 			if (!good0)
 				failed++;
 
-			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {family.Name} | {family.Class} | {family.Ingredient} | {(family.Control.Length == 0 ? "—" : family.Control)} | same {same}/{family.Inputs.Length} | {(family.Control.Length == 0 ? "—" : $"differs {tells}/{family.Inputs.Length}")} | {parsers} | {grammars}, {readings} | {design}{(slower > 0 ? $" ({slower} read in more steps with the memo than the limit, the plain machine under it)" : "")} | {(family.Control.Length == 0 ? "—" : control.ToString(CultureInfo.InvariantCulture))} | {(family.Control.Length == 0 ? "—" : over.ToString(CultureInfo.InvariantCulture))} |{(good0 ? "" : " **FAILS**")}"));
+			Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {family.Name} | {family.Class} | {family.Ingredient} | {(family.Control.Length == 0 ? "—" : family.Control)} | same {same}/{family.Inputs.Length} | {(family.Control.Length == 0 ? "—" : $"differs {tells}/{family.Inputs.Length}")} | {parsers} | {fourth} | {grammars}, {readings} | {design}{(slower > 0 ? $" ({slower} read in more steps with the memo than the limit, the plain machine under it)" : "")} | {(family.Control.Length == 0 ? "—" : control.ToString(CultureInfo.InvariantCulture))} | {(family.Control.Length == 0 ? "—" : over.ToString(CultureInfo.InvariantCulture))} |{(good0 ? "" : " **FAILS**")}"));
 
 			if (first != null)
 				Console.WriteLine("    " + first);
 		}
 
 		context?.Unload();
+		context2?.Unload();
 
-		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"c0 families seed {seed}: {chosen.Length} families, {near} grammars near each x {inputs} inputs; {failed} FAIL (the design differs somewhere, or a control differs nowhere on its own inputs)"));
+		Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"c0 families seed {seed}: {chosen.Length} families, {near} grammars near each x {inputs} inputs; {failed} FAIL (the design differs somewhere, a control differs nowhere on its own inputs, or a parser of the generator answers otherwise than the model on them)"));
 
 		return failed == 0 ? 0 : 1;
 	}

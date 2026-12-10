@@ -40,6 +40,40 @@ static partial class C0Gate
 		new("c2-let",           "C2",      "a construct running to the right in a loop of the same rule, refused and accepted",     "",                "Start = E & ';'; E = P & ('+' & P)*; P = 'n' | 'l' & E", ["n+ln+ln!", "n+ln+ln;", "ln+n;"]),
 		new("c2-right",         "C2",      "the loop's element is the rule itself",                                                  "",                "Start = E & ';'; E = 'n' & ('+' & E)*", ["n+n+n!", "n+n+n;"]),
 		new("c2-dangling",      "C2",      "the dangling else",                                                                      "",                "Start = S & ';'; S = 'i' & S & ('e' & S)? | 'x'", ["iiiixexex!", "iiiixexex;", "iixex;"]),
+
+		// The mark of input that ran out. Nothing marks it inside a negative look (the engine does not write it there,
+		// the reader's look puts it back), so what is read inside one is a class of its own.
+		new("ranout-negative",         "ran-out", "nothing marks that the input ran out inside a negative look (a literal of several characters, the input cut short)",   "markinnegative", "R0 = ?!R1 & 'b'; R1 = 'acb'", ["ac", "a", "acb"], "outcome"),
+		new("ranout-negative-arena",   "ran-out", "the same, the look at a rule that calls itself: a look the engine keeps on its stack",                              "markinnegative", "R0 = ?!R1 & 'b'; R1 = 'acb' | 'c' & R1 & 'c'", ["ac", "cac", "c"], "outcome"),
+		new("ranout-negative-counted", "ran-out", "the same, the look at a counted rule",                                                                               "markinnegative", "R0 = ?!R1 & 'b'; R1 = (@Still & R1 & 'c')? & 'acb'", ["ac", "a", "acbc"], "outcome"),
+		new("ranout-class",            "ran-out", "what is read inside a negative look is a class of its own: read there and then inside a positive look",             "nonegclass",     "R0 = (?!R1 | ?=R1) & 'b'; R1 = 'acb'", ["ac", "a", "acb"], "outcome"),
+		new("ranout-class-arena",      "ran-out", "the same, a rule that calls itself",                                                                                 "nonegclass",     "R0 = (?!R1 | ?=R1) & 'b'; R1 = 'acb' | 'c' & R1 & 'c'", ["ac", "cac", "ca"], "outcome"),
+		new("ranout-class-counted",    "ran-out", "the same, a counted rule",                                                                                           "nonegclass",     "R0 = (?!R1 | ?=R1) & 'b'; R1 = (@Still & R1 & 'c')? & 'acb'", ["ac", "a", "acbc"], "outcome"),
+		new("ranout-three",            "ran-out", "a counted rule read under ?!, then under ?=, then outside",                                                         "nolook",         "R0 = ?!R1 & 'b' | ?=R1 & 'b' | R1 & 'b'; R1 = (@Still & R1 & 'c')? & 'acb'", ["ac", "a", "acbb"], "outcome"),
+		new("ranout-nested",           "ran-out", "a look inside a negative look is inside it",                                                                         "nonegclass",     "R0 = (?!(?=R1) | ?=R1) & 'b'; R1 = 'acb'", ["ac", "a"], "outcome"),
+
+		// Strengths: the strength a rule is read at is in its cell's key.
+		new("strength-cell",           "strength", "the strength a rule is read at is in the key: an operand read tightly, then the rule read at 0 from the same place", "nostrength",       "S = E & ';' | P & '!'; P = '-' & E; E = E & '+' & E & <<1 | '-' & E & >>4 | 'n'", ["-n+n!", "-n!", "-n+n;"], "inline"),
+		new("strength-cell-two",       "strength", "the same, two calls in a row of a rule with a prefix and a postfix",                                                  "nostrength",       "R0 = R2; R1 = 'b' | R1 & 'a' & >>1 | 'b' & R1 & >>3; R2 = R1 & R1", ["bbab", "bbb", "bab"], "inline"),
+		new("strength-level",          "strength", "an operand read one level tighter is not one read at the level",                                                      "strengthoffbyone", "R0 = { R2 } & 'aa'; R2 = R2 & 'a' & R2 & <<0 | 'a'", ["aaaaa", "aaa", "aaaaaaa"], "inline"),
+
+		// A served call under a capture, under what builds a value, under a guard: the value is the reading's that ends where it was served.
+		new("served-capture",          "served",  "a served call under a capture and a construction: the value built from it",                                          "rereadfirst",      "Start = Xs & 'c' | Xs & M & eof; Xs = ('a' | 'aa')+; M = 'a' & M & 'b' | 'ab'", ["aaab", "aaaabb", "aac"]),
+		new("served-turns",            "served",  "served calls in the turns of a repetition: the sequence of their values",                                           "rereadfirst",      "Start = (X & 'c')+ & 'd' | (X & 'ac')+ & 'e'; X = ('a' | 'aa')+", ["aaace", "aacaaace", "aacd"]),
+		new("served-guard",            "served",  "a guard asked of a served call's value",                                                                             "rereadfirst",      "R0 = R1 & 'c' | R1~2 & R1 & 'b'; R1 = ('a' | 'aa')+", ["aab", "aaab", "aaaab"]),
+
+		// Door #9: a choice that reads a recursion in both alternatives.
+		new("g9",                      "#9",      "a choice that reads a recursion in both alternatives, refused and accepted",                                         "",                 "Start = C & ';'; C = 'b'? & A | A; A = 'a' | 'h' & C", ["hhhhax", "hhhha;", "hbha;"]),
+		new("g9-tails",                "#9",      "the same with tails that differ",                                                                                    "",                 "Start = C & eof; C = A & 'x' | A & 'y'; A = 'a' | '(' & C & ')'", ["((ay)y)y!", "((ay)y)y", "(ax)y"]),
+
+		// Regular islands: a part with no call in it that reads a run several ways.
+		new("island-pure",             "island",  "a repetition that reads a run two ways, nothing in it observed",                                                    "",                 "Start = ('a' | 'aa')+ & 'b'", ["aaaac", "aaaab", "aab"]),
+		new("island-run",              "island",  "a run cut every way",                                                                                                "",                 "Start = ('a'+)* & 'b'", ["aaaac", "aaab", "b"]),
+		new("island-rule",             "island",  "the island is a rule's whole body: a cell over an island",                                                           "",                 "Start = Xs & 'b' | Xs & 'c'; Xs = ('a' | 'aa')+", ["aaaad", "aaac", "aab"]),
+		new("island-observed",         "island",  "the island's reading is observed: a guard reads which alternatives it took",                                         "",                 "Start = Xs~2 & 'b' | Xs & 'c'; Xs = ('a' | 'aa')+", ["aaab", "aaac", "aab"]),
+
+		// A counted rule written with its choice in place: the rules the count is kept for are the ones written.
+		new("count-inline",            "counts",  "a counted rule with its choice in place: the count is kept for the rule as written",                                "nokappa",          "R0 = (@Still & R0 | 'a')+", ["aa", "a", "aaa"], "inline"),
 	];
 
 	/// <summary>The doors of the design, each with the input that grows: what the generator's parsers read in exponential time today.</summary>
