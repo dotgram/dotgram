@@ -759,6 +759,106 @@ static class Determinism
 	}
 
 	/// <summary>
+	/// Whether the seam read twice in a row reads what it reads once: from every place a reading of it may end, a
+	/// reading begun there ends only where a reading begun at the first place could, and the empty reading is one of
+	/// them. Then <c>seam &amp; seam</c> is <c>seam</c>, and what follows a seam that only the same seam follows is
+	/// what follows the second one (<see cref="FollowSets.Continuation.Joined"/>).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A star with no most holds it always: a reading of it from where one ended is more turns of the same run, read
+	/// from the first place too. So does a star in braces, which reads its longest run, and nothing more where that
+	/// ended. An optional holds it where its body is read again only as nothing, or not at all, where a reading of it
+	/// ended: a run in braces, <c>Std.Spacing?</c>, which stopped because no further turn could be read; or a body
+	/// that holds it itself. Each of them only where what a turn reads is decided by the text and the place alone,
+	/// not by what was read before (<see cref="ByPlace"/>). Comments are a run like any other:
+	/// <c>(Std.Spacing | Std.LineComment("#"))*</c> holds it, <c>Std.Spacing? &amp; Comment?</c> does not.
+	/// </para>
+	/// <para>
+	/// Not a seam that must read something — <c>Std.Spacing</c> read twice reads nothing at all — and not an optional
+	/// of one character, <c>' '?</c>, read twice over two spaces.
+	/// </para>
+	/// </remarks>
+	internal static bool ReadsOnce(RuleSymbol seam, RecognitionGraph graph)
+	{
+		if (graph is null)
+			throw new ArgumentNullException(nameof(graph));
+
+		if (!graph.SeamsReadOnce.TryGetValue(seam, out var known))
+			graph.SeamsReadOnce[seam] = known = graph.Bodies.TryGetValue(seam, out var body) && Twice(body, [seam]);
+
+		return known;
+
+		bool Twice(Node node, HashSet<RuleSymbol> seen)
+		{
+			switch (node)
+			{
+				case Node.Empty:
+					return true;
+
+				case Node.Repeat(var turn, 0, null):
+					return ByPlace(turn, graph, []);
+
+				case Node.Atomic(Node.Repeat(var run, 0, null)):
+					return ByPlace(run, graph, []);
+
+				case Node.Repeat(var body, 0, 1):
+					return ByPlace(body, graph, []) && (Exhausts(body, []) || Twice(body, seen));
+
+				case Node.Call(var called, { Count: 0 }) when seen.Add(called) && graph.Bodies.TryGetValue(called, out var named):
+					return Twice(named, seen);
+
+				default:
+					return false;
+			}
+		}
+
+		// A run in braces with no most, written in place or as a rule that is one: where a reading of it ended no turn
+		// could be read, so read again there it reads nothing or fails.
+		bool Exhausts(Node node, HashSet<RuleSymbol> seen)
+		{
+			return node switch
+			{
+				Node.Atomic(Node.Repeat(_, _, null)) => true,
+				Node.Call(var called, { Count: 0 })  => seen.Add(called) && graph.Bodies.TryGetValue(called, out var named) && Exhausts(named, seen),
+				_                                    => false,
+			};
+		}
+	}
+
+	/// <summary>
+	/// Whether what a node reads is decided by the text and the place it begins alone: characters, literals, looks,
+	/// braces, choices without a selector, repetitions and calls of rules that are these. Not a guard, a condition, a
+	/// reference to a bound text, a count, a mark or anything the host writes, which may answer by what was read before.
+	/// </summary>
+	static bool ByPlace(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
+	{
+		switch (node)
+		{
+			case Node.Element or Node.Literal or Node.Empty or Node.Behind or Node.Glue:
+				return true;
+
+			case Node.Lookahead(_, var seenAhead): return ByPlace(seenAhead, graph, seen);
+			case Node.Atomic(var kept):            return ByPlace(kept, graph, seen);
+			case Node.Repeat(var turn, _, _):      return ByPlace(turn, graph, seen);
+			case Node.Capture(_, var captured):    return ByPlace(captured, graph, seen);
+
+			case Node.Sequence(var parts):
+				return parts.All(part => ByPlace(part, graph, seen));
+
+			case Node.Choice { Selection: null } choice:
+				return choice.Nodes.All(alternative => ByPlace(alternative, graph, seen));
+
+			case Node.Call(var called, var arguments):
+				return arguments.All(argument => ByPlace(argument, graph, seen)) &&
+					(!seen.Add(called) || graph.Bodies.TryGetValue(called, out var body) && ByPlace(body, graph, seen));
+
+			default:
+				return false;
+		}
+	}
+
+	/// <summary>
 	/// Where a repetition of a unit may stop short of a reading it took: before what a turn begins with, where the
 	/// turn reads one way only; anywhere the unit reads, where it may read more.
 	/// </summary>

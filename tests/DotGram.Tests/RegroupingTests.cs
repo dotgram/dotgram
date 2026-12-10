@@ -35,7 +35,8 @@ public sealed class RegroupingTests
 		""";
 
 	internal static GramCompilation Compiled(
-		string grammar, bool direct = true, bool regroup = true, bool countRules = false, CarrierKind carrier = CarrierKind.Auto, bool seamStops = true)
+		string grammar, bool direct = true, bool regroup = true, bool countRules = false, CarrierKind carrier = CarrierKind.Auto, bool seamStops = true,
+		bool joinSeams = true)
 	{
 		return GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -45,6 +46,7 @@ public sealed class RegroupingTests
 			CountRules        = countRules,
 			SettleRegroupings = regroup,
 			NarrowSeamStops   = seamStops,
+			JoinSeams         = joinSeams,
 			SymbolResolver    = PermissiveSymbolResolver.Instance,
 			CSharpScanner     = RoslynCSharpScanner.Instance,
 		});

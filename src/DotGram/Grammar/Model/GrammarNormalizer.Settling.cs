@@ -37,6 +37,9 @@ sealed partial class GrammarNormalizer
 	/// <summary>What <see cref="RecognitionGraph.NarrowsSeamStops"/> will say, here and in the graph made at the end.</summary>
 	bool _seamStops = true;
 
+	/// <summary>What <see cref="RecognitionGraph.JoinsSeams"/> will say, here and in the graph made at the end.</summary>
+	bool _joinSeams = true;
+
 	/// <summary>
 	/// Gives a rule that ends in a run which gives characters back a copy that does not, for the
 	/// places it is called from where nothing could take a character it gave back.
@@ -301,6 +304,7 @@ sealed partial class GrammarNormalizer
 			PositionalSplit  = _positionalFollow && _positionalSplit,
 			NarrowsBehind    = _behind,
 			NarrowsSeamStops = _seamStops,
+			JoinsSeams       = _joinSeams,
 		};
 	}
 

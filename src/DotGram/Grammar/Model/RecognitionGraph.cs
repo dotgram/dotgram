@@ -1110,6 +1110,16 @@ sealed class RecognitionGraph(
 	/// </summary>
 	public bool NarrowsSeamStops { get; init; } = true;
 
+	/// <summary>
+	/// Whether a seam read right after the same seam is taken as part of that one, where the seam reads the same read
+	/// twice as once (<c>Determinism.ReadsOnce</c>, <c>FollowSets.Continuation.Joined</c>). On wherever a graph is made,
+	/// unless the normalizer was asked otherwise (<see cref="GramCompilerOptions.JoinSeams"/>).
+	/// </summary>
+	public bool JoinsSeams { get; init; } = true;
+
+	/// <summary>Which seams read the same read twice as once (<c>Determinism.ReadsOnce</c>), as asked. A memo, not model state.</summary>
+	internal Dictionary<RuleSymbol, bool> SeamsReadOnce { get; } = [];
+
 	/// <summary>What <see cref="Regrouping"/> found, once worked out. A memo, not model state.</summary>
 	internal Regrouping.Report? Regrouped { get; set; }
 

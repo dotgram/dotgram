@@ -248,6 +248,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.NarrowSeamStops"/>
 	public bool NarrowSeamStops { get => Grammar.NarrowSeamStops; set => Grammar.NarrowSeamStops = value; }
 
+	/// <inheritdoc cref="GrammarOptions.JoinSeams"/>
+	public bool JoinSeams { get => Grammar.JoinSeams; set => Grammar.JoinSeams = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -402,6 +405,14 @@ sealed class GrammarOptions
 	/// input alike.
 	/// </summary>
 	public bool NarrowSeamStops { get; set; } = true;
+
+	/// <summary>
+	/// Whether a seam read right after the same seam is taken as part of that one where the seam reads the same read
+	/// twice as once (<c>Determinism.ReadsOnce</c>): what follows the first is then what follows the second
+	/// (<c>FollowSets.Continuation.Joined</c>). On by default and not offered in the attribute; off is for a test that
+	/// holds the parser with it to the parser without it, which answers every input alike.
+	/// </summary>
+	public bool JoinSeams { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,

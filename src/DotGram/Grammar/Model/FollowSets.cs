@@ -154,6 +154,38 @@ static class FollowSets
 		/// </summary>
 		internal FirstSets.First? Behind { get; init; }
 
+		/// <summary>
+		/// What the continuation can begin with where a reading of the seam has just ended, every seam it leads with read as
+		/// part of that one; null where that is what <see cref="Plain"/> says.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A seam that reads the same read twice as once (<see cref="Determinism.ReadsOnce"/>) and stands right before the
+		/// same seam is that one seam: <c>trivia = Std.Spacing?</c> woven before the <c>else</c> of
+		/// <c>"if" &amp; c &amp; E &amp; ("else" &amp; E)?</c>, where no <c>else</c> follows, and again before the
+		/// <c>';'</c> after the statement. So what follows the first, past it, is what follows the second past it, the
+		/// <c>';'</c>, and not the spaces the second would read, which the first has read already. Told past the seam
+		/// (<see cref="AfterSeam"/>), those spaces said that what follows a loop of operators inside the statement could
+		/// begin inside the run the loop's next turn reads first, and the loop was never shown to give nothing back.
+		/// </para>
+		/// <para>
+		/// Worked out where the graph <see cref="RecognitionGraph.JoinsSeams"/> and the seam reads once: composed through a
+		/// sequence, a choice and a repetition as the other halves are, a call of a rule that begins with the seam taken
+		/// past it, and anything else taken as not leading with the seam. Null everywhere else, and wherever a
+		/// continuation is built by hand, which claims nothing.
+		/// </para>
+		/// </remarks>
+		internal FirstSets.First? Joined { get; init; }
+
+		/// <summary>What <see cref="Joined"/> says, or <see cref="Plain"/> where it says nothing.</summary>
+		internal FirstSets.First JoinedOrPlain => Joined ?? Plain;
+
+		/// <summary>This continuation, beginning with <paramref name="joined"/> past a seam read right before it: nothing said where that is the plain half.</summary>
+		internal Continuation JoinedAs(FirstSets.First? joined)
+		{
+			return joined is null || FirstSets.Same(joined, Plain) ? this with { Joined = null } : this with { Joined = joined };
+		}
+
 		/// <summary>What the continuation can begin with after a character of <see cref="RefusedBehind"/>.</summary>
 		internal FirstSets.First BeginsAfterRefused => BeginsBehind ?? Plain;
 
@@ -180,6 +212,9 @@ static class FollowSets
 				joined = joined.NarrowedBehind(
 					BeginsAfterRefused.Or(other.BeginsAfterRefused), RefusedBehind.And(other.RefusedBehind));
 
+			if (Joined is not null || other.Joined is not null)
+				joined = joined.JoinedAs(JoinedOrPlain.Or(other.JoinedOrPlain));
+
 			return View is null && other.View is null
 				? joined
 				: joined with { View = new Split(Taught.Or(other.Taught)) };
@@ -188,6 +223,7 @@ static class FollowSets
 		public bool Covers(Continuation other)
 		{
 			return Plain.Covers(other.Plain) && AfterSeam.Covers(other.AfterSeam) && Lead.Covers(other.Lead) &&
+				(Joined is null && other.Joined is null || JoinedOrPlain.Covers(other.JoinedOrPlain)) &&
 				(Behind is null && other.Behind is null ||
 					BeginsAfterRefused.Covers(other.BeginsAfterRefused) && other.RefusedBehind.Covers(RefusedBehind)) &&
 				(View is null && other.View is null || Taught.Covers(other.Taught));
@@ -1048,10 +1084,16 @@ static class FollowSets
 		}
 	}
 
-	/// <summary>The two character halves, which is what this answered before there was a third.</summary>
+	/// <summary>
+	/// The two character halves, which is what this answered before there was a third, and what the continuation begins
+	/// with past a seam read right before it (<see cref="Continuation.Joined"/>).
+	/// </summary>
 	static Continuation Characters(
 		Node node, Continuation after, RecognitionGraph graph, RuleSymbol? seam)
 	{
+		// Whether a seam read right after the seam is part of that one: then Joined is worked out, and is null otherwise.
+		var joins = seam is not null && graph.JoinsSeams && Determinism.ReadsOnce(seam, graph);
+
 		switch (node)
 		{
 			// The end: it reads nothing, and nothing after it can be read.
@@ -1060,8 +1102,21 @@ static class FollowSets
 
 			// The seam itself, standing first: what follows once it has been read is the
 			// old continuation as it plainly was. That is the definition of the other half.
+			// Where the seam reads once, a seam the old continuation leads with is part of
+			// this reading, so past it the old continuation begins as it does past that one
+			// (Continuation.Joined). Both answers hold, and the half is what both admit.
 			case Node.Call(var called, _) when seam is not null && ReferenceEquals(called, seam):
-				return new Continuation(Plainly(node, after.Plain, graph), FirstSets.Past(node, after.Plain, graph));
+			{
+				var past = FirstSets.Past(node, after.Plain, graph);
+
+				if (!joins)
+					return new Continuation(Plainly(node, after.Plain, graph), past);
+
+				return new Continuation(
+					Plainly(node, after.Plain, graph),
+					after.Joined is { } joined ? past.And(FirstSets.Past(node, joined, graph)) : past)
+					.JoinedAs(FirstSets.Past(node, after.JoinedOrPlain, graph));
+			}
 
 			// A rule of the same namespace that begins by reading the seam: past it, what the
 			// rest of the rule begins with. A publication's rule is entered after the seam and
@@ -1071,9 +1126,18 @@ static class FollowSets
 				graph.Bodies.TryGetValue(called, out var calledBody) &&
 				Unwrapped(calledBody) is Node.Sequence(var calledParts) && calledParts.Count > 1 &&
 				calledParts[0] is Node.Call(var leading, _) && ReferenceEquals(leading, seam):
-				return new Continuation(
-					Plainly(node, after.Plain, graph),
-					Plainly(new Node.Sequence([.. calledParts.Skip(1)]), after.Plain, graph));
+			{
+				var rest = new Node.Sequence([.. calledParts.Skip(1)]);
+				var past = Plainly(rest, after.Plain, graph);
+
+				if (!joins)
+					return new Continuation(Plainly(node, after.Plain, graph), past);
+
+				var joined = Plainly(rest, after.JoinedOrPlain, graph);
+
+				return new Continuation(Plainly(node, after.Plain, graph), after.Joined is null ? past : past.And(joined))
+					.JoinedAs(joined);
+			}
 
 			// Structure is walked rather than summarized, or a sequence that merely leads
 			// with the seam would be taxed for beginning with trivia characters — which is
@@ -1100,11 +1164,11 @@ static class FollowSets
 				// stopped. So a positional stop carried through one of its cases is anything
 				// (FirstSets.Past), as it is past every other node that can refuse reading nothing.
 				if (choice.Selection is not null)
-					merged = merged with
+					merged = (merged with
 					{
 						Plain     = merged.Plain.Stops ? FirstSets.First.All : merged.Plain,
 						AfterSeam = merged.AfterSeam.Stops ? FirstSets.First.All : merged.AfterSeam,
-					};
+					}).JoinedAs(merged.Joined is { Stops: true } ? FirstSets.First.All : merged.Joined);
 
 				return merged;
 			}
@@ -1123,9 +1187,14 @@ static class FollowSets
 				// Past a refusal of one character, a positional stop is where that character is not
 				// (FirstSets.Past), and a give-back that wants what follows to succeed on a character
 				// the refusal refused wants nothing: its own characters are not added there.
-				var plain = !positive && after.Plain.Stops && FirstSets.Refused(node, graph) is not null
-					? Plainly(node, after.Plain, graph)
-					: read.Or(Plainly(node, after.Plain, graph));
+				FirstSets.First Begins(FirstSets.First following)
+				{
+					return !positive && following.Stops && FirstSets.Refused(node, graph) is not null
+						? Plainly(node, following, graph)
+						: read.Or(Plainly(node, following, graph));
+				}
+
+				var plain = Begins(after.Plain);
 
 				var seamFirst = seam is not null && graph.Bodies.TryGetValue(seam, out var body)
 					? FirstSets.Of(body, graph)
@@ -1133,7 +1202,8 @@ static class FollowSets
 
 				var past = read.Overlaps(seamFirst) ? FirstSets.First.All : read;
 
-				return new Continuation(plain, past.Or(FirstSets.Past(node, after.AfterSeam, graph)));
+				return new Continuation(plain, past.Or(FirstSets.Past(node, after.AfterSeam, graph)))
+					.JoinedAs(joins && after.Joined is { } joined ? Begins(joined) : null);
 			}
 
 			case Node.Capture(_, var captured):  return Precedes(captured, after, graph, seam);
@@ -1154,7 +1224,8 @@ static class FollowSets
 
 				return new Continuation(
 					plain,
-					min is CountBound.Items(> 0) ? turn.AfterSeam : turn.AfterSeam.Or(after.AfterSeam));
+					min is CountBound.Items(> 0) ? turn.AfterSeam : turn.AfterSeam.Or(after.AfterSeam))
+					.JoinedAs(Turned(turn, min is CountBound.Items(> 0)));
 			}
 
 			// A turn is either taken — and then it stands before another turn or before the
@@ -1170,7 +1241,8 @@ static class FollowSets
 
 				return new Continuation(
 					plain,
-					min == 0 ? turn.AfterSeam.Or(after.AfterSeam) : turn.AfterSeam);
+					min == 0 ? turn.AfterSeam.Or(after.AfterSeam) : turn.AfterSeam)
+					.JoinedAs(Turned(turn, min > 0));
 			}
 
 			default:
@@ -1178,8 +1250,11 @@ static class FollowSets
 				var plain = Plainly(node, after.Plain, graph);
 				var first = FirstSets.Of(node, graph);
 
+				// Past a seam read right before, a node that is not the seam begins as it plainly does.
+				var joined = joins && after.Joined is { } ahead ? Plainly(node, ahead, graph) : null;
+
 				if (first.Nothing)
-					return after with { Plain = plain, AfterSeam = FirstSets.Past(node, after.AfterSeam, graph) };
+					return (after with { Plain = plain, AfterSeam = FirstSets.Past(node, after.AfterSeam, graph) }).JoinedAs(joined);
 
 				// A leaf that does not lead with the seam. A turn's seam may still have
 				// consumed input where this continuation would have to begin, so its first
@@ -1194,8 +1269,19 @@ static class FollowSets
 
 				return new Continuation(
 					plain,
-					FirstSets.Nullable(node, graph) ? past.Or(FirstSets.Past(node, after.AfterSeam, graph)) : past);
+					FirstSets.Nullable(node, graph) ? past.Or(FirstSets.Past(node, after.AfterSeam, graph)) : past)
+					.JoinedAs(joined);
 			}
+		}
+
+		// A repetition past a seam read right before it: a turn, whose own seam is part of that one, or where it may take
+		// none, what follows it. Said only where either says something the plain half does not.
+		FirstSets.First? Turned(Continuation turn, bool must)
+		{
+			if (!joins || turn.Joined is null && after.Joined is null)
+				return null;
+
+			return must ? turn.JoinedOrPlain : turn.JoinedOrPlain.Or(after.JoinedOrPlain);
 		}
 	}
 

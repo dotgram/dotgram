@@ -487,6 +487,7 @@ sealed partial class GrammarNormalizer
 			Powers = _powers,
 			Ceilings = _ceilings,
 			NarrowsSeamStops = _seamStops,
+			JoinsSeams = _joinSeams,
 		};
 	}
 

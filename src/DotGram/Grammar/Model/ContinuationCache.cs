@@ -20,9 +20,13 @@ sealed class ContinuationCache
 	/// two continuations alike in every other half and not in that one are two answers to whether a
 	/// run gives back, and to what stands before a node. Minus one where nothing is narrowed.
 	/// </para>
+	/// <para>
+	/// And what it begins with past a seam read right before it (<see cref="FollowSets.Continuation.Joined"/>): what a
+	/// seam before it is followed by. Minus one where that is the plain half.
+	/// </para>
 	/// </remarks>
 	internal readonly record struct Key(
-		Node Node, RuleSymbol? Seam, int Plain, int AfterSeam, FollowSets.Lead Lead, int BeginsBehind, int Behind);
+		Node Node, RuleSymbol? Seam, int Plain, int AfterSeam, FollowSets.Lead Lead, int BeginsBehind, int Behind, int Joined);
 
 	sealed class Keys : IEqualityComparer<Key>
 	{
@@ -30,7 +34,7 @@ sealed class ContinuationCache
 		{
 			return ReferenceEquals(x.Node, y.Node) &&
 			ReferenceEquals(x.Seam, y.Seam) && x.Plain == y.Plain && x.AfterSeam == y.AfterSeam &&
-			x.Lead.Equals(y.Lead) && x.BeginsBehind == y.BeginsBehind && x.Behind == y.Behind;
+			x.Lead.Equals(y.Lead) && x.BeginsBehind == y.BeginsBehind && x.Behind == y.Behind && x.Joined == y.Joined;
 		}
 
 		public int GetHashCode(Key key)
@@ -40,7 +44,7 @@ sealed class ContinuationCache
 				var hash = RuntimeHelpers.GetHashCode(key.Node);
 				hash = hash * 31 + (key.Seam is null ? 0 : RuntimeHelpers.GetHashCode(key.Seam));
 				hash = (hash * 31 + key.Plain) * 31 + key.AfterSeam;
-				hash = (hash * 31 + key.BeginsBehind) * 31 + key.Behind;
+				hash = ((hash * 31 + key.BeginsBehind) * 31 + key.Behind) * 31 + key.Joined;
 				return hash * 31 + key.Lead.GetHashCode();
 			}
 		}
@@ -108,6 +112,7 @@ sealed class ContinuationCache
 		return new(
 			node, seam, Identify(following.Plain), Identify(following.AfterSeam), following.Lead,
 			following.BeginsBehind is { } begins ? Identify(begins) : -1,
-			following.Behind is { } behind ? Identify(behind) : -1);
+			following.Behind is { } behind ? Identify(behind) : -1,
+			following.Joined is { } joined ? Identify(joined) : -1);
 	}
 }
