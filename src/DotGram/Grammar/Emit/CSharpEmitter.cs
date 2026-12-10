@@ -1984,6 +1984,13 @@ static partial class CSharpEmitter
 		{
 			file.Methods(machine.RenderReader(compiled.Publications));
 
+			// The scanners a reader asks before a rule's method (Machine.ScanFirst) are methods of their own, the same
+			// as when the engine or a flat method calls them.
+			var scanners = machine.RenderReaderScanners();
+
+			if (scanners.Length > 0)
+				file.Write(scanners);
+
 			return;
 		}
 
