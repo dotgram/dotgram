@@ -179,6 +179,28 @@ sealed class LexicalAutomaton
 	}
 
 	/// <summary>
+	/// Whether every pattern's sets could be gathered, the alphabet they make, and how many rules'
+	/// bodies that read: what a test holds the alphabet's walk to, without building the machine.
+	/// Where <paramref name="remembers"/> is false, a rule read through is read again wherever it is
+	/// met, as the walk once did: the reference the test compares with.
+	/// </summary>
+	internal static bool Gathers(
+		RecognitionGraph graph, IReadOnlyList<Node> patterns, bool remembers, List<string> blocked,
+		out IReadOnlyList<CharRange> atoms, out int walked)
+	{
+		var builder  = new Builder(graph, blocked, null) { Remembers = remembers };
+		var gathered = true;
+
+		foreach (var pattern in patterns)
+			gathered = gathered && builder.Gather(pattern, []);
+
+		atoms  = builder.Alphabet();
+		walked = builder.Walked;
+
+		return gathered;
+	}
+
+	/// <summary>
 	/// What building a machine larger than a lexer is built for ends in, wherever it is asked.
 	/// </summary>
 	/// <remarks>
@@ -215,6 +237,21 @@ sealed class LexicalAutomaton
 
 		readonly List<FirstSets.First> _sets = [];
 		IReadOnlyList<CharRange>       _atoms = [];
+
+		// The rules whose bodies Gather has read through to the end and found a pattern (Gather).
+		readonly HashSet<RuleSymbol> _gathered = [];
+
+		/// <summary>How many rules' bodies <see cref="Gather"/> read, for a test to count its work by.</summary>
+		public int Walked;
+
+		/// <summary>Whether <see cref="Gather"/> keeps what it has read through; a test turns it off.</summary>
+		public bool Remembers = true;
+
+		/// <summary>The partition of what <see cref="Gather"/> has gathered so far, for a test.</summary>
+		public IReadOnlyList<CharRange> Alphabet()
+		{
+			return Partition(_sets);
+		}
 
 		int State()
 		{
@@ -257,7 +294,31 @@ sealed class LexicalAutomaton
 		// ── The alphabet ─────────────────────────────────────────────────────────────
 
 		/// <summary>Every set a pattern tests, so the partition can be taken over them.</summary>
-		bool Gather(Node node, HashSet<RuleSymbol> inside)
+		/// <remarks>
+		/// <para>
+		/// <paramref name="inside"/> is the path of rules down to the node: a rule met again on it
+		/// reaches itself and is refused. A rule read through to the end without a refusal is not
+		/// read again wherever else it is met (<see cref="_gathered"/>): what it adds to the sets
+		/// depends on its body alone, and the partition reads the sets as a set, so a second reading
+		/// adds nothing it does not already hold. Nor can a second reading refuse what the first
+		/// did not. A refusal of a shape reads only the node. A rule met again on the path below it
+		/// now, and not met in its first reading, is the walk's to find: that rule is on the path,
+		/// so it reaches the rule read before, which reaches it in turn. If the rule on the path
+		/// was open when the first reading ran, that reading met it on the path and refused. If it
+		/// was not yet entered, that reading entered it and met the rule it began at on its path.
+		/// Either way the first reading did not end without a refusal, and a rule read through is
+		/// never entered again, so it is never the one on the path. So the walk refuses where
+		/// the walk that kept only its path refused, with the same words, and reads each rule once.
+		/// </para>
+		/// <para>
+		/// With only the path for its memory, a rule was read again from every place it was met:
+		/// tokens each calling the next in two alternatives (<c>T0 = 'a' &amp; T1 | 'b' &amp; T1</c> and so
+		/// on down) were read twice the depth's power times, and twenty-two levels took the
+		/// generator twenty seconds and over a gigabyte before the machine they make was found too
+		/// large to build.
+		/// </para>
+		/// </remarks>
+		public bool Gather(Node node, HashSet<RuleSymbol> inside)
 		{
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 			if (DeepStack.Low)
@@ -282,6 +343,9 @@ sealed class LexicalAutomaton
 					return true;
 
 				case Node.Call(var called, _):
+					if (Remembers && _gathered.Contains(called))
+						return true;
+
 					if (!inside.Add(called))
 						return Refuse(
 							$"{called.Name} reaches itself, so it is not a lexical pattern. Begin the terminal " +
@@ -291,9 +355,14 @@ sealed class LexicalAutomaton
 					if (!graph.Bodies.TryGetValue(called, out var body))
 						return Refuse($"{called.Name} has no body to read");
 
+					Walked++;
+
 					var reached = Gather(body, inside);
 
 					inside.Remove(called);
+
+					if (reached)
+						_gathered.Add(called);
 
 					return reached;
 
