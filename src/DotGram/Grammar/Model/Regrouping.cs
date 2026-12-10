@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 using DotGram.Grammar.Binding;
@@ -100,6 +101,9 @@ static class Regrouping
 
 	static readonly Report None = new([]);
 
+	/// <summary>Where a graph's report stands while it is worked out.</summary>
+	static readonly Report Finding = new([]);
+
 	/// <summary>Whether a turn of this repetition is never given back, by what is said above.</summary>
 	public static bool Settles(Node.Repeat repeat, RecognitionGraph graph)
 	{
@@ -120,10 +124,13 @@ static class Regrouping
 		if (graph.OverKinds)
 			return None;
 
+		// Nothing the search asks comes back here. If it did, the answer would be "not settled" for the moment, and
+		// Determinism's cache of NeverGivesBack would keep that answer for good, whatever the search then found.
+		Debug.Assert(!ReferenceEquals(graph.Regrouped, Finding), "Regrouping asked of a graph while it is being worked out.");
+
 		if (graph.Regrouped is not { } report)
 		{
-			// Said empty first: a proof asked on the way is answered by the plain one.
-			graph.Regrouped = None;
+			graph.Regrouped = Finding;
 			graph.Regrouped = report = new Report(Find(graph));
 		}
 
