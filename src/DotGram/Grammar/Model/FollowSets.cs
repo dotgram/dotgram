@@ -165,8 +165,17 @@ static class FollowSets
 		/// <paramref name="behind"/> stands before it; nothing narrowed where that says nothing
 		/// a proof could use.
 		/// </summary>
+		/// <remarks>
+		/// What it begins with behind a word is a narrowing of what it begins with at all, and is
+		/// kept inside <see cref="Plain"/>: then forgetting the narrowing, which <see cref="Or"/>
+		/// does where nothing a proof could use is left of it, says no less than the narrowing did,
+		/// and the join stays above both of its operands (<see cref="Covers"/>).
+		/// </remarks>
 		internal Continuation NarrowedBehind(FirstSets.First begins, FirstSets.First behind)
 		{
+			if (!Plain.Covers(begins))
+				begins = begins.And(Plain);
+
 			return !behind.IsKnown || begins.Anything || begins.Stops
 				? this with { BeginsBehind = null, Behind = null }
 				: this with { BeginsBehind = begins, Behind = behind };
@@ -185,12 +194,55 @@ static class FollowSets
 				: joined with { View = new Split(Taught.Or(other.Taught)) };
 		}
 
+		/// <summary>
+		/// Whether this already says everything that one does: the order the fixed point in
+		/// <see cref="Settle"/> climbs, and stops climbing where a contribution adds nothing.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// It has to agree with <see cref="Or"/>: the join covers both of what it joins, and this
+		/// says no more than what each character before the continuation lets it begin with. A join
+		/// that absorbs a contribution and an order that says the contribution is still news send
+		/// the walk round for ever. They parted over the narrowing behind a word. The join forgets a narrowing
+		/// nothing can use — what it begins with grown to anything, or two narrowings behind no
+		/// character in common — and the order compared the narrowings as they were written, so a
+		/// rule whose follow had forgotten one was never covered by a contribution that carried one.
+		/// <c>wordboundary</c>, a look at a recursive rule and a word literal after the call back
+		/// were enough.
+		/// </para>
+		/// <para>
+		/// So the narrowing is compared by what it says for each character that may stand before
+		/// the continuation: what it may begin with there (<see cref="BeginsAfterRefused"/> for a
+		/// character of <see cref="RefusedBehind"/>, <see cref="Plain"/> for any other), held to
+		/// cover the other's, region by region. With the join an upper bound in that order, every
+		/// change a contribution makes is a step up a lattice of finite height, and the walk ends.
+		/// </para>
+		/// </remarks>
 		public bool Covers(Continuation other)
 		{
 			return Plain.Covers(other.Plain) && AfterSeam.Covers(other.AfterSeam) && Lead.Covers(other.Lead) &&
-				(Behind is null && other.Behind is null ||
-					BeginsAfterRefused.Covers(other.BeginsAfterRefused) && other.RefusedBehind.Covers(RefusedBehind)) &&
+				CoversBehind(other) &&
 				(View is null && other.View is null || Taught.Covers(other.Taught));
+		}
+
+		/// <summary>
+		/// Whether, for every character that may stand before the continuation, this may begin with
+		/// everything that one may begin with there (<see cref="Covers"/>). Where neither stands
+		/// behind a narrowed character, the plain halves say it, and they are compared beside this.
+		/// </summary>
+		bool CoversBehind(Continuation other)
+		{
+			if (Behind is null && other.Behind is null)
+				return true;
+
+			var mine   = RefusedBehind;
+			var theirs = other.RefusedBehind;
+
+			// Behind a character both narrow, behind one only this narrows, and behind one only
+			// that narrows: each region holds, or is empty.
+			return (!mine.Overlaps(theirs) || BeginsAfterRefused.Covers(other.BeginsAfterRefused)) &&
+				(theirs.Covers(mine) || BeginsAfterRefused.Covers(other.Plain)) &&
+				(mine.Covers(theirs) || Plain.Covers(other.BeginsAfterRefused));
 		}
 
 		/// <summary>
@@ -519,6 +571,20 @@ static class FollowSets
 		}
 	}
 
+	/// <summary>The fixed point: what may follow each rule, grown from the publications until no call site adds to it.</summary>
+	/// <remarks>
+	/// <para>
+	/// It ends because every change is a step up. A rule's follow is replaced only by its join with
+	/// a contribution it does not cover, and the join covers both (<see cref="Continuation.Covers"/>),
+	/// so the new follow is strictly above the old one. What it can be is finite: sets of characters
+	/// cut from the classes and literals the grammar writes, with the end and the stop beside them;
+	/// a lead, which is nothing, one node, or unknown, with its padding and three flags; what it
+	/// begins with behind each such set of characters; and all of that once more as the view. Over
+	/// <c>A</c> pieces of the character space that is a height of the order of <c>A²</c> for each
+	/// rule, so the walk takes at most that many bodies a rule, on top of the one walk each rule
+	/// begins with (<see cref="RecognitionGraph.FollowWalks"/>).
+	/// </para>
+	/// </remarks>
 	static IReadOnlyDictionary<RuleSymbol, Continuation> Settle(RecognitionGraph graph)
 	{
 		var follow = new Dictionary<RuleSymbol, Continuation>();
@@ -631,6 +697,7 @@ static class FollowSets
 
 			queued.Remove(rule);
 			commits = !graph.OverKinds || rule.GivesBack;
+			graph.FollowWalks++;
 
 			if (graph.Bodies.TryGetValue(rule, out var body))
 				Contribute(body, follow[rule], SeamOf(rule, graph));
@@ -641,12 +708,14 @@ static class FollowSets
 			// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 			if (DeepStack.Low)
 			{
-				DeepStack.Run(() =>
-				{
-					Contribute(node, after, seam);
+				DeepStack.Run(
+					static state =>
+					{
+						state.Contribute(state.Node, state.After, state.Seam);
 
-					return true;
-				});
+						return true;
+					},
+					(Contribute: (Action<Node, Continuation, RuleSymbol?>)Contribute, Node: node, After: after, Seam: seam));
 
 				return;
 			}
@@ -758,7 +827,9 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Precedes(node, after, graph, seam));
+			return DeepStack.Run(
+				static state => Precedes(state.Node, state.After, state.Graph, state.Seam),
+				(Node: node, After: after, Graph: graph, Seam: seam));
 
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
@@ -807,7 +878,8 @@ static class FollowSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => LeadOf(node, after, graph));
+			return DeepStack.Run(
+				static state => LeadOf(state.Node, state.After, state.Graph), (Node: node, After: after, Graph: graph));
 
 		if (AtEnd(node, graph))
 			return Lead.Ending;
@@ -983,6 +1055,12 @@ static class FollowSets
 			{
 				var turn = Precedes(body, new Continuation(made.Plain, FirstSets.First.All), graph, seam);
 
+				// Where neither the turn nor, past a run that may take none, what follows it narrows
+				// anything, every character is left the plain half: what NarrowedBehind would say of
+				// the sets below, without working them out.
+				if (turn.Behind is null && (min > 0 || after.Behind is null))
+					return made with { BeginsBehind = null, Behind = null };
+
 				return min == 0
 					? made.NarrowedBehind(
 						turn.BeginsAfterRefused.Or(after.BeginsAfterRefused), turn.RefusedBehind.And(after.RefusedBehind))
@@ -993,7 +1071,9 @@ static class FollowSets
 				return made with { BeginsBehind = null, Behind = null };
 
 			default:
-				return FirstSets.Nullable(node, graph)
+				// What follows narrows nothing, so neither does a node that may read nothing before it:
+				// asked first, since the first set below is worked out afresh for every node it is asked of.
+				return after.Behind is not null && FirstSets.Nullable(node, graph)
 					? made.NarrowedBehind(FirstSets.Precedes(node, after.BeginsAfterRefused, graph), after.RefusedBehind)
 					: made with { BeginsBehind = null, Behind = null };
 		}

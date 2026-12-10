@@ -298,7 +298,11 @@ namespace DotGram.Examples.Languages;
 
 	Argument : @GramExpr = i: Int => @(new GramRef(i)) | a: Alternative => @(a)
 
-	Reference : @GramExpr = text: ('@'? & Name & TypeArgs?) => @(new GramRef(text))
+	// A hook may mark its read length, glued (`@Op:+`) or braced (`@{Op:+}`, `@{Op:*}`); the colon is a mark only
+	// before one, so `parse @X : @T` keeps its type.
+	Reference : @GramExpr
+		= text: ('@' & '{' & Name & TypeArgs? & ':' & ['+' | '*'] & '}' | '@'? & Name & TypeArgs? & (':' & '+')?)
+		=> @(new GramRef(text))
 
 	TypeArgs       = '<' & Type & (',' & Type)* & '>'
 

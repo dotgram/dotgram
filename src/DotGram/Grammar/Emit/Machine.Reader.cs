@@ -622,6 +622,7 @@ sealed partial class Machine
 					{
 						file.Line("#if DOTGRAM_COUNTS");
 						file.Line($"{EnteredOf(rule)}++;");
+						CountLimit(file);
 						file.Line("#endif");
 						file.Line();
 					}

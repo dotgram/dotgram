@@ -223,6 +223,9 @@ parse P
 @using R = Ns.Item[];
 A = 'a'
 parse A
+=== GRAM2027
+A = @Op:*
+parse A
 === GRAM3024
 @using R = Ns.A;
 @using R = Ns.B;
@@ -642,5 +645,6 @@ namespace Tokens
 Start : @string = n: Tokens.Num => @(n)
 parse Start
 === GRAM5021
-T = @Still & T & 'b' | 'x'
+T = A & 'c'
+A = 'a' & when @(true) | @Still & A & 'b' | @Still & A & 'x'
 parse T

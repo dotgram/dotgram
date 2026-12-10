@@ -604,7 +604,7 @@ sealed partial class Machine
 		_ownsExpectedSets = settings.ExpectedSets is null;
 		_expectedUsed     = _expectedSets.Used;
 		_graph            = graph;
-		_proofs           = new WriteProofs(graph);
+		_proofs           = new WriteProofs(graph, settings.SettlesNullableLast);
 		_results          = settings.BufferedBytes ? results.ForBytes() : results;
 		_rules            = settings.Only ?? graph.Rules;
 		_guardValues      = HasTypedGuards(graph);
@@ -2287,7 +2287,8 @@ sealed partial class Machine
 	/// the parameters of this reader cannot hide. A recognizer asked whether it stands
 	/// (<see cref="Node.External.Stands"/>) is read from a copy of the position and compared with
 	/// it, and consumes nothing either way; one taken only where it moves (<see cref="Node.External.Moves"/>)
-	/// is read where it is and refused where it stood.
+	/// is read where it is and refused where it stood; one whose site marks its read length (<see cref="Node.External.Least"/>)
+	/// is read where it is and throws where it read less.
 	/// </remarks>
 	string ExternalCall(Node.External external, string position, string? value = null, string? valueType = null)
 	{
@@ -2307,6 +2308,15 @@ sealed partial class Machine
 			var asked = ExternalCall(external with { Moves = false }, position, value, valueType);
 
 			return $"({position} is var {from} && {asked} && {position} != {from})";
+		}
+
+		// Read where it is, and held to the site's mark: a success that read less than the mark says throws.
+		if (external.Least > 0)
+		{
+			var from  = $"from{_stills++}";
+			var asked = ExternalCall(external with { Least = 0 }, position, value, valueType);
+
+			return $"({position} is var {from} && {asked} && {CSharpEmitter.HeldToMark(external, $"{position} - {from}")})";
 		}
 
 		var view       = $"ParserInput<{(BufferedBytes ? "byte" : "char")}>";
@@ -2791,6 +2801,8 @@ sealed partial class Machine
 			file.Line();
 		}
 
+		DeclareStepped(file);
+
 		if (CountsRules && _putsOut)
 		{
 			file.Line("#if DOTGRAM_COUNTS");
@@ -3132,6 +3144,8 @@ sealed partial class Machine
 
 				file.Line();
 				file.Line("Fail:");
+
+				CountStep(file);
 
 				// The calls open where the failure was (below), read before anything is skipped.
 				if (_saidOnFail.Count > 0)
@@ -4523,6 +4537,7 @@ sealed partial class Machine
 
 					using (writer.Block("if (scalarEnd >= 0)"))
 					{
+						CountStep(writer);
 						writer.Line("completedCall = entries.Count;");
 						writer.Line(
 							$"entries.Add(new ParserEntry(ParserEntry.Completed, {Resuming(writer, next)}, p, " +
@@ -4548,6 +4563,7 @@ sealed partial class Machine
 				// A rule that may be entered again where it stands is asked first whether it is (Machine.Reentry.cs).
 				EngineReentering(writer, rule);
 
+				CountStep(writer);
 				writer.Line("var callIndex = entries.Count;");
 				writer.Line(
 					$"entries.Add(new ParserEntry(ParserEntry.Call, {Resuming(writer, next)}, p, call, atomic, repeat, " +
@@ -8404,7 +8420,12 @@ sealed partial class Machine
 		var said = new List<string>(Displays(alternative));
 
 		for (var at = target; at != skipped && _dispatcherSaid.TryGetValue(at, out var passed) && _dispatchers.TryGetValue(at, out var link); at = link.Target)
+		{
+			if (CountsRules)
+				_refusalListSteps++;
+
 			said.AddRange(Displays(passed));
+		}
 
 		var declared = DeclareExpected([.. said.Distinct()]);
 
@@ -9771,6 +9792,24 @@ sealed partial class Machine
 	readonly HashSet<RuleSymbol> _leading = [];
 
 	/// <summary>
+	/// For a test that holds the walks of what a refusal lists to a count of steps against the size of a grammar, rather
+	/// than to a clock: the nodes <see cref="Lead"/> was asked of and the links <see cref="SkipRecord"/> passed over since
+	/// the test last set it, counted only where the grammar is compiled with its counters (<see cref="CountsRules"/>), so
+	/// that an ordinary compilation does not write it. Not a setting; nothing written depends on it.
+	/// </summary>
+	/// <remarks>
+	/// One count for the process and not a thread's: a walk deep enough goes on on a thread of its own (DeepStack). A
+	/// test that reads it compiles with nothing beside it; anything compiled beside it adds to it, and that is all.
+	/// </remarks>
+	internal static long RefusalListSteps
+	{
+		get { return _refusalListSteps; }
+		set { _refusalListSteps = value; }
+	}
+
+	static long _refusalListSteps;
+
+	/// <summary>
 	/// Adds what can begin <paramref name="node"/> to <paramref name="items"/>, each once. <paramref name="said"/> holds
 	/// the rules already said by what begins them into these items.
 	/// </summary>
@@ -9781,6 +9820,9 @@ sealed partial class Machine
 	/// </remarks>
 	void Lead(Node node, List<string> items, HashSet<RuleSymbol> said)
 	{
+		if (CountsRules)
+			_refusalListSteps++;
+
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
 		{

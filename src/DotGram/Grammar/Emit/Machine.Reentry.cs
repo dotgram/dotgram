@@ -23,8 +23,10 @@ namespace DotGram.Grammar.Emit;
 /// the position of a live one is read exactly as that one is, and never comes back, so it fails at once, as an
 /// alternative does. Every other rule that comes back to itself where it stands is bounded (<see cref="Reentry.Bounded"/>):
 /// its register holds, beside where its latest live entry stands, how many live entries stand there, and an entry that
-/// would be deeper than the input left from there, plus one, fails, so every parse ends. A rule that does not come back
-/// to itself where it stands is written as it always was.
+/// would be deeper than the input left from there, plus one, fails, so every parse ends. Nothing of a bounded rule is
+/// remembered, so the build lets one through only where its cycle is a chain, whose count adds at most the square of the
+/// input left to what a refusal costs without it; any other is refused before it gets here. A rule that does not come back to itself where it stands is
+/// written as it always was.
 /// </para>
 /// <para>
 /// The check is the first thing the rule does, before anything it remembers is asked: an entry that came back
@@ -280,6 +282,9 @@ sealed partial class Machine
 		{
 			using (file.Block("for (var up = call; up >= 0; up = entries[up].CallIndex)"))
 			{
+				// An entry the walk looked at: a step of the engine, counted where a test asks for it.
+				CountStep(file);
+
 				file.Line("var entry = entries[up];");
 				file.Line();
 				file.Line("if (entry.Position != p)");
@@ -307,6 +312,9 @@ sealed partial class Machine
 			// past at most the other rules of one way round.
 			using (file.Block("for (var up = call; up >= 0; up = entries[up].CallIndex)"))
 			{
+				// An entry the walk looked at: a step of the engine, counted where a test asks for it.
+				CountStep(file);
+
 				file.Line("var entry = entries[up];");
 				file.Line();
 				file.Line("if (entry.Position != p)");

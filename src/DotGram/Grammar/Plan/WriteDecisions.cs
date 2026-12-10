@@ -22,6 +22,12 @@ enum WriteProof
 	/// <summary>The choice is text that some character tells apart, built from or ignoring case.</summary>
 	SettledText,
 
+	/// <summary>
+	/// The choice's last alternative may read nothing, and no other can begin with what it or what
+	/// follows the choice begins with, nor with what another begins with.
+	/// </summary>
+	NullableLast,
+
 	/// <summary>The repetition takes exactly as many turns as it may.</summary>
 	Fixed,
 

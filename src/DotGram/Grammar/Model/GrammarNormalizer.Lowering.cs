@@ -340,11 +340,16 @@ sealed partial class GrammarNormalizer
 		// The host is asked about the method by its name; the call names it as the grammar wrote it,
 		// type arguments and all: `@F<int>` is called as `F<int>(…)`, which C# cannot infer from
 		// the arguments, and is another recognizer than `@F<long>`.
+		//
+		// A site that marks its read length (`@Op:+`) carries the mark on its node, and a recognizer with a value of its
+		// own has a rule per mark, so that the value read again is read under the same mark.
+		var least = expression is Expr.Reference { Least: var marked } ? marked : 0;
+
 		if (symbol is HostSymbol reader)
 			switch (_language.ExternalValue(reader.Name, against: null, out var valueType))
 			{
 				case ExternalValueResolution.Found:
-					return CallTo(ExternalRuleFor(ExternalName(expression), valueType!), []);
+					return CallTo(ExternalRuleFor(ExternalName(expression), valueType!, least), []);
 
 				case ExternalValueResolution.Ambiguous:
 					Report(
@@ -392,7 +397,7 @@ sealed partial class GrammarNormalizer
 							break;
 					}
 
-					return ExternalNode(ExternalName(expression));
+					return ExternalNode(ExternalName(expression)) with { Least = least };
 			}
 
 		return new Node.Element(false, [], [], [symbol]);
@@ -441,8 +446,8 @@ sealed partial class GrammarNormalizer
 		};
 	}
 
-	/// <summary>Every value-returning external recognizer synthesized so far, by method name.</summary>
-	readonly Dictionary<string, RuleSymbol> _externals = new(StringComparer.Ordinal);
+	/// <summary>Every value-returning external recognizer synthesized so far, by method name and read-length mark.</summary>
+	readonly Dictionary<(string Written, int Least), RuleSymbol> _externals = [];
 
 	/// <summary>
 	/// The one rule standing for a value-returning external recognizer named this — §7.1's
@@ -457,16 +462,18 @@ sealed partial class GrammarNormalizer
 	/// is null (confirmed at <c>ComputeTypes</c>'s first line, the same guarantee every
 	/// built-in already relies on).
 	/// </remarks>
-	RuleSymbol ExternalRuleFor(string written, string valueType)
+	RuleSymbol ExternalRuleFor(string written, string valueType, int least)
 	{
-		if (_externals.TryGetValue(written, out var existing))
+		if (_externals.TryGetValue((written, least), out var existing))
 			return existing;
 
-		var rule = new RuleSymbol("@" + written, new GrammarNamespace("<external>", null), Declaration: null);
+		// Named as the site writes it, the mark included, so that the two rules of one method marked and not are two.
+		var name = least > 0 ? $"@{written}:+" : "@" + written;
+		var rule = new RuleSymbol(name, new GrammarNamespace("<external>", null), Declaration: null);
 
-		_externals[written] = rule;
+		_externals[(written, least)] = rule;
 		_rules.Add(rule);
-		_bodies[rule] = ExternalNode(written) with { HasValue = true };
+		_bodies[rule] = ExternalNode(written) with { HasValue = true, Least = least };
 		_types[rule]  = valueType;
 
 		return rule;

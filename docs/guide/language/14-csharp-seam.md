@@ -156,9 +156,51 @@ ParseId("{0f8fad5b}") → refused
 The same name may be a predicate and a recognizer, by overloads: `[@Foo]` calls `bool Foo(char)`, `@Foo`
 calls the recognizer overload.
 
-**A recognizer is trusted absolutely.** The `ref` is the method saying it moves the position; nothing copies
+**A recognizer is trusted.** The `ref` is the method saying it moves the position; nothing copies
 it away or checks it afterwards. Move it backwards or past the end and the rest of the grammar reads
-nonsense, undiagnosed. On failure it must leave `pos` where it was.
+nonsense, undiagnosed. On failure it must leave `pos` where it was. The one check is the one a site asks
+for, below.
+
+### A hook's read length: `@M:+`
+
+A recognizer may succeed without moving, and the grammar takes it so. Where it reads at least one item on
+every success, say so at the site with a mark glued to it, `@M:+`. A rule that comes back to itself past
+such a site is then no left recursion: Polish notation over a host's table of operators reads as written,
+where unmarked it is refused (`GRAM5021`), the rule coming back to itself on both sides of the operator.
+
+```dotgram
+E : @string = n: ['0'..'9'] => @(n.ToString()) | @Op:+ & l: E & r: E => @("(" + l + " " + r + ")")
+
+parse E
+```
+
+```csharp
+partial class Grammar
+{
+	static bool Op(System.ReadOnlySpan<char> input, ref int pos)
+	{
+		if (pos < input.Length && "+-*/".IndexOf(input[pos]) >= 0)
+		{
+			pos++;
+
+			return true;
+		}
+
+		return false;
+	}
+}
+```
+
+```text examples
+ParseE("+1*23") → "(1 (2 3))"
+ParseE("+1") → refused
+```
+
+The mark is checked: where the method says yes and reads nothing, the parse throws
+`InvalidOperationException` — `@Op read 0 items, against its mark ':+'` — in every reading. A marked hook that
+is repeated is braced, the quantifier outside, `@{Op:+}+`; `@{Op:*}` says aloud what an unmarked hook says,
+that it may read nothing. `@Op:++`, `@Op:*` and `@{Op}` are refused (`GRAM2027`), each with the spelling it
+was taken for ([syntax §3.3](../../syntax.md#33-quantifiers--postfix-as-in-regular-expressions)).
 
 Notes:
 
@@ -222,15 +264,19 @@ Notes:
   failed and answers the next entry there without reading again; a guard that reads a static field which
   changes during the parse may be answered from before the change. State that changes belongs in `context`,
   which the generator can see ([context and state](15-context-and-state.md)).
-- **A recognizer restores the position on failure**, and may succeed without moving it: inside a repetition,
+- **A recognizer restores the position on failure**, and may succeed without moving it, unless its site is
+  marked `@M:+`, where a success that stood throws: inside a repetition,
   past its fewest turns, a turn that does not move ends the repetition. A rule that comes back to itself
   through such a recognizer, `Frames = @ReadFrame & Frames | eof`, compiles (`GRAM5021` says so), and an entry
   of it where it already stands is cut as an alternative that did not match. Where something is read after
   the call back, as in `Sum = Num | @Ws & Sum & '+' & Num`, the rule is read, where `@Ws` does not move at its
   entry, as the left recursion it is without it, `Sum = Num | Sum & '+' & Num`: as many steps as what follows
   accepts, given back one at a time from the end (`GRAM5021` says so, and why where the rule
-  without `@Ws` is no left recursion the language folds). The repetition, `Frames = @ReadFrame* & eof`, needs
-  no check at all.
+  without `@Ws` is no left recursion the language folds). A rule that has to be read as it is written there
+  compiles only where its cycle is a chain — it comes back from one place, read past one way, and what follows
+  the call back reads nothing or always reads something — and is an error (`GRAM5021`) otherwise
+  ([syntax §7.2](../../syntax.md#72-what-the-c-side-must-guarantee)). The repetition,
+  `Frames = @ReadFrame* & eof`, needs no check at all.
 - **Nothing is caught.** An exception from the C# leaves the parse, from `TryParse…` too.
 
 ## Names the generated code keeps

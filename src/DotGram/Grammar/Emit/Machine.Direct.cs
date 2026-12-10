@@ -564,7 +564,7 @@ sealed partial class Machine
 		if (_ceils.TryGetValue(rule, out var known))
 			return known;
 
-		var ceils = _graph.Climbing.TryGetValue(rule, out var levels) && levels.Count > 0 &&
+		var ceils = _settings.WritesCeilings && _graph.Climbing.TryGetValue(rule, out var levels) && levels.Count > 0 &&
 			(!OverKinds || rule.GivesBack ||
 				levels.Keys.Any(static tail => NodeWalk.Descendants(tail).Any(static one => one is Node.Guard)));
 

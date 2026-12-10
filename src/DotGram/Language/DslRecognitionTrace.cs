@@ -40,6 +40,12 @@ internal sealed class DslRecognitionResult(
 	/// </summary>
 	public string? Refusal { get; init; }
 
+	/// <summary>
+	/// Why the site was not read, where that is known: a stand-in for a recognizer that read less than its site's
+	/// read-length mark says (<c>@Op:+</c>). The generated parser throws there; the editor says it cannot read the site.
+	/// </summary>
+	public string? Unreadable { get; init; }
+
 	/// <summary>How many steps the interpreter took: what its cost is held to, rather than a clock.</summary>
 	public int Steps { get; init; }
 }
@@ -189,8 +195,9 @@ internal static class DslRecognitionTrace
 			Flatten(laid, cancellationToken),
 			matcher.Unsupported ? [] : matcher.Expected)
 		{
-			Steps   = matcher.Steps,
-			Refusal = matcher.Unsupported ? null : matcher.Refusal,
+			Steps      = matcher.Steps,
+			Refusal    = matcher.Unsupported ? null : matcher.Refusal,
+			Unreadable = matcher.Unsupported ? matcher.UnreadBecause : null,
 		};
 	}
 
@@ -446,6 +453,12 @@ internal static class DslRecognitionTrace
 
 		/// <summary>A look's body has matched; it stood at <see cref="Frame.B"/>, with choice point <see cref="Frame.A"/>.</summary>
 		LookEnd,
+
+		/// <summary>
+		/// The stand-in for a recognizer <see cref="Frame.Node"/>, whose site marks its read length, has been read from
+		/// <see cref="Frame.A"/>: it must have read as much.
+		/// </summary>
+		Held,
 
 		/// <summary>The publication has been read: the text must end here.</summary>
 		Accept,
@@ -963,6 +976,9 @@ internal static class DslRecognitionTrace
 
 		public int  Furthest    { get; private set; }
 		public bool Unsupported { get; private set; }
+
+		/// <summary>Why a site the interpreter cannot read is not read, where it is known (<see cref="DslRecognitionResult.Unreadable"/>).</summary>
+		public string? UnreadBecause { get; private set; }
 		public int  Steps       => (int)Math.Min(_steps, int.MaxValue);
 
 		/// <summary>
@@ -1419,6 +1435,23 @@ internal static class DslRecognitionTrace
 
 					return false;
 
+				case Step.Held:
+				{
+					var external = (Node.External)frame.Node!;
+					var read     = _position - frame.A;
+
+					_entry = frame.Entry;
+
+					// Where the generated parser throws: this one says the site cannot be read, and why.
+					if (read < external.Least)
+					{
+						UnreadBecause ??= $"The stand-in for {external} read {read} items, against its mark ':+'.";
+						Unreadable();
+					}
+
+					return false;
+				}
+
 				default:
 					throw new InvalidOperationException($"Unknown step {frame.Step}.");
 			}
@@ -1663,6 +1696,9 @@ internal static class DslRecognitionTrace
 
 						return;
 					}
+
+					if (external.Least > 0)
+						_continuation = new Frame(Step.Held, external, _entry, _continuation) { A = _position };
 
 					Enter(Number(externalRule));
 

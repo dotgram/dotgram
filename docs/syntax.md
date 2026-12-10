@@ -202,6 +202,11 @@ matching `)`, minding literals, and hands the text to the compiler.
 The block form (Razor's `@{ ... }`) is not supported, and not arbitrarily: the
 positions that accept C# accept a **value**, and a block of statements is code. Code
 belongs in the partial class next door, where there is a debugger and refactoring.
+
+The one exception: after `@`, braces hold a recognizer of the host and its read length,
+`@{Op:+}` or `@{Op:*}` (§3.3), and nothing else. They are not C#: they set a marked hook
+apart from a quantifier after it, `@{Op:+}+`, and a mark is always written in them, so that
+`@{Op}` is refused (`GRAM2027`) rather than read as a block that does nothing.
 The reverse transition (`@:`, `<text>`) and the `@@` escape are unnecessary:
 a grammar is never nested inside C#, and a literal `@` occurs only inside quotes.
 
@@ -413,6 +418,30 @@ rejected by the compiler.
 A bound may also be the length of a text bound earlier in the rule, `#q` (§3.5.1): `X{#q}`,
 `X{#q,}`, `X{n,#q}`. That count is read when it is reached, in input items, like the others.
 
+**A hook's read length.** A recognizer of the host may succeed without moving (§7.2), and the
+analyses that care take it so. Where a hook reads at least one item on every success, the call
+site says so with a mark glued to it, `@Op:+`:
+
+```dotgram
+E    = 'n' | @Op:+ & E & E          // Polish notation over a host operator table
+Sum  = Num | @Ws & Sum & '+' & Num  // white space, may read nothing: no mark
+Ops  = @{Op:+}+                     // a marked hook, repeated
+Sep  = @{Ws:*} & ','                // "may read nothing", said aloud
+```
+
+The mark belongs to the operand and binds tighter than a quantifier. Repeated, a marked hook
+is braced and the quantifier stands outside: `@{Op:+}+`, `@{Op:+}*`, `@{Op:+}{2,}`. Glued to the
+mark, `@Op:++`, `@Op:+*` and `@Op:+?` would read as more of the mark, and are refused with that
+spelling suggested (`GRAM2027`). `@{Op:*}` is the default said aloud — the same as `@Op` — and is
+written only in braces: bare, `@Op:*` is one character from the repetition `@Op*`, and is
+refused. An exact length is not a mark yet. Each site is marked on its own; two sites of one
+hook may say different things. A mark goes on a recognizer — an operand, a side of `is` — and
+not on a value (after `=>`, in `@(…)`) or on an element set's `[@M]`, which tests one item.
+
+A marked site is held to its mark where it is called: a success that read less throws
+`InvalidOperationException` — `@Op read 0 items, against its mark ':+'` — the same in every
+reading, the lexer's included (§7.2). An unmarked site is read as it always was.
+
 **Repetitions that can be cut two ways.** Over characters a repetition and a choice give back
 what they read when something after them fails, and an input is refused only once every
 reading of it has been tried. A repetition that can read the same text in two ways makes that
@@ -429,9 +458,11 @@ since a reading the rest of the input needed is no longer offered: `{('a' | 'a' 
 refuses `aa`. Writing the repetition so that every text has one reading keeps the language:
 `'a'+` for `('a' | 'a' & 'a')+`, `'x'*` for `('x'+)*` (which reads nothing too), `X+` for
 `(X+)+`, `Cfws? & (Word & Cfws?)+`. Braces where nothing after the repetition can need a
-turn read again; the rewriting where it may. The warning is exact for what it can see and
-blind past a call to a recursive or braced rule, which it reads as one opaque step, so no
-warning is not a proof; and a look of more than one character or a `when` that removes one of
+turn read again; the rewriting where it may. The warning is exact for what it can see. It
+reads braces as what they hold where they read one way inside — literals and classes ending in
+at most one run of one class, read to its end — so `T+` over `T = { ['a'..'z']+ } | any` is
+told; past other braces and past a call to a recursive rule it is blind, and reads each as one
+opaque step, so no warning is not a proof; and a look of more than one character or a `when` that removes one of
 the readings is not seen to, so a warning there may be wrong — the docs row has the details.
 Raise it to an error, alone of the warnings, with `<WarningsAsErrors>GRAM4052</WarningsAsErrors>`
 or `dotnet_diagnostic.GRAM4052.severity = error` (diagnostics.md).
@@ -1022,7 +1053,7 @@ Highest to lowest:
 ```text
 1.  capture, binding,     name: X  $q: X  ?=X  ?!X
     lookahead
-2.  postfix quantifiers   X?  X*  X+  X{n,m}
+2.  postfix quantifiers   X?  X*  X+  X{n,m}      (a hook's mark, @Op:+, is part of its operand)
 3.  adjacency             a ~ b
 4.  sequence              a & b
 5.  construction          => expr
@@ -1508,12 +1539,21 @@ Three things are rejected when the grammar is built:
   cannot settle it: the leading `E` would be the accumulator and the trailing one
   would take everything to the right, so what is written left-associative would parse
   right-associative. A guard or a lookahead after the trailing `E` reads nothing and
-  changes none of that: `E = E & '+' & E & when @(…)` is refused the same. Write the
-  operands at the next level down, or say what you mean with §4.3.1.
+  changes none of that: `E = E & '+' & E & when @(…)` is refused the same, and so is
+  `E = E & '+' & E & 'x'?`, which may end with the `E`. Nor does a rule between hide it:
+  `E = E & '+' & O` is refused where `O` may be read as nothing but `E` — `O = E`,
+  `O = E | 'x'`, `O = 'm'? & E`, `O = @Ws & E` (an unmarked recognizer, which may read nothing),
+  `O = O & '*' & E | E`, or through more rules — since the
+  alternative then reads as `E & '+' & E`. Besides grouping the other way, such a rule reads
+  an input it refuses in every grouping, which takes longer than any power of the input.
+  Write the operands at the next level down, or say what you mean with §4.3.1. A rule
+  that always reads something of its own before the call (`P = 'let' & E`, `'(' & E & ')'`)
+  is not this, and nor are braces around the call (`O = { E }`).
 
 A recognizer of the host is taken at its word that it consumes, so a rule that reaches itself
 only past one, `Sum = Num | @Ws & Sum & '+' & Num`, is none of these and compiles. But a
-recognizer may succeed without moving (§7.2), and where it does the call back is the rule again
+recognizer may succeed without moving (§7.2) — unless its site is marked `@Ws:+` (§3.3), when
+none of what follows applies — and where it does the call back is the rule again
 where it was entered: a left recursion the recognizer only hid. It is read as one. Where the
 prefix before the call back — the recognizer, and whatever stands with it: a lookahead, the trivia
 woven after it (§4.5), a rule that only wraps it — does not move at the rule's entry, the rule is
@@ -1555,10 +1595,11 @@ nothing, it states strengths (§4.3.1), or the call back goes through a rule tha
 forward it — or the rule cannot be split — it is read past more than three different prefixes,
 a prefix can be read in more than 32 ways, or the call back goes through a rule that forwards it
 past a prefix that can be read both in a way that moves and in one that stands — `GRAM5021` says
-which. Where it has no value (`Nest = @Still & n: Nest & 'b' | 'x'+`, whose call back is captured,
+which, and the rule is read as it is written where its cycle is a chain (§7.2), and refused where it
+is not. Where it has no value (`Nest = @Still & n: Nest & 'b' | 'x'+`, whose call back is captured,
 which a left recursion does not allow), or something on the way reads more than the text and the
-position, the rule is read as it is written, and `GRAM5021` says what that does and which of these
-it is (§7.2). Where nothing is read
+position, the rule is read as it is written where its cycle is a chain, and refused where it is not,
+and `GRAM5021` says what that does and which of these it is (§7.2). Where nothing is read
 after the call back, as in `Frames = @ReadFrame & Frames | eof`, the rule is the same left
 recursion, found while parsing: the entry that came back fails as an alternative that did not
 match does, and the rule's other alternatives are read, as the rewritten left recursion would
@@ -3848,11 +3889,15 @@ is refused (`GRAM1012`), and the members of the host class whose names contain i
 generated code. A parameter attributed `[CallerMemberName]` or `[CallerArgumentExpression]` is given
 the generated method's name and its argument's text, not the reader's.
 
-**A recognizer is trusted absolutely, and that is the bargain.** The `ref` is the method
+**A recognizer is trusted, and that is the bargain.** The `ref` is the method
 saying that it moves the position; it is handed the parser's own, and nothing copies it
 away, bounds-checks it afterwards, or reasons about what came back. Move it backwards,
 move it past the end, leave it somewhere that makes the rest of the grammar nonsense —
-all of that is allowed and none of it is diagnosed.
+all of that is allowed and none of it is diagnosed, with one exception: a site that marks
+its read length, `@Op:+` (§3.3), is checked after every success, and a recognizer that read
+less there throws `InvalidOperationException` naming the hook, the mark and what it read.
+The mark is what the grammar relies on; the check is what keeps a broken one from being read
+as a different grammar.
 
 This is deliberate. A seam that second-guessed the code on the other side of it would
 still not make a wrong recognizer right. Reaching into the parse means taking the
@@ -4012,7 +4057,13 @@ ordinary C# rules.
 - A value transformation has no access to the input — it physically never receives it.
 - An external recognizer must restore `pos` to its entry value on any outcome other
   than success.
-- An external recognizer may succeed without moving `pos`. Inside a repetition, the turns up to
+- An external recognizer may succeed without moving `pos`, unless its site marks that it
+  reads something, `@Op:+` (§3.3): such a site is taken to move by every analysis below, and a
+  success that stood there throws `InvalidOperationException` (`@Op read 0 items, against its
+  mark ':+'`) in every reading — methods, engine, every input form, the lexer's tokens and the
+  host's measuring of a terminal. The editor's own reading of a C# string does not run the host's
+  code; where its stand-in for a marked hook reads too little, it says that it cannot read the
+  site and why. What follows is about an unmarked site. Inside a repetition, the turns up to
   its fewest are read and counted however far each moved, as the repetition written out turn by
   turn would read them (§3.3: `xs: V{3}` holds three values); past the fewest, a turn that ends
   where it began is not taken, and the repetition ends before it. So `(@M){3,}` over an `M` that
@@ -4046,46 +4097,130 @@ ordinary C# rules.
   up on the recursive alternative it went round, and ended only where the stack or the memory
   did. Where the rule is read as it is written still — a `when`, a `switch` or a condition in the
   rule or in a rule that calls into it, a `context` declared anywhere in the grammar, or the rule
-  without the recognizer has no value §4.3 gives it (§4.3 lists the rest) — its entries at one
-  position are counted, and an entry deeper than the input left from there, plus one, fails as an
-  alternative that did not match: every parse ends. Where every way back reads something after
-  the call back, a reading that ends never needs the rule deeper than that, so the count changes no
-  answer and only ends the parse that went round. Where a way back may read nothing after the call
-  back, where a `when` reads a value that grows with each entry, where a hook on the way reads or
-  writes the `context`, or where a lookahead, braces, a repetition, a count, a binding or a
-  `recover` reads what an entry answers, the entries at one position can differ by more than the
-  text, and the count can change what a parse answers that ended before: a reading that needed the
-  rule entered more often than the input left plus one at one position is not found, so the input
-  is refused — `T : @int = x: F & when @(x >= 5) => @(x)` over `F : @int = eof => @(0) | @Still &
+  without the recognizer has no value §4.3 gives it (§4.3 lists the rest) — it compiles only where
+  its cycle is a **chain**, and is refused otherwise (`GRAM5021`, an error). Nothing of such a
+  rule is remembered (§6.5), so each entry of it at a position reads again every reading the entry
+  below it offers, and what the entry calls besides: where the entries at a position form one path,
+  each offering one reading for each end, and what they call besides holds no count, the count adds
+  no more than a power of the input to a refusal; anywhere else the readings multiply with each
+  level, and a handful of refused characters could take longer than any power of their number. The
+  cycle —
+  the rules that come back to one another where they stand — is a chain where all of these hold:
+
+  1. each rule of the cycle calls into the cycle in one place, anywhere in its body, and those calls
+     go once round through all of them: `E = 'a' | @Ws & E & '+' & E` calls back twice, and
+     `A = N & when @(true) | @Ws & A & '+' & N | @Tab & A & '-' & N` once in each of two
+     alternatives (without the `when` that rule is read as its left recursion, and not counted);
+  2. no call back stands inside an option, a repetition, a count, braces, a lookahead or a
+     `recover`;
+  3. what is read before each call back reads at most one way: recognizers of the host, guards,
+     literals, classes, and lookaheads, braces and calls of rules that do not reach the cycle, but no
+     choice or repetition — `(@Ws | @Tab) & E` is no chain, and nor is `@Ws & E` in a grammar whose
+     `trivia = [' ']*` is woven between the two, since the run may take the spaces the recognizer
+     left or share them with it; braced, `trivia = { [' ']* }` reads one way and the cycle is a chain;
+  4. what is read after the call backs, joined all the way round the cycle in the order the returns
+     read it, is nothing at all, or reads at least one character on every way: `G = N | @Ws & G &
+     '+'?` is no chain, since `'+'?` may read nothing or something and so doubles the readings of
+     each level, while `G = N | @Ws & H & '+' & N` with `H = G & '!'?` is one, the `'+'` read after
+     the `'!'?` on the way round always reading;
+  5. read where the recognizers before its call backs stand, the cycle reads no text in two ways,
+     and the build can show it. The search `GRAM4052` makes may miss; this one may not, so it
+     follows everything the cycle reads — each rule's other alternatives, what is read after the
+     call backs, and all of that as often as the cycle goes round — down to the characters: a class
+     that asks the host reads any character, a `switch` any of its cases, a count by a length as
+     many turns as come, the `trivia` woven at a seam what it reads. Two things are letters of
+     their own, since each answers once for a place and reads whatever it reads there: a recognizer
+     of the host, and braces, which keep one reading. Such a letter has to stand where every reading
+     comes to it. `A = 'a' & when … | @Still & A & ('b' | @SkipB & 'c')` is no chain, since `@SkipB`
+     may read the `b` the other alternative reads, and nor is `({ 'b' & 'c' } | 'b' & 'c')` after
+     the call back, or `@Ws` after a run of digits that can give a digit back to it;
+     `Sum = @Num & when … | @Ws & Sum & '+' & @Num` is one, since nothing else can be read where
+     either recognizer is. Of braces the build knows what they begin with, so only a way that
+     begins the same can be mixed up with them: braced `trivia`, comments and all, beside an
+     operator or a number is told apart by its first character, at one seam and at two that meet.
+     What the build cannot follow makes the cycle no chain, since what is not shown is not taken
+     for safe: a rule that calls itself (braces around the call, `{ Operand }`, keep one reading of
+     it and are a letter), a back-reference `$q`, a recognizer that is handed the `context`, a
+     repetition that recovers, and a search past its budget;
+  6. besides its call back, nothing a rule of the cycle calls, anywhere in its body, comes back to a
+     rule that counts, of this cycle or another: each level at a position would read it again, and
+     each time it would enter a count afresh further on. `D = N | '(' & g: G & ')'` under
+     `G = @Ws & g: G & '+' & d: D | d: D & when …` does, and so does an alias `O = E` after the
+     operator; move `@Ws` after the call back, `g: G & @Ws & '+' & d: D`, and the rule is ordinary
+     left recursion (§4.3), parentheses and all.
+
+  A chain's entries at one position are counted, and an entry deeper than the input left from
+  there, plus one, fails as an alternative that did not match: every parse ends. Where every way
+  back reads something after the call back, a reading that ends never needs the rule deeper than
+  that, so the count changes no answer and only ends the parse that went round. Where nothing is
+  read after the call back but a `when` reads a value that grows with each entry, or a hook on the
+  way reads or writes the `context`, the entries at one position can differ by more than the text,
+  and the count can change what a parse answers that ended before: a reading that needed the rule
+  entered more often than the input left plus one at one position is not found, so the input is
+  refused — `T : @int = x: F & when @(x >= 5) => @(x)` over `F : @int = eof => @(0) | @Still &
   g: F => @(g + 1)` refuses the empty input that 0.3.0 accepted as 5 — or read another way, which
   can accept what was refused (a guard on a `context` the failed entries no longer bump) and moves
-  where a refusal is and what it says; under a negative lookahead the answer can depend on how much
-  input is left, since the count cuts an alternation of signs at a depth the input decides. The cut
-  at once of a cycle with nothing read after the call back is made only where nothing on the way
-  reads more than the text: no lookahead, braces, repetition, count, binding or `recover` around
-  the call back, no strength, no `when` or `switch` that reads a value the cycle builds and no hook
-  that names the `context`; such a cycle is counted instead. A refusal costs time: up to the square
-  of the input left where the rule comes back once and what follows the call back reads one way (a
-  `find` over a text of refused starts up to the cube), and exponential in the input or worse where
-  it comes back twice or what follows reads in several ways — a handful of refused characters can
-  take minutes. `GRAM5021` says how the rule is read. The repetition, `Frames = @ReadFrame* &
-  eof`, or a recognizer that moves whenever it succeeds, needs no check; write the progress into
-  the input position.
+  where a refusal is and what it says. A chain's count adds at most the square of the input left
+  from where the rule is entered to what a refusal costs without it, and a `find` over a text of
+  refused starts at most the cube. That holds on three assumptions: a recognizer of the host never
+  calls back into the parser (the purity this section asks of it); the bound is on the work, not on
+  the depth of the stack, which still grows a level a character (`MaxExtraStacks`, §6.5); and what
+  the grammar costs without the count stays what it is — a repetition `GRAM4052` warns of, or a
+  choice that reads a shared recursive prefix again, keeps its own cost, inside a chain as anywhere.
+  Where the cycle is no chain, `GRAM5021` names the condition, the rule and the call back, and the
+  fixes, the one that keeps the hook first: move the hook after the call back, in front of what
+  follows it (`g: G & @Ws & '+' & d: D`), which leaves ordinary left recursion (§4.3); for a hook
+  that reads white space, braced `trivia` (`trivia = { [' ']* }`) instead of it, and for one that
+  always reads something, its site marked so (`@Op:+`, §3.3) or what it reads written in the
+  grammar; and, keeping the hook where it
+  stands, the fix that fits the condition — one common prefix for the alternatives, with the
+  choice after the call (`@Ws & g: G & ('+' | '-') & …`), the operands at the next level down or
+  binding powers without the hook, a step that always reads or a repetition (`X & (sep? & X)*`),
+  a recognizer read where nothing else can be read in its place. A rewrite is named only where
+  the build has tried it: it rewrites the grammar's own text, in every alternative that comes
+  back, and offers the rewrite, showing the alternative as it would stand, where the grammar so
+  rewritten compiles. `E = 'a' | @Still & E & '+' & E` with the hook moved is recursive on both
+  sides, which §4.3 refuses, so it is told only to write its operands at the next level down; and
+  nor is a rewrite named where a rule of the cycle may end with a call that comes back into it
+  through another rule (`O = E` after the operator), which would compile and read every run of
+  operands in every grouping. A cycle refused for what it reads (5) is offered no rewrite either:
+  the repetition a rewrite would leave reads the same texts in the same ways. A cycle whose hook names the `context`, or in a
+  grammar that recovers, cannot be read at a cost a power of the input bounds unless it is a chain,
+  since no reading of it may be skipped; it is refused like any other. In 0.3.0 such a cycle went
+  round wherever a refused input made it give up the recursive alternative, and ended only where
+  the stack or the memory did. The cut at once of a cycle with nothing read after the call back is
+  made only where nothing on the way reads more than the text: no lookahead, braces, repetition,
+  count, binding or `recover` around the call back, no strength, no `when` or `switch` that reads a
+  value the cycle builds and no hook that names the `context`; such a cycle is counted instead,
+  and compiles only where it is a chain. The repetition, `Frames = @ReadFrame* & eof`, or a
+  recognizer whose site says it moves whenever it succeeds, `@ReadFrame:+` (§3.3), needs no
+  check; one that moves without its site saying so is checked all the same, so write the progress
+  into the input position and mark the site.
 - An external recognizer and a `when` guard execute during recognition. Ordered choice
   and lookahead may invoke them repeatedly or abandon the path on which they ran. Their
   code must therefore be safe for speculative invocation and must not perform effects
   that require rollback.
 - The answer of a `when` guard, a `switch` selector and an external recognizer depends only
   on its arguments and the text — not merely "no side effects": it may not read state that
-  changes while the input is read. The same holds of a `=>` construction whose value such a
-  check reads: that value is built during recognition, and it may depend only on its captures
+  changes while the input is read. So a hook asked again at the same position answers the
+  same: the same verdict and, for a recognizer, the same end and value, however often and from
+  whichever rule it is asked there. The build counts on it: the check that a counted cycle is
+  a chain (above) takes one method at one place as one answer, and the bound it gives does not
+  hold where a recognizer keeps a cursor, or a cache that changes what it answers. The same
+  holds of a `=>` construction whose value such a check reads: that value is built during
+  recognition, and it may depend only on its captures
   and the text. A reader over tokens remembers where a recursive rule failed — and, for the
   rules §4.7 names, where it succeeded and what it built — and answers the next entry there
   without reading it again (§6.5), which holds only if asking again could not have answered
   otherwise. A hook may still read `context` by that name, which the generator
-  can see: a rule that reaches one is read again every time. State reached any other way — a
-  static field, a context kept somewhere else — it cannot see, and a check that reads it may be
-  answered with a failure remembered from before the state changed.
+  can see: a rule that reaches one is read again every time. So is what a rule that only
+  forwards others (§4.3) comes to twice — written twice among its alternatives, or through two
+  rules it forwards to: where any `when`, `switch`, `=>` or recognizer of the grammar is handed
+  `context`, it is read once for every way to it, in the order written; where none is, a second
+  reading from the same place could only fail as the first did, and may be left out. State
+  reached any other way — a static field, a context kept somewhere else — the generator cannot
+  see, and a check that reads it may be answered with a failure remembered from before the
+  state changed, or not asked a second time at all.
 - When a `=>` construction runs is the carrier's (§6.8). Carried immediately — the default
   for a grammar that names no carrier — it runs as its alternative is read: also for a path
   ordered choice later abandons, and for the prefix of a refused input, so its code must be

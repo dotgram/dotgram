@@ -77,9 +77,6 @@ public sealed class ReentryTests
 		("frames",    "T = @Dot & T | eof",                      "|.|..|.x"),
 		("framesh",   "T = @Half & T | eof",                     "|.|..|x"),
 
-		// A recognizer in a repetition before the recursion, which moves or refuses.
-		("repeatedd", "T = (@Dot)+ & n: T & 'b' | 'x'",          "|x|.xb|..xbb|..x"),
-
 		// A rule with no way back into it, dispatched by its lookaheads: checked by a method in front of it.
 		("dispatched", "T = ?='.' & @Still & T | ?!'.' & 'x'",   "|x|.x"),
 		("dispatchedd", "T = ?='.' & @Dot & T | ?!'.' & 'x'",    "|x|.x|..x"),
@@ -148,7 +145,6 @@ public sealed class ReentryTests
 	[InlineData("frames",   ".x",    "no@1 NoMatch")]
 	[InlineData("framesh",  "..",    "ok@2")]
 	[InlineData("framesh",  "x",     "no@0 NoMatch")]
-	[InlineData("repeatedd", "..xbb", "ok@5")]
 	[InlineData("dispatched", ".x",  "no@0 NoMatch")]
 	[InlineData("dispatchedd", "..x", "ok@3")]
 	[InlineData("tail",     "aa",    "ok@2")]
@@ -164,6 +160,21 @@ public sealed class ReentryTests
 
 		foreach (var direct in Environment.GetEnvironmentVariable("REENTRY_DIRECT") is null ? new[] { true, false } : new[] { true })
 			Assert.Equal(expected, Answer(Build(grammar, SpanHost, direct, tape: false, buffered: false), input, typeof(string)));
+	}
+
+	/// <summary>
+	/// A counted cycle that is not a chain is refused at compile time (GRAM5021, an error), naming what keeps it from one:
+	/// a recognizer in a repetition before the recursion, which may be read in more than one way at a position.
+	/// </summary>
+	[Theory]
+	[InlineData("T = (@Dot)+ & n: T & 'b' | 'x'", "'@Dot+', may be read in more than one way")]
+	public void A_cycle_that_is_no_chain_is_refused_at_compile_time(string grammar, string why)
+	{
+		var refused = Assert.Single(Reported(grammar), static one => one.Severity == GramSeverity.Error);
+
+		Assert.Equal(Reentry.Reenters, refused.Id);
+		Assert.Contains("its cycle is not a chain", refused.Message, StringComparison.Ordinal);
+		Assert.Contains(why, refused.Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -284,7 +295,8 @@ public sealed class ReentryTests
 	/// <summary>
 	/// A recursion that ends only because a construction wrote the context and the recognizer read it on the next
 	/// entry at the same position is not cut at once — what the context says is not the position's — but counted, as
-	/// every rule that comes back to itself where it stands is: every parse of it ends.
+	/// every rule that comes back to itself where it stands is. The rule read before the call back reads one way and does
+	/// not reach the cycle, so the cycle is a chain and compiles: every parse of it ends.
 	/// </summary>
 	[Fact]
 	public void A_recursion_that_moves_only_through_the_context_is_counted()
@@ -328,7 +340,7 @@ public sealed class ReentryTests
 	}
 
 	/// <summary>Says every recognizer reads the input view and the context.</summary>
-	sealed class ContextResolver : ISymbolResolver
+	internal sealed class ContextResolver : ISymbolResolver
 	{
 		public static readonly ContextResolver Instance = new();
 
@@ -381,8 +393,9 @@ public sealed class ReentryTests
 	}
 
 	/// <summary>
-	/// A rule read at a strength reads its operators after the call it climbs from, so it is not checked; over a
-	/// recognizer that moves or refuses it reads as it always did.
+	/// A rule read at a strength reads its operators after the call it climbs from, so it is not cut at once; it comes
+	/// back to itself in more than one place, which is no chain, so the build refuses it, and with the chain test taken
+	/// away, over a recognizer that moves or refuses, it reads as it always did.
 	/// </summary>
 	[Theory]
 	[InlineData(true)]
@@ -397,7 +410,9 @@ public sealed class ReentryTests
 		Assert.True(Reentry.Found(graph, e));
 		Assert.False(Reentry.Marked(graph, e));
 
-		var moving = Build(Grammar.Replace("@Still", "@Dot", StringComparison.Ordinal), SpanHost, direct, tape: false, buffered: false);
+		Assert.Contains(Reported(Grammar), static one => one.Id == Reentry.Reenters && one.Severity == GramSeverity.Error && one.Message.Contains("binding powers", StringComparison.Ordinal));
+
+		var moving = WithoutChainTest(() => Build(Grammar.Replace("@Still", "@Dot", StringComparison.Ordinal), SpanHost, direct, tape: false, buffered: false));
 
 		Assert.Equal("ok@4", Answer(moving, ".x+x", typeof(string)));
 		Assert.Equal("ok@3", Answer(moving, "x+x", typeof(string)));
@@ -682,23 +697,30 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A counted rule is told what keeps its entries from being cut at once, in its own words — not a shape it does not
-	/// have — whether the count can change an answer, and what a refusal can cost.
+	/// have — whether the count can change an answer, and what a refusal costs where its cycle is a chain. One that is no
+	/// chain is refused; with the chain test taken away it is told the same reasons.
 	/// </summary>
 	[Theory]
-	[InlineData("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", "something is read after the call back", true)]
-	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "a 'when' or a 'switch' reads a value the cycle builds", false)]
-	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "what is read after the call back may read nothing or something", false)]
-	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "a hook on the way reads or writes the 'context'", false)]
-	[InlineData("T = R & 'c'\nR = @Still | @Still & ?=R & 'x'", "the call back stands inside a lookahead, braces, a repetition", false)]
-	[InlineData("T = A & 'c'\nA = 'a' | @Still & { A } & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
-	[InlineData("T = A & 'c'\nA = 'a' | @Still & (A)+ & 'b'", "the call back stands inside a lookahead, braces, a repetition", false)]
-	public void A_counted_rule_is_told_its_own_reason(string grammar, string reason, bool exact)
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & A & 'b' & when @(true)", "something is read after the call back", true, true)]
+	[InlineData("T : @int = x: F & when @(x >= 5) => @(x)\nF : @int = eof => @(0) | @Still & g: F => @(g + 1)", "a 'when' or a 'switch' reads a value the cycle builds", false, true)]
+	[InlineData("T : @int = x: G & when @(x >= 5) => @(x)\nG : @int = 'a' => @(1) | @Still & g: G & 'b'? => @(g + 1)", "what is read after the call back may read nothing or something", false, false)]
+	[InlineData("context : @Ctx\nT = A\nA = when @(context.Depth >= 5) & 'x' | when @(context.Bump() > 0) & @Still & A", "a hook on the way reads or writes the 'context'", false, true)]
+	[InlineData("T = R & 'c'\nR = @Still | @Still & ?=R & 'x'", "the call back stands inside a lookahead, braces, a repetition", false, false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & { A } & 'b'", "the call back stands inside a lookahead, braces, a repetition", false, false)]
+	[InlineData("T = A & 'c'\nA = 'a' | @Still & (A)+ & 'b'", "the call back stands inside a lookahead, braces, a repetition", false, false)]
+	public void A_counted_rule_is_told_its_own_reason(string grammar, string reason, bool exact, bool chain)
 	{
-		var told = Assert.Single(Reported(grammar), static one => one.Id == Reentry.Reenters);
+		var refused = Reported(grammar).Where(static one => one.Severity == GramSeverity.Error).ToList();
 
+		Assert.Equal(chain ? 0 : 1, refused.Count);
+
+		var told = Assert.Single(WithoutChainTest(() => Reported(grammar)), static one => one.Id == Reentry.Reenters);
+
+		Assert.Equal(GramSeverity.Info, told.Severity);
 		Assert.Contains(reason, told.Message, StringComparison.Ordinal);
 		Assert.Contains("so every parse ends", told.Message, StringComparison.Ordinal);
-		Assert.Contains("a handful of refused characters can take minutes", told.Message, StringComparison.Ordinal);
+		Assert.Contains("adds at most the square of the input left", told.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain("exponential", told.Message, StringComparison.Ordinal);
 		Assert.Equal(exact, told.Message.Contains("the count changes no answer", StringComparison.Ordinal));
 		Assert.DoesNotContain("not in one alternative", told.Message, StringComparison.Ordinal);
 	}
@@ -711,6 +733,23 @@ public sealed class ReentryTests
 			SymbolResolver = PermissiveSymbolResolver.Instance,
 			CSharpScanner  = RoslynCSharpScanner.Instance,
 		}).Diagnostics;
+	}
+
+	/// <summary>What <paramref name="compile"/> gives with the chain test taken away: a counted cycle that is no chain compiles, as before the test.</summary>
+	static T WithoutChainTest<T>(Func<T> compile)
+	{
+		var was = Reentry.ChainTestDisabledForTesting;
+
+		try
+		{
+			Reentry.ChainTestDisabledForTesting = true;
+
+			return compile();
+		}
+		finally
+		{
+			Reentry.ChainTestDisabledForTesting = was;
+		}
 	}
 
 	static Assembly Build(string grammar, string host, bool direct, bool tape, bool buffered, bool publish = true)

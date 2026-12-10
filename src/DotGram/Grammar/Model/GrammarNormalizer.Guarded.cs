@@ -252,7 +252,8 @@ sealed partial class GrammarNormalizer
 		// context. Read as written, as it always was, and told so by GRAM5021.
 		var reaching = Reaching(rule, callers);
 
-		if (_context is not null || _model.Context is not null)
+		// Declared by this grammar or by one it is built on: the type handed to the parse is not worked out yet.
+		if (DeclaresContext())
 		{
 			Kept(rule, "the grammar declares a 'context', which a recognizer or a construction may read and write");
 
@@ -393,8 +394,11 @@ sealed partial class GrammarNormalizer
 			$"'{rule.Name}' comes back to itself past {shown}, which may succeed without moving (docs/syntax.md §7.2). " +
 			$"Where it does not move, this is {StandingRefusedMarker}: {why}. The rule is read as it is " +
 			"written there, and an entry of it deeper than the input left from that position, plus one, fails as an " +
-			"alternative does, so every parse ends; a refusal can take time exponential in the input or worse, and a " +
-			"handful of refused characters can take minutes. " +
+			"alternative does, so every parse ends. Where its cycle is a chain — one call back for each of its rules, read " +
+			"past one way, followed round the cycle by nothing or by something that always reads, and nothing else it calls " +
+			"coming back to a rule that counts — the count adds at most the square of the input left to what a refusal costs " +
+			"without it; where it is not, the rule is refused below (an error, GRAM5021), since a refusal could take time " +
+			"that grows faster than any power of the input. " +
 			$"Make the rule without {shown} one §4.3 accepts, or {Moving(prefixes, shown)}.",
 			declaration.At.Position,
 			declaration.At.Length,
@@ -557,6 +561,11 @@ sealed partial class GrammarNormalizer
 			switch (node)
 			{
 				case Node.External external:
+					// A site marked to read something cannot stand, so it never gets here; asked whether it stood, it
+					// would throw where it did, in the very test meant to see it stand.
+					if (external.Least > 0)
+						throw new InvalidOperationException($"{external} is read as one that may stand.");
+
 					found = [.. Then([external with { Moves = true }], moved), .. Then([external with { Stands = true }], stood)];
 
 					break;
@@ -784,7 +793,7 @@ sealed partial class GrammarNormalizer
 
 		foreach (var step in steps)
 		{
-			if (EndsWith(step, rule))
+			if (EndsWith(step, rule) || EndsThrough(step, rule) is not null)
 				return "an alternative is recursive on both sides";
 
 			if (IsNullable(step))

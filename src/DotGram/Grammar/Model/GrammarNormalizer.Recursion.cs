@@ -117,9 +117,13 @@ sealed partial class GrammarNormalizer
 		if (name is not null && leading.Rule.Declaration?.Type is null)
 			return [alternative];
 
-		var made = new List<Node>(sources.Count);
+		// Where a hook is handed the context, a source the forwarder reaches by more than one way is read once for each
+		// (Resolved): an alternative a way, in the order written. Walked here and for this forwarder alone, the one a rule
+		// comes back through: the lists kept for every forwarder hold each source once.
+		var ways = _forwardersTwice.Contains(leading.Rule) && HandsContext() ? EveryWay(leading.Rule, forwards) : sources;
+		var made = new List<Node>(ways.Count);
 
-		foreach (var source in sources)
+		foreach (var source in ways)
 		{
 			var replaced = new List<Node>(operands.Count)
 			{
@@ -151,6 +155,41 @@ sealed partial class GrammarNormalizer
 		}
 
 		return made;
+	}
+
+	/// <summary>
+	/// The sources of a forwarder once for every way down to them, in the order a walk down its alternatives comes to them.
+	/// </summary>
+	/// <remarks>
+	/// As many as the forwarder has ways, which a diamond of forwarders makes two to its depth: asked only of the forwarder
+	/// a left recursion goes through, where each way back is a step the rule is written to read.
+	/// </remarks>
+	List<RuleSymbol> EveryWay(RuleSymbol forwarder, IReadOnlyDictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> forwards)
+	{
+		var ways    = new List<RuleSymbol>();
+		var pending = new Stack<RuleSymbol>();
+
+		pending.Push(forwarder);
+
+		while (pending.Count > 0)
+		{
+			var at = pending.Pop();
+
+			// A rule that does something, or one of a ring, which forwards nothing.
+			if (!forwards.ContainsKey(at))
+			{
+				ways.Add(at);
+
+				continue;
+			}
+
+			var written = _forwardersWritten[at];
+
+			for (var i = written.Count - 1; i >= 0; i--)
+				pending.Push(written[i]);
+		}
+
+		return ways;
 	}
 
 	/// <summary>A rewrite that replaces nothing, so the copy is only a copy.</summary>
@@ -301,57 +340,155 @@ sealed partial class GrammarNormalizer
 				forwards[rule] = sources;
 		}
 
+		_forwardersWritten = forwards;
+		_forwardersTwice   = [];
+
 		if (forwards.Count == 0)
 			return forwards;
 
-		// A forwarder may forward to a forwarder. Resolved up front — and a ring of them,
-		// which forwarding alone cannot make terminate, is dropped whole rather than
-		// walked: `A = B, B = A` says nothing either way round.
-		foreach (var rule in forwards.Keys.ToList())
+		return Resolved(forwards, null, collapsed: false, _forwardersTwice);
+	}
+
+	/// <summary>What each forwarder calls as it is written: worked out with <see cref="_forwarders"/>, and good for as long.</summary>
+	Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> _forwardersWritten = [];
+
+	/// <summary>
+	/// The forwarders that reach a source by more than one way: worked out with <see cref="_forwarders"/>, and good for as
+	/// long.
+	/// </summary>
+	HashSet<RuleSymbol> _forwardersTwice = [];
+
+	/// <summary>
+	/// Forwarding resolved through forwarders down to the rules that do something: each rule's sources, every one once,
+	/// in the order a walk down its alternatives first reaches them.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// Each forwarder is resolved once, callees first, and its callers take their sources from it: a diamond of
+	/// forwarders (<c>B2 = B1 | B1</c>, <c>B1 = B0 | B0</c>) costs its rules and not its paths, which are two to its
+	/// depth, whichever order its rules are declared in.
+	/// </para>
+	/// <para>
+	/// A source reached down several ways is kept once, where the first way reaches it. A choice reads it there, and
+	/// comes to a later alternative only once that reading has failed with everything read after it; the later one reads
+	/// the same source from the same place under the same captures and marks, and every hook on its way answers from its
+	/// arguments and the text (docs/syntax.md §7.2): it takes the steps the first took and fails where the first failed.
+	/// The furthest refusal stays where it was, and nothing is expected there that the first reading did not expect.
+	/// </para>
+	/// <para>
+	/// Not so where a hook is handed the context (<see cref="HandsContext"/>), which it may read and write and which no
+	/// reading given up puts back (§7.7): the later reading may find there what the first one wrote, or a source between
+	/// the two, or what was read after either, and read on where the first did not. Whether such a hook can run in that
+	/// reading depends on the source and on everything that may be read after the forwarder wherever it is called, so it
+	/// is asked of the grammar and not of the source. Where any hook is handed the context every way down is a reading
+	/// the rule is written to make, and a list that holds each source once is not what is read. Each reader of the lists
+	/// answers for that in its place, so that none of them holds a source once a way, two to the depth of a diamond:
+	/// </para>
+	/// <list type="bullet">
+	/// <item><description>a rule written into its callers (<see cref="CollapseTransparent"/>, <paramref name="collapsed"/>)
+	/// forwards nothing where its sources would repeat, as a ring forwards nothing: its calls stay calls, which read every
+	/// way as it is written, and a rule that forwards to it has it as a source;</description></item>
+	/// <item><description>a left recursion made direct walks every way of the one forwarder its rule comes back through
+	/// (<see cref="Distribute"/>), which <paramref name="twice"/> tells it of;</description></item>
+	/// <item><description>what a refusal says (<see cref="SaysThroughForwarders"/>) asks which rules are sources and how
+	/// near, which the ways to a source do not change.</description></item>
+	/// </list>
+	/// <para>
+	/// A ring of forwarders, which forwarding alone cannot make terminate, forwards nothing: none of its rules is a
+	/// forwarder, and a rule that forwards into it has the rule it calls there as a source, whichever is declared first.
+	/// </para>
+	/// </remarks>
+	/// <param name="direct">Each forwarder and the rules it forwards to as written.</param>
+	/// <param name="vias">
+	/// Where it is asked for, filled with what stands between each rule and each of its sources, in the same order: the
+	/// forwarding rules the shortest way down goes through, outermost first, and of two as short the first.
+	/// </param>
+	/// <param name="collapsed">Whether the lists are what a call of the rule is replaced by.</param>
+	/// <param name="twice">Where it is asked for, filled with the forwarders that reach a source by more than one way.</param>
+	Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> Resolved(
+		Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>> direct, Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol[]>>? vias,
+		bool collapsed, HashSet<RuleSymbol>? twice = null)
+	{
+		var graph    = new CallGraph(direct.Keys, one => direct[one]);
+		var resolved = new Dictionary<RuleSymbol, (List<RuleSymbol> Sources, List<RuleSymbol[]> Vias)>();
+
+		twice ??= [];
+
+		// Asked where the first source is reached a second time, which in most grammars is nowhere.
+		bool? handed = null;
+
+		// Callees first, the order the components come out in. A ring is a component of more than one rule, or of one
+		// that forwards to itself.
+		foreach (var component in graph.Components)
 		{
-			var resolved = new List<RuleSymbol>();
-			var ring     = false;
+			var rule = component[0];
 
-			void Resolve(RuleSymbol at, HashSet<RuleSymbol> path)
+			if (component.Count > 1 || graph.Recurses(rule))
+				continue;
+
+			var sources = new List<RuleSymbol>();
+			var through = new List<RuleSymbol[]>();
+			var index   = new Dictionary<RuleSymbol, int>();
+			var again   = false;
+
+			foreach (var callee in direct[rule])
 			{
-				// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
-				if (DeepStack.Low)
+				if (resolved.TryGetValue(callee, out var onward))
 				{
-					DeepStack.Run(() =>
-					{
-						Resolve(at, path);
+					// What a forwarder reaches twice, a rule that forwards to it reaches twice.
+					again |= twice.Contains(callee);
 
-						return true;
-					});
-
-					return;
+					for (var i = 0; i < onward.Sources.Count; i++)
+						Keep(onward.Sources[i], vias is null ? [] : [callee, .. onward.Vias[i]]);
 				}
-
-				if (!path.Add(at))
-				{
-					ring = true;
-
-					return;
-				}
-
-				if (forwards.TryGetValue(at, out var onward))
-					foreach (var source in onward)
-						Resolve(source, path);
 				else
-					resolved.Add(at);
-
-				path.Remove(at);
+				{
+					Keep(callee, []);
+				}
 			}
 
-			Resolve(rule, []);
+			// Written into its callers it would be read once a source: it stays a rule, read as it is written.
+			if (again && collapsed && (handed ??= HandsContext()))
+				continue;
 
-			if (ring)
-				forwards.Remove(rule);
-			else
-				forwards[rule] = resolved;
+			if (again)
+				twice.Add(rule);
+
+			resolved[rule] = (sources, through);
+
+			void Keep(RuleSymbol source, RuleSymbol[] via)
+			{
+				if (!index.TryGetValue(source, out var at))
+				{
+					index[source] = sources.Count;
+					sources.Add(source);
+					through.Add(via);
+
+					return;
+				}
+
+				// Reached again: the source stays where it is, with the shorter way through.
+				again = true;
+
+				if (via.Length < through[at].Length)
+					through[at] = via;
+			}
 		}
 
-		return forwards;
+		var result = new Dictionary<RuleSymbol, IReadOnlyList<RuleSymbol>>();
+
+		foreach (var rule in direct.Keys)
+		{
+			if (!resolved.TryGetValue(rule, out var one))
+				continue;
+
+			result[rule] = one.Sources;
+
+			if (vias is not null)
+				vias[rule] = one.Vias;
+		}
+
+		return result;
 	}
 
 	/// <summary>

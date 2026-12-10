@@ -918,6 +918,39 @@ public sealed class RejectionMessageTests
 	}
 
 	/// <summary>
+	/// Of two forwarding rules that both reach a source, one through the other and one directly, the one fewer
+	/// forwarding steps away says the refusal, and the first declared of two as near: the same words in every rendering.
+	/// Read by methods, a source reached both ways was once two alternatives of one choice, and the refusal said what the
+	/// source expected instead.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Renderings))]
+	public void The_forwarding_rule_fewest_steps_away_says_the_refusal_where_two_reach_a_source(string rendering, bool direct, CarrierKind carrier)
+	{
+		const string outer  = "Outer : @string on fail \"words of Outer\" = o: A => @(o) | o: S => @(o)\n";
+		const string source = "S : @string = s: 'x' => @(s)\nT : @string = t: Outer & eof => @(t)\nparse T as ParseStart\n";
+
+		foreach (var (grammar, said) in new[]
+		{
+			(outer + "A : @string on fail \"words of A\" = a: S => @(a)\n" + source, "words of Outer"),
+			("A : @string on fail \"words of A\" = a: S => @(a)\n" + outer + source, "words of A"),
+			(outer + "A : @string on fail \"words of A\" = a: M => @(a)\nM : @string = m: S => @(m)\n" + source, "words of Outer"),
+		})
+		{
+			var host = Compiled(grammar, direct, carrier);
+
+			foreach (var input in new[] { "y", "" })
+			{
+				var error = EmittedCode.Match(host, "Grammar", "TryParseStart", input).Error;
+
+				Assert.True(error == said, $"{rendering}, '{input}': {error}\n{grammar}");
+			}
+
+			Assert.True(EmittedCode.Match(host, "Grammar", "TryParseStart", "x").IsSuccess, rendering);
+		}
+	}
+
+	/// <summary>
 	/// A rule's own <c>on fail</c> is said where a method compiled flat reads the rule in place — scanned,
 	/// or inlined with its value — and not only through the call the reader says it at: a rule with one
 	/// publication small enough to be one method said what could have stood there instead.

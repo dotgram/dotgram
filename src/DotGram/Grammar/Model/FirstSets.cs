@@ -283,6 +283,15 @@ static class FirstSets
 				return Stops && other.Stops ? both.Stopped() : both;
 			}
 
+			// One inside the other is the answer as it stands, where its ranges are already in the form
+			// the intersection below would put them in: the narrowing behind word literals meets the
+			// same set of word characters with itself at nearly every node it composes.
+			if (Within(other))
+				return this;
+
+			if (other.Within(this))
+				return other;
+
 			var mine   = Maximal(Ranges);
 			var others = Maximal(other.Ranges);
 			var shared = new List<CharRange>();
@@ -304,6 +313,16 @@ static class FirstSets
 			}
 
 			return Chars(shared, Ends && other.Ends);
+		}
+
+		/// <summary>
+		/// Whether <see cref="And"/> of this and <paramref name="outer"/> is this, as it is written: both
+		/// known sets without a stop, this one's ranges maximal and inside the other's, and its end only
+		/// where the other has one too.
+		/// </summary>
+		bool Within(First outer)
+		{
+			return (Ranges.Count > 0 || Ends) && ReferenceEquals(Maximal(Ranges), Ranges) && outer.Covers(this);
 		}
 
 		/// <summary>Whether this says everything that one does.</summary>
@@ -2633,8 +2652,8 @@ static class FirstSets
 	}
 
 	/// <param name="hosts">
-	/// Whether a recognizer of the host may match nothing (<see cref="StandsStill"/>); otherwise it
-	/// is taken at its word, that it consumes.
+	/// Whether a recognizer of the host may match nothing (<see cref="StandsStill"/>), unless its site marks that it
+	/// reads something (<see cref="Node.External.Least"/>); otherwise it is taken at its word, that it consumes.
 	/// </param>
 	static bool Nullable(
 		Node node, Func<RuleSymbol, bool> rule, RecognitionGraph? graph, Func<TextBinding, IEnumerable<Node>>? bound,
@@ -2642,14 +2661,16 @@ static class FirstSets
 	{
 		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
 		if (DeepStack.Low)
-			return DeepStack.Run(() => Nullable(node, rule, graph, bound, hosts));
+			return DeepStack.Run(
+				static state => Nullable(state.Node, state.Rule, state.Graph, state.Bound, state.Hosts),
+				(Node: node, Rule: rule, Graph: graph, Bound: bound, Hosts: hosts));
 
 		return node switch
 		{
 			Node.Empty or Node.Guard or Node.Lookahead or Node.Behind or Node.Glue or Node.Reading => true,
 			Node.Literal(var text) => text.Length == 0,
 			Node.Element => false,
-			Node.External external => external.Stands is not null || hosts && !external.Moves,
+			Node.External external => external.Stands is not null || hosts && external.MayStand,
 			Node.Atomic(var body) => Nullable(body, rule, graph, bound, hosts),
 			Node.Marked(var body, _) => Nullable(body, rule, graph, bound, hosts),
 			Node.Capture(_, var captured) => Nullable(captured, rule, graph, bound, hosts),

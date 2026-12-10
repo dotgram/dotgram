@@ -245,7 +245,9 @@ public class CSharpLedgerTests
 	{
 		var grammar = new StringBuilder("A0 = 'a' | 'b'\n");
 
-		// Each rule twice the one below it: past the ceiling well before the top, and one character all along.
+		// Each rule twice the one below it: past the ceiling well before the top, and one character all along. The
+		// ceiling here is the one on how many times over a copy writes what it copies, which the rules pass some way
+		// down: the top is written in place again over the rule that passed it, and that rule's call is capped.
 		for (var i = 1; i <= 15; i++)
 			grammar.Append($"A{i} = A{i - 1} | A{i - 1}\n");
 
@@ -254,14 +256,15 @@ public class CSharpLedgerTests
 		var result = GramCompiler.Compile(grammar.ToString(), Options());
 		var reader = Reader(result);
 
-		Assert.Contains(reader.Ledger!.Tests, static one => one.Key is Node.Call { Rule.Name: "A15" } && one.Value == TestSpelling.Capped);
+		Assert.Contains(reader.Ledger!.Tests, static one => one.Key is Node.Call { Rule.Name: "A15" } && one.Value == TestSpelling.Expanded);
+		Assert.Contains(reader.Ledger!.Tests, static one => one.Key is Node.Call { Rule.Name: ['A', ..] } && one.Value == TestSpelling.Capped);
 		Assert.Contains(reader.ReadInPlace!, static rule => rule.Name == "A15");
 
-		// The two characters are one class to the graph: one test, where the body written out would repeat it
-		// once for every path down the rules.
+		// The two characters are one class to the graph: the rule past the ceiling is one test, written once for
+		// every path down to it from the top, where the body written out would repeat it once for every path down
+		// all the rules, thirty-two thousand times.
 		var text = Text(result);
 
-		Assert.Contains("if (!((((c >= 'a' && c <= 'b')))))", text, StringComparison.Ordinal);
 		Assert.True(Regex.Count(text, "c >= 'a'") < 100, "the test is written out");
 	}
 

@@ -223,10 +223,11 @@ sealed partial class GrammarNormalizer
 	/// change only the parser printed); not by a question about the graph itself.
 	/// </param>
 	/// <param name="behind">What <see cref="RecognitionGraph.NarrowsBehind"/> says.</param>
+	/// <param name="commitClimbs">Whether calls of climbing rules are read committed where that changes no answer (<see cref="CommitClimbCalls"/>).</param>
 	public static RecognitionGraph NormalizeIn(
 		GrammarModel model, ITargetLanguage language,
 		bool positionalFollow = false, bool positionalSplit = false, bool collapse = true, bool settle = false,
-		bool behind = true)
+		bool behind = true, bool commitClimbs = false)
 	{
 		if (model is null)
 			throw new ArgumentNullException(nameof(model));
@@ -241,6 +242,7 @@ sealed partial class GrammarNormalizer
 			_positionalFollow = positionalFollow,
 			_positionalSplit  = positionalSplit,
 			_behind           = behind,
+			_commitClimbs     = commitClimbs,
 		};
 
 		normalizer.Collect(model.Root);
@@ -393,6 +395,12 @@ sealed partial class GrammarNormalizer
 		if (settle)
 			normalizer.SettleRunTails();
 
+		// After the copies, which are made from the bodies as written: braces around a call change what
+		// follows inside it and nothing a copy was proved against. Not where a context or a state is
+		// declared: a construction of a reading the braces drop may have written to it.
+		if ((normalizer._context ?? model.Context) is null && (normalizer._state ?? model.State) is null)
+			normalizer.CommitClimbCalls();
+
 		normalizer.Prune();
 
 		// After pruning, because a rule nothing reaches is never emitted, and a mark in one
@@ -456,7 +464,7 @@ sealed partial class GrammarNormalizer
 			Climbing   = normalizer._climbing,
 			Powers     = normalizer._powers,
 			Ceilings   = normalizer._ceilings,
-			Externals  = normalizer._externals.ToDictionary(pair => pair.Value, pair => pair.Key),
+			Externals  = normalizer._externals.ToDictionary(pair => pair.Value, pair => pair.Key.Written),
 			Context    = RecognitionGraph.Written(normalizer._context ?? model.Context),
 			State      = (normalizer._state ?? model.State)?.Name,
 			ContextRewinds = normalizer._rewinds,
@@ -890,14 +898,26 @@ sealed partial class GrammarNormalizer
 					RefuseFoldStep(rule, step);
 
 			// A string or an array without '=>' is its seed and its steps, read as a loop: the value so far is what the
-			// steps add to, and a step's call of the rule itself is the value so far, so there is nothing to fold.
-			if (_ruleValues.TryGetValue(rule, out var value) && value.Source is ValueSource.Joined or ValueSource.Collected &&
-				Looped(rule, alternatives) is { } looped)
+			// steps add to, and a step's call of the rule itself is the value so far, so there is nothing to fold. A step
+			// recursive on both sides is refused here as below (each one said), where the loop would read it as a seed.
+			if (_ruleValues.TryGetValue(rule, out var value) && value.Source is ValueSource.Joined or ValueSource.Collected)
 			{
-				_bodies[rule] = looped;
-				_forwarders   = null;
+				var both = false;
 
-				continue;
+				foreach (var alternative in alternatives)
+					if (Tail(alternative, rule) is var (step, _) && RefusedBothSides(rule, step))
+						both = true;
+
+				if (both)
+					continue;
+
+				if (Looped(rule, alternatives) is { } looped)
+				{
+					_bodies[rule] = looped;
+					_forwarders   = null;
+
+					continue;
+				}
 			}
 
 			// And a step that captures, where no alternative builds: there is no fold to hand
@@ -926,17 +946,8 @@ sealed partial class GrammarNormalizer
 					// trailing one would take everything to the right, so what is written
 					// left-associative would parse right-associative — §4.3 refuses it
 					// rather than answer differently from how it reads.
-					if (EndsWith(tail, rule))
-					{
-						Report(
-							LeftRecursion,
-							$"An alternative of '{rule.Name}' is recursive on both sides. Ordered choice cannot " +
-							"settle which way it groups: the trailing call would take everything to the right. " +
-							"Write the operands at the next level of precedence down (docs/syntax.md §4.3).",
-							rule.Declaration!.At);
-
+					if (RefusedBothSides(rule, tail))
 						ambiguous = true;
-					}
 
 					tails.Add(tail);
 					accumulators[tail] = accumulator;
@@ -1138,6 +1149,16 @@ sealed partial class GrammarNormalizer
 						"siblings do. A rule uses one convention or the other — levels as rules, or " +
 						"'<<' and '>>' on every recursive alternative (docs/syntax.md §4.3.1).",
 						rule.Declaration!.At);
+
+					refused = true;
+				}
+
+				// A strength reaches the operand it ends with, and no further: one reached through another rule that may
+				// be read as nothing but this one is read at strength 0, and the step is recursive on both sides. A call of
+				// this rule itself that a step may end either way (`E & '[' & E & ']'?`) is GRAM4042's, and the ceilings'.
+				if (operand is null && EndsThrough(tail, rule) is { Count: > 1 } path)
+				{
+					Report(LeftRecursion, BothSides(rule, path), rule.Declaration!.At);
 
 					refused = true;
 				}
