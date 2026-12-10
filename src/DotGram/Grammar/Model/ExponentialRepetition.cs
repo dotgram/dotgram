@@ -30,7 +30,9 @@ namespace DotGram.Grammar.Model;
 /// Other braces, a back-reference, an external recognizer, a <c>switch</c>, a call back to a
 /// rule being written out, or a call past the inlining budget is opaque, and overlaps only itself.
 /// Other calls are inlined, a rule that calls itself one level deep, with every call in it to
-/// such a rule an opaque letter; captures, bindings and marks are transparent; looks, guards and
+/// such a rule an opaque letter, and a level further where that letter stood beside a step it
+/// might read alike and the level is small (<see cref="Further"/>); captures, bindings and marks
+/// are transparent; looks, guards and
 /// the trivia woven at a seam, or the rule a joined string reads it through, read nothing. A
 /// repetition is exponentially ambiguous exactly where two
 /// different paths lead from some state back to it over one word (Weber and Seidl): where the
@@ -56,6 +58,20 @@ static partial class ExponentialRepetition
 
 	/// <summary>How many letters at most, where what is written in the repetition itself is longer than that.</summary>
 	const int Longest = 4 * Positions;
+
+	/// <summary>
+	/// How many letters a call to a rule that calls itself may be written out in, inside another such rule being written
+	/// out, in a second build of a repetition; past that it is opaque, or its own calls are.
+	/// </summary>
+	/// <remarks>
+	/// A type inside a declaration that a list repeats, <c>Type = Name &amp; TypeArgs?</c>, is a dozen letters, and the
+	/// names in it are what two readings of the list cut differently. The tower of expressions a statement holds is
+	/// hundreds, and written out at every call it would be past the budget before anything is found. The second build
+	/// is made only where the first, with every such call one letter, is clean and one of those letters stood beside a
+	/// step whose characters it may begin with: elsewhere writing it out could not show a second reading, and the
+	/// first build is all the work.
+	/// </remarks>
+	internal const int Further = 16;
 
 	/// <summary>How many pairs one repetition's product may ask about before it is left untold.</summary>
 	const int Budget = 1 << 20;
@@ -223,6 +239,16 @@ static partial class ExponentialRepetition
 	/// <param name="steps">The letters built and the pairs asked: the work done, for a test to hold to the grammar's size.</param>
 	public static Result Check(RecognitionGraph graph, LexicalSplit? lexical, out int steps)
 	{
+		return Check(graph, lexical, out steps, Further);
+	}
+
+	/// <inheritdoc cref="Check(RecognitionGraph, LexicalSplit?, out int)"/>
+	/// <param name="further">
+	/// What <see cref="Further"/> says: 0 for a call to a rule that calls itself always opaque past the first level,
+	/// <see cref="int.MaxValue"/> for every such call written out that fits.
+	/// </param>
+	internal static Result Check(RecognitionGraph graph, LexicalSplit? lexical, out int steps, int further)
+	{
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
 
@@ -243,7 +269,7 @@ static partial class ExponentialRepetition
 			if (pair.Value is Node.Construct(Node.Capture(_, Node.Call(var read, _)), Construction.Expression) && seams.Contains(read))
 				seams.Add(pair.Key);
 
-		var context   = new Context(over, kinds ? lexical!.Inventory : null, seams);
+		var context   = new Context(over, kinds ? lexical!.Inventory : null, seams, further: further);
 		var unfailing = new Unfailing(over, context);
 		var lifts     = new Lifts(over);
 		var found   = new List<Told>();
@@ -650,9 +676,13 @@ static partial class ExponentialRepetition
 	/// read nothing too.
 	/// </param>
 	/// <param name="Stands">Whether such a letter may read nothing.</param>
+	/// <param name="Cut">
+	/// Whether it is a call to a rule that calls itself, inside another such rule being written out, which a second
+	/// build may write out (<see cref="Further"/>).
+	/// </param>
 	readonly record struct Letter(
 		FirstSets.First? Reads, int Opaque, string Name, FirstSets.First? NotAfter = null, FirstSets.First? Begins = null,
-		FirstSets.First? Starts = null, bool Stands = false);
+		FirstSets.First? Starts = null, bool Stands = false, bool Cut = false);
 
 	/// <summary>The edges and letters of one fragment of a body, Glushkov's way.</summary>
 	/// <param name="First">The letters it can begin with, each with how many ways.</param>
@@ -680,8 +710,10 @@ static partial class ExponentialRepetition
 	/// <summary>What is shared by every repetition of a grammar: the graph, and the counts.</summary>
 	/// <param name="followed">Whether every part read is followed to its characters (<see cref="Followed"/>).</param>
 	/// <param name="kept">Whether braces are then letters of their own (<see cref="Kept"/>).</param>
+	/// <param name="further">How many letters a rule that calls itself is written out in past the first level, in a second build (<see cref="Further"/>).</param>
 	sealed class Context(
-		RecognitionGraph graph, TerminalInventory? inventory, HashSet<RuleSymbol> seams, bool followed = false, bool kept = false)
+		RecognitionGraph graph, TerminalInventory? inventory, HashSet<RuleSymbol> seams, bool followed = false, bool kept = false,
+		int further = ExponentialRepetition.Further)
 	{
 		readonly Dictionary<object, int> _opaque = [];
 		readonly Dictionary<Node, int>   _nodes  = new(NodeIdentity.Instance);
@@ -700,10 +732,24 @@ static partial class ExponentialRepetition
 		/// <param name="text">The witness as characters, where each of its letters is characters (<see cref="Told.Text"/>).</param>
 		public string? Judge(Node loop, RuleSymbol rule, out bool past, out string? text)
 		{
-			past = false;
-			text = null;
+			var witness = Judge(loop, rule, 0, out past, out text, out var deferred);
 
-			var automaton = new Automaton(this, rule);
+			// Built again, a rule cut short written out where it is small, only where the first build is clean and
+			// that rule stood beside a step it might have read alike; and where the second is past the budget, the
+			// first answer stands.
+			if (witness is null && !past && deferred && further > 0)
+				return Judge(loop, rule, further, out var second, out text, out _) is { } found && !second ? found : null;
+
+			return witness;
+		}
+
+		string? Judge(Node loop, RuleSymbol rule, int deeper, out bool past, out string? text, out bool deferred)
+		{
+			past     = false;
+			text     = null;
+			deferred = false;
+
+			var automaton = new Automaton(this, rule, deeper);
 			var whole     = Whole(loop);
 
 			Fragment fragment;
@@ -740,6 +786,8 @@ static partial class ExponentialRepetition
 
 				return null;
 			}
+
+			deferred = product.Deferred;
 
 			return product.Witness(out text);
 		}
@@ -974,7 +1022,11 @@ static partial class ExponentialRepetition
 	}
 
 	/// <summary>The letters and counted edges of one repetition.</summary>
-	sealed class Automaton(Context context, RuleSymbol rule)
+	/// <param name="further">
+	/// How many letters a call to a rule that calls itself is written out in, inside another such rule: 0 for none, as the
+	/// first build of a repetition has it.
+	/// </param>
+	sealed class Automaton(Context context, RuleSymbol rule, int further = 0)
 	{
 		readonly HashSet<RuleSymbol> _inlining = [rule];
 
@@ -1001,8 +1053,14 @@ static partial class ExponentialRepetition
 		/// <summary>How many calls are being written out, each to be taken back where it does not fit.</summary>
 		int _attempts;
 
-		/// <summary>How many rules that call themselves are being written out: one at most (<see cref="Called"/>).</summary>
+		/// <summary>How many rules that call themselves are being written out (<see cref="Called"/>).</summary>
 		int _cycles;
+
+		/// <summary>
+		/// How many letters there may be before a call being written out is taken back: past the first rule that calls
+		/// itself, the letters such a call began at and what the build is given further (<see cref="Called"/>).
+		/// </summary>
+		int _cap = int.MaxValue;
 
 		/// <summary>How many answers of <see cref="OneClass"/> were cut short by the path or the depth, so far.</summary>
 		int _cuts;
@@ -1821,32 +1879,44 @@ static partial class ExponentialRepetition
 
 			// Past the calls a walk follows, one letter: a chain of thousands of calls that read
 			// nothing would otherwise be followed one frame each. A rule that calls itself is written
-			// out once, and every call in it to a rule that calls itself is the letter: what the
-			// automaton reads is then some of what the rule reads, each way the parser reads it, so
-			// that two ways found are two the parser has. `'{' & (Braces | any)* & '}'` read once
-			// holds `'{' '}'`, which `any` reads too. One level, and not the whole cycle: a tower of
-			// expressions written out rule by rule is past every budget.
+			// out once, and a call in it to a rule that calls itself is the letter; in a second build
+			// (Further) such a call is written out where it is small: in the letters the build is
+			// given, or with its own calls letters, or else as the letter. What the automaton reads
+			// is then some of what the rule reads, each way the parser reads it, so that two ways
+			// found are two the parser has. `'{' & (Braces | any)* & '}'` read once holds `'{' '}'`,
+			// which `any` reads too; a declaration repeated holds its type, and the names in it. Not
+			// the whole cycle: a tower of expressions written out rule by rule is past every budget,
+			// and a call back into a rule being written out is the letter.
 			var recursive = graph.Calls.Recurses(called);
+			var deeper    = recursive && _cycles > 0;
 
 			if (call.Arguments.Count > 0 || !graph.Bodies.TryGetValue(called, out var body) ||
-				_inlining.Contains(called) || _inlining.Count > Deepest || recursive && _cycles > 0 ||
+				_inlining.Contains(called) || _inlining.Count > Deepest ||
 				context.OverKinds && !called.IsBuiltIn && !called.GivesBack)
 				return Opaqued(called, called.Name, call);
+
+			// Braces a level further are the letter, as they were: what they hold is not written out there.
+			if (deeper && (further == 0 || body is Node.Atomic))
+				return Opaqued(called, called.Name, call, cut: further == 0);
 
 			if (body is Node.Atomic(var braced))
 				return Exact(braced) ?? Braced(Opaqued(called, called.Name, call), braced);
 
-			if (Letters.Count >= Positions)
+			if (Letters.Count >= Positions || Letters.Count >= _cap)
 				return Opaqued(called, called.Name, call);
 
 			// Inlined, and taken back if it does not fit.
 			var letters = Letters.Count;
 			var edges   = Edges.Count;
 			var opaque  = Opaque;
+			var cap     = _cap;
 
 			_inlining.Add(called);
 			_attempts++;
 			_cycles += recursive ? 1 : 0;
+
+			if (deeper)
+				_cap = (int)Math.Min(_cap, (long)letters + further);
 
 			try
 			{
@@ -1862,6 +1932,7 @@ static partial class ExponentialRepetition
 				_inlining.Remove(called);
 				_attempts--;
 				_cycles -= recursive ? 1 : 0;
+				_cap = cap;
 			}
 
 			Letters.RemoveRange(letters, Letters.Count - letters);
@@ -2045,7 +2116,7 @@ static partial class ExponentialRepetition
 			if (Letters.Count >= Longest)
 				throw new Exhausted();
 
-			if (_attempts > 0 && Letters.Count >= Positions)
+			if (_attempts > 0 && (Letters.Count >= Positions || Letters.Count >= _cap))
 				throw new Overlong();
 
 			// A letter that reads nothing at all can never be read: trimmed here, before the product.
@@ -2063,11 +2134,11 @@ static partial class ExponentialRepetition
 		/// One letter for something read whole: it overlaps only itself, and what it begins with,
 		/// where that is known, holds what a look or a braced run before it lets stand there.
 		/// </summary>
-		Fragment Opaqued(object key, string name, Node node)
+		Fragment Opaqued(object key, string name, Node node, bool cut = false)
 		{
 			Opaque++;
 
-			return Leaf(new Letter(null, context.Numbered(key), name, Begins: Begins(node)));
+			return Leaf(new Letter(null, context.Numbered(key), name, Begins: Begins(node), Cut: cut));
 		}
 
 		/// <summary>Two ways is all the question needs: one, or more than one.</summary>
@@ -2091,6 +2162,13 @@ static partial class ExponentialRepetition
 		readonly List<List<(int To, bool Twice)>> _edges = [];
 
 		sbyte[]? _overlap;
+
+		/// <summary>
+		/// Whether two readings stood at once on two letters one of which a second build may write out
+		/// (<see cref="Letter.Cut"/>), the other reading what it may begin with: written out, the two might go on alike
+		/// where they did not, or part where they went on as one letter.
+		/// </summary>
+		public bool Deferred { get; private set; }
 
 		int[]? _component;
 		bool[]? _exponential;
@@ -2219,6 +2297,19 @@ static partial class ExponentialRepetition
 		}
 
 		/// <summary>
+		/// Whether two letters, one of them a rule cut short, might read alike were it written out: they are one rule, or
+		/// what the other reads, or begins with, may be what it begins with.
+		/// </summary>
+		bool Hidden(int one, int other)
+		{
+			var a = _automaton.Letters[one];
+			var b = _automaton.Letters[other];
+
+			return (a.Cut || b.Cut) &&
+				(a.Opaque == b.Opaque || (a.Reads ?? a.Begins) is not { } reads || (b.Reads ?? b.Begins) is not { } more || reads.Overlaps(more));
+		}
+
+		/// <summary>
 		/// Whether two steps that read a character in common still do where one leaves braces read as what they hold:
 		/// it reads only what their run left (<see cref="Automaton.Exits"/>).
 		/// </summary>
@@ -2279,6 +2370,8 @@ static partial class ExponentialRepetition
 
 							return false;
 						}
+
+						Deferred = Deferred || next != more && Hidden(next, more);
 
 						if (!Overlap(next, more) || !Leaves(one, next, other, more))
 							continue;

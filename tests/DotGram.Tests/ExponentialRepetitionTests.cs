@@ -88,7 +88,30 @@ public sealed class ExponentialRepetitionTests
 		("Inner = Braces | [^ '{' | '}']\nBraces = '{' & Inner* & '}'\nR = (Braces | ?!'!' & any)* & '!'", "'{' '}'"),
 		("P = '(' & P? & ')'\nR = (P | '(' | ')')+ & '!'", "'(' ')'"),
 		("X = 'a' | '(' & X & ')'\nR = (X | 'a')+ & 'b'", "'a'"),
+
+		// A call in it to a rule that calls itself is read a level further where that is small: a list of declarations,
+		// a rule that calls itself through a namespace, holds a type, another such rule, and the names in it, which a
+		// supplied declaration and a rule cut differently. And a rule that a choice reaches through a second rule in
+		// its cycle, a level down, which reads the `a` a turn reads.
+		(Declarations, "'s' 't' 'a' 't' 'e' ':' ['a'..'z'] …"),
+		("X = '(' & X & ')' | Y\nY = 'a' | '[' & X & ']'\nR = (X | 'a')+ & 'b'", "'a'"),
+
+		// The same list without the namespace: a declaration is no rule that calls itself, and its type is the first level.
+		(Declarations.Replace(" | Ns", "", StringComparison.Ordinal), "'s' 't' 'a' 't' 'e' ':' ['a'..'z'] …"),
 	];
+
+	/// <summary>
+	/// The notation example's declarations as it spelled them before its identifier was braced: a supplied declaration
+	/// <c>state:a</c> before a rule <c>b=x</c>, or the rule <c>state:ab=x</c>.
+	/// </summary>
+	const string Declarations =
+		"Decl = Sup | Ns | Rul\n" +
+		"Ns = '{' & Decl & '}'\n" +
+		"Sup = \"state\" & ':' & T & ?!'='\n" +
+		"Rul = Id & (':' & T)? & '=' & 'x'\n" +
+		"T = Id & ('<' & T & '>')?\n" +
+		"Id = ['a'..'z'] & ['a'..'z']*\n" +
+		"R = Decl* & '!'";
 
 	/// <summary>Words of letters read in a namespace without trivia, each building a string, with spaces between them optional.</summary>
 	const string Lettered =
@@ -495,21 +518,72 @@ public sealed class ExponentialRepetitionTests
 	}
 
 	/// <summary>
-	/// A miss, pinned: a rule that calls itself is read one level deep, and a call in it to another such rule is one opaque
-	/// letter, which overlaps only itself. Here only the second level reads the <c>a</c> a turn also reads, so it is not
-	/// seen. Not told is not proved safe.
+	/// A miss, pinned: a rule that calls itself is read one level deep, and a call in it to another such rule a level
+	/// further only where it is small; past that it is one opaque letter, which overlaps only itself. Here only the
+	/// second level reads the <c>a</c> a turn also reads, and it is too long to be written out, so it is not seen. Not
+	/// told is not proved safe.
 	/// </summary>
 	[Fact]
-	public void An_ambiguity_two_levels_of_recursion_deep_is_a_miss()
+	public void An_ambiguity_two_levels_of_recursion_deep_in_a_long_rule_is_a_miss()
 	{
 		var result = Analyse(
 			"X = '(' & X & ')' | Y\n" +
-			"Y = 'a' | '[' & X & ']'\n" +
+			"Y = 'a' | '[' & X & ']' | \"" + new string('k', 40) + "\"\n" +
 			"R = (X | 'a')+ & 'b'\n" +
 			"parse R\n");
 
 		Assert.Empty(result.Found);
 		Assert.True(result.Opaque > 0);
+	}
+
+	/// <summary>
+	/// The second level is what tells the list of declarations: without it the type in a declaration is one opaque
+	/// letter, and the names in it are not seen.
+	/// </summary>
+	[Fact]
+	public void A_rule_that_calls_itself_is_read_a_level_further_only_where_it_is_small()
+	{
+		var graph = Graph(Declarations + "\nparse R\n", lexical: false, out var split);
+
+		Assert.Single(ExponentialRepetition.Check(graph, split).Found);
+		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: 0).Found);
+	}
+
+	/// <summary>
+	/// The notation example as it was spelled, its identifier unbraced, is told: <c>state:AB=x</c> repeated in a
+	/// namespace is read as a supplied declaration and a rule, or as one rule. As it is spelled now it is not, and
+	/// without the second level it was not either.
+	/// </summary>
+	[Fact]
+	public void The_notation_example_is_told_as_it_was_spelled()
+	{
+		var example = Grammars(Path.Combine(SourceRoot.Directory, "examples", "DotGram.Examples", "Languages"))
+			.Single(static one => one.Name.StartsWith("GramExample.cs", StringComparison.Ordinal));
+		var old     = example with
+		{
+			Text = example.Text.Replace("Identifier   = { Word & WordOrDigit* }", "Identifier   = Word & WordOrDigit*", StringComparison.Ordinal),
+		};
+
+		Assert.NotEqual(example.Text, old.Text);
+		Assert.Empty(ExponentialRepetition.Check(Built(example, lexical: false, out var split), split).Found);
+
+		var graph = Built(old, lexical: false, out split);
+
+		Assert.Contains(ExponentialRepetition.Check(graph, split).Found, static one => one.Rule.Name == "Namespace");
+		Assert.Empty(ExponentialRepetition.Check(graph, split, out _, further: 0).Found);
+	}
+
+	/// <summary>
+	/// The tower of expressions SQL-92 holds is past what a second level writes out: its select list, which reads
+	/// <c>, x DAY</c> as an interval or as a column named by an alias that a look refuses, is not told.
+	/// </summary>
+	[Fact]
+	public void The_expressions_of_SQL_92_are_not_written_out_a_second_level()
+	{
+		var sql = Grammars(Path.Combine(SourceRoot.Directory, "src", "DotGram.Sql", "Standard"))
+			.Single(static one => one.Name.StartsWith("SqlStandard92.gram", StringComparison.Ordinal));
+
+		Assert.Empty(ExponentialRepetition.Check(Built(sql, lexical: false, out var split), split).Found);
 	}
 
 	const string Split =
