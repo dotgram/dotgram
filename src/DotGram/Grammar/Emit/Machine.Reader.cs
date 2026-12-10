@@ -802,9 +802,12 @@ sealed partial class Machine
 	/// <para>
 	/// The floor stands on nothing but the runtime's own answers, so a thread with a small stack —
 	/// a thread-pool thread, a host that makes 256 KiB ones — is probed exactly as a large one is:
-	/// the first no comes where it always came, give or take a stride. The stack grows down on
-	/// every platform .NET runs on, and the address is compared as an unsigned number, which a
-	/// 32-bit address sign-extended to 64 bits still orders.
+	/// the first no comes where it always came, give or take a stride. The stack grows down under
+	/// CoreCLR and NativeAOT on every processor they run on, and the address is compared as an
+	/// unsigned number, which a 32-bit address sign-extended to 64 bits still orders. Mono's
+	/// interpreter (WebAssembly, the iOS fallback) keeps interpreted locals on a frame stack of
+	/// its own that grows up, and its runtime measures the native stack, which interpreted
+	/// recursion does not grow; neither probe sees that recursion there.
 	/// </para>
 	/// <para>
 	/// <b>Below .NET 5 — netstandard2.0 and 2.1, .NET Framework, .NET Core 3 — the probe is a
@@ -860,7 +863,9 @@ sealed partial class Machine
 	/// level that steps over the floor: 8 + 5.4 + 27.8 = <b>41.2</b>; and once a hand-off has come
 	/// back, the <see cref="Slack"/> and a second level as well: 8 + 32 + 10.8 + 27.8 =
 	/// <b>78.6</b>. A 32-bit process, whose runtime refuses at 64 KiB rather than 128, halves both
-	/// the stride and the slack.
+	/// the stride and the slack. <b>Those halves are scaled, not measured:</b> the budget, the
+	/// level and the hand-off are 64-bit Windows figures, and none has been taken on win-x86 or a
+	/// 32-bit ARM, where the margin left is thinner than the one quoted here.
 	/// </para>
 	/// <para>
 	/// <b>This covers the grammars we have measured and not every grammar, and that is a cost
@@ -914,9 +919,16 @@ sealed partial class Machine
 	/// was, the next entry at that depth would hand off as well. A list of a hundred thousand values
 	/// whose items begin at that depth was a hundred thousand hand-offs, every item a thread woken
 	/// and waited for: two to five seconds where one level up or down took five milliseconds. So
-	/// the first hand-off of a reading from a stack sets the floor this far below itself, and only a
-	/// reading that goes as far again hands off again: at least a slack's worth of levels read for
-	/// every hand-off rather than one entry.
+	/// the first hand-off of a reading from a stack sets the floor this far below itself, and the
+	/// rest of that list, and of anything else read at that depth, is read where it stands.
+	/// </para>
+	/// <para>
+	/// <b>That is what it buys, and no more.</b> The floor it sets is a margin of its own: a list
+	/// whose items stand just below it — about a slack's worth of levels further down — is still
+	/// handed off once an item, as the first margin was before. The slack moves that depth down
+	/// and does not remove it, and no floor can: an entry below the last floor the budget allows
+	/// has to be read on another stack, the repetition that calls it stays on this one, and so
+	/// does its next item. What would close it is moving the repetition rather than the item.
 	/// </para>
 	/// <para>
 	/// <b>Only the first, and only after a yes:</b> the floor is then within a stride and a level of

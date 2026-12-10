@@ -3088,7 +3088,9 @@ re-read and nothing is lost. A reading deep enough to run the new stack low take
 and by default it may take them for as long as there is memory to take one with. A reading
 that comes back from another stack goes on where it left off, on a stack still low; on .NET 5
 and later it may go a little further down there before it is carried off again, so that a
-long list read at that depth is carried once rather than once an item.
+long list read at that depth is carried once rather than once an item. That holds at the depth
+of the first carry and not below it: a list whose items stand where that extra room ends is
+still carried once an item, each a thread woken and waited for.
 
 Say how many is enough where that is not what you want:
 

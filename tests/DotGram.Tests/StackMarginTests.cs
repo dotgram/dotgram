@@ -20,6 +20,10 @@ namespace DotGram.Tests;
 /// room below the first hand-off (<c>Machine.Slack</c>), so the items after it are read where they stand.
 /// </para>
 /// <para>
+/// This holds the first margin only. A list whose items stand where that room ends is still handed off once an item
+/// (<c>Machine.Slack</c> says why no floor can close that); it is not held here.
+/// </para>
+/// <para>
 /// Read on a thread of 256 KiB, so that the margin is a few hundred levels down rather than tens of thousands, and swept
 /// over the depths around it: which depth a list of one first hands off at moves with the frames the runtime compiled, and
 /// the window holds it wherever it moved. The count probe (below .NET 5) is left out: it asks again at every entry once it
