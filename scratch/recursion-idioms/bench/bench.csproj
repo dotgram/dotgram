@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<LangVersion>latest</LangVersion>
+		<ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+		<IsPackable>false</IsPackable>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<ServerGarbageCollection>false</ServerGarbageCollection>
+		<ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+		<TieredPGO>false</TieredPGO>
+		<UseSharedCompilation>false</UseSharedCompilation>
+		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+		<NoWarn>$(NoWarn);GRAM4052;GRAM4054;GRAM4016;GRAM5003;CS8618</NoWarn>
+		<Generator Condition="'$(Generator)' == ''">/ramdisk/agents/dotgram/recursion-idioms/.build/bin/DotGram/release/DotGram.dll</Generator>
+		<OutDir Condition="'$(BenchOut)' != ''">$(BenchOut)/</OutDir>
+	</PropertyGroup>
+	<ItemGroup>
+		<Analyzer Include="$(Generator)" />
+	</ItemGroup>
+</Project>
