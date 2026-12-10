@@ -1239,7 +1239,7 @@ sealed class Writer
 	// its slot, each group's count held to its entries and each entry to its own check — in the order
 	// the repository lists them, which is the order a dictionary loaded at run time is written in.
 
-	public List<string> CheckBody(List<Member> members, string subject, Field? entryOpener = null)
+	public List<string> CheckBody(List<Member> members, string subject, Field? entryOpener = null, Slots? slots = null)
 	{
 		var outLines = new List<string>();
 
@@ -1247,11 +1247,32 @@ sealed class Writer
 		{
 			if (mm is Field field)
 			{
-				FieldCheck(field, outLines, subject, entryOpener);
+				FieldCheck(field, outLines, subject, entryOpener, slots);
 			}
 			else if (mm is Block block)
 			{
 				var first = Fx.FirstField(_m, _m.InterfacesByName[block.Name].Members);
+
+				// On a message, whether it has none of a block's fields is its words under a mask, and its lists.
+				if (slots != null)
+				{
+					var props = Fx.PropertiesOf(_m, _m.InterfacesByName[block.Name].Members).ToList();
+					var empty = slots.NoneOf(props.Where(p => p.Kind == "field").Select(p => (Field)p.Member), subject)
+						.Concat(props.Where(p => p.Kind == "list").Select(p => $"{subject}.{Fx.Store(((Group)p.Member).List)} is null"));
+					var test  = string.Join(" && ", empty);
+
+					if (block.Required)
+					{
+						outLines.Add($"\t\tif ({test}) Absent(check, {first.Const});");
+						outLines.Add($"\t\telse context.Validators.{block.Name}(context, check, {subject});");
+					}
+					else
+					{
+						outLines.Add($"\t\tif (!({test})) context.Validators.{block.Name}(context, check, {subject});");
+					}
+
+					continue;
+				}
 
 				if (block.Required)
 				{
@@ -1267,7 +1288,7 @@ sealed class Writer
 			{
 				var group = (Group)mm;
 
-				FieldCheck(group.Counter, outLines, subject, entryOpener);
+				FieldCheck(group.Counter, outLines, subject, entryOpener, slots);
 				outLines.Add($"\t\tCounted(check, {subject}.{group.Counter.Name}, {subject}.{group.List});");
 				outLines.Add($"\t\tEach(context, check, {group.Counter.Const}, {subject}.{group.List}, context.Validators.{group.Entry.Slot});");
 			}
@@ -1282,8 +1303,27 @@ sealed class Writer
 		return entryOpener != null ? $", {subject}.{entryOpener.Name}.Position" : "";
 	}
 
-	public static void FieldCheck(Field f, List<string> outLines, string subject, Field? entryOpener)
+	// A message's own fields are asked for by their bit first: in a check this long the JIT inlines nothing, and
+	// a property that looks its field up is a call where a word and a mask are not.
+	public static void FieldCheck(Field f, List<string> outLines, string subject, Field? entryOpener, Slots? slots = null)
 	{
+		if (slots != null && slots.Holds(f))
+		{
+			var held = $"context.Validators.{f.Slot}(context, check, {subject}.{f.Name}!);";
+
+			if (f.Required)
+			{
+				outLines.Add($"\t\tif ({slots.Absent(f, subject)}) Missing(check, {f.Const});");
+				outLines.Add($"\t\telse {held}");
+			}
+			else
+			{
+				outLines.Add($"\t\tif ({slots.Absent(f, subject).Replace(") == 0", ") != 0")}) {held}");
+			}
+
+			return;
+		}
+
 		var call = $"context.Validators.{f.Slot}(context, check, {subject}.{f.Name});";
 
 		if (entryOpener != null && f.Tag == entryOpener.Tag)
@@ -1317,7 +1357,9 @@ sealed class Writer
 
 			checks.Add($"\tstatic void Validate{msg.Name}({ctx} context, FixCheck check, FixMessage.{msg.Name} message)");
 			checks.Add("\t{");
-			checks.AddRange(CheckBody(_m.MessageMembers[msg.Name], "message"));
+			var messageSlots = new Slots(Fx.PropertiesOf(_m, _m.MessageMembers[msg.Name]).Where(p => p.Kind == "field").Select(p => (Field)p.Member), 1, msg.Name);
+
+			checks.AddRange(CheckBody(_m.MessageMembers[msg.Name], "message", slots: messageSlots));
 			checks.Add("\t}");
 			checks.Add("");
 		}
@@ -1997,6 +2039,25 @@ sealed class Slots
 		return $"Hold{word}(1UL << {bit}, ({f.TypeName})field)";
 	}
 
+	// Whether a message read into `subject` does not have the field: its bit, read from outside the class.
+	public string Absent(Field f, string subject)
+	{
+		var (word, bit) = Of(f);
+
+		return $"({subject}._present{word} & (1UL << {bit})) == 0";
+	}
+
+	// Whether a message read into `subject` has none of these fields: a test a word they are in.
+	public IEnumerable<string> NoneOf(IEnumerable<Field> fields, string subject)
+	{
+		foreach (var group in fields.Select(Of).GroupBy(slot => slot.Word).OrderBy(g => g.Key))
+		{
+			var mask = group.Aggregate(0UL, (m, slot) => m | 1UL << slot.Bit);
+
+			yield return $"({subject}._present{group.Key} & 0x{mask:X}UL) == 0";
+		}
+	}
+
 	public string Has(Field f)
 	{
 		var (word, bit) = Of(f);
@@ -2018,7 +2079,7 @@ sealed class Slots
 		{
 			var before = string.Join(" + ", Enumerable.Range(0, word).Select(w => $"Count(_present{w})"));
 
-			lines.Add($"{pad}ulong _present{word};");
+			lines.Add($"{pad}internal ulong _present{word};");
 			lines.Add("");
 			lines.Add($"{pad}[MethodImpl(MethodImplOptions.AggressiveInlining)]");
 			lines.Add($"{pad}FixField? Held{word}(ulong bit)");

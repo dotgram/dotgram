@@ -1505,7 +1505,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -4406,7 +4406,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -4425,7 +4425,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -4717,7 +4717,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -7633,7 +7633,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -7652,7 +7652,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -7671,7 +7671,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -7967,7 +7967,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -9694,7 +9694,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -9713,7 +9713,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -10163,7 +10163,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -10466,7 +10466,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -10545,7 +10545,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 6);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -12585,7 +12585,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -12604,7 +12604,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -14605,7 +14605,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -14624,7 +14624,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -16407,7 +16407,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -16426,7 +16426,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -18464,7 +18464,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -18483,7 +18483,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -20426,7 +20426,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -20445,7 +20445,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -22383,7 +22383,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -22402,7 +22402,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -24750,7 +24750,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -24769,7 +24769,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -24788,7 +24788,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -24885,7 +24885,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 8);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -25170,7 +25170,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -27716,7 +27716,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -27735,7 +27735,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -29526,7 +29526,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -31229,7 +31229,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -31541,7 +31541,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX SubscriptionRequestType, tag 263, wire type <c>char</c>; null when the field is absent.</summary>
 		public FixField.Character? SubscriptionRequestType => (FixField.Character?)Held1(1UL << 56);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -33062,7 +33062,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -35066,7 +35066,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -37725,7 +37725,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -37744,7 +37744,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -37763,7 +37763,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -37776,7 +37776,7 @@ public abstract partial class FixMessage
 			Hold(ref _present3, bit, Count(_present0) + Count(_present1) + Count(_present2), field);
 		}
 
-		ulong _present4;
+		internal ulong _present4;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held4(ulong bit)
@@ -37838,7 +37838,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX TestReqID, tag 112, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? TestReqID => (FixField.Text?)Held1(1UL << 0);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -39624,7 +39624,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -39643,7 +39643,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -39727,7 +39727,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 6);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -39794,7 +39794,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 6);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -40047,7 +40047,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -40114,7 +40114,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 3);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -41519,7 +41519,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -41661,7 +41661,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -41724,7 +41724,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 2);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -44276,7 +44276,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -46474,7 +46474,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -46585,7 +46585,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -48494,7 +48494,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -51134,7 +51134,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -53786,7 +53786,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -56270,7 +56270,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -56289,7 +56289,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -56308,7 +56308,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -56440,7 +56440,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -56605,7 +56605,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -59143,7 +59143,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -59162,7 +59162,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -62221,7 +62221,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -64692,7 +64692,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -64711,7 +64711,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -64730,7 +64730,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -66356,7 +66356,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -66375,7 +66375,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -66394,7 +66394,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -68387,7 +68387,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -68526,7 +68526,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 20);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -70121,7 +70121,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -70140,7 +70140,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -70159,7 +70159,7 @@ public abstract partial class FixMessage
 			return (_present2 & bit) != 0;
 		}
 
-		ulong _present3;
+		internal ulong _present3;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held3(ulong bit)
@@ -71240,7 +71240,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -71259,7 +71259,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -71868,7 +71868,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -71887,7 +71887,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -72420,7 +72420,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held2(1UL << 35);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -72439,7 +72439,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -73014,7 +73014,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX Side, tag 54, wire type <c>char</c>; null when the field is absent.</summary>
 		public FixField.Character? Side => (FixField.Character?)Held2(1UL << 33);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -73033,7 +73033,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -74066,7 +74066,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -75840,7 +75840,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -75859,7 +75859,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -77611,7 +77611,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -77630,7 +77630,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -79383,7 +79383,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -79402,7 +79402,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -81550,7 +81550,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -81569,7 +81569,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -83843,7 +83843,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -87001,7 +87001,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -90142,7 +90142,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -92293,7 +92293,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -92312,7 +92312,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -94371,7 +94371,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -94390,7 +94390,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -95979,7 +95979,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -98120,7 +98120,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -98570,7 +98570,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -98714,7 +98714,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX RegistRejReasonText, tag 496, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? RegistRejReasonText => (FixField.Text?)Held1(1UL << 9);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -98793,7 +98793,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 6);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -100415,7 +100415,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -101995,7 +101995,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -102057,7 +102057,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EndSeqNo, tag 16, wire type <c>SeqNum</c>; null when the field is absent.</summary>
 		public FixField.Integer? EndSeqNo => (FixField.Integer?)Held1(1UL << 1);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -103582,7 +103582,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -105114,7 +105114,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -107831,7 +107831,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -109392,7 +109392,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -109411,7 +109411,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -110981,7 +110981,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -111000,7 +111000,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -112506,7 +112506,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -112596,7 +112596,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX SecuritySubType, tag 762, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? SecuritySubType => (FixField.Text?)Held1(1UL << 8);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -112753,7 +112753,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -112812,7 +112812,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX NewSeqNo, tag 36, wire type <c>SeqNum</c>; null when the field is absent.</summary>
 		public FixField.Integer? NewSeqNo => (FixField.Integer?)Held1(1UL << 1);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -112962,7 +112962,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX StandInstDbID, tag 171, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? StandInstDbID => (FixField.Text?)Held1(1UL << 14);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -113549,7 +113549,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -113604,7 +113604,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX TestReqID, tag 112, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? TestReqID => (FixField.Text?)Held1(1UL << 0);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -116853,7 +116853,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -116872,7 +116872,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -118248,7 +118248,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -118267,7 +118267,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -120016,7 +120016,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -120035,7 +120035,7 @@ public abstract partial class FixMessage
 			return (_present1 & bit) != 0;
 		}
 
-		ulong _present2;
+		internal ulong _present2;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held2(ulong bit)
@@ -121549,7 +121549,7 @@ public abstract partial class FixMessage
 			}
 		}
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -121670,7 +121670,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX EncodedText, tag 355, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? EncodedText => (FixField.Data?)Held1(1UL << 16);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -121733,7 +121733,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX SubscriptionRequestType, tag 263, wire type <c>char</c>; null when the field is absent.</summary>
 		public FixField.Character? SubscriptionRequestType => (FixField.Character?)Held1(1UL << 5);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -121800,7 +121800,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX RawData, tag 96, wire type <c>data</c>; null when the field is absent.</summary>
 		public FixField.Data? RawData => (FixField.Data?)Held1(1UL << 6);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)
@@ -121855,7 +121855,7 @@ public abstract partial class FixMessage
 		/// <summary>The FIX UserStatusText, tag 927, wire type <c>String</c>; null when the field is absent.</summary>
 		public FixField.Text? UserStatusText => (FixField.Text?)Held1(1UL << 3);
 
-		ulong _present1;
+		internal ulong _present1;
 
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		FixField? Held1(ulong bit)

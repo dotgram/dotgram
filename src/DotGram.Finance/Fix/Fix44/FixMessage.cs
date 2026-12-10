@@ -34,7 +34,7 @@ public abstract partial class FixMessage : IFixCarrier
 	// as it has fields, and not one for every field its type may carry.
 	Slot[]  _held;
 	int     _heldCount;
-	private protected ulong _present0;
+	internal ulong _present0;
 
 	// A slot of _held: a struct, so that storing a field is not checked against the array's element type.
 	struct Slot
