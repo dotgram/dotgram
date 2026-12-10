@@ -171,6 +171,14 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					if (start >= input.Length || input[start] != '"')
+					{
+						start = input.IndexOf("\"\"\"", start, global::System.StringComparison.Ordinal);
+
+						if (start < 0)
+							yield break;
+					}
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_RawString(global::System.MemoryExtensions.AsSpan(input), start, ref failure);
@@ -203,6 +211,14 @@ namespace DotGram.Snapshots
 			{
 				for (var start = 0; start <= input.Length; )
 				{
+					if (start >= input.Length || input[start] != '"')
+					{
+						start = input.IndexOf("\"\"\"", start, global::System.StringComparison.Ordinal);
+
+						if (start < 0)
+							yield break;
+					}
+
 					var failure = new Failure { Quiet = true };
 
 					var end = Rec_DotGram_RawString(global::System.MemoryExtensions.AsSpan(input), start, ref failure);

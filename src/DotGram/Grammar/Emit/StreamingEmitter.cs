@@ -154,6 +154,29 @@ static partial class CSharpEmitter
 
 			using (file.Block("while (true)"))
 			{
+				// Where an occurrence can begin, searched for in what the window holds (FindStarts). Where
+				// it holds none, none begins before its end: the window reads on from there, keeping what a
+				// reading looks back at.
+				if (text.Starts is not null)
+				{
+					file.Line($"var next = {StartsMethodOf(publication.Rule)}(window.Span(), start);");
+					file.Line();
+
+					using (file.Block("if (next < 0)"))
+					{
+						file.Line("if (window.Ended)");
+						file.Then("yield break;");
+						file.Line();
+						file.Line("start = window.Length;");
+						file.Line("window.Extend(ref start);");
+						file.Line("continue;");
+					}
+
+					file.Line();
+					file.Line("start = next;");
+					file.Line();
+				}
+
 				file.Line($"var failure = {WindowFailure(places, lines, text.Probes && limited is not null)};");
 				file.Line();
 

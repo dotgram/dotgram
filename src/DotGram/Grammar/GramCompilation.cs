@@ -200,6 +200,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="TargetTuning.WordTables"/>
 	public bool WordTables { get => Target.WordTables; set => Target.WordTables = value; }
 
+	/// <inheritdoc cref="TargetTuning.FindStarts"/>
+	public bool FindStarts { get => Target.FindStarts; set => Target.FindStarts = value; }
+
 	/// <inheritdoc cref="TargetTuning.SourceFileSize"/>
 	public int SourceFileSize { get => Target.SourceFileSize; set => Target.SourceFileSize = value; }
 
@@ -714,6 +717,13 @@ sealed class TargetTuning
 	/// to the alternatives it replaces.
 	/// </summary>
 	public bool WordTables { get; set; } = true;
+
+	/// <summary>
+	/// Whether a <c>find</c> searches the text for where an occurrence can begin rather than trying
+	/// every position (<see cref="Model.FindStarts"/>). On by default and not offered in the attribute;
+	/// off is for a test that holds the search to the positions it passes over.
+	/// </summary>
+	public bool FindStarts { get; set; } = true;
 
 	/// <summary>Separate complete engine/reader groups at this character count; zero (the default) keeps one source file.</summary>
 	public int SourceFileSize { get; set; }

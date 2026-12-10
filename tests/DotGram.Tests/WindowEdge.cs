@@ -377,6 +377,8 @@ static class WindowEdge
 		// Ahead_Agreeing is the scanner Scan_DotGram_Ahead_Agreeing, read like any other.
 		(new(@"^(RecognizeAgreeing\w*_DotGram\w*\(\S+ text, int p, string value, bool fold\)|RecognizeSharpen\w*_DotGram\w*\(\S+ text, int p, ref string\[\]\? expected\)|Reach\w*_DotGram\w*\(\S+ text, int pos, global::System\.ReadOnlySpan<char> want\))$"), null,
 			"a walk that measures how far a literal agrees; the caller that refuses on it says whether it reached the end"),
+		(new(@"^Starts_DotGram\w*\(\S+ text, int at\)$"), null,
+			"the search of a `find` for where an occurrence can begin; at the end of what a window holds it answers that none begins there, and the find reads on before it asks again"),
 		(new(@"^(Prefix\w*\d+_DotGram\w*\(\S+ text, int p\)|PrefixMiss\w*\d+_DotGram\w*\(\S+ text, ref int p, int row, int lookahead, ref Failure failure, out string\[\] expected\))$"), null,
 			"the dispatch of a choice by the prefixes of its literals; where the text runs out it answers that nothing is decided, and the alternatives it falls back to test the end themselves"),
 		(null, new(@"^if \(whole && p != text\.Length\)"),
