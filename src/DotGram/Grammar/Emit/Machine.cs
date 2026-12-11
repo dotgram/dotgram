@@ -5472,8 +5472,9 @@ sealed partial class Machine
 	/// <remarks>
 	/// A lowered method reads in place a rule that says its own refusal (§4's <c>on fail</c>) and says it at a door,
 	/// where the reader and a stream say the rule's refusal otherwise inside a look (§7.5): such a rule read in place
-	/// keeps the publication off the lowered path. One the method scans is read as the engine scans it and lowers as
-	/// it always did.
+	/// keeps the publication off the lowered path. One the method scans keeps the plan it had before this question
+	/// was asked; that does not make its refusal read as the reader's: the lowered method still says such a rule's
+	/// refusal, and a look's, in words of its own, with the same outcome and position.
 	/// </remarks>
 	bool _planningLowered;
 
