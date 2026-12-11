@@ -1493,6 +1493,96 @@ sealed partial class Machine
 			return head.ToString();
 		}
 
+		/// <summary>
+		/// Whether control can come out of the end of what was written: false where it ends in a jump that
+		/// nothing between it and the end can be jumped into.
+		/// </summary>
+		/// <remarks>
+		/// What a look decided before it ran, `?!any` over a character the choice already loaded, is a jump
+		/// that is never skipped; anything written after it is unreachable code (CS0162), a warning in the
+		/// consumer's build and an error under warnings as errors. Read off the text, as the choice's
+		/// <c>goto next</c> is, so it cannot disagree with what was written. Only the top level of the text
+		/// counts: a jump inside a block, or the branch of an `if`, is conditional.
+		/// </remarks>
+		static bool Falls(string written)
+		{
+			var lines = written.Split('\n');
+			var live  = true;
+			var depth = 0;
+			var held  = false;
+			var other = false;
+
+			foreach (var line in lines)
+			{
+				var trimmed = line.Trim();
+
+				if (trimmed.Length == 0 || trimmed == ";")
+					continue;
+
+				// A turn's record of how far it got is written twice, with it and without (Exits), and one
+				// of the two stays: the way out is the same in both, so only the second is read.
+				if (trimmed == ExitOpen)
+				{
+					other = true;
+
+					continue;
+				}
+
+				if (trimmed == ExitElse)
+				{
+					other = false;
+
+					continue;
+				}
+
+				if (other || trimmed == ExitClose)
+					continue;
+
+				if (trimmed == "{")
+				{
+					depth++;
+					held = false;
+
+					continue;
+				}
+
+				if (trimmed == "}" || trimmed == "};")
+				{
+					depth--;
+					held = false;
+
+					continue;
+				}
+
+				if (depth != 0)
+					continue;
+
+				if (IsLabel(line, out var name, out var rest))
+				{
+					if (written.Contains($"goto {name};", StringComparison.Ordinal))
+						live = true;
+
+					trimmed = rest.Trim();
+					held    = false;
+
+					if (trimmed.Length == 0 || trimmed == ";")
+						continue;
+				}
+
+				var jumps = trimmed.StartsWith("goto ", StringComparison.Ordinal) || trimmed.StartsWith("return ", StringComparison.Ordinal);
+
+				if (jumps && trimmed.EndsWith(";", StringComparison.Ordinal) && !held)
+					live = false;
+
+				// A header with nothing after it but its branch, which is the next line.
+				held = !jumps && !trimmed.EndsWith(";", StringComparison.Ordinal) && !trimmed.EndsWith("*/", StringComparison.Ordinal) &&
+					(trimmed.StartsWith("if ", StringComparison.Ordinal) || trimmed.StartsWith("else", StringComparison.Ordinal) ||
+					 trimmed.StartsWith("while ", StringComparison.Ordinal) || trimmed.StartsWith("for ", StringComparison.Ordinal));
+			}
+
+			return live;
+		}
+
 		/// <summary>Whether this scan code assigns <c>c</c>, so that it no longer holds the character it held before.</summary>
 		static bool Overwrites(string written)
 		{
@@ -1784,7 +1874,14 @@ sealed partial class Machine
 							continue;
 						}
 
-						Emit(buffer, parts[i], i == 0 ? fail : restore, carry);
+						var part = new Writer(0);
+
+						Emit(part, parts[i], i == 0 ? fail : restore, carry);
+						buffer.Write(part.ToString());
+
+						// A part that always refuses leaves what follows it unreachable (Falls).
+						if (!Falls(part.ToString()))
+							break;
 
 						// The invariant survives only what consumes nothing.
 						carry = carry && parts[i] is Node.Empty or Node.Lookahead or Node.Behind or Node.Glue;
@@ -1900,10 +1997,16 @@ sealed partial class Machine
 						}
 
 						code.Write(buffer.ToString());
-						code.Line($"goto {took};");
-						code.Line($"{next}: ;");
 
-						taken = true;
+						// One that always refuses has nothing after it to jump over (Falls).
+						if (Falls(buffer.ToString()))
+						{
+							code.Line($"goto {took};");
+
+							taken = true;
+						}
+
+						code.Line($"{next}: ;");
 					}
 
 					if (taken)
@@ -1921,6 +2024,7 @@ sealed partial class Machine
 				{
 					var mark       = Mark();
 					var overwrites = false;
+					var falls      = true;
 
 					code.Line($"mark{mark} = p;");
 
@@ -1952,34 +2056,50 @@ sealed partial class Machine
 						_positive--;
 						code.Write(body.ToString());
 						overwrites = Overwrites(body.ToString());
-						// A lookahead's own advance is not distance covered: it looked and
-						// put the position back. Counting it would have `eof` — which is
-						// `?!any` — report a refusal one character past where the input
-						// failed to end.
-						code.Line($"p = mark{mark};");
 
-						if (keeps)
-							code.Line($"failure.OutOfInput = kept{mark};");
+						// A body that always refuses (`?=(?!any)` over a character already loaded) never
+						// reaches the look's own answer, and what stands there would be unreachable.
+						falls = Falls(body.ToString());
 
-						code.Line($"goto {over};");
-						code.Line($"{seen}:");
-
-						if (keeps)
+						if (falls)
 						{
-							code.Line($"if (failure.OutOfInput > mark{mark} && mark{mark} + 1 > kept{mark}) kept{mark} = mark{mark} + 1;");
-							code.Line($"failure.OutOfInput = kept{mark};");
+							// A lookahead's own advance is not distance covered: it looked and
+							// put the position back. Counting it would have `eof` — which is
+							// `?!any` — report a refusal one character past where the input
+							// failed to end.
+							code.Line($"p = mark{mark};");
+
+							if (keeps)
+								code.Line($"failure.OutOfInput = kept{mark};");
+
+							code.Line($"goto {over};");
 						}
 
-						// A positive look refused at the end of the input, or where its body ran out, wanted
-						// more (§7.5): refused aloud, where the scan of the seam would otherwise say nothing.
-						if (Seam)
+						// A body that cannot fail, `?=any` over a character already loaded, is never refused, and
+						// nothing jumps to where the refusal is written.
+						if (body.ToString().Contains($"goto {seen};", StringComparison.Ordinal))
 						{
-							var ended = $"(uint)mark{mark} >= (uint)text.Length";
+							code.Line($"{seen}:");
 
-							code.Line($"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(keeps ? $" || failure.OutOfInput == mark{mark} + 1" : "")}) goto {fail};");
-							code.Line($"quietAt = mark{mark};");
+							if (keeps)
+							{
+								code.Line($"if (failure.OutOfInput > mark{mark} && mark{mark} + 1 > kept{mark}) kept{mark} = mark{mark} + 1;");
+								code.Line($"failure.OutOfInput = kept{mark};");
+							}
+
+							// A positive look refused at the end of the input, or where its body ran out, wanted
+							// more (§7.5): refused aloud, where the scan of the seam would otherwise say nothing.
+							if (Seam)
+							{
+								var ended = $"(uint)mark{mark} >= (uint)text.Length";
+
+								code.Line($"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(keeps ? $" || failure.OutOfInput == mark{mark} + 1" : "")}) goto {fail};");
+								code.Line($"quietAt = mark{mark};");
+							}
+
+							code.Line($"goto {Quiet(fail)};");
 						}
-						code.Line($"goto {Quiet(fail)};");
+
 						code.Line($"{over}: ;");
 					}
 					else
@@ -1998,12 +2118,16 @@ sealed partial class Machine
 							code.Line("quietAt = p;");
 						code.Line($"goto {Quiet(fail)};");
 						code.Line($"{absent}: ;");
+
+						// A body that cannot fail, `?!any` over a character already loaded, makes the look
+						// refuse wherever it stands: nothing jumps to `absent`, and nothing follows it.
+						falls = body.ToString().Contains($"goto {absent};", StringComparison.Ordinal);
 					}
 
 					_lookingAhead--;
 
 					// The look put the position back but not `c`, which what follows may still trust.
-					if (loaded && overwrites)
+					if (loaded && overwrites && falls)
 						code.Line(Reload);
 
 					Unmark();
