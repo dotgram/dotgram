@@ -347,7 +347,8 @@ public sealed class TokenReadingFindingsTests
 	/// Three shapes, found by review. (1) An optional before a required turn whose look refuses:
 	/// the quiet reading passes the optional by at its door and refuses the required turn at 1 —
 	/// below the minimum — and the look refuses where it stands, as the engine's does, saying
-	/// nothing it expected where the engine's look kept in locals says itself; before a look
+	/// nothing it expected: `Start` is a lexeme the publication reads from the top, where nothing
+	/// called it, and the engine's look kept in locals no longer says itself there; before a look
 	/// recorded nothing, the reading that records tried the optional's turn at 0, which was all
 	/// that was ever recorded. Were the quiet reading's furthest written where only it goes, the
 	/// turn at 0 would go untried.
@@ -362,7 +363,7 @@ public sealed class TokenReadingFindingsTests
 	[Theory]
 	[InlineData(
 		"Start = (\"mn\")? & 'a' & (?!('x' & 'y') & 'b' & 'c')+ & when @(Keep())\npositional parse Start\n",
-		"axy", "NoMatch at 1: Input does not match 'Start'.", "NoMatch at 1: Expected ?!\"xy\".")]
+		"axy", "NoMatch at 1: Input does not match 'Start'.", null)]
 	[InlineData(
 		"Start = (?!(['a' | 'A'] & \"zz\") & 'b' & 'c')? & 'a' & 'q' & when @(Keep())\npositional parse Start\n",
 		"ax", "NoMatch at 1: Expected \"aq\".", null)]
@@ -371,7 +372,7 @@ public sealed class TokenReadingFindingsTests
 		"ax", "NoMatch at 1: when @(Reject()) said no.", null)]
 	[InlineData(
 		"Start = (\"mn\")? & Expr & ?!'x' & when @(Keep())\nExpr : @int = l: Expr & ?!'x' & '+' & 'a' => @(l + 1) | 'a' => @(1)\npositional parse Start\n",
-		"ax", "NoMatch at 1: Input does not match 'Start'.", "NoMatch at 1: Expected ?!'x'.")]
+		"ax", "NoMatch at 1: Input does not match 'Start'.", null)]
 	public void A_turn_behind_a_shut_door_below_where_the_quiet_reading_got_is_said_as_it_was(string grammar, string input, string said, string? saidByTheEngine)
 	{
 		const string members = "public static bool Keep() { return true; } public static bool Reject() { return false; }";
@@ -409,9 +410,11 @@ public sealed class TokenReadingFindingsTests
 	{
 		const string grammar = "Start = ('a' & ?=('b' & 'c' & 'd'))? & 'a' & ('z' & 'y')? & 'x'\npositional parse Start\n";
 
-		// The engine names the look's own literal, which the reader does not: today's difference, kept.
-		foreach (var (assembly, engine) in OverCharacters(grammar).Select(static (one, i) => (one, i == 0)))
-			Assert.Equal(engine ? "NoMatch at 1: Expected \"bcd\" or 'x'." : "NoMatch at 1: Expected \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
+		// `Start` is a lexeme the publication reads from the top, where nothing called it and it is said by what its body
+		// wanted: the turn of the second optional, refused where it began, is named, and the look names nothing — the
+		// engine named the look's own literal there, `"bcd"`, as it would inside a lexeme a rule had called.
+		foreach (var assembly in OverCharacters(grammar))
+			Assert.Equal("NoMatch at 1: Expected \"zy\" or 'x'.", Refusal(assembly, "abz", null, null));
 	}
 
 	/// <summary>

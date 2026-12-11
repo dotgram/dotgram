@@ -102,10 +102,10 @@ sealed partial class Machine
 		// this one is inside had got, which this turn's count is about to begin afresh over.
 		if (again)
 			atLoop.Line(
-				$"entries.Add(new ParserEntry(ParserEntry.Turn, {id}, failure.Position, failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0, " +
+				$"entries.Add(new ParserEntry(ParserEntry.Turn, {id}, failure.Position, {TiedHere}, " +
 				$"reach{id}, repeat, lookahead, 0));");
 		else if (recovery.Recovery.Explains)
-			atLoop.Line($"stood{id} = failure.Position; tied{id} = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
+			atLoop.Line($"stood{id} = failure.Position; tied{id} = {TiedHere};");
 
 		if (max is { } limit)
 			atLoop.Line($"if (repeating.Value >= {limit}) goto {Label(atLoop, exit)};");
@@ -720,7 +720,16 @@ sealed partial class Machine
 	/// Nothing said there yet is a count of -1: a turn that begins where no refusal stands — the first, at the
 	/// start of the input — has nothing of an element before it to tell its own from.
 	/// </remarks>
-	internal const string Stand = "failure.Stood = failure.Position; failure.Tied = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;";
+	internal const string Stand = "failure.Stood = failure.Position; failure.Tied = " + TiedHere + ";";
+
+	/// <summary>
+	/// How many sets tie where the furthest refusal stands, or -1 where nothing is named there, as C#. A refusal there
+	/// that named nothing — where the reading began, before anything was refused — leaves <c>Expected</c> null and ties
+	/// what is named after it: those sets are counted, or a turn beginning there takes them for its own
+	/// (<c>Expecting_DotGram</c>). The support's <c>TiedHere_DotGram</c> is written from it, for a reader's calls.
+	/// </summary>
+	internal const string TiedHere =
+		"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0";
 
 	/// <summary>Every recovering repetition the engine compiled, with the state its element's failure lands in.</summary>
 	readonly List<(RecoveryPlan Plan, int Asked, bool Again)> _recoveringStates = [];

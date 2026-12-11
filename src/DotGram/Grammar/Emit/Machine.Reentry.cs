@@ -132,9 +132,13 @@ sealed partial class Machine
 	{
 		var standing = $"standing{Reentrant[rule]}";
 
+		// The cut is a refusal at the entry, naming nothing, as the engine records it (EngineReentering): what the
+		// parse refuses is then said from where the reading got, and not from short of it.
+		var cut = new ReaderWriter(this, rule).Refusal("null", at: "pos");
+
 		if (Counts(rule))
 		{
-			EnteringCounted(file, standing, $"standings{Reentrant[rule]}");
+			EnteringCounted(file, standing, $"standings{Reentrant[rule]}", cut);
 
 			return;
 		}
@@ -142,8 +146,13 @@ sealed partial class Machine
 		// Nothing is left to read after the call back: an entry where a live one stands reads what that one reads.
 		file.Line($"var reentry = {standing};");
 		file.Line();
-		file.Line("if (reentry == pos + 1)");
-		file.Then("return -1;");
+
+		using (file.Block("if (reentry == pos + 1)"))
+		{
+			file.Line(cut);
+			file.Line("return -1;");
+		}
+
 		file.Line();
 		file.Line($"{standing} = pos + 1;");
 		file.Line();
@@ -157,7 +166,7 @@ sealed partial class Machine
 	/// The reader reads a whole input, or a window it is told is the whole: what is left is known at every entry, and the
 	/// count is one compare.
 	/// </remarks>
-	static void EnteringCounted(Writer file, string standing, string standings)
+	static void EnteringCounted(Writer file, string standing, string standings, string cut)
 	{
 		file.Line($"var reentry = {standing};");
 		file.Line($"var reentries = {standings};");
@@ -167,8 +176,12 @@ sealed partial class Machine
 		{
 			// Where each way round reads a character after the call back, no reading that ends needs more entries; elsewhere
 			// this is where a reading that needed more is given up, so that every parse ends.
-			file.Line("if (reentries > text.Length - pos)");
-			file.Then("return -1;");
+			using (file.Block("if (reentries > text.Length - pos)"))
+			{
+				file.Line(cut);
+				file.Line("return -1;");
+			}
+
 			file.Line();
 			file.Line($"{standings} = reentries + 1;");
 		}

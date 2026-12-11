@@ -679,7 +679,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(22));
 								goto S172;
 							}
-							goto S13;
+							if (failure.Quiet) goto S13;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 172, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -791,7 +791,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTied_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(26));
 								goto S26;
 							}
-							if (!((c >= '0' && c <= '9'))) goto S23;
+							if (!((c >= '0' && c <= '9')) && failure.Quiet) goto S23;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 26, p, call, atomic, repeat, lookahead, 0));
 					}

@@ -261,8 +261,8 @@ public sealed class LexemeWordingTests
 	/// </summary>
 	static readonly Dictionary<(string Row, string Input, bool Direct), string> ReadingSaysOtherwise = new()
 	{
-		[("an until scan", "--", false)]         = "Expected Body.",
-		[("an until scan, looped", "--", false)] = "Expected Body.",
+		[("an until scan", "--", false)]         = "Expected Body or '('.",
+		[("an until scan, looped", "--", false)] = "Expected Body or '('.",
 		[("under its own name, no record, called", "P1.;", true)]   = "Expected Price.",
 		[("under its own name, no record, called", "Q1.5;", true)]  = "Expected Price.",
 		[("under its own name, no record, called", "P1.;", false)]  = "Expected Price.",

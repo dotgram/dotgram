@@ -86,6 +86,13 @@ public sealed class ReentryTests
 		("tailmutual", "T = @Still & U | 'a'\nU = @Still & T | 'b' & T", "|a|ba|bb|b"),
 		("tailback",  "T = S & 'c'\nS = @Still & S | 'a' | 'a' & 'b'", "|ac|abc|ab|c"),
 		("taillist",  "T = S & eof\nS = @Ws & S | Num & ('+' & S)?\nNum = ['0'..'9']+", "|1|1+1| 1 + 1|1+|+"),
+
+		// A rule with no base: every entry past the first is cut, and the refusal stands where the reading got.
+		("nobase",    "T = \"ab\" & R & 'c'\nR = @Still & R",         "|a|ab|abc|abd"),
+		("nobasecounted", "T = \"ab\" & R & 'c'\nR = @Still & R & 'z'", "|ab|abz|abc"),
+
+		// A cut entry tied with an alternative refused where it stands: what the alternative wanted is named.
+		("cutnamed",  "T = \"ab\" & R & 'c'\nR = @Ws & R | \"xy\"",     "|abq|ab q|abx|abxyc|ab xyc|ab"),
 	];
 
 	public static TheoryData<string, string, string> Rows()
@@ -154,6 +161,10 @@ public sealed class ReentryTests
 	[InlineData("taillist", " 1+ 1", "ok@5")]
 	[InlineData("taillist", " 1 + 1", "no@2 NoMatch")]
 	[InlineData("taillist", "1+",    "no@2 Starved")]
+	[InlineData("nobase",   "ab",    "no@2 Starved")]
+	[InlineData("nobase",   "abc",   "no@2 NoMatch")]
+	[InlineData("nobasecounted", "ab", "no@2 Starved")]
+	[InlineData("cutnamed", "abq",   "no@2 NoMatch")]
 	public void The_answers_are_the_rule_s(string name, string input, string expected)
 	{
 		var grammar = Table.Single(row => row.Name == name).Grammar;
@@ -175,6 +186,42 @@ public sealed class ReentryTests
 		Assert.Equal(Reentry.Reenters, refused.Id);
 		Assert.Contains("its cycle is not a chain", refused.Message, StringComparison.Ordinal);
 		Assert.Contains(why, refused.Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// A cut entry is a refusal where it stands that names nothing, in every reading: the methods recorded nothing for it,
+	/// and refused a rule with no base at the place the parse began; the engine named nothing at the cut, and passed over
+	/// what an alternative after it wanted there.
+	/// </summary>
+	[Theory]
+	[InlineData("nobase",        "ab",    "no@2 Starved Expected more input.")]
+	[InlineData("nobase",        "abc",   "no@2 NoMatch Input does not match 'T'.")]
+	[InlineData("nobasecounted", "ab",    "no@2 Starved Expected more input.")]
+	[InlineData("nobasecounted", "abc",   "no@2 NoMatch Input does not match 'T'.")]
+	[InlineData("cutnamed",      "abq",   "no@2 NoMatch Expected \"xy\".")]
+	[InlineData("cutnamed",      "ab q",  "no@3 NoMatch Expected \"xy\".")]
+	public void A_cut_entry_is_said_alike(string name, string input, string expected)
+	{
+		var grammar = Table.Single(row => row.Name == name).Grammar;
+
+		foreach (var direct in new[] { true, false })
+		foreach (var tape in new[] { false, true })
+		{
+			var reading = (direct ? "direct" : "engine") + (tape ? "/tape" : "/immediate");
+			var view    = Build(grammar, Host, direct, tape, buffered: true);
+			var span    = Build(grammar, SpanHost, direct, tape, buffered: false);
+
+			foreach (var (form, said) in new[]
+			{
+				("span",   Words(span, input, typeof(string))),
+				("view",   Words(view, input, typeof(string))),
+				("reader", Words(view, input, typeof(TextReader))),
+				("bytes",  Words(view, input, typeof(Stream))),
+			})
+			{
+				Assert.True(said == expected || said == "none", $"{reading}/{form}: {said}");
+			}
+		}
 	}
 
 	/// <summary>
@@ -806,6 +853,33 @@ public sealed class ReentryTests
 		}
 
 		return Said(match);
+	}
+
+	/// <summary><see cref="Answer"/>, with what a refusal says: the outcome, where it stopped and the sentence.</summary>
+	static string Words(Assembly parser, string input, Type over)
+	{
+		Reset(parser);
+
+		var type   = parser.GetType("Probe")!;
+		var method = over == typeof(string)
+			? type.GetMethod("TryParseT", [typeof(string)])
+			: type.GetMethod("TryParseT", [over, typeof(int?), typeof(int?)]);
+
+		if (method is null)
+			return "none";
+
+		var match = over == typeof(string)
+			? method.Invoke(null, [input])!
+			: method.Invoke(null, [over == typeof(Stream) ? new MemoryStream(Encoding.ASCII.GetBytes(input)) : new StringReader(input), 1, 1 << 16])!;
+
+		object? Read(string name)
+		{
+			return match.GetType().GetProperty(name)!.GetValue(match);
+		}
+
+		return (bool)Read("IsSuccess")!
+			? $"ok@{(long)Read("Position")! + (int)Read("Length")!}"
+			: $"no@{Read("Position")} {Read("Outcome")} {Read("Error")}";
 	}
 
 	static string Said(object match)

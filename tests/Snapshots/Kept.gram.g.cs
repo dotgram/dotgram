@@ -3280,8 +3280,8 @@ namespace DotGram.Snapshots
 					"')'",
 					"'+'",
 					"'-'",
-					"c: C => (c)",
-					"b: B => (b)",
+					"C",
+					"B",
 					"' '",
 				}, null) ?? ExpectedItems_DotGram!;
 			var starts = ExpectedStarts_DotGram;

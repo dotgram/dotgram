@@ -380,7 +380,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Items(int pos, int refs)
 			{
 				var p = pos;
-				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 				var q0 = Read_Item(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_NamedKinds(ref failure, p, ExpectedSet_DotGram(9), nq0, false);
 				if (q0 < 0) return -1;
@@ -407,7 +407,7 @@ namespace DotGram.Snapshots
 				var b7 = -1;
 				if ((uint)p >= (uint)text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 31);
+					RefusedSet_DotGram(ref failure, p, 8);
 					return -1;
 				}
 				c = text[p];
@@ -467,7 +467,7 @@ namespace DotGram.Snapshots
 						}
 					case '\a':
 						{
-							var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+							var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
 							var q0 = Read_Token_Heredoc(p);
 							if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_NamedKinds(ref failure, p, ExpectedSet_DotGram(6), nq0, false);
 							if (q0 < 0) return -1;
@@ -502,7 +502,7 @@ namespace DotGram.Snapshots
 							break;
 						}
 					default:
-						RefusedSet_DotGram(ref failure, p, 31);
+						RefusedSet_DotGram(ref failure, p, 8);
 						return -1;
 				}
 				return p;
@@ -570,7 +570,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				if (p != text.Length)
 				{
-					RefusedSet_DotGram(ref failure, p, 32);
+					RefusedSet_DotGram(ref failure, p, 31);
 					return -1;
 				}
 				return p;
@@ -2361,7 +2361,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S25;
 							}
-							goto S24;
+							if (failure.Quiet) goto S24;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 25, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2504,6 +2504,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -2518,7 +2519,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S37;
 							}
-							goto S36;
+							if (failure.Quiet) goto S36;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 37, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2617,7 +2618,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S44;
 							}
-							goto S43;
+							if (failure.Quiet) goto S43;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 44, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -2709,7 +2710,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S51;
 							}
-							goto S50;
+							if (failure.Quiet) goto S50;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 51, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3056,6 +3057,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3070,7 +3072,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S76;
 							}
-							goto S75;
+							if (failure.Quiet) goto S75;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 76, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3169,7 +3171,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S83;
 							}
-							goto S82;
+							if (failure.Quiet) goto S82;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 83, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3261,7 +3263,7 @@ namespace DotGram.Snapshots
 								if (!failure.Quiet) RecognizeTiedValue_DotGram(ref failure, p, lookahead, entries, call, ExpectedSet_DotGram(12));
 								goto S90;
 							}
-							goto S89;
+							if (failure.Quiet) goto S89;
 						}
 						entries.Add(new ParserEntry(ParserEntry.Choice, 90, p, call, atomic, repeat, lookahead, 0));
 					}
@@ -3545,6 +3547,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3683,6 +3686,11 @@ namespace DotGram.Snapshots
 							c = text[p];
 							if (c == '"')
 							{
+								if (p != entries[call].Position)
+								{
+									expected = null;
+									goto Fail;
+								}
 								expected = ExpectedSet_DotGram(28);
 								goto Fail;
 							}
@@ -3796,6 +3804,7 @@ namespace DotGram.Snapshots
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
 						negating--;
+						if (p != entries[call].Position) expected = null;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -4906,6 +4915,12 @@ namespace DotGram.Snapshots
 			return true;
 		}
 
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static int TiedHere_DotGram(ref Failure failure)
+		{
+			return failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
+		}
+
 		static bool Spoke_DotGram(global::System.Collections.Generic.List<string[]>? tied)
 		{
 			if (tied == null)
@@ -5425,8 +5440,8 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKMOQY\u005B\u005D\u005FaAaCaGaIaKaMaRaTaVaXaZa\u005Ca\u005Eb@bBbDbFbHbJbQbSbVBABBBCBDBEBFBGBHHIJKLMNOBPBQBRBSBTDTSRBUBVBWEWTSRBBBXBYBHBZBAB\u005BBCB\u005CB\u005DB\u005EB\u005FGDEFGBCBQBa@CaAa@";
-			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[35], null) ?? ExpectedBuilt_DotGram!;
+			var data = "ACEGIKMOQXZ\u005C\u005Ea@aBaFaHaJaLaQaSaUaWaYa\u005Ba\u005Da\u005FbAbCbEbGbIbKbMBABBBCBDBEBFBGBHGDEFGBCBIBJBKBLBMDMLKBNBOBPEPMLKBBBQBRBHBSBABTBCBUBVBWBXBJBYCZY";
+			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[34], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
 					"']'",
@@ -5437,13 +5452,6 @@ namespace DotGram.Snapshots
 					"Long",
 					"Heredoc",
 					"\"<<\"",
-					"r: '\\u0004' => (\"raw:\" + r)",
-					"s: '\\u0005' => (\"str:\" + s)",
-					"l: '\\u0006' => (\"long:\" + l)",
-					"h: Heredoc => (\"doc:\" + h)",
-					"a: '\\u0008' & '\\u0001' & b: '\\u0008' => (\"shift:\" + a + \",\" + b)",
-					"n: '\\u0008' => (\"name:\" + n)",
-					"'\\u0002' & i: '\\u0008' & '\\u0003' => (\"index:\" + i)",
 					"Item",
 					"end of input",
 					"'\\r'",
@@ -5469,7 +5477,7 @@ namespace DotGram.Snapshots
 
 			if (starts == null)
 			{
-				starts = new int[35];
+				starts = new int[34];
 
 				for (var i = 0; i < starts.Length; i++)
 				{

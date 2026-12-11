@@ -1534,8 +1534,9 @@ static partial class CSharpEmitter
 			// And its form for a parser that reads tokens.
 			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave)
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
+				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")
@@ -7380,7 +7381,7 @@ file.Line("return spare;");
 	/// What the element of a <c>yield</c> is said by where it was refused having read nothing: the name of a rule that
 	/// reads one lexeme, as the collection's parse says a call of it (docs/syntax.md §7.5) — the C# of the set, or
 	/// null where it is said by what it wanted. The yield reads the element from the top, where nothing called it,
-	/// but the collection calls it.
+	/// but the collection calls it — and names it so, even where a publication of its own also reads it from the top.
 	/// </summary>
 	internal static string? ElementNamed(Machine machine, Publication publication)
 	{
@@ -7390,7 +7391,7 @@ file.Line("return spare;");
 	/// <summary>A call of <paramref name="rule"/> said by its name where it read nothing (docs/syntax.md §7.5): the C# of the set, or null.</summary>
 	internal static string? Named(Machine machine, RuleSymbol rule)
 	{
-		if (!machine.ReadsOneLexeme(rule) || machine.SaysOf(rule) is not null || machine.ReadFromTheTop(rule))
+		if (!machine.ReadsOneLexeme(rule) || machine.SaysOf(rule) is not null)
 			return null;
 
 		return "new string[] { " + string.Join(", ", machine.LexemeSaid(new Node.Call(rule, []), rule).Select(static one => Quoted(one))) + " }";

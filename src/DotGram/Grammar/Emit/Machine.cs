@@ -849,12 +849,14 @@ sealed partial class Machine
 			// passes the rule's own states through a door (CompileNaming). Not one a publication reads from
 			// the top, which nothing called.
 			_withinLexeme = ReadsOneLexeme(rule);
+			_lexemeFromTheTop = _withinLexeme && _graph.Publications.Any(one => one.Kind == Parsing.PublishKind.Parse && one.Rule.Equals(rule));
 
 			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
 				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
 				: Compile(graph.Bodies[rule], Return, Follows(rule));
 
-			_withinLexeme = false;
+			_withinLexeme     = false;
+			_lexemeFromTheTop = false;
 
 			_frame = "call";
 			var entry = _states[_entries[rule] - First];
@@ -1544,6 +1546,13 @@ sealed partial class Machine
 	/// <summary>Whether the states being compiled are a rule's own that reads one lexeme.</summary>
 	bool _withinLexeme;
 
+	/// <summary>
+	/// Whether the states being compiled are a lexeme's own that a publication also parses from the top: read so, on the
+	/// arena's first entry, it is no lexeme — nothing called it — and is said by what its body wanted, as any rule is
+	/// (<see cref="RecordGivenBack"/>). Not for a search (<c>find</c>), which says no refusal.
+	/// </summary>
+	bool _lexemeFromTheTop;
+
 
 	/// <summary>
 	/// The doors of the lexemes read in place that the states being compiled are inside, outermost first: where each
@@ -1588,13 +1597,20 @@ sealed partial class Machine
 	/// not lowered; 0 for any other call. Fail: says the set where the call refused at the place it began.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// A door on the rule's own states would say it for every call alike, and a call under the rule's own name says
 	/// what the rule begins with; and the door is two states a rule, which in a grammar of many lexemes was enough to
 	/// push the engine's dispatch past what the JIT optimizes.
+	/// </para>
+	/// <para>
+	/// A rule a publication also reads from the top is named all the same where another rule calls it, as the
+	/// methods' reader names it: what the publication reads from the top is its root entry, which is no call and
+	/// says nothing.
+	/// </para>
 	/// </remarks>
 	int LexemeCalled(Node call, RuleSymbol rule)
 	{
-		if (_lowering || !NamesAtItsDoor(call, rule) || ReadFromTheTop(rule))
+		if (_lowering || !NamesAtItsDoor(call, rule))
 			return 0;
 
 		var said = DeclareExpected(LexemeSaid(call, rule));
@@ -4480,6 +4496,17 @@ sealed partial class Machine
 								atScan.Line($"goto {Label(atScan, _fail)};");
 							}
 
+							// A rule that is nothing but a look is refused where it began, and says what the look
+							// says there (LookSaid): mostly nothing, as the reading in place — a buffer's, which
+							// scans nothing — says it. Not its name as written, which is what a call said by what
+							// can begin it falls back to where nothing can.
+							else if (!_seamRule && Unheld(_graph.Bodies[rule]) is Node.Lookahead look && LookSaysNothing(look))
+							{
+								atScan.Line("p = -1 - scanned;");
+								atScan.Line(Cleared());
+								atScan.Line($"goto {Label(atScan, _fail)};");
+							}
+
 							// Refused at its first character, the call is said as any call not begun is
 							// (docs/syntax.md §7.5): a rule that reads one lexeme by its name, any other
 							// by what can begin it, as a reader says it. Past it the scan cannot tell what
@@ -5171,7 +5198,7 @@ sealed partial class Machine
 						_usesChar = true;
 
 						var predicate = Reserve(out var atAsk);
-						var askedName = DeclareExpected(Displays(node));
+						var askedName = LookSaid(node);
 
 						// At the end of the text the look is asked of nothing, and records nothing either way:
 						// where a stream reads it, that is said here or nowhere.
@@ -5237,6 +5264,28 @@ sealed partial class Machine
 							atQuiet.Line($"goto {Label(atQuiet, failed)};");
 						}
 
+						// Elsewhere what the body wanted is not what the parse was refused for: the look refuses where
+						// it began and names nothing, as the methods' reader records it. Not inside a lexeme, whose
+						// door names the lexeme where the look began only where something was refused there; nor
+						// where the body reads a lexeme, which is named where the look began (§7.5: `?=(Name)`).
+						else if (!LooksNamedByLexeme && !ReadsALexeme(body))
+						{
+							outward = Reserve(out var atSilent);
+
+							atSilent.Line("expected = null;");
+							atSilent.Line($"goto {Label(atSilent, failed)};");
+						}
+
+						// Nor inside a lexeme where nothing names it: past where the lexeme began, or on the reading's first
+						// entry of one a publication reads from the top (LookUnnamedWhere).
+						else if (LookUnnamedWhere(node) is { } unnamed)
+						{
+							outward = Reserve(out var atSilent);
+
+							atSilent.Line($"if ({unnamed}) expected = null;");
+							atSilent.Line($"goto {Label(atSilent, failed)};");
+						}
+
 						var backOut   = GiveBack(outward, mine, out _, before: marking
 							? [$"if ((failure.OutOfInput > {start} || {Past("p")}) && {start} + 1 > ranOut{mine}) ranOut{mine} = {start} + 1;", $"failure.OutOfInput = ranOut{mine};"]
 							: null, marks: false);
@@ -5286,7 +5335,7 @@ sealed partial class Machine
 
 					var resume    = GiveBack(after, mine, out var begun, marks: false);
 					var matched   = Reserve(out var atMatched);
-					var arrayName = DeclareExpected(Displays(node));
+					var arrayName = LookSaid(node);
 					var saved     = _fail;
 
 					_fail = resume;
@@ -5396,8 +5445,17 @@ sealed partial class Machine
 				// after the rule that calls it.
 				if (!isPositive && Unrecords(node))
 					atSuccess.Line($"expected = {Unrecorded()};");
-				else if (!isPositive && !_lowering && Sentinel is not null)
-					atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
+				else if (!isPositive && !LooksNamedByLexeme)
+					atSuccess.Line("expected = null;");
+				else if (!isPositive)
+				{
+					// Inside a lexeme, where no lexeme's name stands in for it, it names nothing (LookUnnamedWhere).
+					if (LookUnnamedWhere(node) is { } unnamed)
+						atSuccess.Line($"if ({unnamed}) expected = null;");
+
+					if (!_lowering && Sentinel is not null)
+						atSuccess.Line($"if (global::System.Object.ReferenceEquals(expected, {Sentinel})) expected = null;");
+				}
 
 				atSuccess.Line($"goto {(isPositive ? Label(atSuccess, next) : "Fail")};");
 
@@ -6772,14 +6830,22 @@ sealed partial class Machine
 					// other and said things that could not be true — `if (!(c ==
 					// 'h')) goto X; if (!(c == 'h' || c == 'f')) goto Y;`, where the
 					// second cannot fire at all.
+					//
+					// Only in the quiet reading, where the reading records (SkipRecord): what the
+					// alternatives after this one would have wanted is said only where the parse
+					// comes back for them, which it does only once this one has failed and nothing
+					// that closed over it — braces, a commit — has let it go. Recorded at the jump
+					// instead, it would name them also where nothing comes back.
 					if (others is { } after)
 					{
+						var quiet = SkipRecords ? " && failure.Quiet" : "";
+
 						if (asked is not { } known)
-							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)})) goto {Label(writer, first)};");
+							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)}){quiet}) goto {Label(writer, first)};");
 						else if (!known.Overlaps(after))
-							writer.Line($"goto {Label(writer, first)};");     // always fires
+							writer.Line(quiet.Length > 0 ? $"if (failure.Quiet) goto {Label(writer, first)};" : $"goto {Label(writer, first)};");     // always fires
 						else if (!after.Covers(known))               // never fires: not written
-							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)})) goto {Label(writer, first)};");
+							writer.Line($"if (!({RangesTest(after.Ranges, Tabulate)}){quiet}) goto {Label(writer, first)};");
 					}
 				}
 			}
@@ -7411,12 +7477,29 @@ sealed partial class Machine
 	/// </remarks>
 	void RecordGivenBack(Writer writer, string start)
 	{
+		// Inside a look kept in locals nothing is recorded: a look does not say how far it looked, nor what its
+		// body wanted (LookSaid). Its own door says its refusal.
+		if (_doorLooking > 0 && !_lowering)
+			return;
+
 		RecordFurther(writer, $"p > {start}", "p", "expected");
 
 		// Not inside a lexeme: one that read and matched is not asked what it would have taken next where it
 		// ended (docs/syntax.md §7.5), `Digit+` its next digit.
-		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0 || _withinLexeme && !_lowering)
+		if (_seamRule && Sentinel is not null || _namingDoors.Count > 0)
 			return;
+
+		if (_withinLexeme && !_lowering)
+		{
+			// But where a publication reads the lexeme from the top, its states run on the arena's first entry too, and
+			// there nothing called it: it is said by what its body wanted, a turn refused where it began beside what
+			// follows, as a method lowered from it says it (`("ab"* | "aa") & 'c'` on `b`: `"ab", 'c' or "aa"`). Where a
+			// rule calls it, it is still not asked.
+			if (_lexemeFromTheTop)
+				writer.Line(TiedCall("p", "expected", $"p == {start} && expected != null && call == 0"));
+
+			return;
+		}
 
 		if (!_lowering)
 		{
@@ -8556,7 +8639,7 @@ sealed partial class Machine
 	/// </remarks>
 	string? SkipRecord(Node alternative, int target, int skipped)
 	{
-		if (!Quiets || _lowering || _doorLooking > 0 || _seamRule)
+		if (!SkipRecords)
 			return null;
 
 		var said = new List<string>(Displays(alternative));
@@ -8575,6 +8658,12 @@ sealed partial class Machine
 
 		return declared;
 	}
+
+	/// <summary>
+	/// Whether a choice link written here keeps, in a reading that records, what it passes over: a machine with a quiet
+	/// reading, outside a lowered method, a look kept in locals and the seam (<see cref="SkipRecord"/>).
+	/// </summary>
+	bool SkipRecords => Quiets && !_lowering && _doorLooking == 0 && !_seamRule;
 
 	/// <summary>Whether any state's body jumps to this one.</summary>
 	/// <remarks>
@@ -9042,15 +9131,63 @@ sealed partial class Machine
 		return !_lowering && Tag != MachineTag.Seam && InSeam(look);
 	}
 
+	/// <summary>
+	/// What a look's refusal names (docs/syntax.md §7.5): nothing — the look refuses where it began, and what its body
+	/// wanted, or that it matched, is not what the parse was refused for — but where the look is the end of the input
+	/// or of a segment, which it says, as the methods' reader says it; and inside a lexeme, whose door names the lexeme
+	/// where something was refused where it began (<see cref="LooksNamedByLexeme"/>).
+	/// </summary>
+	string LookSaid(Node look)
+	{
+		return LookIsAnEnd(look) || LooksNamedByLexeme ? DeclareExpected(Displays(look)) : "null";
+	}
+
+	/// <summary>Whether a look is the end of the input or of a segment, which its refusal says (<see cref="LookSaid"/>).</summary>
+	bool LookIsAnEnd(Node look)
+	{
+		return look is Node.Lookahead { BeforeSegmentEnd: true } || IsEndOfInput(look) ||
+			look is Node.Lookahead(false, var refused) && IsSegmentAny(refused);
+	}
+
+	/// <summary>
+	/// Whether a look's refusal names nothing at all where it is read here: not the end of the input or of a segment,
+	/// not inside a lexeme, and not a positive look whose body reads a lexeme, which names it (<see cref="LookSaid"/>).
+	/// </summary>
+	bool LookSaysNothing(Node.Lookahead look)
+	{
+		return !LookIsAnEnd(look) && !LooksNamedByLexeme && !(look.IsPositive && ReadsALexeme(look.Body));
+	}
+
+	/// <summary>
+	/// Whether a look's refusal is said by the lexeme it is part of: inside a lexeme's own states, or a door that names
+	/// one, where the refusal has to be something for the lexeme to be named in its place (docs/syntax.md §7.5).
+	/// </summary>
+	bool LooksNamedByLexeme => _withinLexeme || _namingDoors.Count > 0 || _lookNaming > 0;
+
+	/// <summary>Whether a look's body calls a rule that reads one lexeme, which a positive look's refusal names where it began.</summary>
+	bool ReadsALexeme(Node body)
+	{
+		return NodeWalk.Descendants(body).Any(node => node is Node.Call call && ReadsOneLexeme(call.Rule));
+	}
+
 	/// <summary>A look's refusal: a terminal's, or one that records nothing in the seam (<see cref="Unrecorded"/>).</summary>
 	void EmitLookRefusal(Writer writer, Node look, string arrayName, bool atEnd = false)
 	{
+		if (arrayName == "null" && !Unrecords(look))
+		{
+			writer.Line(Cleared());
+			writer.Line($"goto {Label(writer, _fail)};");
+
+			return;
+		}
+
 		if (Unrecords(look))
 		{
 			// A positive look refused at the end of the input, in the seam, wanted more: recorded,
 			// the parse is starved there (§7.5). In a rule the grammar calls too, a look refused
 			// where the grammar called it is recorded as any look's.
-			_expectedUsed.Add(arrayName);
+			if (arrayName != "null")
+				_expectedUsed.Add(arrayName);
 
 			writer.Line(
 				atEnd && look is Node.Lookahead(true, _) ? "expected = null;"
@@ -9061,7 +9198,41 @@ sealed partial class Machine
 			return;
 		}
 
+		// Where no lexeme's name stands in for it, the look names nothing, as outside a lexeme (LookUnnamedWhere).
+		if (LookUnnamedWhere(look) is { } unnamed)
+		{
+			writer.Line($"if ({unnamed})");
+
+			using (writer.Block(""))
+			{
+				writer.Line(Cleared());
+				writer.Line($"goto {Label(writer, _fail)};");
+			}
+		}
+
 		EmitTerminalFailure(writer, _fail, arrayName);
+	}
+
+	/// <summary>
+	/// Where a look inside a lexeme names nothing, as C#: a look's refusal names nothing (<see cref="LookSaid"/>), and
+	/// inside a lexeme it is said only so that the lexeme's name can stand in for it where the lexeme began — its door
+	/// (<see cref="CompileNaming"/>) or its call (<see cref="LexemeCalled"/>) renames a refusal there. Anywhere else no
+	/// name stands in, and what the look would say is the look as written: past where every lexeme it is inside began,
+	/// and on the reading's first entry of a lexeme a publication parses from the top, which nothing called. Null where
+	/// the look is said everywhere it refuses: outside a lexeme's states and doors, inside a look entered on the arena,
+	/// at the end of the input or of a segment, and for a positive look whose body reads a lexeme, which it names.
+	/// </summary>
+	string? LookUnnamedWhere(Node look)
+	{
+		if (_lookNaming > 0 || LookIsAnEnd(look) || look is Node.Lookahead(true, var body) && ReadsALexeme(body))
+			return null;
+
+		var apart = _namingDoors.Select(static door => $"p != {door.Start}").ToList();
+
+		if (_withinLexeme && !_lowering)
+			apart.Add(_lexemeFromTheTop ? "(call == 0 || p != entries[call].Position)" : "p != entries[call].Position");
+
+		return apart.Count == 0 ? null : string.Join(" && ", apart);
 	}
 
 	/// <summary>
@@ -9951,8 +10122,68 @@ sealed partial class Machine
 			Node.Element { Categories.Count: 0, References.Count: 0 } element => Covered(inventory, element),
 			Node.Choice choice                                                => [.. choice.Nodes.SelectMany(one => Displays(one, leading)).Distinct()],
 			Node.Sequence { Nodes.Count: > 0 } sequence                       => Displays(sequence.Nodes[0], leading),
-			_                                                                 => [node.ToString()],
+
+			// What holds a node and reads nothing of its own is said by what it holds, as over characters (Lead): printed
+			// as written, a group of kinds is the kinds' numbers, `('\u0004' | '\u0005')+`, which name nothing.
+			Node.Repeat  (var body, _, _) when leading                        => Displays(body, leading),
+			Node.Counted (var body, _, _) when leading                        => Displays(body, leading),
+			Node.Capture (_, var body)    when leading                        => Displays(body, leading),
+			Node.Construct(var body, _)   when leading                        => Displays(body, leading),
+			Node.Atomic  (var body)       when leading                        => Displays(body, leading),
+			Node.Marked  (var body, _)    when leading                        => Displays(body, leading),
+			Node.Bind    (_, var body, _) when leading                        => Displays(body, leading),
+			_                                                                 => [KindsWritten(node)],
 		};
+	}
+
+	/// <summary>
+	/// A node over kinds printed whole, as <see cref="Node.ToString"/> prints one over characters, but with each kind
+	/// by its name: printed as written, a kind is the character its number is, `?!['\u0001'..'\u00B3']`, which names
+	/// nothing. What holds a node and reads nothing of its own is printed as what it holds.
+	/// </summary>
+	string KindsWritten(Node node)
+	{
+		switch (node)
+		{
+			case Node.Literal or Node.Element { Categories.Count: 0, References.Count: 0 }:
+				return Grouped(Displays(node, leading: false));
+
+			case Node.Lookahead(var positive, var looked):
+				return (positive ? "?=" : "?!") + Grouped([KindsWritten(looked)]);
+
+			case Node.Choice(var alternatives):
+				return Grouped([.. alternatives.Select(one => KindsWritten(one))]);
+
+			case Node.Sequence(var parts) when parts.Count > 0:
+				return parts.Count == 1 ? KindsWritten(parts[0]) : "(" + string.Join(" & ", parts.Select(one => KindsWritten(one))) + ")";
+
+			case Node.Repeat(var body, var min, var max):
+				var repeated = KindsWritten(body);
+
+				return (min, max) switch
+				{
+					(0, 1)                    => repeated + "?",
+					(0, null)                 => repeated + "*",
+					(1, null)                 => repeated + "+",
+					var (_, _) when min == max => repeated + "{" + min + "}",
+					(_, null)                 => repeated + "{" + min + ",}",
+					_                         => repeated + "{" + min + "," + max + "}",
+				};
+
+			case Node.Capture  (_, var body):    return KindsWritten(body);
+			case Node.Construct(var body, _):    return KindsWritten(body);
+			case Node.Atomic   (var body):       return KindsWritten(body);
+			case Node.Marked   (var body, _):    return KindsWritten(body);
+			case Node.Bind     (_, var body, _): return KindsWritten(body);
+
+			default:
+				return node.ToString();
+		}
+
+		static string Grouped(IReadOnlyList<string> items)
+		{
+			return items.Count == 1 ? items[0] : "(" + string.Join(" | ", items) + ")";
+		}
 	}
 
 	/// <summary>

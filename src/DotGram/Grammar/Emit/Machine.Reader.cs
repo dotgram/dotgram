@@ -3812,8 +3812,7 @@ sealed partial class Machine
 			// all that is named here after it is the call's. The quiet reading names nothing, and asks nothing of
 			// what is recorded: it is the reading every input pays for, and a refusal is read again to be said.
 			var before =
-				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p || " +
-				"failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;";
+				$"var {stood} = {(machine.Quiets ? "failure.Quiet || " : "")}failure.Position < p ? -1 : TiedHere_DotGram(ref failure);";
 
 			return (before, () =>
 			{
@@ -3884,7 +3883,7 @@ sealed partial class Machine
 			if (kept is not null)
 				code.Line(
 					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
-					$"var {kept}c = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;");
+					$"var {kept}c = TiedHere_DotGram(ref failure);");
 
 			code.Line(
 				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
@@ -7874,7 +7873,7 @@ sealed partial class Machine
 		/// through Refused_DotGram where the quiet reading writes down how far it got (KeepsDoors).
 		/// </summary>
 		/// <param name="at">Where the refusal stands: the position the reading is at, unless told otherwise.</param>
-		string Refusal(string expected, bool furthest = true, string at = "p")
+		internal string Refusal(string expected, bool furthest = true, string at = "p")
 		{
 			var record = Record(expected, furthest, at);
 
@@ -7883,7 +7882,7 @@ sealed partial class Machine
 			// the parse answers from the rule after the trivia; a literal the input ended inside, or
 			// a terminal refused at the end, is what starves it. A rule the grammar calls too asks
 			// whether the reading is inside the trivia at all (Seaming).
-			return Seamed is { } seamed ? $"if ({seamed}) {record}" : record;
+			return SeamedAt(at) is { } seamed ? $"if ({seamed}) {record}" : record;
 		}
 
 		/// <summary>The statement that records a refusal here, whatever stands around it (<see cref="Refusal"/>).</summary>
@@ -7920,7 +7919,13 @@ sealed partial class Machine
 		}
 
 		/// <summary>Whether the input ran out where the reading stands: at the end of the text, or inside a literal that marked it (<see cref="Refusal"/>).</summary>
-		string RanOut => $"{machine.Past("p")} || failure.OutOfInput > p";
+		string RanOut => RanOutAt("p");
+
+		/// <summary><see cref="RanOut"/> at <paramref name="at"/> rather than where the reading is.</summary>
+		string RanOutAt(string at)
+		{
+			return $"{machine.Past(at)} || failure.OutOfInput > {at}";
+		}
 
 		/// <summary>The condition a refusal here is recorded under at all, or null where it always is: <see cref="Seamed"/>, and not a quiet reading where readings may be quiet.</summary>
 		string? Recording =>
@@ -7929,10 +7934,15 @@ sealed partial class Machine
 			: null;
 
 		/// <summary>The condition a refusal of this rule is recorded under, or null where it is recorded as any rule's: inside the seam, where the input ran out; in a rule the grammar calls too, or where the reading is not inside the trivia.</summary>
-		string? Seamed =>
-			machine.Shared.Contains(owner) ? $"failure.Seaming == 0 || {RanOut}"
-			: machine.SeamReached.Contains(owner) ? RanOut
-			: null;
+		string? Seamed => SeamedAt("p");
+
+		/// <summary><see cref="Seamed"/> for a refusal at <paramref name="at"/> rather than where the reading is.</summary>
+		string? SeamedAt(string at)
+		{
+			return machine.Shared.Contains(owner) ? $"failure.Seaming == 0 || {RanOutAt(at)}"
+				: machine.SeamReached.Contains(owner) ? RanOutAt(at)
+				: null;
+		}
 
 		/// <summary>Whether this is the method of the trivia itself, counted on the failure while it reads (<see cref="Seamed"/>).</summary>
 		bool SeamRoot => !_part && machine.CountsSeam && machine.SeamRoots.Contains(owner);

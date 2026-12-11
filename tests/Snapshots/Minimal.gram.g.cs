@@ -5535,6 +5535,10 @@ namespace DotGram.Snapshots
 				if ((failure.OutOfInput > turn0 || ((uint)p >= (uint)text.Length && (failure.Starved = true))) && turn0 + 1 > ranOut0) ranOut0 = turn0 + 1;
 				failure.OutOfInput = ranOut0;
 				p = turn0;
+			}
+
+			{
+				expected = null;
 				goto Fail;
 			}
 
@@ -5584,7 +5588,7 @@ namespace DotGram.Snapshots
 			{
 				p = turn0;
 				failure.OutOfInput = ranOut0;
-				expected = ExpectedSet_DotGram(22);
+				expected = null;
 				goto Fail;
 			}
 
@@ -6863,7 +6867,7 @@ namespace DotGram.Snapshots
 				{
 					global::System.Diagnostics.Debug.Assert(repeat >= 0 && repeat < entries.Count);
 					var repeating = entries[repeat];
-					stood0 = failure.Position; tied0 = failure.Expected == null ? -1 : failure.ExpectedMore?.Count ?? 0;
+					stood0 = failure.Position; tied0 = failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 					if (repeating.Value >= 0)
 						entries.Add(new ParserEntry(ParserEntry.Choice, 5, p, call, atomic, repeat, lookahead, 0));
 					if (repeating.Value >= 0) goto S21;
@@ -6889,7 +6893,7 @@ namespace DotGram.Snapshots
 				S7:
 				{
 					var callIndex = entries.Count;
-					entries.Add(new ParserEntry(ParserEntry.Call, 11, p, call, atomic, repeat, lookahead, 0, 3, power));
+					entries.Add(new ParserEntry(ParserEntry.Call, 11, p, call, atomic, repeat, lookahead, 1, 3, power));
 					call = callIndex;
 					power = 0;
 				}
@@ -7249,6 +7253,7 @@ namespace DotGram.Snapshots
 
 				Fail:
 				if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecorded_DotGram_Sheet)) goto Unwind;
+				if (expected != null && call >= 0 && entries[call].Value > 0 && (p == entries[call].Position || call > lookahead && lookahead >= 0)) expected = Lexeme_DotGram_Sheet(entries[call].Value);
 				if (lookahead < 0 && p > failure.Position)
 				{
 					failure.Position = p;
@@ -7444,14 +7449,14 @@ namespace DotGram.Snapshots
 				if ((text.Length - p < 2 && (failure.Starved = true)))
 				{
 					p = RecognizeRanOut_DotGram_Ci(text, p, "go", true, true, true, ref failure);
-					expected = ExpectedSet_DotGram(36);
+					expected = ExpectedSet_DotGram(37);
 					goto Fail;
 				}
 				if (text.Slice(p, 2) is var folded1 && ((folded1[0] | 0x20) != 'g' || (folded1[1] | 0x20) != 'o'))
 				{
 					if ((text[p] | 0x20) == 'g')
 						p += 1;
-					expected = ExpectedSet_DotGram(36);
+					expected = ExpectedSet_DotGram(37);
 					goto Fail;
 				}
 				p += 2;
@@ -7490,13 +7495,13 @@ namespace DotGram.Snapshots
 			{
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 				{
-					expected = ExpectedSet_DotGram(37);
+					expected = ExpectedSet_DotGram(38);
 					goto Fail;
 				}
 				c = text[p];
 				if (!((c < 128 ? (c >= 'A' && c <= 'Z') : (Categories_DotGram_1(c)))))
 				{
-					expected = ExpectedSet_DotGram(37);
+					expected = ExpectedSet_DotGram(38);
 					goto Fail;
 				}
 				p++;
@@ -7506,13 +7511,13 @@ namespace DotGram.Snapshots
 			{
 				if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 				{
-					expected = ExpectedSet_DotGram(37);
+					expected = ExpectedSet_DotGram(38);
 					goto S6;
 				}
 				c = text[p];
 				if (!((c < 128 ? (c >= 'A' && c <= 'Z') : (Categories_DotGram_1(c)))))
 				{
-					expected = ExpectedSet_DotGram(37);
+					expected = ExpectedSet_DotGram(38);
 					goto S6;
 				}
 				p++;
@@ -7591,7 +7596,7 @@ namespace DotGram.Snapshots
 					c = text[p];
 					if (((c >= 'a' && c <= 'z')))
 					{
-						expected = ExpectedSet_DotGram(38);
+						expected = null;
 						goto Fail;
 					}
 				}
@@ -7680,7 +7685,7 @@ namespace DotGram.Snapshots
 					c = text[p];
 					if (((c >= 'a' && c <= 'z')))
 					{
-						expected = ExpectedSet_DotGram(38);
+						expected = null;
 						goto Fail;
 					}
 				}
@@ -8986,6 +8991,15 @@ namespace DotGram.Snapshots
 		}
 
 		static readonly string[] RecognizeUnrecorded_DotGram_Sheet = new string[0];
+
+			static string[] Lexeme_DotGram_Sheet(int which)
+			{
+				switch (which)
+				{
+					case 1: return ExpectedSet_DotGram(36);
+					default: return ExpectedSet_DotGram(36);
+				}
+			}
 
 		static int RecognizeAgreeing_DotGram_Ci(global::System.ReadOnlySpan<char> text, int p, string value, bool fold)
 		{
@@ -11193,9 +11207,9 @@ namespace DotGram.Snapshots
 					"end of input",
 					"';'",
 					"any",
+					"Item",
 					"\"go\"i",
 					"[\\p{Lu}]",
-					"?!wordboundary",
 					"\"off\"",
 					"?<!['a'..'z']",
 					"trivia",

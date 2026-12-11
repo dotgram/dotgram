@@ -4838,6 +4838,20 @@ static partial class CSharpEmitter
 			return true;
 		}
 		// </namedkinds>
+		// <tiedhere>
+
+		/// <summary>
+		/// How many sets tied where the furthest refusal stands, or -1 where nothing is named there: kept before a call
+		/// whose record is told apart afterwards (Refuse_DotGram_Named, Refuse_DotGram_Gave). A refusal there that named
+		/// nothing — where the reading began, before anything was refused — leaves <c>Expected</c> null and ties what is
+		/// named after it; those sets count, or what a call gives back would wipe them.
+		/// </summary>
+		[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+		static int TiedHere_DotGram(ref Failure failure)
+		{
+			return /*TIEDHERE*/;
+		}
+		// </tiedhere>
 		// <gave>
 
 		/// <summary>
