@@ -140,6 +140,10 @@ sealed partial class Machine
 
 	sealed record ScalarScan(string Name, Node.Element Head, Node.Element Tail);
 
+	/// <summary>Every text <c>Falls</c> read, with its answer, where a test asks to see them (this thread only).</summary>
+	[ThreadStatic]
+	internal static List<(string Text, bool Falls)>? FallsRead;
+
 	readonly Dictionary<RuleSymbol, ScalarScan?> _scalarScans = [];
 
 	// A single full-span capture can keep the ordinary deferred-value protocol while
@@ -1383,7 +1387,9 @@ sealed partial class Machine
 
 			Emit(code, body, "Refuse");
 
-			var written = Exits(Threaded(Reloaded(code.ToString())), reports || starves);
+			// The turn's record is settled first: threaded with both forms in the text, a jump that only the form
+			// dropped made a label look referenced, and the label and what only it reached stayed (CS0162, CS0164).
+			var written = Threaded(Exits(Reloaded(code.ToString()), reports || starves));
 			var head    = new Writer(0);
 
 			head.Line("var p = pos;");
@@ -1504,7 +1510,37 @@ sealed partial class Machine
 		/// <c>goto next</c> is, so it cannot disagree with what was written. Only the top level of the text
 		/// counts: a jump inside a block, or the branch of an `if`, is conditional.
 		/// </remarks>
+		/// <remarks>
+		/// <para>
+		/// It reads lines, and is right only for text written by these rules, which every writer in this class
+		/// keeps to (a test checks each text it reads against the compiler's own reachability):
+		/// </para>
+		/// <list type="bullet">
+		/// <item>a statement is one line, and a condition is one line: <c>if (…)</c>, <c>else</c>, <c>while (…)</c>
+		/// and <c>for (…)</c> stand alone, with nothing after them but the statement on the next line, which is a
+		/// jump, or a block;</item>
+		/// <item>a block is opened by a line that is only <c>{</c> and closed by one that is only <c>}</c> or <c>};</c>,
+		/// and a block on one line is a statement that is not a jump at the top level;</item>
+		/// <item>no comment stands between a header and its statement, and a header does not end in <c>;</c>, a
+		/// comment or a marker;</item>
+		/// <item>a label stands alone on its line, or before one statement, and is jumped to only from the text
+		/// that holds it (a way out leaves by the label the caller passed, which is never written in the text);</item>
+		/// <item>a jump that is the whole line, ending in <c>;</c>, is unconditional unless the line before is a header.</item>
+		/// </list>
+		/// <para>
+		/// A writer that breaks one of them has to change this first: the answer "cannot fall through" removes code.
+		/// </para>
+		/// </remarks>
 		static bool Falls(string written)
+		{
+			var answer = Reached(written);
+
+			FallsRead?.Add((written, answer));
+
+			return answer;
+		}
+
+		static bool Reached(string written)
 		{
 			var lines = written.Split('\n');
 			var live  = true;
@@ -2054,12 +2090,15 @@ sealed partial class Machine
 						_positive++;
 						Emit(body, inside, seen, loaded);
 						_positive--;
-						code.Write(body.ToString());
-						overwrites = Overwrites(body.ToString());
+
+						var written = body.ToString();
+
+						code.Write(written);
+						overwrites = Overwrites(written);
 
 						// A body that always refuses (`?=(?!any)` over a character already loaded) never
 						// reaches the look's own answer, and what stands there would be unreachable.
-						falls = Falls(body.ToString());
+						falls = Falls(written);
 
 						if (falls)
 						{
@@ -2077,7 +2116,7 @@ sealed partial class Machine
 
 						// A body that cannot fail, `?=any` over a character already loaded, is never refused, and
 						// nothing jumps to where the refusal is written.
-						if (body.ToString().Contains($"goto {seen};", StringComparison.Ordinal))
+						if (written.Contains($"goto {seen};", StringComparison.Ordinal))
 						{
 							code.Line($"{seen}:");
 
@@ -2111,17 +2150,27 @@ sealed partial class Machine
 						_negating++;
 						Emit(body, inside, absent, loaded);
 						_negating--;
-						code.Write(body.ToString());
-						overwrites = Overwrites(body.ToString());
-						code.Line($"p = mark{mark};");
-						if (Seam)
-							code.Line("quietAt = p;");
-						code.Line($"goto {Quiet(fail)};");
+
+						var written = body.ToString();
+
+						code.Write(written);
+						overwrites = Overwrites(written);
+
+						// A body that always refuses (`?!eof` over a character already loaded) is a look that
+						// always holds, and the refusal it would write after the body is never reached.
+						if (Falls(written))
+						{
+							code.Line($"p = mark{mark};");
+							if (Seam)
+								code.Line("quietAt = p;");
+							code.Line($"goto {Quiet(fail)};");
+						}
+
 						code.Line($"{absent}: ;");
 
 						// A body that cannot fail, `?!any` over a character already loaded, makes the look
 						// refuse wherever it stands: nothing jumps to `absent`, and nothing follows it.
-						falls = body.ToString().Contains($"goto {absent};", StringComparison.Ordinal);
+						falls = written.Contains($"goto {absent};", StringComparison.Ordinal);
 					}
 
 					_lookingAhead--;
