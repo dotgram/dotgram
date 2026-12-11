@@ -60,7 +60,10 @@ public sealed class LexemeCallDifferentialTests
 	/// <summary>
 	/// The shape the differential was written for, pinned: a repetition, an optional and an atomic group over a lexeme
 	/// that says its own refusal and whose scan cannot say all of it (a class among its alternatives), published as a
-	/// <c>parse</c> the engine reads and as a <c>find</c>.
+	/// <c>parse</c> the engine reads and as a <c>find</c>. And a look over one inside an atomic group: the group asks
+	/// whether the look keeps its way back in locals as the look's compile does, from inside the look, where the call
+	/// is one scan; asked from outside, the look went on the arena under a group that thought it silent, and <c>a;</c>
+	/// was refused.
 	/// </summary>
 	[Theory]
 	[InlineData("P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = (P & ',')* & ';' | '(' & Start & ')'\n")]
@@ -68,13 +71,79 @@ public sealed class LexemeCallDifferentialTests
 	[InlineData("P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = (P & ','){1,2} & ';' | '(' & Start & ')'\n")]
 	[InlineData("P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = (P & ',')? & ';' | '(' & Start & ')'\n")]
 	[InlineData("P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = { P & ',' | 'c' } & ';' | '(' & Start & ')'\n")]
+	[InlineData("P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = { ?!P & 'c' | 'a' } & ';' | '(' & Start & ')'\n")]
 	public void A_repetition_over_a_lexeme_saying_its_refusal_reads_as_written(string rules)
 	{
 		var failures = new List<string>();
 
-		Check(rules + "parse Start\nfind Start\n", recovers: false, failures, ["", ";", "a,;", "a,cd,;", "c;", "cd,;", "(;)", "(a,;)", "zz a,; zz", "ab;", "a,b;"]);
+		Check(rules + "parse Start\nfind Start\n", recovers: false, failures, ["", ";", "a;", "a,;", "a,cd,;", "c;", "cd,;", "(;)", "(a,;)", "zz a,; zz", "ab;", "a,b;"]);
 
 		Assert.True(failures.Count == 0, string.Join("\n\n", failures));
+	}
+
+	/// <summary>
+	/// What the plan made of a call before the analysis asked how the call is read, kept: each shape is compiled as it
+	/// was, and each would be compiled otherwise were one of the questions asked under other modes than the code it
+	/// decides is written in. The text is asked, as nothing a parser answers tells the forms apart.
+	/// </summary>
+	/// <remarks>
+	/// <list type="bullet">
+	/// <item>A look over a lexeme that says its own refusal, inside an atomic group: the group keeps its way back in
+	/// locals, since the look is asked of from inside its doors, where the call is one scan.</item>
+	/// <item>A publication whose rule calls a rule with a scanner whose body is not silent read in place: lowered, as
+	/// the lowered method scans the call; a lowered method with a value likewise.</item>
+	/// <item>The trivia called by the grammar where a reading counts its readings of it (input read through a buffer,
+	/// so no scanner): its call is an entry on the arena, so the repetition around it is no loop in locals.</item>
+	/// </list>
+	/// </remarks>
+	[Fact]
+	public void The_plan_of_a_call_is_asked_as_the_call_is_written()
+	{
+		var look = Generated(
+			"P on fail \"x\" = ['a'..'b'] | 'c' & 'd'\nStart = { ?!P & 'c' | 'a' } & ';' | '(' & Start & ')'\nparse Start\n",
+			direct: false, buffered: false);
+
+		Assert.DoesNotContain("new ParserEntry(ParserEntry.Atomic", look, StringComparison.Ordinal);
+		Assert.DoesNotContain("new ParserEntry(ParserEntry.Lookahead", look, StringComparison.Ordinal);
+
+		var lowered = Generated("R1 = { ('b'{2} | 'a')? }\nStart = 'x' & R1 & 'y'\npositional parse Start\n", direct: true, buffered: false);
+
+		Assert.Contains("static int RecAt_DotGram_Start(", lowered, StringComparison.Ordinal);
+
+		var valued = Generated(
+			"R1 = { ('b'{2} | 'a')? }\nStart : @string = t: ('x' & R1 & 'y') => @(t)\nparse Start\n",
+			direct: false, buffered: false);
+
+		Assert.DoesNotContain("entries.Add(", valued, StringComparison.Ordinal);
+
+		var counted = Generated(
+			"trivia = S*\nS = ' '\nStart = ('b' & trivia & ',')* & ';' & S? | '(' & Start & ')'\nparse Start\n",
+			direct: false, buffered: true);
+
+		Assert.Contains("seaming++;", counted, StringComparison.Ordinal);
+		Assert.DoesNotContain("turn0 = p;", counted, StringComparison.Ordinal);
+	}
+
+	static string Generated(string grammar, bool direct, bool buffered)
+	{
+		var result = GramCompiler.Compile(
+			grammar,
+			new GramCompilerOptions
+			{
+				ClassName      = "Grammar",
+				Direct         = direct,
+				BufferedInput  = buffered,
+				SymbolResolver = PermissiveSymbolResolver.Instance,
+				CSharpScanner  = RoslynCSharpScanner.Instance,
+			});
+
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		var text = string.Concat(result.Sources.Select(static one => one.Text));
+
+		EmittedCode.Image(result.Sources[0].Text, sourceParts: result.Sources.Skip(1).Select(static one => one.Text));
+
+		return text;
 	}
 
 	static List<string> Differential(int seed, int grammars)

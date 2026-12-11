@@ -7041,6 +7041,15 @@ sealed partial class Machine
 	/// <c>Unreserved = [Digit | 'a'..'z' | 'A'..'Z' | '-' | '.' | '_' | '~']</c> is a
 	/// character class wearing a name, and an alternative that is a call to it begins with
 	/// its element as surely as if the class had been written in place.
+	/// <para>
+	/// It decides on its own how such a call is read, by <see cref="CanInline"/> and not by <see cref="CallScanned"/>:
+	/// a call the compile would scan is read in place here. Where the call is not one scan for the modes alone
+	/// (<see cref="ScannedHere"/>), <see cref="Silent"/> asks of the body read in place too, and the two agree. Where it
+	/// is, and the body is an element (a rule whose scan says all of its refusal), the reading in place is as silent
+	/// as the scan. Left open: a body begun by the element and not silent in place, under a mode that scans (the
+	/// trivia, a look), would be taken for silent by <see cref="Silent"/> and written with entries here; no grammar
+	/// of the repository's or its tests' is known to reach it.
+	/// </para>
 	/// </remarks>
 	bool BeginsWith(Node node, string test)
 	{
