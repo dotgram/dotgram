@@ -4579,7 +4579,8 @@ sealed partial class Machine
 			var way  = $"w{_ways}";
 			var took = $"d{_ways++}";
 
-			code.Line($"var {way}  = -1;");
+			// Both branches below set the way, so it is declared without a value.
+			code.Line($"int {way};");
 			code.Line($"var {took} = 0;");
 
 			using (code.Block("if (ways.Cursor < ways.Count)"))
@@ -6193,7 +6194,8 @@ sealed partial class Machine
 			// A loop that asks again, noted with the others and never deferring: the recovering path is outside the deferral's scope.
 			machine.Deferral(owner, RetrySite.Yield, noting: !analyzing);
 
-			code.Line($"var {took} = -1;");
+			// Set first thing in the loop below, which leaves only after it is.
+			code.Line($"int {took};");
 			code.Line();
 
 			using (code.Block("while (true)"))
@@ -6455,7 +6457,8 @@ sealed partial class Machine
 
 				if (records)
 				{
-					code.Line($"var w{way} = -1;");
+					// Both branches below set the way, unless they stand under the minimum's test.
+					code.Line(stops is null ? $"int w{way};" : $"var w{way} = -1;");
 					code.Line($"var d{way} = 0;");
 					code.Line();
 
@@ -6549,7 +6552,8 @@ sealed partial class Machine
 				// anywhere else.
 				var named = bareTurn is { } bareCall ? Lexeme(code, bareCall, bareCall.Rule, took) : null;
 
-				code.Line($"var {took} = -1;");
+				// Set by the call below before anything reads it, in the loop or without one.
+				code.Line($"int {took};");
 				code.Line();
 
 				if (opens)
@@ -6757,7 +6761,8 @@ sealed partial class Machine
 			if (leaves || defers)
 				foreach (var line in machine.Carrier.MarkGathered(owner, $"rr{segment}"))
 					code.Line(line);
-			code.Line($"var {took} = -1;");
+			// Set first thing in the loop below, which leaves only after it is.
+			code.Line($"int {took};");
 			code.Line();
 
 			// The replay, where there is one, reads before the seal below: what is sealed is the

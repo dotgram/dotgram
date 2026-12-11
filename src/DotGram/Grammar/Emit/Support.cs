@@ -3615,6 +3615,8 @@ static partial class CSharpEmitter
 		/// Two integers per way: the alternative in force, and the last one there is. A
 		/// way whose two are equal is spent — it stays on the tape so that a replay reads
 		/// the same decisions in the same places, and is never taken again.
+		/// The second of a spent way may instead say, below zero, where a stretch of spent ways that
+		/// ends at it begins (<see cref="Retry"/>).
 		/// </remarks>
 		sealed class Ways_DotGram
 		{
@@ -3947,6 +3949,12 @@ static partial class CSharpEmitter
 			/// <summary>Standing marks the walk read, summed over every walk.</summary>
 			internal static long CountMarkSteps = 0;
 
+			/// <summary>
+			/// Ways the retries looked at, summed over every retry, for a test that holds them to the input
+			/// rather than to its square.
+			/// </summary>
+			internal static long RetrySteps = 0;
+
 			#endif
 			/// <summary>
 			/// Captures collected while a rule runs and gathered into its record at the end:
@@ -4167,26 +4175,59 @@ static partial class CSharpEmitter
 			/// begin at the segment. False when none is left, and then nothing moves.
 			/// </summary>
 			/// <remarks>
+			/// <para>
 			/// Only what stands before the cursor is the construct's own. During a replay the
 			/// tape past the cursor is the future — decisions of what comes after, waiting to
 			/// be read again — and a construct that fails on the way there, exactly as it did
 			/// the first time, must leave that future alone.
+			/// </para>
+			/// <para>
+			/// A retry that finds none leaves the ways it looked at where they are, spent: a replay reads
+			/// them again. The constructs around it ask in their turn, each from the same cursor, and each
+			/// walked every one of those ways once more — a refusal that came back through d levels of a
+			/// rule that opens a way cost the square of d in ways looked at: 128 million at 8,000 levels
+			/// of <c>A = 'x' &amp; 'y' | 'x' &amp; A &amp; 'z'</c>, against 16 thousand entries of the rule. So
+			/// the retry that found none says so in the tape: the last way it looked at holds, where a
+			/// spent way's reach was, where the stretch it found spent begins, below zero so that it reads
+			/// as spent wherever it is asked, and the retries around it step over the stretch in one move.
+			/// A spent way is touched by nothing but a cut of the tape at or below it and
+			/// <see cref="Open(int, int)"/>, which writes a reach of its own; a seal steps over the stretch
+			/// as a retry does. So the pointer stays true for as long as it can be read.
+			/// </para>
 			/// </remarks>
 			internal bool Retry(int segment)
 			{
-				for (var way = Cursor - 1; way >= segment; way--)
+				var way = Cursor - 1;
+
+				while (way >= segment)
 				{
+					#if DOTGRAM_COUNTS
+					RetrySteps++;
+					#endif
+
+					var last = Items[way * 2 + 1];
+
+					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
+					// seals' pointer, which never reaches further: a retry that walks on past a sealed
+					// stretch writes the further reach, and a seal that ends at a retry's pointer moves it on.
+					if (last < 0)
+					{
+						way = -last - 2;
+
+						continue;
+					}
+
 					// <sealskip>
 					// A sealed stretch ends here: every way in it is spent, so it is stepped over whole.
 					if (Skip[way] > 0)
 					{
-						way = Skip[way] - 1;
+						way = Skip[way] - 2;
 
 						continue;
 					}
 
 					// </sealskip>
-					if (Items[way * 2] < Items[way * 2 + 1])
+					if (Items[way * 2] < last)
 					{
 						Items[way * 2]++;
 						Count  = way + 1;
@@ -4194,7 +4235,13 @@ static partial class CSharpEmitter
 
 						return true;
 					}
+
+					way--;
 				}
+
+				// Every way past this one up to the cursor is spent. One way alone needs no pointer.
+				if (way + 2 < Cursor)
+					Items[Cursor * 2 - 1] = -way - 2;
 
 				return false;
 			}
@@ -4249,6 +4296,15 @@ static partial class CSharpEmitter
 					CountSealSteps++;
 					#endif
 
+					// What a retry found spent (Retry) is spent already, and keeps its pointer, which is
+					// asked first, as a retry asks it, and is moved on below where this seal reaches further.
+					if (Items[way * 2 + 1] < 0)
+					{
+						way = -Items[way * 2 + 1] - 2;
+
+						continue;
+					}
+
 					var from = Skip[way];
 
 					if (from > 0)
@@ -4263,7 +4319,14 @@ static partial class CSharpEmitter
 				}
 
 				if (Cursor > segment)
+				{
 					Skip[Cursor - 1] = segment + 1;
+
+					// A retry's pointer at this way that stops short of where this seal began is moved on
+					// to there: it is the one asked first, so it reaches at least as far as the seal's.
+					if (Items[Cursor * 2 - 1] < -segment - 1)
+						Items[Cursor * 2 - 1] = -segment - 1;
+				}
 			}
 
 			/// <summary>

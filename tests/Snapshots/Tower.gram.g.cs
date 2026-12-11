@@ -3863,6 +3863,8 @@ namespace DotGram.Snapshots
 
 			internal static long CountMarkSteps = 0;
 
+			internal static long RetrySteps = 0;
+
 			#endif
 			internal int[] Refs = new int[48];
 
@@ -4016,9 +4018,27 @@ namespace DotGram.Snapshots
 
 			internal bool Retry(int segment)
 			{
-				for (var way = Cursor - 1; way >= segment; way--)
+				var way = Cursor - 1;
+
+				while (way >= segment)
 				{
-					if (Items[way * 2] < Items[way * 2 + 1])
+					#if DOTGRAM_COUNTS
+					RetrySteps++;
+					#endif
+
+					var last = Items[way * 2 + 1];
+
+					// A stretch a retry found spent ends here, and is stepped over whole. Asked before the
+					// seals' pointer, which never reaches further: a retry that walks on past a sealed
+					// stretch writes the further reach, and a seal that ends at a retry's pointer moves it on.
+					if (last < 0)
+					{
+						way = -last - 2;
+
+						continue;
+					}
+
+					if (Items[way * 2] < last)
 					{
 						Items[way * 2]++;
 						Count  = way + 1;
@@ -4026,7 +4046,13 @@ namespace DotGram.Snapshots
 
 						return true;
 					}
+
+					way--;
 				}
+
+				// Every way past this one up to the cursor is spent. One way alone needs no pointer.
+				if (way + 2 < Cursor)
+					Items[Cursor * 2 - 1] = -way - 2;
 
 				return false;
 			}
