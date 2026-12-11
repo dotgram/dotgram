@@ -563,12 +563,14 @@ sealed partial class Machine
 		readonly bool _checkpointsAllowed = machine._checkpointsAllowed;
 		readonly bool _valuesInLocals     = machine._valuesInLocals;
 		readonly bool _lowering           = machine._lowering;
+		readonly bool _planningLowered    = machine._planningLowered;
 
 		public void Dispose()
 		{
 			machine._checkpointsAllowed = _checkpointsAllowed;
 			machine._valuesInLocals     = _valuesInLocals;
 			machine._lowering           = _lowering;
+			machine._planningLowered    = _planningLowered;
 		}
 	}
 
@@ -1425,6 +1427,7 @@ sealed partial class Machine
 		// Asked as the method would be written (RenderFlat): how a call is read depends on it (CallScanned).
 		_checkpointsAllowed = true;
 		_lowering           = true;
+		_planningLowered    = true;
 
 		return Silent(
 			BodyOf(rule, whole),
@@ -5458,8 +5461,21 @@ sealed partial class Machine
 	/// </remarks>
 	bool CanInline(RuleSymbol rule)
 	{
-		return _plan.WrittenInPlace.Contains(rule) && (_lowering || SaysOf(rule) is null);
+		return _plan.WrittenInPlace.Contains(rule) && (_lowering && !_planningLowered || SaysOf(rule) is null);
 	}
+
+	/// <summary>
+	/// Whether <see cref="Silent"/> is asked whether a publication may be lowered (<see cref="CanLower"/>,
+	/// <see cref="CanLowerValued"/>): asked as the lowered method is written, but for the one rule the plan keeps on
+	/// the engine.
+	/// </summary>
+	/// <remarks>
+	/// A lowered method reads in place a rule that says its own refusal (§4's <c>on fail</c>) and says it at a door,
+	/// where the reader and a stream say the rule's refusal otherwise inside a look (§7.5): such a rule read in place
+	/// keeps the publication off the lowered path. One the method scans is read as the engine scans it and lowers as
+	/// it always did.
+	/// </remarks>
+	bool _planningLowered;
 
 	/// <summary>
 	/// Whether a call of the rule is read here as one scan and nothing else, which fails where the call is failed to;
