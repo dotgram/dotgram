@@ -901,6 +901,8 @@ namespace DotGram.ExpressionLanguage;
 	// the input is its own business: a word at the end is no `with` the input was cut short in,
 	// and is refused where it stands as input that was there. Only `with` itself, at the end, is
 	// asked for its brace in the open, and is refused as starved (§7.5): more input may hold it.
+	// Shape: `?!(Word & ?!'{')` is "a brace follows" without running out; `WithWord`, a word held by
+	// a guard, rather than the literal `"with"`, which would make every expected-list name `"with"`.
 	Change : @Setting[] = ?=(?!(Word & ?!'{') & Word & '{' | ?!(?!WithWord) & Word & '{') & w: Word & when @(w == "with") on fail "Expected 'with'." & set: Bindings => @(set)
 
 	// `with`, held to its spelling as `Change` holds it, for the look there to ask.
