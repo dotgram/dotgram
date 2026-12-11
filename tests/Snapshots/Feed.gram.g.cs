@@ -65,7 +65,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -98,7 +98,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1756,7 +1756,7 @@ namespace DotGram.Snapshots
 						repeat    = entry.RepeatIndex;
 						lookahead = entry.LookaheadIndex;
 
-						if (entry.Value == 0)
+						if (entry.Value < 0)
 						{
 							state = entry.State;
 							if (entry.RuleIndex >= 0)
@@ -1811,7 +1811,6 @@ namespace DotGram.Snapshots
 				var atomic  = -1;
 				var repeat  = -1;
 				var lookahead = -1;
-				var negating = 0;
 				var c       = '\0';
 				string[]? expected = null;
 				var turn0 = 0;
@@ -1837,7 +1836,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(17);
 						goto Fail;
 					}
@@ -1856,7 +1855,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(7);
 						goto S33;
 					}
@@ -1952,7 +1951,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(7);
 						goto S33;
 					}
@@ -1981,7 +1980,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(14);
 						goto S17;
 					}
@@ -2033,6 +2032,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					if (lookahead >= 0 && ((uint)p >= (uint)text.Length && (failure.Starved = true)) && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 					p = turn1;
 				}
 
@@ -2043,7 +2043,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(13);
 						goto S31;
 					}
@@ -2129,7 +2129,7 @@ namespace DotGram.Snapshots
 				{
 					if ((text.Length - p < 2 && (failure.Starved = true)))
 					{
-						p = RecognizeRanOut_DotGram_Row(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+						p = RecognizeRanOut_DotGram_Row(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 						expected = ExpectedSet_DotGram(4);
 						goto Fail;
 					}
@@ -2166,7 +2166,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(5);
 						goto Fail;
 					}
@@ -2183,7 +2183,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(9);
 						goto Fail;
 					}
@@ -2207,6 +2207,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
+					if (lookahead >= 0 && ((uint)p >= (uint)text.Length && (failure.Starved = true)) && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 					p = turn1;
 					goto S25;
 				}
@@ -2349,10 +2350,9 @@ namespace DotGram.Snapshots
 						repeat    = entry.RepeatIndex;
 						lookahead = entry.LookaheadIndex;
 
-						if (entry.Value == 0)
+						if (entry.Value < 0)
 						{
 							state = entry.State;
-							negating--;
 							if (entry.RuleIndex >= 0)
 							{
 								entries.Add(new ParserEntry(ParserEntry.Capture, entry.RuleIndex, p, call, atomic, repeat, lookahead, p));
@@ -3013,6 +3013,14 @@ namespace DotGram.Snapshots
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
 			public int Looking;
+
+			// Nothing assigns this here: no look of this grammar decides on input that ran out.
+			// A field nothing assigns is CS0649 in somebody else's build, which for one
+			// that treats warnings as errors is a broken compilation of a file they did
+			// not write.
+			#pragma warning disable 0649
+			public int Doubt;
+			#pragma warning restore 0649
 
 			public bool Quiet;
 

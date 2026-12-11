@@ -4402,7 +4402,15 @@ sealed partial class Machine
 				var state   = Reserve(out var atFirst);
 
 				atFirst.Line($"var scannedFirst = {Scanning(rule, $"{first}(text, p{ScannerArgumentsOf(rule)}{(reports ? ", out var scanReached" : "")})")};");
-				atFirst.Line($"if (scannedFirst >= 0{(reports ? " && scanReached <= scannedFirst" : "")}) {{ p = scannedFirst; goto {Label(atFirst, next)}; }}");
+
+				// Nor where a look in it decided on input that ran out (Decided): its one reading is a
+				// commit the rule read in place does not make, and may answer otherwise (§7.5).
+				var doubts = _graph.Bodies.TryGetValue(rule, out var scannedBody) && MayDoubt(scannedBody);
+
+				if (doubts)
+					Doubts = true;
+
+				atFirst.Line($"if (scannedFirst >= 0{(reports ? " && scanReached <= scannedFirst" : "")}{(doubts ? " && failure.Doubt <= p" : "")}) {{ p = scannedFirst; goto {Label(atFirst, next)}; }}");
 				atFirst.Line($"goto {Label(atFirst, inPlace)};");
 
 				return state;

@@ -27,6 +27,9 @@ public sealed partial class FormOutcomeTests
 		static bool Odd(System.ReadOnlySpan<byte> input, ref int p) { if (p < input.Length && input[p] == (byte)'o') { p++; return true; } return false; }
 		""";
 
+	/// <summary>The least a grammar over tokens needs: trivia, which tells one token from the next.</summary>
+	const string Spaced = "trivia = { ' '* }\n";
+
 	const string Lexical = """
 		trivia = { ' '* }
 		namespace Lexical
@@ -339,6 +342,24 @@ public sealed partial class FormOutcomeTests
 		["NegativeLookOverANegativeLookThatRanOut"] = new("R0 = ?!('a' & ?!'b') & \"ab\"\npositional parse R0\n", "a", "string", 0, "Starved@0"),
 		["NegativeLookOverAnEnd"] = new("R0 = ?!('a' & eof) & \"ab\"\npositional parse R0\n", "a", "reader", 0, "Starved@0"),
 		["NegativeLookOverACommitThatRanOut"] = new("R0 = ?!({(\"abc\")?} & 'a') & \"abcd\"\npositional parse R0\n", "ab", "string", 0, "Starved@0"),
+
+		// Over tokens a rule's answer stands where it returns (§4), which is a commit as braces are:
+		// `x a b y` and `a b c d q` are read, so `x a` and `a b` are starved.
+		["NegativeLookRanOutInARuleOverTokens"] = new(Spaced + "R0 = A & 'y'\nA = ?!('x' & 'a' & 'b') & 'x' | 'x' & 'a' & 'b'\npositional parse R0\n", "x a", "string", 0, "Starved@2", Lexical: true, Buffered: false),
+		["HeldLookOverACommitInARuleOverTokens"] = new(Spaced + "R0 = A & 'q'\nA = ?=(('a' & 'b' & 'c')? & 'a') & 'a' | 'a' & 'b' & 'c' & 'd'\npositional parse R0\n", "a b", "string", 0, "Starved@2", Lexical: true, Buffered: false),
+
+		// A called rule read first by its scan: the scan's one reading commits as a group does, and
+		// where a look in it decided on input that ran out the rule is read in place, which tries
+		// `"xab"` too (`xaby`). The string form said NoMatch where the readers said Starved.
+		["NegativeLookRanOutInAScannedRule"] = new("R0 = A & 'y'\nA = ?!(\"xab\") & 'x' | \"xab\"\npositional parse R0\n", "xa", "string", 0, "Starved@2"),
+		["NegativeLookRanOutInAScannedRuleRead"] = new("R0 = A & 'y'\nA = ?!(\"xab\") & 'x' | \"xab\"\npositional parse R0\n", "xa", "reader", 0, "Starved@2"),
+
+		// Known gap: where the text ends inside a longer token, the lexer takes the shorter one it can
+		// and says nothing of the longer one cut short; more input reads it (`1aa`, `1 else 1`). The
+		// decision is the lexer's, before any rule is read.
+		["ShorterTokenAtTheEnd"] = new(Spaced + "R0 = '1' & \"aa\" | 'a'\npositional parse R0\n", "1a", "string", 0, "NoMatch@1", Lexical: true, Buffered: false),
+		["ShorterTokensAtTheEnd"] = new(Spaced + "R0 = '1' & \"else\" & '1' | 'e' & 'l' & 's' & 'q'\npositional parse R0\n", "1 els", "string", 0, "NoMatch@2", Lexical: true, Buffered: false),
+		["NoShorterTokenAtTheEnd"] = new(Spaced + "R0 = '1' & \"aa\"\npositional parse R0\n", "1a", "string", 0, "Starved@2", Lexical: true, Buffered: false),
 
 		// A look refused where its body ran out is starved, and a refusal further on, on input that was
 		// there, does not pass over it: `abcq` reads through the look.

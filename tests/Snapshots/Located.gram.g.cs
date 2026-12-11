@@ -65,7 +65,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -98,7 +98,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -215,7 +215,6 @@ namespace DotGram.Snapshots
 				var atomic  = -1;
 				var repeat  = -1;
 				var lookahead = -1;
-				var negating = 0;
 				var c       = '\0';
 				string[]? expected = null;
 				var turn0 = 0;
@@ -249,7 +248,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = (((uint)p >= (uint)text.Length && (failure.Starved = true)) || failure.OutOfInput > p) ? ExpectedSet_DotGram(0) : RecognizeUnrecorded_DotGram;
 						goto Return;
 					}
@@ -407,7 +406,7 @@ namespace DotGram.Snapshots
 				{
 					if (((uint)p >= (uint)text.Length && (failure.Starved = true)))
 					{
-						if (negating == 0 && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+						if (p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 						expected = ExpectedSet_DotGram(5);
 						goto Fail;
 					}
@@ -747,10 +746,9 @@ namespace DotGram.Snapshots
 						repeat    = entry.RepeatIndex;
 						lookahead = entry.LookaheadIndex;
 
-						if (entry.Value == 0)
+						if (entry.Value < 0)
 						{
 							state = entry.State;
-							negating--;
 							if (entry.RuleIndex >= 0)
 							{
 								entries.Add(new ParserEntry(ParserEntry.Capture, entry.RuleIndex, p, call, atomic, repeat, lookahead, p));

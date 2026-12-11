@@ -40,7 +40,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -717,10 +717,15 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var ro0 = failure.OutOfInput;
+				var rl0 = failure.Looked;
+				failure.Looked = 0;
 				failure.Looking++;
 				var q0 = ReadPart1_Comment(p);
 				failure.Looking--;
+				if (q0 >= 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length || failure.Doubt > p)) ro0 = int.MaxValue;
+				else if (q0 < 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
 				failure.OutOfInput = ro0;
+				failure.Looked = rl0;
 
 
 				if (q0 >= 0)
@@ -1571,6 +1576,10 @@ namespace DotGram.Snapshots
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
 			public int Looking;
+
+			public int Looked;
+
+			public int Doubt;
 
 			public bool Quiet;
 
@@ -2472,7 +2481,12 @@ namespace DotGram.Snapshots
 		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
 		{
 			if (failure.Looking > 0)
+			{
+				if (at >= failure.Looked)
+					failure.Looked = at + 1;
+
 				return;
+			}
 
 			if (at > failure.Position)
 			{
@@ -2507,7 +2521,11 @@ namespace DotGram.Snapshots
 		static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
 		{
 			if (failure.Looking > 0)
+			{
+				Refuse_DotGram(ref failure, at, expected);
+
 				return;
+			}
 
 			if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))
 			{

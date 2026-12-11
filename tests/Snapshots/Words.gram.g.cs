@@ -65,7 +65,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -98,7 +98,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -219,7 +219,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -252,7 +252,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1514,6 +1514,14 @@ namespace DotGram.Snapshots
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
 			public int Looking;
+
+			// Nothing assigns this here: no look of this grammar decides on input that ran out.
+			// A field nothing assigns is CS0649 in somebody else's build, which for one
+			// that treats warnings as errors is a broken compilation of a file they did
+			// not write.
+			#pragma warning disable 0649
+			public int Doubt;
+			#pragma warning restore 0649
 
 			public bool Quiet;
 

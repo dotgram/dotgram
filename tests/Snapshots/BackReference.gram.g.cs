@@ -65,7 +65,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -98,7 +98,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -281,7 +281,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -314,7 +314,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -435,7 +435,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -468,7 +468,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -589,7 +589,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -622,7 +622,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -743,7 +743,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -776,7 +776,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -897,7 +897,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -930,7 +930,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1054,7 +1054,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1086,7 +1086,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1209,7 +1209,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1242,7 +1242,7 @@ namespace DotGram.Snapshots
 
 			if (end < 0)
 			{
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1329,7 +1329,6 @@ namespace DotGram.Snapshots
 				var atomic  = -1;
 				var repeat  = -1;
 				var lookahead = -1;
-				var negating = 0;
 				var c       = '\0';
 				string[]? expected = null;
 				var opened0 = -1;
@@ -1494,6 +1493,7 @@ namespace DotGram.Snapshots
 					global::System.Diagnostics.Debug.Assert(atomic >= 0 && atomic < entries.Count);
 					var boundary = entries[atomic];
 					global::System.Diagnostics.Debug.Assert(boundary.Kind == ParserEntry.Atomic);
+					if (failure.Doubt > boundary.Position) failure.OutOfInput = int.MaxValue;
 					entries.RemoveRange(atomic, entries.Count - atomic);
 					atomic = boundary.AtomicIndex;
 					repeat = boundary.RepeatIndex;
@@ -1536,6 +1536,8 @@ namespace DotGram.Snapshots
 							goto Fail;
 						}
 					}
+					else if (p + 1 > failure.Doubt)
+						failure.Doubt = p + 1;
 					goto Return;
 				}
 
@@ -1569,9 +1571,8 @@ namespace DotGram.Snapshots
 
 				{
 					var lookaheadIndex = entries.Count;
-					entries.Add(new ParserEntry(ParserEntry.Lookahead, 21, p, call, atomic, repeat, lookahead, 0));
+					entries.Add(new ParserEntry(ParserEntry.Lookahead, 21, p, call, atomic, repeat, lookahead, ~failure.OutOfInput));
 					lookahead = lookaheadIndex;
-					negating++;
 				}
 
 				{
@@ -1610,7 +1611,9 @@ namespace DotGram.Snapshots
 					atomic    = looked.AtomicIndex;
 					repeat    = looked.RepeatIndex;
 					lookahead = looked.LookaheadIndex;
-					negating--;
+					var keptMark = ~looked.Value;
+					if (failure.OutOfInput > p || failure.Doubt > p) keptMark = int.MaxValue;
+					failure.OutOfInput = keptMark;
 					goto Fail;
 				}
 
@@ -1672,6 +1675,7 @@ namespace DotGram.Snapshots
 						failure.ExpectedMore?.Clear();
 					}
 				}
+				else if (lookahead >= 0 && (uint)p >= (uint)text.Length && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 				else if (lookahead < 0 && !failure.Quiet && p == failure.Position && expected != null)
 				{
 					Tie_DotGram(ref failure, expected);
@@ -1740,10 +1744,12 @@ namespace DotGram.Snapshots
 						repeat    = entry.RepeatIndex;
 						lookahead = entry.LookaheadIndex;
 
-						if (entry.Value == 0)
+						if (entry.Value < 0)
 						{
 							state = entry.State;
-							negating--;
+							var heldMark = ~entry.Value;
+							if ((failure.OutOfInput > p) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
+							failure.OutOfInput = heldMark;
 							if (entry.RuleIndex >= 0)
 							{
 								entries.Add(new ParserEntry(ParserEntry.Capture, entry.RuleIndex, p, call, atomic, repeat, lookahead, p));
@@ -1751,6 +1757,9 @@ namespace DotGram.Snapshots
 							goto Dispatch;
 						}
 
+						var keptMark = entry.RuleIndex;
+						if (failure.OutOfInput > p) keptMark = int.MaxValue;
+						failure.OutOfInput = keptMark;
 						if (lookahead < 0 && p > failure.Position)
 						{
 							failure.Position = p;
@@ -1845,10 +1854,12 @@ namespace DotGram.Snapshots
 					return -1;
 				}
 				p += 1;
-				var q0 = ReadPart0_LongString(p, a0, b0);
-				if (q0 < 0)
+				var gb0 = p;
+				var q1 = ReadPart0_LongString(p, a0, b0);
+				if (q1 < 0)
 					return -1;
-				p = q0;
+				p = q1;
+				if (failure.Doubt > gb0) failure.OutOfInput = int.MaxValue;
 				if ((uint)p >= (uint)text.Length || text[p] != ']')
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -1918,9 +1929,16 @@ namespace DotGram.Snapshots
 			public int ReadPart1_LongString(int pos, int a0, int b0)
 			{
 				var p = pos;
+				var ro0 = failure.OutOfInput;
+				var rl0 = failure.Looked;
+				failure.Looked = 0;
 				failure.Looking++;
 				var q0 = ReadPart2_LongString(p, a0, b0);
 				failure.Looking--;
+				if (q0 >= 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length || failure.Doubt > p)) ro0 = int.MaxValue;
+				else if (q0 < 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
+				failure.OutOfInput = ro0;
+				failure.Looked = rl0;
 
 
 				if (q0 >= 0)
@@ -2067,10 +2085,12 @@ namespace DotGram.Snapshots
 					return -1;
 				}
 				p += 1;
-				var q1 = ReadPart0_DollarQuoted(p, a0, b0);
-				if (q1 < 0)
+				var gb1 = p;
+				var q2 = ReadPart0_DollarQuoted(p, a0, b0);
+				if (q2 < 0)
 					return -1;
-				p = q1;
+				p = q2;
+				if (failure.Doubt > gb1) failure.OutOfInput = int.MaxValue;
 				if ((uint)p >= (uint)text.Length || text[p] != '$')
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -2140,9 +2160,16 @@ namespace DotGram.Snapshots
 			public int ReadPart1_DollarQuoted(int pos, int a0, int b0)
 			{
 				var p = pos;
+				var ro0 = failure.OutOfInput;
+				var rl0 = failure.Looked;
+				failure.Looked = 0;
 				failure.Looking++;
 				var q0 = ReadPart2_DollarQuoted(p, a0, b0);
 				failure.Looking--;
+				if (q0 >= 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length || failure.Doubt > p)) ro0 = int.MaxValue;
+				else if (q0 < 0 && (failure.OutOfInput > p || failure.Looked > 0 && (uint)(failure.Looked - 1) >= (uint)text.Length) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
+				failure.OutOfInput = ro0;
+				failure.Looked = rl0;
 
 
 				if (q0 >= 0)
@@ -4036,6 +4063,10 @@ namespace DotGram.Snapshots
 
 			public int Looking;
 
+			public int Looked;
+
+			public int Doubt;
+
 			public bool Quiet;
 
 			public bool Unasked;
@@ -4688,7 +4719,12 @@ namespace DotGram.Snapshots
 		static void Refuse_DotGram(ref Failure failure, int at, string[]? expected)
 		{
 			if (failure.Looking > 0)
+			{
+				if (at >= failure.Looked)
+					failure.Looked = at + 1;
+
 				return;
+			}
 
 			if (at > failure.Position)
 			{
@@ -4723,7 +4759,11 @@ namespace DotGram.Snapshots
 		static void Refuse_DotGram_Over(ref Failure failure, int at, string[] expected, string[] covered, int stood)
 		{
 			if (failure.Looking > 0)
+			{
+				Refuse_DotGram(ref failure, at, expected);
+
 				return;
+			}
 
 			if (at == failure.Position && !Spoke_DotGram(failure.Expected) && !Spoke_DotGram(failure.ExpectedMore))
 			{

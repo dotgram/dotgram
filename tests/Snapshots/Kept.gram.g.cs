@@ -93,7 +93,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -166,7 +166,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -340,7 +340,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -414,7 +414,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -600,7 +600,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", at + length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -676,7 +676,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", at + length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1167,9 +1167,11 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Start(int pos)
 			{
 				var p = pos;
-				var q0 = Read_Start(p);
-				if (q0 < 0) return -1;
-				p = q0;
+				var gb0 = p;
+				var q1 = Read_Start(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				if (failure.Doubt > gb0) failure.OutOfInput = int.MaxValue;
 				if (p != text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 0);
@@ -1181,9 +1183,11 @@ namespace DotGram.Snapshots
 			public int RecRead_Start(int pos)
 			{
 				var p = pos;
-				var q0 = Read_Start(p);
-				if (q0 < 0) return -1;
-				p = q0;
+				var gb0 = p;
+				var q1 = Read_Start(p);
+				if (q1 < 0) return -1;
+				p = q1;
+				if (failure.Doubt > gb0) failure.OutOfInput = int.MaxValue;
 				return p;
 			}
 
@@ -1925,19 +1929,21 @@ namespace DotGram.Snapshots
 		{
 			public int Position;
 
-			// Nothing assigns this here: every test in this grammar wants one character.
-			// A field nothing assigns is CS0649 in somebody else's build, which for one
-			// that treats warnings as errors is a broken compilation of a file they did
-			// not write.
-			#pragma warning disable 0649
 			public int OutOfInput;
-			#pragma warning restore 0649
 
 			public string[]? Expected;
 
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
 
 			public int Looking;
+
+			// Nothing assigns this here: no look of this grammar decides on input that ran out.
+			// A field nothing assigns is CS0649 in somebody else's build, which for one
+			// that treats warnings as errors is a broken compilation of a file they did
+			// not write.
+			#pragma warning disable 0649
+			public int Doubt;
+			#pragma warning restore 0649
 
 			public bool Quiet;
 

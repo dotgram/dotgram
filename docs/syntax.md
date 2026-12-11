@@ -4401,16 +4401,26 @@ parse reached (outside the trivia, below) is either the end of the input, or a p
 something wanted more characters than remained. A literal the input ends inside has run out only where every
 character there agrees with it, and is then refused at the end; where one does not, more
 input could not change that, and the refusal is `NoMatch` at that character. So
-`T = "/*" & ';'` refuses `/` as `Starved` at 1 and `/x` as `NoMatch` at 1. A positive look (`?=`)
-refused is refused where it began, and is `Starved` there where anything its body read ran out — a
-literal or a test further on included, but not one inside a negative look within it — and `NoMatch` where
-every refusal inside it was on input that was there: `'x' & ?=(['a'..'b'] & "cd") & ['a'..'b'] & "cd"`
-refuses `xac` as `Starved` at 1. Where nothing commits, a look that holds wants nothing more of the input,
-whatever its body tried on the way — `?=("aa" | 'a') & 'b'` refuses `a` as `NoMatch` at 0 — and what ran
-out inside a negative look (`?!`) is the look's business, which holds there, inside a positive look too.
-Where a look decides a commit — in an atomic group (`{ }`), and at every rule of a grammar read over kinds,
-whose answer stands (§4) — a look decided on input that ran out may commit the other way on more of it;
-this version does not say so yet ([`status.md`](status.md)).
+`T = "/*" & ';'` refuses `/` as `Starved` at 1 and `/x` as `NoMatch` at 1. A look decides on what its body read, and
+where more input may turn what it decided, the parse is `Starved`. A positive look (`?=`) refused where
+anything its body read ran out — a literal or a test further on included, but not one inside a negative
+look within it — may hold on more input and the parse go on past it: the parse is `Starved`, at the
+furthest place it reached, and a refusal further on, on input that was there, does not pass over it.
+`'x' & ?=(['a'..'b'] & "cd") & ['a'..'b'] & "cd"` refuses `xac` as `Starved` at 1, and
+`( ?=("abc") & "abc" | 'a' ) & 'q'` refuses `ab` as `Starved` at 1 (`abcq` reads). A positive look
+refused where every refusal inside it was on input that was there is `NoMatch` there. A look that holds
+wants nothing more of the input, whatever its body tried on the way — `?=("aa" | 'a') & 'b'` refuses `a`
+as `NoMatch` at 0 — but where its body ran out, or its body's match was itself decided on input that ran
+out, more input may refuse it, and what was decided over it is in doubt. A negative look (`?!`) that
+holds because its body ran out is such a look, and `eof` at the end of the input is one; a negative look
+refused where its body's match was in doubt may hold on more input, and the parse is `Starved`:
+`?!('a' & ?!'b') & "ab"` refuses `a` as `Starved` at 0. A commit made over a look in doubt — an atomic
+group (`{ }`), every rule of a grammar read over kinds, whose answer stands (§4) — may commit the other way
+on more input, and every refusal after it is `Starved`: `{ ?!"xab" & 'x' | "xab" } & 'y'` refuses `xa` as
+`Starved` at 1 (`xaby` reads). Where nothing commits, a look in doubt only decides which readings are
+tried, more input can take readings away and add none, and a refusal is `NoMatch` where it was:
+`?=('a' & ?!('b' & 'c') & 'x')` refuses `ab` as `NoMatch` at 0. Over kinds the lexer's own choice of a
+shorter token where the input ends inside a longer one is not yet said ([`status.md`](status.md)).
 
 Over characters, inside the trivia — and in the rules it reaches, while it reads them — a
 refusal is recorded only where the input, or the window, ran out. A turn the trivia gives

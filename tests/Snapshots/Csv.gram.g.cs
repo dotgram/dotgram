@@ -43,6 +43,7 @@ namespace DotGram.Snapshots
 				var c       = '\0';
 				string[]? expected = null;
 				var turn0 = 0;
+				var ranOut0 = 0;
 				var completedCall = -1;
 				var opened3 = -1;
 				var opened4 = -1;
@@ -91,7 +92,7 @@ namespace DotGram.Snapshots
 
 				S3:
 				{
-					var scanned = Scan_DotGram_eof(text, p);
+					var scanned = Scan_DotGram_eof(text, p, ref failure);
 					if (scanned < 0)
 					{
 						p = -1 - scanned;
@@ -466,6 +467,8 @@ namespace DotGram.Snapshots
 
 				S29:
 				{
+					if ((failure.OutOfInput > turn0 || (uint)p >= (uint)text.Length) && turn0 + 1 > failure.Doubt) failure.Doubt = turn0 + 1;
+					failure.OutOfInput = ranOut0;
 					p = turn0;
 					goto Return;
 				}
@@ -473,6 +476,8 @@ namespace DotGram.Snapshots
 				S30:
 				{
 					p = turn0;
+					if (failure.OutOfInput > turn0 || failure.Doubt > turn0) ranOut0 = int.MaxValue;
+					failure.OutOfInput = ranOut0;
 					expected = ExpectedSet_DotGram(0);
 					goto Fail;
 				}
@@ -491,6 +496,7 @@ namespace DotGram.Snapshots
 				S32:
 				{
 					turn0 = p;
+					ranOut0 = failure.OutOfInput;
 					goto S31;
 				}
 
@@ -623,7 +629,7 @@ namespace DotGram.Snapshots
 						repeat    = entry.RepeatIndex;
 						lookahead = entry.LookaheadIndex;
 
-						if (entry.Value == 0)
+						if (entry.Value < 0)
 						{
 							state = entry.State;
 							if (entry.RuleIndex >= 0)
@@ -651,13 +657,13 @@ namespace DotGram.Snapshots
 			}
 		}
 
-		static int Scan_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos)
+		static int Scan_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 		{
 			var p = pos;
 			var mark0 = 0;
 
 			mark0 = p;
-			if ((uint)p >= (uint)text.Length) goto L0_absent;
+			if (((uint)p >= (uint)text.Length && (p + 1 <= failure.Doubt || (failure.Doubt = p + 1) > 0))) goto L0_absent;
 			p++;
 			p = mark0;
 			goto Refuse;
@@ -924,17 +930,13 @@ namespace DotGram.Snapshots
 		{
 			public int Position;
 
-			// Nothing assigns this here: every test in this grammar wants one character.
-			// A field nothing assigns is CS0649 in somebody else's build, which for one
-			// that treats warnings as errors is a broken compilation of a file they did
-			// not write.
-			#pragma warning disable 0649
 			public int OutOfInput;
-			#pragma warning restore 0649
 
 			public string[]? Expected;
 
 			public global::System.Collections.Generic.List<string[]>? ExpectedMore;
+
+			public int Doubt;
 		}
 
 		[global::System.ThreadStatic]

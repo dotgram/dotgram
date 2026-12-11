@@ -469,15 +469,12 @@ refuses at the `x` wanting a digit rather than at the point wanting the end. A s
 gave input back to itself hands back how far it read when it matches too, and that place is
 recorded in the scanned rule's name, as its refusal is.
 
-**Known gap: a look that decides a commit on input that ran out.** Under an atomic group (`{ }`), and
-at every rule of a grammar read over kinds (`Lexical = true`), whose answer stands (§4), a look decides
-what is committed to. Where it decided on input that ran out — a positive look that held although
-something in it ran out, a negative look that held because its body did — more input may commit the
-other way and be accepted, and the refusal after the commit should be `Starved` (§7.5). Every reading
-says `NoMatch` there: `{ ?!"xab" & 'x' | "xab" } & 'y'` refuses `xa` at 1, though `xaby` reads, and
-`{ 'a' & ?!"bcd" | "abcd" } & 'q'` refuses `ab` at 1, though `abcdq` reads; over kinds,
-`R0 = A & 'y'` with `A = ?!('x' & 'a' & 'b') & 'x' | 'x' & 'a' & 'b'` refuses `x a` at 2, with no braces.
-Over characters and without the braces the first two are `Starved` at 2.
+**Known gap: a shorter token where the input ends inside a longer one.** Over kinds (`Lexical = true`) the
+lexer reads the longest token it can, and where the input ends inside a longer one it takes the shorter
+token that stood and says nothing of the longer one cut short. More input reads the longer token, and the
+refusal after the shorter one should be `Starved` (§7.5): with `R0 = '1' & "aa" | 'a'`, `1a` is refused
+as `NoMatch` at 1, though `1aa` reads; over characters it is `Starved` at 2. It is why the expression
+language refuses `0x`, `1.5e` and `els` cut short at the end as `NoMatch`.
 
 `Failure` now also carries `Expected` — §0/§11's first tier, built live beside
 `Position` rather than re-derived afterward: every literal or element test that fails

@@ -694,8 +694,8 @@ static partial class CSharpEmitter
 						ThrowElementRefusal(
 							file, name,
 							machine.ReadsRecovery && !machine.InPlace
-								? "failure.OutOfInput > failure.Position || failure.Position >= text.End && !text.Peek(failure.Position, out _)"
-								: "failure.OutOfInput > failure.Position || !text.Peek(failure.Position, out _)",
+								? "failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.End && !text.Peek(failure.Position, out _)"
+								: "failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || !text.Peek(failure.Position, out _)",
 							"failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)",
 							publication.YieldMinimum > 0 ? "start > 0" : null,
 							tracing is null ? "Handed_DotGram" : "Tied_DotGram", sink: tracing is null ? null : "trace",
@@ -766,8 +766,8 @@ static partial class CSharpEmitter
 				// every stream read by a recovering reader, the entry being written before the machine
 				// has chosen its carrier; where nothing was let go the two say the same.
 				file.Line(machine.ReadsRecovery && !machine.InPlace
-					? "var starved = failure.OutOfInput > failure.Position || failure.Position >= text.End && !text.Peek(failure.Position, out _);"
-					: "var starved = failure.OutOfInput > failure.Position || !text.Peek(failure.Position, out _);");
+					? "var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.End && !text.Peek(failure.Position, out _);"
+					: "var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || !text.Peek(failure.Position, out _);");
 				var failed = $"{match}.Failed(starved ? {OutcomeType}.Starved : {OutcomeType}.NoMatch, " +
 					// Named, as the string form names it: the two forms of one publication answer
 					// alike or the difference is one we have said out loud (BufferedInputTests).

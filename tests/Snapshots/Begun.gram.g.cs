@@ -90,7 +90,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -164,7 +164,7 @@ namespace DotGram.Snapshots
 					return Match<string>.Failed(Outcome.Starved, "Expected more input.", source.Length, null, null);
 				}
 
-				var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;
+				var starved = failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= text.Length;
 
 				var otherwise = starved
 					? "Expected more input."
@@ -1100,6 +1100,8 @@ namespace DotGram.Snapshots
 			public int Looking;
 			#pragma warning restore 0649
 
+			public int Doubt;
+
 			public bool Quiet;
 
 			public bool Unasked;
@@ -1957,7 +1959,6 @@ namespace DotGram.Snapshots
 					var atomic  = -1;
 					var repeat  = -1;
 					var lookahead = -1;
-					var negating = 0;
 					var c       = '\0';
 					string[]? expected = null;
 					var turn0 = 0;
@@ -2039,7 +2040,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "<<", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "<<", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(22);
 							goto Fail;
 						}
@@ -2150,7 +2151,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -2280,7 +2281,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -2308,7 +2309,9 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
-						failure.OutOfInput = looked.RuleIndex;
+						var keptMark = looked.RuleIndex;
+						if ((failure.OutOfInput > p) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
+						failure.OutOfInput = keptMark;
 					}
 
 					S22:
@@ -2316,6 +2319,7 @@ namespace DotGram.Snapshots
 						global::System.Diagnostics.Debug.Assert(atomic >= 0 && atomic < entries.Count);
 						var boundary = entries[atomic];
 						global::System.Diagnostics.Debug.Assert(boundary.Kind == ParserEntry.Atomic);
+						if (failure.Doubt > boundary.Position) failure.OutOfInput = int.MaxValue;
 						for (var back = entries.Count - 1; back > atomic; back--)
 						{
 							var inside = entries[back];
@@ -2390,7 +2394,7 @@ namespace DotGram.Snapshots
 
 					S26:
 					{
-						var scanned = ScanValue_DotGram_eof(text, p);
+						var scanned = ScanValue_DotGram_eof(text, p, ref failure);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
@@ -2415,9 +2419,8 @@ namespace DotGram.Snapshots
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 39, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 39, p, call, atomic, repeat, lookahead, ~failure.OutOfInput));
 						lookahead = lookaheadIndex;
-						negating++;
 					}
 
 					{
@@ -2475,7 +2478,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -2503,7 +2506,9 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
-						negating--;
+						var keptMark = ~looked.Value;
+						if (failure.OutOfInput > p || failure.Doubt > p) keptMark = int.MaxValue;
+						failure.OutOfInput = keptMark;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -2547,7 +2552,7 @@ namespace DotGram.Snapshots
 
 					S38:
 					{
-						var scanned = ScanValue_DotGram_eof(text, p);
+						var scanned = ScanValue_DotGram_eof(text, p, ref failure);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
@@ -2589,7 +2594,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -2676,7 +2681,7 @@ namespace DotGram.Snapshots
 
 					S47:
 					{
-						var scanned = ScanValue_DotGram_eof(text, p);
+						var scanned = ScanValue_DotGram_eof(text, p, ref failure);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
@@ -2746,7 +2751,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 3)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "<<-", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "<<-", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(21);
 							goto Fail;
 						}
@@ -2862,7 +2867,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -2955,9 +2960,8 @@ namespace DotGram.Snapshots
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 78, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 78, p, call, atomic, repeat, lookahead, ~failure.OutOfInput));
 						lookahead = lookaheadIndex;
-						negating++;
 					}
 
 					S68:
@@ -3027,7 +3031,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -3055,7 +3059,9 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
-						negating--;
+						var keptMark = ~looked.Value;
+						if (failure.OutOfInput > p || failure.Doubt > p) keptMark = int.MaxValue;
+						failure.OutOfInput = keptMark;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3099,7 +3105,7 @@ namespace DotGram.Snapshots
 
 					S77:
 					{
-						var scanned = ScanValue_DotGram_eof(text, p);
+						var scanned = ScanValue_DotGram_eof(text, p, ref failure);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
@@ -3141,7 +3147,7 @@ namespace DotGram.Snapshots
 					{
 						if (text.Length - p < 2)
 						{
-							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, negating == 0, ref failure);
+							p = RecognizeRanOutValue_DotGram(text, p, "\r\n", false, lookahead < 0, true, ref failure);
 							expected = ExpectedSet_DotGram(13);
 							goto Fail;
 						}
@@ -3228,7 +3234,7 @@ namespace DotGram.Snapshots
 
 					S86:
 					{
-						var scanned = ScanValue_DotGram_eof(text, p);
+						var scanned = ScanValue_DotGram_eof(text, p, ref failure);
 						if (scanned < 0)
 						{
 							p = -1 - scanned;
@@ -3424,6 +3430,7 @@ namespace DotGram.Snapshots
 						global::System.Diagnostics.Debug.Assert(atomic >= 0 && atomic < entries.Count);
 						var boundary = entries[atomic];
 						global::System.Diagnostics.Debug.Assert(boundary.Kind == ParserEntry.Atomic);
+						if (failure.Doubt > boundary.Position) failure.OutOfInput = int.MaxValue;
 						for (var back = entries.Count - 1; back > atomic; back--)
 						{
 							var inside = entries[back];
@@ -3485,9 +3492,8 @@ namespace DotGram.Snapshots
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 109, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 109, p, call, atomic, repeat, lookahead, ~failure.OutOfInput));
 						lookahead = lookaheadIndex;
-						negating++;
 					}
 
 					{
@@ -3544,7 +3550,9 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
-						negating--;
+						var keptMark = ~looked.Value;
+						if (failure.OutOfInput > p || failure.Doubt > p) keptMark = int.MaxValue;
+						failure.OutOfInput = keptMark;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3687,12 +3695,15 @@ namespace DotGram.Snapshots
 								goto Fail;
 							}
 						}
+						else if (p + 1 > failure.Doubt)
+							failure.Doubt = p + 1;
 					}
 
 					{
 						global::System.Diagnostics.Debug.Assert(atomic >= 0 && atomic < entries.Count);
 						var boundary = entries[atomic];
 						global::System.Diagnostics.Debug.Assert(boundary.Kind == ParserEntry.Atomic);
+						if (failure.Doubt > boundary.Position) failure.OutOfInput = int.MaxValue;
 						for (var back = entries.Count - 1; back > atomic; back--)
 						{
 							var inside = entries[back];
@@ -3754,9 +3765,8 @@ namespace DotGram.Snapshots
 
 					{
 						var lookaheadIndex = entries.Count;
-						entries.Add(new ParserEntry(ParserEntry.Lookahead, 124, p, call, atomic, repeat, lookahead, 0));
+						entries.Add(new ParserEntry(ParserEntry.Lookahead, 124, p, call, atomic, repeat, lookahead, ~failure.OutOfInput));
 						lookahead = lookaheadIndex;
-						negating++;
 					}
 
 					{
@@ -3795,7 +3805,9 @@ namespace DotGram.Snapshots
 						atomic    = looked.AtomicIndex;
 						repeat    = looked.RepeatIndex;
 						lookahead = looked.LookaheadIndex;
-						negating--;
+						var keptMark = ~looked.Value;
+						if (failure.OutOfInput > p || failure.Doubt > p) keptMark = int.MaxValue;
+						failure.OutOfInput = keptMark;
 						if (global::System.Object.ReferenceEquals(expected, RecognizeUnrecordedValue_DotGram)) expected = null;
 						goto Fail;
 					}
@@ -3877,7 +3889,7 @@ namespace DotGram.Snapshots
 							failure.ExpectedMore?.Clear();
 						}
 					}
-					else if (lookahead >= 0 && negating == 0 && (uint)p >= (uint)text.Length && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
+					else if (lookahead >= 0 && (uint)p >= (uint)text.Length && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 					else if (lookahead < 0 && !failure.Quiet && p == failure.Position && expected != null)
 					{
 						Tie_DotGram(ref failure, expected);
@@ -3948,10 +3960,12 @@ namespace DotGram.Snapshots
 							repeat    = entry.RepeatIndex;
 							lookahead = entry.LookaheadIndex;
 
-							if (entry.Value == 0)
+							if (entry.Value < 0)
 							{
 								state = entry.State;
-								negating--;
+								var heldMark = ~entry.Value;
+								if ((failure.OutOfInput > p) && p + 1 > failure.Doubt) failure.Doubt = p + 1;
+								failure.OutOfInput = heldMark;
 								if (entry.RuleIndex >= 0)
 								{
 									entries.Add(new ParserEntry(ParserEntry.Capture, entry.RuleIndex, p, call, atomic, repeat, lookahead, p));
@@ -3960,7 +3974,7 @@ namespace DotGram.Snapshots
 							}
 
 							var keptMark = entry.RuleIndex;
-							if (failure.OutOfInput > p && p + 1 > keptMark) keptMark = p + 1;
+							if (failure.OutOfInput > p) keptMark = int.MaxValue;
 							failure.OutOfInput = keptMark;
 							if (lookahead < 0 && p > failure.Position)
 							{
@@ -3983,13 +3997,13 @@ namespace DotGram.Snapshots
 				}
 			}
 
-			static int ScanValue_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos)
+			static int ScanValue_DotGram_eof(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure)
 			{
 				var p = pos;
 				var mark0 = 0;
 
 				mark0 = p;
-				if ((uint)p >= (uint)text.Length) goto L0_absent;
+				if (((uint)p >= (uint)text.Length && (p + 1 <= failure.Doubt || (failure.Doubt = p + 1) > 0))) goto L0_absent;
 				p++;
 				p = mark0;
 				goto Refuse;
@@ -4263,7 +4277,7 @@ namespace DotGram.Snapshots
 
 							Measure_DotGram_Token_Raw(text, p, ref again);
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							kind = again.OutOfInput == again.Position + 1 || again.OutOfInput == int.MaxValue || again.Position >= text.Length ? -1 : 0;
 						}
 					}
 				}
@@ -4289,7 +4303,7 @@ namespace DotGram.Snapshots
 
 							Measure_DotGram_Token_Long(text, p, ref again);
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							kind = again.OutOfInput == again.Position + 1 || again.OutOfInput == int.MaxValue || again.Position >= text.Length ? -1 : 0;
 						}
 					}
 				}
@@ -4315,7 +4329,7 @@ namespace DotGram.Snapshots
 
 							Measure_DotGram_Token_Heredoc(text, p, ref again, out _);
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							kind = again.OutOfInput == again.Position + 1 || again.OutOfInput == int.MaxValue || again.Position >= text.Length ? -1 : 0;
 						}
 					}
 				}

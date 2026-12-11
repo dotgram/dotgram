@@ -2902,6 +2902,20 @@ sealed partial class Machine
 					EmitRepeat(code, repeat, following);
 					break;
 
+				// Over kinds a rule's answer stands where it returns (§4): a commit, which asks there
+				// whether a look in it decided on input that ran out (Machine.Commits).
+				case Node.Call(var called, _) when machine.OverKinds && !called.GivesBack &&
+					_graph.Bodies.TryGetValue(called, out var calledBody) && machine.MayDoubt(calledBody):
+				{
+					var began = $"gb{_calls++}";
+
+					code.Line($"var {began} = p;");
+					EmitCall(code, node, called);
+					code.Line(machine.Committed(began));
+
+					break;
+				}
+
 				case Node.Call(var called, _):
 					EmitCall(code, node, called);
 					break;

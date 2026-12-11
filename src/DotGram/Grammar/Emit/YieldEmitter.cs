@@ -28,7 +28,7 @@ static partial class CSharpEmitter
 		var place   = publication.Joined
 			? "At_DotGram(input, failure.Position)"
 			: "failure.Position.ToString(global::System.Globalization.CultureInfo.InvariantCulture)";
-		var starved = "failure.OutOfInput > failure.Position || failure.Position >= input.Length";
+		var starved = "failure.OutOfInput == failure.Position + 1 || failure.OutOfInput == int.MaxValue || failure.Position >= input.Length";
 		var ends    = publication.YieldMinimum > 0 ? "start > 0" : null;
 
 		// A collection that must hold an element reads one even from empty input, and so is refused

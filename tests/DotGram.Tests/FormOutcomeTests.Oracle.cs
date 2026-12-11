@@ -88,7 +88,7 @@ public sealed partial class FormOutcomeTests
 	[Fact]
 	public void Random_grammars_with_every_kind_of_look_and_commit_keep_the_promise()
 	{
-		var failures = Oracle(20261211, 60, wide: true);
+		var failures = Oracle(20261214, 60, wide: true);
 
 		Assert.True(failures.Count == 0, $"{failures.Count} grammars told apart:\n" + string.Join("\n", failures));
 	}
@@ -105,9 +105,23 @@ public sealed partial class FormOutcomeTests
 		Assert.True(failures.Count == 0, $"{failures.Count} grammars told apart:\n" + string.Join("\n", failures));
 	}
 
+	/// <summary>
+	/// The same over tokens, where every rule's answer stands where it returns (§4) and so commits as
+	/// a group does. Tokens of one character only: where a longer token is cut short at the end the
+	/// lexer takes a shorter one and says nothing of it, a gap of its own (<see cref="Rows"/>).
+	/// </summary>
+	[Fact]
+	public void Random_choices_over_looks_over_tokens_keep_the_promise()
+	{
+		var failures = Oracle(20261213, 60, wide: true, commits: true, lexical: true);
+
+		Assert.True(failures.Count == 0, $"{failures.Count} grammars told apart:\n" + string.Join("\n", failures));
+	}
+
 	/// <summary>The oracle over <paramref name="count"/> random grammars, one failure a grammar at most.</summary>
 	/// <remarks><paramref name="wide"/>, <paramref name="commits"/>: the grammars of <see cref="LookGenerator"/>'s kinds, held to the promise.</remarks>
-	static List<string> Oracle(int seed, int count, bool wide, bool commits = false)
+	/// <remarks><paramref name="lexical"/>: over tokens of one character, the grammar's rules called from the published one.</remarks>
+	static List<string> Oracle(int seed, int count, bool wide, bool commits = false, bool lexical = false)
 	{
 		var random   = new Random(seed);
 		var failures = new List<string>();
@@ -116,14 +130,14 @@ public sealed partial class FormOutcomeTests
 
 		for (var round = 0; round < count * 3 && compiled < count; round++)
 		{
-			var grammar = new LookGenerator(random, wide || commits, commits).Build();
+			var grammar = (lexical ? Spaced : "") + new LookGenerator(random, wide || commits, commits, lexical).Build();
 
 			Assembly direct, engine;
 
 			try
 			{
-				direct = Build(grammar, direct: true, lexical: false, positionalFollow: false, buffered: true);
-				engine = Build(grammar, direct: false, lexical: false, positionalFollow: false, buffered: true);
+				direct = Build(grammar, direct: true, lexical, positionalFollow: false, buffered: !lexical);
+				engine = Build(grammar, direct: false, lexical, positionalFollow: false, buffered: !lexical);
 			}
 			catch (Xunit.Sdk.XunitException refused) when (!refused.Message.Contains("Emitted source did not compile", StringComparison.Ordinal))
 			{
@@ -194,13 +208,13 @@ public sealed partial class FormOutcomeTests
 	/// choices, inside atomic groups and out, between short alternatives with looks in them, which is
 	/// where a decision on input that ran out is passed over.
 	/// </remarks>
-	sealed class LookGenerator(Random random, bool wide = false, bool commits = false)
+	sealed class LookGenerator(Random random, bool wide = false, bool commits = false, bool single = false)
 	{
 		int _count;
 
 		public string Build()
 		{
-			_count = commits ? 1 : 1 + random.Next(3);
+			_count = commits ? single ? 2 : 1 : 1 + random.Next(3);
 
 			var text = new StringBuilder();
 			var top  = Enumerable.Range(0, 1 + random.Next(4)).Select(_ => Top());
@@ -208,7 +222,7 @@ public sealed partial class FormOutcomeTests
 			text.Append($"R0 = {string.Join(" & ", top)}\n");
 
 			for (var i = 1; i < _count; i++)
-				text.Append($"R{i} = {Choice(i, 2)}\n");
+				text.Append(commits ? $"R{i} = {Alternative()} | {Alternative()}\n" : $"R{i} = {Choice(i, 2)}\n");
 
 			text.Append("positional parse R0\n");
 
@@ -221,6 +235,7 @@ public sealed partial class FormOutcomeTests
 			{
 				return random.Next(100) switch
 				{
+					< 40 when single => "R1",
 					< 40 => $"{{ {Alternative()} | {Alternative()} }}",
 					< 60 => $"({Alternative()} | {Alternative()})",
 					_    => Terminal(),
@@ -274,6 +289,9 @@ public sealed partial class FormOutcomeTests
 
 		string Terminal()
 		{
+			if (single)
+				return random.Next(3) switch { 0 => "'a'", 1 => "'b'", _ => "'c'" };
+
 			return random.Next(8) switch
 			{
 				0 => "'a'",
