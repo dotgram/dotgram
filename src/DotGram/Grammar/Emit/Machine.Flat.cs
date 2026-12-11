@@ -304,7 +304,9 @@ sealed partial class Machine
 
 		using var modes = Keeping();
 
+		// Asked as the method would be written (RenderFlatValued): how a call is read depends on it (CallScanned).
 		_valuesInLocals = true;
+		_lowering       = true;
 
 		return Silent(
 			BodyOf(rule, whole),
