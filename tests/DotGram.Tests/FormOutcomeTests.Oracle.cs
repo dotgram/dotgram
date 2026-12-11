@@ -115,9 +115,9 @@ public sealed partial class FormOutcomeTests
 				direct = Build(grammar, direct: true, lexical: false, positionalFollow: false, buffered: true);
 				engine = Build(grammar, direct: false, lexical: false, positionalFollow: false, buffered: true);
 			}
-			catch (Xunit.Sdk.XunitException)
+			catch (Xunit.Sdk.XunitException refused) when (!refused.Message.Contains("Emitted source did not compile", StringComparison.Ordinal))
 			{
-				// Refused by the compiler, or the emitted source did not compile: not this test's question.
+				// Refused by the compiler: not this test's question. Emitted source that does not compile is.
 				continue;
 			}
 
