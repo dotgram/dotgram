@@ -441,7 +441,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Keyword(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 15);
@@ -596,7 +596,7 @@ namespace DotGram.Snapshots
 			public int Read_Char(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 16);
@@ -773,7 +773,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Spaced_List(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 28);
@@ -856,7 +856,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Spaced_Key(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 18);
@@ -954,7 +954,7 @@ namespace DotGram.Snapshots
 			public int Read_Spaced_wordboundary(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 16);

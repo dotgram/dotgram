@@ -711,7 +711,7 @@ namespace DotGram.Snapshots
 					var p = pos;
 					var c = '\0';
 					var rb_0 = values.Count0;
-					int r0 = default!;
+					int r0;
 					var q0u = unbuilt; unbuilt = 0;
 					var q0 = Read_Term(p);
 					unbuilt = q0u;
@@ -743,7 +743,7 @@ namespace DotGram.Snapshots
 
 						while (true)
 						{
-							q2 = ReadPart0_Sum(p, pos, rb_0);
+							q2 = ReadPart0_Sum(p, rb_0);
 
 							if (q2 >= 0)
 							{
@@ -795,7 +795,7 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
-				public int ReadPart0_Sum(int pos, int start, int refs_0)
+				public int ReadPart0_Sum(int pos, int refs_0)
 				{
 					var p = pos;
 					var q0 = Read_trivia(p);
@@ -847,7 +847,7 @@ namespace DotGram.Snapshots
 				public int ReadBody_Term(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					int? r0 = default;
 					int? r1 = default;
 					if ((uint)p >= (uint)text.Length)
@@ -911,7 +911,7 @@ namespace DotGram.Snapshots
 								{
 									var s1  = ways.Cursor;
 
-									q4 = ReadPart0_Term(p, pos, r1);
+									q4 = ReadPart0_Term(p, r1);
 
 									if (q4 < 0)
 										ways.Next(w0, 1, 1);
@@ -920,7 +920,7 @@ namespace DotGram.Snapshots
 								{
 									var s2  = ways.Cursor;
 
-									q4 = ReadPart1_Term(p, pos, r1);
+									q4 = ReadPart1_Term(p, r1);
 								}
 
 								if (q4 < 0)
@@ -933,10 +933,10 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
-				public int ReadPart0_Term(int pos, int start, int? r1)
+				public int ReadPart0_Term(int pos, int? r1)
 				{
 					var p = pos;
-					int? r2 = default;
+					int? r2;
 					var q0 = Read_trivia(p);
 					if (q0 < 0) return -1;
 					p = q0;
@@ -970,7 +970,7 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
-				public int ReadPart1_Term(int pos, int start, int? r1)
+				public int ReadPart1_Term(int pos, int? r1)
 				{
 					var p = pos;
 					if (unbuilt == 0) last0 = New2_DotGram_Term((int)r1!);
@@ -1011,8 +1011,8 @@ namespace DotGram.Snapshots
 				{
 					var p = pos;
 					var c = '\0';
-					var a0 = -1;
-					var b0 = -1;
+					int a0;
+					int b0;
 					a0 = p;
 					var m0 = p;
 					while (true)
@@ -1078,7 +1078,7 @@ namespace DotGram.Snapshots
 				public int ReadBody_More(int pos)
 				{
 					var p = pos;
-					int r0 = default!;
+					int r0;
 					if ((uint)p >= (uint)text.Length || text[p] != '+')
 					{
 						RefusedSet_DotGram(ref failure, p, 2);

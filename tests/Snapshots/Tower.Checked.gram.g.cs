@@ -688,7 +688,7 @@ namespace DotGram.Snapshots
 				public int Read_L01(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -801,7 +801,7 @@ namespace DotGram.Snapshots
 				public int Read_L02(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -884,7 +884,7 @@ namespace DotGram.Snapshots
 				public int Read_L03(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -967,7 +967,7 @@ namespace DotGram.Snapshots
 				public int Read_L04(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1050,7 +1050,7 @@ namespace DotGram.Snapshots
 				public int Read_L05(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1133,7 +1133,7 @@ namespace DotGram.Snapshots
 				public int Read_L06(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1216,7 +1216,7 @@ namespace DotGram.Snapshots
 				public int Read_L07(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1299,7 +1299,7 @@ namespace DotGram.Snapshots
 				public int Read_L08(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1382,7 +1382,7 @@ namespace DotGram.Snapshots
 				public int Read_L09(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1465,7 +1465,7 @@ namespace DotGram.Snapshots
 				public int Read_L10(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1548,7 +1548,7 @@ namespace DotGram.Snapshots
 				public int Read_L11(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1631,7 +1631,7 @@ namespace DotGram.Snapshots
 				public int Read_L12(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1714,7 +1714,7 @@ namespace DotGram.Snapshots
 				public int Read_L13(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1797,7 +1797,7 @@ namespace DotGram.Snapshots
 				public int Read_L14(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1880,7 +1880,7 @@ namespace DotGram.Snapshots
 				public int Read_L15(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1963,7 +1963,7 @@ namespace DotGram.Snapshots
 				public int Read_L16(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2046,7 +2046,7 @@ namespace DotGram.Snapshots
 				public int Read_L17(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2129,7 +2129,7 @@ namespace DotGram.Snapshots
 				public int Read_L18(int pos)
 				{
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -2216,8 +2216,8 @@ namespace DotGram.Snapshots
 					var p = pos;
 					var c = '\0';
 					var rb = ways.RefsCount;
-					var a0 = -1;
-					var b0 = -1;
+					int a0;
+					int b0;
 					a0 = p;
 					var m0 = p;
 					while (true)

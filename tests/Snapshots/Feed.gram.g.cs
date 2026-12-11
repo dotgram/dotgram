@@ -867,8 +867,8 @@ namespace DotGram.Snapshots
 			public int ReadBody_Header(int pos)
 			{
 				var p = pos;
-				var a0 = -1;
-				var b0 = -1;
+				int a0;
+				int b0;
 				if ((uint)p >= (uint)text.Length || text[p] != 'H')
 				{
 					RefusedSet_DotGram(ref failure, p, 19);
@@ -1001,7 +1001,7 @@ namespace DotGram.Snapshots
 			public int Read_Digit(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 11);
@@ -1040,7 +1040,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_eol(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 2);
@@ -1170,10 +1170,10 @@ namespace DotGram.Snapshots
 			public int ReadBody_Row(int pos)
 			{
 				var p = pos;
-				var a0 = -1;
-				var b0 = -1;
-				var a1 = -1;
-				var b1 = -1;
+				int a0;
+				int b0;
+				int a1;
+				int b1;
 				if ((uint)p >= (uint)text.Length || text[p] != 'R')
 				{
 					RefusedSet_DotGram(ref failure, p, 17);
@@ -1433,8 +1433,8 @@ namespace DotGram.Snapshots
 			public int ReadBody_Trailer(int pos)
 			{
 				var p = pos;
-				var a0 = -1;
-				var b0 = -1;
+				int a0;
+				int b0;
 				if ((uint)p >= (uint)text.Length || text[p] != 'T')
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -1506,7 +1506,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);

@@ -360,7 +360,7 @@ namespace DotGram.Snapshots
 					var rr0 = ways.RefsCount;
 					var lm0 = ways.Snap();
 
-					var q0 = ReadPart0_Items(p, pos, rb);
+					var q0 = ReadPart0_Items(p, rb);
 
 					if (q0 < 0 || q0 == p)
 					{
@@ -377,7 +377,7 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
-			public int ReadPart0_Items(int pos, int start, int refs)
+			public int ReadPart0_Items(int pos, int refs)
 			{
 				var p = pos;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
@@ -392,7 +392,7 @@ namespace DotGram.Snapshots
 			public int Read_Item(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				var rb = ways.RefsCount;
 				var a0 = -1;
 				var b0 = -1;
@@ -512,10 +512,10 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var rb = ways.RefsCount;
-				var a4 = -1;
-				var b4 = -1;
-				var a5 = -1;
-				var b5 = -1;
+				int a4;
+				int b4;
+				int a5;
+				int b5;
 				a4 = p;
 				if ((uint)p >= (uint)text.Length || text[p] != '\b')
 				{

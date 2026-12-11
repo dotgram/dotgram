@@ -811,7 +811,7 @@ namespace DotGram.Snapshots
 			public int Read_Digit(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 12);
@@ -870,7 +870,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_eol(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -980,7 +980,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -1605,7 +1605,7 @@ namespace DotGram.Snapshots
 			public int Read_Digit(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 12);
@@ -1664,7 +1664,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_eol(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -1774,7 +1774,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 8);
@@ -2027,7 +2027,7 @@ namespace DotGram.Snapshots
 			public int Read_Digit(int pos)
 			{
 				var p = pos;
-				var c = 0;
+				int c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 12);
@@ -2086,7 +2086,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_eol(int pos)
 			{
 				var p = pos;
-				var c = 0;
+				int c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -2196,7 +2196,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
-				var c = 0;
+				int c;
 				if (!text.Ensure(p, 1))
 				{
 					RefusedSet_DotGram(ref failure, p, 8);

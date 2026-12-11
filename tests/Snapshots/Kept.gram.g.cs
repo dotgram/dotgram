@@ -997,7 +997,7 @@ namespace DotGram.Snapshots
 			public int Read_Start(int pos)
 			{
 				var p = pos;
-				string r0 = default!;
+				string r0;
 				var q0 = Read_A(p);
 				if (q0 < 0) return -1;
 				p = q0;
@@ -1019,7 +1019,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Start(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -1054,7 +1054,7 @@ namespace DotGram.Snapshots
 					return Deepen_DotGram(pos, 0, 0);
 
 				var p = pos;
-				var c = '\0';
+				char c;
 				var a2 = -1;
 				var b2 = -1;
 				if ((uint)p >= (uint)text.Length)
@@ -1107,7 +1107,7 @@ namespace DotGram.Snapshots
 			public int Read_B(int pos)
 			{
 				var p = pos;
-				string r0 = default!;
+				string r0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
 					RefusedSet_DotGram(ref failure, p, 7);
@@ -1137,7 +1137,7 @@ namespace DotGram.Snapshots
 			public int Read_C(int pos)
 			{
 				var p = pos;
-				string r0 = default!;
+				string r0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
 					RefusedSet_DotGram(ref failure, p, 7);

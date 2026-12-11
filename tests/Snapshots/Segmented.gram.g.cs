@@ -345,7 +345,7 @@ namespace DotGram.Snapshots
 			public int ReadBody_Arg(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				var a0 = -1;
 				var b0 = -1;
 				var a1 = -1;
@@ -446,7 +446,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Arg(int pos, ref int a0, ref int b0)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 14);
@@ -619,7 +619,7 @@ namespace DotGram.Snapshots
 			public int Read_any(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -969,7 +969,7 @@ namespace DotGram.Snapshots
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);

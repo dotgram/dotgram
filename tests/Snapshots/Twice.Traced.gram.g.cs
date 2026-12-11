@@ -885,7 +885,7 @@ namespace DotGram.Snapshots
 					var c = '\0';
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
-					var r0 = -1;
+					int r0;
 					var q0 = Read_Term(p);
 					if (q0 < 0) return Exited_DotGram(1, pos, -1);
 					p = q0;
@@ -915,7 +915,7 @@ namespace DotGram.Snapshots
 
 						while (true)
 						{
-							q2 = ReadPart0_Sum(p, pos, lm, rb);
+							q2 = ReadPart0_Sum(p, rb);
 
 							if (q2 >= 0)
 								break;
@@ -952,7 +952,7 @@ namespace DotGram.Snapshots
 					return Exited_DotGram(1, pos, p);
 				}
 
-				public int ReadPart0_Sum(int pos, int start, Ways_DotGram.Snapshot lmark, int refs)
+				public int ReadPart0_Sum(int pos, int refs)
 				{
 					var p = pos;
 					var q0 = Read_trivia(p);
@@ -994,7 +994,7 @@ namespace DotGram.Snapshots
 					failure.Trace?.Enter(3, pos);
 
 					var p = pos;
-					var c = '\0';
+					char c;
 					var rb = ways.RefsCount;
 					var lm = ways.Snap();
 					var r0 = -1;
@@ -1062,7 +1062,7 @@ namespace DotGram.Snapshots
 									var lm1 = ways.Snap();
 									var rr1 = ways.RefsCount;
 
-									q4 = ReadPart0_Term(p, pos, lm, r1);
+									q4 = ReadPart0_Term(p, lm, r1);
 
 									if (q4 < 0)
 									{
@@ -1079,7 +1079,7 @@ namespace DotGram.Snapshots
 									var lm2 = ways.Snap();
 									var rr2 = ways.RefsCount;
 
-									q4 = ReadPart1_Term(p, pos, lm, r1);
+									q4 = ReadPart1_Term(p, r1);
 
 									if (q4 < 0)
 									{
@@ -1098,11 +1098,11 @@ namespace DotGram.Snapshots
 					return Exited_DotGram(3, pos, p);
 				}
 
-				public int ReadPart0_Term(int pos, int start, Ways_DotGram.Snapshot lmark, int r1)
+				public int ReadPart0_Term(int pos, Ways_DotGram.Snapshot lmark, int r1)
 				{
 					var p = pos;
 					var rb = ways.RefsCount;
-					var r2 = -1;
+					int r2;
 					var q0 = Read_trivia(p);
 					if (q0 < 0) return -1;
 					p = q0;
@@ -1139,7 +1139,7 @@ namespace DotGram.Snapshots
 					return p;
 				}
 
-				public int ReadPart1_Term(int pos, int start, Ways_DotGram.Snapshot lmark, int r1)
+				public int ReadPart1_Term(int pos, int r1)
 				{
 					var p = pos;
 					var rb = ways.RefsCount;
@@ -1188,8 +1188,8 @@ namespace DotGram.Snapshots
 					var p = pos;
 					var c = '\0';
 					var rb = ways.RefsCount;
-					var a0 = -1;
-					var b0 = -1;
+					int a0;
+					int b0;
 					a0 = p;
 					var m0 = p;
 					while (true)
@@ -1248,7 +1248,7 @@ namespace DotGram.Snapshots
 
 					var p = pos;
 					var rb = ways.RefsCount;
-					var r0 = -1;
+					int r0;
 					if ((uint)p >= (uint)text.Length || text[p] != '+')
 					{
 						if (!failure.Quiet) Refuse_DotGram(ref failure, p, ExpectedSet_DotGram(2));

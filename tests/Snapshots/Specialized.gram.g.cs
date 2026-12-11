@@ -524,7 +524,7 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var rb_0 = values.Count0;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq0, false);
@@ -576,8 +576,8 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				var a0 = -1;
-				var b0 = -1;
+				int a0;
+				int b0;
 				a0 = p;
 				var m0 = p;
 				while (true)
@@ -607,7 +607,7 @@ namespace DotGram.Snapshots
 			public int Read_More(int pos)
 			{
 				var p = pos;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(2), nq0, false);
@@ -709,7 +709,7 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var rb_0 = values.Count0;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq0, false);
@@ -761,8 +761,8 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				var a0 = -1;
-				var b0 = -1;
+				int a0;
+				int b0;
 				a0 = p;
 				var m0 = p;
 				while (true)
@@ -792,7 +792,7 @@ namespace DotGram.Snapshots
 			public int Read_More_With1(int pos)
 			{
 				var p = pos;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma_With1(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(3), nq0, false);
@@ -894,7 +894,7 @@ namespace DotGram.Snapshots
 				var p = pos;
 				var c = '\0';
 				var rb_0 = values.Count0;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Item(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(0), nq0, false);
@@ -946,8 +946,8 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
-				var a0 = -1;
-				var b0 = -1;
+				int a0;
+				int b0;
 				a0 = p;
 				var m0 = p;
 				while (true)
@@ -977,7 +977,7 @@ namespace DotGram.Snapshots
 			public int Read_More_With2(int pos)
 			{
 				var p = pos;
-				int r0 = default!;
+				int r0;
 				var nq0 = failure.Quiet || failure.Position < p || failure.Expected == null && (failure.ExpectedMore == null || failure.ExpectedMore.Count == 0) ? -1 : failure.ExpectedMore?.Count ?? 0;
 				var q0 = Read_Comma_With2(p);
 				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(5), nq0, false);
@@ -997,7 +997,7 @@ namespace DotGram.Snapshots
 			public int Read_Comma_With2(int pos)
 			{
 				var p = pos;
-				var c = '\0';
+				char c;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 6);

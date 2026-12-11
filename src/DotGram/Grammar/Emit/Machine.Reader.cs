@@ -2390,6 +2390,8 @@ sealed partial class Machine
 
 			// The body tells us which locals are needed. Insert only those declarations
 			// at this method's start, leaving previously emitted methods untouched.
+			var written = code.Since(prefix);
+			var depth   = code.Depth;
 
 			Declare("var p = pos;");
 
@@ -2492,8 +2494,81 @@ sealed partial class Machine
 
 			void Declare(string text)
 			{
-				prefix = code.InsertLine(prefix, text);
+				if (Settled(text, written, depth) is { } settled)
+					prefix = code.InsertLine(prefix, settled);
 			}
+		}
+
+		/// <summary>
+		/// A declaration as the body needs it: without its value where the body sets the local before anything
+		/// reads it, and not at all where the body never names it — each a store nothing reads, which is a
+		/// warning in the consumer's analysis. Otherwise as it is.
+		/// </summary>
+		/// <remarks>
+		/// Set before anything reads it means the first line that names the local is an assignment to it, standing
+		/// in the body itself and not inside any block, with nothing on its right naming it: every way through the
+		/// method passes that line before any other naming, so the compiler sees the local assigned wherever it is
+		/// read. A method with a label is left as it is. Only a value with no effect is dropped: a literal, a
+		/// default, or a field or local read.
+		/// </remarks>
+		static string? Settled(string declaration, string body, int depth)
+		{
+			var match = DeclarationShape.Match(declaration);
+
+			if (!match.Success)
+				return declaration;
+
+			var type  = match.Groups["type"].Value;
+			var name  = match.Groups["name"].Value;
+			var value = match.Groups["value"].Value;
+
+			var first = FirstNaming(body, name);
+
+			if (first < 0)
+				return null;
+
+			if (body.Contains("goto ", StringComparison.Ordinal))
+				return declaration;
+
+			// The line it is first named on, which has to stand at the body's own depth and assign it.
+			var start = body.LastIndexOf('\n', first) + 1;
+			var end   = body.IndexOf('\n', first);
+			var line  = body.Substring(start, (end < 0 ? body.Length : end) - start).TrimEnd('\r');
+			var shown = line.TrimStart('\t');
+
+			if (line.Length - shown.Length != depth || !shown.StartsWith(name + " = ", StringComparison.Ordinal) ||
+				!shown.EndsWith(";", StringComparison.Ordinal) || FirstNaming(shown.Substring(name.Length + 3), name) >= 0)
+			{
+				return declaration;
+			}
+
+			var declared = type != "var" ? type
+				: value == "-1" || value == "0" ? "int"
+				: value == "'\\0'" ? "char"
+				: value == "string.Empty" ? "string"
+				: null;
+
+			return declared is null ? declaration : $"{declared} {name};";
+		}
+
+		/// <summary>The shapes of declaration <see cref="Settled"/> knows: a local given a value with no effect.</summary>
+		static readonly System.Text.RegularExpressions.Regex DeclarationShape = new(
+			@"^(?<type>var|[\w.?\[\]<>]+!?) (?<name>[a-z]\w*)\s*= (?<value>-1|0|'\\0'|string\.Empty|default!?|[a-z]\w*);$",
+			System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+		/// <summary>Where <paramref name="text"/> first names <paramref name="name"/> as a word of its own, or -1.</summary>
+		static int FirstNaming(string text, string name)
+		{
+			for (var at = text.IndexOf(name, StringComparison.Ordinal); at >= 0; at = text.IndexOf(name, at + 1, StringComparison.Ordinal))
+			{
+				var before = at == 0 ? ' ' : text[at - 1];
+				var after  = at + name.Length == text.Length ? ' ' : text[at + name.Length];
+
+				if (!(char.IsLetterOrDigit(before) || before is '_' or '.' or '@') && !(char.IsLetterOrDigit(after) || after == '_'))
+					return at;
+			}
+
+			return -1;
 		}
 
 		/// <summary>
@@ -4813,7 +4888,13 @@ sealed partial class Machine
 				_ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
 				_ceils && Mentions("ceiled", written, apart.Parts));
 
-			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings), written));
+			// The rule's start and its log mark likewise, only to a part that reads them or hands them on:
+			// its own parts are written first, and hand them on only where they read them.
+			var handed = (
+				(_positions || _guarded) && Named("start", written, apart.Parts),
+				_guarded && machine.Carrier.GuardMarks("lmark", wider).Any(mark => Named(mark.Name, written, apart.Parts)));
+
+			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings, handed), written));
 
 			foreach (var made in apart.Parts)
 				Parts.Add(made);
@@ -4835,7 +4916,7 @@ sealed partial class Machine
 				machine.Opens(part);
 
 			return (
-				$"{name}(p{Handing(given, taken, "", wider, ceilings)})",
+				$"{name}(p{Handing(given, taken, "", wider, ceilings, handed)})",
 				undo.ToString().TrimEnd(),
 				opens,
 				apart._failsPushed || !machine.Carrier.CallsGiveBackGathered);
@@ -4874,6 +4955,26 @@ sealed partial class Machine
 			}
 		}
 
+		/// <summary>Whether a part or a part of it names <paramref name="local"/> as a word of its own, not as part of a longer name.</summary>
+		static bool Named(string local, string written, List<(string Name, string Taken, string Body)> parts)
+		{
+			return Word(written) || parts.Exists(one => Word(one.Body));
+
+			bool Word(string text)
+			{
+				for (var at = text.IndexOf(local, StringComparison.Ordinal); at >= 0; at = text.IndexOf(local, at + 1, StringComparison.Ordinal))
+				{
+					var before = at == 0 ? ' ' : text[at - 1];
+					var after  = at + local.Length == text.Length ? ' ' : text[at + local.Length];
+
+					if (!(char.IsLetterOrDigit(before) || before is '_' or '.') && !(char.IsLetterOrDigit(after) || after == '_'))
+						return true;
+				}
+
+				return false;
+			}
+		}
+
 		/// <summary>Whether a part or a part of it names a local, which it is then handed.</summary>
 		static bool Mentions(string local, string written, List<(string Name, string Taken, string Body)> parts)
 		{
@@ -4884,9 +4985,13 @@ sealed partial class Machine
 		/// <summary>The positions handed over, as a signature or as a call.</summary>
 		/// <param name="wider">Whether a guard of the part names a value no one local holds, for the exception held where the rule began (<see cref="ValueCarrier.GuardMarks"/>).</param>
 		/// <param name="ceilings">Whether the part is handed the ceiling the turn found, and the one it leaves (<see cref="_ceils"/>).</param>
+		/// <param name="handed">Whether the part is handed the rule's start and its log mark, where the rule has them.</param>
 		string Handing(
-			IReadOnlyList<int> given, IReadOnlyList<int> taken, string type, bool wider, (bool Found, bool Left) ceilings = default)
+			IReadOnlyList<int> given, IReadOnlyList<int> taken, string type, bool wider, (bool Found, bool Left) ceilings = default,
+			(bool Start, bool Marks)? handed = null)
 		{
+			var (starts, marks) = handed ?? (true, true);
+
 			var text = new System.Text.StringBuilder();
 
 			if (_folds)
@@ -4895,11 +5000,11 @@ sealed partial class Machine
 
 			// The rule's start, for the records a part writes and the text a guard reads; the
 			// body's is its own `pos`.
-			if (_positions || _guarded)
+			if ((_positions || _guarded) && starts)
 				text.Append(", ").Append(type.Length > 0 ? "int start" : _part ? "start" : "pos");
 
 			// And the rule's log mark, for what a guard builds.
-			if (_guarded)
+			if (_guarded && marks)
 			{
 				var declared = machine.Carrier.GuardMarks("lmark", wider);
 				var passed   = machine.Carrier.GuardMarks(_part ? "lmark" : "lm", wider);
