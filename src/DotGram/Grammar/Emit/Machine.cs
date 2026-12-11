@@ -1422,7 +1422,9 @@ sealed partial class Machine
 	{
 		using var modes = Keeping();
 
+		// Asked as the method would be written (RenderFlat): how a call is read depends on it (CallScanned).
 		_checkpointsAllowed = true;
+		_lowering           = true;
 
 		return Silent(
 			BodyOf(rule, whole),
@@ -4381,9 +4383,8 @@ sealed partial class Machine
 				return state;
 			}
 
-			case Node.Call(var rule, _) when !ReferenceEquals(_readInPlace, node) && !_seamRule && _doorLooking == 0 &&
-				ScansFirst(rule) && ScannerOf(rule) is { } first &&
-				(!_lowering || CanInline(rule) && Silent(Expanded(rule), Handed(rule, following))):
+			case Node.Call(var rule, _) when !ReferenceEquals(_readInPlace, node) && ScansFirst(rule) &&
+				!CallScanned(rule, following) && ScannerOf(rule) is { } first:
 			{
 				// Scanned first, read in place only where the scan refused or read past where it matched
 				// (ScansFirst): what a lexeme that matched would have taken next is not said, and what one
@@ -4418,9 +4419,7 @@ sealed partial class Machine
 				// any other rule in place or calls it; a lowered method, which makes no calls, still
 				// scans one it could not read in place without the arena (Silent), as the plan that
 				// chose the method counted on.
-				if (ScannerOf(rule) is { } scanner &&
-					(_seamRule || SeamReached.Contains(rule) || ScanSaysAll(rule) || _doorLooking > 0 || _lookNaming > 0 ||
-					 _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following)))))
+				if (CallScanned(rule, following) && ScannerOf(rule) is { } scanner)
 				{
 					_scanned.Add(rule);
 
@@ -4520,7 +4519,7 @@ sealed partial class Machine
 				// The trivia is entered rather than read in place where a reading counts how many
 				// readings of it it is inside (Shared): its call is the entry Return: and Fail: count
 				// it back by. Only on the arena: a lowered method counts none.
-				if (CanInline(rule) && !(CountsSeam && !_lowering && SeamRoots.Contains(rule)))
+				if (CallInPlace(rule))
 				{
 					// The inlined body composes continuations against its own seam. Where
 					// that seam is another namespace's, what this site knows past its own
@@ -5158,7 +5157,7 @@ sealed partial class Machine
 				// A silent body needs no entry: entering is a checkpoint local, leaving is
 				// putting the position back — the same door a possessive turn leaves by.
 				// The same test `Silent`'s own Lookahead case asks, so the two agree.
-				if (Silent(body, FollowSets.Continuation.All))
+				if (SilentLook(body))
 				{
 					// A body one character decides needs no checkpoint either: the
 					// lookahead is its test and nothing else — no local, no consuming,
@@ -5460,6 +5459,55 @@ sealed partial class Machine
 	bool CanInline(RuleSymbol rule)
 	{
 		return _plan.WrittenInPlace.Contains(rule) && (_lowering || SaysOf(rule) is null);
+	}
+
+	/// <summary>
+	/// Whether a call of the rule is read here as one scan and nothing else, which fails where the call is failed to;
+	/// the first of the three ways <see cref="Compile"/> writes a call, and the one <see cref="Silent"/> takes for
+	/// silent without asking the body.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A call of a rule with a scanner is not always that. Outside the trivia and the looks the engine scans first
+	/// and reads the rule where the scan refused (<see cref="ScansFirst"/>); that reading is the call written as
+	/// any other, in place (<see cref="CallInPlace"/>) or entered on the arena, and its refusal leaves as that way
+	/// of writing it leaves: through <c>Fail:</c> where the call is an entry. Taking such a call for one scan, the
+	/// analysis compiled a repetition over it into a loop kept in locals whose turns leave by a door, while the
+	/// reading's refusal went to <c>Fail:</c>, where the loop has no way back: the whole reading was refused where
+	/// the loop should have ended.
+	/// </para>
+	/// <para>
+	/// Asked by <see cref="Compile"/>, and by <see cref="Silent"/> through <see cref="ScannedHere"/> under the
+	/// same modes, so that what is proved of a call and how it is written are one decision. Asked where fewer of
+	/// the modes that scan are on (a look entered on the arena, the trivia) it answers no more often, which only
+	/// proves less.
+	/// </para>
+	/// </remarks>
+	bool CallScanned(RuleSymbol rule, FollowSets.Continuation following)
+	{
+		return ScannerOf(rule) is not null &&
+			(ScannedHere(rule) || _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following))));
+	}
+
+	/// <summary>
+	/// The part of <see cref="CallScanned"/> the modes decide alone: the trivia and what it calls, a rule whose scan
+	/// says all of its refusal (<see cref="ScanSaysAll"/>), and any call inside a look. A lowered method scans
+	/// besides only what it cannot read in place silently, so there a call with a scanner is silent either way.
+	/// </summary>
+	bool ScannedHere(RuleSymbol rule)
+	{
+		return _seamRule || SeamReached.Contains(rule) || ScanSaysAll(rule) || _doorLooking > 0 || _lookNaming > 0;
+	}
+
+	/// <summary>
+	/// Whether a call not scanned alone (<see cref="CallScanned"/>) is read in place rather than entered on the
+	/// arena: the second of the ways <see cref="Compile"/> writes a call, and the only one besides the scan that
+	/// <see cref="Silent"/> may find silent. Not the trivia where a reading counts how many readings of it it is
+	/// inside (Shared): its call is the entry <c>Return:</c> and <c>Fail:</c> count it back by.
+	/// </summary>
+	bool CallInPlace(RuleSymbol rule)
+	{
+		return CanInline(rule) && !(CountsSeam && !_lowering && SeamRoots.Contains(rule));
 	}
 
 	readonly ExecutionPlan _plan;

@@ -113,9 +113,8 @@ sealed partial class Machine
 			// A lookahead over a silent body needs no entry either: the body writes
 			// nothing, so entering is a checkpoint local and leaving is putting the
 			// position back — both directions, since a negative lookahead's failure is
-			// its body succeeding. "Anything" for the body's own continuation: what
-			// follows the lookahead does not follow the body, which is rewound.
-			Node.Lookahead(_, var seen) => SilentWithin(seen, FollowSets.Continuation.All),
+			// its body succeeding.
+			Node.Lookahead(_, var seen) => SilentLook(seen),
 
 			// A capture kept in locals writes nothing — sound only where nothing ever
 			// backtracks over it, which is what every other case here already proves,
@@ -148,12 +147,15 @@ sealed partial class Machine
 				LiteralRun(alternatives, alternatives.Count - 1, following.Taught.Plain) == alternatives.Count ||
 				CheckpointSilent(alternatives, following),
 
-			// A scanner call is one method call that writes nothing; failing one already
-			// goes through `_fail`. Otherwise the call is silent when its inlined body is.
+			// A call read as one scan is one method call that writes nothing, and its refusal
+			// goes through `_fail`; in a lowered method one with a scanner is silent either way,
+			// scanned where its reading in place would not be. Otherwise the call is silent where
+			// it is read in place and its body is: a scan put before that reading (ScansFirst)
+			// writes nothing either, and what refuses is the reading. One decision with the
+			// compile's (CallScanned), asked without asking the body twice.
 			Node.Call(var rule, _) =>
-				ScannerOf(rule) is not null || CanInline(rule) &&
-				_graph.Bodies.ContainsKey(rule)                &&
-				Silent(Expanded(rule), Handed(rule, following)),
+				ScannerOf(rule) is not null && (_lowering || ScannedHere(rule)) ||
+				CallInPlace(rule) && _graph.Bodies.ContainsKey(rule) && Silent(Expanded(rule), Handed(rule, following)),
 
 			// A repetition inside another is silent exactly when it is itself the loop and
 			// nothing else — which is the same question, asked of it. `Path = ('/' & Segment)*`
@@ -225,6 +227,30 @@ sealed partial class Machine
 		}
 		finally
 		{
+			_checkpointsAllowed = checkpoints;
+		}
+	}
+
+	/// <summary>
+	/// Whether a look's body is silent as the look kept in locals compiles it: inside its doors, where no checkpoint
+	/// opens and a call of a rule with a scanner is one scan (<see cref="CallScanned"/>). Asked by <see cref="Silent"/>
+	/// and by the compile of the look, so that the two agree. "Anything" for the body's own continuation: what follows
+	/// the lookahead does not follow the body, which is rewound.
+	/// </summary>
+	bool SilentLook(Node body)
+	{
+		var checkpoints = _checkpointsAllowed;
+
+		_checkpointsAllowed = false;
+		_doorLooking++;
+
+		try
+		{
+			return Silent(body, FollowSets.Continuation.All);
+		}
+		finally
+		{
+			_doorLooking--;
 			_checkpointsAllowed = checkpoints;
 		}
 	}
