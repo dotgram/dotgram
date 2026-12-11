@@ -322,15 +322,28 @@ public sealed partial class FormOutcomeTests
 		["NegativeLookRanOutInsideAPositiveLook"] = new("R0 = ?=('a' & ?!('b' & 'c') & 'x')\npositional parse R0\n", "ab", "string", 0, "NoMatch@0"),
 		["NegativeLookRanOutInsideAPositiveLookRead"] = new("R0 = ?=('a' & ?!('b' & 'c') & 'x')\npositional parse R0\n", "ab", "reader", 0, "NoMatch@0"),
 
-		// Known gap: under an atomic group a look decides a commit, and where it decided on input that
-		// ran out — a positive look that held over a run-out, a negative one that held because its body
-		// ran out — a longer input commits the other way and is accepted: `xaby`, `abcdq`. The refusal
-		// after the commit is said as NoMatch where more input could have changed it, in every form of
-		// both readers; main answered so too. §7.5 scopes what a look leaves behind to outside a commit.
-		["NegativeLookRanOutUnderACommit"] = new("R0 = { ?!\"xab\" & 'x' | \"xab\" } & 'y'\npositional parse R0\n", "xa", "string", 0, "NoMatch@1"),
-		["NegativeLookAfterAReadRanOutUnderACommit"] = new("R0 = { 'a' & ?!\"bcd\" | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "NoMatch@1"),
-		["HeldLookOverACommitRanOutUnderACommit"] = new("R0 = { ?=({(\"abc\")?} & 'a') & 'a' | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "NoMatch@1"),
-		["HeldLookOverANegativeLookRanOutUnderACommit"] = new("R0 = { ?=('a' & ?!\"bcd\") & 'a' | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "NoMatch@1"),
+		// Under an atomic group a look decides what the group commits to, and where it decided on input
+		// that ran out — a negative look that held because its body ran out, a positive one that held
+		// over a commit or a negative look that did — a longer input commits the other way and is
+		// accepted: `xaby`, `abcdq`. The refusal after the commit is starved (§7.5).
+		["NegativeLookRanOutUnderACommit"] = new("R0 = { ?!\"xab\" & 'x' | \"xab\" } & 'y'\npositional parse R0\n", "xa", "string", 0, "Starved@1"),
+		["NegativeLookAfterAReadRanOutUnderACommit"] = new("R0 = { 'a' & ?!\"bcd\" | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "Starved@1"),
+		["HeldLookOverACommitRanOutUnderACommit"] = new("R0 = { ?=({(\"abc\")?} & 'a') & 'a' | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "Starved@1"),
+		["HeldLookOverANegativeLookRanOutUnderACommit"] = new("R0 = { ?=('a' & ?!\"bcd\") & 'a' | \"abcd\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "Starved@1"),
+		["HeldLookOverAnEndUnderACommit"] = new("R0 = { ?=(\"ab\" & eof) & 'a' | \"abcx\" } & 'q'\npositional parse R0\n", "ab", "string", 0, "Starved@1"),
+		["HeldLookOverALookOfOneCharacterUnderACommit"] = new("R0 = { ?=(\"ab\" & ?!'c') & 'a' | \"abcx\" } & 'q'\npositional parse R0\n", "ab", "stream", 0, "Starved@1"),
+
+		// A negative look refused where its body's match was decided on input that ran out — a look in
+		// it that held because its body ran out, or a commit in it — may hold on more input, and the
+		// reading goes on past it (`ab`, `abcd`): the refusal is starved.
+		["NegativeLookOverANegativeLookThatRanOut"] = new("R0 = ?!('a' & ?!'b') & \"ab\"\npositional parse R0\n", "a", "string", 0, "Starved@0"),
+		["NegativeLookOverAnEnd"] = new("R0 = ?!('a' & eof) & \"ab\"\npositional parse R0\n", "a", "reader", 0, "Starved@0"),
+		["NegativeLookOverACommitThatRanOut"] = new("R0 = ?!({(\"abc\")?} & 'a') & \"abcd\"\npositional parse R0\n", "ab", "string", 0, "Starved@0"),
+
+		// A look refused where its body ran out is starved, and a refusal further on, on input that was
+		// there, does not pass over it: `abcq` reads through the look.
+		["StarvedLookPassedOverByAChoice"] = new("R0 = ( ?=(\"abc\") & \"abc\" | 'a' ) & 'q'\npositional parse R0\n", "ab", "string", 0, "Starved@1"),
+		["StarvedLookPassedOverInAGroup"] = new("R0 = { ?=(\"abc\") & \"abc\" | 'a' } & 'q'\npositional parse R0\n", "ab", "reader", 0, "Starved@1"),
 
 		// A recovering repetition at the end of a reading from a position reads its fewest turns
 		// (§8.2, §6.3): the reading has nothing after the rule, so the complete continuation is

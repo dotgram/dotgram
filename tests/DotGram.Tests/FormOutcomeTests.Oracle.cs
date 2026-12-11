@@ -10,26 +10,26 @@ namespace DotGram.Tests;
 
 /// <summary>
 /// The outcome held to a definition that does not come from either reader: a reading refused as
-/// <c>NoMatch</c> asked nothing of the input past its end, so an input that begins with it is
-/// read the same way and refused at the same place, as <c>NoMatch</c> too (docs/syntax.md §7.5:
+/// <c>NoMatch</c> is a promise that no input that begins with it is accepted (docs/syntax.md §7.5:
 /// "input that was there and did not fit"). A reading that ran out and said <c>NoMatch</c> is told
-/// by an extension of its input that answers otherwise — which no comparison of the readers can
-/// show where all of them answer alike.
+/// by an extension of its input that is accepted — which no comparison of the readers can show where
+/// all of them answer alike.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The definition holds only where the furthest refusal is the reading's one refusal, so the
-/// grammars are made for it: the published rule is a sequence of terminals and positive looks,
-/// with no choice, repetition or call outside a look, and so it is read once, to the first item
-/// that refuses. Inside a look anything goes. Elsewhere §7.5 answers from the furthest place: a
-/// look starved where it began is passed over by a refusal further on, on input that was there,
-/// and the parse is <c>NoMatch</c> there although an extension that lets the look hold reads on.
+/// Two strengths. The exact one asks that an input that begins with a <c>NoMatch</c> is read the same
+/// way and refused at the same place, as <c>NoMatch</c> too, which looks further than the extensions
+/// asked: an extension said <c>Starved</c> may be accepted further on. It holds where the reading is
+/// read once, to the first item that refuses: the published rule is a sequence of terminals and
+/// positive looks, with no choice, repetition or call outside a look, and inside a look anything goes.
 /// </para>
 /// <para>
-/// Positive looks only. A negative look holds where its body ran out, and what that body wanted is
-/// the look's business (the rows of <see cref="Rows"/> that say so). Nor is the other direction
-/// asked: a reading may run out where no extension helps (a look whose body wants two things at
-/// one place), and §7.5 calls that <c>Starved</c>.
+/// The promise asks only that no extension is accepted, which is all §7.5 says where the reading
+/// decides: a reading that decided on input that ran out is <c>Starved</c> where more input may turn
+/// the decision, and may be where it would not (a look whose body wants two things at one place, a
+/// negative look refused where a way its body tried and gave back ran out), so an extension of a
+/// <c>NoMatch</c> may be <c>Starved</c>, and one refused further on may be refused nearer. Nor is the
+/// other direction asked: §7.5 calls a reading that ran out <c>Starved</c> where no extension helps.
 /// </para>
 /// </remarks>
 public sealed partial class FormOutcomeTests
@@ -60,7 +60,7 @@ public sealed partial class FormOutcomeTests
 
 			foreach (var form in new[] { "string", "reader", "stream" })
 			{
-				var failure = OracleCheck(parser, rule, form, [input], alphabet, OracleExtension);
+				var failure = OracleCheck(parser, rule, form, [input], alphabet, OracleExtension, exact: true);
 
 				Assert.True(failure is null, $"{(direct ? "direct" : "engine")}, {form}: {failure}\n{grammar}");
 			}
@@ -80,24 +80,34 @@ public sealed partial class FormOutcomeTests
 	}
 
 	/// <summary>
-	/// The same with choices, atomic groups and negative looks anywhere, the published rule
-	/// included, where the definition is not the contract: a refusal further on passes over a look
-	/// starved where it began, a negative look's run-out is its own business, and a look under an
-	/// atomic group decides a commit on input that ran out. Asked for explicitly, to see what it
-	/// tells apart: when it was written, 3 grammars of 60, each with an atomic group and a negative
-	/// look in it, and both readers in every form alike. The gap under an atomic group is pinned in
-	/// <see cref="Rows"/>.
+	/// The promise over grammars with choices, atomic groups and looks of both kinds anywhere, the
+	/// published rule included: a look decides on what its body read, an atomic group commits on what
+	/// its looks decided, and a choice passes over an alternative refused on input that ran out, and
+	/// none of it may say <c>NoMatch</c> where an extension is accepted.
 	/// </summary>
-	[Fact(Explicit = true)]
-	public void Random_grammars_with_every_kind_of_look_and_commit_against_the_definition()
+	[Fact]
+	public void Random_grammars_with_every_kind_of_look_and_commit_keep_the_promise()
 	{
 		var failures = Oracle(20261211, 60, wide: true);
 
 		Assert.True(failures.Count == 0, $"{failures.Count} grammars told apart:\n" + string.Join("\n", failures));
 	}
 
+	/// <summary>
+	/// The promise where it is broken most easily: choices between short alternatives with looks in
+	/// them, committed and not, followed by what refuses on input that was there.
+	/// </summary>
+	[Fact]
+	public void Random_choices_over_looks_keep_the_promise()
+	{
+		var failures = Oracle(20261212, 120, wide: true, commits: true);
+
+		Assert.True(failures.Count == 0, $"{failures.Count} grammars told apart:\n" + string.Join("\n", failures));
+	}
+
 	/// <summary>The oracle over <paramref name="count"/> random grammars, one failure a grammar at most.</summary>
-	static List<string> Oracle(int seed, int count, bool wide)
+	/// <remarks><paramref name="wide"/>, <paramref name="commits"/>: the grammars of <see cref="LookGenerator"/>'s kinds, held to the promise.</remarks>
+	static List<string> Oracle(int seed, int count, bool wide, bool commits = false)
 	{
 		var random   = new Random(seed);
 		var failures = new List<string>();
@@ -106,7 +116,7 @@ public sealed partial class FormOutcomeTests
 
 		for (var round = 0; round < count * 3 && compiled < count; round++)
 		{
-			var grammar = new LookGenerator(random, wide).Build();
+			var grammar = new LookGenerator(random, wide || commits, commits).Build();
 
 			Assembly direct, engine;
 
@@ -125,7 +135,7 @@ public sealed partial class FormOutcomeTests
 
 			var told = new[] { (direct, "direct"), (engine, "engine") }
 				.SelectMany(static one => new[] { "string", "reader", "stream" }.Select(form => (one.Item1, one.Item2, form)))
-				.Select(one => (one.Item2, one.form, failure: OracleCheck(one.Item1, "R0", one.form, inputs, OracleAlphabet, OracleExtension)))
+				.Select(one => (one.Item2, one.form, failure: OracleCheck(one.Item1, "R0", one.form, inputs, OracleAlphabet, OracleExtension, exact: !wide && !commits)))
 				.Where(static one => one.failure is not null)
 				.ToList();
 
@@ -140,10 +150,11 @@ public sealed partial class FormOutcomeTests
 
 	/// <summary>
 	/// The first input refused as <c>NoMatch</c> that an extension of it, up to
-	/// <paramref name="extension"/> characters of <paramref name="alphabet"/>, answers otherwise; null
-	/// where there is none.
+	/// <paramref name="extension"/> characters of <paramref name="alphabet"/>, answers otherwise —
+	/// where <paramref name="exact"/>, any other answer, and otherwise an acceptance; null where there
+	/// is none.
 	/// </summary>
-	static string? OracleCheck(Assembly parser, string rule, string form, IEnumerable<string> inputs, string alphabet, int extension)
+	static string? OracleCheck(Assembly parser, string rule, string form, IEnumerable<string> inputs, string alphabet, int extension, bool exact)
 	{
 		var answers = new Dictionary<string, string?>(StringComparer.Ordinal);
 
@@ -164,7 +175,7 @@ public sealed partial class FormOutcomeTests
 			{
 				var longer = input + tail;
 
-				if (Asked(longer) is { } other && other != answer)
+				if (Asked(longer) is { } other && (exact ? other != answer : other.StartsWith("Success@", StringComparison.Ordinal)))
 					return $"\"{input}\" is {answer}, but \"{longer}\" is {other}";
 			}
 		}
@@ -179,15 +190,17 @@ public sealed partial class FormOutcomeTests
 	/// </summary>
 	/// <remarks>
 	/// <paramref name="wide"/>: choices, atomic groups and negative looks too, in the published rule
-	/// as well, where the oracle's definition is no longer the contract.
+	/// as well, held to the promise. <paramref name="commits"/>: the published rule made mostly of
+	/// choices, inside atomic groups and out, between short alternatives with looks in them, which is
+	/// where a decision on input that ran out is passed over.
 	/// </remarks>
-	sealed class LookGenerator(Random random, bool wide = false)
+	sealed class LookGenerator(Random random, bool wide = false, bool commits = false)
 	{
 		int _count;
 
 		public string Build()
 		{
-			_count = 1 + random.Next(3);
+			_count = commits ? 1 : 1 + random.Next(3);
 
 			var text = new StringBuilder();
 			var top  = Enumerable.Range(0, 1 + random.Next(4)).Select(_ => Top());
@@ -204,12 +217,46 @@ public sealed partial class FormOutcomeTests
 
 		string Top()
 		{
+			if (commits)
+			{
+				return random.Next(100) switch
+				{
+					< 40 => $"{{ {Alternative()} | {Alternative()} }}",
+					< 60 => $"({Alternative()} | {Alternative()})",
+					_    => Terminal(),
+				};
+			}
+
 			return random.Next(100) switch
 			{
 				< 40          => $"?=({Choice(0, 2)})",
 				< 50 when wide => $"?!({Choice(0, 2)})",
 				< 65 when wide => $"{{ {Choice(0, 2)} }}",
 				_             => Terminal(),
+			};
+		}
+
+		/// <summary>An alternative of the commits kind: one or two terminals, short looks, a short group.</summary>
+		string Alternative()
+		{
+			return string.Join(" & ", Enumerable.Range(0, 1 + random.Next(2)).Select(_ => random.Next(10) switch
+			{
+				< 5 => Terminal(),
+				< 7 => $"?=({Short()})",
+				< 9 => $"?!({Short()})",
+				_   => $"{{ {Short()} | {Short()} }}",
+			}));
+		}
+
+		/// <summary>One or two terminals, or a choice of two, and now and then a look among them.</summary>
+		string Short()
+		{
+			return random.Next(10) switch
+			{
+				< 4 => Terminal(),
+				< 7 => $"{Terminal()} & {Terminal()}",
+				< 9 => $"{Terminal()} | {Terminal()}",
+				_   => $"{Terminal()} & {(random.Next(2) == 0 ? "?=" : "?!")}({Terminal()})",
 			};
 		}
 

@@ -6820,9 +6820,20 @@ sealed partial class Machine
 		/// </remarks>
 		void EmitAtomic(Writer code, Node kept, FollowSets.Continuation following, bool loaded)
 		{
+			// Where a look may decide what the group commits to, where it began is kept, to ask
+			// where it commits whether one decided on input that ran out (Machine.Commits).
+			var doubts = machine.MayDoubt(kept);
+			var began  = doubts ? $"gb{_calls++}" : "";
+
+			if (doubts)
+				code.Line($"var {began} = p;");
+
 			if (!_tape)
 			{
 				Emit(code, kept, following, loaded);
+
+				if (doubts)
+					code.Line(machine.Committed(began));
 
 				return;
 			}
@@ -6851,6 +6862,9 @@ sealed partial class Machine
 				code.Line($"if ({took} < 0)");
 				code.Then(Fails());
 				code.Line($"p = {took};");
+
+				if (doubts)
+					code.Line(machine.Committed(began));
 
 				return;
 			}
@@ -6893,6 +6907,9 @@ sealed partial class Machine
 			code.Line();
 			code.Line($"ways.Seal(s{segment});");
 			code.Line($"p = {took};");
+
+			if (doubts)
+				code.Line(machine.Committed(began));
 		}
 
 		/// <summary>
@@ -7450,31 +7467,31 @@ sealed partial class Machine
 			// Whatever the look refuses on the way is not the parse's refusal: it is read and
 			// given back either way. The engine records nothing inside its own lookahead; the
 			// reader says so on the failure it carries, which every reading has, ways or not.
-			// A negative look holds where its body refuses and wants nothing more of the input: the
-			// mark of input that ran out inside it — a literal of more than one character, read here,
-			// through a rule it calls or by a scanner — is put back whatever the look answered
-			// (Machine.MayRunOut). The boundary woven after every keyword, `?!WordChar`, is a class
-			// and keeps nothing.
-			var negates = !positive && machine.MayRunOut(inside);
+			//
+			// A look decides on what its body read, and where the body ran out — a literal of it
+			// marked the input, something in it was refused at the end, which the refusals inside
+			// a look write down on the failure (Looked) and nothing else does, or a look inside it
+			// decided on input that ran out (Doubt) — more input may decide it otherwise (§7.5). It
+			// says so in Doubt, where it stood, for an atomic group that commits over it and a look
+			// around it; refused, it is starved there too. Otherwise a look leaves the marks as it
+			// found them: one that holds wants nothing more of the input, whatever its body tried
+			// on the way, and what its body was refused at is its own business. A negative look over
+			// one character decides on input that ran out only at the end of the input, where its
+			// body's refusal writes Looked for a look around it, and keeps nothing: the boundary
+			// woven after every keyword, `?!WordChar`, is one.
+			var decides = positive || !ExecutionPlan.OneCharacter(inside, machine._graph, machine.MeantInPlace);
 
-			// A positive look refused is refused where it began, and starved there where its body ran
-			// out (§7.5): a literal of it marked the input, or something in it was refused at the end,
-			// which the refusals inside a look write down on the failure (Looked) and nothing else
-			// does. A look that holds wants nothing more of the input, whatever its body tried on the
-			// way, so both are put back as they were. A negative look reading past where it began puts
-			// back what its body was refused at, which is its own business as the mark is — where the
-			// grammar has a positive look for it to be inside.
-			var past = positive || machine.PositiveLooks && !ExecutionPlan.OneCharacter(inside, machine._graph, machine.MeantInPlace);
-
-			if (negates || positive)
+			if (decides)
+			{
 				code.Line($"var ro{mark} = failure.OutOfInput;");
-			if (past)
 				code.Line($"var rl{mark} = failure.Looked;");
-			if (positive)
 				code.Line("failure.Looked = 0;");
+			}
+
 			code.Line("failure.Looking++;");
 			machine._looks = true;
-			machine.ReadsPositiveLooks |= past;
+			machine.ReadsPositiveLooks |= decides;
+			machine.Doubts             |= decides;
 
 			if (sealing)
 			{
@@ -7512,12 +7529,20 @@ sealed partial class Machine
 			}
 
 			code.Line("failure.Looking--;");
-			if (positive)
-				code.Line($"if ({seen} < 0 && (failure.OutOfInput > p || failure.Looked > 0 && {machine.RawPast("(failure.Looked - 1)")}) && p + 1 > ro{mark}) ro{mark} = p + 1;");
-			if (negates || positive)
+
+			if (decides)
+			{
+				// As the engine's looks end (Machine.Decided), with what the refusals inside a look wrote
+				// for the mark of input that ran out.
+				var ran = $"failure.OutOfInput > p || failure.Looked > 0 && {machine.RawPast("(failure.Looked - 1)")}";
+
+				code.Line($"if ({seen} {(positive ? "<" : ">=")} 0 && ({ran}{(positive ? "" : " || failure.Doubt > p")})) ro{mark} = int.MaxValue;");
+				code.Line($"else if ({seen} {(positive ? ">=" : "<")} 0 && ({ran}) && p + 1 > failure.Doubt) failure.Doubt = p + 1;");
+
 				code.Line($"failure.OutOfInput = ro{mark};");
-			if (past)
 				code.Line($"failure.Looked = rl{mark};");
+			}
+
 			code.Line();
 			LogBack(code, $"lm{mark}");
 			foreach (var line in machine.Carrier.UnwindGathered(owner, $"rr{mark}"))

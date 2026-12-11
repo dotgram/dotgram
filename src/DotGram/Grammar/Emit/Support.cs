@@ -84,6 +84,23 @@ static partial class CSharpEmitter
 			public int Looked;
 		""";
 
+	/// <summary>
+	/// The field a parser carries where a look decides: where one decided on input that ran out, an
+	/// atomic group that commits over it committed on that (§7.5).
+	/// </summary>
+	const string DoubtField = """
+
+			/// <summary>
+			/// One past the furthest place a look stood that decided on input that ran out, or zero: its
+			/// body ran out, or decided on a look that did. A look reads it as its body running out, and
+			/// an atomic group that commits where this is past where it began committed on such a
+			/// decision: more input may commit it otherwise, and every refusal after it is starved (§7.5).
+			/// </summary>
+			{{suppress:Doubt}}
+			public int Doubt;
+			{{restore:Doubt}}
+		""";
+
 	const string QuietField = """
 
 			/// <summary>
@@ -1258,6 +1275,7 @@ static partial class CSharpEmitter
 			("Began",      "failure.Began = ",      "no reading that begins where it is told is emitted"),
 			("Ended",      "failure.Ended = ",      "no whole reading of a rule's text is emitted"),
 			("OutOfInput", "failure.OutOfInput = ", "every test in this grammar wants one character"),
+			("Doubt",      "failure.Doubt = ",      "no look of this grammar decides on input that ran out"),
 			("Trace",      "Trace = ",              "no reading of this file is begun where a sink could be set"),
 		};
 
@@ -1423,6 +1441,7 @@ static partial class CSharpEmitter
 		Seaming         = 1 << 15,
 		Limits          = 1 << 16,
 		Looked          = 1 << 17,
+		Doubt           = 1 << 18,
 	}
 
 	/// <summary>
@@ -1473,6 +1492,9 @@ static partial class CSharpEmitter
 				"\t{{looked}}" + Lines.Ending,
 				(fields & FailureFields.Looked) != 0 ? Lines.Normalize(LookedField) + Lines.Ending : "")
 			.Replace(
+				"\t{{doubt}}" + Lines.Ending,
+				(fields & FailureFields.Doubt) != 0 ? Lines.Normalize(DoubtField) + Lines.Ending : "")
+			.Replace(
 				"\t{{seaming}}" + Lines.Ending,
 				(fields & FailureFields.Seaming) != 0 ? Lines.Normalize(SeamingField) + Lines.Ending : "")
 			.Replace(
@@ -1510,6 +1532,8 @@ static partial class CSharpEmitter
 			.Replace("{{restore:Ended}}", Mark("Ended", false))
 			.Replace("{{suppress:OutOfInput}}", Mark("OutOfInput", true))
 			.Replace("{{restore:OutOfInput}}", Mark("OutOfInput", false))
+			.Replace("{{suppress:Doubt}}", Mark("Doubt", true))
+			.Replace("{{restore:Doubt}}", Mark("Doubt", false))
 			.Replace("{{suppress:Trace}}", Mark("Trace", true))
 			.Replace("{{restore:Trace}}", Mark("Trace", false));
 	}
@@ -1622,6 +1646,7 @@ static partial class CSharpEmitter
 			{{expectedMore}}
 			{{looking}}
 			{{looked}}
+			{{doubt}}
 			{{seaming}}
 			{{quiet}}
 			{{unasked}}

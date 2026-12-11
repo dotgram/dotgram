@@ -402,8 +402,11 @@ sealed partial class Machine
 	/// </remarks>
 	bool _looks;
 
-	/// <summary>Whether the reader by methods writes how far the refusals inside a look got (Failure.Looked): where it holds a positive look.</summary>
+	/// <summary>Whether the reader by methods writes how far the refusals inside a look got (Failure.Looked): where it holds a look that decides on its body (§7.5).</summary>
 	internal bool ReadsPositiveLooks { get; private set; }
+
+	/// <summary>Whether the machine writes or reads where a look decided on input that ran out (Failure.Doubt).</summary>
+	internal bool Doubts { get; private set; }
 
 	/// <summary>Words a token: one bit for every rule remembered, and one more for every rule whose successes are, sixty-four to a word.</summary>
 	int MemoWords => (_memo.Count + _kept.Count + 63) / 64;

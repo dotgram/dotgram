@@ -544,9 +544,13 @@ sealed partial class Machine
 		if (_scannerMarks.TryGetValue(rule, out var known))
 			return known;
 
-		var marks = new ScanWriter(_graph, static _ => null, static _ => "true", Tag, _settings.Starves, StopCharacters, marksRunOut: true)
-			.Render(ScanBody(rule))
-			.Contains("failure.OutOfInput", StringComparison.Ordinal);
+		var written = new ScanWriter(_graph, static _ => null, static _ => "true", Tag, _settings.Starves, StopCharacters, marksRunOut: true)
+			.Render(ScanBody(rule));
+
+		var doubts = written.Contains("failure.Doubt", StringComparison.Ordinal);
+		var marks  = doubts || written.Contains("failure.OutOfInput", StringComparison.Ordinal);
+
+		Doubts |= doubts;
 
 		_scannerMarks[rule] = marks;
 
@@ -558,15 +562,13 @@ sealed partial class Machine
 	/// <summary>The parameters of the scanner of <paramref name="rule"/> beyond the input.</summary>
 	string ScannerParametersOf(RuleSymbol rule)
 	{
-		return
-			(ScannerTakesFailure(rule) ? $", ref {CSharpEmitter.FailureType} failure" : "") +
-			(ScannerMarks(rule) ? ", bool marks" : "");
+		return ScannerTakesFailure(rule) ? $", ref {CSharpEmitter.FailureType} failure" : "";
 	}
 
 	/// <summary>And what a call to it hands over.</summary>
 	internal string ScannerArgumentsOf(RuleSymbol rule)
 	{
-		return (ScannerTakesFailure(rule) ? ", ref failure" : "") + (ScannerMarks(rule) ? $", {Marks}" : "");
+		return ScannerTakesFailure(rule) ? ", ref failure" : "";
 	}
 
 	/// <summary>
@@ -587,8 +589,9 @@ sealed partial class Machine
 			// settled as they are met, and asking here would settle more of them while the
 			// scanners are being written out. A scanner given the failure it never writes to
 			// costs a reference at its call and nothing else.
+			// And where a look may stand in a scan, which decides on what its body read (Decided).
 			_marksRunOut = Tag != MachineTag.Seam &&
-				_graph.Bodies.Values.Any(static body => NodeWalk.Descendants(body).Any(static one => one is Node.Literal { Text.Length: > 1 }));
+				_graph.Bodies.Values.Any(static body => NodeWalk.Descendants(body).Any(static one => one is Node.Literal { Text.Length: > 1 } or Node.Lookahead));
 
 			return _marksRunOut.Value;
 		}
@@ -613,7 +616,7 @@ sealed partial class Machine
 			var rule = pair.Key;
 			var body = ScanBody(rule);
 
-			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule), ScannerMarks(rule))
+			var scan  = new ScanWriter(_graph, Tabulate, one => RangesTest(one, Tabulate), Tag, _settings.Starves, StopCharacters, RecordsRunOut, ScannerTakesFailure(rule))
 			{
 				Seam = SeamReached.Contains(rule) && Tag != MachineTag.Seam,
 			};
@@ -1081,11 +1084,14 @@ sealed partial class Machine
 		bool starves = false,
 		Func<Node, char[]?>? stops = null,
 		bool recordsRunOut = false,
-		bool marksRunOut = false,
-		bool marksTold = false)
+		bool marksRunOut = false)
 	{
-		/// <summary>How many negative looks the node being written is inside: nothing in one marks the input as run out.</summary>
-		int _negating;
+		/// <summary>
+		/// How many looks that keep the mark of input that ran out the node being written is inside
+		/// (Marked, Short): any but a negative look over one character, which decides on input that ran
+		/// out only at the end of the input, where a test inside it marks for a look around it.
+		/// </summary>
+		int _keeping;
 
 		/// <summary>
 		/// The mark of input that ran out inside a literal, where every character the input held agreed
@@ -1099,14 +1105,14 @@ sealed partial class Machine
 		string Marked(string reached, string fail)
 		{
 			// Inside a positive look too: its body running out is the look's refusal, which keeps the mark.
-			if (!marksRunOut || _negating > 0 || !(fail == "Refuse" || _restores.Contains(fail) || _positive > 0))
+			if (!marksRunOut || !(fail == "Refuse" || _restores.Contains(fail) || _keeping > 0))
 				return "";
 
 			var ended = $"(uint){reached} >= (uint)text.Length";
 
 			// Told whether to mark (Machine.ScannerMarks) after the end is tested, which says on its side
 			// that the reading ran out whether or not the mark is written.
-			return $"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(marksTold ? " && marks" : "")} && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;";
+			return $"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)} && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;";
 		}
 
 		/// <summary>
@@ -1126,8 +1132,13 @@ sealed partial class Machine
 			// Inside a positive look a test that met the end marks the input as run out, which the look
 			// reads where it is refused (§7.5): an assignment whose value is true, read only on the side
 			// where the end was met. A literal that runs out marks it where it stopped agreeing (Marked).
-			if (count == 1 && marksRunOut && _positive > 0 && _negating == 0)
-				ended = $"({ended} && ({(marksTold ? "!marks || " : "")}p + 1 <= failure.OutOfInput || (failure.OutOfInput = p + 1) > 0))";
+			if (count == 1 && marksRunOut && _keeping > 0)
+				ended = $"({ended} && (p + 1 <= failure.OutOfInput || (failure.OutOfInput = p + 1) > 0))";
+
+			// The one test of a negative look over one character, which holds where it meets the end and
+			// decided on that (Decided): `eof` is one.
+			if (count == 1 && marksRunOut && _ending)
+				ended = $"({ended} && (p + 1 <= failure.Doubt || (failure.Doubt = p + 1) > 0))";
 
 			return starves ? $"({ended} && (failure.Starved = true))" : ended;
 		}
@@ -1156,8 +1167,8 @@ sealed partial class Machine
 		/// <summary>The failure labels that put the position back where a sequence began.</summary>
 		readonly HashSet<string> _restores = [];
 
-		/// <summary>How many positive looks the part being written is inside (Marked).</summary>
-		int _positive;
+		/// <summary>Whether the test being written is a negative look's over one character, which says where it meets the end (Short).</summary>
+		bool _ending;
 
 		/// <summary>One past the deepest mark a positive look keeps the mark of input that ran out beside.</summary>
 		int _kept;
@@ -1936,10 +1947,10 @@ sealed partial class Machine
 						var body = new Writer(0);
 
 						// What the body marks is put back as it was whatever the look answers, and a
-						// look refused where its body ran out — a literal of it marked the input, or a
-						// test of it met the end (Short) — marks it where it began: it is refused
-						// there, and starved there (§7.5). Not inside a negative look, which marks nothing.
-						var keeps = marksRunOut && _negating == 0;
+						// look whose body ran out — a literal of it marked the input, or a test of it met
+						// the end (Short) — decided on that (Decided): refused, it is refused where it
+						// began, and starved there (§7.5).
+						var keeps = marksRunOut;
 
 						if (keeps)
 						{
@@ -1947,9 +1958,9 @@ sealed partial class Machine
 							_kept = Math.Max(_kept, mark + 1);
 						}
 
-						_positive++;
+						_keeping++;
 						Emit(body, inside, seen, loaded);
-						_positive--;
+						_keeping--;
 						code.Write(body.ToString());
 						overwrites = Overwrites(body.ToString());
 						// A lookahead's own advance is not distance covered: it looked and
@@ -1959,16 +1970,15 @@ sealed partial class Machine
 						code.Line($"p = mark{mark};");
 
 						if (keeps)
-							code.Line($"failure.OutOfInput = kept{mark};");
+							foreach (var line in Decided($"mark{mark}", $"kept{mark}", positive: true, refused: false))
+								code.Line(line);
 
 						code.Line($"goto {over};");
 						code.Line($"{seen}:");
 
 						if (keeps)
-						{
-							code.Line($"if (failure.OutOfInput > mark{mark} && mark{mark} + 1 > kept{mark}) kept{mark} = mark{mark} + 1;");
-							code.Line($"failure.OutOfInput = kept{mark};");
-						}
+							foreach (var line in Decided($"mark{mark}", $"kept{mark}", positive: true, refused: true))
+								code.Line(line);
 
 						// A positive look refused at the end of the input, or where its body ran out, wanted
 						// more (§7.5): refused aloud, where the scan of the seam would otherwise say nothing.
@@ -1976,7 +1986,7 @@ sealed partial class Machine
 						{
 							var ended = $"(uint)mark{mark} >= (uint)text.Length";
 
-							code.Line($"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(keeps ? $" || failure.OutOfInput == mark{mark} + 1" : "")}) goto {fail};");
+							code.Line($"if ({(starves ? $"({ended} && (failure.Starved = true))" : ended)}{(keeps ? " || failure.OutOfInput == int.MaxValue" : "")}) goto {fail};");
 							code.Line($"quietAt = mark{mark};");
 						}
 						code.Line($"goto {Quiet(fail)};");
@@ -1988,16 +1998,51 @@ sealed partial class Machine
 
 						var body = new Writer(0);
 
-						_negating++;
+						// The same, but for a look over one character, which decides on input that ran
+						// out only at the end of the input, where a test inside it marks for a look
+						// around it, and keeps nothing: the boundary after a keyword is one.
+						var keeps = marksRunOut && !ExecutionPlan.OneCharacter(inside, graph, static _ => true);
+
+						if (keeps)
+						{
+							code.Line($"kept{mark} = failure.OutOfInput;");
+							_kept = Math.Max(_kept, mark + 1);
+							_keeping++;
+						}
+
+						var ending = _ending;
+
+						_ending = !keeps;
 						Emit(body, inside, absent, loaded);
-						_negating--;
+						_ending = ending;
+
+						if (keeps)
+							_keeping--;
+
 						code.Write(body.ToString());
 						overwrites = Overwrites(body.ToString());
 						code.Line($"p = mark{mark};");
+
+						if (keeps)
+							foreach (var line in Decided($"mark{mark}", $"kept{mark}", positive: false, refused: true))
+								code.Line(line);
+
+						// Refused on input that ran out, it wanted more (§7.5): refused aloud, as a positive
+						// look is.
 						if (Seam)
+						{
+							if (keeps)
+								code.Line($"if (failure.OutOfInput == int.MaxValue) goto {fail};");
+
 							code.Line("quietAt = p;");
+						}
+
 						code.Line($"goto {Quiet(fail)};");
 						code.Line($"{absent}: ;");
+
+						if (keeps)
+							foreach (var line in Decided($"mark{mark}", $"kept{mark}", positive: false, refused: false))
+								code.Line(line);
 					}
 
 					_lookingAhead--;
@@ -2032,6 +2077,21 @@ sealed partial class Machine
 						code.Line(Reload);
 
 					break;
+
+				// A group that commits where a look may have decided on input that ran out asks there
+				// whether one did (Machine.Commits): a scan's own choices commit as they are read, and
+				// only the braces say the grammar does.
+				case Node.Atomic(var kept) when marksRunOut && MayDoubt(kept, graph):
+				{
+					var began = Mark();
+
+					code.Line($"mark{began} = p;");
+					Emit(code, kept, fail, loaded);
+					code.Line(Commits($"mark{began}"));
+					Unmark();
+
+					break;
+				}
 
 				case Node.Atomic(var kept):
 					Emit(code, kept, fail, loaded);

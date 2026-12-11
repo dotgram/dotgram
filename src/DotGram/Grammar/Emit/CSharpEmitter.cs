@@ -1296,6 +1296,8 @@ static partial class CSharpEmitter
 				// where it holds a positive look, how far they got (Machine.ReadsPositiveLooks).
 				(machines.Exists(static compiled => compiled.Direct) ? FailureFields.Looking : 0) |
 				(looked ? FailureFields.Looked : 0) |
+				// Where a look decided on input that ran out, for the atomic groups that commit over it.
+				(machines.Exists(static compiled => compiled.Machine.Doubts) ? FailureFields.Doubt : 0) |
 				// How many readings of the trivia a reading is inside, where a rule both the trivia and
 				// the grammar call records as the call stands (Machine.CountsSeam).
 				(machines.Exists(static compiled => compiled.Machine.CountsSeam) ? FailureFields.Seaming : 0) |
@@ -3547,7 +3549,7 @@ static partial class CSharpEmitter
 					// input went, and both answers are literals, so choosing costs a branch
 					// and no allocation at all. The same test says which outcome this is
 					// (§7.5), which is why the two are read off one comparison.
-					file.Line("var starved = failure.OutOfInput == failure.Position + 1 || failure.Position >= text.Length;");
+					file.Line("var starved = failure.OutOfInput > failure.Position || failure.Position >= text.Length;");
 					file.Line();
 					file.Line("var otherwise = starved");
 					file.Then("? \"Expected more input.\"");
@@ -4434,7 +4436,7 @@ file.Line("return spare;");
 												$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
 												$"{measuring});");
 											file.Line();
-											file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
+											file.Line("kind = again.OutOfInput > again.Position || again.Position >= text.Length ? -1 : 0;");
 										}
 									}
 								}
@@ -4452,7 +4454,7 @@ file.Line("return spare;");
 											$"{Named("Measure", IdentifierOf(rule))}(text, {from}, ref again{output}" +
 											$"{measuring});");
 										file.Line();
-										file.Line("kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;");
+										file.Line("kind = again.OutOfInput > again.Position || again.Position >= text.Length ? -1 : 0;");
 									}
 
 									file.Line("else");
