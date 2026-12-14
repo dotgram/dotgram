@@ -3,11 +3,18 @@
 BREAKING CHANGES, and what to do
 
 - Parse, TryParse and Compile carry [RequiresUnreferencedCode] and [RequiresDynamicCode] (the package finds what a text names by reflection and builds generic instantiations at run time), so a project that runs the trim or AOT analyzers - PublishTrimmed, PublishAot, IsAotCompatible - is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors. What to do: put the same attributes on the calling method, so its own callers are told; or, where the application keeps what its texts name, suppress the warning there with UnconditionalSuppressMessage.
+- ExpressionParser.Outcome.NoMatch is 0 and Outcome.Success is 1 (Starved stays 2), as in every generated parser (see DotGram): default(Match<T>) is no longer a success, and a number stored from an Outcome means something else. Store the name, or map the stored numbers once.
+- TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
 
 NEW
 
 - ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; zero, the default, is no limit).
 - Native AOT and trimming, in part: the package is marked AOT-compatible on net10.0, and under Native AOT a text over what the application kept reads and runs, its tree interpreted. The entry points that take no assembly throw there (pass the assembly or a ResolutionScope), and so does a generic instantiation nothing compiled ahead of time; members the trimmer removed are names the text cannot find. The README's "Native AOT and trimming" has the list.
+- Match<T>.ToString(): Success at 0: value, NoMatch at 7: Expected ..., in the invariant culture.
+
+CHANGED
+
+- A text that ends in with after an operand ("a" with, x with ) is Starved, where it was NoMatch: the look for with { ... } asks for the brace through a negative look, and only with itself at the end asks in the open. The place and the messages are as they were (Expected 'with'. at wih { included); nothing else moves.
 
 FIXED
 

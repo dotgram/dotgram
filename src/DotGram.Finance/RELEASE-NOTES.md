@@ -3,6 +3,8 @@
 BREAKING CHANGES, and what to write instead
 
 - Applying a dictionary at run time - With(FixDictionary), Load and LoadFile of Fix42Context, Fix44Context and Fix50Context - carries [RequiresUnreferencedCode] and [RequiresDynamicCode]: its checks are compiled by DotGram.ExpressionLanguage, by reflection over the message model. A project that runs the trim or AOT analyzers is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors: put the same attributes on the calling method, or suppress the warning there with UnconditionalSuppressMessage where the application keeps the model. Reading, building and validating against the checks compiled in reflect on nothing and are not marked.
+- FixContext.BufferSize is now InitialBufferSize, and FixContext.MaxRetained is now MaxFieldLength (it bounds one field, as MaxMessageLength bounds a message).
+- TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
 
 CHANGED
 

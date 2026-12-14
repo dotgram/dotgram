@@ -1,5 +1,10 @@
 ﻿0.4.0 (unreleased). Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
 
+BREAKING CHANGES, and what to do
+
+- The nested enum ForwardedNode.Kinds is now the top-level ForwardedNodeKind; the ForwardedNode.Kind property keeps its name.
+- TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
+
 NEW
 
 - WebParsers.Limits sets how many extra stacks any parser of the package may take on deep nesting (WebParserLimits.MaxExtraStacks; zero, the default, is no limit), so that JSON nested past it is refused with InsufficientExecutionStackException rather than read for as long as there is memory. Set it before parsing: while it changes, the package's grammars may briefly see different values.
