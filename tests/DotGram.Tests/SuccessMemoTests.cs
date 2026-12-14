@@ -214,6 +214,95 @@ public sealed class SuccessMemoTests
 			EmittedCode.Match(Compiled(looked, keeps: true), "Grammar", "TryParseStart", input));
 	}
 
+	/// <summary>
+	/// A look that reads what follows it whole, and the same text read again after the look:
+	/// <c>[! a / …]</c> looks at the tail, then reads it, and the tail holds the next level. Unless
+	/// what the look read is remembered, every level is read twice per level above it — and where a
+	/// level is not closed, the tail around it ends short of it, after a reading that tried it.
+	/// </summary>
+	const string LookedPair =
+		Lexical +
+		"Start : @string = v: V & eof => @(v)\n" +
+		"V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @(\"[\" + s + \"]\") | n: Lexical.Name => @(n)\n" +
+		"S : @string = n: Lexical.Name & ('/' & v: V)? => @(v is null ? n : n + \"/\" + v)\n" +
+		"parse Start\n";
+
+	static string LookedNest(int depth, bool closed = true)
+	{
+		var text = "a";
+
+		for (var i = 0; i < depth; i++)
+			text = "[! a / " + text + (closed ? "]" : "");
+
+		return text;
+	}
+
+	[Fact]
+	public void What_a_look_read_is_not_read_again_at_every_level()
+	{
+		var with    = Compiled(LookedPair, keeps: true, counts: true);
+		var without = Compiled(LookedPair, keeps: false, counts: true);
+
+		// Each depth only while the one before it doubled no worse than linearly: a reading that doubles
+		// with every level would not end at thirty-two.
+		foreach (var closed in new[] { true, false })
+		{
+			var remembered = new List<long>();
+
+			foreach (var depth in new[] { 4, 8, 16, 32 })
+			{
+				remembered.Add(Entries(with, LookedNest(depth, closed), accepted: closed));
+
+				if (remembered.Count > 1 && remembered[^1] > 2.2 * remembered[^2])
+					break;
+			}
+
+			long[] forgotten = [.. new[] { 4, 8, 12 }.Select(n => Entries(without, LookedNest(n, closed), accepted: closed))];
+
+			Assert.True(
+				remembered.Count == 4 && remembered[3] <= 2.2 * remembered[2],
+				$"With the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", remembered)} rule entries at 4, 8, 16 and 32 levels.");
+
+			Assert.True(
+				forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1],
+				$"Without the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", forgotten)} rule entries at 4, 8 and 12 levels.");
+		}
+	}
+
+	/// <summary>What the look read is remembered for the look alone: the reading after it records what it refused, and builds.</summary>
+	[Theory]
+	[InlineData("[! a / [! a / a]]")]
+	[InlineData("[! a / [a / [! a]]]")]
+	[InlineData("[a / [! a / a]]")]
+	[InlineData("[! a / [! a / a]")]
+	[InlineData("[! a / [! a / ]]")]
+	[InlineData("[! a / [! a / a / a]]")]
+	[InlineData("[! a / [! a a]]")]
+	[InlineData("[! a / [! a] a]")]
+	[InlineData("[! a / a] x")]
+	[InlineData("[! a / [! a / [! a / a")]
+	[InlineData("[!")]
+	public void What_a_look_remembered_answers_what_the_reader_without_it_answers(string input)
+	{
+		var with    = EmittedCode.Match(Compiled(LookedPair, keeps: true), "Grammar", "TryParseStart", input);
+		var without = EmittedCode.Match(Compiled(LookedPair, keeps: false), "Grammar", "TryParseStart", input);
+
+		Assert.Equal(without, with);
+	}
+
+	/// <summary>The look's pair is remembered by the rule the look reads, which is no entry of the recursion's failure memo on its own.</summary>
+	[Fact]
+	public void The_rule_a_look_reads_is_remembered_for_its_pair()
+	{
+		var (diagnostics, source) = Compile(LookedPair, keeps: true);
+
+		var hint = Assert.Single(diagnostics, static one => one.Id == GramCompiler.SharedRecursions && one.Message.Contains("reads its lookahead", StringComparison.Ordinal));
+
+		Assert.Contains("The parser remembers where 'S' succeeds", hint.Message, StringComparison.Ordinal);
+		Assert.Contains("Kept(pos", source, StringComparison.Ordinal);
+		Assert.Contains("kept 1: S", Reported(LookedPair), StringComparison.Ordinal);
+	}
+
 	/// <summary>What a reading answers, or the exception it threw, as one word.</summary>
 	static string Answer(Assembly assembly, string input)
 	{
@@ -296,7 +385,7 @@ public sealed class SuccessMemoTests
 	}
 
 	/// <summary>Rule entries of one reading, from a fresh zero.</summary>
-	static long Entries(Assembly assembly, string input)
+	static long Entries(Assembly assembly, string input, bool accepted = true)
 	{
 		var counters = assembly.GetType("Grammar")!.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
 			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
@@ -308,7 +397,7 @@ public sealed class SuccessMemoTests
 		foreach (var counter in counters)
 			counter.SetValue(null, 0L);
 
-		Assert.True(EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
+		Assert.Equal(accepted, EmittedCode.Match(assembly, "Grammar", "TryParseStart", input).IsSuccess);
 
 		return counters.Sum(static counter => (long)counter.GetValue(null)!);
 	}

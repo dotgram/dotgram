@@ -86,9 +86,6 @@ static partial class CSharpEmitter
 				? ""
 				: string.Join(", ", kept.Select(rule => "'" + graph.Origin(rule).Name + "'").Distinct());
 
-			if (pair.Shape == "?=")
-				why ??= "a reading inside a lookahead is not remembered, and the look reads the nest again outside it";
-
 			var shape = pair.Shape switch
 			{
 				"?"  => $"reads its optional (alternative {pair.First}) and what follows it (alternative {pair.Second})",
@@ -109,7 +106,7 @@ static partial class CSharpEmitter
 				? $"'{pair.Rule.Name}' {shape}, and after {pair.Witness} both read the same text through the recursion " +
 				  "the rule stands in before the first can be refused: a nest of that text would be read once per " +
 				  $"alternative at every level, doubling with the depth. The parser remembers where {names} {(kept.Count > 1 ? "succeed" : "succeeds")}, " +
-				  "which both alternatives enter at the same token, and reads every level once, at a store at each success of " +
+				  $"which both alternatives enter at the same token, and reads every level {(pair.Shape == "?=" ? "once inside the look and once after it" : "once")}, at a store at each success of " +
 				  $"{(kept.Count > 1 ? "those rules" : "that rule")} inside the earlier alternative and 8 bytes a token for {(kept.Count > 1 ? "each" : "it")}. " +
 				  "Written to read the shared text once it would need no memo: " + remedy + guarded
 				: $"'{pair.Rule.Name}' {shape}, and after {pair.Witness} both read the same text through the recursion " +

@@ -7647,6 +7647,12 @@ sealed partial class Machine
 			machine._looks = true;
 			machine.ReadsPositiveLooks |= past;
 
+			// The earlier reading of a flagged look's pair: a success of the rule kept for it is worth storing (Machine.Memo.cs).
+			var (raised, restored) = Pending(inside);
+
+			foreach (var line in raised)
+				code.Line(line);
+
 			if (sealing)
 			{
 				// A loop that asks again, noted with the others and never deferring: what a look reads is built by nothing.
@@ -7681,6 +7687,9 @@ sealed partial class Machine
 			{
 				code.Line($"var {seen} = {call};");
 			}
+
+			foreach (var line in restored)
+				code.Line(line);
 
 			code.Line("failure.Looking--;");
 			if (positive)
