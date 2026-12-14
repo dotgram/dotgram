@@ -819,12 +819,15 @@ static partial class CSharpEmitter
 
 	/// <summary>A guard the engine or a flat method asks, reported with its answer.</summary>
 	internal const string TraceGuardAsked = """
-		/// <summary>A guard was asked: told, and its answer handed on.</summary>
-		static bool GuardAsked_DotGram(ref Failure failure, int guard, int pos, bool passed)
+		/// <summary>
+		/// A guard was asked: told where the reading records, and its answer handed on. Inside a look nothing
+		/// is recorded, and the guard's refusal there is not the parse's, so the sink is not told it.
+		/// </summary>
+		static bool GuardAsked_DotGram(ref Failure failure, int guard, int pos, bool passed, bool recording)
 		{
 			var trace = failure.Trace;
 
-			if (trace != null)
+			if (trace != null && recording)
 				trace.Guard(guard, pos, passed);
 
 			return passed;
@@ -871,12 +874,15 @@ static partial class CSharpEmitter
 			return end;
 		}
 
-		/// <summary>A guard was asked: told, and its answer handed on.</summary>
+		/// <summary>
+		/// A guard was asked: told where the reading records, and its answer handed on. Inside a look nothing
+		/// is recorded, and the guard's refusal there is not the parse's, so the sink is not told it.
+		/// </summary>
 		bool Guarded_DotGram(int guard, int pos, bool passed)
 		{
 			var trace = failure.Trace;
 
-			if (trace != null)
+			if (trace != null/*LOOKING*/)
 				trace.Guard(guard, pos, passed);
 
 			return passed;

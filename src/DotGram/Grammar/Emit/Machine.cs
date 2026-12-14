@@ -5041,7 +5041,7 @@ sealed partial class Machine
 					{
 						writer.Line($"var chosen = {guardCall};");
 						writer.Line(
-							$"failure.Trace?.Guard({Tracing.GuardOf((Node.Guard)node)}, p, (uint)chosen < {selection.Targets.Length}u);");
+							$"{(_lowering ? "" : "if (lookahead < 0) ")}failure.Trace?.Guard({Tracing.GuardOf((Node.Guard)node)}, p, (uint)chosen < {selection.Targets.Length}u);");
 						guardCall = "chosen";
 					}
 
@@ -5058,7 +5058,7 @@ sealed partial class Machine
 				if (Tracing is not null)
 				{
 					Tracing.AsksGuards = true;
-					guardCall = $"GuardAsked_DotGram(ref failure, {Tracing.GuardOf((Node.Guard)node)}, p, {guardCall})";
+					guardCall = $"GuardAsked_DotGram(ref failure, {Tracing.GuardOf((Node.Guard)node)}, p, {guardCall}, {(_lowering ? "true" : "lookahead < 0")})";
 				}
 
 				writer.Line($"if (!{guardCall}) {{ {GuardCleared((Node.Guard)node)} goto {Label(writer, _fail)}; }}");

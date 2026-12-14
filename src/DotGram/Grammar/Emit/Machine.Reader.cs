@@ -2025,7 +2025,7 @@ sealed partial class Machine
 				RenderDeepening(header, state, registers);
 
 			if (Tracing is not null)
-				header.Write(Lines.Normalize(CSharpEmitter.TraceReaderMethods));
+				header.Write(Lines.Normalize(CSharpEmitter.TraceReaderMethods).Replace("/*LOOKING*/", _looks ? " && failure.Looking == 0" : ""));
 
 			header.Line();
 			if (Carrier.ReaderMethods is { Length: > 0 } methods)
