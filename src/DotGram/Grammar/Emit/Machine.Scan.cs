@@ -141,8 +141,12 @@ sealed partial class Machine
 	sealed record ScalarScan(string Name, Node.Element Head, Node.Element Tail);
 
 	/// <summary>Every text <c>Falls</c> read, with its answer, where a test asks to see them (this thread only).</summary>
+	// Only a test assigns it, through InternalsVisibleTo; an assembly that compiles these sources
+	// without that friend (the Guard projects) sees no write, and CS0649 is an error there.
+#pragma warning disable CS0649
 	[ThreadStatic]
 	internal static List<(string Text, bool Falls)>? FallsRead;
+#pragma warning restore CS0649
 
 	readonly Dictionary<RuleSymbol, ScalarScan?> _scalarScans = [];
 
