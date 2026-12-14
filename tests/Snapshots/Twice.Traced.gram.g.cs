@@ -3203,11 +3203,11 @@ namespace DotGram.Snapshots
 
 				return end;
 			}
-			static bool GuardAsked_DotGram(ref Failure failure, int guard, int pos, bool passed)
+			static bool GuardAsked_DotGram(ref Failure failure, int guard, int pos, bool passed, bool recording)
 			{
 				var trace = failure.Trace;
 
-				if (trace != null)
+				if (trace != null && recording)
 					trace.Guard(guard, pos, passed);
 
 				return passed;
