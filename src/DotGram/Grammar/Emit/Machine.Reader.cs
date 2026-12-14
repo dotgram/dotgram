@@ -5062,8 +5062,8 @@ sealed partial class Machine
 			// The rule's start and its log mark likewise, only to a part that reads them or hands them on:
 			// its own parts are written first, and hand them on only where they read them.
 			var handed = (
-				(_positions || _guarded) && Named("start", written, apart.Parts),
-				_guarded && machine.Carrier.GuardMarks("lmark", wider).Any(mark => Named(mark.Name, written, apart.Parts)));
+				(_positions || _guarded) && MentionsWord("start", written, apart.Parts),
+				_guarded && machine.Carrier.GuardMarks("lmark", wider).Any(mark => MentionsWord(mark.Name, written, apart.Parts)));
 
 			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings, handed), written));
 
@@ -5127,7 +5127,7 @@ sealed partial class Machine
 		}
 
 		/// <summary>Whether a part or a part of it names <paramref name="local"/> as a word of its own, not as part of a longer name.</summary>
-		static bool Named(string local, string written, List<(string Name, string Taken, string Body)> parts)
+		static bool MentionsWord(string local, string written, List<(string Name, string Taken, string Body)> parts)
 		{
 			return Word(written) || parts.Exists(one => Word(one.Body));
 

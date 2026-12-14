@@ -131,9 +131,10 @@ public sealed class PaddedRunProofTests
 	/// meets a look that sees nothing. It used to say "Expected '|'." at 4, from a give-back into
 	/// "ab  x" that met the <c>x</c>; with no give-back the reader says where the look refused,
 	/// expecting nothing there, and so has only the rule to name. The engine records the look
-	/// itself, at the same place, and says the same as it did. The parse is refused either way; the
+	/// at the same place and, since a look names nothing there, says the same. The parse is refused either way; the
 	/// reason it gives is what moved, and only for a grammar whose tail refuses silently. Accepted
-	/// as the existing lead proof accepts it.
+	/// as the existing lead proof accepts it. A look's refusal names nothing in the engine either
+	/// (docs/syntax.md §7.5), so both renderings say only the rule.
 	/// </para>
 	/// <para>
 	/// The end of the input written in place, <c>?!any</c>, is no longer such a tail: the reader
@@ -144,7 +145,7 @@ public sealed class PaddedRunProofTests
 	[InlineData(true,  "?!any",       "Expected end of input.",       6)]
 	[InlineData(true,  "?='q' & 'q'", "Input does not match 'Item'.", 6)]
 	[InlineData(false, "?!any",       "Expected end of input.",       6)]
-	[InlineData(false, "?='q' & 'q'", "Expected ?='q'.",              6)]
+	[InlineData(false, "?='q' & 'q'", "Input does not match 'Item'.", 6)]
 	public void A_tail_that_refuses_silently_leaves_the_rule_to_be_named(bool direct, string tail, string error, long position)
 	{
 		var result = GramCompiler.Compile(
