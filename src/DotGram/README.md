@@ -46,7 +46,7 @@ a `.gram` file listed as `<AdditionalFiles Include="Name.gram" />`. An inline gr
 raw string literal, so it needs C# 11; a `.gram` file needs C# 8, which `netstandard2.0` and
 `net472` do not default to (Compatibility, below).
 
-*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0. In 0.5.0 a plain `parse` stops getting the `TextReader` and line-sequence overloads it gets today: a reading form is generated only where the grammar asks for it (`stream`, `BufferedText`).*
 
 *A grammar that does not say `stream` still gets reader forms in 0.4.0; they are removed in 0.5.0. From then a grammar is read from a reader only through `stream`, and lazily only through `yield`.*
 
