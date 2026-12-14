@@ -17,6 +17,10 @@ CHANGED
 - CREATE TABLE … AS: brackets around the whole query are TableContents.AsQuery's own and Query is the query inside them, as the standard's reading has it; a query written without them says so in BracketsOmitted. TransactSqlParser now builds a bare AS SELECT with BracketsOmitted = true, and a hand-built T-SQL tree keeps printing the query bare only with it set.
 - The package is marked AOT-compatible on net10.0: an application that publishes with PublishAot or trims gets no warning from it.
 
+KNOWN ISSUES
+
+- Two trees that differ only in a default written or left out are different under both comparisons, equality and SqlComparer.Semantic (WITH CHECK OPTION and WITH CASCADED CHECK OPTION, WITH WRAPPER and WITH UNCONDITIONAL WRAPPER, no uniqueness clause and WITHOUT UNIQUE KEYS), and so are two that differ only in how an identifier is quoted. 0.5.0 is planned to compare them as one.
+
 0.3.0
 
 Since 0.2.0. The three parsers build one tree: TransactSqlParser and Sql92Parser now build DotGram.Sql.Ast, the tree SqlStandardParser builds, and the T-SQL tree of 0.2.0 is gone. A script is cut into batches as sqlcmd cuts it, and every parser is carried immediately. docs/ast.md maps every node to the production or page it comes from.
