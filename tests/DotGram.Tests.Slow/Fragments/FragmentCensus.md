@@ -6,12 +6,12 @@
 | PostgreSQL | 752 | 660 (87.8 %) | 108 | 92 |
 | Web | 171 | 137 (80.1 %) | 63 | 34 |
 | FIX | 5 | 5 (100.0 %) | 0 | 0 |
-| Expression language | 358 | 308 (86.0 %) | 98 | 50 |
+| Expression language | 359 | 309 (86.1 %) | 99 | 50 |
 | Query language | 67 | 61 (91.0 %) | 15 | 6 |
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4642 | 3900 (84.0 %) | 1052 | 742 |
+| All | 4643 | 3901 (84.0 %) | 1053 | 742 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -46,4 +46,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: cb159266f94f45c4
+Verdicts: 08cbfcc234a63fcf
