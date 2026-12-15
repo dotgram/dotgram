@@ -616,6 +616,9 @@ sealed partial class Machine
 					if (!tape && !checks && Deepens(rule))
 						Probe(file, rule);
 
+					if (slot >= 0)
+						KeptBegun(file, rule, body!);
+
 					// After the probe: a reading carried onto a stack of its own enters the rule
 					// again there, and that is the one entry.
 					if (CountsRules)

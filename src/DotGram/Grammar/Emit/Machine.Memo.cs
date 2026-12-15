@@ -1002,25 +1002,35 @@ sealed partial class Machine
 		}
 
 		file.Line();
+	}
 
-		// The marks as this reading found them, so that the store can tell what the reading itself left (KeptLeft).
-		// Inside a look the reading begins from none, and what it leaves is its own; the marks it found are put
-		// back under it where it ends, either way. Outside one it reads on the marks it found: what it records
-		// of its refusals depends on them.
-		if (looked)
+	/// <summary>
+	/// The marks as a reading of a look's cell found them, so that the store can tell what the reading itself
+	/// left (KeptLeft). Inside a look the reading begins from none, and what it leaves is its own; the marks it
+	/// found are put back under it where it ends, either way. Outside one it reads on the marks it found: what it
+	/// records of its refusals depends on them.
+	/// </summary>
+	/// <remarks>
+	/// After the stack probe, not with the memo asked above it: a reading carried onto a stack of its own leaves
+	/// through the probe's <c>return</c>, which passes neither <c>Kept:</c> nor <c>Failed:</c>, and enters the rule
+	/// again there, where it finds the marks as they stand and puts them back itself.
+	/// </remarks>
+	internal void KeptBegun(Writer file, RuleSymbol rule, string body)
+	{
+		if (!_kept.TryGetValue(rule, out var cell) || !body.Contains("return p;", StringComparison.Ordinal) || !_lookCells.Contains(cell))
+			return;
+
+		file.Line("var keptOut    = failure.OutOfInput;");
+		file.Line("var keptLooked = failure.Looked;");
+		file.Line();
+
+		using (file.Block("if (failure.Looking > 0)"))
 		{
-			file.Line("var keptOut    = failure.OutOfInput;");
-			file.Line("var keptLooked = failure.Looked;");
-			file.Line();
-
-			using (file.Block("if (failure.Looking > 0)"))
-			{
-				file.Line("failure.OutOfInput = 0;");
-				file.Line("failure.Looked     = 0;");
-			}
-
-			file.Line();
+			file.Line("failure.OutOfInput = 0;");
+			file.Line("failure.Looked     = 0;");
 		}
+
+		file.Line();
 	}
 
 	/// <summary>The one place a remembered rule's body succeeds through: the success written down, then returned.</summary>

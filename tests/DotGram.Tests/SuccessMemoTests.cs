@@ -616,6 +616,53 @@ public sealed class SuccessMemoTests
 		Assert.Equal(Compile(plain, keeps: false).Source, source);
 	}
 
+	/// <summary>
+	/// The look's pair again, where the rule the look reads is also the one the recursion's stack probe stands in:
+	/// a level that finds the stack low is carried onto a stack of its own from there.
+	/// </summary>
+	const string LookedDeepening =
+		Lexical +
+		"Start = V & eof\n" +
+		"S = Lexical.Name & '/' & '[' & ('!' & ?=S)? & S & ']' & ('.' & '.' & '.')? | Lexical.Name & '/' & Lexical.Name | Lexical.Name & '='\n" +
+		"V = '[' & ('!' & ?=S)? & S & ']' | Lexical.Name\n" +
+		"parse Start\n";
+
+	/// <summary>
+	/// A nest deep enough for the reading to be carried onto other stacks answers as it does on one stack that holds
+	/// it: a level of the rule a look reads, carried off where it begins, still leaves the marks it found, and a look
+	/// refused around it is starved.
+	/// </summary>
+	[Theory]
+	[InlineData(" [! a =] . .")]
+	[InlineData(" [! a =] .")]
+	[InlineData(" [! a =] . . . ] .")]
+	public void A_level_carried_onto_another_stack_reads_as_on_one(string tail)
+	{
+		var with = Compiled(LookedDeepening, keeps: true);
+		var text = string.Concat(Enumerable.Repeat("[! a / ", 2000)) + tail;
+
+		Assert.Equal(OnStack(with, text, 512 << 20), OnStack(with, text, 256 << 10));
+		Assert.StartsWith("Starved", OnStack(with, text, 256 << 10), StringComparison.Ordinal);
+
+		static string OnStack(Assembly assembly, string input, int size)
+		{
+			var answer = "";
+			var thread = new System.Threading.Thread(
+				() =>
+				{
+					var match = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+					answer = EmittedCode.Outcome(assembly, "Grammar", "TryParseStart", input) + "@" + match.Position + ": " + match.Error;
+				},
+				size);
+
+			thread.Start();
+			thread.Join();
+
+			return answer;
+		}
+	}
+
 	/// <summary>Rule entries of one reading, from a fresh zero.</summary>
 	static long Entries(Assembly assembly, string input, bool accepted = true)
 	{
