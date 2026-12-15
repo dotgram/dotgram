@@ -1,6 +1,7 @@
 ﻿extern alias tape;
 
 using System;
+using System.Globalization;
 using System.Text;
 
 using DotGram.ExpressionLanguage;
@@ -63,6 +64,68 @@ public sealed class UntypedLambdaScalingTests
 			$"{(double)onTape.Large / onTape.Small:F1}.");
 	}
 
+	/// <summary>
+	/// A name declared by each of many lambdas side by side is looked up in a number of places
+	/// proportional to them, at every use of it and wherever the use stands.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A lookup of a name passes over every declaration of it whose block ends before the use. The
+	/// parameter of an untyped lambda is read as a name before the lambda is known to be one, and
+	/// there every earlier lambda's parameter of that name was passed over again, so a text of n of
+	/// them looked at n² places; so did a typed text whose lambdas use a name of the lambda around
+	/// them that each other lambda declares again.
+	/// </para>
+	/// <para>
+	/// Counted by <c>State.Places</c>. The same lambdas each with a name of its own, and the same
+	/// with typed parameters, are the controls: they never passed over anything.
+	/// </para>
+	/// </remarks>
+	[Theory]
+	[InlineData("one name in every lambda", "(int[] a) => ", "a.Sum(v => v)")]
+	[InlineData("a name of its own in every lambda", "(int[] a) => ", "a.Sum(v{0} => v{0})")]
+	[InlineData("one name in every lambda, typed", "(int[] a) => ", "a.Sum((int v) => v)")]
+	[InlineData("a name of the lambda around, declared again beside each use",
+		"(int[] a, int x) => ", "a.Sum((int x) => x) + a.Sum((int y) => x + y)")]
+	public void A_name_declared_in_every_lambda_is_looked_up_in_what_there_is(string what, string head, string copy)
+	{
+		var small = Text(head, copy, " + ", "", 64);
+		var large = Text(head, copy, " + ", "", 256);
+
+		var immediate = (Small: Looked(small, tape: false), Large: Looked(large, tape: false));
+		var onTape    = (Small: Looked(small, tape: true),  Large: Looked(large, tape: true));
+
+		Assert.True(
+			immediate.Large <= immediate.Small * 8,
+			$"{what}: 64 copies looked at {immediate.Small:N0} places and 256 at {immediate.Large:N0}, a factor of " +
+			$"{(double)immediate.Large / immediate.Small:F1}. A lookup may cost what is in scope, never every lambda before it.");
+
+		Assert.True(
+			onTape.Large <= onTape.Small * 8,
+			$"{what}, on the tape: 64 copies looked at {onTape.Small:N0} places and 256 at {onTape.Large:N0}, a factor of " +
+			$"{(double)onTape.Large / onTape.Small:F1}.");
+	}
+
+	static long Looked(string text, bool tape)
+	{
+		if (tape)
+		{
+			var state = new TapeExpressions.State(typeof(UntypedLambdaScalingTests).Assembly) { Text = text };
+
+			Assert.True(TapeExpressions.Tape.TryParseLambda(text, state).IsSuccess);
+
+			return state.Places;
+		}
+		else
+		{
+			var state = new ExpressionParser.State(typeof(UntypedLambdaScalingTests).Assembly) { Text = text };
+
+			Assert.True(ExpressionParser.TryParseLambda(text, state).IsSuccess);
+
+			return state.Places;
+		}
+	}
+
 	static string Text(string head, string copy, string between, string tail, int copies)
 	{
 		var text = new StringBuilder(head);
@@ -72,7 +135,8 @@ public sealed class UntypedLambdaScalingTests
 			if (at > 0)
 				text.Append(between);
 
-			text.Append(copy);
+			// "{0}" in a copy is its number, for a name of its own; the other copies have braces of their own.
+			text.Append(copy.Contains("{0}") ? string.Format(CultureInfo.InvariantCulture, copy, at) : copy);
 		}
 
 		return text.Append(tail).ToString();
