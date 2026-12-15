@@ -3803,7 +3803,7 @@ sealed partial class Machine
 					? Expected(call, 0, () => new LexemeSite { Items = Said(machine.LexemeSaid(call, called)) })
 					: null;
 
-			if (lexeme is null)
+			if (lexeme is null || true)
 				return null;
 
 			var stood = $"n{result}";
