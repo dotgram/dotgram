@@ -123,6 +123,16 @@ sealed partial class GrammarBinder
 	public const string AmbiguousTrivia           = "GRAM3022";
 
 	/// <summary>
+	/// Temporary, while line blocks are being built: a grammar that holds a block binding or names the
+	/// built-in <c>blockline</c>, read with line blocks on, which nothing after the parser compiles yet.
+	/// </summary>
+	/// <remarks>
+	/// Never reaches a user: the switch that lets a grammar get here is internal. It is deleted, with
+	/// its two call sites, once the later stages compile line blocks.
+	/// </remarks>
+	public const string LineBlocksNotCompiled     = "GRAM3026";
+
+	/// <summary>
 	/// A name two imports at one scope both supply, read where neither the scope nor one nearer
 	/// declares it: which one it means is not decided by the order of the <c>using</c>s (§5).
 	/// Settled by qualification, <c>A.W</c>.
@@ -138,6 +148,13 @@ sealed partial class GrammarBinder
 	public static readonly string[] BuiltIn =
 
 		["any", "none", "eol", "eof", "eos", "trivia", "word", "wordboundary"];
+
+	/// <summary>
+	/// The built-in rules line blocks add, there only where they are read (<see cref="GrammarOptions.LineBlocks"/>):
+	/// <c>blockline</c>, the block line step. A list of its own rather than a part of <see cref="BuiltIn"/>, which is
+	/// what every grammar has and what the editors offer; this one joins it once line blocks are published.
+	/// </summary>
+	static readonly string[] LineBlockBuiltIn = ["blockline"];
 
 	const string TriviaRule = "trivia";
 
@@ -246,6 +263,10 @@ sealed partial class GrammarBinder
 		foreach (var name in BuiltIn)
 			standard.TryDeclare(new RuleSymbol(name, standard, Declaration: null));
 
+		if (_lineBlocks)
+			foreach (var name in LineBlockBuiltIn)
+				standard.TryDeclare(new RuleSymbol(name, standard, Declaration: null));
+
 		return _standard = standard;
 	}
 
@@ -340,9 +361,11 @@ sealed partial class GrammarBinder
 					// Shadowing one of this namespace's own `using` imports the same way is
 					// caught separately, in Resolve below — an import is not in view yet
 					// during this pass (§9).
+					// A built-in that line blocks add is shadowed in silence as the others are: what the
+					// lookup finds in the built-in namespace is one of them.
 					else if (!BuiltIn.Contains(rule.Name) &&
 						ns.Parent != _standard && !ns.IsRoot &&
-						ns.Parent?.Lookup(rule.Name) is not null)
+						ns.Parent?.Lookup(rule.Name) is { } shadowed && shadowed.Namespace != _standard)
 					{
 						Report(
 							ShadowsEnclosingRule,
@@ -1035,6 +1058,11 @@ sealed partial class GrammarBinder
 				ResolveReference(reference, reference, ns, parameters, csharpValue, inValue);
 				return;
 
+			// What it holds is resolved as anything else is, below.
+			case Expr.Use:
+				TellLineBlocksNotCompiled(expression.At);
+				break;
+
 			case Expr.Construct(var pattern, var value):
 				ResolveExpression(pattern, ns, parameters);
 				ResolveExpression(value, ns, parameters, csharpValue: true, inValue: true);
@@ -1172,6 +1200,27 @@ sealed partial class GrammarBinder
 			ResolveExpression(child, ns, parameters, csharpValue, inValue);
 	}
 
+	/// <summary>Whether this grammar was told <see cref="LineBlocksNotCompiled"/>, which it is once.</summary>
+	bool _toldLineBlocks;
+
+	/// <summary>
+	/// <see cref="LineBlocksNotCompiled"/>, once a grammar. Temporary: it goes when the stages after this one
+	/// compile line blocks.
+	/// </summary>
+	void TellLineBlocksNotCompiled(Location at)
+	{
+		if (_toldLineBlocks)
+			return;
+
+		_toldLineBlocks = true;
+
+		Report(
+			LineBlocksNotCompiled,
+			"Line blocks are not compiled yet: this grammar holds a block binding ('use X as …') or names " +
+				"'blockline', which the stages after the parser do not read yet.",
+			at);
+	}
+
 	void ResolveReference(
 		Expr.Reference                      reference,
 		Expr?                               bind,
@@ -1227,6 +1276,10 @@ sealed partial class GrammarBinder
 		if (Resolve(ns, reference.Name, at) is { } rule)
 		{
 			Bind(rule);
+
+			// The built-in, not a rule of the grammar's own that shadows it.
+			if (rule.IsBuiltIn && Array.IndexOf(LineBlockBuiltIn, rule.Name) >= 0)
+				TellLineBlocksNotCompiled(at);
 		}
 		else if (reportCapture || !captured)
 		{
