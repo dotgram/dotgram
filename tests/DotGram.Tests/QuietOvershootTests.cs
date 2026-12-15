@@ -23,7 +23,7 @@ namespace DotGram.Tests;
 /// No grammar is known on which the quiet reading gets further by itself: what a call gives back lies where the
 /// reading goes on from, and what refuses there is recorded by both. So the quiet reading is told here that it got as
 /// far as it could, by its failure beginning there: every door of the reading after it is shut, and only the reading
-/// made once more opens them again. Without it the turns a loop could not begin go unsaid: <c>"b;x"</c> below is
+/// made once more opens them again. Without it the turns a loop could not begin go unsaid: <c>"cb;x"</c> below is
 /// <c>Expected end of input.</c> where it is <c>Expected Item or end of input.</c>.
 /// </remarks>
 public sealed class QuietOvershootTests
@@ -106,7 +106,7 @@ public sealed class QuietOvershootTests
 		var source   = Assert.Single(result.Sources).Text;
 		var overshot = EmittedCode.Compile(source.Replace(Quiet, Overshot, StringComparison.Ordinal), "Grammar");
 
-		Assert.Equal("refused at 2: Expected Item or end of input.", Answer(overshot, "b;x"));
+		Assert.Equal("refused at 3: Expected Item or end of input.", Answer(overshot, "cb;x"));
 	}
 
 	/// <summary>
@@ -118,11 +118,12 @@ public sealed class QuietOvershootTests
 	{
 		["turnsBeforeTheEnd"] = (
 			"""
+			Lead  : @string   = ['c'..'z']+ => @("c") | none => @("")
 			Item  : @string   = t: 'b' => @(t)
-			Start : @string[] = (Item & ';')* & eof
+			Start : @string[] = Lead & (Item & ';')* & eof
 			parse Start
 			""",
-			"b;x"),
+			"cb;x"),
 
 		["givenBackAtTheStart"] = (
 			"""

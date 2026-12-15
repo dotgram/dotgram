@@ -369,12 +369,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_List_With1(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_List_With1(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)
@@ -408,12 +402,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_List_With1(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_List_With1(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)
@@ -535,12 +523,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_List(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_List(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)
@@ -574,12 +556,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_List(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_List(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)
@@ -701,12 +677,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 1);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 1);
-				}
 			}
 
 			if (end < 0)
@@ -740,12 +710,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 1);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 1);
-				}
 			}
 
 			if (end < 0)
@@ -867,12 +831,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 0);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 0);
-				}
 			}
 
 			if (end < 0)
@@ -906,12 +864,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 0);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Small(text, 0, ref failure, out recognized, 0);
-				}
 			}
 
 			if (end < 0)
@@ -1187,12 +1139,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Primary(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Primary(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)
@@ -1226,12 +1172,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Primary(text, 0, ref failure, out recognized);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Primary(text, 0, ref failure, out recognized);
-				}
 			}
 
 			if (end < 0)

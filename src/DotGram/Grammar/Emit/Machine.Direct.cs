@@ -709,6 +709,9 @@ sealed partial class Machine
 
 	readonly HashSet<RuleSymbol> _givenSet = [];
 
+	/// <summary>Whether a call of a rule was written through <see cref="GivenOf"/>: the quiet reading then records less than the recording one.</summary>
+	internal bool Gives => _given.Count > 0;
+
 	/// <summary>
 	/// Each rule's method that gives back what a call of it recorded where it matched (<see cref="GivenOf"/>). The
 	/// three numbers kept are those a call written in place keeps (EmitCall), and live only in this method's frame,

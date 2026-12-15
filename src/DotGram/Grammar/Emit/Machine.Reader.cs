@@ -3885,7 +3885,7 @@ sealed partial class Machine
 
 			// The quiet reading gives nothing back. It is the reading every input pays for, and what it would give
 			// back moves only how far it got, which only a refused input's recording reading reads (Failure.Doors);
-			// that reading reads once more where the quiet one got further than it did (CSharpEmitter, Again). The
+			// that reading is read once more as a guard, where the quiet one did get further (CSharpEmitter, Again). The
 			// recording reading calls the rule through the one method of it that gives back (GivenOf).
 			var given = kept is not null && machine.Quiets && strength.Length == 0;
 
