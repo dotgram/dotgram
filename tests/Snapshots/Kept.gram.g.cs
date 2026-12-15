@@ -82,12 +82,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			if (end < 0)
@@ -161,12 +155,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = RecWhole_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			if (end < 0)
@@ -337,12 +325,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = Rec_DotGram_Start(text, from, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Start(text, from, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			var began = starts[from];
@@ -417,12 +399,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = Rec_DotGram_Start(text, from, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Start(text, from, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			var began = starts[from];
@@ -611,12 +587,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = Rec_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			var began = count > 0 ? starts[0] : at;
@@ -693,12 +663,6 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = Rec_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-
-				if (end < 0 && failure.Position < failure.Doors)
-				{
-					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
-					end     = Rec_DotGram_Start(text, 0, ref failure, out recognized, source, starts, lengths, parserWhole);
-				}
 			}
 
 			var began = count > 0 ? starts[0] : at;

@@ -3484,13 +3484,14 @@ static partial class CSharpEmitter
 							$"{hands.Replace("out var recognized", "out recognized")})",
 							declare: false);
 
-						// The quiet reading of a reader gives back nothing a call of a rule the engine scans first
-						// recorded where it matched (Machine.EmitCall), so it may have got further than the recording
-						// reading does, and shut doors the recording reading never got to. Where it did, the recording
-						// reading is made once more, its doors no further than where it got: a turn tried below that
-						// refuses where it stands, so it gets at least as far again, and says what a reading with every
-						// door open says.
-						if (direct && tracing is null)
+						// A guard, written only where a call gives back (Machine.EmitCall): the quiet reading gives
+						// back nothing a call of a rule the engine scans first recorded where it matched, so in theory
+						// it could get further than the recording reading and shut doors that reading never got to.
+						// In practice it does not: what a call gave back lies inside its span and the reading goes on
+						// from the end of it, where the recording reading refuses too. Were it to, the recording
+						// reading is made once more, its doors no further than where the quiet one got: a turn tried
+						// below that refuses where it stands, so it says what a reading with every door open says.
+						if (direct && tracing is null && compiled.Machine.Gives)
 						{
 							file.Line();
 
