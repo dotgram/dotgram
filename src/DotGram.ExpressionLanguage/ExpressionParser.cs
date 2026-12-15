@@ -4129,6 +4129,16 @@ public static partial class ExpressionParser
 				}
 
 				ordered.Insert(low, scope);
+
+				// The blocks after it move, and what was passed over from them may now pass over
+				// this one: forgotten, which costs no more than the move.
+				if (_passing is { } passing && low < passing.Count)
+				{
+					passing.Insert(low, default);
+
+					for (var after = low + 1; after < passing.Count; after++)
+						passing[after] = default;
+				}
 			}
 
 			return true;
@@ -5799,6 +5809,7 @@ public static partial class ExpressionParser
 		/// <summary>
 		/// Places a lookup passed over: from the place it began at down to <paramref name="To"/>,
 		/// not including it, every declaration stood in a block ending at <paramref name="Ends"/> or before.
+		/// <see cref="Holding"/> keeps the same of the blocks it walks over, each ending there or before.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -5923,7 +5934,11 @@ public static partial class ExpressionParser
 			// position cost the blocks, and a text of n blocks with n names cost n².
 
 			if (_ordered is null)
+			{
 				Places += scopes.Count;
+
+				_passing = null;
+			}
 
 			var ordered = _ordered ??= Ordered(scopes);
 
@@ -5946,20 +5961,55 @@ public static partial class ExpressionParser
 				}
 			}
 
-			for (var at = last; at >= 0; at--)
+			// Walked back over the blocks that end before the position, and what was walked over is
+			// kept where the walk began (Jump, as Find keeps it), so that a position no block holds,
+			// asked about again, or one past it, does not walk the same blocks again: a declaration
+			// after many blocks and before one more was otherwise walked back from at every use.
+			var passing = _passing;
+			var at      = last;
+			var ends    = int.MinValue;
+			var found   = default(Scope?);
+
+			while (at >= 0)
 			{
+				if (passing is not null && at < passing.Count && passing[at].Passed == _passed && passing[at].Ends <= position)
+				{
+					ends = Math.Max(ends, passing[at].Ends);
+					at   = passing[at].To;
+
+					continue;
+				}
+
 				Places++;
 
 				if (position < ordered[at].To)
 				{
+					found = ordered[at];
+
 					(_holding ??= [])[position] = ordered[at];
 
-					return ordered[at];
+					break;
 				}
+
+				ends = Math.Max(ends, ordered[at].To);
+				at--;
 			}
 
-			return null;
+			if (at < last)
+			{
+				passing = _passing ??= [];
+
+				while (passing.Count <= last)
+					passing.Add(default);
+
+				passing[last] = new Jump(at, ends, _passed);
+			}
+
+			return found;
 		}
+
+		/// <summary>What <see cref="Holding"/> walked over, beside the blocks in <see cref="_ordered"/>.</summary>
+		List<Jump>? _passing;
 
 		/// <summary>The innermost of these extents holding a position, or none.</summary>
 		Scope? Innermost(List<Scope>? among, int position)
