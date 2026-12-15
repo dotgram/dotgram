@@ -143,6 +143,7 @@ DotGram.Sql.TransactSqlVersion.Sql2019 = 150 -> DotGram.Sql.TransactSqlVersion
 DotGram.Sql.TransactSqlVersion.Sql2022 = 160 -> DotGram.Sql.TransactSqlVersion
 DotGram.Sql.TransactSqlVersion.Sql2025 = 170 -> DotGram.Sql.TransactSqlVersion
 *REMOVED*override DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.ToString() -> string!
+override DotGram.Sql.SqlMatch<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.Standard.Sql92Parser.Match<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.Standard.SqlStandardParser.Match<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ToString() -> string!

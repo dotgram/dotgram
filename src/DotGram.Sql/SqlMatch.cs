@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Globalization;
 
 namespace DotGram.Sql;
 
@@ -87,6 +88,34 @@ public readonly struct SqlMatch<T>
 	/// that would claim trailing text the reading never looked at.
 	/// </remarks>
 	internal int? ReadingEnd => _readingEnd < 0 ? null : _readingEnd;
+
+	/// <summary>
+	/// The outcome, where it was said as <c>at</c> and the <see cref="Position"/>, then the value or why there is none:
+	/// <c>Success at 0: …</c>, <c>NoMatch at 7: Expected …</c>.
+	/// </summary>
+	/// <remarks>
+	/// The whole of it is written without regard to the culture: the position as an offset into the text, and a value
+	/// that formats itself, as the invariant culture formats it. A value's own <c>ToString</c> is called as it is, and
+	/// what it throws is thrown here. A refusal's <see cref="Error"/> is built here, as it is wherever it is asked for.
+	/// </remarks>
+	public override string ToString()
+	{
+		var said = Outcome.ToString() + " at " + Position.ToString(CultureInfo.InvariantCulture);
+
+		if (IsSuccess)
+		{
+			object? value = Value;
+
+			return said + ": " + (
+				value == null ? "null" :
+				value is IFormattable formattable ? formattable.ToString(null, CultureInfo.InvariantCulture) :
+				value.ToString());
+		}
+
+		var error = Error;
+
+		return error == null ? said : said + ": " + error;
+	}
 
 	/// <summary>A value read, from <paramref name="position"/> for <paramref name="length"/>; <paramref name="readingEnd"/> is where the reading stopped looking, or -1 where it does not say.</summary>
 	internal static SqlMatch<T> Matched(T value, int position, int length, int readingEnd)
