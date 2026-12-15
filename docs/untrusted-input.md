@@ -57,7 +57,10 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
 - **The packages.** `DotGram.Finance` reads a FIX stream a message at a time, each at most the
   context's `MaxMessageLength`, 16 MiB by default, and one field at most `MaxRetained`, also 16 MiB.
   `DotGram.ExpressionLanguage` is [not a sandbox](https://github.com/dotgram/dotgram/blob/main/src/DotGram.ExpressionLanguage/README.md#it-is-not-a-sandbox):
-  a text it reads names types and members, and reading it can already run code.
+  a text it reads names types and members, and reading it can already run code. A lambda there that
+  says no types is read once for each type a call could give it, and nested ones multiply: a text
+  whose lambdas would be read again more than a quarter of its length and 32 more times is refused,
+  and asked to write the types.
   `DotGram.QueryLanguage` is the closed alternative for queries: a text can name only the entities
   and fields the host declared, each only where the host allowed it ([the query language](query-language.md)).
 
@@ -67,7 +70,7 @@ Plainly, as of this version:
 
 - **No default limit on anything.** `MaxBufferedInputLength` is `int.MaxValue` and `MaxExtraStacks`
   is `0`, no limit, unless the grammar or the program says otherwise; the packages ship with no
-  limit set. A string input is in memory before the parse
+  limit set, apart from the expression language's count of lambdas read again, above. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until
   the longest record fits, and there is no `maxBufferedInputLength` on it: a file of one line without a line end

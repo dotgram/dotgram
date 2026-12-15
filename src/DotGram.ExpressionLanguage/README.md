@@ -108,7 +108,10 @@ method takes its type arguments from its arguments, an extension method is found
 `using`, and a lambda that says no types takes them from the overload it is handed to, so
 `a.Where(n => n > 1).Sum()` reads as it does in C#. The lambda a text IS takes them the same
 way from the delegate it is compiled to, so `Compile<Func<int, int>>("x => x * x")` reads
-with no types written at all. Where it is not C# — a method is never
+with no types written at all. Such a lambda is read once for each type the overloads could give
+it, and a lambda inside it once for each reading of the one around it; a text whose lambdas would
+be read again more than a quarter of its length and 32 more times is refused, asking for the
+types to be written. `(int n) => …` is read once, whatever the overloads. Where it is not C# — a method is never
 called with its type arguments written, and a constant is folded only across a minus — is
 written down, with the reason for each, at the top of the file below.
 

@@ -1893,9 +1893,20 @@ public static partial class ExpressionParser
 	static LambdaExpression Parse(string text, ResolutionScope scope, Type? target, Type? delegated = null)
 	{
 		var state = new State(scope) { Text = text, Target = target, Delegated = delegated };
-		var match = TryParseLambda(text, state);
+		Match<LambdaExpression> match;
 
-		if (match.IsSuccess)
+		try
+		{
+			match = TryParseLambda(text, state);
+		}
+		catch (Exception thrown) when (IsRefusal(thrown) && state.Overread is { } overread)
+		{
+			// What refused after the limit was passed is the limit's doing, whichever
+			// construction it reached first.
+			throw new FormatException(overread, thrown);
+		}
+
+		if (match.IsSuccess && state.Overread is null)
 			return match.Value!;
 
 		// A name nothing declares is refused by `Name`'s guard like anything else, and what
@@ -1959,10 +1970,20 @@ public static partial class ExpressionParser
 		catch (Exception thrown) when (IsRefusal(thrown))
 		{
 			// Where the construction that refused was written, and 0 where nothing recorded one
-			// — which is what this said of every refusal before anything did.
-			return Match<LambdaExpression>.Failed(
-				Outcome.NoMatch, thrown.Message, state.Where < 0 ? 0 : state.Where, null, null);
+			// — which is what this said of every refusal before anything did. A reading whose
+			// lambdas went past what they may be read again is refused for that, below.
+			if (state.Overread is null)
+				return Match<LambdaExpression>.Failed(
+					Outcome.NoMatch, thrown.Message, state.Where < 0 ? 0 : state.Where, null, null);
+
+			// Never returned: the limit's own refusal below takes its place.
+			match = Match<LambdaExpression>.Failed(Outcome.NoMatch, thrown.Message, 0, null, null);
 		}
+
+		// Refused where the reading that went past the limit begins, whatever the parse made of
+		// the rest of the text after it.
+		if (state.Overread is { } overread)
+			return Match<LambdaExpression>.Failed(Outcome.NoMatch, overread, state.RefusedAt, null, null);
 
 		return match.IsSuccess || state.Refused() is not { } refused
 			? match
@@ -2339,6 +2360,7 @@ public static partial class ExpressionParser
 
 		var format    = new StringBuilder();
 		var arguments = new List<Expression>();
+		var counted   = false;
 
 		foreach (var part in parts)
 		{
@@ -2346,6 +2368,15 @@ public static partial class ExpressionParser
 			{
 				format.Append(text.Replace("{", "{{").Replace("}", "}}"));
 				continue;
+			}
+
+			// A string built again reads its holes again, and a string in one of its holes is
+			// built once for every reading of that hole: each build of a string with holes is
+			// one reading for State.Reread, however many holes it has.
+			if (!counted)
+			{
+				context.Reread(part.At, input.Length);
+				counted = true;
 			}
 
 			// What a hole is read with is the reading's own state, so what that says of the last
@@ -2361,6 +2392,9 @@ public static partial class ExpressionParser
 			{
 				context.Ended = ended;
 			}
+
+			if (!match.IsSuccess && context.Overread is { } overread)
+				throw new FormatException(overread);
 
 			if (!match.IsSuccess)
 			{
@@ -4539,15 +4573,17 @@ public static partial class ExpressionParser
 		/// refused name leaves the reading with nowhere to go, and where it stops after that
 		/// is a fact about the rest of the text rather than about the mistake. `x + y` with
 		/// no `y` gives up at the end of the input, four characters past the word that is
-		/// the reason.
+		/// the reason. A reading refused for reading its lambdas again too often says that
+		/// instead, whatever else it refused: past that point, what the parse refused is the
+		/// limit's doing.
 		/// </remarks>
 		internal string? Refused()
 		{
-			return _refusal;
+			return Overread ?? _refusal;
 		}
 
 		/// <summary>Where what <see cref="Refused"/> speaks of was written.</summary>
-		internal int RefusedAt => _refusedAt;
+		internal int RefusedAt => _overreadAt >= 0 ? _overreadAt : _refusedAt;
 
 		// ── What a name written as a type means ─────────────────────────────────────
 
@@ -5740,6 +5776,8 @@ public static partial class ExpressionParser
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
+				Reread(body.At, text.Length);
+
 				var ended = Ended;
 				Match<Expression> match;
 
@@ -5752,8 +5790,10 @@ public static partial class ExpressionParser
 					Ended = ended;
 				}
 
+				// A body refused because a lambda inside it went past the limit says so, and not
+				// what the parse saw after the build that refused.
 				if (!match.IsSuccess)
-					throw new FormatException(match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));
+					throw new FormatException(Overread ?? match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));
 
 				if (match.Length != body.Length)
 					throw new FormatException(
@@ -5763,6 +5803,62 @@ public static partial class ExpressionParser
 				return Expression.Lambda(Returned(match.Value!, own), taken);
 			});
 		}
+
+		/// <summary>
+		/// One more reading of a piece of the text that has been read before, refused once there
+		/// are more of them than a text of <paramref name="length"/> characters allows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A lambda whose parameters say no types is read again for every type a call could give
+		/// them, and a lambda inside its body is read again for every reading of the body around
+		/// it. Where each call has one type to give, that is one reading a lambda; where calls
+		/// have two and the lambdas nest, it is two readings of the innermost for every level
+		/// above it, which C# itself pays as well. The readings are counted here and the text
+		/// is refused past a quarter of its length and 32 more, which nothing written by hand
+		/// comes near: every reading is a lambda's, and a lambda with the call that takes it
+		/// is longer than four characters.
+		/// </para>
+		/// <para>
+		/// An interpolated string reads its holes where it is built, and a string inside a hole
+		/// is built again for every reading of the hole, so a build of a string with holes is
+		/// counted as one reading as well — one for the whole string, however many holes it has.
+		/// </para>
+		/// <para>
+		/// Counted over the whole reading, nested ones included, and never taken back by
+		/// <see cref="Rollback"/>: it counts work done, which a reading given up has done all
+		/// the same. Once refused, every reading after it is refused before it begins, so what
+		/// is left of the parse costs what a parse with no lambdas would.
+		/// </para>
+		/// </remarks>
+		internal void Reread(int at, int length)
+		{
+			if (_overreadAt < 0)
+			{
+				_rereads++;
+
+				if (_rereads <= length / 4 + 32)
+					return;
+
+				_overreadAt = at;
+			}
+
+			throw new FormatException(TooManyRereads);
+		}
+
+		/// <summary>What to say of a reading refused by <see cref="Reread"/>, or null where none was.</summary>
+		internal string? Overread => _overreadAt < 0 ? null : TooManyRereads;
+
+		const string TooManyRereads =
+			"A lambda whose parameters say no types is read again for each type a call could give them, and the lambdas " +
+			"in this text would be read again more often than a text this long allows. Give their parameters their types: " +
+			"'(int x) => ...' rather than 'x => ...'.";
+
+		/// <summary>How many times a piece of the text was read again, nested readings included.</summary>
+		int _rereads;
+
+		/// <summary>Where the reading that went past the limit would have begun, or -1 while none has.</summary>
+		int _overreadAt = -1;
 
 		/// <summary>Whether this reading made a lambda that waits for its types.</summary>
 		bool _deferred;
