@@ -61,6 +61,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Feed(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Feed(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)
@@ -94,6 +100,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Feed(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Feed(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)
@@ -882,9 +894,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				a0 = p;
 				var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = TiedHere_DotGram(ref failure);
-				var q1 = Read_Date(p);
-				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
+				var q1 = failure.Quiet ? Read_Date(p) : ReadGiven_Date(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(18), nq1, false);
 				if (q1 < 0) return -1;
 				p = q1;
@@ -1199,9 +1209,7 @@ namespace DotGram.Snapshots
 				p = q2;
 				a1 = p;
 				var nq3 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var kq3p = failure.Position; var kq3o = failure.OutOfInput; var kq3c = TiedHere_DotGram(ref failure);
-				var q3 = Read_Amount(p);
-				if (q3 >= 0 && failure.Position <= q3 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq3p, kq3o, kq3c);
+				var q3 = failure.Quiet ? Read_Amount(p) : ReadGiven_Amount(p);
 				if (q3 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(12), nq3, false);
 				if (q3 < 0) return -1;
 				p = q3;
@@ -1567,6 +1575,31 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			public int ReadGiven_Date(int pos)
+			{
+				var kept   = failure.Position;
+				var ranOut = failure.OutOfInput;
+				var tied   = TiedHere_DotGram(ref failure);
+				var q      = Read_Date(pos);
+
+				if (q >= 0 && failure.Position <= q && failure.Position >= pos)
+					Refuse_DotGram_Gave(ref failure, kept, ranOut, tied);
+
+				return q;
+			}
+
+			public int ReadGiven_Amount(int pos)
+			{
+				var kept   = failure.Position;
+				var ranOut = failure.OutOfInput;
+				var tied   = TiedHere_DotGram(ref failure);
+				var q      = Read_Amount(pos);
+
+				if (q >= 0 && failure.Position <= q && failure.Position >= pos)
+					Refuse_DotGram_Gave(ref failure, kept, ranOut, tied);
+
+				return q;
+			}
 		}
 
 		static int RecWhole_DotGram_Feed(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out global::DotGram.Snapshots.Feed.FeedValue value)

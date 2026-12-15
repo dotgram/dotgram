@@ -63,6 +63,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = RecWhole_DotGram_Tower(text, 0, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = RecWhole_DotGram_Tower(text, 0, ref failure, out recognized);
+					}
 				}
 
 				if (end < 0)
@@ -96,6 +102,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = RecWhole_DotGram_Tower(text, 0, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = RecWhole_DotGram_Tower(text, 0, ref failure, out recognized);
+					}
 				}
 
 				if (end < 0)
@@ -185,6 +197,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+					}
 				}
 
 				var began = failure.Began;
@@ -226,6 +244,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+					}
 				}
 
 				var began = failure.Began;
@@ -338,6 +362,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+					}
 				}
 
 				var began = failure.Began;
@@ -381,6 +411,12 @@ namespace DotGram.Snapshots
 				{
 					failure = new Failure { Unasked = true, Doors = failure.Position };
 					end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+
+					if (end < 0 && failure.Position < failure.Doors)
+					{
+						failure = new Failure { Unasked = true, Doors = failure.Position };
+						end     = Rec_DotGram_Tower(text, at, ref failure, out recognized);
+					}
 				}
 
 				var began = failure.Began;

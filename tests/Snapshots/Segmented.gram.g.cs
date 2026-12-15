@@ -36,6 +36,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Args(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Args(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)
@@ -522,9 +528,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				a1 = p;
 				var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = TiedHere_DotGram(ref failure);
-				var q1 = Read_Comment(p);
-				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
+				var q1 = failure.Quiet ? Read_Comment(p) : ReadGiven_Comment(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
 				if (q1 < 0) return -1;
 				p = q1;
@@ -1030,6 +1034,18 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			public int ReadGiven_Comment(int pos)
+			{
+				var kept   = failure.Position;
+				var ranOut = failure.OutOfInput;
+				var tied   = TiedHere_DotGram(ref failure);
+				var q      = Read_Comment(pos);
+
+				if (q >= 0 && failure.Position <= q && failure.Position >= pos)
+					Refuse_DotGram_Gave(ref failure, kept, ranOut, tied);
+
+				return q;
+			}
 		}
 
 		static int RecWhole_DotGram_Args(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out global::DotGram.Snapshots.Segmented.Args value)

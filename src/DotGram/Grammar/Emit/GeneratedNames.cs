@@ -94,7 +94,7 @@ static partial class CSharpEmitter
 	/// </summary>
 	public static readonly string[] NestedKinds =
 	[
-		"Read", "ReadBody", "ReadPart#", "ReadBroken", "ReadBroken#", "RecRead", "RecReadBody", "RecWholeRead",
+		"Read", "ReadBody", "ReadPart#", "ReadBroken", "ReadBroken#", "ReadGiven", "RecRead", "RecReadBody", "RecWholeRead",
 		"RecWholeReadBody", "CountEntered", "CountScanned", "Reentering",
 	];
 

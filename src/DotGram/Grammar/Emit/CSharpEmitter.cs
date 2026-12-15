@@ -3483,6 +3483,29 @@ static partial class CSharpEmitter
 							$"{reader}(text, {begins}" +
 							$"{hands.Replace("out var recognized", "out recognized")})",
 							declare: false);
+
+						// The quiet reading of a reader gives back nothing a call of a rule the engine scans first
+						// recorded where it matched (Machine.EmitCall), so it may have got further than the recording
+						// reading does, and shut doors the recording reading never got to. Where it did, the recording
+						// reading is made once more, its doors no further than where it got: a turn tried below that
+						// refuses where it stands, so it gets at least as far again, and says what a reading with every
+						// door open says.
+						if (direct && tracing is null)
+						{
+							file.Line();
+
+							using (file.Block("if (end < 0 && failure.Position < failure.Doors)"))
+							{
+								if (rewinds)
+									file.Line("context.Rollback(mark);");
+
+								file.Line($"failure = {Again(unasked)};");
+								Reads(
+									$"{reader}(text, {begins}" +
+									$"{hands.Replace("out var recognized", "out recognized")})",
+									declare: false);
+							}
+						}
 					}
 
 					file.Line();

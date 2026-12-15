@@ -683,6 +683,19 @@ static partial class CSharpEmitter
 
 							file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
 							file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
+
+							// Once more where the quiet reading got further than the recording one, as over a string
+							// (CSharpEmitter.EmitPublication): the quiet reading of a reader gives nothing back.
+							if (compiled.Direct)
+							{
+								file.Line();
+
+								using (file.Block("if (end <= start && failure.Position < failure.Doors)"))
+								{
+									file.Line($"failure = new {FailureType} {{ {string.Join(", ", fields)} }};");
+									file.Line($"end = {BufferedMethod(publication, bytes, machine.InPlace)}(text, start{hands.Replace("out var ", "out ")});");
+								}
+							}
 						}
 
 						file.Line();
