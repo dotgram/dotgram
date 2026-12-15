@@ -312,6 +312,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.PositionalFollowSplit"/>
 	public bool PositionalFollowSplit { get => Grammar.PositionalFollowSplit; set => Grammar.PositionalFollowSplit = value; }
 
+	/// <inheritdoc cref="GrammarOptions.LineBlocks"/>
+	public bool LineBlocks { get => Grammar.LineBlocks; set => Grammar.LineBlocks = value; }
+
 	/// <inheritdoc cref="AuthorOptions.ValueStorage"/>
 	public ValueStorageKind ValueStorage { get => Author.ValueStorage; set => Author.ValueStorage = value; }
 
@@ -525,6 +528,32 @@ sealed class GrammarOptions
 	/// it where the build sets <c>DotGramPositionalFollow</c> to <c>split</c>.
 	/// </remarks>
 	public bool PositionalFollowSplit { get; set; }
+
+	/// <summary>
+	/// Whether the grammar is read with line blocks — <c>use X as …</c> and the step <c>blockline</c>
+	/// (<c>docs/internal/design/line-blocks.md</c>). An internal switch over an unfinished feature, off
+	/// by default; no attribute, MSBuild property or command-line option sets it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The parser and the binder are handed it and do nothing with it yet. Off, the generator reads,
+	/// checks and generates exactly what it did before the feature was begun.
+	/// </para>
+	/// <para>
+	/// A new option object starts from <see cref="LineBlocksByDefault"/>, which is how a test run forces
+	/// it on for every compilation without each test asking. That reaches the grammars a test compiles
+	/// while it runs, the generator driven in process among them; it does not reach the grammars generated
+	/// when a test project is built — those in <c>[Gram]</c> attributes and in the packages — which the
+	/// generator compiles in the build, where nothing sets it.
+	/// </para>
+	/// </remarks>
+	public bool LineBlocks { get; set; } = LineBlocksByDefault;
+
+	/// <summary>
+	/// What <see cref="LineBlocks"/> starts from in a new option object: off. Set only by a test assembly's
+	/// module initializer, where the test run asks for the switch forced on; product code never sets it.
+	/// </summary>
+	internal static bool LineBlocksByDefault { get; set; }
 
 	/// <summary>
 	/// How much of the text is the host's own, where the rest of it was included from

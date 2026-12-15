@@ -179,19 +179,30 @@ sealed partial class GrammarBinder
 	/// </remarks>
 	readonly int _own;
 
+	/// <summary>
+	/// Whether line blocks are read (<see cref="GrammarOptions.LineBlocks"/>). Nothing is bound
+	/// differently for it yet.
+	/// </summary>
+	readonly bool _lineBlocks;
+
 	/// <summary>The target language's name, for what is said of a name reached with <c>@</c>.</summary>
 	string HostLanguage => _language.Wording.Name;
 
-	GrammarBinder(ITargetLanguage language, int own)
+	GrammarBinder(ITargetLanguage language, int own, bool lineBlocks)
 	{
-		_language = language;
-		_own      = own;
+		_language   = language;
+		_own        = own;
+		_lineBlocks = lineBlocks;
 	}
 
 	/// <param name="file">The grammar as it was parsed.</param>
 	/// <param name="language">The language the parser is generated in, which also answers for the host.</param>
 	/// <param name="own">Where the author's own text ends, where grammars were joined after it.</param>
-	public static GrammarModel BindIn(GrammarFile file, ITargetLanguage language, int? own = null)
+	/// <param name="lineBlocks">
+	/// Whether line blocks are read (<see cref="GrammarOptions.LineBlocks"/>); off for every caller but the
+	/// compiler, which passes its option.
+	/// </param>
+	public static GrammarModel BindIn(GrammarFile file, ITargetLanguage language, int? own = null, bool lineBlocks = false)
 	{
 		if (file is null)
 			throw new ArgumentNullException(nameof(file));
@@ -200,7 +211,7 @@ sealed partial class GrammarBinder
 			throw new ArgumentNullException(nameof(language));
 
 		// What every stage below asks the host about a type is asked of the type an alias names.
-		var binder   = new GrammarBinder(language.WithAliases(HostAliases.Of(file)), own ?? int.MaxValue);
+		var binder   = new GrammarBinder(language.WithAliases(HostAliases.Of(file)), own ?? int.MaxValue, lineBlocks);
 		var standard = binder.CreateBuiltIn();
 		var global   = new GrammarNamespace("", standard);
 
