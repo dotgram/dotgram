@@ -7,7 +7,7 @@ namespace DotGram.Sql;
 /// The refusal of a <c>Parse</c> method of <see cref="SqlParserExtensions"/>: the text is not read, and the message says
 /// where and why. The <c>TryParse</c> methods answer the same refusal as a <see cref="SqlMatch{T}"/> instead.
 /// </summary>
-internal sealed class SqlParseException : FormatException
+public sealed class SqlParseException : FormatException
 {
 	SqlParseException(string message, int position)
 		: base(message)
