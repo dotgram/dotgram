@@ -963,7 +963,13 @@ sealed partial class Machine
 
 			// A success read inside a look recorded nothing it refused on the way, and its end is kept
 			// complemented: it answers inside a look, and a reading outside one reads the rule again.
-			var recorded = looked ? " && (kept[keptAt] >= 0 || failure.Looking > 0)" : "";
+			// Where the reading could not tell its own marks from those it found (KeptLeft), the cell
+			// holds what it found, complemented, and answers only where the marks stand at least as far.
+			var recorded = looked
+				? " && (kept[keptAt] >= 0 || failure.Looking > 0)" +
+				  $" && (kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2] >= 0 || failure.OutOfInput >= ~kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2])" +
+				  $" && (kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2 + 1] >= 0 || failure.Looked >= ~kept[{_lookMarks[cell]} * keptRun + (pos - memoAt) * 2 + 1])"
+				: "";
 
 			using (file.Block($"if (({(sameWord ? "word" : $"memo[{MemoIndex(KeptSlot(cell))}]")} & {MemoBit(KeptSlot(cell))}) != 0{built}{recorded})"))
 			{
@@ -1040,14 +1046,12 @@ sealed partial class Machine
 		// (EmitLookahead), and a hit reads nothing. So a look's cell keeps beside it what the reading
 		// left marked, which a hit leaves again: how far the input ran out, where the reading moved
 		// that mark, and how far a refusal at the end got, where it moved that one. Both only move
-		// forward, so a mark the reading did not move it either left at or short of where it found it;
-		// and where it found the mark past where it began, or a refusal at the end already counted,
-		// what it left there cannot be told apart, and nothing is stored.
-		if (looked)
-		{
-			when.Add("(failure.OutOfInput > keptOut || keptOut <= pos)");
-			when.Add($"(failure.Looked > keptLooked || keptLooked == 0 || !({RawPast("(keptLooked - 1)")}))");
-		}
+		// forward, so a mark the reading did not move it either left at or short of where it found it.
+		// Where it found the mark past where it began, or a refusal at the end already counted, what it
+		// left there cannot be told apart: the cell keeps what it found, complemented, and answers only
+		// a reading that finds the marks at least that far, for which what the reading left changes
+		// nothing. Not storing it would leave every level of a nest read twice wherever something read
+		// first had already marked the input past the nest.
 
 		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
 
@@ -1055,12 +1059,12 @@ sealed partial class Machine
 
 		if (looked)
 		{
-			using (file.Block($"if ({string.Join(" && ", when)})"))
+			using (file.Block(when.Count > 0 ? $"if ({string.Join(" && ", when)})" : ""))
 			{
 				file.Line(store);
 				file.Line(
-					$"KeptMarks(pos, {_lookMarks[cell]}, failure.OutOfInput > keptOut ? failure.OutOfInput : 0, " +
-					$"failure.Looked > keptLooked && {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0);");
+					$"KeptMarks(pos, {_lookMarks[cell]}, failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
+					$"failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
 			}
 		}
 		else

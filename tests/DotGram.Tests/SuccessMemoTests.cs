@@ -317,6 +317,46 @@ public sealed class SuccessMemoTests
 		"parse Start\n";
 
 	/// <summary>
+	/// The look's pair again, where something read before the nest marks the input past it: the first
+	/// alternative of <c>S</c> reads everything after the slash and wants three dots there, which a
+	/// text ending in two dots refuses at the end, in a look, before the second alternative reads the
+	/// nested level. Every level after that finds the input marked past where it begins, by what its
+	/// own first alternative marks again.
+	/// </summary>
+	const string LookedPastTheNest =
+		Lexical +
+		"Start : @string = v: V & eof => @(v)\n" +
+		"V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @(\"[\" + s + \"]\") | n: Lexical.Name => @(n)\n" +
+		"S : @string = n: Lexical.Name & '/' & Rest => @(n + \"/...\") | n: Lexical.Name & '/' & v: V => @(n + \"/\" + v) | n: Lexical.Name & '=' => @(n + \"=\")\n" +
+		"Rest = ('[' | '!' | Lexical.Name | '/' | ']' | '=')* & ?=('.' & '.' & '.') & '.'\n" +
+		"parse Start\n";
+
+	static string MarkedNest(int depth, string tail)
+	{
+		return string.Concat(Enumerable.Repeat("[! a / ", depth)) + "[! a =]" + string.Concat(Enumerable.Repeat("]", depth)) + tail;
+	}
+
+	/// <summary>
+	/// A level that finds the input already marked past where it begins, by a mark it leaves itself, cannot
+	/// tell its own from what it found; its success is still remembered, for the readings that find the
+	/// mark as far, which are all the ones that read it again here.
+	/// </summary>
+	[Fact]
+	public void What_a_look_read_is_remembered_where_the_input_was_marked_past_it()
+	{
+		var with = Compiled(LookedPastTheNest, keeps: true, counts: true);
+
+		foreach (var tail in new[] { "", " . .", " ." })
+		{
+			long[] remembered = [.. new[] { 4, 8, 16 }.Select(n => Entries(with, MarkedNest(n, tail), accepted: tail.Length == 0))];
+
+			Assert.True(
+				remembered[2] <= 2.2 * remembered[1] && remembered[1] <= 2.2 * remembered[0],
+				$"With the memo, tail '{tail}': {string.Join(", ", remembered)} rule entries at 4, 8 and 16 levels.");
+		}
+	}
+
+	/// <summary>
 	/// Every short text over the shape's own tokens, and every prefix of a few deep nests
 	/// with each token in turn replaced by every other: the reader with what a look remembered
 	/// answers as the one without it, the outcome and its place included. A success answered from
@@ -327,20 +367,22 @@ public sealed class SuccessMemoTests
 	[InlineData(nameof(LookedPair))]
 	[InlineData(nameof(LookedRefusable))]
 	[InlineData(nameof(LookedStarved))]
+	[InlineData(nameof(LookedPastTheNest))]
 	public void Every_short_text_reads_alike_with_what_a_look_remembered(string name)
 	{
 		var grammar = name switch
 		{
 			nameof(LookedPair)      => LookedPair,
 			nameof(LookedRefusable) => LookedRefusable,
-			_                       => LookedStarved,
+			nameof(LookedStarved)   => LookedStarved,
+			_                       => LookedPastTheNest,
 		};
 		var with    = Compiled(grammar, keeps: true);
 		var without = Compiled(grammar, keeps: false);
 
 		Assert.Contains("Kept(pos", Compile(grammar, keeps: true).Source, StringComparison.Ordinal);
 
-		string[] tokens = grammar == LookedStarved ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
+		string[] tokens = grammar == LookedStarved || grammar == LookedPastTheNest ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
 
 		var texts = new HashSet<string>(StringComparer.Ordinal) { "" };
 		var level = new List<string> { "" };
@@ -351,7 +393,9 @@ public sealed class SuccessMemoTests
 			texts.UnionWith(level);
 		}
 
-		string[] nests = grammar == LookedStarved
+		string[] nests = grammar == LookedPastTheNest
+			? ["[ ! a / [ ! a / [ ! a = ] ] ] . .", "[ ! a / [ ! a / [ ! a / [ ! a = ] ] ] ] .", "[ ! a / [ a / [ ! a = ] ] ] . . ."]
+			: grammar == LookedStarved
 			? ["[ ! a / [ ! a / [ ! a = ] . . . ] . . . ]", "[ ! a / [ ! a / [ ! a / [ ! a = ] ] . . . ] ]", "[ ! a / [ a / [ ! a = ] . . . ] . . . ]"]
 			: ["[ ! a / [ ! a / [ ! a / a ; ] ] ]", "[ ! a / [ ! a / [ ! a ; ] ] ]", "[ ! a / [ ! a / [ ! a / a ] ] ]", "[ ! a / [ a / [ ! a / a ; ] ] ]"];
 
