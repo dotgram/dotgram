@@ -104,7 +104,10 @@ namespace DotGram.Grammar.Emit;
 /// reads is kept for its pair, and its success inside the look is stored as well, its end
 /// complemented: a reading that recorded nothing it refused on the way. Such a cell answers only
 /// inside a look, where nothing is recorded either; a reading outside one reads the rule again to
-/// record what it refused. Every level is then read once inside the looks and once after them. The
+/// record what it refused. A hit reads nothing, and a look refused around it is starved by what the
+/// reading it stands for ran out at or was refused at the end of the input; so beside such a cell is
+/// kept what the reading left marked, and a hit leaves it again. Every level is then read once
+/// inside the looks and once after them. The
 /// look's body is counted around as an earlier alternative is, and where the rule it reads is no
 /// entry of the failure memo, it is remembered for the look alone, with a failure bit and a cell,
 /// under the same contract, and answers no other choice. A cell kept for no look is written as it
@@ -501,6 +504,7 @@ sealed partial class Machine
 	{
 		_keptFor.Clear();
 		_lookCells.Clear();
+		_lookMarks.Clear();
 
 		if (SharedChoices is null || reach is null || !MemoisesSuccesses || Tracing is not null || Carrier is not ImmediateCarrier { Holds: false })
 			return;
@@ -574,7 +578,17 @@ sealed partial class Machine
 				if (looks.Contains(rule))
 					_lookCells.Add(_kept[rule]);
 			}
+
+		foreach (var cell in _lookCells.OrderBy(static one => one))
+			_lookMarks[cell] = _kept.Count + _lookMarks.Count;
 	}
+
+	/// <summary>
+	/// Beside each cell kept for a look's pair, a run of its own after the cells: what the reading it
+	/// stands for left marked — how far the input ran out, and how far a refusal at the end got — so
+	/// that a hit leaves what the reading would have (<see cref="KeptLeft"/>).
+	/// </summary>
+	readonly Dictionary<int, int> _lookMarks = [];
 
 	/// <summary>
 	/// The cells kept for a look's pair: a success read inside the look is stored there too, as read
@@ -875,7 +889,7 @@ sealed partial class Machine
 		file.Line($"ways.Memoise(pos, (text.Length - pos + 1) * {MemoWords});");
 
 		if (Keeps)
-			file.Line($"ways.KeepRoom({_kept.Count}, text.Length - pos + 1);");
+			file.Line($"ways.KeepRoom({_kept.Count + _lookMarks.Count}, text.Length - pos + 1);");
 	}
 
 	/// <summary>The register a remembered rule's value is handed through, or null where it has none.</summary>
@@ -964,11 +978,29 @@ sealed partial class Machine
 				if (register is not null)
 					file.Line($"{(unbuilt ? "if (unbuilt == 0) " : "")}{register} = kept[keptAt + 1] >= 0 ? ({_results.ValueOf(rule)})ways.KeptValues[kept[keptAt + 1]]! : default!;");
 
+				// What the reading left marked, left again: a look refused around this one is starved by it.
+				if (looked)
+				{
+					file.Line($"var marksAt = {_lookMarks[cell]} * keptRun + (pos - memoAt) * 2;");
+					file.Line();
+					file.Line("if (kept[marksAt] > failure.OutOfInput) failure.OutOfInput = kept[marksAt];");
+					file.Line("if (kept[marksAt + 1] > failure.Looked) failure.Looked = kept[marksAt + 1];");
+					file.Line();
+				}
+
 				file.Line(looked ? "return kept[keptAt] >= 0 ? kept[keptAt] : ~kept[keptAt];" : "return kept[keptAt];");
 			}
 		}
 
 		file.Line();
+
+		// The marks as this reading found them, so that the store can tell what the reading itself left (KeptLeft).
+		if (looked)
+		{
+			file.Line("var keptOut    = failure.OutOfInput;");
+			file.Line("var keptLooked = failure.Looked;");
+			file.Line();
+		}
 	}
 
 	/// <summary>The one place a remembered rule's body succeeds through: the success written down, then returned.</summary>
@@ -1004,10 +1036,38 @@ sealed partial class Machine
 		if (!looked)
 			when.Add($"p - pos >= {KeptSpan}");
 
+		// A look refused is starved where its body ran out or was refused at the end of the input
+		// (EmitLookahead), and a hit reads nothing. So a look's cell keeps beside it what the reading
+		// left marked, which a hit leaves again: how far the input ran out, where the reading moved
+		// that mark, and how far a refusal at the end got, where it moved that one. Both only move
+		// forward, so a mark the reading did not move it either left at or short of where it found it;
+		// and where it found the mark past where it began, or a refusal at the end already counted,
+		// what it left there cannot be told apart, and nothing is stored.
+		if (looked)
+		{
+			when.Add("(failure.OutOfInput > keptOut || keptOut <= pos)");
+			when.Add($"(failure.Looked > keptLooked || keptLooked == 0 || !({RawPast("(keptLooked - 1)")}))");
+		}
+
 		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
 
 		file.Line("Kept:");
-		file.Line(when.Count > 0 ? $"if ({string.Join(" && ", when)}) {store}" : store);
+
+		if (looked)
+		{
+			using (file.Block($"if ({string.Join(" && ", when)})"))
+			{
+				file.Line(store);
+				file.Line(
+					$"KeptMarks(pos, {_lookMarks[cell]}, failure.OutOfInput > keptOut ? failure.OutOfInput : 0, " +
+					$"failure.Looked > keptLooked && {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0);");
+			}
+		}
+		else
+		{
+			file.Line(when.Count > 0 ? $"if ({string.Join(" && ", when)}) {store}" : store);
+		}
+
 		file.Line("return p;");
 		file.Line();
 	}
@@ -1035,6 +1095,24 @@ sealed partial class Machine
 				header.Line();
 				header.Line("kept[keptAt]     = end;");
 				header.Line("kept[keptAt + 1] = !built ? -2 : value == null ? -1 : ways.Keep(value);");
+			}
+		}
+
+		if (_lookMarks.Count == 0)
+			return;
+
+		header.Line();
+		header.Line("/// <summary>What a reading kept for a look's pair left marked, beside its cell: how far the input ran out, and how far a refusal at the end got, or 0 (Machine.Memo.cs).</summary>");
+
+		using (header.Block("void KeptMarks(int pos, int marks, int outOfInput, int looked)"))
+		{
+			header.Line("var at = (pos - memoAt) * 2;");
+			header.Line();
+
+			using (header.Block("if ((uint)at < (uint)keptRun)"))
+			{
+				header.Line("kept[marks * keptRun + at]     = outOfInput;");
+				header.Line("kept[marks * keptRun + at + 1] = looked;");
 			}
 		}
 	}

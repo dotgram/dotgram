@@ -290,6 +290,113 @@ public sealed class SuccessMemoTests
 		Assert.Equal(without, with);
 	}
 
+	/// <summary>
+	/// The look's pair again, where the rule the look reads can be refused after a nested level of it
+	/// succeeded: <c>S</c> reads a name and a nested <c>V</c>, or a name and <c>;</c>. A level that tried
+	/// the nest, was refused at the end of the input and read <c>a ;</c> instead succeeded having been
+	/// refused at the end; the level around it, refused after that, leaves its look starved.
+	/// </summary>
+	const string LookedRefusable =
+		Lexical +
+		"Start : @string = v: V & eof => @(v)\n" +
+		"V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @(\"[\" + s + \"]\") | n: Lexical.Name => @(n)\n" +
+		"S : @string = n: Lexical.Name & '/' & v: V => @(n + \"/\" + v) | n: Lexical.Name & ';' => @(n + \";\")\n" +
+		"parse Start\n";
+
+	/// <summary>
+	/// The same, where a level that succeeds was refused at the end of the input on the way: <c>S</c>
+	/// ends with an optional <c>. . .</c>, which a text that stops after two dots tries to the end
+	/// and gives up. The level around it then wants <c>]</c> at the first dot and is refused there,
+	/// short of the end, and its look is starved only by what the level inside it was refused at.
+	/// </summary>
+	const string LookedStarved =
+		Lexical +
+		"Start : @string = v: V & eof => @(v)\n" +
+		"V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @(\"[\" + s + \"]\") | n: Lexical.Name => @(n)\n" +
+		"S : @string = n: Lexical.Name & '/' & v: V & ('.' & '.' & '.')? => @(n + \"/\" + v) | n: Lexical.Name & '=' => @(n + \"=\")\n" +
+		"parse Start\n";
+
+	/// <summary>
+	/// Every short text over the shape's own tokens, and every prefix of a few deep nests
+	/// with each token in turn replaced by every other: the reader with what a look remembered
+	/// answers as the one without it, the outcome and its place included. A success answered from
+	/// a look's cell reads nothing, so whatever the reading it stands for was refused at the end of
+	/// the input has to come from the cell, or a look refused around it is no longer starved.
+	/// </summary>
+	[Theory]
+	[InlineData(nameof(LookedPair))]
+	[InlineData(nameof(LookedRefusable))]
+	[InlineData(nameof(LookedStarved))]
+	public void Every_short_text_reads_alike_with_what_a_look_remembered(string name)
+	{
+		var grammar = name switch
+		{
+			nameof(LookedPair)      => LookedPair,
+			nameof(LookedRefusable) => LookedRefusable,
+			_                       => LookedStarved,
+		};
+		var with    = Compiled(grammar, keeps: true);
+		var without = Compiled(grammar, keeps: false);
+
+		Assert.Contains("Kept(pos", Compile(grammar, keeps: true).Source, StringComparison.Ordinal);
+
+		string[] tokens = grammar == LookedStarved ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
+
+		var texts = new HashSet<string>(StringComparer.Ordinal) { "" };
+		var level = new List<string> { "" };
+
+		for (var length = 1; length <= (tokens.Length > 6 ? 6 : 7); length++)
+		{
+			level = [.. level.SelectMany(text => tokens.Select(token => text.Length == 0 ? token : text + " " + token))];
+			texts.UnionWith(level);
+		}
+
+		string[] nests = grammar == LookedStarved
+			? ["[ ! a / [ ! a / [ ! a = ] . . . ] . . . ]", "[ ! a / [ ! a / [ ! a / [ ! a = ] ] . . . ] ]", "[ ! a / [ a / [ ! a = ] . . . ] . . . ]"]
+			: ["[ ! a / [ ! a / [ ! a / a ; ] ] ]", "[ ! a / [ ! a / [ ! a ; ] ] ]", "[ ! a / [ ! a / [ ! a / a ] ] ]", "[ ! a / [ a / [ ! a / a ; ] ] ]"];
+
+		foreach (var deep in nests)
+		{
+			var words = deep.Split(' ');
+
+			for (var cut = 1; cut <= words.Length; cut++)
+			{
+				for (var at = 0; at < cut; at++)
+				{
+					foreach (var token in tokens)
+					{
+						var changed = words.Take(cut).ToArray();
+
+						changed[at] = token;
+						texts.Add(string.Join(" ", changed));
+					}
+				}
+			}
+		}
+
+		var differing = texts
+			.Select(text => (Text: text, With: Outcome(with, text), Without: Outcome(without, text)))
+			.Where(static one => one.With != one.Without)
+			.Take(10)
+			.ToList();
+
+		Assert.True(differing.Count == 0, $"{name}, {texts.Count} texts; first that differ:\n" + string.Join("\n", differing.Select(static one => $"'{one.Text}': with {one.With}, without {one.Without}")));
+
+		static string Outcome(Assembly assembly, string input)
+		{
+			var match = assembly.GetType("Grammar")!.GetMethod("TryParseStart", [typeof(string)])!.Invoke(null, [input])!;
+
+			object? Read(string member)
+			{
+				return match.GetType().GetProperty(member)!.GetValue(match);
+			}
+
+			return (bool)Read("IsSuccess")!
+				? $"ok {Read("Value")}"
+				: $"{Read("Outcome")}@{Read("Position")}: {Read("Error")}";
+		}
+	}
+
 	/// <summary>The look's pair is remembered by the rule the look reads, which is no entry of the recursion's failure memo on its own.</summary>
 	[Fact]
 	public void The_rule_a_look_reads_is_remembered_for_its_pair()
