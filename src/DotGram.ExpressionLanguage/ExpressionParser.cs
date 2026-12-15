@@ -2372,10 +2372,12 @@ public static partial class ExpressionParser
 
 			// A string built again reads its holes again, and a string in one of its holes is
 			// built once for every reading of that hole: each build of a string with holes is
-			// one reading for State.Reread, however many holes it has.
+			// one reading for State.Reread, however many holes it has. Its characters are not
+			// counted: strings nested in holes are read again a level at a time, as deep as they
+			// are written, which costs the square of the depth and no more.
 			if (!counted)
 			{
-				context.Reread(part.At, input.Length);
+				context.Reread(part.At, 0, input.Length);
 				counted = true;
 			}
 
@@ -5776,7 +5778,7 @@ public static partial class ExpressionParser
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
-				Reread(body.At, text.Length);
+				Reread(body.At, body.Length, text.Length);
 
 				var ended = Ended;
 				Match<Expression> match;
@@ -5805,8 +5807,9 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>
-		/// One more reading of a piece of the text that has been read before, refused once there
-		/// are more of them than a text of <paramref name="length"/> characters allows.
+		/// One more reading of <paramref name="read"/> characters of the text that have been read
+		/// before, refused once there are more of them than a text of <paramref name="length"/>
+		/// characters allows.
 		/// </summary>
 		/// <remarks>
 		/// <para>
@@ -5825,19 +5828,27 @@ public static partial class ExpressionParser
 		/// counted as one reading as well — one for the whole string, however many holes it has.
 		/// </para>
 		/// <para>
+		/// A reading costs what it reads, so the characters of the bodies read again are counted
+		/// as well, and refused past 128 times the text's length: a few readings of a long body
+		/// cost as much as many of a short one. A lambda read once is read again only by the lambdas around
+		/// it, so a nest of such lambdas reads about half the text again for every level of it,
+		/// and one of 64 levels, two lambdas a level, stays at half of that.
+		/// </para>
+		/// <para>
 		/// Counted over the whole reading, nested ones included, and never taken back by
 		/// <see cref="Rollback"/>: it counts work done, which a reading given up has done all
 		/// the same. Once refused, every reading after it is refused before it begins, so what
 		/// is left of the parse costs what a parse with no lambdas would.
 		/// </para>
 		/// </remarks>
-		internal void Reread(int at, int length)
+		internal void Reread(int at, int read, int length)
 		{
 			if (_overreadAt < 0)
 			{
 				_rereads++;
+				_reread += read;
 
-				if (_rereads <= length / 4 + 32)
+				if (_rereads <= length / 4 + 32 && _reread <= 128L * length)
 					return;
 
 				_overreadAt = at;
@@ -5856,6 +5867,9 @@ public static partial class ExpressionParser
 
 		/// <summary>How many times a piece of the text was read again, nested readings included.</summary>
 		int _rereads;
+
+		/// <summary>How many characters those readings read, nested readings included.</summary>
+		long _reread;
 
 		/// <summary>Where the reading that went past the limit would have begun, or -1 while none has.</summary>
 		int _overreadAt = -1;
