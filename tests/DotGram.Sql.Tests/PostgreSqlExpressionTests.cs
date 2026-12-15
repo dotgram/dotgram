@@ -1205,7 +1205,7 @@ public sealed class PostgreSqlExpressionTests
 		var located = (Statement.Select)PostgreSqlParser.Located.ParseStatement(text);
 		var source  = Assert.IsType<TableSource.Subquery>(((Query.Select)located.Query).From!.Sources[0]);
 
-		Assert.True(source.Query.Span.Known, $"{text}: {source.Query}");
+		Assert.True(source.Query.Span.IsKnown, $"{text}: {source.Query}");
 		Assert.Equal(expected, text.Substring(source.Query.Span.At, source.Query.Span.Length));
 	}
 
@@ -1237,7 +1237,7 @@ public sealed class PostgreSqlExpressionTests
 		});
 
 		Assert.NotNull(node);
-		Assert.True(node.Span.Known, $"{text}: {node}");
+		Assert.True(node.Span.IsKnown, $"{text}: {node}");
 		Assert.Equal(expected, text.Substring(node.Span.At, node.Span.Length));
 	}
 
@@ -1267,12 +1267,12 @@ public sealed class PostgreSqlExpressionTests
 
 		Assert.Equal(plain, located);
 		Assert.NotNull(array);
-		Assert.True(array.Span.Known, $"{text}: {array}");
+		Assert.True(array.Span.IsKnown, $"{text}: {array}");
 		Assert.Equal(expected, text.Substring(array.Span.At, array.Span.Length));
 
 		if (setOf is not null)
 		{
-			Assert.True(setOf.Span.Known, $"{text}: {setOf}");
+			Assert.True(setOf.Span.IsKnown, $"{text}: {setOf}");
 			Assert.Equal("SETOF " + expected, text.Substring(setOf.Span.At, setOf.Span.Length));
 		}
 	}
@@ -1286,7 +1286,7 @@ public sealed class PostgreSqlExpressionTests
 		var located = PostgreSqlParser.Located.ParseStatement(text);
 
 		Assert.Equal(plain, located);
-		Assert.True(located.Span.Known);
-		Assert.True(((Statement.Select)located).Query.Span.Known);
+		Assert.True(located.Span.IsKnown);
+		Assert.True(((Statement.Select)located).Query.Span.IsKnown);
 	}
 }
