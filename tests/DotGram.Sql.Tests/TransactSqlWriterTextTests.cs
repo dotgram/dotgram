@@ -287,7 +287,7 @@ public sealed class TransactSqlWriterTextTests
 
 		// And the reading that was not asked for locations keeps none, which is the whole
 		// point of there being two.
-		Assert.False(TransactSqlParser.ParseStatement(input).Span.Known);
+		Assert.False(TransactSqlParser.ParseStatement(input).Span.IsKnown);
 
 		Assert.Equal(input, Cut(input, read.Span));
 		Assert.Equal(input, Cut(input, query.Span));

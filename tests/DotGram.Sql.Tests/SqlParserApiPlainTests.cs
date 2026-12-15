@@ -69,7 +69,7 @@ public abstract class SqlParserApiPlainTests(ITestOutputHelper output, int part)
 		Assert.True(accepted > (version == StandardSqlVersion.Sql92 ? 1_000 : 5_000) / Parts, $"{accepted} readings accepted");
 
 		foreach (var text in texts)
-			Assert.DoesNotContain(Spans(SqlParser.StandardSql(version, Located).TryParseSql(text).Value ?? []), static span => span.Known);
+			Assert.DoesNotContain(Spans(SqlParser.StandardSql(version, Located).TryParseSql(text).Value ?? []), static span => span.IsKnown);
 	}
 
 	/// <summary>

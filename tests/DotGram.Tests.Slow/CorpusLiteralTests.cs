@@ -110,7 +110,7 @@ public sealed class CorpusLiteralTests
 			SqlWalker.Walk(tree, node =>
 			{
 				if (node is LiteralValue literal and (LiteralValue.String or LiteralValue.Binary or LiteralValue.BitString or LiteralValue.DateTime or LiteralValue.Interval or LiteralValue.Typed)
-					&& literal.Span.Known)
+					&& literal.Span.IsKnown)
 				{
 					Checked++;
 

@@ -47,7 +47,7 @@ static partial class Build
 
 			var made = held.Resolved();
 
-			if (locating && held.Read is { Known: true } span)
+			if (locating && held.Read is { IsKnown: true } span)
 				made.Locate(span.At, span.Length);
 
 			return made;
@@ -723,7 +723,7 @@ static partial class Build
 		/// </summary>
 		public static Ast.Expression Text(string text)
 		{
-			if (text.Contains("'.'") && Ast.QuotedText.String(Ast.SqlDialect.TransactSql, text, null, out _, out _) is null)
+			if (text.Contains("'.'") && Ast.QuotedText.String(SqlDialect.TransactSql, text, null, out _, out _) is null)
 				return new Literal("WebMethodName", text);
 
 			return StringOf(text);
@@ -753,7 +753,7 @@ static partial class Build
 				written      = token.Substring(quote);
 			}
 
-			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, written, null, out var national, out var plain)
+			var value = Ast.QuotedText.String(SqlDialect.TransactSql, written, null, out var national, out var plain)
 				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.LiteralValue.String(value, national, characterSet) { Spelling = Ast.QuotedText.Spelling(written, plain) };
@@ -765,11 +765,11 @@ static partial class Build
 		/// </summary>
 		public static Ast.Expression Hex(string text)
 		{
-			var dialect = text[0] == '0' ? Ast.SqlDialect.TransactSql : Ast.SqlDialect.Standard;
+			var dialect = text[0] == '0' ? SqlDialect.TransactSql : SqlDialect.StandardSql;
 			var digits  = Ast.QuotedText.Binary(dialect, text, out var plain)
 				?? throw new ArgumentException($"`{text}` is no binary string T-SQL reads.", nameof(text));
 
-			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == Ast.SqlDialect.TransactSql) };
+			return new Ast.LiteralValue.Binary(digits) { Spelling = Ast.QuotedText.Spelling(text, plain && dialect == SqlDialect.TransactSql) };
 		}
 
 		public static Ast.Expression Bit()
@@ -798,7 +798,7 @@ static partial class Build
 		/// </summary>
 		public static Ast.Identifier StringName(string token)
 		{
-			var value = Ast.QuotedText.String(Ast.SqlDialect.TransactSql, token, null, out var national, out _)
+			var value = Ast.QuotedText.String(SqlDialect.TransactSql, token, null, out var national, out _)
 				?? throw new ArgumentException($"`{token}` is no string T-SQL reads.", nameof(token));
 
 			return new Ast.Identifier(value, national ? Ast.IdentifierStyle.NationalString : Ast.IdentifierStyle.String);
@@ -1657,11 +1657,11 @@ static partial class Build
 			var head = SpanOf(first);
 			var tail = SpanOf(last);
 
-			if (!head.Known && !tail.Known)
+			if (!head.IsKnown && !tail.IsKnown)
 				return made;
 
-			var from = head.Known ? head : tail;
-			var to   = tail.Known ? tail : head;
+			var from = head.IsKnown ? head : tail;
+			var to   = tail.IsKnown ? tail : head;
 
 			((ISqlLocatable)made).Locate(from.At, to.End - from.At, from.At);
 
