@@ -208,11 +208,22 @@ static class DiagnosticCatalog
 	/// nothing else takes it, and it goes into both once a build can report it.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// GRAM5020 is what a target language that cannot do what a publication needs says of it
 	/// (<see cref="TargetCapabilities"/>); C#, the one language a parser is generated in, can do all of it.
+	/// </para>
+	/// <para>
+	/// GRAM2028, GRAM2029 and GRAM3026 are said only where line blocks are read, which no build asks for
+	/// until they are published (<see cref="GrammarOptions.LineBlocks"/>): a malformed block binding, a block
+	/// binding where an operand goes, and — for as long as the later stages do not compile them — that they
+	/// are not compiled yet.
+	/// </para>
 	/// </remarks>
 	public static IReadOnlyCollection<string> Internal { get; } = new HashSet<string>(StringComparer.Ordinal)
 	{
+		"GRAM2028",
+		"GRAM2029",
+		"GRAM3026",
 		"GRAM5020",
 	};
 

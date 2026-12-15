@@ -131,7 +131,8 @@ takes for a binding is a syntax error today**: no grammar that compiles now chan
    meaning;
 3. the token after it can begin an operand (an identifier, a literal, `[`, `@`, a binding `$name:`, `?=`, `?!`, …)
    and is **not** `:` (a capture named `use`), **not** one of the suffix words that may follow a reference today
-   (`with`, `recover`, `as`), and **not** `(` or `{`;
+   (`with`, `recover`, `as`), **not** `(` or `{`, and, inside a `switch`'s braces, **not** `case` or `default`, which
+   begin the next label there (a case's body may end without `;`: `case 0: use case 1: …`);
 4. for `(` and `{` — `use(a)` and `use{2}` are a call and a count of a rule named `use` today — the bracket is scanned
    to its match, bounded as `StartsParameterizedRule` bounds its scan, and the binding is taken only if `as` follows
    the match: `use (Marker & Gap) as indent`, `use { ' '+ } as indent`.
@@ -139,6 +140,11 @@ takes for a binding is a syntax error today**: no grammar that compiles now chan
 This is the way `parse` and `find` are recognised (`AtPublication`): by what follows the word, never by the word
 alone. The language's boundary rule is what makes it safe: an operand after an operand needs a connector, so `use`
 followed by an operand is an error in every grammar today.
+
+A directive's target is the one place where `use` may be followed by words that are not a connector: the directive's
+own, `parse use stream`, `parse use yield`, `parse use(a) as U`. A binding is never a directive's target, so there the
+question below is not asked at all and the target is read as it always was; a binding inside a bracketed target,
+`parse (use QuoteMark as prefix & Blocks) as Quote`, is an element of the group and is read as one.
 
 The same question is asked where an operand, not an element, is read — right of `~`, after a capture's `:`, under a
 look-ahead, as a quantified operand: a `use` that would open a binding there is told that a binding is not an operand,

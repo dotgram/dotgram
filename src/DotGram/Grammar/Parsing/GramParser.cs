@@ -21,7 +21,7 @@ namespace DotGram.Grammar.Parsing;
 /// operand needs an explicit connector and no expression can end there.
 /// </para>
 /// </remarks>
-sealed class GramParser
+sealed partial class GramParser
 {
 	public const string ExpectedToken       = "GRAM2001";
 	public const string ExpectedDeclaration = "GRAM2002";
@@ -108,6 +108,21 @@ sealed class GramParser
 	/// <c>@</c> without a mark, or a mark where a value goes.
 	/// </summary>
 	public const string ReadLengthMark       = "GRAM2027";
+
+	/// <summary>
+	/// A block binding written wrongly (<c>GramParser.LineBlocks.cs</c>): more than one operand before its
+	/// <c>as</c>, no <c>as</c>, a role that is none of the three, nothing after <c>in</c>, <c>~</c> after the
+	/// short form, or <c>recover</c> on what opens the block. Reported only where line blocks are read, and
+	/// not in the reference until they are published (<see cref="DiagnosticCatalog.Internal"/>).
+	/// </summary>
+	public const string MalformedBlockBinding = "GRAM2028";
+
+	/// <summary>
+	/// A block binding where an operand is read — right of <c>~</c>, after a capture's <c>:</c>, under a
+	/// look-ahead, as what <c>recover</c> skips to — or with a quantifier, <c>with</c> or <c>recover</c> after
+	/// its role. Internal as <see cref="MalformedBlockBinding"/> is.
+	/// </summary>
+	public const string BlockBindingNotOperand = "GRAM2029";
 
 	/// <summary>
 	/// The deepest the parser goes into what nests: an operand inside another (a group, braces, a
@@ -909,8 +924,14 @@ sealed class GramParser
 		var word       = Take().Value!;
 		var kind       = word == "parse" ? PublishKind.Parse : PublishKind.Find;
 		var targetAt   = Current.Position;
+
+		_directiveTarget = true;
+
 		var target     = At(TokenKind.Identifier) && Next.Kind == TokenKind.Colon
 			? ParseReference() : ParseQuantifiedCore(targetAt);
+
+		_directiveTarget = false;
+
 		var rebindings = TakeIfSuffixKeyword("with") ? ParseRebindings() : [];
 		var alias      = TakeIfSuffixKeyword("as") ? ExpectName("an alias") : null;
 
@@ -1262,10 +1283,10 @@ sealed class GramParser
 	Expr ParseSequence()
 	{
 		var start    = Current.Position;
-		var operands = new List<Expr> { ParseGlued() };
+		var operands = new List<Expr> { ParseElement() };
 
 		while (!_panic && TakeIf(TokenKind.Ampersand))
-			operands.Add(ParseGlued());
+			operands.Add(ParseElement());
 
 		return operands.Count == 1
 			? operands[0]
@@ -1998,6 +2019,12 @@ sealed class GramParser
 				return new Expr.Atomic(body) { At = From(start) };
 			}
 
+			// A block binding opened where an operand goes is told so (GramParser.LineBlocks.cs), and read
+			// as if it had been bracketed. Not in a directive's target, which is never a binding and after
+			// which `use` may be followed by words of the directive's own: `parse use stream`.
+			case TokenKind.Identifier when _lineBlocks && !_directiveTarget && AtBlockBinding():
+				return ParseBindingAsOperand();
+
 			case TokenKind.At:
 			case TokenKind.Identifier:
 				return ParseReferenceOrCall(unmarkable: null);
@@ -2056,6 +2083,8 @@ sealed class GramParser
 		var numbers = false;
 		var strings = false;
 		var broken  = false;
+
+		_switches++;
 
 		while (!_panic && !At(TokenKind.CloseBrace) && !AtEnd)
 		{
@@ -2127,6 +2156,8 @@ sealed class GramParser
 
 			TakeIf(TokenKind.Semicolon);
 		}
+
+		_switches--;
 
 		// What stands after a label the switch cannot read is read past, to the brace that closes the
 		// switch, so that it costs one message and the rule goes on after it.
