@@ -11,7 +11,7 @@ namespace DotGram.Sql.TransactSql;
 // locations, since a builder reads the words its records leave out from the text by their spans, and the plain one
 // hands back a tree that says none. Each reading is told its text and whether it publishes locations before it starts
 // (Build.Over).
-public abstract partial class TransactSqlParser
+internal abstract partial class TransactSqlParser
 {
 	/// <summary>
 	/// A deep reading handed to a stack of its own takes the reading's state with it (<see cref="SqlReading"/>): the
