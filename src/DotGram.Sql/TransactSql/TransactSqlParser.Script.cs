@@ -7,7 +7,7 @@ namespace DotGram.Sql.TransactSql;
 // A script's batches read by this dialect: written by hand over the one-call readings, since what
 // cuts a script is the client's (SqlScript) and not the language's. The same methods twice, for
 // the plain reader and the located one, at every level the grammar publishes.
-public abstract partial class TransactSqlParser
+internal abstract partial class TransactSqlParser
 {
 	/// <summary>
 	/// Reads one batch of a script, as the server reads what one call sends it.

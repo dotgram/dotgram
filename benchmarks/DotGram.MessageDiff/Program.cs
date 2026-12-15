@@ -2,8 +2,6 @@
 
 using DotGram.Sql;
 using DotGram.Sql.Ast;
-using DotGram.Sql.Standard;
-using DotGram.Sql.TransactSql;
 
 // Usage: DotGram.MessageDiff <corpus-directory> <output-file>
 //
@@ -80,7 +78,7 @@ void Report(string file, string what, string text, Func<string, string> read)
 
 static string Script(string text)
 {
-	var read = TransactSqlParser.TryParseScript(text);
+	var read = SqlParser.TransactSql().TryParseScript(text);
 
 	if (!read.IsSuccess)
 		return Refused(read.Position, read.Error);
@@ -100,14 +98,14 @@ static string Script(string text)
 
 static string TSql(string text)
 {
-	var read = TransactSqlParser.TryParseStatement(text);
+	var read = SqlParser.TransactSql().TryParseStatement(text);
 
 	return read.IsSuccess ? "ok " + TransactSqlWriter.Write(read.Value!) : Refused(read.Position, read.Error);
 }
 
 static string Standard(string text)
 {
-	var read = SqlStandardParser.TryParseStatement(text);
+	var read = SqlParser.StandardSql().TryParseStatement(text);
 
 	return read.IsSuccess ? "ok " + SqlWriter.Write(read.Value!) : Refused(read.Position, read.Error);
 }
