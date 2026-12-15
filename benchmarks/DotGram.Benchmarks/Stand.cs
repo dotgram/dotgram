@@ -408,6 +408,9 @@ static partial class Stand
 			// PostgreSQL, the generated reading as its own base: directional rows from the first slice that reads a query.
 			.. PgsqlWorkloads(),
 
+			// The public door against the generated entry it wraps, on the same statements, so that the gateway's own cost is on the record.
+			.. FacadeWorkloads(),
+
 			// A stock count, hand and generated (finance-24, for performance-ff's C2).
 			.. FeedWorkloads(),
 
