@@ -4044,7 +4044,11 @@ public static partial class ExpressionParser
 		readonly record struct Scope(int From, int To);
 
 		/// <summary>A variable, the name the text calls it, and where that name was written.</summary>
-		readonly record struct Declaration(int At, string Name, ParameterExpression Variable);
+		/// <remarks>
+		/// <c>Made</c> counts the declarations made before it, the ones taken back included, so
+		/// that a type given to a parameter later is known to be given to this one (<see cref="Bound"/>).
+		/// </remarks>
+		readonly record struct Declaration(int At, string Name, ParameterExpression Variable, int Made);
 
 		/// <summary>Every block read, by where it stood.</summary>
 		/// <remarks>
@@ -4173,53 +4177,109 @@ public static partial class ExpressionParser
 			foreach (var one in parameters ?? throw new ArgumentNullException(nameof(parameters)))
 				Holds(Expression.Parameter(typeof(object), one.Name), one.Name, new SourceSpan(one.At, one.Name.Length));
 
-			(_unsettled ??= []).Add(new Pending(at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At)));
+			var unsettled = _unsettled ??= [];
+			var pending   = new Pending(unsettled.Count, at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At));
+
+			unsettled.Add(pending);
+			(_open ??= []).Add(pending.Key);
+
+			var waiting = _waiting ??= [];
+
+			foreach (var place in pending.Parameters)
+			{
+				if (!waiting.TryGetValue(place, out var those))
+					waiting[place] = those = [];
+
+				those.Add(pending);
+			}
+
+			Cover(pending.From, 1);
 
 			return true;
 		}
 
 		/// <summary>The extent a body read by <see cref="Awaits"/> turned out to have.</summary>
+		/// <remarks>
+		/// Every body still open that begins inside the span ends where the span does: the
+		/// lambda's own, and any a reading given up inside it left open. They are found by where
+		/// they begin among the open ones (<see cref="_open"/>) and leave it once they end, so a
+		/// body is settled once and a text of many lambdas does not walk the finished ones again
+		/// at every lambda after them.
+		/// </remarks>
 		internal bool Settles(SourceSpan span)
 		{
-			if (_unsettled is not null)
-				foreach (var one in _unsettled)
+			var end = span.Start + span.Length;
+
+			if (_open is { Count: > 0 } open)
+			{
+				var settling = _settling ??= [];
+
+				foreach (var key in open.GetViewBetween((long)span.Start << 32, ((long)end << 32) | uint.MaxValue))
 				{
 					Visited++;
 
-					if (one.To == int.MaxValue && one.From >= span.Start && one.From <= span.Start + span.Length)
-						one.To = span.Start + span.Length;
+					settling.Add(key);
 				}
+
+				foreach (var key in settling)
+				{
+					open.Remove(key);
+
+					var one = _unsettled![Pending.Index(key)];
+
+					one.To = end;
+
+					if (!one.Known)
+						Cover(end, -1);
+				}
+
+				settling.Clear();
+			}
 
 			return true;
 		}
 
 		/// <summary>Whether a position is in a body read before the lambda holding it has types.</summary>
 		/// <remarks>
+		/// <para>
 		/// What the forms that ask what a value is worth — `var`, `foreach (var …)` — ask first:
 		/// there nothing over the parameters can be built, and the body is read again once it can.
 		/// Known by position, as every extent here is, and marked settled by <see cref="Rebind"/>
 		/// once the parameters have types — which is what tells the first reading of a body from
 		/// the one a call makes, and a lambda nested in a body read again from the one around it,
 		/// whose own parameters are declared afresh there and wait for types of their own.
+		/// </para>
+		/// <para>
+		/// Answered by counting the bodies still waiting that hold the position (<see cref="_covered"/>),
+		/// and not by walking every body written down: a text of many lambdas with a <c>var</c> in
+		/// each walked all the lambdas before it at every one.
+		/// </para>
 		/// </remarks>
 		internal bool Unsettled(SourceSpan at)
 		{
 			if (_unsettled is null)
 				return false;
 
-			foreach (var one in _unsettled)
+			var covered = _covered ?? Coverage();
+			var count   = 0;
+
+			for (var index = Math.Min(at.Start + 1, covered.Length - 1); index > 0; index -= index & -index)
 			{
 				Visited++;
 
-				if (!one.Known && one.From <= at.Start && at.Start < one.To)
-					return true;
+				count += covered[index];
 			}
 
-			return false;
+			return count > 0;
 		}
 
 		/// <summary>A body read before its lambda has types: where it begins, where it ends, and whose parameters wait.</summary>
-		sealed class Pending(int from, int[] parameters)
+		/// <remarks>
+		/// <paramref name="index"/> is where it stands in <see cref="_unsettled"/>, which is what
+		/// <see cref="Rollback"/> takes back by and what tells two bodies that begin at one place
+		/// apart in <see cref="_open"/>.
+		/// </remarks>
+		sealed class Pending(int index, int from, int[] parameters)
 		{
 			public int From { get; } = from;
 
@@ -4228,9 +4288,97 @@ public static partial class ExpressionParser
 			public int[] Parameters { get; } = parameters;
 
 			public bool Known { get; set; }
+
+			/// <summary>Where it begins and then where it stands: the order of <see cref="_open"/>.</summary>
+			public long Key { get; } = ((long)from << 32) | (uint)index;
+
+			public static int Index(long key)
+			{
+				return (int)(key & uint.MaxValue);
+			}
 		}
 
+		/// <summary>Every body read before its lambda had types, in the order they were read.</summary>
 		List<Pending>? _unsettled;
+
+		/// <summary>The bodies whose end is not known yet, by where they begin (<see cref="Pending.Key"/>).</summary>
+		SortedSet<long>? _open;
+
+		/// <summary>What <see cref="Settles"/> ends, gathered before they leave <see cref="_open"/>.</summary>
+		List<long>? _settling;
+
+		/// <summary>The bodies waiting for types, by the place of each parameter that waits, in the order they were read.</summary>
+		/// <remarks>
+		/// What <see cref="Rebind"/> marks known and then forgets: a body marked known stays known,
+		/// so each is marked once, however often its parameter is given a type again.
+		/// </remarks>
+		Dictionary<int, List<Pending>>? _waiting;
+
+		/// <summary>
+		/// How many bodies still waiting for types hold each position of the text, as a tree of
+		/// sums over the positions (a Fenwick tree): each body adds one where it begins and takes
+		/// it away where it ends.
+		/// </summary>
+		/// <remarks>
+		/// Made the first time <see cref="Unsettled"/> asks, from <see cref="_unsettled"/>, and
+		/// kept up to date after that; where a position falls past its end it is dropped and made
+		/// again, at the size the bodies then need, the next time it is asked.
+		/// </remarks>
+		int[]? _covered;
+
+		/// <summary>The tree <see cref="_covered"/>, made from every body still waiting.</summary>
+		int[] Coverage()
+		{
+			var last = Text?.Length ?? 0;
+
+			foreach (var one in _unsettled!)
+			{
+				Visited++;
+
+				last = Math.Max(last, one.To == int.MaxValue ? one.From : one.To);
+			}
+
+			_covered = new int[last + 2];
+
+			foreach (var one in _unsettled)
+			{
+				if (one.Known)
+					continue;
+
+				Cover(one.From, 1);
+
+				if (one.To != int.MaxValue)
+					Cover(one.To, -1);
+			}
+
+			return _covered!;
+		}
+
+		/// <summary>One more or one fewer body waiting from a position on.</summary>
+		void Cover(int at, int by)
+		{
+			if (_covered is not { } covered)
+				return;
+
+			if (at + 1 >= covered.Length)
+			{
+				_covered = null;
+
+				return;
+			}
+
+			for (var index = at + 1; index < covered.Length; index += index & -index)
+				covered[index] += by;
+		}
+
+		/// <summary>A body that waited for types is no longer counted as waiting.</summary>
+		void Uncover(Pending one)
+		{
+			Cover(one.From, -1);
+
+			if (one.To != int.MaxValue)
+				Cover(one.To, 1);
+		}
 
 		/// <summary>
 		/// How many entries a reading has looked at to answer for the lambdas read before their
@@ -4251,36 +4399,70 @@ public static partial class ExpressionParser
 
 		/// <summary>A parameter declared by <see cref="Awaits"/>, given the type it turned out to have.</summary>
 		/// <remarks>
+		/// <para>
 		/// Every declaration of it, since reading the body again reads any lambda nested in it
 		/// again too, and that declares its own parameters a second time at the same place.
+		/// </para>
+		/// <para>
+		/// Not by writing the type into each of them, which walked every declaration in the text
+		/// for every parameter given a type: the latest type given at a place is kept here
+		/// (<see cref="_rebound"/>) with the number of declarations made by then, and a
+		/// declaration at that place made before it reads that type (<see cref="Bound"/>). Every
+		/// type given at the place was written over every declaration there that existed, so
+		/// the latest is what each of them held; one made after it holds its own.
+		/// </para>
 		/// </remarks>
 		void Rebind(Awaited parameter, ParameterExpression typed)
 		{
-			if (_unsettled is not null)
-				foreach (var one in _unsettled)
+			if (_waiting is not null && _waiting.TryGetValue(parameter.At, out var those))
+			{
+				foreach (var one in those)
 				{
 					Visited++;
 
-					if (Array.IndexOf(one.Parameters, parameter.At) >= 0)
-						one.Known = true;
+					if (one.Known)
+						continue;
+
+					one.Known = true;
+
+					Uncover(one);
 				}
 
-			if (_declared is null)
-				return;
+				those.Clear();
+			}
 
-			Visited += _declared.Count;
+			(_rebound ??= [])[parameter.At] = new Rebound(parameter.Name, typed, _made);
+		}
 
-			for (var at = 0; at < _declared.Count; at++)
-				if (_declared[at].At == parameter.At &&
-					string.Equals(_declared[at].Name, parameter.Name, StringComparison.Ordinal))
-				{
-					_declared[at] = _declared[at] with { Variable = typed };
-				}
+		/// <summary>The latest type a parameter was given at a place, and how many declarations had been made by then.</summary>
+		/// <remarks>
+		/// By the place alone: a parameter's place is where its name is written, so every type
+		/// given there is given to the same name.
+		/// </remarks>
+		readonly record struct Rebound(string Name, ParameterExpression Variable, int Made);
+
+		Dictionary<int, Rebound>? _rebound;
+
+		/// <summary>How many declarations this reading has made, the ones taken back included.</summary>
+		int _made;
+
+		/// <summary>The variable a declaration stands for now: its own, or the type its parameter was given since.</summary>
+		ParameterExpression Bound(Declaration declaration)
+		{
+			if (_rebound is not null &&
+				_rebound.TryGetValue(declaration.At, out var rebound) &&
+				declaration.Made < rebound.Made &&
+				string.Equals(declaration.Name, rebound.Name, StringComparison.Ordinal))
+			{
+				return rebound.Variable;
+			}
+
+			return declaration.Variable;
 		}
 
 		bool Holds(ParameterExpression variable, string name, SourceSpan at)
 		{
-			(_declared ??= []).Add(new Declaration(at.Start, name, variable));
+			(_declared ??= []).Add(new Declaration(at.Start, name, variable, _made++));
 
 			if (_byPlace is not null)
 				Index(_declared.Count - 1, name, at.Start);
@@ -4584,6 +4766,30 @@ public static partial class ExpressionParser
 			{
 				while (_byPlace.Count > 0 && _byPlace[_byPlace.Count - 1] >= at.Declared)
 					_byPlace.RemoveAt(_byPlace.Count - 1);
+			}
+
+			// The bodies that are going leave what finds them as well: the open ones by their key,
+			// the waiting ones off the tail of each parameter's list, where the latest stand, and
+			// the count of the ones that held a position. Bodies that stay are left as they are,
+			// ended and known as a reading given up made them, as they always were.
+			if (_unsettled is not null)
+			{
+				for (var index = _unsettled.Count - 1; index >= at.Unsettled; index--)
+				{
+					var one = _unsettled[index];
+
+					if (one.To == int.MaxValue)
+						_open!.Remove(one.Key);
+
+					foreach (var place in one.Parameters)
+					{
+						if (_waiting!.TryGetValue(place, out var those) && those.Count > 0 && those[those.Count - 1] == one)
+							those.RemoveAt(those.Count - 1);
+					}
+
+					if (!one.Known)
+						Uncover(one);
+				}
 			}
 
 			Truncate(_scopes,    at.Scopes);
@@ -5489,7 +5695,7 @@ public static partial class ExpressionParser
 				if (Holding(declaration.At) is { } held && (held.From > use || held.To <= use))
 					continue;
 
-				return declaration.Variable;
+				return Bound(declaration);
 			}
 
 			return null;
@@ -5525,7 +5731,7 @@ public static partial class ExpressionParser
 				if (Holding(declaration.At) is { } held && (held.From > use || held.To <= use))
 					continue;
 
-				found = declaration.Variable;
+				found = Bound(declaration);
 				wrote = declaration.At;
 			}
 
@@ -6225,7 +6431,7 @@ public static partial class ExpressionParser
 						continue;
 
 					if (Holding(where) is { From: var holds } && holds == from && !Redeclared(declared, index))
-						variables.Add(declared[index].Variable);
+						variables.Add(Bound(declared[index]));
 				}
 			}
 			else if (_byPlace is { } places)
@@ -6248,7 +6454,7 @@ public static partial class ExpressionParser
 					if (Holding(where) is { From: var holder } && holder == from &&
 						!Redeclared(declared, index))
 					{
-						variables.Add(declared[index].Variable);
+						variables.Add(Bound(declared[index]));
 					}
 				}
 			}
