@@ -1419,7 +1419,10 @@ written.
 
 **The two are not written the same way, and the difference is the point.** `Sum`
 recurses on the left, and §4.3 rewrites a left-recursive rule into a loop over its tails
-— so the operand at the head is read once however many alternatives there are. `Power`
+— so the operand at the head is read once however many alternatives there are. Where
+alternatives share a leading operand the generator may likewise read it once for all of them,
+so a hook reached from it may run fewer times than the grammar as written suggests; how many
+times a hook runs is not promised. `Power`
 recurses on the right, where there is no such rewrite, and the obvious form
 
 ```dotgram
@@ -4219,9 +4222,11 @@ ordinary C# rules.
   and the text. A reader over tokens remembers where a recursive rule failed — and, for the
   rules §4.7 names, where it succeeded and what it built — and answers the next entry there
   without reading it again (§6.5), which holds only if asking again could not have answered
-  otherwise. A hook may still read `context` by that name, which the generator
-  can see: a rule that reaches one is read again every time. So is what a rule that only
-  forwards others (§4.3) comes to twice — written twice among its alternatives, or through two
+  otherwise. For the remembered failure above and for a rule that only forwards
+  others (§4.3) — and only for those, not for alternatives that share a leading operand — a
+  hook may still read `context` by that name, which the generator can see: a rule that
+  reaches one is read again every time. So is what a rule that only forwards others comes to
+  twice — written twice among its alternatives, or through two
   rules it forwards to: where any `when`, `switch`, `=>` or recognizer of the grammar is handed
   `context`, it is read once for every way to it, in the order written; where none is, a second
   reading from the same place could only fail as the first did, and may be left out. State
