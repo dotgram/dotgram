@@ -143,14 +143,36 @@ public sealed class LambdaRereadTests
 		Assert.Equal(accepted, Tape(text) == "accepted");
 	}
 
-	static string Nest(string open, int levels)
+	/// <summary>
+	/// Eight levels of two types each around a body of 2,000 characters: 510 readings, fewer
+	/// than the 586 a text of 2,216 characters allows, but the innermost body is read 256
+	/// times: some 460 times the text's length in characters read again.
+	/// </summary>
+	/// <remarks>
+	/// Counted by readings alone, such a nest grows its cost with the square of the text: the
+	/// longer the body, the more levels the count allows around it.
+	/// </remarks>
+	[Fact]
+	public void A_few_levels_around_a_long_body_are_refused_for_the_characters_they_read_again()
+	{
+		var text = Nest("Retyped.Of(v => v + ", 8, string.Join(" + ", new string('x', 500).ToCharArray()));
+
+		var match = ExpressionParser.TryParse(text, typeof(LambdaRereadTests).Assembly);
+
+		Assert.False(match.IsSuccess, $"Accepted {text.Length} characters.");
+		Assert.Contains(Advice, match.Error, StringComparison.Ordinal);
+		Assert.Equal(match.Error, Immediate(text));
+		Assert.Equal(match.Error, Tape(text));
+	}
+
+	static string Nest(string open, int levels, string middle = "x")
 	{
 		var text = new StringBuilder(Head);
 
 		for (var level = 0; level < levels; level++)
 			text.Append(open);
 
-		text.Append('x');
+		text.Append(middle);
 
 		for (var level = 0; level < levels; level++)
 			text.Append(')');
