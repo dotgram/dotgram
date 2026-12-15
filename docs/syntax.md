@@ -3238,8 +3238,8 @@ called either, a member `Limits` or `ParserLimits` the author declares in the cl
 are declared in, and one declared in the class of a reading that reads the host's, which would
 stand between it and the host's, are `GRAM5018`.
 
-A library whose grammar classes are internal says so in its own words: the SQL parsers are
-public classes, and `TransactSqlParser.Limits` is theirs; `DotGram.Web` sets every one of its
+A library whose grammar classes are internal says so in its own words: `DotGram.Sql` takes the limits
+a parser reads with when the parser is made (`SqlParserOptions.Limits`), and `DotGram.Web` sets every one of its
 grammars at once through `WebParsers.Limits`, one setter at a time. Each grammar holds its own
 limits, so change them before parsing: while they change, the grammars of `DotGram.Web` may
 briefly see different values.

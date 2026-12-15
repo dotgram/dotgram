@@ -6,65 +6,18 @@
 -->
 # DotGram.Sql
 
-SQL parsers written in `.gram`, and the trees of records they build. Where an
+SQL parsers written in `.gram`, and the trees they build. Where an
 example shows one feature, a parser here is written against a whole specification.
 
 They are ordinary C# libraries. .Gram generates the parsers into this assembly at compile time,
 so nothing here carries a parser runtime, and neither does anything that references it.
 
-## The dialects
-
-Each dialect is a directory, a namespace and a grammar of its own, and all of them build one tree, the
-standard's own, in `DotGram.Sql.Ast`: the records, and `SqlWriter`, `TransactSqlWriter` and `PostgreSqlWriter`, which print them back;
-[`SqlWalker`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/SqlWalker.cs), in `DotGram.Sql`, visits them. What each parser publishes is
-under the table.
-
-| Parser | Namespace | What it reads |
-| --- | --- | --- |
-| [`SqlStandardParser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard.gram) | `DotGram.Sql.Standard` | ISO SQL:2023, in part: its lexical elements, names, scalar expressions, aggregates and window functions, the JSON functions, query expressions with row pattern recognition, predicates, the data change statements, the whole schema — tables, views, domains, sequences, privileges, routines, triggers, user-defined types, casts, orderings, transforms, character sets and collations — and the transaction, session, connection, diagnostics, dynamic and direct statements |
-| [`Sql92Parser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard92.gram) | `DotGram.Sql.Standard` | SQL-92 as the standard writes it |
-| [`TransactSqlParser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) | `DotGram.Sql.TransactSql` | SQL Server's T-SQL, as the engine reads it |
-| [`PostgreSqlParser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/PostgreSql/PostgreSql.gram) | `DotGram.Sql.PostgreSql` | PostgreSQL 18, as the server's own parser reads it, so far: expressions, data types, queries, the data change statements, and the short statements — transactions, `SET`, `SHOW`, `RESET`, `EXPLAIN`, `CALL`, `DO`, `PREPARE`, `EXECUTE`, `DEALLOCATE`, cursors, `LISTEN`, `NOTIFY`, `LOCK`, `VACUUM`, `ANALYZE`, `COPY`; of the schema statements, `CREATE TABLE`, `SELECT INTO`, `DROP` and `COMMENT ON` so far |
-
-Each grammar stands alone: `TransactSqlParser` includes no other grammar, and the rules it has in the
-shape of the standard's (a search condition, a row value constructor, a case expression) are written
-out in `TransactSql.gram` beside T-SQL's own.
-
-All four build one tree, the standard's, laid out in
-[`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) in `DotGram.Sql.Ast`, with T-SQL's own
-and PostgreSQL's constructs in the standard's families and beside them, and printed back by
-[`SqlWriter`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlWriter.cs), by `TransactSqlWriter` as T-SQL
-reads it, or by `PostgreSqlWriter` as PostgreSQL reads it. Its records are named for the standard's
-constructs. The writers print key words and date parts in capitals, whatever case they were read
-in: the tree holds what a key word means, not how it was spelled. A text two parsers read is the
-same tree, in the shape `SqlStandardParser` gives it.
-`Sql92Parser`'s `ParseSelect` gives an `Ast.Statement`, `ParseQuery` an `Ast.Query`, and
-`ParseSearchCondition` and `ParseValueExpression` an `Ast.Expression`.
-
-`SqlStandardParser` reads at six levels: `ParseValue` (the standard's literal, a signed number among
-them, or `NULL`), `ParseDataType`, `ParseExpression`, `ParseSearchCondition`, `ParseStatement` (one
-statement of any kind, its `;` optional; a query is the `Statement.Select` among them, holding an
-`Ast.Query`) and `ParseSql`
-(statements, each ended by a `;` or by the end of the text, where an empty statement is refused).
-A production below them is read through the level that holds it, and a statement's kind is the type
-of its node. `TransactSqlParser` reads at four of them, with the same names and the same tree:
-`ParseExpression`, `ParseSearchCondition`, `ParseStatement` and `ParseSql`, with the per-version
-entries; and besides them `ParseSelect`, a query statement and nothing else, which refuses any
-other statement where it begins, and `ParseScript`. `ParseValue` and `ParseDataType` can be added
-to T-SQL later. Each has two kinds of `TryParse…`: one giving a `Match<T>` with the refusal's
-message and position, and a `bool TryParse…(string input, out T value)` for where only the answer
-is wanted; most entries have both from a position and over a window as well.
-
-All four read through a lexical split (`Lexical = true`): a lexical half makes tokens, and the
-syntactic half above it decides each choice by the token in front of it, which is what a parser
-written by hand does. `SqlStandardParser` reads one thing less than the standard does because of
-it: a comment holds others at any depth, but a `/*` inside a comment always opens one.
-
 ```csharp
+using DotGram.Sql;
 using DotGram.Sql.Ast;
-using DotGram.Sql.TransactSql;
 
-var match = TransactSqlParser.TryParseSelect("select name from Users where id > @id");
+var parser = SqlParser.TransactSql();          // or StandardSql(), or PostgreSql()
+var match  = parser.TryParseStatement("select name from Users where id > @id");
 
 var select = (Statement.Select)match.Value;
 var query  = (Query.Select)select.Query;
@@ -72,34 +25,111 @@ var query  = (Query.Select)select.Query;
 var from = (TableSource.Named)query.From!.Sources[0];   // from.Name.Last.Text is "Users"
 ```
 
+## The dialects
+
+`SqlParser` is the one door. It hands out a parser of a dialect at a version, and every parser has the
+same entries, so code written against `ISqlParser` reads any dialect. Each dialect is a directory, a
+namespace and a grammar of its own, and all of them build one tree, the standard's own, in
+`DotGram.Sql.Ast`: the records, and `SqlWriter`, `TransactSqlWriter` and `PostgreSqlWriter`, which print them back;
+[`SqlWalker`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/SqlWalker.cs), in `DotGram.Sql`, visits them.
+
+| Parser | Versions | Grammar | What it reads |
+| --- | --- | --- | --- |
+| `SqlParser.TransactSql(version)` | `TransactSqlVersion`: the compatibility levels `Sql2008` (100) to `Sql2025` (170); `Latest` is 170 | [`TransactSql.gram`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) | SQL Server's T-SQL, as the engine reads it |
+| `SqlParser.StandardSql(version)` | `StandardSqlVersion`: `Sql2023`, `Sql92`; `Latest` is `Sql2023` | [`SqlStandard.gram`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard.gram) and [`SqlStandard92.gram`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard92.gram) | ISO SQL:2023, in part: its lexical elements, names, scalar expressions, aggregates and window functions, the JSON functions, query expressions with row pattern recognition, predicates, the data change statements, the whole schema — tables, views, domains, sequences, privileges, routines, triggers, user-defined types, casts, orderings, transforms, character sets and collations — and the transaction, session, connection, diagnostics, dynamic and direct statements; and SQL-92 as the standard writes it |
+| `SqlParser.PostgreSql(version)` | `PostgreSqlVersion`: `Latest`, PostgreSQL 18 | [`PostgreSql.gram`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/PostgreSql/PostgreSql.gram) | PostgreSQL 18, as the server's own parser reads it, so far: expressions, data types, queries, the data change statements, and the short statements — transactions, `SET`, `SHOW`, `RESET`, `EXPLAIN`, `CALL`, `DO`, `PREPARE`, `EXECUTE`, `DEALLOCATE`, cursors, `LISTEN`, `NOTIFY`, `LOCK`, `VACUUM`, `ANALYZE`, `COPY`; of the schema statements, `CREATE TABLE`, `SELECT INTO`, `DROP` and `COMMENT ON` so far |
+
+`SqlParser.Get(SqlDialect.TransactSql)` is the newest version of a dialect named by a value, and
+`SqlParser.Get(version)` takes a value of any of the three version enums — which is what a
+configuration holds: `Enum.Parse(typeof(TransactSqlVersion), "Sql2016")`.
+
+Each grammar stands alone: T-SQL's includes no other grammar, and the rules it has in the
+shape of the standard's (a search condition, a row value constructor, a case expression) are written
+out in `TransactSql.gram` beside T-SQL's own.
+
+All four grammars (SQL:2023, SQL-92, T-SQL, PostgreSQL) build one tree, the standard's, laid out in
+[`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) in `DotGram.Sql.Ast`, with T-SQL's own
+and PostgreSQL's constructs in the standard's families and beside them, and printed back by
+[`SqlWriter`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlWriter.cs), by `TransactSqlWriter` as T-SQL
+reads it, or by `PostgreSqlWriter` as PostgreSQL reads it. Its records are named for the standard's
+constructs. The writers print key words and date parts in capitals, whatever case they were read
+in: the tree holds what a key word means, not how it was spelled. A text two parsers read is the
+same tree, in the shape the standard's parser gives it.
+
+All four read through a lexical split (`Lexical = true`): a lexical half makes tokens, and the
+syntactic half above it decides each choice by the token in front of it, which is what a parser
+written by hand does. The SQL:2023 parser reads one thing less than the standard does because of
+it: a comment holds others at any depth, but a `/*` inside a comment always opens one.
+
+## The entries
+
+Every parser has seven entries, with the same names in every dialect; what an entry reads is the
+dialect's own.
+
+| Entry | T-SQL | SQL:2023 | SQL-92 | PostgreSQL |
+| --- | --- | --- | --- | --- |
+| `Script` | a sqlcmd script: `GO` lines, `:setvar`, `:r`, `$(name)`, cut into batches, each read as a `Sql` | one batch of what `Sql` reads | one batch of what `Sql` reads | one batch of what `Sql` reads |
+| `Sql` | a batch as the server reads it, at the version's level: a `GO` there is a word | statements separated by semicolons | direct `SELECT`s separated by semicolons | statements separated by semicolons, as the server reads a simple query |
+| `Statement` | one statement of any kind at the level | one statement of any kind | a direct `SELECT` | one statement of any kind, its semicolon optional |
+| `SearchCondition` | what stands after `WHERE`, at the level | the standard's | the standard's | an expression: the grammar does not tell a condition from a value |
+| `Expression` | a value expression at the level | the standard's | the standard's | an expression (`a_expr`) |
+| `Value` | a signed number, `'…'`, `N'…'`, `0x…`, `NULL`; at every level alike | a signed number, the string kinds, binary, a date, time, timestamp or interval, `TRUE`, `FALSE`, `UNKNOWN`, `NULL` | a signed number, a string, a national, bit or hex string, a date, time, timestamp or interval, `NULL` | a signed number, a string in any of its forms, a bit string, `TRUE`, `FALSE`, `NULL`, a typed constant (`int '1'`) |
+| `DataType` | a type as a cast's target is written, at every level alike | the standard's data type | the standard's data type | a type name, arrays and `SETOF` included |
+
+An entry has the forms `ParseX(text)`, which throws `SqlParseException` (a `FormatException` that knows
+the `Position`) where the text is not read; `TryParseX(text)`, which answers a `SqlMatch<T>` — `IsSuccess`,
+`Value`, `Error`, `Position`, `Length`, `Outcome` — and says why only when `Error` is read; `bool TryParseX(text, out value)`,
+which answers only whether the text is read and spends nothing on saying why not; and `TryParseX(text, at)` and
+`TryParseX(text, at, length)`, which read from a position and in a window of a text, every position the text's. A whole
+text is read to its end, spacing and comments after it included; a window is read from its start and
+`SqlMatch<T>.Length` says how much of it the value took.
+
+`Statement` reads exactly one: `SELECT 1; SELECT 2` is refused there, and read by `Sql`. A query is
+the `Statement.Select` among the statements, holding an `Ast.Query`, the node a subquery holds too.
+
+A parser is immutable and may be called from any number of threads at once; that is the
+generated parser's own contract, not something this package adds
+([`DotGram`'s README](https://github.com/dotgram/dotgram/blob/main/src/DotGram/README.md#threads)).
+A parser made with no options is made once and handed out again; one made with options is made on each call,
+so keep it where it reads often. `SqlParserOptions` has two members:
+
+```csharp
+using DotGram.Sql;
+
+var options = new SqlParserOptions
+{
+	Locations = true,                                            // every node says where it was written
+	Limits    = SqlParserLimits.Default.WithMaxExtraStacks(4),   // how deep text from outside may nest
+};
+
+var parser = SqlParser.TransactSql(TransactSqlVersion.Sql2022, options);
+```
+
+## Versions
+
 A database's compatibility level gates a small part of what SQL Server reads — the `WINDOW`
-clause from 160, `OPENJSON`'s schema from 130. `TransactSqlParser.ParseStatement130` reads what
-the engine reads at level 130, and so on from `100` to `170`; `ParseStatement` names no level and
-reads them all. The levels are one grammar and one machine, told apart by a number, and what each
+clause from 160, `OPENJSON`'s schema from 130. `SqlParser.TransactSql(TransactSqlVersion.Sql2019)` reads what
+the engine reads at level 150, and so on from `Sql2008` to `Sql2025`; `Latest` reads them all. The levels are one grammar and one machine, told apart by a number, and what each
 gates is held against SQL Server. A level is what today's engine reads with a database at that
 compatibility level — not what the release of that number read: `FOR JSON` and `OFFSET` read at
 every level, as they do on a current server. The engine the tests ask is SQL Server 2025, under
-`SET PARSEONLY ON`, so a level answers for syntax only.
-
-`TransactSqlParser.ParseStatement` reads one statement. `TransactSqlParser.ParseSql` reads a text
-of them — what a client sends the server in one call — and gives back a `Statement[]`: each ended
-by a `;` or by nothing, except before a `WITH`, which needs the statement before it ended, as the
-server does. `ParseSql100` to `ParseSql170` are its levels.
+`SET PARSEONLY ON`, so a level answers for syntax only. The other dialects have one version each so far.
 
 ### Scripts
 
 `GO` is not T-SQL: it is the line a client tool cuts a script at, and the server never sees it.
-Nor are sqlcmd's `:setvar`, `:r` and `$(name)`. So which method to call is a question of where the
-text came from: **text from a file or an editor is a script — read it with `ParseScript` or
+Nor are sqlcmd's `:setvar`, `:r` and `$(name)`. So which entry to call is a question of where the
+text came from: **text from a file or an editor is a script — read it with `Script` or
 `SqlScript.Read`; text a program sends the server in one command is not — read it with
-`ParseSql`.** Read in one call, `SELECT 1` and then a line `GO` is a column called `GO`, because that
-is what the server makes of it, and `ParseSql` does not guess otherwise.
+`Sql`.** Read in one call, `SELECT 1` and then a line `GO` is a column called `GO`, because that
+is what the server makes of it, and `Sql` does not guess otherwise.
 
-`TransactSqlParser.ParseScript` cuts a script into batches as sqlcmd cuts it and reads each batch as
+`Script` cuts a script into batches as sqlcmd cuts it and reads each batch as
 the one call it is, giving back a `Batch[]` (`DotGram.Sql.Ast`): each with its statements, the `GO` line that ended it
 (`GO 5`, a batch sent five times, too) and its `Source`, the batch as it was cut. The variables the
 script sets with `:setvar` are substituted, a `:r` is refused — there is no file to read — and every
-other command is the tool's and is passed over. `ParseScript100` to `ParseScript170` are its levels.
+other command is the tool's and is passed over. The other dialects have no client tool to cut for:
+their `Script` is one batch of what `Sql` reads.
 
 The cutting is `SqlScript.Read`, in `DotGram.Sql` and no dialect's: the batches a tool would send, the
 commands it would act on, and what it would have said. It is held byte for byte to what sqlcmd
@@ -111,7 +141,6 @@ using System.Collections.Generic;
 using System.IO;
 
 using DotGram.Sql;
-using DotGram.Sql.TransactSql;
 
 var text   = "CREATE TABLE $(db).dbo.t (a int)\nGO\nSELECT FROM t\n";
 var script = SqlScript.Read(text, new ScriptOptions
@@ -122,13 +151,15 @@ var script = SqlScript.Read(text, new ScriptOptions
 	SourceName     = "deploy.sql",
 });
 
+var parser = SqlParser.TransactSql(TransactSqlVersion.Sql2019, new SqlParserOptions { Locations = true });
+
 foreach (var batch in script.Batches)
 {
-	var match = TransactSqlParser.Located.TryParseSql150(batch);
+	var match = parser.TryParseSql(batch);
 
 	if (!match.IsSuccess)
 	{
-		var where = batch.Locate((int)match.Position, 0);
+		var where = batch.Locate(match.Position, 0);
 
 		Console.WriteLine($"{where.Source}({where.Span.At}): {match.Error}");   // deploy.sql(43): …
 	}
@@ -143,13 +174,16 @@ undefined variable, a file it could not include, a line it would stop at. And fo
 is not known, `script.HasClientSyntax` says whether anything in it was the tool's: a script of one
 batch ended by `GO` counts, which is why the question is not how many batches there are.
 
-Where a statement was written is there for whoever asks for it. `TransactSqlParser.Located` is the
-same parser called with locations on — `TransactSqlParser.Located.TryParseStatement` — and a
-statement it builds carries in `Span` the range of text it was read from, a position in the input
-handed in, and so do the queries, expressions and table sources in it. The two are one parser:
-`TransactSqlParser` keeps no positions and offers none, and pays a test per value it reads for
-sharing its reader. A span takes no part in a node's equality: the located tree of a text equals
-the plain one.
+### Locations
+
+Where a node was written is there for whoever asks for it: a parser made with `Locations = true` builds
+a tree whose statements, queries, expressions and table sources carry in `Span` the range of text they
+were read from, a position in the input handed in. It costs a reading something, so it is asked for; a node
+read without it has a `Span` that says nothing (`IsKnown` is false). A span takes no part in a node's
+equality: the located tree of a text equals the plain one. The SQL:2023 and SQL-92 parsers have no located
+reading yet, and their trees carry no span whichever this says.
+
+## The tree
 
 A tree compares by what was written. The lists a node holds are `SqlList<T>`, which compare
 element by element, so two readings of the same text are equal and hash alike, and a table of
@@ -172,10 +206,6 @@ What they read is held against SQL Server itself, against a corpus of somebody e
 against a round trip — parse, print, and compare the two readings — which catches a parser that
 answers yes and builds the wrong thing. The counts, and what is left out of them and why, are in
 [SQL conformance](https://dotgram.github.io/dotgram/sql-conformance.html).
-
-All four of these parsers may be called from any number of threads at once; that is the
-generated parser's own contract, not something this package adds
-([`DotGram`'s README](https://github.com/dotgram/dotgram/blob/main/src/DotGram/README.md#threads)).
 
 ## Taking one
 
