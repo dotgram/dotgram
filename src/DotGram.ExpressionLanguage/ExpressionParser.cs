@@ -4530,6 +4530,7 @@ public static partial class ExpressionParser
 		{
 			_named   = new Dictionary<string, List<int>>(StringComparer.Ordinal);
 			_byPlace = [];
+			_jumps   = null;
 
 			for (var index = 0; index < _declared!.Count; index++)
 				Index(index, _declared[index].Name, _declared[index].At);
@@ -4541,8 +4542,20 @@ public static partial class ExpressionParser
 			if (!_named!.TryGetValue(name, out var places))
 				_named[name] = places = [];
 
-			Place(places, index, at);
-			Place(_byPlace!, index, at);
+			// A place put in between moves every place after it, and what was passed over from
+			// those places may now pass over this one as well: it is all forgotten, which costs no
+			// more than the move. A place written over is the same position, so what was passed
+			// over stays as it was (Find).
+			if (Place(places, index, at, out var low) &&
+				_jumps is not null && _jumps.TryGetValue(name, out var jumps) && low < jumps.Count)
+			{
+				jumps.Insert(low, default);
+
+				for (var after = low + 1; after < jumps.Count; after++)
+					jumps[after] = default;
+			}
+
+			Place(_byPlace!, index, at, out _);
 		}
 
 		/// <summary>A declaration written into an index of places, in the order the text has them.</summary>
@@ -4560,14 +4573,21 @@ public static partial class ExpressionParser
 		/// third readings in between, moving the tail each time.
 		/// </para>
 		/// </remarks>
-		void Place(List<int> places, int index, int at)
+		/// <returns>Whether the place was put in rather than written over, at <paramref name="low"/>.</returns>
+		bool Place(List<int> places, int index, int at, out int low)
 		{
-			var low = From(places, at);
+			low = From(places, at);
 
 			if (low < places.Count && Written(places[low]) == at)
+			{
 				places[low] = index;
-			else
-				places.Insert(low, index);
+
+				return false;
+			}
+
+			places.Insert(low, index);
+
+			return true;
 		}
 
 		/// <summary>Where a place's declaration is written, or past the end for one that is gone.</summary>
@@ -4781,6 +4801,10 @@ public static partial class ExpressionParser
 				_holding = null;
 				_ordered = null;
 			}
+
+			// What a lookup passed over was worked out from those blocks and declarations too.
+			if (_scopes is not null && _scopes.Count > at.Scopes || _declared is not null && _declared.Count > at.Declared)
+				_passed++;
 
 			// The places of declarations that are going come off the tail of the index of them: a
 			// reading given up takes the last of the text back, and those are the last places.
@@ -5698,31 +5722,107 @@ public static partial class ExpressionParser
 			while (places.Count > 0 && places[places.Count - 1] >= (_declared?.Count ?? 0))
 				places.RemoveAt(places.Count - 1);
 
+			List<Jump>? jumps = null;
+
+			if (_jumps is not null && _jumps.TryGetValue(name, out jumps) && jumps.Count > places.Count)
+				jumps.RemoveRange(places.Count, jumps.Count - places.Count);
+
 			// From the use backwards, and not from the end of the text backwards. The places are in
 			// the order the text writes them, so everything declared after the use lies past this
 			// point and none of it has to be read: over 200 blocks each declaring the same name it
 			// was 199,400 places passed over of the 204,230 read, which is the text squared.
-			for (var index = From(places, use + 1) - 1; index >= 0; index--)
+			var top   = From(places, use + 1) - 1;
+			var index = top;
+			var ends  = int.MinValue;
+			var found = default(ParameterExpression);
+
+			while (index >= 0)
 			{
+				// Passed over before, by a lookup from here, and every place it passed over ends
+				// before this use: none of them is in scope here either.
+				if (jumps is not null && index < jumps.Count && jumps[index].Passed == _passed && jumps[index].Ends <= use)
+				{
+					var jump = jumps[index];
+
+					ends  = Math.Max(ends, jump.Ends);
+					index = jump.To;
+
+					continue;
+				}
+
 				Places++;
 
 				var declaration = _declared![places[index]];
 
 				if (declaration.At > use ||
 					!string.Equals(declaration.Name, name, StringComparison.Ordinal))
+				{
+					ends = int.MaxValue;
+					index--;
+
 					continue;
+				}
 
 				// Declared in a block this use is not inside: the other branch of the same
 				// choice, the block before this one. Not a shadow and not an error — simply
 				// not a name that is in scope here.
 				if (Holding(declaration.At) is { } held && (held.From > use || held.To <= use))
-					continue;
+				{
+					ends = Math.Max(ends, held.From > use ? int.MaxValue : held.To);
+					index--;
 
-				return Bound(declaration);
+					continue;
+				}
+
+				found = Bound(declaration);
+
+				break;
 			}
 
-			return null;
+			// What this lookup passed over, kept at the place it began from, so that the next one
+			// from there or after goes past all of it in one step: a name declared in each of n
+			// lambdas side by side was otherwise looked back over n times n.
+			if (index < top && ends < int.MaxValue)
+			{
+				if (jumps is null)
+					(_jumps ??= new Dictionary<string, List<Jump>>(StringComparer.Ordinal))[name] = jumps = [];
+
+				while (jumps.Count <= top)
+					jumps.Add(default);
+
+				jumps[top] = new Jump(index, ends, _passed);
+			}
+
+			return found;
 		}
+
+		/// <summary>
+		/// Places a lookup passed over: from the place it began at down to <paramref name="To"/>,
+		/// not including it, every declaration stood in a block ending at <paramref name="Ends"/> or before.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A place passed over is one whose innermost block ends at or before the use, and that stays
+		/// so for any later use: a block that is found holding a place is kept (<see cref="_holding"/>),
+		/// and a block recorded later holds it only from outside the one found. A place written over
+		/// is the same position and so the same block. What does change it is a reading given up,
+		/// which takes blocks and declarations back, and that is what <paramref name="Passed"/> is
+		/// for: a jump from before the last such reading is not read (<see cref="_passed"/>). A place
+		/// put in between moves the places after it, and their jumps are forgotten where it is put.
+		/// </para>
+		/// <para>
+		/// A place whose declaration is not of this name, or written after the use, is passed over
+		/// as the walk always did, but a jump over it ends nowhere, so it is never taken: such a place
+		/// is one a reading given up left behind, and what it will hold next is not known.
+		/// </para>
+		/// </remarks>
+		readonly record struct Jump(int To, int Ends, int Passed);
+
+		/// <summary>The jumps of each name, beside its places in <see cref="_named"/>.</summary>
+		Dictionary<string, List<Jump>>? _jumps;
+
+		/// <summary>How many readings given up have taken blocks or declarations back; a jump is good only within one.</summary>
+		int _passed = 1;
 
 		/// <summary>The nearest declaration of a name before a use, by reading what is written down.</summary>
 		/// <remarks>
