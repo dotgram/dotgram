@@ -292,24 +292,16 @@ public sealed class QlEntityBuilder<TContext, T>
 			throw new ArgumentNullException(nameof(member));
 
 		// A chain `n => n.A.B` or `n => n.Value(5).B`: every step a readable instance property or field, or a static
-		// (extension) method whose first argument is the chain so far and whose other arguments are constants; the
-		// steps before the last are references (an association, say), the last one the value.
-		var steps = 0;
-		var at    = member.Body;
+		// (extension) method whose first argument is the chain so far and whose other arguments are constants or
+		// captured values; the steps before the last are references (an association, say), the last one the value.
+		// A cast of the whole chain to the nullable of its type, `n => (int?)n.A.B`, says the value may be missing.
+		var body = member.Body;
+		var lift = body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert && Nullable.GetUnderlyingType(convert.Type) is { } lifted && (lifted == convert.Operand.Type || convert.Type == convert.Operand.Type) ? convert : null;
 
-		while (true)
-		{
-			if (at is MemberExpression { Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step)
-				at = step.Expression;
-			else if (at is MethodCallExpression { Object: null, Arguments.Count: > 0 } call && call.Arguments.Skip(1).All(a => a is ConstantExpression))
-				at = call.Arguments[0];
-			else
-				break;
+		if (lift is not null)
+			body = lift.Operand;
 
-			steps++;
-		}
-
-		if (steps > 0 && at == member.Parameters[0])
+		if (body != member.Parameters[0] && Chain(body, member.Parameters[0]) is { } chain)
 		{
 			var type = typeof(TValue);
 
@@ -318,9 +310,72 @@ public sealed class QlEntityBuilder<TContext, T>
 			if (!type.IsValueType && type != typeof(string) && type != typeof(byte[]))
 				throw new ArgumentException($"`{member}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the members of it the text may name.", nameof(member));
 
-			return member;
+			return Expression.Lambda(lift is null ? chain : Expression.Convert(chain, lift.Type), member.Parameters);
 		}
 
 		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field is a property or a field of the entity, read directly.", nameof(member));
+	}
+
+	/// <summary>
+	/// The chain from <paramref name="parameter"/> to <paramref name="at"/> with every captured argument read now, or
+	/// null where a step is not a member, a static method or an argument that does not depend on the row.
+	/// </summary>
+	static Expression? Chain(Expression at, ParameterExpression parameter)
+	{
+		if (at == parameter)
+			return at;
+
+		if (at is MemberExpression { Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step)
+		{
+			var inner = Chain(step.Expression!, parameter);
+
+			return inner is null ? null : step.Update(inner);
+		}
+
+		if (at is MethodCallExpression { Object: null, Arguments.Count: > 0 } call)
+		{
+			var inner = Chain(call.Arguments[0], parameter);
+
+			if (inner is null)
+				return null;
+
+			var arguments = new List<Expression> { inner };
+
+			foreach (var argument in call.Arguments.Skip(1))
+			{
+				if (!Captured(argument, out var value))
+					return null;
+
+				// The model is built once and used for every text: the value the field was declared with is the one
+				// it keeps, read here, not whatever the captured variable holds when a query runs.
+				arguments.Add(PassCaptured && argument is not ConstantExpression ? argument : Expression.Constant(value, argument.Type));
+			}
+
+			return call.Update(null, arguments);
+		}
+
+		return null;
+	}
+
+	// Probe switch: pass a captured argument to the query as it is instead of reading it at build time.
+	static readonly bool PassCaptured = Environment.GetEnvironmentVariable("QL_PROBE_PASS_CAPTURED") == "1";
+
+	/// <summary>A constant, or a field or property read of one (a variable a lambda captured): its value now.</summary>
+	static bool Captured(Expression argument, out object? value)
+	{
+		switch (argument)
+		{
+			case ConstantExpression constant:
+				value = constant.Value;
+				return true;
+
+			case MemberExpression { Expression: { } target, Member: FieldInfo { IsStatic: false } or PropertyInfo { GetMethod.IsStatic: false } } read when Captured(target, out var owner) && owner is not null:
+				value = read.Member is FieldInfo field ? field.GetValue(owner) : ((PropertyInfo)read.Member).GetValue(owner);
+				return true;
+
+			default:
+				value = null;
+				return false;
+		}
 	}
 }

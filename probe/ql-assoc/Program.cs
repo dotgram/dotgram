@@ -126,6 +126,13 @@ public static class NodeExtensions
 		return (n, attributeId, db) => db.GetTable<NodeValue>().Where(v => v.NodeID == n.NodeID && v.AttributeID == attributeId);
 	}
 
+	// 8. The same with the argument part of the query's identity: inlined, a plan per value.
+	[Association(QueryExpressionMethod = nameof(ValueExpr), CanBeNull = true)]
+	public static NodeValue? ValueDep(this Node n, [SqlQueryDependent] int attributeId)
+	{
+		throw new InvalidOperationException("Query only.");
+	}
+
 	// 7. Extension methods mapped as associations by the fluent mapping only.
 	public static NodeValue? FluentScale(this Node n)
 	{
@@ -145,9 +152,11 @@ public sealed class NodeValue
 	[Column] public int      AttributeID { get; set; }
 	[Column] public decimal? NumberValue { get; set; }
 	[Column] public string?  TextValue   { get; set; }
+	[Column] public int      IntValue    { get; set; }
+	[Column] public bool     BoolValue   { get; set; }
 }
 
-static class Program
+static partial class Program
 {
 	const string Text = "from PRReview where Scale > 2 || Author == 'ann' order by Scale desc, Author select NodeID, Title, Scale, Author";
 
@@ -214,7 +223,7 @@ static class Program
 		return q;
 	}
 
-	static void Run(DataConnection db, string label, Func<IQueryable<object?[]>> query)
+	internal static void Run(DataConnection db, string label, Func<IQueryable<object?[]>> query)
 	{
 		Console.WriteLine($"--- {label}");
 
@@ -291,22 +300,30 @@ static class Program
 
 		db.BulkCopy(new BulkCopyOptions { BulkCopyType = BulkCopyType.MultipleRows }, new[]
 		{
-			new NodeValue { NodeID = 1, AttributeID = 5, NumberValue = 3 },
-			new NodeValue { NodeID = 1, AttributeID = 6, TextValue = "ann" },
-			new NodeValue { NodeID = 2, AttributeID = 5, NumberValue = 5 },
-			new NodeValue { NodeID = 2, AttributeID = 6, TextValue = "bob" },
+			new NodeValue { NodeID = 1, AttributeID = 5, NumberValue = 3, IntValue = 3, BoolValue = false },
+			new NodeValue { NodeID = 1, AttributeID = 6, TextValue = "ann", IntValue = 101, BoolValue = false },
+			new NodeValue { NodeID = 2, AttributeID = 5, NumberValue = 5, IntValue = 5, BoolValue = true },
+			new NodeValue { NodeID = 2, AttributeID = 6, TextValue = "bob", IntValue = 102, BoolValue = false },
 			// node 3: no Scale
-			new NodeValue { NodeID = 3, AttributeID = 6, TextValue = "ann" },
+			new NodeValue { NodeID = 3, AttributeID = 6, TextValue = "ann", IntValue = 103, BoolValue = false },
 			// node 4: no Author
-			new NodeValue { NodeID = 4, AttributeID = 5, NumberValue = 4 },
-			new NodeValue { NodeID = 5, AttributeID = 5, NumberValue = 7 },
-			new NodeValue { NodeID = 5, AttributeID = 6, TextValue = "dan" },
-			new NodeValue { NodeID = 6, AttributeID = 5, NumberValue = 9 },
+			new NodeValue { NodeID = 4, AttributeID = 5, NumberValue = 4, IntValue = 4, BoolValue = false },
+			new NodeValue { NodeID = 5, AttributeID = 5, NumberValue = 7, IntValue = 7, BoolValue = true },
+			new NodeValue { NodeID = 5, AttributeID = 6, TextValue = "dan", IntValue = 105, BoolValue = false },
+			new NodeValue { NodeID = 6, AttributeID = 5, NumberValue = 9, IntValue = 9, BoolValue = true },
 		});
+
+		if (Environment.GetEnvironmentVariable("FOLLOWUP") == "1")
+		{
+			Followup.Run(db);
+			db.DropTable<Node>();
+			db.DropTable<NodeValue>();
+			return 0;
+		}
 
 		RunAll(db, $"{provider}: one value row per attribute");
 
-		db.Insert(new NodeValue { NodeID = 5, AttributeID = 5, NumberValue = 6 });
+		db.Insert(new NodeValue { NodeID = 5, AttributeID = 5, NumberValue = 6, IntValue = 6, BoolValue = true });
 
 		RunAll(db, $"{provider}: node 5 has two Scale rows (7 and 6)");
 

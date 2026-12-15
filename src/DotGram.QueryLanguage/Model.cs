@@ -49,7 +49,9 @@ sealed class ModelField
 	/// <summary>The member or the method of the last step of a field's chain.</summary>
 	public static MemberInfo Last(LambdaExpression read)
 	{
-		return read.Body is MethodCallExpression call ? call.Method : ((MemberExpression)read.Body).Member;
+		var body = read.Body is UnaryExpression lift ? lift.Operand : read.Body;
+
+		return body is MethodCallExpression call ? call.Method : ((MemberExpression)body).Member;
 	}
 
 	/// <summary>The lambda that reads the field from the entity: a member of it, or a chain through references.</summary>

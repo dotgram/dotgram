@@ -1,0 +1,325 @@
+===== 1. nullable lift
+--- QL (int?)Value(5).IntValue, (bool?)BoolValue, Amount
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value"."BoolValue",
+	"a_Value"."NumberValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value_1"."TextValue" = 'ann' OR "a_Value"."BoolValue" IS NULL)
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | NULL | NULL | ann
+  | 5 | 7 | True | 7 | dan
+  | 2 | 5 | True | 5 | bob
+  | 4 | 4 | False | 4 | NULL
+  | 1 | 3 | False | 3 | ann
+  (5 rows)
+--- QL Value(5).IntValue WITHOUT the cast
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | 0 | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- (int?)n.Value(5)!.NumberValue (decimal? -> int?, not a lift): REFUSED ArgumentException: `n => Convert(n.Value(5).NumberValue, Nullable`1)` does not read a member of `Node`: a field is a property or a field of the entity, read directly. (Parameter 'member')
+--- (long?)n.Value(5)!.IntValue (int -> long?, not a lift): REFUSED ArgumentException: `n => Convert(Convert(n.Value(5).IntValue, Int64), Nullable`1)` does not read a member of `Node`: a field is a property or a field of the entity, read directly. (Parameter 'member')
+===== 2. captured argument (QL_PROBE_PASS_CAPTURED=0)
+--- QL Value(id), model id=5
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- QL Value(id), model id=6
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value"."TextValue"
+LIMIT :take
+
+  | 5 | 105 | dan
+  | 3 | 103 | ann
+  | 2 | 102 | bob
+  | 1 | 101 | ann
+  (4 rows)
+--- QL Value(id), model id=5 again
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- QL Value(id), built with variable=5, variable set to 6 after Build
+SELECT
+	r."NodeID",
+	"a_Value"."IntValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."IntValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."IntValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- QL ValueDep([SqlQueryDependent] id), model id=5
+SELECT
+	r."NodeID",
+	"a_ValueDep"."IntValue",
+	"a_ValueDep_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = r."NodeID" AND "a_ValueDep"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_ValueDep_1" ON "a_ValueDep_1"."NodeID" = r."NodeID" AND "a_ValueDep_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ValueDep"."IntValue" > 2 OR "a_ValueDep_1"."TextValue" = 'ann')
+ORDER BY
+	"a_ValueDep"."IntValue" DESC,
+	"a_ValueDep_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- QL ValueDep([SqlQueryDependent] id), model id=6
+SELECT
+	r."NodeID",
+	"a_ValueDep"."IntValue",
+	"a_ValueDep"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = r."NodeID" AND "a_ValueDep"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ValueDep"."IntValue" > 2 OR "a_ValueDep"."TextValue" = 'ann')
+ORDER BY
+	"a_ValueDep"."IntValue" DESC,
+	"a_ValueDep"."TextValue"
+LIMIT :take
+
+  | 5 | 105 | dan
+  | 3 | 103 | ann
+  | 2 | 102 | bob
+  | 1 | 101 | ann
+  (4 rows)
+--- QL ValueDep([SqlQueryDependent] id), model id=5 again
+SELECT
+	r."NodeID",
+	"a_ValueDep"."IntValue",
+	"a_ValueDep_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = r."NodeID" AND "a_ValueDep"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_ValueDep_1" ON "a_ValueDep_1"."NodeID" = r."NodeID" AND "a_ValueDep_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ValueDep"."IntValue" > 2 OR "a_ValueDep_1"."TextValue" = 'ann')
+ORDER BY
+	"a_ValueDep"."IntValue" DESC,
+	"a_ValueDep_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+--- QL ValueDep([SqlQueryDependent] id), built with variable=5, variable set to 6 after Build
+SELECT
+	r."NodeID",
+	"a_ValueDep"."IntValue",
+	"a_ValueDep_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = r."NodeID" AND "a_ValueDep"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_ValueDep_1" ON "a_ValueDep_1"."NodeID" = r."NodeID" AND "a_ValueDep_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ValueDep"."IntValue" > 2 OR "a_ValueDep_1"."TextValue" = 'ann')
+ORDER BY
+	"a_ValueDep"."IntValue" DESC,
+	"a_ValueDep_1"."TextValue"
+LIMIT :take
+
+  | 3 | NULL | ann
+  | 5 | 7 | dan
+  | 2 | 5 | bob
+  | 4 | 4 | NULL
+  | 1 | 3 | ann
+  (5 rows)
+===== 2. captured argument, plain linq2db
+--- LINQ Value(id), id=5
+SELECT
+	n."NodeID",
+	"a_Value"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = n."NodeID" AND "a_Value"."AttributeID" = :id
+WHERE
+	n."NodeTypeID" = 12 AND "a_Value"."IntValue" > 2
+ORDER BY
+	"a_Value"."IntValue" DESC
+
+  | 5 | 7
+  | 2 | 5
+  | 4 | 4
+  | 1 | 3
+  (4 rows)
+--- LINQ Value(id), id=6
+SELECT
+	n."NodeID",
+	"a_Value"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = n."NodeID" AND "a_Value"."AttributeID" = :id
+WHERE
+	n."NodeTypeID" = 12 AND "a_Value"."IntValue" > 2
+ORDER BY
+	"a_Value"."IntValue" DESC
+
+  | 5 | 105
+  | 3 | 103
+  | 2 | 102
+  | 1 | 101
+  (4 rows)
+--- LINQ Value(id), id=5 again
+SELECT
+	n."NodeID",
+	"a_Value"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = n."NodeID" AND "a_Value"."AttributeID" = :id
+WHERE
+	n."NodeTypeID" = 12 AND "a_Value"."IntValue" > 2
+ORDER BY
+	"a_Value"."IntValue" DESC
+
+  | 5 | 7
+  | 2 | 5
+  | 4 | 4
+  | 1 | 3
+  (4 rows)
+--- LINQ ValueDep(id), id=5
+SELECT
+	n."NodeID",
+	"a_ValueDep"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = n."NodeID" AND "a_ValueDep"."AttributeID" = 5
+WHERE
+	n."NodeTypeID" = 12 AND "a_ValueDep"."IntValue" > 2
+ORDER BY
+	"a_ValueDep"."IntValue" DESC
+
+  | 5 | 7
+  | 2 | 5
+  | 4 | 4
+  | 1 | 3
+  (4 rows)
+--- LINQ ValueDep(id), id=6
+SELECT
+	n."NodeID",
+	"a_ValueDep"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = n."NodeID" AND "a_ValueDep"."AttributeID" = 6
+WHERE
+	n."NodeTypeID" = 12 AND "a_ValueDep"."IntValue" > 2
+ORDER BY
+	"a_ValueDep"."IntValue" DESC
+
+  | 5 | 105
+  | 3 | 103
+  | 2 | 102
+  | 1 | 101
+  (4 rows)
+--- LINQ ValueDep(id), id=5 again
+SELECT
+	n."NodeID",
+	"a_ValueDep"."IntValue"
+FROM
+	"Node" n
+		INNER JOIN "NodeValue" "a_ValueDep" ON "a_ValueDep"."NodeID" = n."NodeID" AND "a_ValueDep"."AttributeID" = 5
+WHERE
+	n."NodeTypeID" = 12 AND "a_ValueDep"."IntValue" > 2
+ORDER BY
+	"a_ValueDep"."IntValue" DESC
+
+  | 5 | 7
+  | 2 | 5
+  | 4 | 4
+  | 1 | 3
+  (4 rows)
