@@ -350,7 +350,10 @@ static class Translator
 				{
 					var entity = shape.Kind == ShapeKind.EntityRow ? Expression.Field(row, nameof(QlRow<object>.E)) : (Expression)row;
 
-					return Expression.MakeMemberAccess(entity, field.Field.Member);
+					foreach (var step in field.Field.Path)
+						entity = Expression.MakeMemberAccess(entity, step);
+
+					return entity;
 				}
 
 				case BoundColumn column:

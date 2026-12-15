@@ -27,10 +27,13 @@ sealed class ModelEntity(string name, Type type, Delegate source, ModelField[] f
 /// <summary>One exposed member of an entity, under one name.</summary>
 sealed class ModelField
 {
-	public ModelField(string name, MemberInfo member, QlUse use, int order)
+	public ModelField(string name, MemberInfo[] path, QlUse use, int order)
 	{
+		var member = path[^1];
+
 		Name   = name;
 		Member = member;
+		Path   = path;
 		Use    = use;
 		Order  = order;
 
@@ -39,8 +42,11 @@ sealed class ModelField
 		Value = ScalarType.Of(type);
 
 		if (!type.IsValueType)
-			Value = Value.WithNullable(Nullability.MayBeNull(member));
+			Value = Value.WithNullable(Nullability.MayBeNull(member) || path.Length > 1);
 	}
+
+	/// <summary>The members read from the row in turn: one for a member of the entity, more for a chain through references.</summary>
+	public MemberInfo[] Path { get; }
 
 	public string     Name   { get; }
 	public MemberInfo Member { get; }
