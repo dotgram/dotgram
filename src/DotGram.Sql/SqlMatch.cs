@@ -5,7 +5,7 @@ namespace DotGram.Sql;
 /// <summary>
 /// What kind of answer a reading of an <see cref="ISqlParser"/> gave.
 /// </summary>
-internal enum SqlOutcome
+public enum SqlOutcome
 {
 	/// <summary>The text was there and did not fit.</summary>
 	NoMatch = 0,
@@ -26,7 +26,7 @@ internal enum SqlOutcome
 /// on every read of it and never before the first, so a caller that only asks whether the text was read pays for no
 /// text.
 /// </remarks>
-internal readonly struct SqlMatch<T>
+public readonly struct SqlMatch<T>
 {
 	/// <summary>What the reading held where it stopped: an object whose text is the refusal's, made only when asked.</summary>
 	readonly object? _refusal;
