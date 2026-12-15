@@ -15,7 +15,7 @@ column or a function that does not exist.
 Every example of every page of the
 [Transact-SQL reference](https://github.com/MicrosoftDocs/sql-docs/tree/0a5380c14e9b504e320cca4f758ce4f46886f087/docs/t-sql)
 (MicrosoftDocs/sql-docs at `0a5380c`, 2025-05-08), cut into statements and asked of SQL Server 2025
-under `SET PARSEONLY ON` at every compatibility level from 100 to 170, and of `TransactSqlParser` at
+under `SET PARSEONLY ON` at every compatibility level from 100 to 170, and of the T-SQL parser at
 the same level. The latest level decides a statement's column.
 
 | | statements |
@@ -46,7 +46,7 @@ case of which was asked of the engine.
 The test corpus of [SqlScriptDOM](https://github.com/microsoft/SqlScriptDOM), Microsoft's T-SQL parser,
 copied byte for byte into `tests/Corpus/ScriptDom` (commit `b583737`, release 180.102.0): 1,086 files.
 ScriptDom cuts each file into statements, reading it at the parser version its `Baselines<n>` directory
-names, capped at 180; each statement ScriptDom reads is then read by `TransactSqlParser`, which knows
+names, capped at 180; each statement ScriptDom reads is then read by the T-SQL parser, which knows
 no version below 100 and reads every level at once.
 
 | | files | ScriptDom reads | read here as well | refused here |
@@ -88,7 +88,7 @@ writer refuses, fails it. The round trip is printed by
 
 ## PostgreSQL: the server's parser and its regression suite
 
-`PostgreSqlParser` is held against two outside judges of its own.
+The PostgreSQL parser is held against two outside judges of its own.
 
 - **The server's parser.** Every row of `tests/DotGram.Sql.Tests/Scripts/pg-oracle.json` is a text
   and the verdict PostgreSQL's grammar gave it: libpg_query 18.6, which is the server's `gram.y` and
@@ -118,7 +118,7 @@ views, routines, triggers, `GRANT`), and those are most of the dump: of its stat
 
 ## The standard's parsers
 
-`SqlStandardParser` (ISO SQL:2023, in part) and `Sql92Parser` are written from the standard's BNF, and
+The SQL:2023 parser (in part) and the SQL-92 parser are written from the standard's BNF, and
 [`ast.md`](ast.md) maps every node of the tree to the production it stands for. There is no outside
 corpus of standard SQL to hold them to, and no table by the standard's feature identifiers yet: what
 they read is held by their own tests, not counted here.

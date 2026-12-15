@@ -1,8 +1,8 @@
 ﻿# The tree
 
 `src/DotGram.Sql/Ast` holds the one tree every SQL parser of the package builds, in the namespace
-`DotGram.Sql.Ast`: `SqlStandardParser` reads SQL:2023 into it, `Sql92Parser` SQL-92, and
-`TransactSqlParser` T-SQL as SQL Server reads it. `SqlAst.cs` is the standard's part, laid out by
+`DotGram.Sql.Ast`: the SQL:2023 parser reads SQL:2023 into it, the SQL-92 parser SQL-92, the T-SQL parser
+T-SQL as SQL Server reads it and the PostgreSQL parser PostgreSQL (`SqlParser` hands each out). `SqlAst.cs` is the standard's part, laid out by
 `design/sql-ast.md`; `SqlAst.Sql92.cs` adds what SQL-92 has and SQL:2003 removed;
 `SqlAst.TransactSql*.cs` add T-SQL's own constructs, in the standard's families where it has one
 and beside them where it does not. `SqlWriter` prints a tree back as SQL and
@@ -109,8 +109,8 @@ the statement's node at once, and where the text says more than the rule kept, r
 the text by the span the reading told it. A part with no place on the tree becomes the statement's
 `Extension` when the statement is built, so a reading that meets one goes on.
 
-**A node knows where it was written, where the reading asked.** `TransactSqlParser.Located` reads
-with locations: each node is told the range of the rule that built it, and the last offer is kept.
+**A node knows where it was written, where the reading asked.** A parser made with
+`SqlParserOptions.Locations` reads with locations: each node is told the range of the rule that built it, and the last offer is kept.
 A rule that only hands back a value another rule made offers nothing, so a clause's keyword is
 never inside the value it introduces: the condition after `WHERE`, `HAVING` or `ON` and the
 statement after `ELSE` each span their own text. An `OVER` is spanned whole, its keyword and the
