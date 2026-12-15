@@ -3892,7 +3892,7 @@ sealed partial class Machine
 			// nothing.
 			if (kept is not null)
 				code.Line(
-					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
+					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p && (failure.Position != {kept}p || failure.OutOfInput != {kept}o || TiedHere_DotGram(ref failure) != {kept}c)) " +
 					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
 
 			lexeme?.After();
