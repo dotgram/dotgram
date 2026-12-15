@@ -286,7 +286,7 @@ public sealed class SqlScriptTests
 		var calls  = 0;
 		var script = SqlScript.Read(":r 0\n", new ScriptOptions
 		{
-			MaximumIncludes = 100,
+			MaxIncludes = 100,
 			ResolveInclude  = include =>
 			{
 				calls++;
@@ -300,7 +300,7 @@ public sealed class SqlScriptTests
 		Assert.Equal(101, calls);
 		Assert.Equal(ScriptSeverity.Fatal, Assert.Single(script.Diagnostics).Severity);
 		Assert.Empty(script.Batches);
-		Assert.Throws<ArgumentException>(() => SqlScript.Read("", new ScriptOptions { MaximumIncludes = -1 }));
+		Assert.Throws<ArgumentException>(() => SqlScript.Read("", new ScriptOptions { MaxIncludes = -1 }));
 	}
 
 	/// <summary>

@@ -34,26 +34,23 @@ public readonly record struct SqlSpan
 	/// </summary>
 	readonly int _length;
 
-	// The parameters are named as the positional record of 0.2 named them, so that a
-	// call written with named arguments — `new SqlSpan(At: 1, Length: 2)` — still compiles.
-
-	/// <summary>A span of <paramref name="Length"/> characters at <paramref name="At"/>, with nothing in front of it.</summary>
-	public SqlSpan(int At, int Length)
+	/// <summary>A span of <paramref name="length"/> characters at <paramref name="at"/>, with nothing in front of it.</summary>
+	public SqlSpan(int at, int length)
 	{
-		this.At  = At;
-		_length  = Length;
-		GapStart = At;
+		At       = at;
+		_length  = length;
+		GapStart = at;
 	}
 
 	/// <summary>
-	/// A span of <paramref name="Length"/> characters at <paramref name="At"/>, the text in front of
-	/// which begins at <paramref name="GapStart"/>.
+	/// A span of <paramref name="length"/> characters at <paramref name="at"/>, the text in front of
+	/// which begins at <paramref name="gapStart"/>.
 	/// </summary>
-	public SqlSpan(int At, int Length, int GapStart)
+	public SqlSpan(int at, int length, int gapStart)
 	{
-		this.At       = At;
-		_length       = Length;
-		this.GapStart = GapStart;
+		At       = at;
+		_length  = length;
+		GapStart = gapStart;
 	}
 
 	SqlSpan(int at, int length, int gapStart, bool stale)
@@ -101,7 +98,7 @@ public readonly record struct SqlSpan
 	public int End => At + Length;
 
 	/// <summary>Whether anything was recorded, which nothing is unless a parser asked for it.</summary>
-	public bool Known => Length > 0 || At > 0;
+	public bool IsKnown => Length > 0 || At > 0;
 
 	/// <summary>The same span, said to be stale.</summary>
 	internal SqlSpan Stale()
@@ -122,10 +119,10 @@ public readonly record struct SqlSpan
 	}
 
 	/// <summary>Where and how much, as the span was once written as a pair.</summary>
-	public void Deconstruct(out int At, out int Length)
+	public void Deconstruct(out int at, out int length)
 	{
-		At     = this.At;
-		Length = this.Length;
+		at     = At;
+		length = Length;
 	}
 }
 
@@ -269,7 +266,7 @@ internal readonly struct SqlSyntaxLocation : IEquatable<SqlSyntaxLocation>
 	/// <summary>What a copy holds: the same place, stale.</summary>
 	public SqlSyntaxLocation Copied()
 	{
-		return Span.Known || Span.GapStart != 0 ? new SqlSyntaxLocation(Span.Stale()) : this;
+		return Span.IsKnown || Span.GapStart != 0 ? new SqlSyntaxLocation(Span.Stale()) : this;
 	}
 
 	// The stack is checked here for the reason SqlLocation gives.

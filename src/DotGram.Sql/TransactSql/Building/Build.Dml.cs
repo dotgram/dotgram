@@ -316,7 +316,7 @@ static partial class Build
 			if (!Cuttable(old.Span) || !Cuttable(target.Span))
 				return null;
 
-			var from = old.Top is { Span: { Known: true, IsStale: false } top } ? top.End : old.Span.At;
+			var from = old.Top is { Span: { IsKnown: true, IsStale: false } top } ? top.End : old.Span.At;
 
 			return from <= target.Span.At && target.Span.At <= source.Length ? source[from..target.Span.At] : null;
 		}

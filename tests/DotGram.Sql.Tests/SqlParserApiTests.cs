@@ -350,7 +350,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 
 	static List<SqlSpan> Moved(List<SqlSpan> spans, int by)
 	{
-		return spans.Select(span => span.Known ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
+		return spans.Select(span => span.IsKnown ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
 	}
 
 	/// <summary>
@@ -542,7 +542,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Equal(Spans(old.Value!), spans);
 
 		if (!locate)
-			Assert.DoesNotContain(spans, static span => span.Known);
+			Assert.DoesNotContain(spans, static span => span.IsKnown);
 
 		return true;
 	}
@@ -762,7 +762,7 @@ public abstract class SqlParserApiCorpusTests(ITestOutputHelper output, int part
 			{
 				SqlWalker.Walk(statement, node =>
 				{
-					if (node.Span is { Known: true } span)
+					if (node.Span is { IsKnown: true } span)
 					{
 						var written = text.Substring(span.At, span.Length);
 

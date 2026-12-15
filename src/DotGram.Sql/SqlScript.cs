@@ -88,7 +88,7 @@ public sealed class SqlScript
 	/// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
 	/// <exception cref="ArgumentException">
 	/// <paramref name="options"/> holds no profile, a null variable name or value, or a negative
-	/// <see cref="ScriptOptions.MaximumIncludes"/>; or <see cref="ScriptOptions.ResolveInclude"/>
+	/// <see cref="ScriptOptions.MaxIncludes"/>; or <see cref="ScriptOptions.ResolveInclude"/>
 	/// handed back a source with no text.
 	/// </exception>
 	/// <remarks>
@@ -258,7 +258,7 @@ public sealed class ScriptOptions
 	/// two more is read 2^n times, and twenty levels of that is a million files. The default is far
 	/// beyond any deployment script; <see cref="int.MaxValue"/> lifts it.
 	/// </remarks>
-	public int MaximumIncludes { get; init; } = 10_000;
+	public int MaxIncludes { get; init; } = 10_000;
 }
 
 /// <summary>

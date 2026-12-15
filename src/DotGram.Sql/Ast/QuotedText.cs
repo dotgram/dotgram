@@ -718,7 +718,7 @@ static class QuotedText
 			case SqlDialect.TransactSql:
 				return ZeroX(written, out plain);
 
-			case SqlDialect.Standard:
+			case SqlDialect.StandardSql:
 			{
 				if (written.Length < 3 || (written[0] | 0x20) != 'x' || written[1] != '\'')
 					return null;

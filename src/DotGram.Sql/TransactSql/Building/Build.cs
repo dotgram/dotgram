@@ -144,7 +144,7 @@ static partial class Build
 				if (made is not T typed)
 					throw BuildGap.Open(read, $"converts to {made.GetType().Name}, where a {typeof(T).Name} stands");
 
-				if (locating && read is ISqlSpan { Span: { Known: true, IsStale: false } span })
+				if (locating && read is ISqlSpan { Span: { IsKnown: true, IsStale: false } span })
 					Place(typed, span);
 
 				return typed;
@@ -245,7 +245,7 @@ static partial class Build
 	[MemberNotNullWhen(true, nameof(source))]
 	static bool Cuttable(SqlSpan span)
 	{
-		return source is not null && span.Known && !span.IsStale;
+		return source is not null && span.IsKnown && !span.IsStale;
 	}
 
 	/// <summary>
@@ -394,7 +394,7 @@ static partial class Build
 		{
 			SqlWalker.Walk(root, node =>
 			{
-				if (node.Span is { Known: true } span && seen.Add(node))
+				if (node.Span is { IsKnown: true } span && seen.Add(node))
 				{
 					var at     = Place(span.At);
 					var length = span.Length == 0 ? 0 : Place(span.End - 1) + 1 - at;

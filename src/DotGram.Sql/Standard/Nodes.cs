@@ -5,12 +5,11 @@ using DotGram.Sql.Ast;
 
 namespace DotGram.Sql.Standard;
 
-// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query, Statement and SqlDialect — the
+// Inside the namespace, where they are asked before DotGram.Sql's own Expression, Query and Statement — the
 // tree T-SQL builds, which a using directive above the namespace would lose to.
 using Expression = DotGram.Sql.Ast.Expression;
 using Query = DotGram.Sql.Ast.Query;
 using Statement = DotGram.Sql.Ast.Statement;
-using SqlDialect = DotGram.Sql.Ast.SqlDialect;
 
 /// <summary>
 /// How <c>SqlStandard.gram</c> makes the SQL:2023 tree out of what it read: the words and lists a
@@ -1670,7 +1669,7 @@ static class Nodes
 
 	static LiteralValue String(string written, char? escape, CharacterSetName? characterSet)
 	{
-		var value = QuotedText.String(SqlDialect.Standard, written, escape, out var national, out var plain)
+		var value = QuotedText.String(SqlDialect.StandardSql, written, escape, out var national, out var plain)
 			?? throw new ArgumentException($"`{written}` is no string the standard reads.", nameof(written));
 
 		return new LiteralValue.String(value, national, characterSet) { Spelling = QuotedText.Spelling(written, plain, escape) };
@@ -1684,7 +1683,7 @@ static class Nodes
 	{
 		var end = text.EndsWith(DefaultEscape, StringComparison.OrdinalIgnoreCase) ? text.Length - DefaultEscape.Length : text.Length;
 
-		return QuotedText.String(SqlDialect.Standard, text.Substring(0, end), null, out _, out _) is not null;
+		return QuotedText.String(SqlDialect.StandardSql, text.Substring(0, end), null, out _, out _) is not null;
 	}
 
 	/// <summary>
@@ -1696,7 +1695,7 @@ static class Nodes
 	/// <summary>A binary string literal: its hex digits in capitals, and how it was written where that is not <c>X'…'</c> and capitals.</summary>
 	public static LiteralValue BinaryLiteral(string text)
 	{
-		var digits = QuotedText.Binary(SqlDialect.Standard, text, out var plain)
+		var digits = QuotedText.Binary(SqlDialect.StandardSql, text, out var plain)
 			?? throw new ArgumentException($"`{text}` is no binary string the standard reads.", nameof(text));
 
 		return new LiteralValue.Binary(digits) { Spelling = QuotedText.Spelling(text, plain) };
@@ -1705,7 +1704,7 @@ static class Nodes
 	/// <summary>SQL-92's bit string literal, <c>B'0101'</c>: its bits, and how it was written where the letter is small.</summary>
 	public static LiteralValue BitStringLiteral(string text)
 	{
-		var bits = QuotedText.Bits(SqlDialect.Standard, text, out _, out var plain)
+		var bits = QuotedText.Bits(SqlDialect.StandardSql, text, out _, out var plain)
 			?? throw new ArgumentException($"`{text}` is no bit string SQL-92 reads.", nameof(text));
 
 		return new LiteralValue.BitString(bits) { Spelling = QuotedText.Spelling(text, plain) };
@@ -1728,7 +1727,7 @@ static class Nodes
 	{
 		var quoted = token.Substring(token.IndexOf('\''));
 
-		return QuotedText.Typed(SqlDialect.Standard, quoted, out _)
+		return QuotedText.Typed(SqlDialect.StandardSql, quoted, out _)
 			?? throw new ArgumentException($"`{token}` holds no string the standard reads.", nameof(token));
 	}
 
