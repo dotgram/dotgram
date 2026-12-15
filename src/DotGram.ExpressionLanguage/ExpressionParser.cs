@@ -4183,8 +4183,12 @@ public static partial class ExpressionParser
 		{
 			if (_unsettled is not null)
 				foreach (var one in _unsettled)
+				{
+					Visited++;
+
 					if (one.To == int.MaxValue && one.From >= span.Start && one.From <= span.Start + span.Length)
 						one.To = span.Start + span.Length;
+				}
 
 			return true;
 		}
@@ -4200,7 +4204,18 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Unsettled(SourceSpan at)
 		{
-			return _unsettled is not null && _unsettled.Exists(one => !one.Known && one.From <= at.Start && at.Start < one.To);
+			if (_unsettled is null)
+				return false;
+
+			foreach (var one in _unsettled)
+			{
+				Visited++;
+
+				if (!one.Known && one.From <= at.Start && at.Start < one.To)
+					return true;
+			}
+
+			return false;
 		}
 
 		/// <summary>A body read before its lambda has types: where it begins, where it ends, and whose parameters wait.</summary>
@@ -4217,6 +4232,23 @@ public static partial class ExpressionParser
 
 		List<Pending>? _unsettled;
 
+		/// <summary>
+		/// How many entries a reading has looked at to answer for the lambdas read before their
+		/// types: what is settled, what is given its types, and what is still read without them.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The same instrument as <see cref="Places"/>, for the same reason: what a text of many
+		/// lambdas costs is ASSERTED as a count, which is the same on every machine, and not timed
+		/// on a quiet one. A text of n lambdas that say no types looks at a number of entries
+		/// proportional to n; walking every entry written so far at every lambda made it n².
+		/// </para>
+		/// <para>
+		/// Eight bytes on every reading, and an increment on paths that already read an entry.
+		/// </para>
+		/// </remarks>
+		internal long Visited;
+
 		/// <summary>A parameter declared by <see cref="Awaits"/>, given the type it turned out to have.</summary>
 		/// <remarks>
 		/// Every declaration of it, since reading the body again reads any lambda nested in it
@@ -4226,11 +4258,17 @@ public static partial class ExpressionParser
 		{
 			if (_unsettled is not null)
 				foreach (var one in _unsettled)
+				{
+					Visited++;
+
 					if (Array.IndexOf(one.Parameters, parameter.At) >= 0)
 						one.Known = true;
+				}
 
 			if (_declared is null)
 				return;
+
+			Visited += _declared.Count;
 
 			for (var at = 0; at < _declared.Count; at++)
 				if (_declared[at].At == parameter.At &&
