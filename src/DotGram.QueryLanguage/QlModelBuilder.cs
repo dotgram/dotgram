@@ -244,7 +244,7 @@ public sealed class QlEntityBuilder<TContext, T>
 	{
 		var info = Member(member);
 
-		return Add(info[^1].Name, info, use);
+		return Add(ModelField.Last(info).Name, info, use);
 	}
 
 	/// <summary>
@@ -274,7 +274,7 @@ public sealed class QlEntityBuilder<TContext, T>
 		return _model.Entity(name, source);
 	}
 
-	QlEntityBuilder<TContext, T> Add(string name, MemberInfo[] member, QlUse? use)
+	QlEntityBuilder<TContext, T> Add(string name, LambdaExpression member, QlUse? use)
 	{
 		var uses = use ?? QlUse.Select | QlUse.Filter | QlUse.Sort;
 
@@ -286,33 +286,39 @@ public sealed class QlEntityBuilder<TContext, T>
 		return this;
 	}
 
-	static MemberInfo[] Member<TValue>(Expression<Func<T, TValue>> member)
+	static LambdaExpression Member<TValue>(Expression<Func<T, TValue>> member)
 	{
 		if (member is null)
 			throw new ArgumentNullException(nameof(member));
 
-		// A chain `n => n.A.B`: every step a readable instance property or field; the steps before the last are
-		// references (an association, say), the last one the value.
-		var path = new List<MemberInfo>();
-		var at   = member.Body;
+		// A chain `n => n.A.B` or `n => n.Value(5).B`: every step a readable instance property or field, or a static
+		// (extension) method whose first argument is the chain so far and whose other arguments are constants; the
+		// steps before the last are references (an association, say), the last one the value.
+		var steps = 0;
+		var at    = member.Body;
 
-		while (at is MemberExpression { Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step)
+		while (true)
 		{
-			path.Insert(0, step.Member);
-			at = step.Expression;
+			if (at is MemberExpression { Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step)
+				at = step.Expression;
+			else if (at is MethodCallExpression { Object: null, Arguments.Count: > 0 } call && call.Arguments.Skip(1).All(a => a is ConstantExpression))
+				at = call.Arguments[0];
+			else
+				break;
+
+			steps++;
 		}
 
-		if (path.Count > 0 && at == member.Parameters[0])
+		if (steps > 0 && at == member.Parameters[0])
 		{
-			var info = path[^1];
-			var type = info is PropertyInfo property ? property.PropertyType : ((FieldInfo)info).FieldType;
+			var type = typeof(TValue);
 
 			// A field is one value. A navigation to another entity or a collection would reach the result whole,
 			// every member of it, under the one right the field has.
 			if (!type.IsValueType && type != typeof(string) && type != typeof(byte[]))
-				throw new ArgumentException($"`{info.Name}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the members of it the text may name.", nameof(member));
+				throw new ArgumentException($"`{member}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the members of it the text may name.", nameof(member));
 
-			return [.. path];
+			return member;
 		}
 
 		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field is a property or a field of the entity, read directly.", nameof(member));

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace DotGram.QueryLanguage;
@@ -27,26 +28,32 @@ sealed class ModelEntity(string name, Type type, Delegate source, ModelField[] f
 /// <summary>One exposed member of an entity, under one name.</summary>
 sealed class ModelField
 {
-	public ModelField(string name, MemberInfo[] path, QlUse use, int order)
+	public ModelField(string name, LambdaExpression read, QlUse use, int order)
 	{
-		var member = path[^1];
+		var member = Last(read);
+		var type   = read.ReturnType;
 
 		Name   = name;
 		Member = member;
-		Path   = path;
+		Read   = read;
 		Use    = use;
 		Order  = order;
 
-		var type = member is PropertyInfo property ? property.PropertyType : ((FieldInfo)member).FieldType;
-
 		Value = ScalarType.Of(type);
 
+		// A chain through a reference reads null where the reference finds no row.
 		if (!type.IsValueType)
-			Value = Value.WithNullable(Nullability.MayBeNull(member) || path.Length > 1);
+			Value = Value.WithNullable(Nullability.MayBeNull(member) || read.Body is not MemberExpression { Expression: ParameterExpression });
 	}
 
-	/// <summary>The members read from the row in turn: one for a member of the entity, more for a chain through references.</summary>
-	public MemberInfo[] Path { get; }
+	/// <summary>The member or the method of the last step of a field's chain.</summary>
+	public static MemberInfo Last(LambdaExpression read)
+	{
+		return read.Body is MethodCallExpression call ? call.Method : ((MemberExpression)read.Body).Member;
+	}
+
+	/// <summary>The lambda that reads the field from the entity: a member of it, or a chain through references.</summary>
+	public LambdaExpression Read { get; }
 
 	public string     Name   { get; }
 	public MemberInfo Member { get; }
