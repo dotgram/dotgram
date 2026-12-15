@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 DotGram.Sql.Ast.Argument.ColonEquals.get -> bool
 DotGram.Sql.Ast.Argument.ColonEquals.init -> void
 DotGram.Sql.Ast.Argument.Variadic.get -> bool
@@ -922,19 +922,6 @@ DotGram.Sql.Ast.VacuumRelation.Relation.get -> DotGram.Sql.Ast.TableSource!
 DotGram.Sql.Ast.VacuumRelation.Relation.init -> void
 DotGram.Sql.Ast.VacuumRelation.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.VacuumRelation.VacuumRelation(DotGram.Sql.Ast.TableSource! Relation, DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!> Columns) -> void
-DotGram.Sql.PostgreSql.PostgreSqlParser
-DotGram.Sql.PostgreSql.PostgreSqlParser.Located
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Error.get -> string?
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.IsSuccess.get -> bool
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Length.get -> int
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Match() -> void
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Outcome.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Position.get -> long
-DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.Value.get -> T
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Starved = 2 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 abstract DotGram.Sql.Ast.ConflictResolution.<Clone>$() -> DotGram.Sql.Ast.ConflictResolution!
 abstract DotGram.Sql.Ast.ConflictTarget.<Clone>$() -> DotGram.Sql.Ast.ConflictTarget!
 abstract DotGram.Sql.Ast.ObjectReference.<Clone>$() -> DotGram.Sql.Ast.ObjectReference!
@@ -1406,49 +1393,6 @@ static DotGram.Sql.Ast.TransactionMode.Deferrable.operator !=(DotGram.Sql.Ast.Tr
 static DotGram.Sql.Ast.TransactionMode.Deferrable.operator ==(DotGram.Sql.Ast.TransactionMode.Deferrable? left, DotGram.Sql.Ast.TransactionMode.Deferrable? right) -> bool
 static DotGram.Sql.Ast.VacuumRelation.operator !=(DotGram.Sql.Ast.VacuumRelation? left, DotGram.Sql.Ast.VacuumRelation? right) -> bool
 static DotGram.Sql.Ast.VacuumRelation.operator ==(DotGram.Sql.Ast.VacuumRelation? left, DotGram.Sql.Ast.VacuumRelation? right) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseSql(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
-DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Success = 1 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
-static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Expression!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseSql(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input, int at) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input, int at, int length) -> DotGram.Sql.PostgreSql.PostgreSqlParser.Match<DotGram.Sql.Ast.Statement!>
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
-static DotGram.Sql.PostgreSql.PostgreSqlParser.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
 virtual DotGram.Sql.Ast.ConflictResolution.EqualityContract.get -> System.Type!
 virtual DotGram.Sql.Ast.ConflictResolution.Equals(DotGram.Sql.Ast.ConflictResolution? other) -> bool
 virtual DotGram.Sql.Ast.ConflictResolution.PrintMembers(System.Text.StringBuilder! builder) -> bool
