@@ -106,6 +106,50 @@ public sealed class UntypedLambdaScalingTests
 			$"{(double)onTape.Large / onTape.Small:F1}.");
 	}
 
+	/// <summary>
+	/// A variable declared after many blocks, with one more after it, is found at every use in a
+	/// number of steps that does not grow with the blocks before it.
+	/// </summary>
+	/// <remarks>
+	/// Which block holds the declaration is asked at every use, and where none does, the answer was
+	/// worked out again by walking back over every block before it: a text of n blocks and n uses
+	/// looked at n² of them.
+	/// </remarks>
+	[Fact]
+	public void A_declaration_after_many_blocks_is_found_in_what_there_is()
+	{
+		var small = Walled(64);
+		var large = Walled(256);
+
+		var immediate = (Small: Looked(small, tape: false), Large: Looked(large, tape: false));
+		var onTape    = (Small: Looked(small, tape: true),  Large: Looked(large, tape: true));
+
+		Assert.True(
+			immediate.Large <= immediate.Small * 8,
+			$"64 blocks and uses looked at {immediate.Small:N0} places and 256 at {immediate.Large:N0}, a factor of " +
+			$"{(double)immediate.Large / immediate.Small:F1}.");
+
+		Assert.True(
+			onTape.Large <= onTape.Small * 8,
+			$"On the tape: 64 blocks and uses looked at {onTape.Small:N0} places and 256 at {onTape.Large:N0}, a factor of " +
+			$"{(double)onTape.Large / onTape.Small:F1}.");
+	}
+
+	static string Walled(int copies)
+	{
+		var text = new StringBuilder("(int[] a) => { ");
+
+		for (var at = 0; at < copies; at++)
+			text.Append("a.Sum((int v) => v); ");
+
+		text.Append("int s = 0; a.Sum((int v) => v); return s");
+
+		for (var at = 1; at < copies; at++)
+			text.Append(" + s");
+
+		return text.Append("; }").ToString();
+	}
+
 	static long Looked(string text, bool tape)
 	{
 		if (tape)
