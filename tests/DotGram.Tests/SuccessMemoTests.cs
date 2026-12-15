@@ -357,6 +357,87 @@ public sealed class SuccessMemoTests
 	}
 
 	/// <summary>
+	/// The look's pair read in many looks, each of which first marks the input past the nest at a
+	/// place one short of the look before: <c>C</c> reads the brackets around the nest in pairs, and
+	/// the look after it is refused at the end of the input as far past the nest as the brackets
+	/// still open. Every level of the nest reads everything after it once (<c>Rest</c>).
+	/// </summary>
+	const string LookedFallingMarks =
+		Lexical +
+		"Start = Item* & V & ')'* & '.' & '.' & '!' & eof\n" +
+		"Item = ?=(Ctx) & '('\n" +
+		"Ctx = C & ?=(')'* & '.' & '.' & '.') | '('* & V\n" +
+		"C = '(' & C & ')' | Skip\n" +
+		"Skip = ('[' | '!' | Lexical.Name | '/' | '=' | ']')*\n" +
+		"V = '[' & ('!' & ?=S)? & S & ']' | Lexical.Name\n" +
+		"S = Lexical.Name & '/' & Rest | Lexical.Name & '/' & V | Lexical.Name & '='\n" +
+		"Rest = ('[' | '!' | Lexical.Name | '/' | ']' | '=') & Rest | '#'\n" +
+		"parse Start\n";
+
+	static string FallingMarks(int looks, int depth)
+	{
+		return string.Concat(Enumerable.Repeat("( ", looks)) + MarkedNest(depth, "") + string.Concat(Enumerable.Repeat(" )", looks)) + " . .";
+	}
+
+	/// <summary>
+	/// A reading inside a look begins from no marks, so what a level leaves is its own whatever the
+	/// look around it marked before: a look that finds the input marked short of where an earlier
+	/// one did is answered from the cell, and the nest is read once, not once for every look.
+	/// </summary>
+	[Fact]
+	public void What_a_look_read_is_remembered_whatever_the_looks_around_it_marked()
+	{
+		var with = Compiled(LookedFallingMarks, keeps: true, counts: true);
+
+		long[] remembered = [.. new[] { 16, 32, 64 }.Select(n => Entries(with, FallingMarks(n, 64), accepted: false))];
+
+		Assert.True(
+			remembered[2] <= 1.5 * remembered[0],
+			$"With the memo: {string.Join(", ", remembered)} rule entries under 16, 32 and 64 looks, 64 levels.");
+	}
+
+	/// <summary>The same grammar, every prefix of a few such texts, each token in turn replaced by every other: the reader with the memo answers as the one without.</summary>
+	[Fact]
+	public void Every_prefix_reads_alike_under_looks_that_marked_the_input()
+	{
+		var with    = Compiled(LookedFallingMarks, keeps: true);
+		var without = Compiled(LookedFallingMarks, keeps: false);
+
+		string[] tokens = ["(", ")", "[", "!", "a", "/", "=", ".", "]", "#"];
+
+		var texts = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var deep in new[] { FallingMarks(2, 2), FallingMarks(3, 1), FallingMarks(1, 3) + " !" })
+		{
+			var words = deep.Replace("[!", "[ !", StringComparison.Ordinal).Replace("]", " ]", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+			for (var cut = 1; cut <= words.Length; cut++)
+			{
+				texts.Add(string.Join(" ", words.Take(cut)));
+
+				for (var at = 0; at < cut; at++)
+				{
+					foreach (var token in tokens)
+					{
+						var changed = words.Take(cut).ToArray();
+
+						changed[at] = token;
+						texts.Add(string.Join(" ", changed));
+					}
+				}
+			}
+		}
+
+		var differing = texts
+			.Select(text => (Text: text, With: EmittedCode.Match(with, "Grammar", "TryParseStart", text), Without: EmittedCode.Match(without, "Grammar", "TryParseStart", text)))
+			.Where(static one => !Equals(one.With, one.Without))
+			.Take(10)
+			.ToList();
+
+		Assert.True(differing.Count == 0, $"{texts.Count} texts; first that differ:\n" + string.Join("\n", differing.Select(static one => $"'{one.Text}': with {one.With}, without {one.Without}")));
+	}
+
+	/// <summary>
 	/// Every short text over the shape's own tokens, and every prefix of a few deep nests
 	/// with each token in turn replaced by every other: the reader with what a look remembered
 	/// answers as the one without it, the outcome and its place included. A success answered from

@@ -797,6 +797,9 @@ sealed partial class Machine
 
 		file.Line("Failed:");
 
+		if (kept && _lookCells.Contains(cell))
+			KeptFound(file);
+
 		var call = $"MemoFailed(pos, {slot / 64}, {MemoBit(slot)});";
 
 		// `power` is the strength the rule was entered at, as at the top of the method: the
@@ -1001,10 +1004,21 @@ sealed partial class Machine
 		file.Line();
 
 		// The marks as this reading found them, so that the store can tell what the reading itself left (KeptLeft).
+		// Inside a look the reading begins from none, and what it leaves is its own; the marks it found are put
+		// back under it where it ends, either way. Outside one it reads on the marks it found: what it records
+		// of its refusals depends on them.
 		if (looked)
 		{
 			file.Line("var keptOut    = failure.OutOfInput;");
 			file.Line("var keptLooked = failure.Looked;");
+			file.Line();
+
+			using (file.Block("if (failure.Looking > 0)"))
+			{
+				file.Line("failure.OutOfInput = 0;");
+				file.Line("failure.Looked     = 0;");
+			}
+
 			file.Line();
 		}
 	}
@@ -1046,12 +1060,13 @@ sealed partial class Machine
 		// (EmitLookahead), and a hit reads nothing. So a look's cell keeps beside it what the reading
 		// left marked, which a hit leaves again: how far the input ran out, where the reading moved
 		// that mark, and how far a refusal at the end got, where it moved that one. Both only move
-		// forward, so a mark the reading did not move it either left at or short of where it found it.
-		// Where it found the mark past where it began, or a refusal at the end already counted, what it
-		// left there cannot be told apart: the cell keeps what it found, complemented, and answers only
+		// forward. Inside a look the reading began from none (KeptAsked), so the marks it leaves are its
+		// own, kept as they are, and the marks it found are put back under them. Outside a look it read
+		// on the marks it found, and a mark it did not move it either left at or short of where it found
+		// it. Where it found the mark past where it began, or a refusal at the end already counted, what
+		// it left there cannot be told apart: the cell keeps what it found, complemented, and answers only
 		// a reading that finds the marks at least that far, for which what the reading left changes
-		// nothing. Not storing it would leave every level of a nest read twice wherever something read
-		// first had already marked the input past the nest.
+		// nothing. Outside a look the marks only move forward, so every later reading finds them that far.
 
 		var store = $"Kept(pos, {KeptSlot(cell) / 64}, {MemoBit(KeptSlot(cell))}, {cell}, {(looked ? "failure.Looking == 0 ? p : ~p" : "p")}, {value});";
 
@@ -1063,9 +1078,12 @@ sealed partial class Machine
 			{
 				file.Line(store);
 				file.Line(
-					$"KeptMarks(pos, {_lookMarks[cell]}, failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
-					$"failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
+					$"KeptMarks(pos, {_lookMarks[cell]}, failure.Looking > 0 || failure.OutOfInput > keptOut ? failure.OutOfInput : keptOut > pos ? ~keptOut : 0, " +
+					$"failure.Looking > 0 || failure.Looked > keptLooked ? {RawPast("(failure.Looked - 1)")} ? failure.Looked : 0 : keptLooked != 0 && {RawPast("(keptLooked - 1)")} ? ~keptLooked : 0);");
 			}
+
+			file.Line();
+			KeptFound(file);
 		}
 		else
 		{
@@ -1073,6 +1091,16 @@ sealed partial class Machine
 		}
 
 		file.Line("return p;");
+		file.Line();
+	}
+
+	/// <summary>The marks a reading of a look's cell found, put back under what it left: inside a look it began from none (KeptAsked).</summary>
+	static void KeptFound(Writer file)
+	{
+		file.Line("if (keptOut > failure.OutOfInput)");
+		file.Then("failure.OutOfInput = keptOut;");
+		file.Line("if (keptLooked > failure.Looked)");
+		file.Then("failure.Looked = keptLooked;");
 		file.Line();
 	}
 
