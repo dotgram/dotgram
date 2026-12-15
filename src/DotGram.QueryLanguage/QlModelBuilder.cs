@@ -231,10 +231,27 @@ public sealed class QlEntityBuilder<TContext, T>
 
 	/// <summary>Exposes a member of <typeparamref name="T"/> under the member's own name.</summary>
 	/// <param name="member">
-	/// A lambda whose body reads a property or a field of its parameter: <c>o =&gt; o.Total</c>. Its type is a value
-	/// type (one of the language's, an enum, <c>DateOnly</c>, a NodaTime value), <see cref="string"/> or a
-	/// <see cref="byte"/> array. Any other reference type — a navigation to another entity, a collection — throws
-	/// <see cref="ArgumentException"/>: a field is one value, and such a member would be returned whole.
+	/// <para>
+	/// A lambda whose body reads a property or a field of its parameter, <c>o =&gt; o.Total</c>, or a chain of such reads
+	/// and calls of static or extension methods from it: <c>o =&gt; o.Customer.Name</c> through a navigation,
+	/// <c>n =&gt; n.Value(5).Number</c> through an association method. A method's other arguments are constants or
+	/// values the lambda captured; a captured value is read once, here, and the field keeps it. The provider is given
+	/// the chain as it is: linq2db reads an association as one join, shared by every place the query names the field,
+	/// and as a join it gives a row once for each row it finds — an association that may find two repeats the row.
+	/// LINQ to Objects reads the chain as written, null where a step on the way is.
+	/// </para>
+	/// <para>
+	/// The value's type is a value type (one of the language's, an enum, <c>DateOnly</c>, a NodaTime value),
+	/// <see cref="string"/> or a <see cref="byte"/> array. Any other reference type — a navigation to another entity, a
+	/// collection — throws <see cref="ArgumentException"/>: a field is one value, and such a member would be returned
+	/// whole. A value type read through a reference that may be null is nullable: where the reference finds no row the
+	/// field is null, not the type's default. A cast of the whole chain to the nullable of its own type,
+	/// <c>n =&gt; (int?)n.Value(5).Count</c>, says the same and is accepted; a cast to any other type is not.
+	/// </para>
+	/// <para>
+	/// The field takes the name of the last member; a chain that ends in a method call has none to take and throws:
+	/// name it with <see cref="Column{TValue}(string, Expression{Func{T, TValue}}, QlUse?)"/>.
+	/// </para>
 	/// </param>
 	/// <param name="use">
 	/// Where the field may be named; null is <see cref="QlUse.Select"/> | <see cref="QlUse.Filter"/> |
@@ -242,9 +259,13 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// </param>
 	public QlEntityBuilder<TContext, T> Column<TValue>(Expression<Func<T, TValue>> member, QlUse? use = null)
 	{
-		var info = Member(member);
+		var read = Read(member);
+		var last = ModelField.Last(read);
 
-		return Add(info.Name, info, use);
+		if (last is MethodInfo)
+			throw new ArgumentException($"`{member}` ends in a call of `{last.Name}`, which names no member: give the field a name.", nameof(member));
+
+		return Add(last.Name, read, use);
 	}
 
 	/// <summary>
@@ -257,7 +278,7 @@ public sealed class QlEntityBuilder<TContext, T>
 		if (name is null)
 			throw new ArgumentNullException(nameof(name));
 
-		return Add(name, Member(member), use);
+		return Add(name, Read(member), use);
 	}
 
 #pragma warning restore RS0026
@@ -274,7 +295,7 @@ public sealed class QlEntityBuilder<TContext, T>
 		return _model.Entity(name, source);
 	}
 
-	QlEntityBuilder<TContext, T> Add(string name, MemberInfo member, QlUse? use)
+	QlEntityBuilder<TContext, T> Add(string name, LambdaExpression member, QlUse? use)
 	{
 		var uses = use ?? QlUse.Select | QlUse.Filter | QlUse.Sort;
 
@@ -286,26 +307,137 @@ public sealed class QlEntityBuilder<TContext, T>
 		return this;
 	}
 
-	static MemberInfo Member<TValue>(Expression<Func<T, TValue>> member)
+	static LambdaExpression Read<TValue>(Expression<Func<T, TValue>> member)
 	{
 		if (member is null)
 			throw new ArgumentNullException(nameof(member));
 
-		if (member.Body is MemberExpression { Expression: ParameterExpression parameter, Member: var info } && parameter == member.Parameters[0])
+		var parameter = member.Parameters[0];
+		var body      = member.Body;
+		var lifted    = false;
+
+		// `(int?)n.Value(5).Count`: the nullable of the chain's own type, which the chain is lifted to anyway where it
+		// may find no row. The compiler writes the same cast over a value that is nullable already.
+		if (body is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } convert
+			&& System.Nullable.GetUnderlyingType(convert.Type) is { } underlying
+			&& (underlying == convert.Operand.Type || convert.Type == convert.Operand.Type))
 		{
-			if (info is PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false })
+			body   = convert.Operand;
+			lifted = true;
+		}
+
+		if (body != parameter && Chain(body, parameter, out var throughNull) is { } chain)
+		{
+			var type = chain.Type;
+
+			// A field is one value. A navigation to another entity or a collection would reach the result whole,
+			// every member of it, under the one right the field has.
+			if (!type.IsValueType && type != typeof(string) && type != typeof(byte[]))
+				throw new ArgumentException($"`{member}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the members of it the text may name.", nameof(member));
+
+			// A value read through a reference that may be null is null where the reference is: a database reads the
+			// chain as a join, and a row it does not find would otherwise read as the type's default, 0 or false.
+			if ((throughNull || lifted) && type.IsValueType && System.Nullable.GetUnderlyingType(type) is null)
+				chain = Expression.Convert(chain, typeof(Nullable<>).MakeGenericType(type));
+
+			return Expression.Lambda(chain, parameter);
+		}
+
+		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field is a property or a field of the entity, or a chain of them and of static methods from it, read as it is.", nameof(member));
+	}
+
+	/// <summary>
+	/// The chain from <paramref name="parameter"/> to <paramref name="at"/>, each captured argument replaced by its value,
+	/// or null where a step is not a member read, a static method called on the chain, or an argument that depends on
+	/// the row. <paramref name="throughNull"/> says whether a step on the way may be null.
+	/// </summary>
+	static Expression? Chain(Expression at, ParameterExpression parameter, out bool throughNull)
+	{
+		throughNull = false;
+
+		if (at == parameter)
+			return at;
+
+		Expression? inner;
+
+		switch (at)
+		{
+			case MemberExpression { Expression: { } target, Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step:
 			{
-				var type = info is PropertyInfo property ? property.PropertyType : ((FieldInfo)info).FieldType;
+				inner = Chain(target, parameter, out throughNull);
 
-				// A field is one value. A navigation to another entity or a collection would reach the result whole,
-				// every member of it, under the one right the field has.
-				if (!type.IsValueType && type != typeof(string) && type != typeof(byte[]))
-					throw new ArgumentException($"`{info.Name}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the members of it the text may name.", nameof(member));
+				if (inner is null)
+					return null;
 
-				return info;
+				throughNull |= MayBeNull(inner, parameter);
+
+				return step.Update(inner);
+			}
+
+			case MethodCallExpression { Object: null, Arguments.Count: > 0 } call:
+			{
+				inner = Chain(call.Arguments[0], parameter, out throughNull);
+
+				if (inner is null)
+					return null;
+
+				throughNull |= MayBeNull(inner, parameter);
+
+				var arguments = new Expression[call.Arguments.Count];
+
+				arguments[0] = inner;
+
+				for (var i = 1; i < arguments.Length; i++)
+				{
+					// The model is built once and serves every query: the field keeps the value it was declared with, not
+					// whatever the captured variable holds when a query runs. A constant also lets the provider see that
+					// two fields read the same association and join it once.
+					if (!Captured(call.Arguments[i], out var value))
+						return null;
+
+					arguments[i] = Expression.Constant(value, call.Arguments[i].Type);
+				}
+
+				return call.Update(null, arguments);
+			}
+
+			default:
+				return null;
+		}
+
+		static bool MayBeNull(Expression step, ParameterExpression parameter)
+		{
+			return step != parameter && (!step.Type.IsValueType || System.Nullable.GetUnderlyingType(step.Type) is not null);
+		}
+	}
+
+	/// <summary>A constant, or a field or a property read from one or from a static member: what a lambda captured, read now.</summary>
+	static bool Captured(Expression argument, out object? value)
+	{
+		switch (argument)
+		{
+			case ConstantExpression constant:
+			{
+				value = constant.Value;
+
+				return true;
+			}
+
+			case MemberExpression { Member: FieldInfo or PropertyInfo { CanRead: true } } read:
+			{
+				object? owner = null;
+
+				if (read.Expression is not null && (!Captured(read.Expression, out owner) || owner is null))
+					break;
+
+				value = read.Member is FieldInfo field ? field.GetValue(owner) : ((PropertyInfo)read.Member).GetValue(owner);
+
+				return true;
 			}
 		}
 
-		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field is a property or a field of the entity, read directly.", nameof(member));
+		value = null;
+
+		return false;
 	}
 }

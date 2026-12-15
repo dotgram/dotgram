@@ -14,7 +14,7 @@ namespace DotGram.QueryLanguage.Tests;
 
 /// <summary>
 /// The databases the queries run on: SQLite in memory always, SQL Server where <c>DOTGRAM_SQLSERVER</c> names a
-/// connection (CI has none, so there those tests are skipped). Each holds the forty orders of <see cref="Shop.Rows"/>.
+/// connection (CI has none, so there those tests are skipped). Each holds the forty orders of <see cref="Shop.Rows"/>, the customers and the nodes of <see cref="Node.Rows"/>.
 /// </summary>
 public sealed class Databases : IDisposable
 {
@@ -36,6 +36,10 @@ public sealed class Databases : IDisposable
 		_sqlite.BulkCopy(Shop.Rows());
 		_sqlite.CreateTable<Customer>();
 		_sqlite.BulkCopy(Customer.Rows());
+		_sqlite.CreateTable<Node>();
+		_sqlite.BulkCopy(Node.Rows());
+		_sqlite.CreateTable<NodeValue>();
+		_sqlite.BulkCopy(NodeValue.Rows());
 
 		_server = Environment.GetEnvironmentVariable("DOTGRAM_SQLSERVER");
 
@@ -54,6 +58,14 @@ public sealed class Databases : IDisposable
 		_sqlServer.DropTable<Customer>(throwExceptionIfNotExists: false);
 		_sqlServer.CreateTable<Customer>();
 		_sqlServer.BulkCopy(new BulkCopyOptions { BulkCopyType = BulkCopyType.MultipleRows }, Customer.Rows());
+
+		_sqlServer.DropTable<Node>(throwExceptionIfNotExists: false);
+		_sqlServer.CreateTable<Node>();
+		_sqlServer.BulkCopy(new BulkCopyOptions { BulkCopyType = BulkCopyType.MultipleRows }, Node.Rows());
+
+		_sqlServer.DropTable<NodeValue>(throwExceptionIfNotExists: false);
+		_sqlServer.CreateTable<NodeValue>();
+		_sqlServer.BulkCopy(new BulkCopyOptions { BulkCopyType = BulkCopyType.MultipleRows }, NodeValue.Rows());
 	}
 
 	public static IEnumerable<TheoryDataRow<string>> Providers()

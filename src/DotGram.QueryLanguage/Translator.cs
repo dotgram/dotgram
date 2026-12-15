@@ -51,7 +51,7 @@ static class Translator
 	/// <summary>The rows as arrays of values, over <paramref name="source"/>, with the call's coerced <paramref name="values"/>.</summary>
 	public static IQueryable<object?[]> QueryData(BoundQuery query, IQueryable source, object?[] values, int? maxRows)
 	{
-		var call  = new Call(values, query.Parameters);
+		var call  = new Call(values, query.Parameters, source.Provider is EnumerableQuery);
 		var chain = Chain(query, source.Expression, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
@@ -76,7 +76,7 @@ static class Translator
 	/// </summary>
 	public static IQueryable<string> QueryJsonRow(BoundQuery query, IQueryable source, object?[] values, int? maxRows, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
 	{
-		var call  = new Call(values, query.Parameters);
+		var call  = new Call(values, query.Parameters, source.Provider is EnumerableQuery);
 		var chain = Chain(query, source.Expression, call, maxRows);
 		var row   = Expression.Parameter(RowType(query.Final, query.Entity), "r");
 
@@ -278,8 +278,11 @@ static class Translator
 		throw new InvalidOperationException($"`{column.Name}` is not a column of the row.");
 	}
 
-	/// <summary>One call: its values in their boxes, and the expressions over them.</summary>
-	sealed class Call(object?[] values, Parameter[] parameters)
+	/// <summary>
+	/// One call: its values in their boxes, and the expressions over them. <paramref name="memory"/> says the provider is
+	/// LINQ to Objects, where a field read through a reference that is null must test for it rather than throw.
+	/// </summary>
+	sealed class Call(object?[] values, Parameter[] parameters, bool memory)
 	{
 		readonly Expression?[] _boxes = new Expression?[parameters.Length];
 
@@ -350,7 +353,9 @@ static class Translator
 				{
 					var entity = shape.Kind == ShapeKind.EntityRow ? Expression.Field(row, nameof(QlRow<object>.E)) : (Expression)row;
 
-					return Expression.MakeMemberAccess(entity, field.Field.Member);
+					var read = memory ? field.Field.ReadInMemory : field.Field.Read;
+
+					return new Replacer(read.Parameters[0], entity, read.Parameters[0], entity).Visit(read.Body);
 				}
 
 				case BoundColumn column:

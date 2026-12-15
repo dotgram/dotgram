@@ -91,25 +91,94 @@ public sealed class BuildTests
 	}
 
 	[Fact]
-	public void AColumnIsAMemberReadDirectly()
+	public void AColumnIsAMemberOrAChainOfMembersAndStaticMethodsFromTheEntity()
 	{
 		var builder = new QlModelBuilder<Db>();
 		var entity  = builder.Entity(db => db.Items);
 
 		entity.Column(i => i.Id).Column("f", i => i.Field);
+		entity.Column("parentId", i => i.Parent!.Id).Column("grandName", i => i.Parent!.Parent!.Name);
+		entity.Column("siblingId", i => i.Sibling(1)!.Id).Column("rank", i => i.Rank(10));
+
+		var fields = builder.Build().Entities["Items"].Fields;
+
+		Assert.Equal(["Id", "f", "parentId", "grandName", "siblingId", "rank"], fields.Select(f => f.Name));
+	}
+
+	[Fact]
+	public void AColumnThatIsNotAChainFromTheEntityIsRefused()
+	{
+		var entity = new QlModelBuilder<Db>().Entity(db => db.Items);
 
 		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id + 1));
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Parent!.Id));
-
-		// A navigation or a collection is not a field: it would be returned whole.
-		Assert.Contains("not another entity or a collection", Assert.Throws<ArgumentException>(() => entity.Column(i => i.Parent)).Message, StringComparison.Ordinal);
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Tags));
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Codes));
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Meta));
 		Assert.Throws<ArgumentException>(() => entity.Column(i => i[0]));
 		Assert.Throws<ArgumentException>(() => entity.Column(i => Item.Shared));
 		Assert.Throws<ArgumentException>(() => entity.Column(i => (object)i.Id));
 		Assert.Throws<ArgumentException>(() => entity.Column(i => 1));
+		Assert.Throws<ArgumentException>(() => entity.Column("n", i => i.Name!.ToUpperInvariant()));
+
+		// A cast is accepted only to the nullable of the chain's own type: any other converts the value.
+		Assert.Throws<ArgumentException>(() => entity.Column("p", i => (long?)i.Parent!.Id));
+		Assert.Throws<ArgumentException>(() => entity.Column("p", i => (int?)i.Price));
+
+		// A method's other arguments are fixed when the field is declared: one read from the row is not.
+		Assert.Throws<ArgumentException>(() => entity.Column("s", i => i.Sibling(i.Id)!.Id));
+		Assert.Throws<ArgumentException>(() => entity.Column("s", i => i.Sibling(Math.Abs(-1))!.Id));
+
+		// A navigation or a collection is not a field: it would be returned whole, at the end of a chain as well.
+		Assert.Contains("not another entity or a collection", Assert.Throws<ArgumentException>(() => entity.Column(i => i.Parent)).Message, StringComparison.Ordinal);
+		Assert.Contains("not another entity or a collection", Assert.Throws<ArgumentException>(() => entity.Column("p", i => i.Parent!.Parent)).Message, StringComparison.Ordinal);
+		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Tags));
+		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Codes));
+		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Meta));
+		Assert.Throws<ArgumentException>(() => entity.Column("p", i => i.Parent!.Tags));
+	}
+
+	[Fact]
+	public void AChainEndingInAMethodNeedsAName()
+	{
+		var entity = new QlModelBuilder<Db>().Entity(db => db.Items);
+		var error  = Assert.Throws<ArgumentException>(() => entity.Column(i => i.Rank(10)));
+
+		Assert.Contains("give the field a name", error.Message, StringComparison.Ordinal);
+
+		entity.Column(i => i.Sibling(1)!.Name);
+	}
+
+	[Fact]
+	public void AValueReadThroughAReferenceIsNullable()
+	{
+		var builder = new QlModelBuilder<Db>();
+
+		builder.Entity(db => db.Items)
+			.Column("parentId",  i => i.Parent!.Id)
+			.Column("castId",    i => (int?)i.Parent!.Id)
+			.Column("ownId",     i => (int?)i.Id)
+			.Column("rank",      i => i.Rank(10))
+			.Column("parentDay", i => i.Parent!.Day)
+			.Column("price",     i => (decimal?)i.Parent!.Price);
+
+		var fields = builder.Build().Entities["Items"].Fields;
+
+		Assert.All(fields.Where(f => f.Name != "rank"), f => Assert.True(f.Value.Nullable, f.Name));
+		Assert.False(fields.Single(f => f.Name == "rank").Value.Nullable);
+		Assert.Equal(typeof(int?), fields[0].Read.ReturnType);
+		Assert.Equal(typeof(DateOnly?), fields[4].Read.ReturnType);
+	}
+
+	[Fact]
+	public void ACapturedArgumentIsReadWhenTheFieldIsDeclared()
+	{
+		var offset  = 2;
+		var builder = new QlModelBuilder<Db>();
+
+		builder.Entity(db => db.Items).Column("sibling", i => i.Sibling(offset)!.Id);
+
+		offset = 3;
+
+		var call = (System.Linq.Expressions.MethodCallExpression)((System.Linq.Expressions.MemberExpression)((System.Linq.Expressions.UnaryExpression)builder.Build().Entities["Items"].Fields[0].Read.Body).Operand).Expression!;
+
+		Assert.Equal(2, Assert.IsType<System.Linq.Expressions.ConstantExpression>(call.Arguments[1]).Value);
 	}
 
 	[Fact]
@@ -284,5 +353,19 @@ public sealed class BuildTests
 		Assert.Null(new QlModelBuilder<Db>().Build(options with { MaxRows = null }).Options.MaxRows);
 		Assert.Throws<ArgumentException>(() => new QlModelBuilder<Db>().Build(options with { MaxSkip = -1 }));
 		Assert.Equal(0, new QlModelBuilder<Db>().Build(options with { MaxSkip = 0 }).Options.MaxSkip);
+	}
+}
+
+/// <summary>Static methods a chain may call: an association method linq2db would map, and a value of the item.</summary>
+static class ItemChains
+{
+	public static BuildTests.Item? Sibling(this BuildTests.Item item, int offset)
+	{
+		return item.Parent;
+	}
+
+	public static int Rank(this BuildTests.Item item, int scale)
+	{
+		return item.Id * scale;
 	}
 }

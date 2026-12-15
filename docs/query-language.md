@@ -33,6 +33,7 @@ var model = builder.Build();
 | `Entity(db => db.Orders)` | an entity named after the context member; any other body needs a name |
 | `Entity("orders", db => …)` | an entity under a name; the function is its source, called with the context on every query |
 | `Column(o => o.Total)` / `Column("total", o => o.Total)` | a field: a member the provider maps, under its own name or the one given; a value type, a `string` or a `byte[]` — a navigation or a collection is refused |
+| `Column("customer", o => o.Customer.Name)` | a field read through a chain: member reads and static or extension method calls from the entity (below) |
 | `Column(…, QlUse.Filter)` | where the field may be named; null means `Select \| Filter \| Sort` |
 | `Format<T>(Func<T, string?>)` | how values of `T` are printed in JSON (below) |
 | `Like((s, p) => …)` | what `x like p` means: the provider's own LIKE (below); without it `like` is refused |
@@ -44,6 +45,48 @@ column. `Filter` and `Sort` disclose a value without `Select`, by comparisons ag
 and by order; a field nobody may learn is not declared at all. A field named where its use does
 not allow it is reported exactly as a name the model does not have — the same code, message and
 position — so an error never tells whether a field exists.
+
+**A field may read a chain** from the entity: member reads and calls of static or extension methods
+whose other arguments are constants or captured values. The provider is given the chain as it is;
+linq2db reads a navigation or an association as one join, and the select, the `where` and the
+`order by` all read that join's column — not a subquery repeated in each.
+
+```csharp
+// linq2db: the value of one attribute of a node, one row per node and attribute
+public static class NodeValues
+{
+    [Association(QueryExpressionMethod = nameof(ValueRow), CanBeNull = true)]
+    public static NodeValue? Value(this Node node, int attributeID)
+    {
+        throw new InvalidOperationException("Read only in a query.");
+    }
+
+    // The method's own arguments come after the row and before the context.
+    static Expression<Func<Node, int, IDataContext, IQueryable<NodeValue>>> ValueRow()
+    {
+        return (n, attributeID, db) => db.GetTable<NodeValue>().Where(v => v.NodeID == n.NodeID && v.AttributeID == attributeID);
+    }
+}
+
+builder.Entity("reviews", db => db.Nodes.Where(n => n.NodeTypeID == 12))
+    .Column("scale",  n => n.Value(5)!.NumberValue)
+    .Column("author", n => n.Value(6)!.TextValue);
+```
+
+- **Nulls.** A value type read through a reference that may be null is nullable: a node without
+  the attribute gives null, not 0 or `false`. `(int?)n.Value(5)!.Count` says the same explicitly;
+  a cast to any other type is refused.
+- **Names.** `Column(o => o.Customer.Name)` takes the last member's name, `Name`; a chain that ends
+  in a method call has none and needs `Column("name", …)`.
+- **Arguments** are read when the field is declared, and the field keeps them: a model is built
+  once, and a captured variable changed later does not change it. Two fields with the same
+  arguments read the same join.
+- **One row per row.** A join gives the entity's row once for each row it finds: two values of
+  one attribute for a node return the node twice. Keep the association to one row — a unique key
+  on `(NodeID, AttributeID)` — or end its query with `.OrderBy(…).Take(1)`, which linq2db reads
+  as one subquery, `OUTER APPLY` or `LATERAL` join instead of a plain join.
+- LINQ to Objects runs the chain as written, with a test for null at each reference; a method
+  that only a database translates, as an association method, cannot run there.
 
 **The source is the policy.** Whatever the source's `IQueryable` leaves out, no text can reach:
 the tenant, soft-deleted rows, rows the caller may not see. Everything a text writes is applied

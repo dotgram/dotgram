@@ -41,7 +41,13 @@ QlModel<AppDb> model = builder.Build();
 - `Entity(db => db.Orders)` without a name takes the member's name and accepts only a bare member
   of the context; anything else needs a name: `Entity("orders", db => …)`.
 - **`Column` exposes one mapped member** of a value type, `string` or `byte[]`; a navigation or a
-  collection is refused — expose the members of it the text may name. `use` null means `Select | Filter | Sort` and never
+  collection is refused — expose the members of it the text may name. It may read a chain from the
+  entity: `o => o.Customer.Name`, or `n => n.Value(5)!.NumberValue` through a linq2db association
+  method; linq2db reads an association as one join for the select, `where` and `order by`. Method
+  arguments are constants or captured values, read once when the field is declared. A value type
+  through a reference is nullable (null, not 0, where no row is found). A chain ending in a method
+  needs a name. An association that finds two rows returns the entity's row twice: keep it to one
+  row (a unique key) or end it with `.OrderBy(…).Take(1)`. `use` null means `Select | Filter | Sort` and never
   more. Narrow it where a value must not be returned (`QlUse.Filter`) — but `Filter` and `Sort`
   still disclose a value by comparison and order. A field nobody may learn is simply not declared.
 - A field used where its `QlUse` does not allow it is reported exactly as an unknown name: same

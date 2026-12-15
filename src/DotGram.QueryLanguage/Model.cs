@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace DotGram.QueryLanguage;
@@ -24,22 +25,64 @@ sealed class ModelEntity(string name, Type type, Delegate source, ModelField[] f
 	}
 }
 
-/// <summary>One exposed member of an entity, under one name.</summary>
+/// <summary>One exposed field of an entity, under one name: a member of it, or a chain from it.</summary>
 sealed class ModelField
 {
-	public ModelField(string name, MemberInfo member, QlUse use, int order)
+	public ModelField(string name, LambdaExpression read, QlUse use, int order)
 	{
-		Name   = name;
-		Member = member;
-		Use    = use;
-		Order  = order;
+		var member = Last(read);
+		var type   = read.ReturnType;
 
-		var type = member is PropertyInfo property ? property.PropertyType : ((FieldInfo)member).FieldType;
+		Name         = name;
+		Member       = member;
+		Read         = read;
+		ReadInMemory = Guarded(read);
+		Use          = use;
+		Order        = order;
 
 		Value = ScalarType.Of(type);
 
+		// A member read directly says by its annotation whether it may be null; at the end of a chain, a reference
+		// on the way may be null, and a method says it on its return value, which is not read here.
 		if (!type.IsValueType)
-			Value = Value.WithNullable(Nullability.MayBeNull(member));
+			Value = Value.WithNullable(read.Body is not MemberExpression { Expression: ParameterExpression } || Nullability.MayBeNull(member));
+	}
+
+	/// <summary>The member or the method of the last step of a field's chain, under the cast that lifts it to nullable.</summary>
+	public static MemberInfo Last(LambdaExpression read)
+	{
+		var body = read.Body is UnaryExpression lift ? lift.Operand : read.Body;
+
+		return body is MethodCallExpression call ? call.Method : ((MemberExpression)body).Member;
+	}
+
+	/// <summary>
+	/// <paramref name="read"/> with a test of every step on the way that may be null, giving null for the field where
+	/// one is: what LINQ to Objects runs, where reading through null throws. A database reads such a chain as a
+	/// join, null where it finds no row, and is given the chain as it is.
+	/// </summary>
+	static LambdaExpression Guarded(LambdaExpression read)
+	{
+		var body    = read.Body;
+		var guarded = body;
+
+		for (var at = Inner(body is UnaryExpression lift ? lift.Operand : body); at is not null && at != read.Parameters[0]; at = Inner(at))
+		{
+			if (!at.Type.IsValueType || System.Nullable.GetUnderlyingType(at.Type) is not null)
+				guarded = Expression.Condition(Expression.Equal(at, Expression.Constant(null, at.Type)), Expression.Default(body.Type), guarded);
+		}
+
+		return guarded == body ? read : Expression.Lambda(guarded, read.Parameters);
+
+		static Expression? Inner(Expression step)
+		{
+			return step switch
+			{
+				MemberExpression     member => member.Expression,
+				MethodCallExpression call   => call.Arguments[0],
+				_                           => null,
+			};
+		}
 	}
 
 	public string     Name   { get; }
@@ -47,6 +90,12 @@ sealed class ModelField
 	public QlUse      Use    { get; }
 	public int        Order  { get; }
 	public ScalarType Value  { get; }
+
+	/// <summary>The lambda that reads the field from a row of the entity: a member of it, or a chain from it.</summary>
+	public LambdaExpression Read { get; }
+
+	/// <summary><see cref="Read"/> for LINQ to Objects: null where a step on the way is.</summary>
+	public LambdaExpression ReadInMemory { get; }
 }
 
 /// <summary>
