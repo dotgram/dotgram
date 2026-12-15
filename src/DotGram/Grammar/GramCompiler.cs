@@ -35,13 +35,15 @@ static partial class GramCompiler
 	/// <param name="grammarText">Contents of a <c>.gram</c> file.</param>
 	/// <param name="own">Where the author's own text ends in <paramref name="grammarText"/>, where grammars were joined after it.</param>
 	/// <param name="cuts">Where each further text of its own begins.</param>
-	internal static ParseResult Read(ITargetLanguage language, string grammarText, int? own, IReadOnlyList<int>? cuts)
+	/// <param name="lineBlocks">Whether line blocks are read (<see cref="GrammarOptions.LineBlocks"/>).</param>
+	internal static ParseResult Read(
+		ITargetLanguage language, string grammarText, int? own, IReadOnlyList<int>? cuts, bool lineBlocks = false)
 	{
 		// The author's own text, the grammars the host included after it and the library are
 		// three texts: what one leaves open is not closed by the next.
 		return GramParser.Parse(GramLexer.TokenizeIn(
 			language, StandardLibrary.SplicedOnto(grammarText), CutsOf(own, cuts), grammarText.Length,
-			language.ForLibrary));
+			language.ForLibrary), lineBlocks);
 	}
 
 	/// <summary>Where each text of its own begins in a joined one: the host's own cut, and the given ones.</summary>
@@ -163,7 +165,7 @@ static partial class GramCompiler
 		var own  = trial is null ? options.Own : trial.Own;
 		var cuts = trial is null ? options.Cuts : trial.Cuts;
 
-		var parsed = Read(language, grammarText, own, cuts);
+		var parsed = Read(language, grammarText, own, cuts, options.LineBlocks);
 
 		diagnostics.AddRange(parsed.Diagnostics);
 
@@ -172,7 +174,7 @@ static partial class GramCompiler
 		// Past the author's text is what was spliced on: what the host included, and after
 		// that the standard library, which Read put there. Each is a root of its own.
 		var model = GrammarBinder.BindIn(
-			parsed.File, language, Math.Min(own ?? int.MaxValue, grammarText.Length));
+			parsed.File, language, Math.Min(own ?? int.MaxValue, grammarText.Length), options.LineBlocks);
 
 		if (trial is null)
 			options.Bound?.Invoke(model);

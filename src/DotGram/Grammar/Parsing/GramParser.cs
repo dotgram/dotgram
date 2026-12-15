@@ -140,6 +140,12 @@ sealed class GramParser
 	readonly TokenList            _tokens;
 	readonly List<GramDiagnostic> _diagnostics = [];
 
+	/// <summary>
+	/// Whether line blocks are read (<see cref="GrammarOptions.LineBlocks"/>). Nothing is read
+	/// differently for it yet.
+	/// </summary>
+	readonly bool _lineBlocks;
+
 	int _index;
 
 	/// <summary>
@@ -149,20 +155,26 @@ sealed class GramParser
 	/// </summary>
 	bool _panic;
 
-	GramParser(TokenList tokens)
+	GramParser(TokenList tokens, bool lineBlocks)
 	{
-		_tokens = tokens;
+		_tokens     = tokens;
+		_lineBlocks = lineBlocks;
 	}
 
 	/// <summary>The name of the language the host fragments are written in, for what is said of one.</summary>
 	string HostLanguage => _tokens.Wording.Name;
 
-	public static ParseResult Parse(TokenList tokens)
+	/// <param name="tokens">The grammar's tokens.</param>
+	/// <param name="lineBlocks">
+	/// Whether line blocks are read (<see cref="GrammarOptions.LineBlocks"/>); off for every caller but the
+	/// compiler, which passes its option.
+	/// </param>
+	public static ParseResult Parse(TokenList tokens, bool lineBlocks = false)
 	{
 		if (tokens is null)
 			throw new ArgumentNullException(nameof(tokens));
 
-		var parser = new GramParser(tokens);
+		var parser = new GramParser(tokens, lineBlocks);
 		var file   = parser.ParseFile();
 
 		return new ParseResult(file, [.. tokens.Diagnostics, .. parser._diagnostics]) { Pragmas = tokens.Pragmas };
