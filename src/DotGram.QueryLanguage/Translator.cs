@@ -349,8 +349,11 @@ static class Translator
 				case BoundField field:
 				{
 					var entity = shape.Kind == ShapeKind.EntityRow ? Expression.Field(row, nameof(QlRow<object>.E)) : (Expression)row;
+					var read   = field.Field.Read;
 
-					return Expression.MakeMemberAccess(entity, field.Field.Member);
+					// The host's expression over this row, inlined as if it were written here: a member read directly
+					// stays the plain member access, a computed value the tree the provider translates like its own.
+					return new Replacer(read.Parameters[0], entity).Visit(read.Body);
 				}
 
 				case BoundColumn column:
@@ -490,8 +493,8 @@ static class Translator
 		}
 	}
 
-	/// <summary>Replaces two parameters of a lambda's body, and nothing else.</summary>
-	sealed class Replacer(ParameterExpression first, Expression firstValue, ParameterExpression second, Expression secondValue) : ExpressionVisitor
+	/// <summary>Replaces one or two parameters of a lambda's body, and nothing else.</summary>
+	sealed class Replacer(ParameterExpression first, Expression firstValue, ParameterExpression? second = null, Expression? secondValue = null) : ExpressionVisitor
 	{
 		protected override Expression VisitParameter(ParameterExpression node)
 		{
@@ -499,7 +502,7 @@ static class Translator
 				return firstValue;
 
 			if (node == second)
-				return secondValue;
+				return secondValue!;
 
 			return node;
 		}

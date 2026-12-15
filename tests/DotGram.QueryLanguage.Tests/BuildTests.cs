@@ -112,6 +112,76 @@ public sealed class BuildTests
 		Assert.Throws<ArgumentException>(() => entity.Column(i => 1));
 	}
 
+	/// <summary>An expression without a name is refused, and the message says where it is accepted.</summary>
+	[Fact]
+	public void AnUnnamedExpressionPointsToTheNamedColumn()
+	{
+		var entity = new QlModelBuilder<Db>().Entity(db => db.Items);
+		var error  = Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id + 1));
+
+		Assert.Contains("Column(\"name\", i => (i.Id + 1))", error.Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>
+	/// A named column takes any expression over the row whose value is one value; another entity, a collection or an
+	/// object is refused as a member of one is.
+	/// </summary>
+	[Fact]
+	public void ANamedColumnIsAnyExpressionOfOneValue()
+	{
+		var builder = new QlModelBuilder<Db>();
+		var entity  = builder.Entity(db => db.Items);
+
+		entity
+			.Column("next",   i => i.Id + 1)
+			.Column("parent", i => i.Parent!.Id)
+			.Column("tags",   i => i.Tags.Count)
+			.Column("first",  i => i.Tags.FirstOrDefault())
+			.Column("price",  i => i.Price ?? 0)
+			.Column("code",   i => i.Codes.Select(c => (int?)c).FirstOrDefault())
+			.Column("day",    i => i.Day.AddDays(1))
+			.Column("name",   i => i.Name)
+			.Column("field",  i => i.Field);
+
+		Assert.Contains("not another entity or a collection", Assert.Throws<ArgumentException>(() => entity.Column("p", i => i.Parent)).Message, StringComparison.Ordinal);
+		Assert.Throws<ArgumentException>(() => entity.Column("t", i => i.Tags));
+		Assert.Throws<ArgumentException>(() => entity.Column("t", i => i.Tags.Where(t => t.Length > 1)));
+		Assert.Throws<ArgumentException>(() => entity.Column("c", i => i.Codes));
+		Assert.Throws<ArgumentException>(() => entity.Column("m", i => i.Meta));
+		Assert.Throws<ArgumentException>(() => entity.Column("o", i => (object)i.Id));
+		Assert.Throws<ArgumentNullException>(() => entity.Column<int>("x", null!));
+
+		var fields = builder.Build().Entities["Items"].Fields;
+
+		Assert.Equal(
+			[
+				("next",   QlType.Int,     false, false),
+				("parent", QlType.Int,     false, false),
+				("tags",   QlType.Int,     false, false),
+				("first",  QlType.String,  true,  false),
+				("price",  QlType.Decimal, false, false),
+				("code",   QlType.Int,     true,  false),
+				("day",    QlType.Other,   false, false),
+				("name",   QlType.String,  true,  true),
+				("field",  QlType.String,  false, true),
+			],
+			fields.Select(f => (f.Name, f.Value.Type, f.Value.Nullable, f.Member is not null)).ToArray());
+	}
+
+	/// <summary>Two names that differ only in case are said with what each reads, an expression too.</summary>
+	[Fact]
+	public void TwinNamesOfAComputedFieldSayItsExpression()
+	{
+		var builder = new QlModelBuilder<Db>();
+
+		builder.Entity(db => db.Items).Column("next", i => i.Id + 1).Column("Next", i => i.Id);
+
+		var error = Assert.Throws<ArgumentException>(() => builder.Build());
+
+		Assert.Contains("`next` ((i.Id + 1))", error.Message, StringComparison.Ordinal);
+		Assert.Contains("`Next` (Id)",         error.Message, StringComparison.Ordinal);
+	}
+
 	[Fact]
 	public void AColumnWithoutUsesHasTheThree()
 	{

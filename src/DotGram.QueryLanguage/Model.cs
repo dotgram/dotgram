@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 
 namespace DotGram.QueryLanguage;
@@ -24,29 +25,45 @@ sealed class ModelEntity(string name, Type type, Delegate source, ModelField[] f
 	}
 }
 
-/// <summary>One exposed member of an entity, under one name.</summary>
+/// <summary>
+/// One exposed value of an entity, under one name: a member of the row read directly, or a value the host computes
+/// from the row, such as a value of a child collection.
+/// </summary>
 sealed class ModelField
 {
-	public ModelField(string name, MemberInfo member, QlUse use, int order)
+	public ModelField(string name, LambdaExpression read, QlUse use, int order)
 	{
-		Name   = name;
-		Member = member;
-		Use    = use;
-		Order  = order;
+		Name  = name;
+		Read  = read;
+		Use   = use;
+		Order = order;
 
-		var type = member is PropertyInfo property ? property.PropertyType : ((FieldInfo)member).FieldType;
+		if (read.Body is MemberExpression { Expression: ParameterExpression parameter, Member: var member } && parameter == read.Parameters[0])
+			Member = member;
+
+		var type = read.Body.Type;
 
 		Value = ScalarType.Of(type);
 
+		// A computed reference has no annotation to read: it may be null, as a FirstOrDefault of no rows is.
 		if (!type.IsValueType)
-			Value = Value.WithNullable(Nullability.MayBeNull(member));
+			Value = Value.WithNullable(Member is null || Nullability.MayBeNull(Member));
 	}
 
-	public string     Name   { get; }
-	public MemberInfo Member { get; }
-	public QlUse      Use    { get; }
-	public int        Order  { get; }
-	public ScalarType Value  { get; }
+	public string           Name   { get; }
+
+	/// <summary>The value of a row: its body, with the parameter replaced by the row, is what every use of the field reads.</summary>
+	public LambdaExpression Read   { get; }
+
+	/// <summary>The member <see cref="Read"/> reads directly, where it is one; null for a computed value.</summary>
+	public MemberInfo?      Member { get; }
+
+	public QlUse            Use    { get; }
+	public int              Order  { get; }
+	public ScalarType       Value  { get; }
+
+	/// <summary>What the field reads, in a message: the member's name, or the expression that computes it.</summary>
+	public string Source => Member?.Name ?? Read.Body.ToString();
 }
 
 /// <summary>

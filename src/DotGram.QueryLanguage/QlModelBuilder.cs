@@ -167,7 +167,7 @@ public sealed class QlModelBuilder<TContext>
 				Names.Check(field.Name, $"field of `{declaration.Name}`");
 
 				if (fields.TryGetValue(field.Name, out var twin))
-					throw new ArgumentException($"`{declaration.Name}` has the fields `{twin.Name}` ({twin.Member.Name}) and `{field.Name}` ({field.Member.Name}): their names differ only in case.");
+					throw new ArgumentException($"`{declaration.Name}` has the fields `{twin.Name}` ({twin.Source}) and `{field.Name}` ({field.Source}): their names differ only in case.");
 
 				fields.Add(field.Name, field);
 			}
@@ -234,7 +234,9 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// A lambda whose body reads a property or a field of its parameter: <c>o =&gt; o.Total</c>. Its type is a value
 	/// type (one of the language's, an enum, <c>DateOnly</c>, a NodaTime value), <see cref="string"/> or a
 	/// <see cref="byte"/> array. Any other reference type — a navigation to another entity, a collection — throws
-	/// <see cref="ArgumentException"/>: a field is one value, and such a member would be returned whole.
+	/// <see cref="ArgumentException"/>: a field is one value, and such a member would be returned whole. A value
+	/// computed by an expression has no member to be named after: it is exposed under a name of its own with
+	/// <see cref="Column{TValue}(string, Expression{Func{T, TValue}}, QlUse?)"/>.
 	/// </param>
 	/// <param name="use">
 	/// Where the field may be named; null is <see cref="QlUse.Select"/> | <see cref="QlUse.Filter"/> |
@@ -244,20 +246,50 @@ public sealed class QlEntityBuilder<TContext, T>
 	{
 		var info = Member(member);
 
-		return Add(info.Name, info, use);
+		return Add(info.Name, member, use);
 	}
 
 	/// <summary>
-	/// Exposes a member of <typeparamref name="T"/> as the field <paramref name="name"/>. One member may be
-	/// exposed under two names, each with its own uses: an old name kept beside a new one.
+	/// Exposes the value <paramref name="expression"/> reads from a row of <typeparamref name="T"/> as the field
+	/// <paramref name="name"/>: a member, <c>o =&gt; o.Total</c>, or a value computed from the row,
+	/// <c>n =&gt; n.Values.Where(v =&gt; v.AttributeID == 5).Select(v =&gt; v.NumberValue).FirstOrDefault()</c>. One
+	/// member may be exposed under two names, each with its own uses: an old name kept beside a new one.
 	/// </summary>
-	/// <inheritdoc cref="Column{TValue}(Expression{Func{T, TValue}}, QlUse?)"/>
-	public QlEntityBuilder<TContext, T> Column<TValue>(string name, Expression<Func<T, TValue>> member, QlUse? use = null)
+	/// <remarks>
+	/// Wherever a text names the field — in <c>select</c>, <c>where</c> or <c>order by</c> — the body of
+	/// <paramref name="expression"/> is inlined with its parameter replaced by the row, as if the host had written it
+	/// there: the provider translates it, a subquery over a child collection included, and must be able to. The field
+	/// has the type <typeparamref name="TValue"/> declares. A computed <see cref="string"/> or <see cref="byte"/> array
+	/// may be null; a value type is null only where <typeparamref name="TValue"/> is nullable. A <c>FirstOrDefault</c>
+	/// of an <c>int</c> over no rows is 0 in memory but NULL in SQL: project to <c>int?</c>,
+	/// <c>.Select(v =&gt; (int?)v.Number).FirstOrDefault()</c>, for a value that is null wherever the row has none.
+	/// </remarks>
+	/// <param name="name">The field's name in a text.</param>
+	/// <param name="expression">
+	/// A lambda over the row whose type is a value type (one of the language's, an enum, <c>DateOnly</c>, a NodaTime
+	/// value), <see cref="string"/> or a <see cref="byte"/> array. Any other type — another entity, a collection —
+	/// throws <see cref="ArgumentException"/>: a field is one value, and such a value would be returned whole.
+	/// </param>
+	/// <param name="use">
+	/// Where the field may be named; null is <see cref="QlUse.Select"/> | <see cref="QlUse.Filter"/> |
+	/// <see cref="QlUse.Sort"/>, and will never mean more.
+	/// </param>
+	public QlEntityBuilder<TContext, T> Column<TValue>(string name, Expression<Func<T, TValue>> expression, QlUse? use = null)
 	{
 		if (name is null)
 			throw new ArgumentNullException(nameof(name));
 
-		return Add(name, Member(member), use);
+		if (expression is null)
+			throw new ArgumentNullException(nameof(expression));
+
+		var type = typeof(TValue);
+
+		// A field is one value. Another entity or a collection would reach the result whole, every member of it,
+		// under the one right the field has.
+		if (!type.IsValueType && type != typeof(string) && type != typeof(byte[]))
+			throw new ArgumentException($"`{expression}` is a `{ScalarType.ShortName(type)}`: a field is a value, a string or a byte array, not another entity or a collection. Expose the values of it the text may name.", nameof(expression));
+
+		return Add(name, expression, use);
 	}
 
 #pragma warning restore RS0026
@@ -274,14 +306,14 @@ public sealed class QlEntityBuilder<TContext, T>
 		return _model.Entity(name, source);
 	}
 
-	QlEntityBuilder<TContext, T> Add(string name, MemberInfo member, QlUse? use)
+	QlEntityBuilder<TContext, T> Add(string name, LambdaExpression read, QlUse? use)
 	{
 		var uses = use ?? QlUse.Select | QlUse.Filter | QlUse.Sort;
 
 		if (uses == 0 || (uses & ~(QlUse.Select | QlUse.Filter | QlUse.Sort)) != 0)
 			throw new ArgumentException($"`{uses}` is not a use of a field: give Select, Filter or Sort, or leave it out.", nameof(use));
 
-		_entity.Fields.Add(new ModelField(name, member, uses, _entity.Fields.Count));
+		_entity.Fields.Add(new ModelField(name, read, uses, _entity.Fields.Count));
 
 		return this;
 	}
@@ -306,6 +338,6 @@ public sealed class QlEntityBuilder<TContext, T>
 			}
 		}
 
-		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field is a property or a field of the entity, read directly.", nameof(member));
+		throw new ArgumentException($"`{member}` does not read a member of `{typeof(T).Name}`: a field without a name is a property or a field of the entity, read directly. A value computed by an expression is given a name: `Column(\"name\", {member})`.", nameof(member));
 	}
 }

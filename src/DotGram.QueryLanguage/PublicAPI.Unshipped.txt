@@ -4,7 +4,7 @@ DotGram.QueryLanguage.QlColumnInfo.IsNullable.get -> bool
 DotGram.QueryLanguage.QlColumnInfo.Name.get -> string!
 DotGram.QueryLanguage.QlColumnInfo.Type.get -> DotGram.QueryLanguage.QlType
 DotGram.QueryLanguage.QlEntityBuilder<TContext, T>
-DotGram.QueryLanguage.QlEntityBuilder<TContext, T>.Column<TValue>(string! name, System.Linq.Expressions.Expression<System.Func<T, TValue>!>! member, DotGram.QueryLanguage.QlUse? use = null) -> DotGram.QueryLanguage.QlEntityBuilder<TContext, T>!
+DotGram.QueryLanguage.QlEntityBuilder<TContext, T>.Column<TValue>(string! name, System.Linq.Expressions.Expression<System.Func<T, TValue>!>! expression, DotGram.QueryLanguage.QlUse? use = null) -> DotGram.QueryLanguage.QlEntityBuilder<TContext, T>!
 DotGram.QueryLanguage.QlEntityBuilder<TContext, T>.Column<TValue>(System.Linq.Expressions.Expression<System.Func<T, TValue>!>! member, DotGram.QueryLanguage.QlUse? use = null) -> DotGram.QueryLanguage.QlEntityBuilder<TContext, T>!
 DotGram.QueryLanguage.QlEntityBuilder<TContext, T>.Entity<T2>(string! name, System.Func<TContext, System.Linq.IQueryable<T2>!>! source) -> DotGram.QueryLanguage.QlEntityBuilder<TContext, T2>!
 DotGram.QueryLanguage.QlEntityBuilder<TContext, T>.Entity<T2>(System.Linq.Expressions.Expression<System.Func<TContext, System.Linq.IQueryable<T2>!>!>! source) -> DotGram.QueryLanguage.QlEntityBuilder<TContext, T2>!
