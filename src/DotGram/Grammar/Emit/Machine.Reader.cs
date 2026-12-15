@@ -2041,6 +2041,9 @@ sealed partial class Machine
 				header.InsertLine(waysAt, $"const {WaysType}? ways = null;");
 		}
 
+		// After the readers whose calls asked for them.
+		RenderGiven(file);
+
 		file.Prepend(header);
 		file.Line("}");
 
@@ -3880,20 +3883,34 @@ sealed partial class Machine
 			if (kept is not null)
 				Site(call, 0, static () => new GaveSite());
 
-			if (kept is not null)
-				code.Line(
-					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
-					$"var {kept}c = TiedHere_DotGram(ref failure);");
+			// The quiet reading gives nothing back. It is the reading every input pays for, and what it would give
+			// back moves only how far it got, which only a refused input's recording reading reads (Failure.Doors);
+			// that reading reads once more where the quiet one got further than it did (CSharpEmitter, Again). The
+			// recording reading calls the rule through the one method of it that gives back (GivenOf).
+			var given = kept is not null && machine.Quiets && strength.Length == 0;
 
-			code.Line(
-				$"var {result} = {machine.ReaderOf(called)}(p{strength});");
-
-			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
-			// nothing.
-			if (kept is not null)
+			if (given)
+			{
 				code.Line(
-					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
-					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
+					$"var {result} = failure.Quiet ? {machine.ReaderOf(called)}(p) : {machine.GivenOf(called)}(p);");
+			}
+			else
+			{
+				if (kept is not null)
+					code.Line(
+						$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
+						$"var {kept}c = TiedHere_DotGram(ref failure);");
+
+				code.Line(
+					$"var {result} = {machine.ReaderOf(called)}(p{strength});");
+
+				// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
+				// nothing.
+				if (kept is not null)
+					code.Line(
+						$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
+						$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
+			}
 
 			lexeme?.After();
 

@@ -277,6 +277,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_LongString(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_LongString(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -310,6 +316,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_LongString(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_LongString(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -431,6 +443,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_DollarQuoted(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_DollarQuoted(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -464,6 +482,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_DollarQuoted(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_DollarQuoted(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -585,6 +609,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Quoted(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Quoted(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -618,6 +648,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Quoted(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Quoted(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -739,6 +775,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Heading(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Heading(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -772,6 +814,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Heading(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Heading(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -893,6 +941,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Between(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Between(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -926,6 +980,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Between(text, 0, ref failure);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Between(text, 0, ref failure);
+				}
 			}
 
 			if (end < 0)
@@ -1050,6 +1110,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Element(text, 0, ref failure, parserWhole);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Element(text, 0, ref failure, parserWhole);
+				}
 			}
 
 			if (end < 0)
@@ -1082,6 +1148,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Element(text, 0, ref failure, parserWhole);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Limits = failure.Limits, Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Element(text, 0, ref failure, parserWhole);
+				}
 			}
 
 			if (end < 0)
@@ -1205,6 +1277,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Pair(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Pair(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)
@@ -1238,6 +1316,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Pair(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Pair(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)

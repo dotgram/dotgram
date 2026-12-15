@@ -131,7 +131,10 @@ static partial class CSharpEmitter
 			/// it stands, and the record of a refusal below the furthest one is wiped when the
 			/// furthest moves on, so what is said at the end is the same; above it the turn is
 			/// tried, since the reading that records may get further than the quiet one did.
-			/// Zero where there was no quiet reading: every turn is tried.
+			/// The quiet reading gives back nothing a rule read in place recorded where it matched,
+			/// so it may get further than the reading that records: where that one ends short of
+			/// here, it is made again with this where it ended. Zero where there was no quiet
+			/// reading: every turn is tried.
 			/// </summary>
 			{{suppress:Doors}}
 			public int Doors;
