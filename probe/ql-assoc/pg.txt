@@ -1,0 +1,764 @@
+===== postgresql: one value row per attribute
+--- QL assoc-query
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	"a_AuthorValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorValue" ON "a_AuthorValue"."NodeID" = r."NodeID" AND "a_AuthorValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR "a_AuthorValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	"a_AuthorValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL assoc-keys
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleKeyValue"."NumberValue",
+	"a_AuthorKeyValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleKeyValue" ON r."NodeID" = "a_ScaleKeyValue"."NodeID" AND "a_ScaleKeyValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorKeyValue" ON r."NodeID" = "a_AuthorKeyValue"."NodeID" AND "a_AuthorKeyValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleKeyValue"."NumberValue" > 2 OR "a_AuthorKeyValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleKeyValue"."NumberValue" DESC,
+	"a_AuthorKeyValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL assoc-take1
+SELECT
+	r."NodeID",
+	r."Title",
+	r."NumberValue",
+	r."TextValue"
+FROM
+	(
+		SELECT
+			n."NodeTypeID",
+			(
+				SELECT
+					"a_ScaleTopValue"."NumberValue"
+				FROM
+					"NodeValue" "a_ScaleTopValue"
+				WHERE
+					"a_ScaleTopValue"."NodeID" = n."NodeID" AND "a_ScaleTopValue"."AttributeID" = 5
+				ORDER BY
+					"a_ScaleTopValue"."NumberValue"
+				LIMIT 1
+			) as "NumberValue",
+			(
+				SELECT
+					"a_AuthorTopValue"."TextValue"
+				FROM
+					"NodeValue" "a_AuthorTopValue"
+				WHERE
+					"a_AuthorTopValue"."NodeID" = n."NodeID" AND "a_AuthorTopValue"."AttributeID" = 6
+				ORDER BY
+					"a_AuthorTopValue"."TextValue"
+				LIMIT 1
+			) as "TextValue",
+			n."NodeID",
+			n."Title"
+		FROM
+			"Node" n
+	) r
+WHERE
+	r."NodeTypeID" = 12 AND (r."NumberValue" > 2 OR r."TextValue" = 'ann')
+ORDER BY
+	r."NumberValue" DESC,
+	r."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL expression-method
+SELECT
+	r."NodeID",
+	r."Title",
+	(
+		SELECT
+			v."NumberValue"
+		FROM
+			"NodeValue" v
+		WHERE
+			v."NodeID" = r."NodeID" AND v."AttributeID" = 5
+		LIMIT 1
+	),
+	(
+		SELECT
+			v_1."TextValue"
+		FROM
+			"NodeValue" v_1
+		WHERE
+			v_1."NodeID" = r."NodeID" AND v_1."AttributeID" = 6
+		LIMIT 1
+	)
+FROM
+	"Node" r
+WHERE
+	r."NodeTypeID" = 12 AND ((
+		SELECT
+			v_2."NumberValue"
+		FROM
+			"NodeValue" v_2
+		WHERE
+			v_2."NodeID" = r."NodeID" AND v_2."AttributeID" = 5
+		LIMIT 1
+	) > 2 OR (
+		SELECT
+			v_3."TextValue"
+		FROM
+			"NodeValue" v_3
+		WHERE
+			v_3."NodeID" = r."NodeID" AND v_3."AttributeID" = 6
+		LIMIT 1
+	) = 'ann')
+ORDER BY
+	(
+		SELECT
+			v_4."NumberValue"
+		FROM
+			"NodeValue" v_4
+		WHERE
+			v_4."NodeID" = r."NodeID" AND v_4."AttributeID" = 5
+		LIMIT 1
+	) DESC,
+	(
+		SELECT
+			v_5."TextValue"
+		FROM
+			"NodeValue" v_5
+		WHERE
+			v_5."NodeID" = r."NodeID" AND v_5."AttributeID" = 6
+		LIMIT 1
+	)
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL ext-method
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleExt"."NumberValue",
+	"a_AuthorExt"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleExt" ON "a_ScaleExt"."NodeID" = r."NodeID" AND "a_ScaleExt"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorExt" ON "a_AuthorExt"."NodeID" = r."NodeID" AND "a_AuthorExt"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleExt"."NumberValue" > 2 OR "a_AuthorExt"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleExt"."NumberValue" DESC,
+	"a_AuthorExt"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL ext-param
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_Value"."NumberValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."NumberValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."NumberValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL fluent-ext
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_FluentScale"."NumberValue",
+	"a_FluentAuthor"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_FluentScale" ON "a_FluentScale"."NodeID" = r."NodeID" AND "a_FluentScale"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_FluentAuthor" ON "a_FluentAuthor"."NodeID" = r."NodeID" AND "a_FluentAuthor"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_FluentScale"."NumberValue" > 2 OR "a_FluentAuthor"."TextValue" = 'ann')
+ORDER BY
+	"a_FluentScale"."NumberValue" DESC,
+	"a_FluentAuthor"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL fluent-dynamic-assoc
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_DynScale"."NumberValue",
+	"a_DynAuthor"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_DynScale" ON "a_DynScale"."NodeID" = r."NodeID" AND "a_DynScale"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_DynAuthor" ON "a_DynAuthor"."NodeID" = r."NodeID" AND "a_DynAuthor"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_DynScale"."NumberValue" > 2 OR "a_DynAuthor"."TextValue" = 'ann')
+ORDER BY
+	"a_DynScale"."NumberValue" DESC,
+	"a_DynAuthor"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL sql-property-on-assoc
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	"a_AuthorValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorValue" ON "a_AuthorValue"."NodeID" = r."NodeID" AND "a_AuthorValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR "a_AuthorValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	"a_AuthorValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL dynamic-column
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	r."Note"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR r."Note" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	r."Note"
+LIMIT :take
+
+  | 5 | five | 7 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (4 rows)
+--- QL same-param-assoc-two-members
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_Value"."NumberValue",
+	"a_Value"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."NumberValue" > 2 OR "a_Value"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."NumberValue" DESC,
+	"a_Value"."TextValue"
+LIMIT :take
+
+  | 5 | five | 7 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | NULL
+  (4 rows)
+--- QL take1-two-members
+SELECT
+	r."NodeID",
+	r."Title",
+	t1."NumberValue",
+	t1."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN LATERAL (
+			SELECT
+				"a_ScaleTopValue"."NumberValue",
+				"a_ScaleTopValue"."TextValue"
+			FROM
+				"NodeValue" "a_ScaleTopValue"
+			WHERE
+				"a_ScaleTopValue"."NodeID" = r."NodeID" AND "a_ScaleTopValue"."AttributeID" = 5
+			ORDER BY
+				"a_ScaleTopValue"."NumberValue"
+			LIMIT 1
+		) t1 ON 1=1
+WHERE
+	r."NodeTypeID" = 12 AND (t1."NumberValue" > 2 OR t1."TextValue" = 'ann')
+ORDER BY
+	t1."NumberValue" DESC,
+	t1."TextValue"
+LIMIT :take
+
+  | 5 | five | 7 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | NULL
+  (4 rows)
+--- hand-written LINQ
+SELECT
+	n."NodeID",
+	n."Title",
+	s."NumberValue",
+	a."TextValue"
+FROM
+	"Node" n
+		LEFT JOIN "NodeValue" s ON s."NodeID" = n."NodeID" AND s."AttributeID" = 5
+		LEFT JOIN "NodeValue" a ON a."NodeID" = n."NodeID" AND a."AttributeID" = 6
+WHERE
+	n."NodeTypeID" = 12 AND (s."NumberValue" > 2 OR a."TextValue" = 'ann')
+ORDER BY
+	s."NumberValue" DESC,
+	a."TextValue"
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+===== postgresql: node 5 has two Scale rows (7 and 6)
+--- QL assoc-query
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	"a_AuthorValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorValue" ON "a_AuthorValue"."NodeID" = r."NodeID" AND "a_AuthorValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR "a_AuthorValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	"a_AuthorValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL assoc-keys
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleKeyValue"."NumberValue",
+	"a_AuthorKeyValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleKeyValue" ON r."NodeID" = "a_ScaleKeyValue"."NodeID" AND "a_ScaleKeyValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorKeyValue" ON r."NodeID" = "a_AuthorKeyValue"."NodeID" AND "a_AuthorKeyValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleKeyValue"."NumberValue" > 2 OR "a_AuthorKeyValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleKeyValue"."NumberValue" DESC,
+	"a_AuthorKeyValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL assoc-take1
+SELECT
+	r."NodeID",
+	r."Title",
+	r."NumberValue",
+	r."TextValue"
+FROM
+	(
+		SELECT
+			n."NodeTypeID",
+			(
+				SELECT
+					"a_ScaleTopValue"."NumberValue"
+				FROM
+					"NodeValue" "a_ScaleTopValue"
+				WHERE
+					"a_ScaleTopValue"."NodeID" = n."NodeID" AND "a_ScaleTopValue"."AttributeID" = 5
+				ORDER BY
+					"a_ScaleTopValue"."NumberValue"
+				LIMIT 1
+			) as "NumberValue",
+			(
+				SELECT
+					"a_AuthorTopValue"."TextValue"
+				FROM
+					"NodeValue" "a_AuthorTopValue"
+				WHERE
+					"a_AuthorTopValue"."NodeID" = n."NodeID" AND "a_AuthorTopValue"."AttributeID" = 6
+				ORDER BY
+					"a_AuthorTopValue"."TextValue"
+				LIMIT 1
+			) as "TextValue",
+			n."NodeID",
+			n."Title"
+		FROM
+			"Node" n
+	) r
+WHERE
+	r."NodeTypeID" = 12 AND (r."NumberValue" > 2 OR r."TextValue" = 'ann')
+ORDER BY
+	r."NumberValue" DESC,
+	r."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL expression-method
+SELECT
+	r."NodeID",
+	r."Title",
+	(
+		SELECT
+			v."NumberValue"
+		FROM
+			"NodeValue" v
+		WHERE
+			v."NodeID" = r."NodeID" AND v."AttributeID" = 5
+		LIMIT 1
+	),
+	(
+		SELECT
+			v_1."TextValue"
+		FROM
+			"NodeValue" v_1
+		WHERE
+			v_1."NodeID" = r."NodeID" AND v_1."AttributeID" = 6
+		LIMIT 1
+	)
+FROM
+	"Node" r
+WHERE
+	r."NodeTypeID" = 12 AND ((
+		SELECT
+			v_2."NumberValue"
+		FROM
+			"NodeValue" v_2
+		WHERE
+			v_2."NodeID" = r."NodeID" AND v_2."AttributeID" = 5
+		LIMIT 1
+	) > 2 OR (
+		SELECT
+			v_3."TextValue"
+		FROM
+			"NodeValue" v_3
+		WHERE
+			v_3."NodeID" = r."NodeID" AND v_3."AttributeID" = 6
+		LIMIT 1
+	) = 'ann')
+ORDER BY
+	(
+		SELECT
+			v_4."NumberValue"
+		FROM
+			"NodeValue" v_4
+		WHERE
+			v_4."NodeID" = r."NodeID" AND v_4."AttributeID" = 5
+		LIMIT 1
+	) DESC,
+	(
+		SELECT
+			v_5."TextValue"
+		FROM
+			"NodeValue" v_5
+		WHERE
+			v_5."NodeID" = r."NodeID" AND v_5."AttributeID" = 6
+		LIMIT 1
+	)
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL ext-method
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleExt"."NumberValue",
+	"a_AuthorExt"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleExt" ON "a_ScaleExt"."NodeID" = r."NodeID" AND "a_ScaleExt"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorExt" ON "a_AuthorExt"."NodeID" = r."NodeID" AND "a_AuthorExt"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleExt"."NumberValue" > 2 OR "a_AuthorExt"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleExt"."NumberValue" DESC,
+	"a_AuthorExt"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL ext-param
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_Value"."NumberValue",
+	"a_Value_1"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_Value_1" ON "a_Value_1"."NodeID" = r."NodeID" AND "a_Value_1"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."NumberValue" > 2 OR "a_Value_1"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."NumberValue" DESC,
+	"a_Value_1"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL fluent-ext
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_FluentScale"."NumberValue",
+	"a_FluentAuthor"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_FluentScale" ON "a_FluentScale"."NodeID" = r."NodeID" AND "a_FluentScale"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_FluentAuthor" ON "a_FluentAuthor"."NodeID" = r."NodeID" AND "a_FluentAuthor"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_FluentScale"."NumberValue" > 2 OR "a_FluentAuthor"."TextValue" = 'ann')
+ORDER BY
+	"a_FluentScale"."NumberValue" DESC,
+	"a_FluentAuthor"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL fluent-dynamic-assoc
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_DynScale"."NumberValue",
+	"a_DynAuthor"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_DynScale" ON "a_DynScale"."NodeID" = r."NodeID" AND "a_DynScale"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_DynAuthor" ON "a_DynAuthor"."NodeID" = r."NodeID" AND "a_DynAuthor"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_DynScale"."NumberValue" > 2 OR "a_DynAuthor"."TextValue" = 'ann')
+ORDER BY
+	"a_DynScale"."NumberValue" DESC,
+	"a_DynAuthor"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL sql-property-on-assoc
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	"a_AuthorValue"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+		LEFT JOIN "NodeValue" "a_AuthorValue" ON "a_AuthorValue"."NodeID" = r."NodeID" AND "a_AuthorValue"."AttributeID" = 6
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR "a_AuthorValue"."TextValue" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	"a_AuthorValue"."TextValue"
+LIMIT :take
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
+--- QL dynamic-column
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_ScaleValue"."NumberValue",
+	r."Note"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_ScaleValue" ON "a_ScaleValue"."NodeID" = r."NodeID" AND "a_ScaleValue"."AttributeID" = 5
+WHERE
+	r."NodeTypeID" = 12 AND ("a_ScaleValue"."NumberValue" > 2 OR r."Note" = 'ann')
+ORDER BY
+	"a_ScaleValue"."NumberValue" DESC,
+	r."Note"
+LIMIT :take
+
+  | 5 | five | 7 | NULL
+  | 5 | five | 6 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (5 rows)
+--- QL same-param-assoc-two-members
+SELECT
+	r."NodeID",
+	r."Title",
+	"a_Value"."NumberValue",
+	"a_Value"."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN "NodeValue" "a_Value" ON "a_Value"."NodeID" = r."NodeID" AND "a_Value"."AttributeID" = 5
+WHERE
+	r."NodeTypeID" = 12 AND ("a_Value"."NumberValue" > 2 OR "a_Value"."TextValue" = 'ann')
+ORDER BY
+	"a_Value"."NumberValue" DESC,
+	"a_Value"."TextValue"
+LIMIT :take
+
+  | 5 | five | 7 | NULL
+  | 5 | five | 6 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | NULL
+  (5 rows)
+--- QL take1-two-members
+SELECT
+	r."NodeID",
+	r."Title",
+	t1."NumberValue",
+	t1."TextValue"
+FROM
+	"Node" r
+		LEFT JOIN LATERAL (
+			SELECT
+				"a_ScaleTopValue"."NumberValue",
+				"a_ScaleTopValue"."TextValue"
+			FROM
+				"NodeValue" "a_ScaleTopValue"
+			WHERE
+				"a_ScaleTopValue"."NodeID" = r."NodeID" AND "a_ScaleTopValue"."AttributeID" = 5
+			ORDER BY
+				"a_ScaleTopValue"."NumberValue"
+			LIMIT 1
+		) t1 ON 1=1
+WHERE
+	r."NodeTypeID" = 12 AND (t1."NumberValue" > 2 OR t1."TextValue" = 'ann')
+ORDER BY
+	t1."NumberValue" DESC,
+	t1."TextValue"
+LIMIT :take
+
+  | 5 | five | 6 | NULL
+  | 2 | two | 5 | NULL
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | NULL
+  (4 rows)
+--- hand-written LINQ
+SELECT
+	n."NodeID",
+	n."Title",
+	s."NumberValue",
+	a."TextValue"
+FROM
+	"Node" n
+		LEFT JOIN "NodeValue" s ON s."NodeID" = n."NodeID" AND s."AttributeID" = 5
+		LEFT JOIN "NodeValue" a ON a."NodeID" = n."NodeID" AND a."AttributeID" = 6
+WHERE
+	n."NodeTypeID" = 12 AND (s."NumberValue" > 2 OR a."TextValue" = 'ann')
+ORDER BY
+	s."NumberValue" DESC,
+	a."TextValue"
+
+  | 3 | three | NULL | ann
+  | 5 | five | 7 | dan
+  | 5 | five | 6 | dan
+  | 2 | two | 5 | bob
+  | 4 | four | 4 | NULL
+  | 1 | one | 3 | ann
+  (6 rows)
