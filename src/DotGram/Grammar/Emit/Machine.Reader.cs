@@ -3873,7 +3873,7 @@ sealed partial class Machine
 			// kept is three numbers (Refuse_DotGram_Gave): where the furthest refusal stood, where the input had run
 			// out, and how many sets tied there (-1 for none named) — not the sets, so that a call that moved the
 			// furthest refusal on and then gives it back leaves nothing named where it stood before.
-			var kept = machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
+			var kept = false && machine.ScansFirst(called) && Seamed is null && !(_entry && ReferenceEquals(called, owner))
 				? $"k{result}"
 				: null;
 
