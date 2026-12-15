@@ -814,15 +814,15 @@ reads, what it hands back, and the suite it is held to.
 
 ## DotGram.Sql
 
-[`DotGram.Sql`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.Sql) is SQL, a package of its own, with a parser per dialect, each in a
-namespace of its own. All three build one tree, the standard's own, in `DotGram.Sql.Ast`, with
-T-SQL's constructs beside the standard's; a writer turns it back into SQL.
+[`DotGram.Sql`](https://github.com/dotgram/dotgram/tree/main/src/DotGram.Sql) is SQL, a package of its own, with a parser per dialect behind one door,
+`SqlParser`. All of them build one tree, the standard's own, in `DotGram.Sql.Ast`, with
+T-SQL's and PostgreSQL's constructs beside the standard's; a writer turns it back into SQL.
 
 ```csharp
+using DotGram.Sql;
 using DotGram.Sql.Ast;
-using DotGram.Sql.TransactSql;
 
-var match  = TransactSqlParser.TryParseSelect("select name from Users where id > @id");
+var match  = SqlParser.TransactSql().TryParseStatement("select name from Users where id > @id");
 var select = (Statement.Select)match.Value;
 var query  = (Query.Select)select.Query;
 var from   = (TableSource.Named)query.From!.Sources[0];
@@ -832,13 +832,14 @@ Console.WriteLine(from.Name.Last.Text);  // Users
 
 | Parser | What it reads |
 | --- | --- |
-| [`SqlStandardParser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard.gram) | ISO SQL:2023, written from its BNF, with typed expressions, queries and statements |
-| [`Sql92Parser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard92.gram) | SQL-92, read through a lexical split |
-| [`TransactSqlParser`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) | T-SQL, a grammar that stands alone, restating the SQL-92 rules it reads as the standard has them |
+| `SqlParser.StandardSql()`, [SQL:2023](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard.gram) | ISO SQL:2023, written from its BNF, with typed expressions, queries and statements |
+| `SqlParser.StandardSql(StandardSqlVersion.Sql92)`, [SQL-92](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Standard/SqlStandard92.gram) | SQL-92, read through a lexical split |
+| `SqlParser.TransactSql()`, [T-SQL](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) | T-SQL, a grammar that stands alone, restating the SQL-92 rules it reads as the standard has them |
+| `SqlParser.PostgreSql()`, [PostgreSQL](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/PostgreSql/PostgreSql.gram) | PostgreSQL 18, as the server's own parser reads it |
 
-`TransactSqlParser` reads at four of the standard's levels — `ParseExpression`, `ParseSearchCondition`,
-`ParseStatement` and `ParseSql`, with the per-version entries, `ParseScript` and `ParseSelect` — and `SqlStandardParser`
-at six, `ParseValue` and `ParseDataType` besides, which can be added to T-SQL later. The writers print
+Every parser has the same seven entries — `Script`, `Sql`, `Statement`, `SearchCondition`, `Expression`,
+`Value` and `DataType` — each as `ParseX`, `TryParseX` and over a window; a version names a T-SQL
+compatibility level. The writers print
 key words and date parts in capitals.
 [`src/DotGram.Sql/README.md`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/README.md) has what each one parses and what it
 hands back.

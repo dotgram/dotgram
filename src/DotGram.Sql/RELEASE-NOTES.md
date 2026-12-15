@@ -1,4 +1,30 @@
-﻿0.4.0
+﻿0.5.0 (unreleased)
+
+Since 0.4.0. One way to read SQL: SqlParser hands out a parser of a dialect at a version, the same seven entries in every dialect, and the four parser classes are no longer public.
+
+BREAKING CHANGES, and what to write instead
+
+- TransactSqlParser, SqlStandardParser, Sql92Parser and PostgreSqlParser are internal, with everything nested in them (Match<T>, Outcome, ParserLimits, Located, Limits). Write SqlParser.TransactSql(), SqlParser.StandardSql(), SqlParser.StandardSql(StandardSqlVersion.Sql92) or SqlParser.PostgreSql() once and call the parser it gives back: TransactSqlParser.ParseStatement(text) is SqlParser.TransactSql().ParseStatement(text), SqlStandardParser.TryParseExpression(text) is SqlParser.StandardSql().TryParseExpression(text), and so for ParseExpression, ParseSearchCondition, ParseSql, ParseScript, ParseValue and ParseDataType. A parser is immutable and thread-safe: make it once, keep it.
+- The compatibility-level entries of T-SQL are a parser at a level: ParseSql130(text), ParseStatement130(text) and ParseScript130(text) are SqlParser.TransactSql(TransactSqlVersion.Sql2016).ParseSql(text), .ParseStatement(text) and .ParseScript(text), from Sql2008 (100) to Sql2025 (170). TransactSqlParser.ParseSql(ScriptBatch) is parser.ParseSql(batch), and TryParseSql(ScriptBatch) is parser.TryParseSql(batch).
+- ParseSelect and ParseQuery are gone: T-SQL's and SQL-92's ParseSelect is ParseStatement followed by is Statement.Select, SQL-92's ParseQuery is ParseStatement and then .Query, and SQL-92's ParseValueExpression is ParseExpression.
+- Located is an option, not a class: TransactSqlParser.Located.ParseStatement(text) is SqlParser.TransactSql(options: new SqlParserOptions { Locations = true }).ParseStatement(text), and PostgreSqlParser.Located likewise. The SQL:2023 and SQL-92 parsers have no located reading, as before, and their trees carry no span whatever the option says.
+- Match<T> is SqlMatch<T>, Outcome is SqlOutcome (NoMatch, Success, Starved). Position and Length are int, not long, and a SqlMatch<T> has no ReadingEnd and no ToString. ParseX throws SqlParseException, a FormatException that carries the Position. The forms that took a position by ref and moved it (TryParseX(text, ref at, out value)) are gone: read from a position with TryParseX(text, at), which answers the Position and Length of what it read, and move on by them.
+- The static Limits of the four classes, a setting of the process, are gone: the limits are the parser's own, SqlParserOptions.Limits, and two parsers with different limits read side by side. SqlParserLimits has MaxExtraStacks only; there is no MaxBufferedInputLength, since no SQL entry reads a reader or a stream. A setting made on TransactSqlParser.Limits at start-up is the options a parser is made with.
+- SqlSpan's constructors and its Deconstruct take at, length and gapStart where they took At, Length and GapStart, so new SqlSpan(At: 1, Length: 2) is new SqlSpan(at: 1, length: 2); and SqlSpan.Known is SqlSpan.IsKnown, as IsStale is.
+- ScriptOptions.MaximumIncludes is ScriptOptions.MaxIncludes, as the other limits of the packages are named.
+
+NEW
+
+- SqlParser, in DotGram.Sql: TransactSql(version, options), StandardSql(version, options) and PostgreSql(version, options), and Get(SqlDialect) and Get(version) for a dialect or a version a program was told, which Enum.Parse of a configured name makes. ISqlParser and ITransactSqlParser, IStandardSqlParser and IPostgreSqlParser, which add the version's own enum, so that code written against ISqlParser reads any dialect; the version enums TransactSqlVersion (Sql2008 to Sql2025, the compatibility levels 100 to 170), StandardSqlVersion (Sql92, Sql2023) and PostgreSqlVersion; SqlDialect; SqlParserOptions (Locations, Limits) and SqlParserLimits (MaxExtraStacks); SqlMatch<T> and SqlOutcome; SqlParseException; and the forms of every entry in SqlParserExtensions.
+- Seven entries on every dialect, as ParseX, TryParseX(text), TryParseX(text, at), TryParseX(text, at, length) and bool TryParseX(text, out value): Script, Sql, Statement, SearchCondition, Expression, Value and DataType, each building the one tree. New against the parser classes of 0.4.0: T-SQL's Value and DataType, and its SearchCondition and Expression at each level; SQL-92's Sql (direct SELECTs), Statement, Value and DataType; PostgreSQL's SearchCondition (the expression), Value and DataType; and Script on SQL:2023, SQL-92 and PostgreSQL, which reads one batch of what Sql reads. The README has what each dialect reads at each entry.
+- SqlMatch<T>.Error is built when it is read and never before: a caller that asks only IsSuccess pays for no message.
+
+CHANGED
+
+- A parser's limits go into each of its readings, so a limit set on one parser changes no other and nothing process-wide is read.
+- Batch, which every dialect's Script hands back, is in the common tree's file (SqlAst.cs) and no longer among T-SQL's own; its namespace is unchanged.
+
+0.4.0
 
 Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.
 
