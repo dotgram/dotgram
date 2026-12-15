@@ -4210,33 +4210,56 @@ public static partial class ExpressionParser
 		{
 			var end = span.Start + span.Length;
 
-			if (_open is { Count: > 0 } open)
+			var low  = (long)span.Start << 32;
+			var high = ((long)end << 32) | uint.MaxValue;
+
+			if (_open is not { } open)
+				return true;
+
+			// The body that ends here began last of the open ones, nearly always, and so did any
+			// a reading given up inside it left open: they are taken off the top, which asks for
+			// nothing to be made. Only where a body begins past this one's end is the range looked
+			// for among the rest.
+			while (open.Count > 0 && open.Max >= low && open.Max <= high)
+			{
+				var key = open.Max;
+
+				open.Remove(key);
+
+				Settle(key, end);
+			}
+
+			if (open.Count > 0 && open.Max > high)
 			{
 				var settling = _settling ??= [];
 
-				foreach (var key in open.GetViewBetween((long)span.Start << 32, ((long)end << 32) | uint.MaxValue))
-				{
-					Visited++;
-
+				foreach (var key in open.GetViewBetween(low, high))
 					settling.Add(key);
-				}
 
 				foreach (var key in settling)
 				{
 					open.Remove(key);
 
-					var one = _unsettled![Pending.Index(key)];
-
-					one.To = end;
-
-					if (!one.Known)
-						Cover(end, -1);
+					Settle(key, end);
 				}
 
 				settling.Clear();
 			}
 
 			return true;
+		}
+
+		/// <summary>A body that was open, ended where the lambda holding it does.</summary>
+		void Settle(long key, int end)
+		{
+			Visited++;
+
+			var one = _unsettled![Pending.Index(key)];
+
+			one.To = end;
+
+			if (!one.Known)
+				Cover(end, -1);
 		}
 
 		/// <summary>Whether a position is in a body read before the lambda holding it has types.</summary>
