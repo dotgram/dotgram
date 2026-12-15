@@ -1,1 +1,662 @@
 #nullable enable
+DotGram.Sql.IPostgreSqlParser
+DotGram.Sql.IPostgreSqlParser.Version.get -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.ISqlParser
+DotGram.Sql.ISqlParser.Dialect.get -> DotGram.Sql.SqlDialect
+DotGram.Sql.ISqlParser.Options.get -> DotGram.Sql.SqlParserOptions!
+DotGram.Sql.ISqlParser.TryParseDataType(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+DotGram.Sql.ISqlParser.TryParseDataType(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+DotGram.Sql.ISqlParser.TryParseExpression(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseExpression(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseScript(string! text, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+DotGram.Sql.ISqlParser.TryParseScript(string! text, int at, int length, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+DotGram.Sql.ISqlParser.TryParseSearchCondition(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseSearchCondition(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+DotGram.Sql.ISqlParser.TryParseSql(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+DotGram.Sql.ISqlParser.TryParseSql(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+DotGram.Sql.ISqlParser.TryParseStatement(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+DotGram.Sql.ISqlParser.TryParseStatement(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+DotGram.Sql.ISqlParser.TryParseValue(string! text) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+DotGram.Sql.ISqlParser.TryParseValue(string! text, int at, int length) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+DotGram.Sql.ISqlParser.Version.get -> System.Enum!
+DotGram.Sql.IStandardSqlParser
+DotGram.Sql.IStandardSqlParser.Version.get -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.ITransactSqlParser
+DotGram.Sql.ITransactSqlParser.Version.get -> DotGram.Sql.TransactSqlVersion
+*REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits
+*REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
+*REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.MaxExtraStacks.get -> int
+*REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+*REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.PostgreSqlVersion.Latest = 0 -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.ScriptOptions.MaxIncludes.get -> int
+DotGram.Sql.ScriptOptions.MaxIncludes.init -> void
+*REMOVED*DotGram.Sql.ScriptOptions.MaximumIncludes.get -> int
+*REMOVED*DotGram.Sql.ScriptOptions.MaximumIncludes.init -> void
+DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.PostgreSql = 3 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.StandardSql = 1 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.TransactSql = 2 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlDialect.Unknown = 0 -> DotGram.Sql.SqlDialect
+DotGram.Sql.SqlMatch<T>
+DotGram.Sql.SqlMatch<T>.Error.get -> string?
+DotGram.Sql.SqlMatch<T>.IsSuccess.get -> bool
+DotGram.Sql.SqlMatch<T>.Length.get -> int
+DotGram.Sql.SqlMatch<T>.Outcome.get -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlMatch<T>.Position.get -> int
+DotGram.Sql.SqlMatch<T>.SqlMatch() -> void
+DotGram.Sql.SqlMatch<T>.Value.get -> T
+DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.NoMatch = 0 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.Starved = 2 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlOutcome.Success = 1 -> DotGram.Sql.SqlOutcome
+DotGram.Sql.SqlParseException
+DotGram.Sql.SqlParseException.Position.get -> int
+DotGram.Sql.SqlParser
+DotGram.Sql.SqlParserExtensions
+DotGram.Sql.SqlParserLimits
+DotGram.Sql.SqlParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.SqlParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.SqlParserLimits!
+DotGram.Sql.SqlParserOptions
+DotGram.Sql.SqlParserOptions.Limits.get -> DotGram.Sql.SqlParserLimits!
+DotGram.Sql.SqlParserOptions.Limits.init -> void
+DotGram.Sql.SqlParserOptions.Locations.get -> bool
+DotGram.Sql.SqlParserOptions.Locations.init -> void
+DotGram.Sql.SqlParserOptions.SqlParserOptions() -> void
+*REMOVED*DotGram.Sql.SqlSpan.Deconstruct(out int At, out int Length) -> void
+DotGram.Sql.SqlSpan.Deconstruct(out int at, out int length) -> void
+DotGram.Sql.SqlSpan.IsKnown.get -> bool
+*REMOVED*DotGram.Sql.SqlSpan.Known.get -> bool
+*REMOVED*DotGram.Sql.SqlSpan.SqlSpan(int At, int Length) -> void
+*REMOVED*DotGram.Sql.SqlSpan.SqlSpan(int At, int Length, int GapStart) -> void
+DotGram.Sql.SqlSpan.SqlSpan(int at, int length) -> void
+DotGram.Sql.SqlSpan.SqlSpan(int at, int length, int gapStart) -> void
+*REMOVED*DotGram.Sql.Standard.Sql92Parser
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Error.get -> string?
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.IsSuccess.get -> bool
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Length.get -> int
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Match() -> void
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Outcome.get -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Position.get -> long
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Value.get -> T
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome.Starved = 2 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.Outcome.Success = 1 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.ParserLimits
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.ParserLimits.MaxBufferedInputLength.get -> int
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.ParserLimits.MaxExtraStacks.get -> int
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+*REMOVED*DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Error.get -> string?
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.IsSuccess.get -> bool
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Length.get -> int
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Match() -> void
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Outcome.get -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Position.get -> long
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Match<T>.Value.get -> T
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome.Starved = 2 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.Outcome.Success = 1 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.ParserLimits
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.ParserLimits.MaxBufferedInputLength.get -> int
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.ParserLimits.MaxExtraStacks.get -> int
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+*REMOVED*DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Latest = 0 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Sql2023 = 2023 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StandardSqlVersion.Sql92 = 1992 -> DotGram.Sql.StandardSqlVersion
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Located
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Error.get -> string?
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.IsSuccess.get -> bool
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Length.get -> int
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Match() -> void
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Outcome.get -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Position.get -> long
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ReadingEnd.get -> long
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Value.get -> T
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Starved = 2 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Success = 1 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxExtraStacks.get -> int
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+*REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Latest = 0 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2008 = 100 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2012 = 110 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2014 = 120 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2016 = 130 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2017 = 140 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2019 = 150 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2022 = 160 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlVersion.Sql2025 = 170 -> DotGram.Sql.TransactSqlVersion
+*REMOVED*override DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.ToString() -> string!
+*REMOVED*override DotGram.Sql.Standard.Sql92Parser.Match<T>.ToString() -> string!
+*REMOVED*override DotGram.Sql.Standard.SqlStandardParser.Match<T>.ToString() -> string!
+*REMOVED*override DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ToString() -> string!
+*REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+*REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.set -> void
+*REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.Default.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+static DotGram.Sql.SqlParser.Get(DotGram.Sql.SqlDialect dialect, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
+static DotGram.Sql.SqlParser.Get(System.Enum! version, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
+static DotGram.Sql.SqlParser.PostgreSql(DotGram.Sql.PostgreSqlVersion version = DotGram.Sql.PostgreSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.IPostgreSqlParser!
+static DotGram.Sql.SqlParser.StandardSql(DotGram.Sql.StandardSqlVersion version = DotGram.Sql.StandardSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.IStandardSqlParser!
+static DotGram.Sql.SqlParser.TransactSql(DotGram.Sql.TransactSqlVersion version = DotGram.Sql.TransactSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ITransactSqlParser!
+static DotGram.Sql.SqlParserExtensions.ParseDataType(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.DataType!
+static DotGram.Sql.SqlParserExtensions.ParseExpression(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Expression!
+static DotGram.Sql.SqlParserExtensions.ParseScript(this DotGram.Sql.ISqlParser! parser, string! text, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.Ast.Batch![]!
+static DotGram.Sql.SqlParserExtensions.ParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Expression!
+static DotGram.Sql.SqlParserExtensions.ParseSql(this DotGram.Sql.ISqlParser! parser, DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+static DotGram.Sql.SqlParserExtensions.ParseSql(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Statement![]!
+static DotGram.Sql.SqlParserExtensions.ParseStatement(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.Statement!
+static DotGram.Sql.SqlParserExtensions.ParseValue(this DotGram.Sql.ISqlParser! parser, string! text) -> DotGram.Sql.Ast.LiteralValue!
+static DotGram.Sql.SqlParserExtensions.TryParseDataType(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.DataType!>
+static DotGram.Sql.SqlParserExtensions.TryParseDataType(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.DataType! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseExpression(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseExpression(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Expression! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseScript(this DotGram.Sql.ISqlParser! parser, string! text, int at, DotGram.Sql.ScriptOptions? script = null) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Batch![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseScript(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Batch![]! value, DotGram.Sql.ScriptOptions? script = null) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Expression!>
+static DotGram.Sql.SqlParserExtensions.TryParseSearchCondition(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Expression! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement![]!>
+static DotGram.Sql.SqlParserExtensions.TryParseSql(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Statement![]! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseStatement(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.Statement!>
+static DotGram.Sql.SqlParserExtensions.TryParseStatement(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.Statement! value) -> bool
+static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text, int at) -> DotGram.Sql.SqlMatch<DotGram.Sql.Ast.LiteralValue!>
+static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+static DotGram.Sql.SqlParserLimits.Default.get -> DotGram.Sql.SqlParserLimits!
+static DotGram.Sql.SqlParserOptions.Default.get -> DotGram.Sql.SqlParserOptions!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.Limits.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.Limits.set -> void
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParseQuery(string! input) -> DotGram.Sql.Ast.Query!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParseSelect(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParseValueExpression(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParserLimits.Default.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, int at) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, int at, int length) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, out DotGram.Sql.Ast.Query! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, ref int at, int length, out DotGram.Sql.Ast.Query! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, ref int at, out DotGram.Sql.Ast.Query! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input, int at) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input, int at, int length) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSearchCondition(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input, int at) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input, int at, int length) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseSelect(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, int at) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, int at, int length) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.Limits.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.Limits.set -> void
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseDataType(string! input) -> DotGram.Sql.Ast.DataType!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParseValue(string! input) -> DotGram.Sql.Ast.LiteralValue!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.ParserLimits.Default.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, out DotGram.Sql.Ast.DataType! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, ref int at, int length, out DotGram.Sql.Ast.DataType! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, ref int at, out DotGram.Sql.Ast.DataType! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSearchCondition(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseSql(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.LiteralValue!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.LiteralValue!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.LiteralValue!>
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, int length, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+*REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Limits.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Limits.set -> void
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript100(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript110(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript120(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript130(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript140(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript150(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript160(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript170(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSelect(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql100(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql100(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql110(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql110(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql120(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql120(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql130(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql130(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql140(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql140(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql150(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql150(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql160(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql160(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql170(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseSql170(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement100(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement110(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement120(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement130(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement140(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement150(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement160(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseStatement170(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript100(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript110(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript120(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript130(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript140(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript150(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript160(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseScript170(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSearchCondition(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSelect(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql100(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql110(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql120(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql130(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql140(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql150(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql160(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseSql170(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement100(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement110(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement120(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement130(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement140(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement150(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement160(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.TryParseStatement170(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript100(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript110(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript120(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript130(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript140(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript150(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript160(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseScript170(string! input) -> DotGram.Sql.Ast.Batch![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSelect(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql100(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql100(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql110(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql110(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql120(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql120(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql130(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql130(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql140(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql140(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql150(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql150(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql160(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql160(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql170(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseSql170(string! input) -> DotGram.Sql.Ast.Statement![]!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement100(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement110(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement120(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement130(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement140(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement150(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement160(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement170(string! input) -> DotGram.Sql.Ast.Statement!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.Default.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript100(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript110(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript120(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript130(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript140(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript150(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript160(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Batch![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseScript170(string! input, out DotGram.Sql.Ast.Batch![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSearchCondition(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSelect(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql100(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql110(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql120(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql130(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql140(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql150(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql160(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(DotGram.Sql.ScriptBatch! batch) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(DotGram.Sql.ScriptBatch! batch, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement![]!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseSql170(string! input, ref int at, out DotGram.Sql.Ast.Statement![]! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement100(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement110(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement120(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement130(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement140(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement150(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement160(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Statement!>
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
+*REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
