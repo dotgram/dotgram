@@ -21,7 +21,7 @@ tree in `DotGram.Sql.Ast`. What an entry reads is the dialect's own.
 
 - **`SqlParser.TransactSql()`** — code written for SQL Server. It reads what the engine reads, held
   against SQL Server itself, and builds the tree with T-SQL's constructs in it. A version names a
-  compatibility level (`TransactSqlVersion.Sql2019` is 150); `Latest` reads what any level reads.
+  compatibility level (`TransactSqlVersion.Sql2019` is 150); `Latest`, which a call with no version takes, is level 170.
 - **`SqlParser.StandardSql()`** — the ISO SQL:2023 language, when the question is whether a text is
   standard SQL, or when a tree of the standard's own constructs is wanted. It refuses what the standard
   does not have: `SELECT TOP 1 a FROM t` is T-SQL, and here it is refused.
@@ -159,8 +159,9 @@ value from outside still goes in as a parameter.
   (`batch.Source.Locate` maps them back); everywhere else they are positions in the script.
 
 **The compatibility level.** `SqlParser.TransactSql()` names no level and
-reads everything any level reads. A database at level 150 refuses a `WINDOW` clause that
-it accepts. To read what one database reads, name the level: `SqlParser.TransactSql(TransactSqlVersion.Sql2019)`,
+reads at the newest, 170: it refuses what only older levels read (the weak key algorithms
+`RC4`, `DES`, `TRIPLE_DES` and the like), and accepts a `WINDOW` clause that a database at
+level 150 refuses. To read what one database reads, name the level: `SqlParser.TransactSql(TransactSqlVersion.Sql2019)`,
 from `Sql2008` (100) to `Sql2025` (170). A level is what a
 current SQL Server reads at that compatibility level, not what the release of that number read:
 `FOR JSON` and `OFFSET` read at every level. It is held to SQL Server 2025's `SET PARSEONLY ON`.
