@@ -31,7 +31,7 @@ namespace DotGram.Sql.PostgreSql;
 // could read.
 [Gram("PostgreSql.gram", Lexical = true, Carrier = GramCarrier.Immediate)]
 [GramParserVariant("Located", LocationType = typeof(ISqlSpan))]
-public abstract partial class PostgreSqlParser
+internal abstract partial class PostgreSqlParser
 {
 	// Every entry is static and nothing is made of the class, so nothing outside derives from it either.
 	PostgreSqlParser()

@@ -116,6 +116,14 @@
 
 		<!-- For the tests that hold T-SQL's builders (TransactSql/Building) and the records its rules read, both internal. -->
 		<InternalsVisibleTo Include="DotGram.Sql.Tests" />
+
+		<!-- The parser classes are internal, and these test the generated readings themselves on the biggest
+		     grammars there are: threads and a cold start on the generated entries, a refused text's allocation, the
+		     stack a deep tree takes, and the trace build held against the plain one. The gateway wraps these readings
+		     and would test its own wrapper in their place. -->
+		<InternalsVisibleTo Include="DotGram.Tests" />
+		<InternalsVisibleTo Include="DotGram.Tests.Slow" />
+		<InternalsVisibleTo Include="DotGram.Trace.Tests" />
 	</ItemGroup>
 
 	<!-- Native AOT and trimming: on the framework that has them, the package says it is safe for both, and its own

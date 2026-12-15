@@ -6,7 +6,7 @@ namespace DotGram.Sql.TransactSql;
 
 // What the dialect-neutral parser (SqlParser.TransactSql) reads this class through: the common tree taken out of the
 // records the rules read it into, and a script cut and read batch by batch, as the static entries do both.
-public abstract partial class TransactSqlParser
+internal abstract partial class TransactSqlParser
 {
 	/// <summary>A statement read, on the common tree, as the static entries hand it back.</summary>
 	internal static Match<Ast.Statement> Carried(Match<Build.Statement> read, bool locate)
