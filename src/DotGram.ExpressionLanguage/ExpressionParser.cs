@@ -6105,9 +6105,9 @@ public static partial class ExpressionParser
 		internal string? Overread => _overreadAt < 0 ? null : TooManyRereads;
 
 		const string TooManyRereads =
-			"A lambda whose parameters say no types is read again for each type a call could give them, and the lambdas " +
-			"in this text would be read again more often than a text this long allows. Give their parameters their types: " +
-			"'(int x) => ...' rather than 'x => ...'.";
+			"A lambda whose parameters say no types is read again for each type a call could give them and for each " +
+			"reading of a lambda around it, and the lambdas in this text would be read again more often than a text this " +
+			"long allows. Give their parameters their types: '(int x) => ...' rather than 'x => ...'.";
 
 		/// <summary>How many times a piece of the text was read again, nested readings included.</summary>
 		int _rereads;

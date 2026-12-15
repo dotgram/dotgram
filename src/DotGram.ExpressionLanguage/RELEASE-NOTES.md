@@ -2,7 +2,11 @@
 
 BREAKING CHANGES, and what to do
 
-- A text whose lambdas that say no types would be read again more than a quarter of its length and 32 more times is refused - TryParse answers with a failed match, Parse throws FormatException, as for any other refusal, and the message says to write the parameter types: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it. A lambda in calls that give it one type is read once, and LINQ nested 64 deep stays under a third of the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
+- A text whose lambdas that say no types would be read again too often is refused, by a limit on lambdas read again that counts both the readings and the text they read - TryParse answers with a failed match, Parse throws FormatException, as for any other refusal, and the message says to write the parameter types: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it, and so does a nest of them far deeper than anything written by hand. A lambda in calls that give it one type is read once, and LINQ nested as deep as people write it stays well under the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
+
+FASTER
+
+- A text of many lambdas that say no types, side by side, nested or in a block, is read in time that grows with the lambdas in it, where every such lambda looked again at all the ones read before it and the time grew with their square, and faster where they nest. Lambdas whose parameters say their types were never affected.
 
 0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, and a text with many terms whose construction fails is refused after one exception, not one for every term.
 
