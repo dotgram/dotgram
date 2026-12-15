@@ -34,7 +34,7 @@ namespace DotGram.Sql;
 /// why not. On an implementation outside DotGram.Sql a position reads as the window from there to the end of the text.
 /// </para>
 /// </remarks>
-internal static class SqlParserExtensions
+public static class SqlParserExtensions
 {
 	// The script forms take what the script is given last and optionally, and they differ in what comes before it, so
 	// a call that leaves it out picks one by the arguments it does pass: what the rule guards against, an optional
