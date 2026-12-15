@@ -109,7 +109,7 @@ var parser = SqlParser.TransactSql(TransactSqlVersion.Sql2022, options);
 
 A database's compatibility level gates a small part of what SQL Server reads — the `WINDOW`
 clause from 160, `OPENJSON`'s schema from 130. `SqlParser.TransactSql(TransactSqlVersion.Sql2019)` reads what
-the engine reads at level 150, and so on from `Sql2008` to `Sql2025`; `Latest` reads them all. The levels are one grammar and one machine, told apart by a number, and what each
+the engine reads at level 150, and so on from `Sql2008` to `Sql2025`; `Latest` is `Sql2025`, level 170, and refuses what only older levels read (the weak key algorithms `RC4`, `DES`, `TRIPLE_DES` and the like), so a database at an older level is read by naming it. The levels are one grammar and one machine, told apart by a number, and what each
 gates is held against SQL Server. A level is what today's engine reads with a database at that
 compatibility level — not what the release of that number read: `FOR JSON` and `OFFSET` read at
 every level, as they do on a current server. The engine the tests ask is SQL Server 2025, under

@@ -541,8 +541,8 @@ below it, so `*=` would have nowhere to be taken out. Here it is one alternative
 condition on it.
 
 [`TransactSql`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/TransactSql/TransactSql.gram) reads SQL Server's
-compatibility levels this way — `ParseStatement100` to `ParseStatement170` from one grammar,
-and `ParseStatement` for all of them — with a condition only on what the engine answers
+compatibility levels this way — `ParseStatement100` to `ParseStatement170` from one grammar —
+with a condition only on what the engine answers
 differently from one level to the next.
 
 ## Typed parsing

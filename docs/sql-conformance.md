@@ -46,8 +46,9 @@ case of which was asked of the engine.
 The test corpus of [SqlScriptDOM](https://github.com/microsoft/SqlScriptDOM), Microsoft's T-SQL parser,
 copied byte for byte into `tests/Corpus/ScriptDom` (commit `b583737`, release 180.102.0): 1,086 files.
 ScriptDom cuts each file into statements, reading it at the parser version its `Baselines<n>` directory
-names, capped at 180; each statement ScriptDom reads is then read by the T-SQL parser, which knows
-no version below 100 and reads every level at once.
+names, capped at 180; each statement ScriptDom reads is then read by the T-SQL reading that knows
+no version below 100 and reads every level at once (the gateway's `Latest` is level 170, and refuses the two files
+that only older levels read).
 
 | | files | ScriptDom reads | read here as well | refused here |
 | --- | ---: | ---: | ---: | ---: |
