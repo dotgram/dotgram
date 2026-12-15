@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 2 -> DotGram.Sql.Ast.BinaryTypeKind
 *REMOVED*DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 3 -> DotGram.Sql.Ast.BinaryTypeKind
 *REMOVED*DotGram.Sql.Ast.BinaryTypeKind.Blob = 4 -> DotGram.Sql.Ast.BinaryTypeKind

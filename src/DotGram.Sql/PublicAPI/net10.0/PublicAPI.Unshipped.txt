@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 DotGram.Sql.Ast.Argument.ColonEquals.get -> bool
 DotGram.Sql.Ast.Argument.ColonEquals.init -> void
 DotGram.Sql.Ast.Argument.Variadic.get -> bool

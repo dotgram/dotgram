@@ -9,7 +9,8 @@ using DotGram.Sql.Ast;
 // stopped, the whole refusal message or the tree written back. Statements are cut as the corpus
 // benchmark cuts them (batches at GO, statements at ';'), because splitting T-SQL properly needs
 // the parser being measured. Each text is read whole and as its first 60%; the refusals of a
-// prefix are where the messages are most varied.
+// prefix are where the messages are most varied. T-SQL is read at the newest level, 170, as SqlParser.TransactSql()
+// reads it; before it read every level at once, so a diff across that change shows level-gated rows as changed.
 if (args.Length != 2)
 	throw new ArgumentException("Usage: DotGram.MessageDiff <corpus-directory> <output-file>");
 
