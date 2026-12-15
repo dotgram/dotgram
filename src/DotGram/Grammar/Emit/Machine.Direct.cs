@@ -692,6 +692,51 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// The method the recording reading calls a rule the engine scans first through: the rule's reader, and what the
+	/// call recorded where it matched given back (Refuse_DotGram_Gave). Written once a rule, after the readers
+	/// (<see cref="RenderGiven"/>), for every rule a call was written through it.
+	/// </summary>
+	string GivenOf(RuleSymbol rule)
+	{
+		if (_givenSet.Add(rule))
+			_given.Add(rule);
+
+		return CSharpEmitter.Inner("ReadGiven", CSharpEmitter.IdentifierOf(rule));
+	}
+
+	/// <summary>The rules a call was written through <see cref="GivenOf"/>, in the order they were first asked.</summary>
+	readonly List<RuleSymbol> _given = [];
+
+	readonly HashSet<RuleSymbol> _givenSet = [];
+
+	/// <summary>
+	/// Each rule's method that gives back what a call of it recorded where it matched (<see cref="GivenOf"/>). The
+	/// three numbers kept are those a call written in place keeps (EmitCall), and live only in this method's frame,
+	/// so that the quiet reading, which calls the reader itself, carries none of them.
+	/// </summary>
+	void RenderGiven(Writer file)
+	{
+		foreach (var rule in _given)
+		{
+			file.Line();
+			file.Line($"/// <summary>{ReaderOf(rule)}, with what it recorded where it matched given back: the recording reading's call of it.</summary>");
+
+			using (file.Block($"public int {CSharpEmitter.Inner("ReadGiven", CSharpEmitter.IdentifierOf(rule))}(int pos)"))
+			{
+				file.Line("var kept   = failure.Position;");
+				file.Line("var ranOut = failure.OutOfInput;");
+				file.Line("var tied   = TiedHere_DotGram(ref failure);");
+				file.Line($"var q      = {ReaderOf(rule)}(pos);");
+				file.Line();
+				file.Line("if (q >= 0 && failure.Position <= q && failure.Position >= pos)");
+				file.Then("Refuse_DotGram_Gave(ref failure, kept, ranOut, tied);");
+				file.Line();
+				file.Line("return q;");
+			}
+		}
+	}
+
+	/// <summary>
 	/// The calls that close a cycle: from a rule to one still being entered above it. Every
 	/// cycle of the call graph has one, so a stack check before each is a check per level of
 	/// nesting rather than per rule, which for a ladder of a dozen rules is a dozen times
