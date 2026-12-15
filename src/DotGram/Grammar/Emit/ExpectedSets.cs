@@ -218,8 +218,8 @@ sealed class ExpectedSets
 		file.Line();
 
 		// What the numbers say: where each set begins, after the starts, then each set as how many
-		// items it has and the number of each in the list. Every number is SpelledNumbers': groups
-		// of five bits, the last of a number below 0x60.
+		// items it has and the number of each in the list. Every number is SpelledNumbers': the
+		// number plus one in letters, a lower-case one wherever more of it follows.
 		using (file.Block("static string[] ExpectedDecoded_DotGram(int id)"))
 		{
 			var line = new StringBuilder("var data = ");
@@ -288,12 +288,10 @@ sealed class ExpectedSets
 		// One number into `value`, from `at` on.
 		static void Read(Writer file)
 		{
-			var mask = $"0x{(1 << SpelledNumbers.Bits) - 1:X2}";
-
 			file.Line("value = 0;");
 			file.Line($"while (data[at] >= 0x{SpelledNumbers.More:X2})");
-			file.Then($"value = value << {SpelledNumbers.Bits} | data[at++] & {mask};");
-			file.Line($"value = (value << {SpelledNumbers.Bits} | data[at++] & {mask}) - 1;");
+			file.Then($"value = value * {SpelledNumbers.Radix} + data[at++] - 'a';");
+			file.Line($"value = value * {SpelledNumbers.Radix} + data[at++] - 'A' - 1;");
 		}
 	}
 }

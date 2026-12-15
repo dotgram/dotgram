@@ -182,10 +182,8 @@ public sealed class ExpectedTablesTests
 		if (!data.Success || !count.Success)
 			return [];
 
-		var bytes = Regex.Replace(
-			data.Groups[1].Value,
-			@"\\u([0-9A-F]{4})",
-			static escape => ((char)int.Parse(escape.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture)).ToString());
+		// Letters and nothing else (SpelledNumbers): the characters are the bytes.
+		var bytes = data.Groups[1].Value;
 
 		var listed = source.Substring(source.IndexOf("ExpectedItems_DotGram, new string[]", StringComparison.Ordinal));
 
@@ -201,7 +199,7 @@ public sealed class ExpectedTablesTests
 
 		for (var at = 0; at < bytes.Length; at++)
 		{
-			value = value << SpelledNumbers.Bits | bytes[at] & ((1 << SpelledNumbers.Bits) - 1);
+			value = value * SpelledNumbers.Radix + (bytes[at] & 31) - 1;
 
 			if (bytes[at] < SpelledNumbers.More)
 			{

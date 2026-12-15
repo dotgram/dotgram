@@ -2186,11 +2186,18 @@ namespace DotGram.Snapshots
 			internal void Push0(int item)
 			{
 				if (Count0 == Stack0.Length)
+				{
 					global::System.Array.Resize(ref Stack0, Count0 * 2);
+					Room += Count0;
+				}
 
 				Stack0[Count0++] = item;
 
-				if (Count0 > High0) High0 = Count0;
+				if (Count0 > High0)
+				{
+					High0 = Count0;
+					_used++;
+				}
 			}
 
 			internal int[] Take0(int from)
@@ -2216,6 +2223,10 @@ namespace DotGram.Snapshots
 				return taken;
 			}
 
+
+			internal long Room = 8;
+
+			int _used;
 
 			[global::System.ThreadStatic]
 			static ImmediateValues_DotGram? _spare;
@@ -2279,20 +2290,24 @@ namespace DotGram.Snapshots
 
 			internal static void Return(ImmediateValues_DotGram values)
 			{
-				var used = 0L + values.High0;
+				var used = 0L + values._used;
 
-				if (values.High0 > 0)
+				if (used != 0)
 				{
-					global::System.Array.Clear(values.Stack0, 0, values.High0);
-					values.Count0 = values.High0 = 0;
-				}
+					if (values.High0 > 0)
+					{
+						global::System.Array.Clear(values.Stack0, 0, values.High0);
+						values.Count0 = values.High0 = 0;
+					}
 
+					values._used = 0;
+				}
 
 				// Past the bound the store is not thrown away - that was a cliff
 				// and not a bound - it is kept while the work keeps wanting it, and handed
 				// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 				// first, above: what is kept is the room, never what was built in it.
-				if (0L + values.Stack0.Length > 1048576)
+				if (0L + values.Room > 1048576)
 				{
 					// The same question the ordinary slot asks below: is the room far larger than
 					// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -2301,7 +2316,7 @@ namespace DotGram.Snapshots
 					// room counts three hundred value tables and the use counted only records, so
 					// a parse that had just filled a seventeen-megabyte store read as idle and the
 					// eighth STEADY parse of the same document threw the store away and rebuilt it.
-					if (!(0L + values.Stack0.Length > 4L * used))
+					if (!(0L + values.Room > 4L * used))
 						_largeIdle = 0;
 					else if (++_largeIdle >= LargeIdle)
 					{
@@ -2325,7 +2340,7 @@ namespace DotGram.Snapshots
 				// for the reason written above LargeIdle. And it is let go of WEAKLY, so a thread that
 				// wants the room straight back still gets it, while one that does not has stopped
 				// holding it against everybody else.
-				if (!(0L + values.Stack0.Length > 4L * used))
+				if (!(0L + values.Room > 4L * used))
 					_spareIdle = 0;
 				else if (++_spareIdle >= SpareIdle)
 				{
@@ -2377,7 +2392,7 @@ namespace DotGram.Snapshots
 
 		static string[] ExpectedDecoded_DotGram(int id)
 		{
-			var data = "ACEGIKNPBABBBCBDBECCDBFBG";
+			var data = "BDFHJLOQCBCCCDCECFDDECGCH";
 			var built = ExpectedBuilt_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedBuilt_DotGram, new string[]?[8], null) ?? ExpectedBuilt_DotGram!;
 			var items = ExpectedItems_DotGram ?? global::System.Threading.Interlocked.CompareExchange(ref ExpectedItems_DotGram, new string[]
 				{
@@ -2401,8 +2416,8 @@ namespace DotGram.Snapshots
 				{
 					value = 0;
 					while (data[at] >= 0x60)
-						value = value << 5 | data[at++] & 0x1F;
-					value = (value << 5 | data[at++] & 0x1F) - 1;
+						value = value * 26 + data[at++] - 'a';
+					value = value * 26 + data[at++] - 'A' - 1;
 					starts[i] = value;
 				}
 
@@ -2415,8 +2430,8 @@ namespace DotGram.Snapshots
 			at = starts[id];
 			value = 0;
 			while (data[at] >= 0x60)
-				value = value << 5 | data[at++] & 0x1F;
-			value = (value << 5 | data[at++] & 0x1F) - 1;
+				value = value * 26 + data[at++] - 'a';
+			value = value * 26 + data[at++] - 'A' - 1;
 
 			var set = new string[value];
 
@@ -2424,8 +2439,8 @@ namespace DotGram.Snapshots
 			{
 				value = 0;
 				while (data[at] >= 0x60)
-					value = value << 5 | data[at++] & 0x1F;
-				value = (value << 5 | data[at++] & 0x1F) - 1;
+					value = value * 26 + data[at++] - 'a';
+				value = value * 26 + data[at++] - 'A' - 1;
 				set[i] = items[value];
 			}
 
