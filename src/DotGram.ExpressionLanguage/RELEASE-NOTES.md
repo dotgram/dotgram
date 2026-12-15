@@ -1,8 +1,13 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, and a text with many terms whose construction fails is refused after one exception, not one for every term.
+﻿0.4.1 (unreleased). Since 0.4.0.
 
 BREAKING CHANGES, and what to do
 
-- A text whose lambdas that say no types would be read again more than a quarter of its length and 32 more times is refused: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it. A lambda in calls that give it one type is read once, and LINQ nested 64 deep stays under a third of the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
+- A text whose lambdas that say no types would be read again more than a quarter of its length and 32 more times is refused - TryParse answers with a failed match, Parse throws FormatException, as for any other refusal, and the message says to write the parameter types: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it. A lambda in calls that give it one type is read once, and LINQ nested 64 deep stays under a third of the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
+
+0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, and a text with many terms whose construction fails is refused after one exception, not one for every term.
+
+BREAKING CHANGES, and what to do
+
 - Parse, TryParse and Compile carry [RequiresUnreferencedCode] and [RequiresDynamicCode] (the package finds what a text names by reflection and builds generic instantiations at run time), so a project that runs the trim or AOT analyzers - PublishTrimmed, PublishAot, IsAotCompatible - is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors. What to do: put the same attributes on the calling method, so its own callers are told; or, where the application keeps what its texts name, suppress the warning there with UnconditionalSuppressMessage.
 
 NEW
