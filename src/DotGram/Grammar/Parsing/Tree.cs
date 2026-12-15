@@ -189,6 +189,12 @@ abstract record Decl : ILocated
 
 enum QuantifierKind { Optional, ZeroOrMore, OneOrMore, Count }
 
+/// <summary>
+/// The role of a block binding: <c>as prefix</c>, <c>as indent</c>, or <c>as (P)</c>, which is
+/// <see cref="General"/>.
+/// </summary>
+enum UseRole { Prefix, Indent, General }
+
 /// <summary>The shape of a recognition expression.</summary>
 abstract record Expr : ILocated
 {
@@ -311,6 +317,20 @@ abstract record Expr : ILocated
 	/// leaves recognition untouched and is read by the hooks that name <c>parserState</c>.
 	/// </remarks>
 	public sealed record Marked(Expr Operand, Expr Value) : Expr;
+
+	/// <summary>
+	/// <c>use X as prefix</c>, <c>use X as indent</c>, <c>use X as (P)</c> — a block binding, read only
+	/// where line blocks are (<c>docs/internal/design/line-blocks.md</c>).
+	/// </summary>
+	/// <remarks>
+	/// An element of a sequence, not an operand. Where <see cref="Body"/> is null it is the short form,
+	/// whose scope is the rest of the sequence it stands in; with <c>in</c> the scope is the body alone.
+	/// </remarks>
+	/// <param name="Opener">X: what is read where the binding stands, and opens the block.</param>
+	/// <param name="Role">How every later line of the block begins.</param>
+	/// <param name="RoleOperand">P, for <see cref="UseRole.General"/>; null for the other two.</param>
+	/// <param name="Body">The operand after <c>in</c>, or null in the short form.</param>
+	public sealed record Use(Expr Opener, UseRole Role, Expr? RoleOperand, Expr? Body) : Expr;
 
 	public sealed override string ToString()
 	{
@@ -465,6 +485,7 @@ static class Dump
 			Expr.With(var operand, _) => [operand],
 			Expr.Marked(var operand, var value) => [operand, value],
 			Expr.Call(var target, var arguments) => [target, .. arguments],
+			Expr.Use(var opener, _, var role, var body) => new[] { opener, role, body }.OfType<Expr>().ToArray(),
 			_ => [],
 		};
 	}
@@ -528,6 +549,13 @@ static class Dump
 
 			Expr.With => "With",
 			Expr.Marked => "Marked",
+
+			Expr.Use(_, var role, _, var body) => (role switch
+			{
+				UseRole.Prefix => "Use prefix",
+				UseRole.Indent => "Use indent",
+				_              => "Use general",
+			}) + (body is null ? "" : " in"),
 
 			_ => expression.GetType().Name,
 		};
