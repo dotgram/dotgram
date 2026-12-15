@@ -5,7 +5,7 @@ namespace DotGram.Sql;
 
 // A client's script, as the client cuts it before anything reaches a server. Dialect-neutral: the
 // units come out as text, and a dialect's parser reads each one as the one call it is
-// (TransactSqlParser.TryParseSql(ScriptBatch)). The scanner that does the cutting is
+// (ISqlParser.TryParseSql(ScriptBatch)). The scanner that does the cutting is
 // SqlScriptReader.cs.
 
 /// <summary>
