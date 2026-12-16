@@ -414,6 +414,15 @@ static class Retention
 			case Node.Marked(var body, _):
 				return EndsTwice(body, following, graph, seam, entered);
 
+			// The opener is read whole and ends once; the body keeps its ways back unless the block commits it.
+			case Node.Block block:
+				return !GrammarNormalizer.CommitsBody(block) && EndsTwice(block.Body, following, graph, seam, entered);
+
+			// Taken to end in two places: what a line step reads after the break is the frames' to say, which this
+			// walk does not see.
+			case Node.LineStep:
+				return true;
+
 			case Node.Call(var rule, _) when graph.Bodies.TryGetValue(rule, out var called) && entered.Add(rule):
 			{
 				var twice = EndsTwice(called, following, graph, seam, entered);
@@ -1193,6 +1202,12 @@ static class Retention
 			// Reads again what a binding read, which this walk does not see: as many lines as
 			// anything could take.
 			case Node.Same: return LineExtent.Beyond;
+
+			// A line break, and then whatever the frames in force read on the next line.
+			case Node.LineStep: return LineExtent.Beyond;
+
+			// Its opener, then its body.
+			case Node.Block block: return Extent(new Node.Sequence([block.Opener, block.Body]), rules, consuming, graph);
 
 			// A repetition whose bounds are known only while reading.
 			case Node.Counted(var body, _, _):

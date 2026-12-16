@@ -322,7 +322,8 @@ sealed partial class GrammarNormalizer
 			{
 				switch (node)
 				{
-					case Node.Guard or Node.Marked or Node.Construct or Node.Capture:
+					// Nor what reads by the block frames in force: read twice, it may read differently.
+					case Node.Guard or Node.Marked or Node.Construct or Node.Capture or Node.LineStep or Node.Block or Node.BlockWidth:
 						return false;
 
 					case Node.Call(var called, _) when seen.Add(called):

@@ -2298,6 +2298,15 @@ static class FirstSets
 			case Node.Sequence(var parts):
 				return Following(parts, 0, graph, null, byRule);
 
+			// Its opener, then its body where the opener may match nothing: what the block reads first. The role
+			// pattern is read only after later line breaks.
+			case Node.Block block:
+				return Following([block.Opener, block.Body], 0, graph, null, byRule);
+
+			// A line break first, whatever the frames read after it.
+			case Node.LineStep:
+				return First.Chars([new CharRange('\n', '\n'), new CharRange('\r', '\r')]);
+
 			default:
 				return First.All;
 		}
@@ -2698,6 +2707,12 @@ static class FirstSets
 				_ => true,
 			} || Nullable(body, rule, graph, bound, hosts),
 
+			Node.Block block => Nullable(block.Opener, rule, graph, bound, hosts) && Nullable(block.Body, rule, graph, bound, hosts),
+
+			// White space as wide as a block's width, which may be none. A line step is never nullable: it reads a
+			// line break first.
+			Node.BlockWidth => true,
+
 			_ => false,
 		};
 	}
@@ -2891,6 +2906,11 @@ static class FirstSets
 
 				return false;
 
+			// The opener, then the body where the opener may read nothing.
+			case Node.Block block:
+				return LedByRecovery(block.Opener, graph, rule) ||
+					Nullable(block.Opener, graph) && LedByRecovery(block.Body, graph, rule);
+
 			default:
 				return false;
 		}
@@ -3016,6 +3036,9 @@ static class FirstSets
 			case Node.Marked   (var body, _):      return [body];
 			case Node.Bind     (_, var bound, _):  return [bound];
 			case Node.Counted  (var body, _, _):   return [body];
+
+			// What is read where the block stands; its role pattern is read only after later line breaks.
+			case Node.Block block:                 return [block.Opener, block.Body];
 			default:                               return [];
 		}
 	}

@@ -469,6 +469,18 @@ static partial class ExponentialRepetition
 
 				return;
 
+			// The opener is read whole, as braces read; a role pattern's answer is kept for each line break, so it
+			// is read once there. The body is free where the block is.
+			case Node.Block block:
+				Collect(block.Opener, parent, free: true, facts, places, walked);
+
+				if (block.RolePattern is { } pattern)
+					Collect(pattern, parent, free: true, facts, places, walked);
+
+				Collect(block.Body, parent, free, facts, places, walked);
+
+				return;
+
 			// A look holds or refuses on the first reading of what it looks at.
 			case Node.Lookahead(_, var body):
 				Collect(body, parent, free: true, facts, places, walked);
@@ -805,14 +817,19 @@ static partial class ExponentialRepetition
 
 		HashSet<RuleSymbol>? _unsettled;
 
+		bool? _framed;
+
 		/// <summary>
 		/// Whether what a node reads may differ between two times it is asked at one place: it names the grammar's
 		/// context, which a hook may have written in between; it is a repetition that recovers, which ends where what
-		/// follows it can be read; or it calls a rule that comes to such a node.
+		/// follows it can be read; it reads by the block frames in force (<see cref="GrammarNormalizer.ReadsFrames"/>),
+		/// which may be others the next time; or it calls a rule that comes to such a node.
 		/// </summary>
 		public bool Unsettled(Node node)
 		{
-			if (graph.Context is null && graph.Recoveries.Count == 0)
+			_framed ??= GrammarNormalizer.HoldsLineBlocks(graph);
+
+			if (graph.Context is null && graph.Recoveries.Count == 0 && _framed == false)
 				return false;
 
 			if (Unsettles(node))
@@ -848,7 +865,8 @@ static partial class ExponentialRepetition
 
 		bool Unsettles(Node node)
 		{
-			return graph.Recoveries.ContainsKey(node) || graph.Context is not null && Reentry.NamesContext(node, graph);
+			return graph.Recoveries.ContainsKey(node) || graph.Context is not null && Reentry.NamesContext(node, graph) ||
+				GrammarNormalizer.ReadsFrames(node);
 		}
 
 		/// <summary>
@@ -1075,6 +1093,15 @@ static partial class ExponentialRepetition
 
 				case Node.Atomic atomic:
 					return Exact(atomic.Body) ?? Braced(Opaqued(atomic, "{…}", atomic), atomic.Body);
+
+				// Its opener, read whole as braces read, then its body.
+				case Node.Block block:
+					return Then(Exact(block.Opener) ?? Braced(Opaqued(block, "{…}", block.Opener), block.Opener), Of(block.Body));
+
+				// One letter of its own: a line break and then what the frames in force read, which only the parser
+				// knows. Every `blockline` is this one node, the built-in's body.
+				case Node.LineStep step:
+					return Opaqued(step, "blockline", step);
 
 				case Node.Same same:
 					return Opaqued(same.Binding, same.ToString(), same);

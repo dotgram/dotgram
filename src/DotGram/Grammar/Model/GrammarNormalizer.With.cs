@@ -736,6 +736,18 @@ sealed partial class GrammarNormalizer
 			// needs rewriting is inside some registered root's own subtree, and that is
 			// what CloneAndRewrite below is for.
 			Node.Call(var called, var arguments)                                    => new Node.Call(called, [.. arguments.Select(child => SpliceWithSites(child, rewrites))]),
+
+			// The same binding rebuilt in place, so the same site; its body is never spliced into the sequence
+			// around it, since that would take what follows out of its scope.
+			Node.Block block                                                        =>
+				new Node.Block(
+					SpliceWithSites(block.Opener, rewrites),
+					block.Role,
+					block.RolePattern is { } pattern ? SpliceWithSites(pattern, rewrites) : null,
+					SpliceWithSites(block.Body, rewrites),
+					block.Site),
+			Node.LineStep (var kind)                                                => new Node.LineStep(kind),
+			Node.BlockWidth                                                         => Node.BlockWidth.Instance,
 			_ => throw new InvalidOperationException($"Unhandled node kind: {node.GetType().Name}"),
 		};
 

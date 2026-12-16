@@ -264,9 +264,10 @@ abstract record Node
 		/// <summary>
 		/// The body, bracketed where the quantifier would otherwise read as applying to the
 		/// last operand alone. A choice brackets itself; a capture binds tighter than a
-		/// quantifier anyway (§10), so only a sequence needs it.
+		/// quantifier anyway (§10), so only a sequence needs it — and a block, whose body would
+		/// otherwise seem to take the quantifier.
 		/// </summary>
-		string Repeated => Body is Sequence ? $"({Body})" : Body.ToString();
+		string Repeated => Body is Sequence or Block ? $"({Body})" : Body.ToString();
 	}
 
 	public sealed record Lookahead(bool IsPositive, Node Body) : Node
@@ -430,7 +431,7 @@ abstract record Node
 		{
 			var bounds = Max is null ? $"{Min}," : Min == Max ? Min.ToString() : $"{Min},{Max}";
 
-			return $"{(Body is Sequence ? $"({Body})" : Body.ToString())}{{{bounds}}}";
+			return $"{(Body is Sequence or Block ? $"({Body})" : Body.ToString())}{{{bounds}}}";
 		}
 	}
 
@@ -614,7 +615,9 @@ abstract record Node
 				_                => $"({RolePattern})",
 			};
 
-			return $"use#{Site} {Opener} as {role} in ({Body})";
+			// Without the site: this is the text a message quotes, and the site is the compiler's number, not
+			// something the author wrote. A graph dump prints it beside the node (RecognitionGraph.Dump).
+			return $"use {Opener} as {role} in ({Body})";
 		}
 	}
 
@@ -1074,6 +1077,10 @@ sealed class RecognitionGraph(
 				case Node.Guard or Node.Literal or Node.Element or Node.External or Node.Marked:
 					text.Append(' ').Append(node);
 					break;
+
+				// Its role and its site, which no message prints; then its opener, its role pattern, its body.
+				case Node.Block(_, var role, _, _, var site): text.Append(' ').Append(role).Append(" #").Append(site); break;
+				case Node.LineStep(var kind):                 text.Append(' ').Append(kind); break;
 			}
 
 			text.Append('\n');

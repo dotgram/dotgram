@@ -499,6 +499,13 @@ static class TriviaOverlap
 				case Node.Atomic(var body):
 					return head ? Edge(body, head, owner, null, witness) : FirstSets.First.None;
 
+				// Its opener, read whole as braces read, then its body: the trivia in front of a block may give
+				// characters back to the opener, and the body's end is the block's.
+				case Node.Block block:
+					return head
+						? Ends([new Node.Atomic(block.Opener), block.Body], 0, +1, owner, witness)
+						: Edge(block.Body, false, owner, refused, witness);
+
 				case Node.Marked(var body, _):     return Edge(body, head, owner, refused, witness);
 				case Node.Capture(_, var body):    return Edge(body, head, owner, refused, witness);
 				case Node.Construct(var body, _):  return Edge(body, head, owner, refused, witness);

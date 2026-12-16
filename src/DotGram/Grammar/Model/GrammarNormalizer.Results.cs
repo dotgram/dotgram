@@ -900,6 +900,16 @@ sealed partial class GrammarNormalizer
 				return ReferenceEquals(inner, body) ? node : new Node.Marked(inner, text);
 			}
 
+			case Node.Block block:
+			{
+				var opener = Unnamed(block.Opener);
+				var body   = Unnamed(block.Body);
+
+				return ReferenceEquals(opener, block.Opener) && ReferenceEquals(body, block.Body)
+					? node
+					: block with { Opener = opener, Body = body };
+			}
+
 			// A name inside a lookahead is not dropped: it is refused in every rule, as what a lookahead records never
 			// reaches the rule (GRAM4006).
 			case Node.Lookahead:
@@ -1664,6 +1674,7 @@ sealed partial class GrammarNormalizer
 			Node.Marked(var body, _)       => Sites(body, element),
 			Node.Bind(_, var body, _)      => Sites(body, element),
 			Node.Counted(var body, _, _)   => Sites(body, element),
+			Node.Block block               => Sites(block.Opener, element) + Sites(block.Body, element),
 			Node.Capture(_, var body)      => Fits(body, element) ? 0 : Sites(body, element),
 			_                              => 0,
 		};
@@ -1711,6 +1722,7 @@ sealed partial class GrammarNormalizer
 			Node.Construct(var built, _) => Captures(built, name),
 			Node.Bind(_, var body, _) => Captures(body, name),
 			Node.Counted(var body, _, _) => Captures(body, name),
+			Node.Block block => Captures(block.Opener, name) || Captures(block.Body, name),
 			_ => false,
 		};
 	}
@@ -1730,6 +1742,9 @@ sealed partial class GrammarNormalizer
 			// Not a capture itself — a binding makes no member — but what it holds may be.
 			Node.Bind(_, var body, _) => HasCapture(body),
 			Node.Counted(var body, _, _) => HasCapture(body),
+
+			// What its opener and its body capture; a role pattern captures nothing.
+			Node.Block block => HasCapture(block.Opener) || HasCapture(block.Body),
 
 			// Not across a call — that is another rule's result — and not into a lookahead,
 			// which consumes nothing and is compiled with its captures stripped.

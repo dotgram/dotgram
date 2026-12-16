@@ -526,6 +526,10 @@ static class Determinism
 			case Node.Bind(_, var bound, _):   return LeadsStill(bound, graph, seen);
 			case Node.Counted(var body, _, _): return LeadsStill(body, graph, seen);
 
+			// Its opener, and its body as well: the side that does not prove.
+			case Node.Block block:
+				return LeadsStill(block.Opener, graph, seen) || LeadsStill(block.Body, graph, seen);
+
 			case Node.Call(var rule, _):
 				return seen.Add(rule) && graph.Bodies.TryGetValue(rule, out var called) && LeadsStill(called, graph, seen);
 
@@ -546,7 +550,9 @@ static class Determinism
 			var roots = one.Bodies.Values.Concat(one.Trivia.Values).Concat(one.Recoveries.Values.Select(static recovery => recovery.Sync));
 
 			return roots.SelectMany(static root => NodeWalk.Descendants(root)).Any(static node =>
-				node is Node.Guard or Node.External or Node.Capture(_, Node.Lookahead) or Node.Bind(_, Node.Lookahead, _));
+				node is Node.Guard or Node.External or Node.Capture(_, Node.Lookahead) or Node.Bind(_, Node.Lookahead, _) or
+				// A block's frame records where its opener began and ended.
+				Node.Block);
 		});
 	}
 
@@ -693,7 +699,9 @@ static class Determinism
 			node is Node.Guard or Node.Capture or Node.Construct or Node.Marked or Node.Lookahead or Node.Behind or Node.Glue or Node.External or
 				// What a binding holds, and so what a reference to it compares, depends on where
 				// the run was cut, as what a capture holds does.
-				Node.Bind or Node.Same);
+				Node.Bind or Node.Same or
+				// And what the block frames in force decide.
+				Node.Block or Node.LineStep);
 		}
 	}
 

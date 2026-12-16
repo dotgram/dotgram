@@ -903,6 +903,13 @@ static class SharedRecursion
 
 					break;
 
+				// The opener is read whole, as braces read; the body is followed by the rest of the rule.
+				case Node.Block block:
+					Collect(block.Opener, null, into);
+					Collect(block.Body, rest, into);
+
+					break;
+
 				case Node.Capture(_, var body):
 					Collect(body, rest, into);
 
@@ -1553,6 +1560,18 @@ static class SharedRecursion
 
 				case Node.Atomic(var body):
 					Read(body, tail);
+
+					break;
+
+				// Its opener, then its body.
+				case Node.Block block:
+					Read(block.Opener, Push(block.Body, tail));
+
+					break;
+
+				// A line break first; what the frames read after it is not known here, and is read as nothing more.
+				case Node.LineStep:
+					Letter(FirstSets.First.Chars([new CharRange('\n', '\n'), new CharRange('\r', '\r')]), tail);
 
 					break;
 
