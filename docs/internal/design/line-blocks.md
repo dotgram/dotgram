@@ -191,6 +191,10 @@ their positions, by the language service's semantic classification, not by a fix
 - **A frame** is made where X succeeds: its parent frame; its prefix — the site of X (as a prefix or inside `(P)`),
   or, for `indent`, the width in columns; where X began and where it ended; and its kind, **marker** (`as prefix`, a
   `(P)` without `indent`) or **indentation** (`as indent`, a `(P)` with `indent`).
+- In the compiled grammar each binding is a block with a number of its own, its site; a copy of a rule's body (a
+  specialisation, a copy made by a rewrite) is another site. A site is the identity of that one block and nothing
+  more: two copies of one binding read the same prefix, and what is kept per prefix and per frame is keyed by the
+  recognizer's shape, so that copies share frames and kept answers.
 - Frames are **persistent** — never changed once made — and **interned by content**: a replay that makes the same
   binding at the same place gets the same frame.
 - **Scope.** The new frame is the current one for the binding's scope and for everything that scope calls; at the
@@ -246,6 +250,9 @@ is not an error; if the parse then fails, the refusal is the next expected eleme
 
 In a grammar with no binding `blockline` is a line break with something after it, and generates nothing more.
 
+A line step has one answer: at a given position under given frames it either fails or ends at one place. The break is
+the longest of `\r\n`, `\n` and `\r` and is never read again shorter, and each prefix is read once.
+
 The answer of a frame's prefix is read once per (line break, frame) and kept: the same frame asked at the same break
 again — by another alternative, by a replay — gets the same answer without reading. So a prefix, like X, commits for
 that line: on a blank line both alternatives of `(?=IgnoredLine(C) | indent)` succeed, and the first one taken is the
@@ -290,7 +297,7 @@ whatever follows the scope reads that break.
 
 ## 5. What X and P may be
 
-X (as a prefix or as an opener) and P are **prefix recognizers**:
+X as a prefix (`as prefix`, read again at every line step) and P (read only there) are **prefix recognizers**:
 
 - of bounded reach, except for runs of one class (`' '+`, `'>'+`, a line comment's `[^ '\r' | '\n']*`);
 - with no capture, guard, host call or binding inside, and not reaching `blockline`, `lazyline`, a binding or
@@ -304,6 +311,9 @@ checked, and what it finds wrong is reported at the call the author wrote, since
 rule. `IgnoredLine(BlockComment("/*", "*/"))` as a prefix reaches past the line break and is refused there.
 
 Blank lines under `indent` are part of the role (section 4.3), not something P has to say.
+
+An opener of `as indent` or `as (P)` is read once, where it stands, and is an operand like any other: it may capture
+and bind text (`use m: Marker as indent`). Only what is read again at line steps is held to the rules above.
 
 ## 6. Provisional parts
 
