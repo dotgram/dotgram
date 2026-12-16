@@ -411,19 +411,18 @@ public sealed class LineBlockSyntaxTests
 			Read("Quote = use QuoteMark as prefix & Blocks", lineBlocks: false).ToString().ReplaceLineEndings("\n"));
 	}
 
-	/// <summary>The binder's word, and its one temporary message while nothing after the parser compiles line blocks.</summary>
+	/// <summary>
+	/// The binder's word: it binds a block binding and the built-in line step and says nothing of them. That they are
+	/// not compiled yet is said where the parser would be written (LineBlockGraphTests).
+	/// </summary>
 	[Theory]
-	[InlineData("Quote = use QuoteMark as prefix & Blocks\nQuoteMark = '>'\nBlocks = 'b'\nparse Quote",     "use QuoteMark as prefix")]
-	[InlineData("Blocks = Entry & (blockline & Entry)*\nEntry = 'e'\nparse Blocks",                           "blockline")]
-	[InlineData("R = use '>' as prefix in blockline & blockline & use ' ' as indent & 'x'\nparse R",          "use '>' as prefix in blockline")]
-	[InlineData("R = 'a' & [blockline]\nparse R",                                                              "blockline")]
-	public void A_grammar_with_line_blocks_is_told_once_that_they_are_not_compiled_yet(string grammar, string at)
+	[InlineData("Quote = use QuoteMark as prefix & Blocks\nQuoteMark = '>'\nBlocks = 'b'\nparse Quote")]
+	[InlineData("Blocks = Entry & (blockline & Entry)*\nEntry = 'e'\nparse Blocks")]
+	[InlineData("R = use '>' as prefix in blockline & blockline & use ' ' as indent & 'x'\nparse R")]
+	[InlineData("R = 'a' & [blockline]\nparse R")]
+	public void The_binder_binds_line_blocks_without_a_word(string grammar)
 	{
-		var told = Assert.Single(Bind(grammar, lineBlocks: true).Diagnostics);
-
-		Assert.Equal("GRAM3026", told.Id);
-		Assert.Equal(at, grammar.Substring(told.Position, told.Length));
-		Assert.StartsWith("Line blocks are not compiled yet", told.Message, StringComparison.Ordinal);
+		Assert.Empty(Bind(grammar, lineBlocks: true).Diagnostics);
 	}
 
 	[Fact]
