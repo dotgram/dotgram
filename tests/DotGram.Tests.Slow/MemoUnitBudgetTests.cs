@@ -37,6 +37,7 @@ public sealed class MemoUnitBudgetTests(ITestOutputHelper output)
 	public void The_work_of_honest_readings_is_tabled_against_the_budgets(string name)
 	{
 		var (parser, entries, texts) = Corpus(name);
+
 		var readings = new List<(int Work, int Tokens)>();
 		var accepted = new List<(int Work, int Tokens)>();
 		var refused  = new List<(int Work, int Tokens)>();
