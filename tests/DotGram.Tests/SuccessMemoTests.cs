@@ -263,8 +263,12 @@ public sealed class SuccessMemoTests
 				remembered.Count == 4 && remembered[3] <= 2.2 * remembered[2],
 				$"With the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", remembered)} rule entries at 4, 8, 16 and 32 levels.");
 
+			// An unclosed nest fails inside its looks, and the memo of failures remembers that there by itself
+			// (Machine.Memo.cs, the class "while looking"): without the successes it costs its depth too.
 			Assert.True(
-				forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1],
+				closed
+					? forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1]
+					: forgotten[1] <= 2.2 * forgotten[0] && forgotten[2] <= 2.2 * forgotten[1],
 				$"Without the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", forgotten)} rule entries at 4, 8 and 12 levels.");
 		}
 	}

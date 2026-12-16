@@ -416,7 +416,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	}
 
 	/// <summary>A text with up to two of its tokens changed, dropped or doubled, or cut short.</summary>
-	static string Changed(string text, string[] tokens, Random random)
+	internal static string Changed(string text, string[] tokens, Random random)
 	{
 		var words = text.Split(' ').ToList();
 
@@ -453,7 +453,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	}
 
 	/// <summary>What one publication answers of a text, written out: the outcome, where, the message, the value.</summary>
-	static string Answered(Type parser, string name, string text)
+	internal static string Answered(Type parser, string name, string text)
 	{
 		var method = parser.GetMethod(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, binder: null, [typeof(string)], modifiers: null)!;
 
@@ -493,7 +493,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		return result.Sources[0].Text;
 	}
 
-	static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported, bool traced = false)
+	internal static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported, bool counts = false, bool traced = false)
 	{
 		var host = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
 			"Host",
@@ -512,6 +512,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 			MemoiseSuccesses      = memo,
 			MemoUnitBudget        = units,
 			Trace                 = traced,
+			CountRules            = counts,
 			ReportCarriers        = reported,
 		});
 
