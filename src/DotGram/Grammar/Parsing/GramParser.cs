@@ -2001,7 +2001,15 @@ sealed partial class GramParser
 			{
 				Take();
 
+				// Inside the brackets of a directive's target is an ordinary body, where `use` opens a binding as it
+				// does anywhere: only the target's own first word may be a rule named `use`.
+				var target = _directiveTarget;
+
+				_directiveTarget = false;
+
 				var body = ParseBody();
+
+				_directiveTarget = target;
 
 				Expect(TokenKind.CloseParen);
 
