@@ -574,6 +574,103 @@ abstract record Node
 			return Arguments.Count == 0 ? Rule.Name : $"{Rule.Name}({string.Join(", ", Arguments)})";
 		}
 	}
+
+	/// <summary>
+	/// <c>use X as …</c>: a block binding. <paramref name="Opener"/> is read where the binding stands and opens a
+	/// block frame; <paramref name="Body"/> is read under it (docs/internal/design/line-blocks.md §4).
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// The short form is lowered into this one: the elements that followed the binding in its sequence are the
+	/// body, so where a frame is in force is the structure of the tree and needs no other record.
+	/// </para>
+	/// <para>
+	/// To every pass that does not keep track of frames this reads as <c>{ Opener }</c> followed by
+	/// <paramref name="Body"/>, with one difference: nothing may be moved, merged, folded, hoisted or re-associated
+	/// across its boundary, and two of them are never the same shape — the body is read under the frame its own
+	/// opener made. <paramref name="Site"/> keeps two bindings apart even where they are written alike.
+	/// </para>
+	/// <para>
+	/// <paramref name="RolePattern"/> is not read where the binding stands: it is read at each later line step. So
+	/// it is among the <see cref="Children"/> — a pass that asks what a rule can reach finds it — but it is not in
+	/// the order of reading, and a pass that follows that order skips it.
+	/// </para>
+	/// </remarks>
+	/// <param name="Opener">X, read whole, as <c>{ X }</c> reads it.</param>
+	/// <param name="Role">What every later line of the block begins with.</param>
+	/// <param name="RolePattern">P, for <see cref="BlockRole.General"/>; null for the other two roles.</param>
+	/// <param name="Body">What is read under the frame: the long form's <c>in</c> operand, or the rest of the short form's sequence.</param>
+	/// <param name="Site">The binding's number in the grammar; two specializations of one rule are two sites.</param>
+	public sealed record Block(Node Opener, BlockRole Role, Node? RolePattern, Node Body, int Site) : Node
+	{
+		public override IEnumerable<Node> Children => RolePattern is null ? [Opener, Body] : [Opener, RolePattern, Body];
+
+		public override string ToString()
+		{
+			var role = Role switch
+			{
+				BlockRole.Prefix => "prefix",
+				BlockRole.Indent => "indent",
+				_                => $"({RolePattern})",
+			};
+
+			return $"use#{Site} {Opener} as {role} in ({Body})";
+		}
+	}
+
+	/// <summary>
+	/// A line step: <c>blockline</c>, a line break and then the prefix of every block frame in force.
+	/// </summary>
+	/// <remarks>
+	/// Never matches nothing: it begins with a line break, which it reads as <c>eol</c> does. What it reads after
+	/// the break depends on the frames in force where it is reached, not on the position alone, and it may fail
+	/// after the break was read. A leaf, and not lowered into a choice of literals as <c>eol</c> is.
+	/// </remarks>
+	public sealed record LineStep(LineStepKind Kind) : Node
+	{
+		public override string ToString()
+		{
+			return Kind switch
+			{
+				LineStepKind.Block => "blockline",
+				_                  => throw new InvalidOperationException($"No line step of kind {Kind}."),
+			};
+		}
+	}
+
+	/// <summary>
+	/// The word <c>indent</c> inside <c>as (P)</c>: white space as wide as the block's width, of a length known only
+	/// while the parser runs, possibly none.
+	/// </summary>
+	public sealed record BlockWidth : Node
+	{
+		public static readonly BlockWidth Instance = new();
+
+		public override string ToString()
+		{
+			return "indent";
+		}
+	}
+}
+
+/// <summary>What every later line of a block begins with (<see cref="Node.Block"/>).</summary>
+enum BlockRole
+{
+	/// <summary><c>as prefix</c>: the opener again.</summary>
+	Prefix,
+
+	/// <summary><c>as indent</c>: as many columns of white space as the block's width.</summary>
+	Indent,
+
+	/// <summary><c>as (P)</c>: the pattern P, where <c>indent</c> inside it is the width.</summary>
+	General,
+}
+
+/// <summary>Which line step a <see cref="Node.LineStep"/> is.</summary>
+enum LineStepKind
+{
+	/// <summary><c>blockline</c>: a line break, then the prefix of every frame in force.</summary>
+	Block,
 }
 
 /// <summary>
