@@ -1,0 +1,22 @@
+﻿using System;
+
+using DotGram;
+
+namespace DotGram.Examples.Formats;
+
+// Not an example: a nest whose innermost reading can be cut many ways, refused only at the top.
+// `Bs` and `Cs` split the innermost run of `b` every way there is, each cut stands up through the
+// whole nest, and only the `'!'` at the top refuses it: every cut tried again goes down the nest to
+// the innermost reading and back up, the depth times the number of cuts.
+
+[Gram("""
+	Start = P & '!'
+	P     = '(' & P & ')' | Bs & Cs
+	Bs    = 'b'*
+	Cs    = 'b'*
+
+	parse Start
+	""")]
+public sealed partial class DeepSplit
+{
+}

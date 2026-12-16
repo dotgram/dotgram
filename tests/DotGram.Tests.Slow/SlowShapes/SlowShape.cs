@@ -33,6 +33,13 @@ enum GeneratorItem
 	/// the one it needs: the square of the regular expression <c>[a-z]+[a-z]+x</c>, which settling cannot remove.
 	/// </summary>
 	LexemeSplitOverlap,
+
+	/// <summary>
+	/// A nest whose innermost reading can be cut many ways, refused only above the nest: every cut tried again goes down the whole nest
+	/// to the innermost reading and back up, so a refusal costs the depth times the number of cuts. What removes it is a memo that a
+	/// frame's continuation has already failed after a reading that ended where this one does.
+	/// </summary>
+	DeepDescent,
 }
 
 /// <summary>One input that grows with a size and is refused (or, where <see cref="Accepted"/>, read), of a grammar kept as it was.</summary>
@@ -90,6 +97,12 @@ static class SlowShapes
 		return string.Concat(Enumerable.Repeat("<a>", depth)) + string.Concat(Enumerable.Repeat("</a>", depth));
 	}
 
+	/// <summary>A run of <c>b</c> this long in parentheses this deep.</summary>
+	static string Nested(int depth, int run)
+	{
+		return new string('(', depth) + new string('b', run) + new string(')', depth);
+	}
+
 	static string Run(char c, int length)
 	{
 		return new string(c, length);
@@ -103,6 +116,24 @@ static class SlowShapes
 			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 2.0),
 			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 2.0),
 			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 2.0),
+		]),
+
+		// The calculator as it ships (as of the commit that added `Whole`): what the braces on the publication made linear, and the
+		// parenthesis never closed that they do not reach, whose refusal under the braces retries every shorter reading of the sum.
+		new("CalculatorWhole", "Calculator", "TryEvaluateInt", GeneratorItem.ClassA,
+		[
+			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 2.0),
+			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 1.0, Linear: true),
+			new("parentheses nested, never closed, round a short sum", n => Run('(', n) + "1 + 1", false, 1.0, Linear: true),
+		]),
+
+		// A nest round a run cut two ways, refused at the top: written for the case, not taken from an example. The run is the square
+		// root of the depth, so that the cuts of the run itself (each one reads the rest of the run again) stay linear and what grows
+		// faster is the depth times the cuts alone.
+		new("DeepSplit", "DeepSplit", "TryParseStart", GeneratorItem.DeepDescent,
+		[
+			new("a deep nest round a short run, refused at the top", n => Nested(n / 2, 2 * (int)Math.Sqrt(n)), false, 1.5, First: 1024),
+			new("the same, accepted", n => Nested(n / 2, 2 * (int)Math.Sqrt(n)) + "!", true, 1.0, First: 1024, Linear: true),
 		]),
 
 		// YAML before its runs and its lines were made atomic (the parent of the first rewrite). A run of one unit, then something no unit can be.
