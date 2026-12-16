@@ -1003,10 +1003,12 @@ DotGram.Sql.Ast.BinaryOperator.ShiftRight = 12 -> DotGram.Sql.Ast.BinaryOperator
 DotGram.Sql.Ast.BinaryOperator.Subtract = 1 -> DotGram.Sql.Ast.BinaryOperator
 DotGram.Sql.Ast.BinaryTypeKind
 DotGram.Sql.Ast.BinaryTypeKind.Binary = 0 -> DotGram.Sql.Ast.BinaryTypeKind
-DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 3 -> DotGram.Sql.Ast.BinaryTypeKind
+DotGram.Sql.Ast.BinaryTypeKind.BinaryLargeObject = 2 -> DotGram.Sql.Ast.BinaryTypeKind
 DotGram.Sql.Ast.BinaryTypeKind.BinaryVarying = 1 -> DotGram.Sql.Ast.BinaryTypeKind
-DotGram.Sql.Ast.BinaryTypeKind.Blob = 4 -> DotGram.Sql.Ast.BinaryTypeKind
-DotGram.Sql.Ast.BinaryTypeKind.Varbinary = 2 -> DotGram.Sql.Ast.BinaryTypeKind
+DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Binary = 0 -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Blob = 2 -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.BinaryTypeSpelling.Varbinary = 1 -> DotGram.Sql.Ast.BinaryTypeSpelling
 DotGram.Sql.Ast.BitStringTypeKind
 DotGram.Sql.Ast.BitStringTypeKind.Bit = 0 -> DotGram.Sql.Ast.BitStringTypeKind
 DotGram.Sql.Ast.BitStringTypeKind.BitVarying = 1 -> DotGram.Sql.Ast.BitStringTypeKind
@@ -1104,24 +1106,20 @@ DotGram.Sql.Ast.CharacterSetName.Name.get -> DotGram.Sql.Ast.QualifiedName
 DotGram.Sql.Ast.CharacterSetName.Name.init -> void
 DotGram.Sql.Ast.CharacterSetName.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Char = 1 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.CharLargeObject = 6 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.CharVarying = 3 -> DotGram.Sql.Ast.CharacterTypeKind
 DotGram.Sql.Ast.CharacterTypeKind.Character = 0 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.CharacterLargeObject = 5 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.CharacterVarying = 2 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Clob = 7 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NationalChar = 9 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NationalCharVarying = 12 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NationalCharacter = 8 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterLargeObject = 14 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterVarying = 11 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Nchar = 10 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NcharLargeObject = 15 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.NcharVarying = 13 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Nclob = 16 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Nvarchar = 17 -> DotGram.Sql.Ast.CharacterTypeKind
-DotGram.Sql.Ast.CharacterTypeKind.Varchar = 4 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.CharacterLargeObject = 2 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.CharacterVarying = 1 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacter = 3 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterLargeObject = 5 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeKind.NationalCharacterVarying = 4 -> DotGram.Sql.Ast.CharacterTypeKind
+DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Char = 1 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Character = 0 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Clob = 4 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nchar = 2 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nclob = 6 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Nvarchar = 5 -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.CharacterTypeSpelling.Varchar = 3 -> DotGram.Sql.Ast.CharacterTypeSpelling
 DotGram.Sql.Ast.CheckOption
 DotGram.Sql.Ast.CheckOption.Cascaded = 0 -> DotGram.Sql.Ast.CheckOption
 DotGram.Sql.Ast.CheckOption.Local = 1 -> DotGram.Sql.Ast.CheckOption
@@ -1737,6 +1735,8 @@ DotGram.Sql.Ast.DataType.Binary.Deconstruct(out DotGram.Sql.Ast.BinaryTypeKind K
 DotGram.Sql.Ast.DataType.Binary.Equals(DotGram.Sql.Ast.DataType.Binary? other) -> bool
 DotGram.Sql.Ast.DataType.Binary.Kind.get -> DotGram.Sql.Ast.BinaryTypeKind
 DotGram.Sql.Ast.DataType.Binary.Kind.init -> void
+DotGram.Sql.Ast.DataType.Binary.KindSpelling.get -> DotGram.Sql.Ast.BinaryTypeSpelling
+DotGram.Sql.Ast.DataType.Binary.KindSpelling.init -> void
 DotGram.Sql.Ast.DataType.Binary.LargeObject.get -> DotGram.Sql.Ast.LargeObjectSize?
 DotGram.Sql.Ast.DataType.Binary.LargeObject.init -> void
 DotGram.Sql.Ast.DataType.Binary.Length.get -> int?
@@ -1764,6 +1764,8 @@ DotGram.Sql.Ast.DataType.Character.Deconstruct(out DotGram.Sql.Ast.CharacterType
 DotGram.Sql.Ast.DataType.Character.Equals(DotGram.Sql.Ast.DataType.Character? other) -> bool
 DotGram.Sql.Ast.DataType.Character.Kind.get -> DotGram.Sql.Ast.CharacterTypeKind
 DotGram.Sql.Ast.DataType.Character.Kind.init -> void
+DotGram.Sql.Ast.DataType.Character.KindSpelling.get -> DotGram.Sql.Ast.CharacterTypeSpelling
+DotGram.Sql.Ast.DataType.Character.KindSpelling.init -> void
 DotGram.Sql.Ast.DataType.Character.LargeObject.get -> DotGram.Sql.Ast.LargeObjectSize?
 DotGram.Sql.Ast.DataType.Character.LargeObject.init -> void
 DotGram.Sql.Ast.DataType.Character.Length.get -> int?
@@ -1813,10 +1815,7 @@ DotGram.Sql.Ast.DataType.GenericTable.Pruning.init -> void
 DotGram.Sql.Ast.DataType.GenericTable.Semantics.get -> DotGram.Sql.Ast.TableSemantics?
 DotGram.Sql.Ast.DataType.GenericTable.Semantics.init -> void
 DotGram.Sql.Ast.DataType.Interval
-DotGram.Sql.Ast.DataType.Interval.Deconstruct(out DotGram.Sql.Ast.IntervalQualifier! Qualifier) -> void
 DotGram.Sql.Ast.DataType.Interval.Equals(DotGram.Sql.Ast.DataType.Interval? other) -> bool
-DotGram.Sql.Ast.DataType.Interval.Interval(DotGram.Sql.Ast.IntervalQualifier! Qualifier) -> void
-DotGram.Sql.Ast.DataType.Interval.Qualifier.get -> DotGram.Sql.Ast.IntervalQualifier!
 DotGram.Sql.Ast.DataType.Interval.Qualifier.init -> void
 DotGram.Sql.Ast.DataType.Json
 DotGram.Sql.Ast.DataType.Json.Equals(DotGram.Sql.Ast.DataType.Json? other) -> bool
@@ -1843,6 +1842,8 @@ DotGram.Sql.Ast.DataType.Numeric.Deconstruct(out DotGram.Sql.Ast.NumericTypeKind
 DotGram.Sql.Ast.DataType.Numeric.Equals(DotGram.Sql.Ast.DataType.Numeric? other) -> bool
 DotGram.Sql.Ast.DataType.Numeric.Kind.get -> DotGram.Sql.Ast.NumericTypeKind
 DotGram.Sql.Ast.DataType.Numeric.Kind.init -> void
+DotGram.Sql.Ast.DataType.Numeric.KindSpelling.get -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.DataType.Numeric.KindSpelling.init -> void
 DotGram.Sql.Ast.DataType.Numeric.Numeric(DotGram.Sql.Ast.NumericTypeKind Kind, int? Precision = null, int? Scale = null) -> void
 DotGram.Sql.Ast.DataType.Numeric.Precision.get -> int?
 DotGram.Sql.Ast.DataType.Numeric.Precision.init -> void
@@ -2732,10 +2733,7 @@ DotGram.Sql.Ast.Expression.DescriptorConstructor.Equals(DotGram.Sql.Ast.Expressi
 DotGram.Sql.Ast.Expression.Element
 DotGram.Sql.Ast.Expression.Element.Collection.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.Element.Collection.init -> void
-DotGram.Sql.Ast.Expression.Element.Deconstruct(out DotGram.Sql.Ast.Expression! Collection, out DotGram.Sql.Ast.Expression! Index, out DotGram.Sql.Ast.Expression? To, out bool Trigraphs) -> void
-DotGram.Sql.Ast.Expression.Element.Element(DotGram.Sql.Ast.Expression! Collection, DotGram.Sql.Ast.Expression! Index, DotGram.Sql.Ast.Expression? To = null, bool Trigraphs = false) -> void
 DotGram.Sql.Ast.Expression.Element.Equals(DotGram.Sql.Ast.Expression.Element? other) -> bool
-DotGram.Sql.Ast.Expression.Element.Index.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.Element.Index.init -> void
 DotGram.Sql.Ast.Expression.Element.To.get -> DotGram.Sql.Ast.Expression?
 DotGram.Sql.Ast.Expression.Element.To.init -> void
@@ -2779,10 +2777,7 @@ DotGram.Sql.Ast.Expression.Extension.Kind.init -> void
 DotGram.Sql.Ast.Expression.Extension.Parts.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.ISqlNode!>
 DotGram.Sql.Ast.Expression.Extension.Parts.init -> void
 DotGram.Sql.Ast.Expression.Extract
-DotGram.Sql.Ast.Expression.Extract.Deconstruct(out DotGram.Sql.Ast.ExtractField Field, out DotGram.Sql.Ast.Expression! Source) -> void
 DotGram.Sql.Ast.Expression.Extract.Equals(DotGram.Sql.Ast.Expression.Extract? other) -> bool
-DotGram.Sql.Ast.Expression.Extract.Extract(DotGram.Sql.Ast.ExtractField Field, DotGram.Sql.Ast.Expression! Source) -> void
-DotGram.Sql.Ast.Expression.Extract.Field.get -> DotGram.Sql.Ast.ExtractField
 DotGram.Sql.Ast.Expression.Extract.Field.init -> void
 DotGram.Sql.Ast.Expression.Extract.Source.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.Extract.Source.init -> void
@@ -2884,6 +2879,8 @@ DotGram.Sql.Ast.Expression.IsDistinct.Not.get -> bool
 DotGram.Sql.Ast.Expression.IsDistinct.Not.init -> void
 DotGram.Sql.Ast.Expression.IsDistinct.Quantifier.get -> DotGram.Sql.Ast.Quantifier?
 DotGram.Sql.Ast.Expression.IsDistinct.Quantifier.init -> void
+DotGram.Sql.Ast.Expression.IsDistinct.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.IsDistinct.QuantifierSpelling.init -> void
 DotGram.Sql.Ast.Expression.IsDistinct.Right.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.IsDistinct.Right.init -> void
 DotGram.Sql.Ast.Expression.IsNormalized
@@ -3000,6 +2997,8 @@ DotGram.Sql.Ast.Expression.JsonObject.Output.get -> DotGram.Sql.Ast.JsonOutput?
 DotGram.Sql.Ast.Expression.JsonObject.Output.init -> void
 DotGram.Sql.Ast.Expression.JsonObject.Uniqueness.get -> DotGram.Sql.Ast.JsonKeyUniqueness?
 DotGram.Sql.Ast.Expression.JsonObject.Uniqueness.init -> void
+DotGram.Sql.Ast.Expression.JsonObject.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonObject.UniquenessSpelling.init -> void
 DotGram.Sql.Ast.Expression.JsonObjectAggregate
 DotGram.Sql.Ast.Expression.JsonObjectAggregate.Deconstruct(out DotGram.Sql.Ast.JsonMember! Pair, out DotGram.Sql.Ast.JsonNullHandling? Nulls, out DotGram.Sql.Ast.JsonKeyUniqueness? Uniqueness, out DotGram.Sql.Ast.JsonOutput? Output) -> void
 DotGram.Sql.Ast.Expression.JsonObjectAggregate.Equals(DotGram.Sql.Ast.Expression.JsonObjectAggregate? other) -> bool
@@ -3018,6 +3017,8 @@ DotGram.Sql.Ast.Expression.JsonObjectAggregate.Semantics.get -> DotGram.Sql.Ast.
 DotGram.Sql.Ast.Expression.JsonObjectAggregate.Semantics.init -> void
 DotGram.Sql.Ast.Expression.JsonObjectAggregate.Uniqueness.get -> DotGram.Sql.Ast.JsonKeyUniqueness?
 DotGram.Sql.Ast.Expression.JsonObjectAggregate.Uniqueness.init -> void
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonObjectAggregate.UniquenessSpelling.init -> void
 DotGram.Sql.Ast.Expression.JsonParse
 DotGram.Sql.Ast.Expression.JsonParse.Deconstruct(out DotGram.Sql.Ast.Expression! Value, out DotGram.Sql.Ast.JsonInputClause? Input, out DotGram.Sql.Ast.JsonKeyUniqueness? Uniqueness) -> void
 DotGram.Sql.Ast.Expression.JsonParse.Equals(DotGram.Sql.Ast.Expression.JsonParse? other) -> bool
@@ -3026,6 +3027,8 @@ DotGram.Sql.Ast.Expression.JsonParse.Input.init -> void
 DotGram.Sql.Ast.Expression.JsonParse.JsonParse(DotGram.Sql.Ast.Expression! Value, DotGram.Sql.Ast.JsonInputClause? Input, DotGram.Sql.Ast.JsonKeyUniqueness? Uniqueness) -> void
 DotGram.Sql.Ast.Expression.JsonParse.Uniqueness.get -> DotGram.Sql.Ast.JsonKeyUniqueness?
 DotGram.Sql.Ast.Expression.JsonParse.Uniqueness.init -> void
+DotGram.Sql.Ast.Expression.JsonParse.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonParse.UniquenessSpelling.init -> void
 DotGram.Sql.Ast.Expression.JsonParse.Value.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.JsonParse.Value.init -> void
 DotGram.Sql.Ast.Expression.JsonPredicate
@@ -3040,6 +3043,8 @@ DotGram.Sql.Ast.Expression.JsonPredicate.Type.get -> DotGram.Sql.Ast.JsonPredica
 DotGram.Sql.Ast.Expression.JsonPredicate.Type.init -> void
 DotGram.Sql.Ast.Expression.JsonPredicate.Uniqueness.get -> DotGram.Sql.Ast.JsonKeyUniqueness?
 DotGram.Sql.Ast.Expression.JsonPredicate.Uniqueness.init -> void
+DotGram.Sql.Ast.Expression.JsonPredicate.UniquenessSpelling.get -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.Expression.JsonPredicate.UniquenessSpelling.init -> void
 DotGram.Sql.Ast.Expression.JsonPredicate.Value.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.JsonPredicate.Value.init -> void
 DotGram.Sql.Ast.Expression.JsonQuery
@@ -3058,6 +3063,8 @@ DotGram.Sql.Ast.Expression.JsonQuery.Quotes.get -> DotGram.Sql.Ast.JsonQuotes?
 DotGram.Sql.Ast.Expression.JsonQuery.Quotes.init -> void
 DotGram.Sql.Ast.Expression.JsonQuery.Wrapper.get -> DotGram.Sql.Ast.JsonWrapperBehavior?
 DotGram.Sql.Ast.Expression.JsonQuery.Wrapper.init -> void
+DotGram.Sql.Ast.Expression.JsonQuery.WrapperSpelling.get -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.Expression.JsonQuery.WrapperSpelling.init -> void
 DotGram.Sql.Ast.Expression.JsonScalar
 DotGram.Sql.Ast.Expression.JsonScalar.Deconstruct(out DotGram.Sql.Ast.Expression! Value) -> void
 DotGram.Sql.Ast.Expression.JsonScalar.Equals(DotGram.Sql.Ast.Expression.JsonScalar? other) -> bool
@@ -3089,6 +3096,8 @@ DotGram.Sql.Ast.Expression.Length.Deconstruct(out DotGram.Sql.Ast.LengthFunction
 DotGram.Sql.Ast.Expression.Length.Equals(DotGram.Sql.Ast.Expression.Length? other) -> bool
 DotGram.Sql.Ast.Expression.Length.Function.get -> DotGram.Sql.Ast.LengthFunction
 DotGram.Sql.Ast.Expression.Length.Function.init -> void
+DotGram.Sql.Ast.Expression.Length.FunctionSpelling.get -> DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.Expression.Length.FunctionSpelling.init -> void
 DotGram.Sql.Ast.Expression.Length.Length(DotGram.Sql.Ast.LengthFunction Function, DotGram.Sql.Ast.Expression! Value, DotGram.Sql.Ast.CharacterLengthUnits? Using) -> void
 DotGram.Sql.Ast.Expression.Length.Using.get -> DotGram.Sql.Ast.CharacterLengthUnits?
 DotGram.Sql.Ast.Expression.Length.Using.init -> void
@@ -3305,8 +3314,12 @@ DotGram.Sql.Ast.Expression.QuantifiedComparison.Operator.init -> void
 DotGram.Sql.Ast.Expression.QuantifiedComparison.QuantifiedComparison(DotGram.Sql.Ast.Expression! Left, DotGram.Sql.Ast.ComparisonOperator Operator, DotGram.Sql.Ast.Quantifier Quantifier, DotGram.Sql.Ast.Query! Query) -> void
 DotGram.Sql.Ast.Expression.QuantifiedComparison.Quantifier.get -> DotGram.Sql.Ast.Quantifier
 DotGram.Sql.Ast.Expression.QuantifiedComparison.Quantifier.init -> void
+DotGram.Sql.Ast.Expression.QuantifiedComparison.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.QuantifiedComparison.QuantifierSpelling.init -> void
 DotGram.Sql.Ast.Expression.QuantifiedComparison.Query.get -> DotGram.Sql.Ast.Query!
 DotGram.Sql.Ast.Expression.QuantifiedComparison.Query.init -> void
+DotGram.Sql.Ast.Expression.QuantifiedOperation.QuantifierSpelling.get -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.Expression.QuantifiedOperation.QuantifierSpelling.init -> void
 DotGram.Sql.Ast.Expression.Reference
 DotGram.Sql.Ast.Expression.Reference.Deconstruct(out DotGram.Sql.Ast.QualifiedName Name) -> void
 DotGram.Sql.Ast.Expression.Reference.Equals(DotGram.Sql.Ast.Expression.Reference? other) -> bool
@@ -3383,13 +3396,10 @@ DotGram.Sql.Ast.Expression.Subquery.Query.get -> DotGram.Sql.Ast.Query!
 DotGram.Sql.Ast.Expression.Subquery.Query.init -> void
 DotGram.Sql.Ast.Expression.Subquery.Subquery(DotGram.Sql.Ast.Query! Query) -> void
 DotGram.Sql.Ast.Expression.Substring
-DotGram.Sql.Ast.Expression.Substring.Deconstruct(out DotGram.Sql.Ast.Expression! Value, out DotGram.Sql.Ast.Expression! From, out DotGram.Sql.Ast.Expression? For, out DotGram.Sql.Ast.CharacterLengthUnits? Using) -> void
 DotGram.Sql.Ast.Expression.Substring.Equals(DotGram.Sql.Ast.Expression.Substring? other) -> bool
 DotGram.Sql.Ast.Expression.Substring.For.get -> DotGram.Sql.Ast.Expression?
 DotGram.Sql.Ast.Expression.Substring.For.init -> void
-DotGram.Sql.Ast.Expression.Substring.From.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Expression.Substring.From.init -> void
-DotGram.Sql.Ast.Expression.Substring.Substring(DotGram.Sql.Ast.Expression! Value, DotGram.Sql.Ast.Expression! From, DotGram.Sql.Ast.Expression? For, DotGram.Sql.Ast.CharacterLengthUnits? Using) -> void
 DotGram.Sql.Ast.Expression.Substring.Using.get -> DotGram.Sql.Ast.CharacterLengthUnits?
 DotGram.Sql.Ast.Expression.Substring.Using.init -> void
 DotGram.Sql.Ast.Expression.Substring.Value.get -> DotGram.Sql.Ast.Expression!
@@ -3564,6 +3574,8 @@ DotGram.Sql.Ast.FetchOrientation.Equals(DotGram.Sql.Ast.FetchOrientation? other)
 DotGram.Sql.Ast.FetchOrientation.FetchOrientation(DotGram.Sql.Ast.FetchOrientationKind Kind, DotGram.Sql.Ast.Expression? Offset = null) -> void
 DotGram.Sql.Ast.FetchOrientation.Kind.get -> DotGram.Sql.Ast.FetchOrientationKind
 DotGram.Sql.Ast.FetchOrientation.Kind.init -> void
+DotGram.Sql.Ast.FetchOrientation.KindSpelling.get -> DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientation.KindSpelling.init -> void
 DotGram.Sql.Ast.FetchOrientation.Locate(int at, int length) -> void
 DotGram.Sql.Ast.FetchOrientation.Offset.get -> DotGram.Sql.Ast.Expression?
 DotGram.Sql.Ast.FetchOrientation.Offset.init -> void
@@ -3575,6 +3587,9 @@ DotGram.Sql.Ast.FetchOrientationKind.Last = 3 -> DotGram.Sql.Ast.FetchOrientatio
 DotGram.Sql.Ast.FetchOrientationKind.Next = 0 -> DotGram.Sql.Ast.FetchOrientationKind
 DotGram.Sql.Ast.FetchOrientationKind.Prior = 1 -> DotGram.Sql.Ast.FetchOrientationKind
 DotGram.Sql.Ast.FetchOrientationKind.Relative = 5 -> DotGram.Sql.Ast.FetchOrientationKind
+DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientationSpelling.Direction = 1 -> DotGram.Sql.Ast.FetchOrientationSpelling
+DotGram.Sql.Ast.FetchOrientationSpelling.Name = 0 -> DotGram.Sql.Ast.FetchOrientationSpelling
 DotGram.Sql.Ast.FetchPosition
 DotGram.Sql.Ast.FetchPosition.First = 0 -> DotGram.Sql.Ast.FetchPosition
 DotGram.Sql.Ast.FetchPosition.Next = 1 -> DotGram.Sql.Ast.FetchPosition
@@ -4177,15 +4192,11 @@ DotGram.Sql.Ast.IndexDefinition
 DotGram.Sql.Ast.IndexDefinition.<Clone>$() -> DotGram.Sql.Ast.IndexDefinition!
 DotGram.Sql.Ast.IndexDefinition.Clustering.get -> DotGram.Sql.Ast.IndexClustering?
 DotGram.Sql.Ast.IndexDefinition.Clustering.init -> void
-DotGram.Sql.Ast.IndexDefinition.Columns.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.SortItem!>
 DotGram.Sql.Ast.IndexDefinition.Columns.init -> void
-DotGram.Sql.Ast.IndexDefinition.Deconstruct(out DotGram.Sql.Ast.Identifier! Name) -> void
 DotGram.Sql.Ast.IndexDefinition.Equals(DotGram.Sql.Ast.IndexDefinition? other) -> bool
 DotGram.Sql.Ast.IndexDefinition.Include.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!>
 DotGram.Sql.Ast.IndexDefinition.Include.init -> void
-DotGram.Sql.Ast.IndexDefinition.IndexDefinition(DotGram.Sql.Ast.Identifier! Name) -> void
 DotGram.Sql.Ast.IndexDefinition.Locate(int at, int length) -> void
-DotGram.Sql.Ast.IndexDefinition.Name.get -> DotGram.Sql.Ast.Identifier!
 DotGram.Sql.Ast.IndexDefinition.Name.init -> void
 DotGram.Sql.Ast.IndexDefinition.Options.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.Option!>
 DotGram.Sql.Ast.IndexDefinition.Options.init -> void
@@ -4361,10 +4372,11 @@ DotGram.Sql.Ast.JsonInputClause.Representation.get -> DotGram.Sql.Ast.JsonRepres
 DotGram.Sql.Ast.JsonInputClause.Representation.init -> void
 DotGram.Sql.Ast.JsonInputClause.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.JsonKeyUniqueness
-DotGram.Sql.Ast.JsonKeyUniqueness.WithUnique = 1 -> DotGram.Sql.Ast.JsonKeyUniqueness
 DotGram.Sql.Ast.JsonKeyUniqueness.WithUniqueKeys = 0 -> DotGram.Sql.Ast.JsonKeyUniqueness
-DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUnique = 3 -> DotGram.Sql.Ast.JsonKeyUniqueness
-DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUniqueKeys = 2 -> DotGram.Sql.Ast.JsonKeyUniqueness
+DotGram.Sql.Ast.JsonKeyUniqueness.WithoutUniqueKeys = 1 -> DotGram.Sql.Ast.JsonKeyUniqueness
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling.Keys = 0 -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
+DotGram.Sql.Ast.JsonKeyUniquenessSpelling.KeysOmitted = 1 -> DotGram.Sql.Ast.JsonKeyUniquenessSpelling
 DotGram.Sql.Ast.JsonMember
 DotGram.Sql.Ast.JsonMember.<Clone>$() -> DotGram.Sql.Ast.JsonMember!
 DotGram.Sql.Ast.JsonMember.Deconstruct(out DotGram.Sql.Ast.Expression! Key, out DotGram.Sql.Ast.Expression! Value, out DotGram.Sql.Ast.JsonMemberSyntax Syntax, out DotGram.Sql.Ast.JsonInputClause? Format) -> void
@@ -4491,12 +4503,14 @@ DotGram.Sql.Ast.JsonPathBinaryOperator.Multiply = 2 -> DotGram.Sql.Ast.JsonPathB
 DotGram.Sql.Ast.JsonPathBinaryOperator.Subtract = 1 -> DotGram.Sql.Ast.JsonPathBinaryOperator
 DotGram.Sql.Ast.JsonPathComparisonOperator
 DotGram.Sql.Ast.JsonPathComparisonOperator.Equal = 0 -> DotGram.Sql.Ast.JsonPathComparisonOperator
-DotGram.Sql.Ast.JsonPathComparisonOperator.Greater = 4 -> DotGram.Sql.Ast.JsonPathComparisonOperator
-DotGram.Sql.Ast.JsonPathComparisonOperator.GreaterOrEqual = 6 -> DotGram.Sql.Ast.JsonPathComparisonOperator
-DotGram.Sql.Ast.JsonPathComparisonOperator.Less = 3 -> DotGram.Sql.Ast.JsonPathComparisonOperator
-DotGram.Sql.Ast.JsonPathComparisonOperator.LessOrEqual = 5 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.Greater = 3 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.GreaterOrEqual = 5 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.Less = 2 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperator.LessOrEqual = 4 -> DotGram.Sql.Ast.JsonPathComparisonOperator
 DotGram.Sql.Ast.JsonPathComparisonOperator.NotEqual = 1 -> DotGram.Sql.Ast.JsonPathComparisonOperator
-DotGram.Sql.Ast.JsonPathComparisonOperator.NotEqualBang = 2 -> DotGram.Sql.Ast.JsonPathComparisonOperator
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling.Exclamation = 1 -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling.LessGreater = 0 -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
 DotGram.Sql.Ast.JsonPathExpression
 DotGram.Sql.Ast.JsonPathExpression.Access
 DotGram.Sql.Ast.JsonPathExpression.Access.Access(DotGram.Sql.Ast.JsonPathExpression! Target, DotGram.Sql.Ast.JsonPathAccessor! Accessor) -> void
@@ -4577,6 +4591,8 @@ DotGram.Sql.Ast.JsonPathPredicate.Comparison.Left.get -> DotGram.Sql.Ast.JsonPat
 DotGram.Sql.Ast.JsonPathPredicate.Comparison.Left.init -> void
 DotGram.Sql.Ast.JsonPathPredicate.Comparison.Operator.get -> DotGram.Sql.Ast.JsonPathComparisonOperator
 DotGram.Sql.Ast.JsonPathPredicate.Comparison.Operator.init -> void
+DotGram.Sql.Ast.JsonPathPredicate.Comparison.OperatorSpelling.get -> DotGram.Sql.Ast.JsonPathComparisonOperatorSpelling
+DotGram.Sql.Ast.JsonPathPredicate.Comparison.OperatorSpelling.init -> void
 DotGram.Sql.Ast.JsonPathPredicate.Comparison.Right.get -> DotGram.Sql.Ast.JsonPathExpression!
 DotGram.Sql.Ast.JsonPathPredicate.Comparison.Right.init -> void
 DotGram.Sql.Ast.JsonPathPredicate.Exists
@@ -4711,6 +4727,8 @@ DotGram.Sql.Ast.JsonTableColumn.Formatted.Type.get -> DotGram.Sql.Ast.DataType!
 DotGram.Sql.Ast.JsonTableColumn.Formatted.Type.init -> void
 DotGram.Sql.Ast.JsonTableColumn.Formatted.Wrapper.get -> DotGram.Sql.Ast.JsonWrapperBehavior?
 DotGram.Sql.Ast.JsonTableColumn.Formatted.Wrapper.init -> void
+DotGram.Sql.Ast.JsonTableColumn.Formatted.WrapperSpelling.get -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonTableColumn.Formatted.WrapperSpelling.init -> void
 DotGram.Sql.Ast.JsonTableColumn.JsonTableColumn(DotGram.Sql.Ast.JsonTableColumn! original) -> void
 DotGram.Sql.Ast.JsonTableColumn.Locate(int at, int length) -> void
 DotGram.Sql.Ast.JsonTableColumn.Nested
@@ -4843,14 +4861,13 @@ DotGram.Sql.Ast.JsonValueBehavior.Null.Equals(DotGram.Sql.Ast.JsonValueBehavior.
 DotGram.Sql.Ast.JsonValueBehavior.Null.Null() -> void
 DotGram.Sql.Ast.JsonValueBehavior.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.With = 2 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithArray = 5 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithConditional = 3 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithConditionalArray = 6 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditional = 4 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditionalArray = 7 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.Without = 0 -> DotGram.Sql.Ast.JsonWrapperBehavior
-DotGram.Sql.Ast.JsonWrapperBehavior.WithoutArray = 1 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithArray = 1 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithConditionalArray = 2 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithUnconditionalArray = 3 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehavior.WithoutArray = 0 -> DotGram.Sql.Ast.JsonWrapperBehavior
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling.Array = 0 -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
+DotGram.Sql.Ast.JsonWrapperBehaviorSpelling.ArrayOmitted = 1 -> DotGram.Sql.Ast.JsonWrapperBehaviorSpelling
 DotGram.Sql.Ast.KeyEncryptor
 DotGram.Sql.Ast.KeyEncryptor.AsymmetricKey
 DotGram.Sql.Ast.KeyEncryptor.AsymmetricKey.AsymmetricKey(DotGram.Sql.Ast.QualifiedName Name) -> void
@@ -4914,9 +4931,11 @@ DotGram.Sql.Ast.LargeObjectSize.Multiplier.init -> void
 DotGram.Sql.Ast.LargeObjectSize.Value.get -> long
 DotGram.Sql.Ast.LargeObjectSize.Value.init -> void
 DotGram.Sql.Ast.LengthFunction
-DotGram.Sql.Ast.LengthFunction.CharLength = 0 -> DotGram.Sql.Ast.LengthFunction
-DotGram.Sql.Ast.LengthFunction.CharacterLength = 1 -> DotGram.Sql.Ast.LengthFunction
-DotGram.Sql.Ast.LengthFunction.OctetLength = 2 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunction.CharacterLength = 0 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunction.OctetLength = 1 -> DotGram.Sql.Ast.LengthFunction
+DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.LengthFunctionSpelling.CharLength = 1 -> DotGram.Sql.Ast.LengthFunctionSpelling
+DotGram.Sql.Ast.LengthFunctionSpelling.CharacterLength = 0 -> DotGram.Sql.Ast.LengthFunctionSpelling
 DotGram.Sql.Ast.LengthUnit
 DotGram.Sql.Ast.LengthUnit.Characters = 0 -> DotGram.Sql.Ast.LengthUnit
 DotGram.Sql.Ast.LengthUnit.Octets = 1 -> DotGram.Sql.Ast.LengthUnit
@@ -4991,19 +5010,37 @@ DotGram.Sql.Ast.ListenerChange.Port.Number.get -> DotGram.Sql.Ast.LiteralValue.N
 DotGram.Sql.Ast.ListenerChange.Port.Number.init -> void
 DotGram.Sql.Ast.ListenerChange.Port.Port(DotGram.Sql.Ast.LiteralValue.Numeric! Number) -> void
 DotGram.Sql.Ast.ListenerChange.Span.get -> DotGram.Sql.SqlSpan
+DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Dollar = 3 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Escape = 1 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Quoted = 0 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.Unicode = 2 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralForm.ZeroX = 4 -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralSpelling
+DotGram.Sql.Ast.LiteralSpelling.<Clone>$() -> DotGram.Sql.Ast.LiteralSpelling!
+DotGram.Sql.Ast.LiteralSpelling.Deconstruct(out string! Written, out char? UnicodeEscape) -> void
+DotGram.Sql.Ast.LiteralSpelling.Equals(DotGram.Sql.Ast.LiteralSpelling? other) -> bool
+DotGram.Sql.Ast.LiteralSpelling.Form.get -> DotGram.Sql.Ast.LiteralForm
+DotGram.Sql.Ast.LiteralSpelling.LiteralSpelling(string! Written, char? UnicodeEscape = null) -> void
+DotGram.Sql.Ast.LiteralSpelling.UnicodeEscape.get -> char?
+DotGram.Sql.Ast.LiteralSpelling.UnicodeEscape.init -> void
+DotGram.Sql.Ast.LiteralSpelling.Written.get -> string!
+DotGram.Sql.Ast.LiteralSpelling.Written.init -> void
 DotGram.Sql.Ast.LiteralValue
 DotGram.Sql.Ast.LiteralValue.Binary
 DotGram.Sql.Ast.LiteralValue.Binary.Binary(string! Text) -> void
 DotGram.Sql.Ast.LiteralValue.Binary.Deconstruct(out string! Text) -> void
 DotGram.Sql.Ast.LiteralValue.Binary.Equals(DotGram.Sql.Ast.LiteralValue.Binary? other) -> bool
+DotGram.Sql.Ast.LiteralValue.Binary.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Binary.Spelling.init -> void
 DotGram.Sql.Ast.LiteralValue.Binary.Text.get -> string!
 DotGram.Sql.Ast.LiteralValue.Binary.Text.init -> void
-DotGram.Sql.Ast.LiteralValue.Binary.ZeroX.get -> bool
-DotGram.Sql.Ast.LiteralValue.Binary.ZeroX.init -> void
 DotGram.Sql.Ast.LiteralValue.BitString
 DotGram.Sql.Ast.LiteralValue.BitString.BitString(string! Text) -> void
 DotGram.Sql.Ast.LiteralValue.BitString.Deconstruct(out string! Text) -> void
 DotGram.Sql.Ast.LiteralValue.BitString.Equals(DotGram.Sql.Ast.LiteralValue.BitString? other) -> bool
+DotGram.Sql.Ast.LiteralValue.BitString.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.BitString.Spelling.init -> void
 DotGram.Sql.Ast.LiteralValue.BitString.Text.get -> string!
 DotGram.Sql.Ast.LiteralValue.BitString.Text.init -> void
 DotGram.Sql.Ast.LiteralValue.Boolean
@@ -5018,16 +5055,17 @@ DotGram.Sql.Ast.LiteralValue.DateTime.Deconstruct(out DotGram.Sql.Ast.DateTimeLi
 DotGram.Sql.Ast.LiteralValue.DateTime.Equals(DotGram.Sql.Ast.LiteralValue.DateTime? other) -> bool
 DotGram.Sql.Ast.LiteralValue.DateTime.Kind.get -> DotGram.Sql.Ast.DateTimeLiteralKind
 DotGram.Sql.Ast.LiteralValue.DateTime.Kind.init -> void
+DotGram.Sql.Ast.LiteralValue.DateTime.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.DateTime.Spelling.init -> void
 DotGram.Sql.Ast.LiteralValue.DateTime.Text.get -> string!
 DotGram.Sql.Ast.LiteralValue.DateTime.Text.init -> void
 DotGram.Sql.Ast.LiteralValue.Interval
-DotGram.Sql.Ast.LiteralValue.Interval.Deconstruct(out string! Text, out DotGram.Sql.Ast.IntervalQualifier! Qualifier, out DotGram.Sql.Ast.UnaryOperator? Sign) -> void
 DotGram.Sql.Ast.LiteralValue.Interval.Equals(DotGram.Sql.Ast.LiteralValue.Interval? other) -> bool
-DotGram.Sql.Ast.LiteralValue.Interval.Interval(string! Text, DotGram.Sql.Ast.IntervalQualifier! Qualifier, DotGram.Sql.Ast.UnaryOperator? Sign = null) -> void
-DotGram.Sql.Ast.LiteralValue.Interval.Qualifier.get -> DotGram.Sql.Ast.IntervalQualifier!
 DotGram.Sql.Ast.LiteralValue.Interval.Qualifier.init -> void
 DotGram.Sql.Ast.LiteralValue.Interval.Sign.get -> DotGram.Sql.Ast.UnaryOperator?
 DotGram.Sql.Ast.LiteralValue.Interval.Sign.init -> void
+DotGram.Sql.Ast.LiteralValue.Interval.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Interval.Spelling.init -> void
 DotGram.Sql.Ast.LiteralValue.Interval.Text.get -> string!
 DotGram.Sql.Ast.LiteralValue.Interval.Text.init -> void
 DotGram.Sql.Ast.LiteralValue.LiteralValue(DotGram.Sql.Ast.LiteralValue! original) -> void
@@ -5045,24 +5083,31 @@ DotGram.Sql.Ast.LiteralValue.Numeric.Text.init -> void
 DotGram.Sql.Ast.LiteralValue.String
 DotGram.Sql.Ast.LiteralValue.String.CharacterSet.get -> DotGram.Sql.Ast.CharacterSetName?
 DotGram.Sql.Ast.LiteralValue.String.CharacterSet.init -> void
-DotGram.Sql.Ast.LiteralValue.String.Deconstruct(out string! Text, out DotGram.Sql.Ast.StringLiteralKind Kind, out DotGram.Sql.Ast.CharacterSetName? CharacterSet, out char? UnicodeEscape) -> void
+DotGram.Sql.Ast.LiteralValue.String.Deconstruct(out string! Text, out bool National, out DotGram.Sql.Ast.CharacterSetName? CharacterSet) -> void
 DotGram.Sql.Ast.LiteralValue.String.Equals(DotGram.Sql.Ast.LiteralValue.String? other) -> bool
-DotGram.Sql.Ast.LiteralValue.String.Kind.get -> DotGram.Sql.Ast.StringLiteralKind
-DotGram.Sql.Ast.LiteralValue.String.Kind.init -> void
-DotGram.Sql.Ast.LiteralValue.String.String(string! Text, DotGram.Sql.Ast.StringLiteralKind Kind, DotGram.Sql.Ast.CharacterSetName? CharacterSet = null, char? UnicodeEscape = null) -> void
+DotGram.Sql.Ast.LiteralValue.String.National.get -> bool
+DotGram.Sql.Ast.LiteralValue.String.National.init -> void
+DotGram.Sql.Ast.LiteralValue.String.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.String.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.String.String(string! Text, bool National = false, DotGram.Sql.Ast.CharacterSetName? CharacterSet = null) -> void
 DotGram.Sql.Ast.LiteralValue.String.Text.get -> string!
 DotGram.Sql.Ast.LiteralValue.String.Text.init -> void
-DotGram.Sql.Ast.LiteralValue.String.UnicodeEscape.get -> char?
-DotGram.Sql.Ast.LiteralValue.String.UnicodeEscape.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed
+DotGram.Sql.Ast.LiteralValue.Typed.Deconstruct(out DotGram.Sql.Ast.DataType! Type, out string! Text) -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Equals(DotGram.Sql.Ast.LiteralValue.Typed? other) -> bool
+DotGram.Sql.Ast.LiteralValue.Typed.Spelling.get -> DotGram.Sql.Ast.LiteralSpelling?
+DotGram.Sql.Ast.LiteralValue.Typed.Spelling.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Text.get -> string!
+DotGram.Sql.Ast.LiteralValue.Typed.Text.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Type.get -> DotGram.Sql.Ast.DataType!
+DotGram.Sql.Ast.LiteralValue.Typed.Type.init -> void
+DotGram.Sql.Ast.LiteralValue.Typed.Typed(DotGram.Sql.Ast.DataType! Type, string! Text) -> void
 DotGram.Sql.Ast.LockingClause
 DotGram.Sql.Ast.LockingClause.<Clone>$() -> DotGram.Sql.Ast.LockingClause!
-DotGram.Sql.Ast.LockingClause.Deconstruct(out DotGram.Sql.Ast.LockingMode Mode, out DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!> Of) -> void
 DotGram.Sql.Ast.LockingClause.Equals(DotGram.Sql.Ast.LockingClause? other) -> bool
 DotGram.Sql.Ast.LockingClause.Locate(int at, int length) -> void
-DotGram.Sql.Ast.LockingClause.LockingClause(DotGram.Sql.Ast.LockingMode Mode, DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!> Of) -> void
 DotGram.Sql.Ast.LockingClause.Mode.get -> DotGram.Sql.Ast.LockingMode
 DotGram.Sql.Ast.LockingClause.Mode.init -> void
-DotGram.Sql.Ast.LockingClause.Of.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!>
 DotGram.Sql.Ast.LockingClause.Of.init -> void
 DotGram.Sql.Ast.LockingClause.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.LockingMode
@@ -5348,17 +5393,24 @@ DotGram.Sql.Ast.NumericLiteralKind.HexInteger = 1 -> DotGram.Sql.Ast.NumericLite
 DotGram.Sql.Ast.NumericLiteralKind.Money = 6 -> DotGram.Sql.Ast.NumericLiteralKind
 DotGram.Sql.Ast.NumericLiteralKind.OctalInteger = 2 -> DotGram.Sql.Ast.NumericLiteralKind
 DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.BigInt = 6 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Dec = 2 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.DecFloat = 10 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.BigInt = 4 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.DecFloat = 8 -> DotGram.Sql.Ast.NumericTypeKind
 DotGram.Sql.Ast.NumericTypeKind.Decimal = 1 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.DoublePrecision = 9 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Float = 7 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Int = 5 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Integer = 4 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.DoublePrecision = 7 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Float = 5 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Integer = 3 -> DotGram.Sql.Ast.NumericTypeKind
 DotGram.Sql.Ast.NumericTypeKind.Numeric = 0 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.Real = 8 -> DotGram.Sql.Ast.NumericTypeKind
-DotGram.Sql.Ast.NumericTypeKind.SmallInt = 3 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.Real = 6 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeKind.SmallInt = 2 -> DotGram.Sql.Ast.NumericTypeKind
+DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Dec = 1 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Float4 = 6 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Float8 = 7 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int = 2 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int2 = 3 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int4 = 4 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Int8 = 5 -> DotGram.Sql.Ast.NumericTypeSpelling
+DotGram.Sql.Ast.NumericTypeSpelling.Name = 0 -> DotGram.Sql.Ast.NumericTypeSpelling
 DotGram.Sql.Ast.OpenDataSource
 DotGram.Sql.Ast.OpenDataSource.<Clone>$() -> DotGram.Sql.Ast.OpenDataSource!
 DotGram.Sql.Ast.OpenDataSource.Deconstruct(out DotGram.Sql.Ast.Expression! Provider, out DotGram.Sql.Ast.Expression! InitString) -> void
@@ -5451,21 +5503,6 @@ DotGram.Sql.Ast.OrderingDefinition.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.OrderingForm
 DotGram.Sql.Ast.OrderingForm.EqualsOnly = 0 -> DotGram.Sql.Ast.OrderingForm
 DotGram.Sql.Ast.OrderingForm.Full = 1 -> DotGram.Sql.Ast.OrderingForm
-DotGram.Sql.Ast.OutputClause
-DotGram.Sql.Ast.OutputClause.<Clone>$() -> DotGram.Sql.Ast.OutputClause!
-DotGram.Sql.Ast.OutputClause.Columns.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!>?
-DotGram.Sql.Ast.OutputClause.Columns.init -> void
-DotGram.Sql.Ast.OutputClause.Deconstruct(out DotGram.Sql.SqlList<DotGram.Sql.Ast.SelectColumn!> Items, out DotGram.Sql.Ast.TableSource? Into, out DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!>? Columns, out DotGram.Sql.Ast.OutputClause? Next) -> void
-DotGram.Sql.Ast.OutputClause.Equals(DotGram.Sql.Ast.OutputClause? other) -> bool
-DotGram.Sql.Ast.OutputClause.Into.get -> DotGram.Sql.Ast.TableSource?
-DotGram.Sql.Ast.OutputClause.Into.init -> void
-DotGram.Sql.Ast.OutputClause.Items.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.SelectColumn!>
-DotGram.Sql.Ast.OutputClause.Items.init -> void
-DotGram.Sql.Ast.OutputClause.Locate(int at, int length) -> void
-DotGram.Sql.Ast.OutputClause.Next.get -> DotGram.Sql.Ast.OutputClause?
-DotGram.Sql.Ast.OutputClause.Next.init -> void
-DotGram.Sql.Ast.OutputClause.OutputClause(DotGram.Sql.SqlList<DotGram.Sql.Ast.SelectColumn!> Items, DotGram.Sql.Ast.TableSource? Into, DotGram.Sql.SqlList<DotGram.Sql.Ast.Identifier!>? Columns, DotGram.Sql.Ast.OutputClause? Next) -> void
-DotGram.Sql.Ast.OutputClause.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.OutputKeyword
 DotGram.Sql.Ast.OutputKeyword.Out = 1 -> DotGram.Sql.Ast.OutputKeyword
 DotGram.Sql.Ast.OutputKeyword.Output = 0 -> DotGram.Sql.Ast.OutputKeyword
@@ -6038,8 +6075,10 @@ DotGram.Sql.Ast.QualifiedName.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.QualifiedName.this[int index].get -> DotGram.Sql.Ast.Identifier!
 DotGram.Sql.Ast.Quantifier
 DotGram.Sql.Ast.Quantifier.All = 0 -> DotGram.Sql.Ast.Quantifier
-DotGram.Sql.Ast.Quantifier.Any = 2 -> DotGram.Sql.Ast.Quantifier
-DotGram.Sql.Ast.Quantifier.Some = 1 -> DotGram.Sql.Ast.Quantifier
+DotGram.Sql.Ast.Quantifier.Any = 1 -> DotGram.Sql.Ast.Quantifier
+DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.QuantifierSpelling.Any = 0 -> DotGram.Sql.Ast.QuantifierSpelling
+DotGram.Sql.Ast.QuantifierSpelling.Some = 1 -> DotGram.Sql.Ast.QuantifierSpelling
 DotGram.Sql.Ast.Query
 DotGram.Sql.Ast.Query.Combine(DotGram.Sql.Ast.SetOperation! operation) -> DotGram.Sql.Ast.Query!
 DotGram.Sql.Ast.Query.For.get -> DotGram.Sql.Ast.ForClause?
@@ -6553,7 +6592,6 @@ DotGram.Sql.Ast.RoutineDefinition.Unbracketed.get -> bool
 DotGram.Sql.Ast.RoutineDefinition.Unbracketed.init -> void
 DotGram.Sql.Ast.RoutineDesignator
 DotGram.Sql.Ast.RoutineDesignator.<Clone>$() -> DotGram.Sql.Ast.RoutineDesignator!
-DotGram.Sql.Ast.RoutineDesignator.Deconstruct(out DotGram.Sql.Ast.RoutineKind Kind, out DotGram.Sql.Ast.QualifiedName Name, out DotGram.Sql.SqlList<DotGram.Sql.Ast.DataType!>? ParameterTypes, out DotGram.Sql.Ast.QualifiedName? ForType, out bool SpecificKeyword, out DotGram.Sql.Ast.MethodModifier? MethodModifier) -> void
 DotGram.Sql.Ast.RoutineDesignator.Equals(DotGram.Sql.Ast.RoutineDesignator? other) -> bool
 DotGram.Sql.Ast.RoutineDesignator.ForType.get -> DotGram.Sql.Ast.QualifiedName?
 DotGram.Sql.Ast.RoutineDesignator.ForType.init -> void
@@ -6564,9 +6602,6 @@ DotGram.Sql.Ast.RoutineDesignator.MethodModifier.get -> DotGram.Sql.Ast.MethodMo
 DotGram.Sql.Ast.RoutineDesignator.MethodModifier.init -> void
 DotGram.Sql.Ast.RoutineDesignator.Name.get -> DotGram.Sql.Ast.QualifiedName
 DotGram.Sql.Ast.RoutineDesignator.Name.init -> void
-DotGram.Sql.Ast.RoutineDesignator.ParameterTypes.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.DataType!>?
-DotGram.Sql.Ast.RoutineDesignator.ParameterTypes.init -> void
-DotGram.Sql.Ast.RoutineDesignator.RoutineDesignator(DotGram.Sql.Ast.RoutineKind Kind, DotGram.Sql.Ast.QualifiedName Name, DotGram.Sql.SqlList<DotGram.Sql.Ast.DataType!>? ParameterTypes = null, DotGram.Sql.Ast.QualifiedName? ForType = null, bool SpecificKeyword = false, DotGram.Sql.Ast.MethodModifier? MethodModifier = null) -> void
 DotGram.Sql.Ast.RoutineDesignator.Span.get -> DotGram.Sql.SqlSpan
 DotGram.Sql.Ast.RoutineDesignator.SpecificKeyword.get -> bool
 DotGram.Sql.Ast.RoutineDesignator.SpecificKeyword.init -> void
@@ -9008,8 +9043,6 @@ DotGram.Sql.Ast.Statement.Delete.FromOmitted.get -> bool
 DotGram.Sql.Ast.Statement.Delete.FromOmitted.init -> void
 DotGram.Sql.Ast.Statement.Delete.Hints.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.QueryHint!>
 DotGram.Sql.Ast.Statement.Delete.Hints.init -> void
-DotGram.Sql.Ast.Statement.Delete.Output.get -> DotGram.Sql.Ast.OutputClause?
-DotGram.Sql.Ast.Statement.Delete.Output.init -> void
 DotGram.Sql.Ast.Statement.Delete.Portion.get -> DotGram.Sql.Ast.PeriodPortion?
 DotGram.Sql.Ast.Statement.Delete.Portion.init -> void
 DotGram.Sql.Ast.Statement.Delete.Target.get -> DotGram.Sql.Ast.TableSource?
@@ -9108,7 +9141,6 @@ DotGram.Sql.Ast.Statement.DropBrokerPriority.Equals(DotGram.Sql.Ast.Statement.Dr
 DotGram.Sql.Ast.Statement.DropBrokerPriority.Name.get -> DotGram.Sql.Ast.Identifier!
 DotGram.Sql.Ast.Statement.DropBrokerPriority.Name.init -> void
 DotGram.Sql.Ast.Statement.DropCast
-DotGram.Sql.Ast.Statement.DropCast.Behavior.get -> DotGram.Sql.Ast.DropBehavior
 DotGram.Sql.Ast.Statement.DropCast.Behavior.init -> void
 DotGram.Sql.Ast.Statement.DropCast.DropCast() -> void
 DotGram.Sql.Ast.Statement.DropCast.Equals(DotGram.Sql.Ast.Statement.DropCast? other) -> bool
@@ -9128,12 +9160,9 @@ DotGram.Sql.Ast.Statement.DropCharacterSet.Equals(DotGram.Sql.Ast.Statement.Drop
 DotGram.Sql.Ast.Statement.DropCharacterSet.Name.get -> DotGram.Sql.Ast.CharacterSetName!
 DotGram.Sql.Ast.Statement.DropCharacterSet.Name.init -> void
 DotGram.Sql.Ast.Statement.DropCollation
-DotGram.Sql.Ast.Statement.DropCollation.Behavior.get -> DotGram.Sql.Ast.DropBehavior
 DotGram.Sql.Ast.Statement.DropCollation.Behavior.init -> void
 DotGram.Sql.Ast.Statement.DropCollation.DropCollation() -> void
 DotGram.Sql.Ast.Statement.DropCollation.Equals(DotGram.Sql.Ast.Statement.DropCollation? other) -> bool
-DotGram.Sql.Ast.Statement.DropCollation.Name.get -> DotGram.Sql.Ast.CollationName!
-DotGram.Sql.Ast.Statement.DropCollation.Name.init -> void
 DotGram.Sql.Ast.Statement.DropColumnEncryptionKey
 DotGram.Sql.Ast.Statement.DropColumnEncryptionKey.Deconstruct(out DotGram.Sql.Ast.Identifier! Name) -> void
 DotGram.Sql.Ast.Statement.DropColumnEncryptionKey.DropColumnEncryptionKey(DotGram.Sql.Ast.Identifier! Name) -> void
@@ -9196,12 +9225,9 @@ DotGram.Sql.Ast.Statement.DropDefault.IfExists.init -> void
 DotGram.Sql.Ast.Statement.DropDefault.Names.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.QualifiedName>
 DotGram.Sql.Ast.Statement.DropDefault.Names.init -> void
 DotGram.Sql.Ast.Statement.DropDomain
-DotGram.Sql.Ast.Statement.DropDomain.Behavior.get -> DotGram.Sql.Ast.DropBehavior
 DotGram.Sql.Ast.Statement.DropDomain.Behavior.init -> void
 DotGram.Sql.Ast.Statement.DropDomain.DropDomain() -> void
 DotGram.Sql.Ast.Statement.DropDomain.Equals(DotGram.Sql.Ast.Statement.DropDomain? other) -> bool
-DotGram.Sql.Ast.Statement.DropDomain.Name.get -> DotGram.Sql.Ast.QualifiedName
-DotGram.Sql.Ast.Statement.DropDomain.Name.init -> void
 DotGram.Sql.Ast.Statement.DropEndpoint
 DotGram.Sql.Ast.Statement.DropEndpoint.Deconstruct(out DotGram.Sql.Ast.Identifier! Name) -> void
 DotGram.Sql.Ast.Statement.DropEndpoint.DropEndpoint(DotGram.Sql.Ast.Identifier! Name) -> void
@@ -9724,8 +9750,6 @@ DotGram.Sql.Ast.Statement.Insert.Hints.init -> void
 DotGram.Sql.Ast.Statement.Insert.Insert() -> void
 DotGram.Sql.Ast.Statement.Insert.Into.get -> DotGram.Sql.Ast.IntoKeyword?
 DotGram.Sql.Ast.Statement.Insert.Into.init -> void
-DotGram.Sql.Ast.Statement.Insert.Output.get -> DotGram.Sql.Ast.OutputClause?
-DotGram.Sql.Ast.Statement.Insert.Output.init -> void
 DotGram.Sql.Ast.Statement.Insert.Override.get -> DotGram.Sql.Ast.OverrideKind?
 DotGram.Sql.Ast.Statement.Insert.Override.init -> void
 DotGram.Sql.Ast.Statement.Insert.SourceValue.get -> DotGram.Sql.Ast.InsertSource!
@@ -9793,8 +9817,6 @@ DotGram.Sql.Ast.Statement.Merge.IntoOmitted.init -> void
 DotGram.Sql.Ast.Statement.Merge.Merge() -> void
 DotGram.Sql.Ast.Statement.Merge.On.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Statement.Merge.On.init -> void
-DotGram.Sql.Ast.Statement.Merge.Output.get -> DotGram.Sql.Ast.OutputClause?
-DotGram.Sql.Ast.Statement.Merge.Output.init -> void
 DotGram.Sql.Ast.Statement.Merge.SourceTable.get -> DotGram.Sql.Ast.TableSource!
 DotGram.Sql.Ast.Statement.Merge.SourceTable.init -> void
 DotGram.Sql.Ast.Statement.Merge.Target.get -> DotGram.Sql.Ast.TableSource!
@@ -10112,7 +10134,6 @@ DotGram.Sql.Ast.Statement.SetDescriptor.SqlKeyword.init -> void
 DotGram.Sql.Ast.Statement.SetNames
 DotGram.Sql.Ast.Statement.SetNames.Equals(DotGram.Sql.Ast.Statement.SetNames? other) -> bool
 DotGram.Sql.Ast.Statement.SetNames.SetNames() -> void
-DotGram.Sql.Ast.Statement.SetNames.Value.get -> DotGram.Sql.Ast.Expression!
 DotGram.Sql.Ast.Statement.SetNames.Value.init -> void
 DotGram.Sql.Ast.Statement.SetOptions
 DotGram.Sql.Ast.Statement.SetOptions.Deconstruct(out DotGram.Sql.SqlList<DotGram.Sql.Ast.SetOption!> Options) -> void
@@ -10240,8 +10261,6 @@ DotGram.Sql.Ast.Statement.Update.From.get -> DotGram.Sql.Ast.FromClause?
 DotGram.Sql.Ast.Statement.Update.From.init -> void
 DotGram.Sql.Ast.Statement.Update.Hints.get -> DotGram.Sql.SqlList<DotGram.Sql.Ast.QueryHint!>
 DotGram.Sql.Ast.Statement.Update.Hints.init -> void
-DotGram.Sql.Ast.Statement.Update.Output.get -> DotGram.Sql.Ast.OutputClause?
-DotGram.Sql.Ast.Statement.Update.Output.init -> void
 DotGram.Sql.Ast.Statement.Update.Portion.get -> DotGram.Sql.Ast.PeriodPortion?
 DotGram.Sql.Ast.Statement.Update.Portion.init -> void
 DotGram.Sql.Ast.Statement.Update.Target.get -> DotGram.Sql.Ast.TableSource?
@@ -10432,10 +10451,6 @@ DotGram.Sql.Ast.StopListSource.StopListSource(DotGram.Sql.Ast.StopListSource! or
 DotGram.Sql.Ast.StopListSource.SystemStopList
 DotGram.Sql.Ast.StopListSource.SystemStopList.Equals(DotGram.Sql.Ast.StopListSource.SystemStopList? other) -> bool
 DotGram.Sql.Ast.StopListSource.SystemStopList.SystemStopList() -> void
-DotGram.Sql.Ast.StringLiteralKind
-DotGram.Sql.Ast.StringLiteralKind.Character = 0 -> DotGram.Sql.Ast.StringLiteralKind
-DotGram.Sql.Ast.StringLiteralKind.National = 1 -> DotGram.Sql.Ast.StringLiteralKind
-DotGram.Sql.Ast.StringLiteralKind.Unicode = 2 -> DotGram.Sql.Ast.StringLiteralKind
 DotGram.Sql.Ast.SymmetricKeyChange
 DotGram.Sql.Ast.SymmetricKeyChange.AddEncryption
 DotGram.Sql.Ast.SymmetricKeyChange.AddEncryption.AddEncryption(DotGram.Sql.SqlList<DotGram.Sql.Ast.KeyEncryptor!> By) -> void
@@ -11632,6 +11647,11 @@ DotGram.Sql.Ast.XmlTypeModifier.Document = 1 -> DotGram.Sql.Ast.XmlTypeModifier
 DotGram.Sql.ISqlSpan
 DotGram.Sql.ISqlSpan.Locate(int at, int length) -> void
 DotGram.Sql.ISqlSpan.Span.get -> DotGram.Sql.SqlSpan
+DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits
+DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
+DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 DotGram.Sql.ScriptBatch
 DotGram.Sql.ScriptBatch.At.get -> int
 DotGram.Sql.ScriptBatch.Count.get -> long
@@ -11712,6 +11732,7 @@ DotGram.Sql.ScriptSource.Name.init -> void
 DotGram.Sql.ScriptSource.ScriptSource(string? Name, string! Text) -> void
 DotGram.Sql.ScriptSource.Text.get -> string!
 DotGram.Sql.ScriptSource.Text.init -> void
+DotGram.Sql.SqlComparer
 DotGram.Sql.SqlList
 DotGram.Sql.SqlList<T>
 DotGram.Sql.SqlList<T>.AsSpan() -> System.ReadOnlySpan<T>
@@ -11761,9 +11782,14 @@ DotGram.Sql.Standard.Sql92Parser.Match<T>.Outcome.get -> DotGram.Sql.Standard.Sq
 DotGram.Sql.Standard.Sql92Parser.Match<T>.Position.get -> long
 DotGram.Sql.Standard.Sql92Parser.Match<T>.Value.get -> T
 DotGram.Sql.Standard.Sql92Parser.Outcome
-DotGram.Sql.Standard.Sql92Parser.Outcome.NoMatch = 1 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+DotGram.Sql.Standard.Sql92Parser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.Sql92Parser.Outcome
 DotGram.Sql.Standard.Sql92Parser.Outcome.Starved = 2 -> DotGram.Sql.Standard.Sql92Parser.Outcome
-DotGram.Sql.Standard.Sql92Parser.Outcome.Success = 0 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+DotGram.Sql.Standard.Sql92Parser.Outcome.Success = 1 -> DotGram.Sql.Standard.Sql92Parser.Outcome
+DotGram.Sql.Standard.Sql92Parser.ParserLimits
+DotGram.Sql.Standard.Sql92Parser.ParserLimits.MaxBufferedInputLength.get -> int
+DotGram.Sql.Standard.Sql92Parser.ParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+DotGram.Sql.Standard.Sql92Parser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 DotGram.Sql.Standard.SqlStandardParser
 DotGram.Sql.Standard.SqlStandardParser.Match<T>
 DotGram.Sql.Standard.SqlStandardParser.Match<T>.Error.get -> string?
@@ -11774,9 +11800,14 @@ DotGram.Sql.Standard.SqlStandardParser.Match<T>.Outcome.get -> DotGram.Sql.Stand
 DotGram.Sql.Standard.SqlStandardParser.Match<T>.Position.get -> long
 DotGram.Sql.Standard.SqlStandardParser.Match<T>.Value.get -> T
 DotGram.Sql.Standard.SqlStandardParser.Outcome
-DotGram.Sql.Standard.SqlStandardParser.Outcome.NoMatch = 1 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+DotGram.Sql.Standard.SqlStandardParser.Outcome.NoMatch = 0 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
 DotGram.Sql.Standard.SqlStandardParser.Outcome.Starved = 2 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
-DotGram.Sql.Standard.SqlStandardParser.Outcome.Success = 0 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+DotGram.Sql.Standard.SqlStandardParser.Outcome.Success = 1 -> DotGram.Sql.Standard.SqlStandardParser.Outcome
+DotGram.Sql.Standard.SqlStandardParser.ParserLimits
+DotGram.Sql.Standard.SqlStandardParser.ParserLimits.MaxBufferedInputLength.get -> int
+DotGram.Sql.Standard.SqlStandardParser.ParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+DotGram.Sql.Standard.SqlStandardParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
 DotGram.Sql.StatementCategory
 DotGram.Sql.StatementCategory.Admin = 8 -> DotGram.Sql.StatementCategory
 DotGram.Sql.StatementCategory.Control = 4 -> DotGram.Sql.StatementCategory
@@ -11800,9 +11831,14 @@ DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Position.get -> long
 DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ReadingEnd.get -> long
 DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.Value.get -> T
 DotGram.Sql.TransactSql.TransactSqlParser.Outcome
-DotGram.Sql.TransactSql.TransactSqlParser.Outcome.NoMatch = 1 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+DotGram.Sql.TransactSql.TransactSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
 DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Starved = 2 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
-DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Success = 0 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+DotGram.Sql.TransactSql.TransactSqlParser.Outcome.Success = 1 -> DotGram.Sql.TransactSql.TransactSqlParser.Outcome
+DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits
+DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxBufferedInputLength.get -> int
+DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.MaxExtraStacks.get -> int
+DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 abstract DotGram.Sql.Ast.ActivationSetting.<Clone>$() -> DotGram.Sql.Ast.ActivationSetting!
 abstract DotGram.Sql.Ast.AlterColumnAction.<Clone>$() -> DotGram.Sql.Ast.AlterColumnAction!
 abstract DotGram.Sql.Ast.AlterDatabaseAction.<Clone>$() -> DotGram.Sql.Ast.AlterDatabaseAction!
@@ -13662,6 +13698,9 @@ override DotGram.Sql.Ast.ListenerChange.Port.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.ListenerChange.Port.GetHashCode() -> int
 override DotGram.Sql.Ast.ListenerChange.Port.ToString() -> string!
 override DotGram.Sql.Ast.ListenerChange.ToString() -> string!
+override DotGram.Sql.Ast.LiteralSpelling.Equals(object? obj) -> bool
+override DotGram.Sql.Ast.LiteralSpelling.GetHashCode() -> int
+override DotGram.Sql.Ast.LiteralSpelling.ToString() -> string!
 override DotGram.Sql.Ast.LiteralValue.Binary.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.LiteralValue.Binary.GetHashCode() -> int
 override DotGram.Sql.Ast.LiteralValue.Binary.ToString() -> string!
@@ -13691,6 +13730,9 @@ override DotGram.Sql.Ast.LiteralValue.String.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.LiteralValue.String.GetHashCode() -> int
 override DotGram.Sql.Ast.LiteralValue.String.ToString() -> string!
 override DotGram.Sql.Ast.LiteralValue.ToString() -> string!
+override DotGram.Sql.Ast.LiteralValue.Typed.Equals(object? obj) -> bool
+override DotGram.Sql.Ast.LiteralValue.Typed.GetHashCode() -> int
+override DotGram.Sql.Ast.LiteralValue.Typed.ToString() -> string!
 override DotGram.Sql.Ast.LockingClause.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.LockingClause.GetHashCode() -> int
 override DotGram.Sql.Ast.LockingClause.ToString() -> string!
@@ -13823,9 +13865,6 @@ override DotGram.Sql.Ast.OrderingCategory.ToString() -> string!
 override DotGram.Sql.Ast.OrderingDefinition.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.OrderingDefinition.GetHashCode() -> int
 override DotGram.Sql.Ast.OrderingDefinition.ToString() -> string!
-override DotGram.Sql.Ast.OutputClause.Equals(object? obj) -> bool
-override DotGram.Sql.Ast.OutputClause.GetHashCode() -> int
-override DotGram.Sql.Ast.OutputClause.ToString() -> string!
 override DotGram.Sql.Ast.ParameterDefinition.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.ParameterDefinition.GetHashCode() -> int
 override DotGram.Sql.Ast.ParameterDefinition.ToString() -> string!
@@ -15759,6 +15798,7 @@ override DotGram.Sql.Ast.WorkloadPool.ToString() -> string!
 override DotGram.Sql.Ast.XmlNamespace.Equals(object? obj) -> bool
 override DotGram.Sql.Ast.XmlNamespace.GetHashCode() -> int
 override DotGram.Sql.Ast.XmlNamespace.ToString() -> string!
+override DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.ToString() -> string!
 override DotGram.Sql.ScriptBatch.ToString() -> string!
 override DotGram.Sql.ScriptDiagnostic.Equals(object? obj) -> bool
 override DotGram.Sql.ScriptDiagnostic.GetHashCode() -> int
@@ -15777,6 +15817,9 @@ override DotGram.Sql.SqlList<T>.Equals(object? obj) -> bool
 override DotGram.Sql.SqlList<T>.GetHashCode() -> int
 override DotGram.Sql.SqlList<T>.ToString() -> string!
 override DotGram.Sql.SqlSpan.GetHashCode() -> int
+override DotGram.Sql.Standard.Sql92Parser.Match<T>.ToString() -> string!
+override DotGram.Sql.Standard.SqlStandardParser.Match<T>.ToString() -> string!
+override DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ToString() -> string!
 override sealed DotGram.Sql.Ast.ActivationSetting.ExecuteAs.Equals(DotGram.Sql.Ast.ActivationSetting? other) -> bool
 override sealed DotGram.Sql.Ast.ActivationSetting.MaxQueueReaders.Equals(DotGram.Sql.Ast.ActivationSetting? other) -> bool
 override sealed DotGram.Sql.Ast.ActivationSetting.ProcedureName.Equals(DotGram.Sql.Ast.ActivationSetting? other) -> bool
@@ -16217,6 +16260,7 @@ override sealed DotGram.Sql.Ast.LiteralValue.Interval.Equals(DotGram.Sql.Ast.Lit
 override sealed DotGram.Sql.Ast.LiteralValue.Null.Equals(DotGram.Sql.Ast.LiteralValue? other) -> bool
 override sealed DotGram.Sql.Ast.LiteralValue.Numeric.Equals(DotGram.Sql.Ast.LiteralValue? other) -> bool
 override sealed DotGram.Sql.Ast.LiteralValue.String.Equals(DotGram.Sql.Ast.LiteralValue? other) -> bool
+override sealed DotGram.Sql.Ast.LiteralValue.Typed.Equals(DotGram.Sql.Ast.LiteralValue? other) -> bool
 override sealed DotGram.Sql.Ast.LoginSource.AsymmetricKey.Equals(DotGram.Sql.Ast.LoginSource? other) -> bool
 override sealed DotGram.Sql.Ast.LoginSource.Certificate.Equals(DotGram.Sql.Ast.LoginSource? other) -> bool
 override sealed DotGram.Sql.Ast.LoginSource.ExternalProvider.Equals(DotGram.Sql.Ast.LoginSource? other) -> bool
@@ -17928,6 +17972,8 @@ static DotGram.Sql.Ast.ListenerChange.Port.operator !=(DotGram.Sql.Ast.ListenerC
 static DotGram.Sql.Ast.ListenerChange.Port.operator ==(DotGram.Sql.Ast.ListenerChange.Port? left, DotGram.Sql.Ast.ListenerChange.Port? right) -> bool
 static DotGram.Sql.Ast.ListenerChange.operator !=(DotGram.Sql.Ast.ListenerChange? left, DotGram.Sql.Ast.ListenerChange? right) -> bool
 static DotGram.Sql.Ast.ListenerChange.operator ==(DotGram.Sql.Ast.ListenerChange? left, DotGram.Sql.Ast.ListenerChange? right) -> bool
+static DotGram.Sql.Ast.LiteralSpelling.operator !=(DotGram.Sql.Ast.LiteralSpelling? left, DotGram.Sql.Ast.LiteralSpelling? right) -> bool
+static DotGram.Sql.Ast.LiteralSpelling.operator ==(DotGram.Sql.Ast.LiteralSpelling? left, DotGram.Sql.Ast.LiteralSpelling? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.Binary.operator !=(DotGram.Sql.Ast.LiteralValue.Binary? left, DotGram.Sql.Ast.LiteralValue.Binary? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.Binary.operator ==(DotGram.Sql.Ast.LiteralValue.Binary? left, DotGram.Sql.Ast.LiteralValue.Binary? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.BitString.operator !=(DotGram.Sql.Ast.LiteralValue.BitString? left, DotGram.Sql.Ast.LiteralValue.BitString? right) -> bool
@@ -17944,6 +17990,8 @@ static DotGram.Sql.Ast.LiteralValue.Numeric.operator !=(DotGram.Sql.Ast.LiteralV
 static DotGram.Sql.Ast.LiteralValue.Numeric.operator ==(DotGram.Sql.Ast.LiteralValue.Numeric? left, DotGram.Sql.Ast.LiteralValue.Numeric? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.String.operator !=(DotGram.Sql.Ast.LiteralValue.String? left, DotGram.Sql.Ast.LiteralValue.String? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.String.operator ==(DotGram.Sql.Ast.LiteralValue.String? left, DotGram.Sql.Ast.LiteralValue.String? right) -> bool
+static DotGram.Sql.Ast.LiteralValue.Typed.operator !=(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
+static DotGram.Sql.Ast.LiteralValue.Typed.operator ==(DotGram.Sql.Ast.LiteralValue.Typed? left, DotGram.Sql.Ast.LiteralValue.Typed? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.operator !=(DotGram.Sql.Ast.LiteralValue? left, DotGram.Sql.Ast.LiteralValue? right) -> bool
 static DotGram.Sql.Ast.LiteralValue.operator ==(DotGram.Sql.Ast.LiteralValue? left, DotGram.Sql.Ast.LiteralValue? right) -> bool
 static DotGram.Sql.Ast.LockingClause.operator !=(DotGram.Sql.Ast.LockingClause? left, DotGram.Sql.Ast.LockingClause? right) -> bool
@@ -18034,8 +18082,6 @@ static DotGram.Sql.Ast.OrderingCategory.operator !=(DotGram.Sql.Ast.OrderingCate
 static DotGram.Sql.Ast.OrderingCategory.operator ==(DotGram.Sql.Ast.OrderingCategory? left, DotGram.Sql.Ast.OrderingCategory? right) -> bool
 static DotGram.Sql.Ast.OrderingDefinition.operator !=(DotGram.Sql.Ast.OrderingDefinition? left, DotGram.Sql.Ast.OrderingDefinition? right) -> bool
 static DotGram.Sql.Ast.OrderingDefinition.operator ==(DotGram.Sql.Ast.OrderingDefinition? left, DotGram.Sql.Ast.OrderingDefinition? right) -> bool
-static DotGram.Sql.Ast.OutputClause.operator !=(DotGram.Sql.Ast.OutputClause? left, DotGram.Sql.Ast.OutputClause? right) -> bool
-static DotGram.Sql.Ast.OutputClause.operator ==(DotGram.Sql.Ast.OutputClause? left, DotGram.Sql.Ast.OutputClause? right) -> bool
 static DotGram.Sql.Ast.ParameterDefinition.operator !=(DotGram.Sql.Ast.ParameterDefinition? left, DotGram.Sql.Ast.ParameterDefinition? right) -> bool
 static DotGram.Sql.Ast.ParameterDefinition.operator ==(DotGram.Sql.Ast.ParameterDefinition? left, DotGram.Sql.Ast.ParameterDefinition? right) -> bool
 static DotGram.Sql.Ast.PartitionFunctionAction.Merge.operator !=(DotGram.Sql.Ast.PartitionFunctionAction.Merge? left, DotGram.Sql.Ast.PartitionFunctionAction.Merge? right) -> bool
@@ -19329,6 +19375,9 @@ static DotGram.Sql.Ast.WorkloadPool.operator !=(DotGram.Sql.Ast.WorkloadPool? le
 static DotGram.Sql.Ast.WorkloadPool.operator ==(DotGram.Sql.Ast.WorkloadPool? left, DotGram.Sql.Ast.WorkloadPool? right) -> bool
 static DotGram.Sql.Ast.XmlNamespace.operator !=(DotGram.Sql.Ast.XmlNamespace? left, DotGram.Sql.Ast.XmlNamespace? right) -> bool
 static DotGram.Sql.Ast.XmlNamespace.operator ==(DotGram.Sql.Ast.XmlNamespace? left, DotGram.Sql.Ast.XmlNamespace? right) -> bool
+static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.set -> void
+static DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.Default.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 static DotGram.Sql.ScriptDiagnostic.operator !=(DotGram.Sql.ScriptDiagnostic? left, DotGram.Sql.ScriptDiagnostic? right) -> bool
 static DotGram.Sql.ScriptDiagnostic.operator ==(DotGram.Sql.ScriptDiagnostic? left, DotGram.Sql.ScriptDiagnostic? right) -> bool
 static DotGram.Sql.ScriptDirective.operator !=(DotGram.Sql.ScriptDirective? left, DotGram.Sql.ScriptDirective? right) -> bool
@@ -19341,6 +19390,7 @@ static DotGram.Sql.ScriptProfile.SqlCmd(string! separator = "GO") -> DotGram.Sql
 static DotGram.Sql.ScriptProfile.Ssms(string! separator = "GO") -> DotGram.Sql.ScriptProfile!
 static DotGram.Sql.ScriptSource.operator !=(DotGram.Sql.ScriptSource? left, DotGram.Sql.ScriptSource? right) -> bool
 static DotGram.Sql.ScriptSource.operator ==(DotGram.Sql.ScriptSource? left, DotGram.Sql.ScriptSource? right) -> bool
+static DotGram.Sql.SqlComparer.Semantic.get -> System.Collections.Generic.IEqualityComparer<DotGram.Sql.Ast.ISqlNode!>!
 static DotGram.Sql.SqlList.Create<T>(System.ReadOnlySpan<T> items) -> DotGram.Sql.SqlList<T>
 static DotGram.Sql.SqlList.From<T>(System.Collections.Generic.IEnumerable<T>! items) -> DotGram.Sql.SqlList<T>
 static DotGram.Sql.SqlList.ToSqlList<T>(this System.Collections.Generic.IEnumerable<T>! items) -> DotGram.Sql.SqlList<T>
@@ -19350,10 +19400,13 @@ static DotGram.Sql.SqlScript.Read(string! text, DotGram.Sql.ScriptOptions? optio
 static DotGram.Sql.SqlSpan.operator !=(DotGram.Sql.SqlSpan left, DotGram.Sql.SqlSpan right) -> bool
 static DotGram.Sql.SqlSpan.operator ==(DotGram.Sql.SqlSpan left, DotGram.Sql.SqlSpan right) -> bool
 static DotGram.Sql.SqlWalker.Walk(DotGram.Sql.ISqlSpan! root, System.Func<DotGram.Sql.ISqlSpan!, bool>! visit) -> bool
+static DotGram.Sql.Standard.Sql92Parser.Limits.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
+static DotGram.Sql.Standard.Sql92Parser.Limits.set -> void
 static DotGram.Sql.Standard.Sql92Parser.ParseQuery(string! input) -> DotGram.Sql.Ast.Query!
 static DotGram.Sql.Standard.Sql92Parser.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
 static DotGram.Sql.Standard.Sql92Parser.ParseSelect(string! input) -> DotGram.Sql.Ast.Statement!
 static DotGram.Sql.Standard.Sql92Parser.ParseValueExpression(string! input) -> DotGram.Sql.Ast.Expression!
+static DotGram.Sql.Standard.Sql92Parser.ParserLimits.Default.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
 static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, int at) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
 static DotGram.Sql.Standard.Sql92Parser.TryParseQuery(string! input, int at, int length) -> DotGram.Sql.Standard.Sql92Parser.Match<DotGram.Sql.Ast.Query!>
@@ -19378,12 +19431,15 @@ static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, i
 static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, out DotGram.Sql.Ast.Expression! value) -> bool
 static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, ref int at, int length, out DotGram.Sql.Ast.Expression! value) -> bool
 static DotGram.Sql.Standard.Sql92Parser.TryParseValueExpression(string! input, ref int at, out DotGram.Sql.Ast.Expression! value) -> bool
+static DotGram.Sql.Standard.SqlStandardParser.Limits.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
+static DotGram.Sql.Standard.SqlStandardParser.Limits.set -> void
 static DotGram.Sql.Standard.SqlStandardParser.ParseDataType(string! input) -> DotGram.Sql.Ast.DataType!
 static DotGram.Sql.Standard.SqlStandardParser.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
 static DotGram.Sql.Standard.SqlStandardParser.ParseSearchCondition(string! input) -> DotGram.Sql.Ast.Expression!
 static DotGram.Sql.Standard.SqlStandardParser.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
 static DotGram.Sql.Standard.SqlStandardParser.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!
 static DotGram.Sql.Standard.SqlStandardParser.ParseValue(string! input) -> DotGram.Sql.Ast.LiteralValue!
+static DotGram.Sql.Standard.SqlStandardParser.ParserLimits.Default.get -> DotGram.Sql.Standard.SqlStandardParser.ParserLimits!
 static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
 static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, int at) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
 static DotGram.Sql.Standard.SqlStandardParser.TryParseDataType(string! input, int at, int length) -> DotGram.Sql.Standard.SqlStandardParser.Match<DotGram.Sql.Ast.DataType!>
@@ -19420,6 +19476,8 @@ static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, int a
 static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, out DotGram.Sql.Ast.LiteralValue! value) -> bool
 static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, int length, out DotGram.Sql.Ast.LiteralValue! value) -> bool
 static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+static DotGram.Sql.TransactSql.TransactSqlParser.Limits.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
+static DotGram.Sql.TransactSql.TransactSqlParser.Limits.set -> void
 static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
 static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript(string! input) -> DotGram.Sql.Ast.Batch![]!
 static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseScript100(string! input) -> DotGram.Sql.Ast.Batch![]!
@@ -19660,6 +19718,7 @@ static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement140(string! input
 static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement150(string! input) -> DotGram.Sql.Ast.Statement!
 static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement160(string! input) -> DotGram.Sql.Ast.Statement!
 static DotGram.Sql.TransactSql.TransactSqlParser.ParseStatement170(string! input) -> DotGram.Sql.Ast.Statement!
+static DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits.Default.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
 static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, int at) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
 static DotGram.Sql.TransactSql.TransactSqlParser.TryParseExpression(string! input, int at, int length) -> DotGram.Sql.TransactSql.TransactSqlParser.Match<DotGram.Sql.Ast.Expression!>
