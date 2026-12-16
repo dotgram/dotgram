@@ -251,6 +251,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="GrammarOptions.WriteCeilings"/>
 	public bool WriteCeilings { get => Grammar.WriteCeilings; set => Grammar.WriteCeilings = value; }
 
+	/// <inheritdoc cref="GrammarOptions.NarrowSeamStops"/>
+	public bool NarrowSeamStops { get => Grammar.NarrowSeamStops; set => Grammar.NarrowSeamStops = value; }
+
 	/// <inheritdoc cref="AuthorOptions.MemoiseFailures"/>
 	public bool MemoiseFailures { get => Author.MemoiseFailures; set => Author.MemoiseFailures = value; }
 
@@ -413,6 +416,14 @@ sealed class GrammarOptions
 	/// to the premise it rests on, which a parser without ceilings breaks.
 	/// </summary>
 	public bool WriteCeilings { get; set; } = true;
+
+	/// <summary>
+	/// Whether a seam built of runs in braces — <c>trivia = Std.Spacing?</c> — is known to stop short of what it read
+	/// only where such a run begins (<c>Determinism.Contained</c>), and not anywhere. On by default and not offered in
+	/// the attribute; off is for a test that holds the parser with it to the parser without it, which answers every
+	/// input alike.
+	/// </summary>
+	public bool NarrowSeamStops { get; set; } = true;
 
 	/// <summary>
 	/// Whether a reader keeps, while it reads one input, where a run of a settled copy's class ended,

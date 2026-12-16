@@ -167,10 +167,12 @@ sealed partial class Machine
 		{
 			again = false;
 
+			// A sealed climb (RecognitionGraph.SealedClimbs) seals what it opened once it has answered, as a
+			// rule over kinds does: nothing under it is left for a caller to retry either.
 			foreach (var rule in rules)
 				if (!opens.Contains(rule) &&
 					NodeWalk.Reading(_graph.Bodies[rule], _graph)
-						.Any(one => one is Node.Call(var called, _) && opens.Contains(called)))
+						.Any(one => one is Node.Call(var called, _) && opens.Contains(called) && !_graph.SealedClimbs.Contains(called)))
 				{
 					opens.Add(rule);
 					again = true;
@@ -563,7 +565,7 @@ sealed partial class Machine
 
 				if (tape)
 					RenderWayBack(
-						file, rule, DirectStrength(rule), seal: OverKinds,
+						file, rule, DirectStrength(rule), seal: OverKinds || _graph.SealedClimbs.Contains(rule),
 						deepens: Deepens(rule) ? rule : null);
 
 				file.Line(
@@ -7376,7 +7378,9 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, alternatives[0], alternatives.Count, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._proofs.Choice(alternatives, following.Taught.Plain);
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(alternatives[0])
+				? WriteDecision.By(WriteProof.SealedClimb)
+				: machine._proofs.Choice(alternatives, following.Taught.Plain);
 
 			machine.Writes.Record(owner, alternatives[0], alternatives.Count, context, decision);
 
@@ -7401,7 +7405,9 @@ sealed partial class Machine
 			if (machine.Writes.Held(owner, repeat, 0, context) is { } held)
 				return held.WritesAWay;
 
-			var decision = machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
+			var decision = machine._graph.SealedClimbs.Contains(owner) && machine._graph.SealedNodes.Contains(repeat)
+				? WriteDecision.By(WriteProof.SealedClimb)
+				: machine._proofs.Repetition(repeat, following.Taught, machine._seam, stopped);
 
 			machine.Writes.Record(owner, repeat, 0, context, decision);
 

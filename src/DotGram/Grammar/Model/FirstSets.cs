@@ -2391,7 +2391,7 @@ static class FirstSets
 	/// The characters the case-folded comparison accepts where <paramref name="first"/> is the
 	/// literal's first character.
 	/// </summary>
-	static First Folded(char first)
+	internal static First Folded(char first)
 	{
 		return First.Chars(CaseFold.Ranges(first));
 	}
