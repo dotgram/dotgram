@@ -248,14 +248,26 @@ sealed partial class GrammarNormalizer
 		if (alternative is Node.Condition(var only, var where))
 			return Left(only, where) is { } alone ? alone : null;
 
+		if (alternative is Node.Block whole)
+			return KeptBlock(rule, whole);
+
 		if (alternative is not Node.Sequence(var operands))
 			return Elsewhere(rule, alternative);
 
 		var kept = new List<Node>(operands.Count);
 
-		foreach (var operand in operands)
-			switch (operand)
+		for (var index = 0; index < operands.Count; index++)
+			switch (operands[index])
 			{
+				// The last operand a block: its body is the rest of the alternative's operands, as a short binding
+				// writes them, and a condition among them is the alternative's.
+				case Node.Block block when index == operands.Count - 1:
+					if (KeptBlock(rule, block) is not { } scoped)
+						return null;
+
+					kept.Add(scoped);
+					break;
+
 				case Node.Condition(var test, var at):
 					// What is left of it: nothing where it held outright, an ordinary guard
 					// where a C# half of it survived, and no alternative at all where it
@@ -267,7 +279,7 @@ sealed partial class GrammarNormalizer
 					kept.Add(residue);
 					break;
 
-				default:
+				case var operand:
 					if (Elsewhere(rule, operand) is { } one)
 						kept.Add(one);
 
@@ -275,6 +287,15 @@ sealed partial class GrammarNormalizer
 			}
 
 		return new Node.Sequence(kept);
+	}
+
+	/// <summary>A block that ends an alternative with its body's conditions answered, or null where one failed.</summary>
+	Node.Block? KeptBlock(RuleSymbol rule, Node.Block block)
+	{
+		var opener  = Elsewhere(rule, block.Opener)!;
+		var pattern = block.RolePattern is { } read ? Elsewhere(rule, read) : null;
+
+		return Kept(rule, block.Body) is { } body ? block with { Opener = opener, RolePattern = pattern, Body = body } : null;
 	}
 
 	/// <summary>

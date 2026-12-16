@@ -213,11 +213,12 @@ static class DiagnosticCatalog
 	/// (<see cref="TargetCapabilities"/>); C#, the one language a parser is generated in, can do all of it.
 	/// </para>
 	/// <para>
-	/// GRAM2028, GRAM2029, GRAM3026, GRAM4070 and GRAM4071 are said only where line blocks are read, which no
+	/// GRAM2028, GRAM2029, GRAM3026 and GRAM4070 to GRAM4075 are said only where line blocks are read, which no
 	/// build asks for until they are published (<see cref="GrammarOptions.LineBlocks"/>): a malformed block
 	/// binding, a block binding where an operand goes, — for as long as the emitter does not compile them — that
-	/// they are not compiled yet, the block width where it cannot stand, and a short block binding that governs
-	/// nothing.
+	/// they are not compiled yet, the block width where it cannot stand, a short block binding that governs
+	/// nothing, and the limits of this version: a <c>recover</c> under a block, a prefix that holds what a prefix
+	/// may not, a line step in <c>trivia</c>, and the forms that do not read line blocks.
 	/// </para>
 	/// </remarks>
 	public static IReadOnlyCollection<string> Internal { get; } = new HashSet<string>(StringComparer.Ordinal)
@@ -227,6 +228,10 @@ static class DiagnosticCatalog
 		"GRAM3026",
 		"GRAM4070",
 		"GRAM4071",
+		"GRAM4072",
+		"GRAM4073",
+		"GRAM4074",
+		"GRAM4075",
 		"GRAM5020",
 	};
 

@@ -420,20 +420,23 @@ public sealed class LineBlockGraphTests
 		Assert.Null(compiled.Names);
 	}
 
-	/// <summary>Every way a compilation reaches the emitter is refused the same way.</summary>
+	/// <summary>
+	/// Every way a compilation reaches the emitter is refused the same way; one cut into a lexer and a parser is refused
+	/// before it, as a form this version does not read line blocks in.
+	/// </summary>
 	[Theory]
-	[InlineData(false, false, false)]
-	[InlineData(true, false, false)]
-	[InlineData(false, true, false)]
-	[InlineData(false, false, true)]
-	public void Every_way_into_the_emitter_is_refused(bool lexical, bool carriers, bool shared)
+	[InlineData(false, false, false, GrammarBinder.LineBlocksNotCompiled)]
+	[InlineData(true, false, false, GrammarNormalizer.LineBlocksNotRead)]
+	[InlineData(false, true, false, GrammarBinder.LineBlocksNotCompiled)]
+	[InlineData(false, false, true, GrammarBinder.LineBlocksNotCompiled)]
+	public void Every_way_into_the_emitter_is_refused(bool lexical, bool carriers, bool shared, string refused)
 	{
 		var compiled = Compile(
 			"trivia = { ' '* }\nQuote = use '>' as prefix & Lines\nLines = Line & (blockline & Line)*\nLine = ['a'..'z']+\nparse Quote",
 			lexical, carriers, shared);
 		var told = Assert.Single(compiled.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
-		Assert.Equal(GrammarBinder.LineBlocksNotCompiled, told.Id);
+		Assert.Equal(refused, told.Id);
 		Assert.Empty(compiled.Sources);
 		Assert.Null(compiled.Names);
 		Assert.True(compiled.Carriers is null or { Count: 0 });

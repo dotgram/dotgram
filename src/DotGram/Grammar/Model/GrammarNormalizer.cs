@@ -417,6 +417,9 @@ sealed partial class GrammarNormalizer
 
 		normalizer.Prune();
 
+		// After pruning, as the next: what is never read is never refused.
+		normalizer.CheckLineBlocks();
+
 		// After pruning, because a rule nothing reaches is never emitted, and a mark in one
 		// breaks nothing.
 		normalizer.CheckMarksHaveState();
