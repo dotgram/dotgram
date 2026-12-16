@@ -1260,6 +1260,19 @@ sealed partial class GrammarBinder
 	/// </summary>
 	void ResolveRolePattern(Expr pattern, GrammarNamespace ns, Dictionary<string, ParameterSymbol> parameters)
 	{
+		// A binding nests in a role pattern as deep as the grammar writes it (DeepStack).
+		if (DeepStack.Low)
+		{
+			DeepStack.Run(() =>
+			{
+				ResolveRolePattern(pattern, ns, parameters);
+
+				return true;
+			});
+
+			return;
+		}
+
 		var place  = WidthPlace(pattern);
 		var hidden = TopLevel(ns).Rules.TryGetValue(BlockWidthWord, out var named) && !named.IsBuiltIn;
 
