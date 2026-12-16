@@ -176,9 +176,7 @@ public sealed class BuildTests
 
 		offset = 3;
 
-		var call = (System.Linq.Expressions.MethodCallExpression)((System.Linq.Expressions.MemberExpression)((System.Linq.Expressions.UnaryExpression)builder.Build().Entities["Items"].Fields[0].Read.Body).Operand).Expression!;
-
-		Assert.Equal(2, Assert.IsType<System.Linq.Expressions.ConstantExpression>(call.Arguments[1]).Value);
+		Assert.Contains("Sibling(2)", builder.Build().Entities["Items"].Fields[0].Read.ToString(), StringComparison.Ordinal);
 	}
 
 	[Fact]

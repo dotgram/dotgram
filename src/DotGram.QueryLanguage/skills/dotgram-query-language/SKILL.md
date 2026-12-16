@@ -40,12 +40,13 @@ QlModel<AppDb> model = builder.Build();
   narrow what it returns. Never rely on the text to filter by tenant.
 - `Entity(db => db.Orders)` without a name takes the member's name and accepts only a bare member
   of the context; anything else needs a name: `Entity("orders", db => …)`.
-- **`Column` exposes one mapped member** of a value type, `string` or `byte[]`; a navigation or a
+- **`Column` exposes one value**, a mapped member or a chain from the entity, of a value type, `string` or `byte[]`; a navigation or a
   collection is refused — expose the members of it the text may name. It may read a chain from the
   entity: `o => o.Customer.Name`, or `n => n.Value(5)!.NumberValue` through a linq2db association
   method; linq2db reads an association as one join for the select, `where` and `order by`. Method
-  arguments are constants or captured values, read once when the field is declared. A value type
-  through a reference is nullable (null, not 0, where no row is found). A chain ending in a method
+  arguments are constants or captured values, read once when the field is declared. Every reference on
+  the way is treated as possibly null, and a value type reached through one is nullable (null, not 0,
+  where no row is found). A chain ending in a method
   needs a name. An association that finds two rows returns the entity's row twice: keep it to one
   row (a unique key) or end it with `.OrderBy(…).Take(1)`. `use` null means `Select | Filter | Sort` and never
   more. Narrow it where a value must not be returned (`QlUse.Filter`) — but `Filter` and `Sort`

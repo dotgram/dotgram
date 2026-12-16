@@ -58,21 +58,68 @@ sealed class ModelField
 
 	/// <summary>
 	/// <paramref name="read"/> with a test of every step on the way that may be null, giving null for the field where
-	/// one is: what LINQ to Objects runs, where reading through null throws. A database reads such a chain as a
-	/// join, null where it finds no row, and is given the chain as it is.
+	/// one is: what LINQ to Objects runs, where reading through null throws. Each step is read once, into a variable
+	/// the next step and the test share. A database reads such a chain as a join, null where it finds no row, and is
+	/// given the chain as it is.
 	/// </summary>
 	static LambdaExpression Guarded(LambdaExpression read)
 	{
-		var body    = read.Body;
-		var guarded = body;
+		var body = read.Body;
+		var lift = body as UnaryExpression;
+		var core = lift is null ? body : lift.Operand;
+		var steps = new List<Expression>();
 
-		for (var at = Inner(body is UnaryExpression lift ? lift.Operand : body); at is not null && at != read.Parameters[0]; at = Inner(at))
+		for (var at = core; at is not null && at != read.Parameters[0]; at = Inner(at))
+			steps.Insert(0, at);
+
+		var tests = new bool[steps.Count];
+		var any   = false;
+
+		for (var i = 0; i < steps.Count - 1; i++)
 		{
-			if (!at.Type.IsValueType || System.Nullable.GetUnderlyingType(at.Type) is not null)
-				guarded = Expression.Condition(Expression.Equal(at, Expression.Constant(null, at.Type)), Expression.Default(body.Type), guarded);
+			tests[i] = MayBeNull(steps[i].Type) && !(steps[i + 1] is MemberExpression next && IsHasValue(next));
+			any     |= tests[i];
 		}
 
-		return guarded == body ? read : Expression.Lambda(guarded, read.Parameters);
+		if (!any)
+			return read;
+
+		return Expression.Lambda(Build(0, read.Parameters[0]), read.Parameters);
+
+		Expression Build(int index, Expression target)
+		{
+			var step = Rebase(steps[index], target);
+
+			if (index == steps.Count - 1)
+				return lift is null ? step : lift.Update(step);
+
+			if (!tests[index])
+				return Build(index + 1, step);
+
+			var variable = Expression.Variable(step.Type);
+			var isNull   = Nullable.GetUnderlyingType(step.Type) is not null
+				? Expression.Equal(variable, Expression.Constant(null, step.Type))
+				: Expression.ReferenceEqual(variable, Expression.Constant(null, step.Type));
+
+			return Expression.Block(
+				body.Type,
+				[variable],
+				Expression.Assign(variable, step),
+				Expression.Condition(isNull, Expression.Default(body.Type), Build(index + 1, variable)));
+		}
+
+		static Expression Rebase(Expression step, Expression target)
+		{
+			if (step is MemberExpression member)
+				return member.Update(target);
+
+			var call      = (MethodCallExpression)step;
+			var arguments = call.Arguments.ToArray();
+
+			arguments[0] = target;
+
+			return call.Update(null, arguments);
+		}
 
 		static Expression? Inner(Expression step)
 		{
@@ -83,6 +130,21 @@ sealed class ModelField
 				_                           => null,
 			};
 		}
+	}
+
+	/// <summary>Whether a step may be null: a reference, or a <see cref="Nullable{T}"/>.</summary>
+	public static bool MayBeNull(Type type)
+	{
+		return !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
+	}
+
+	/// <summary>
+	/// Whether <paramref name="step"/> is <c>HasValue</c> of a <see cref="Nullable{T}"/>: it answers false for a null, so
+	/// the nullable it is read on is not one the chain reads through.
+	/// </summary>
+	public static bool IsHasValue(MemberExpression step)
+	{
+		return step.Member.Name == nameof(Nullable<int>.HasValue) && step.Member.DeclaringType is { IsGenericType: true } owner && owner.GetGenericTypeDefinition() == typeof(Nullable<>);
 	}
 
 	public string     Name   { get; }

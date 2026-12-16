@@ -167,7 +167,11 @@ public sealed class QlModelBuilder<TContext>
 				Names.Check(field.Name, $"field of `{declaration.Name}`");
 
 				if (fields.TryGetValue(field.Name, out var twin))
-					throw new ArgumentException($"`{declaration.Name}` has the fields `{twin.Name}` ({twin.Member.Name}) and `{field.Name}` ({field.Member.Name}): their names differ only in case.");
+				{
+					throw new ArgumentException(twin.Name == field.Name
+						? $"`{declaration.Name}` has two fields named `{field.Name}` ({twin.Member.Name} and {field.Member.Name}): give one of them another name."
+						: $"`{declaration.Name}` has the fields `{twin.Name}` ({twin.Member.Name}) and `{field.Name}` ({field.Member.Name}): their names differ only in case.");
+				}
 
 				fields.Add(field.Name, field);
 			}
@@ -235,7 +239,7 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// A lambda whose body reads a property or a field of its parameter, <c>o =&gt; o.Total</c>, or a chain of such reads
 	/// and calls of static or extension methods from it: <c>o =&gt; o.Customer.Name</c> through a navigation,
 	/// <c>n =&gt; n.Value(5).Number</c> through an association method. A method's other arguments are constants or
-	/// values the lambda captured; a captured value is read once, here, and the field keeps it. The provider is given
+	/// values the lambda captured, or such a value converted to the parameter's type; a captured value is read once, here, and the field keeps it. The provider is given
 	/// the chain as it is: linq2db reads an association as one join, shared by every place the query names the field,
 	/// and as a join it gives a row once for each row it finds — an association that may find two repeats the row.
 	/// LINQ to Objects reads the chain as written, null where a step on the way is.
@@ -244,8 +248,9 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// The value's type is a value type (one of the language's, an enum, <c>DateOnly</c>, a NodaTime value),
 	/// <see cref="string"/> or a <see cref="byte"/> array. Any other reference type — a navigation to another entity, a
 	/// collection — throws <see cref="ArgumentException"/>: a field is one value, and such a member would be returned
-	/// whole. A value type read through a reference that may be null is nullable: where the reference finds no row the
-	/// field is null, not the type's default. A cast of the whole chain to the nullable of its own type,
+	/// whole. Every reference step on the way is treated as possibly null, whatever its annotation, and a value type
+	/// reached through one becomes nullable: where the reference finds no row the field is null, not the type's default.
+	/// <c>HasValue</c> of a nullable on the way stays a <see cref="bool"/>. A cast of the whole chain to the nullable of its own type,
 	/// <c>n =&gt; (int?)n.Value(5).Count</c>, says the same and is accepted; a cast to any other type is not.
 	/// </para>
 	/// <para>
@@ -326,7 +331,7 @@ public sealed class QlEntityBuilder<TContext, T>
 			lifted = true;
 		}
 
-		if (body != parameter && Chain(body, parameter, out var throughNull) is { } chain)
+		if (body != parameter && Chain(body, parameter, member, out var throughNull) is { } chain)
 		{
 			var type = chain.Type;
 
@@ -351,7 +356,7 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// or null where a step is not a member read, a static method called on the chain, or an argument that depends on
 	/// the row. <paramref name="throughNull"/> says whether a step on the way may be null.
 	/// </summary>
-	static Expression? Chain(Expression at, ParameterExpression parameter, out bool throughNull)
+	static Expression? Chain(Expression at, ParameterExpression parameter, LambdaExpression member, out bool throughNull)
 	{
 		throughNull = false;
 
@@ -364,19 +369,20 @@ public sealed class QlEntityBuilder<TContext, T>
 		{
 			case MemberExpression { Expression: { } target, Member: PropertyInfo { CanRead: true, GetMethod.IsStatic: false } or FieldInfo { IsStatic: false } } step:
 			{
-				inner = Chain(target, parameter, out throughNull);
+				inner = Chain(target, parameter, member, out throughNull);
 
 				if (inner is null)
 					return null;
 
-				throughNull |= MayBeNull(inner, parameter);
+				// HasValue of a nullable says false for a null, which a database reads the same: it reads through nothing.
+				throughNull |= MayBeNull(inner, parameter) && !ModelField.IsHasValue(step);
 
 				return step.Update(inner);
 			}
 
 			case MethodCallExpression { Object: null, Arguments.Count: > 0 } call:
 			{
-				inner = Chain(call.Arguments[0], parameter, out throughNull);
+				inner = Chain(call.Arguments[0], parameter, member, out throughNull);
 
 				if (inner is null)
 					return null;
@@ -393,7 +399,7 @@ public sealed class QlEntityBuilder<TContext, T>
 					// whatever the captured variable holds when a query runs. A constant also lets the provider see that
 					// two fields read the same association and join it once.
 					if (!Captured(call.Arguments[i], out var value))
-						return null;
+						throw new ArgumentException($"`{member}`: argument {i + 1} of the call of `{call.Method.Name}` is neither a constant nor a captured value, and a field is declared once for every row.", nameof(member));
 
 					arguments[i] = Expression.Constant(value, call.Arguments[i].Type);
 				}
@@ -407,7 +413,7 @@ public sealed class QlEntityBuilder<TContext, T>
 
 		static bool MayBeNull(Expression step, ParameterExpression parameter)
 		{
-			return step != parameter && (!step.Type.IsValueType || System.Nullable.GetUnderlyingType(step.Type) is not null);
+			return step != parameter && ModelField.MayBeNull(step.Type);
 		}
 	}
 
@@ -423,6 +429,24 @@ public sealed class QlEntityBuilder<TContext, T>
 				return true;
 			}
 
+			// What the compiler writes where a captured value is passed to a parameter of another type: int to long,
+			// an enum to its int.
+			case UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked, Method: null } convert when Captured(convert.Operand, out var operand):
+			{
+				var closed = convert.Update(Expression.Constant(operand, convert.Operand.Type));
+
+				try
+				{
+					value = Expression.Lambda<Func<object?>>(Expression.Convert(closed, typeof(object))).Compile(preferInterpretation: true)();
+				}
+				catch (Exception exception) when (exception is OverflowException or InvalidCastException)
+				{
+					throw new ArgumentException($"A captured value `{operand}` does not convert to `{convert.Type.Name}`.", exception);
+				}
+
+				return true;
+			}
+
 			case MemberExpression { Member: FieldInfo or PropertyInfo { CanRead: true } } read:
 			{
 				object? owner = null;
@@ -430,7 +454,15 @@ public sealed class QlEntityBuilder<TContext, T>
 				if (read.Expression is not null && (!Captured(read.Expression, out owner) || owner is null))
 					break;
 
-				value = read.Member is FieldInfo field ? field.GetValue(owner) : ((PropertyInfo)read.Member).GetValue(owner);
+				try
+				{
+					value = read.Member is FieldInfo field ? field.GetValue(owner) : ((PropertyInfo)read.Member).GetValue(owner);
+				}
+				catch (TargetInvocationException exception) when (exception.InnerException is { } inner)
+				{
+					// Reflection wraps what a getter throws; the caller is told what the getter said.
+					throw new ArgumentException($"Reading `{read.Member.Name}` of a captured value failed: {inner.Message}", inner);
+				}
 
 				return true;
 			}

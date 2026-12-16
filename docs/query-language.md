@@ -73,8 +73,9 @@ builder.Entity("reviews", db => db.Nodes.Where(n => n.NodeTypeID == 12))
     .Column("author", n => n.Value(6)!.TextValue);
 ```
 
-- **Nulls.** A value type read through a reference that may be null is nullable: a node without
-  the attribute gives null, not 0 or `false`. `(int?)n.Value(5)!.Count` says the same explicitly;
+- **Nulls.** Every reference step on the way is treated as possibly null, whatever its annotation,
+  and a value type reached through one becomes nullable: a node without the attribute gives null,
+  not 0 or `false`. `HasValue` of a nullable on the way stays a `bool`. `(int?)n.Value(5)!.Count` says the same explicitly;
   a cast to any other type is refused.
 - **Names.** `Column(o => o.Customer.Name)` takes the last member's name, `Name`; a chain that ends
   in a method call has none and needs `Column("name", …)`.
