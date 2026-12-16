@@ -1,5 +1,9 @@
 ﻿0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
 
+SECURITY
+
+- Reading a text could take time exponential in its nesting depth, valid and invalid texts alike. An if where a value is wanted, the last expression of a block with no ';' and a declaration whose type is inferred were read once for every way they could be read, and a lambda whose parameters say no types once for every type the calls around it could give them, the readings multiplying with every level. The first are now read once; lambdas read again are held to a limit that grows with the length of the text, past which the text is refused (BREAKING CHANGES, below), and many such lambdas, side by side or nested, no longer cost the square of their number (FASTER, below). Lambdas whose parameters say their types are read once, as before. 0.3.0 and earlier are affected, and there is no 0.3.x release with this fix. The package is still not a sandbox: read text you do not control in a process of its own. The advisory: https://github.com/dotgram/dotgram/security/advisories.
+
 BREAKING CHANGES, and what to do
 
 - A text whose lambdas that say no types would be read again too often is refused, by a limit on lambdas read again that counts both the readings and the text they read - TryParse answers with a failed match, Parse throws FormatException, as for any other refusal, and the message says to write the parameter types: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it, and so does a nest of them far deeper than anything written by hand. A lambda in calls that give it one type is read once, and LINQ nested as deep as people write it stays well under the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
@@ -19,6 +23,16 @@ FIXED
 
 - A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
 - Under Native AOT the first type name a text read threw PlatformNotSupportedException, since an assembly's references cannot be listed there; a scope there reaches every assembly the application has, all of which are loaded from its start.
+
+CHANGED
+
+- Some refusals of texts inside an if where a value is wanted, a block's last expression and a declaration whose type is inferred say something else, or name another place: an expected list may be worded or ordered differently ("Expected an expression." where a list of tokens was given), and a declaration that was read a second time in a form that could not stand - in the body of a lambda whose parameters say no types, or where the scope has a type named var - is refused where the text goes wrong rather than with the type error that second reading threw. A text that names a variable var and declares a variable as the else branch of an if in value position is refused there as a declaration where a value is wanted.
+- Where the scope has a type named var, var x = …; and foreach (var x in …) are read only as declarations of a variable of that type, as in C#; a declaration refused as that is no longer read again as one whose type is inferred.
+
+KNOWN ISSUES
+
+- Interpolated strings nested in one another's holes, $"{$"{$"{x}"}"}", are read in time that grows with the square of the depth. The memory is linear. Bound the size of untrusted input.
+- A chain of comparisons written as generics, a < a < a < … > b, is read in time that grows with the square of its length, because every a is tried as the start of a generic type's arguments first: 4,000 operands (about 16 KB) take about 0.4 s, 8,000 about 1.6 s. Bound the size of untrusted input.
 
 0.3.0
 
