@@ -134,7 +134,11 @@ sealed partial class GrammarNormalizer
 			Expr.Glued(var operands) => LowerGlued(operands, ns),
 			Expr.Choice(var alternatives) => LowerChoice(alternatives, ns),
 			Expr.Call(var target, var arguments) => LowerCall(RuleOf(expression, target.Name), arguments, ns, expression.At),
+			Expr.Reference reference when _widths.Contains(reference) => Node.BlockWidth.Instance,
 			Expr.Reference(_, var name, _) => LowerReference(expression, name, ns),
+
+			// A block binding; the short form is met here only where it governs nothing, which the binder said.
+			Expr.Use use => LowerUse(use, null, ns),
 			Expr.With(var operand, _) => LowerWith(expression, operand, ns),
 			Expr.Marked(var operand, var value) => new Node.Marked(Lower(operand, ns), Substituted(Valued(value, "in the value of a 'with state'"))),
 			_ => Node.Empty.Instance,
@@ -1282,6 +1286,10 @@ sealed partial class GrammarNormalizer
 			"eol" => new Node.Choice([new Node.Literal("\r\n"), new Node.Literal("\n"), new Node.Literal("\r")]),
 			"eof" => new Node.Lookahead(IsPositive: false, AnyItem),
 
+			// Only where line blocks are read is `blockline` a built-in at all (GrammarBinder); a leaf of its own,
+			// not a choice of literals, since what it reads after the break depends on the frames in force.
+			"blockline" => new Node.LineStep(LineStepKind.Block),
+
 			// `none`, and `trivia` until a grammar shadows it with one of its own (§4.5).
 			_ => Node.Empty.Instance,
 		};
@@ -1669,9 +1677,15 @@ sealed partial class GrammarNormalizer
 		var nodes  = new List<Node>();
 		var trivia = TriviaFor(ns);
 
-		foreach (var operand in operands)
+		for (var at = 0; at < operands.Count; at++)
 		{
-			var lowered = Lower(operand, ns);
+			var operand = operands[at];
+
+			// A short block binding governs the rest of its sequence: what follows it is lowered as a sequence
+			// of its own, the binding's body, and the sequence ends with the block.
+			var lowered = operand is Expr.Use { Body: null } use && at < operands.Count - 1
+				? LowerUse(use, LowerSequence([.. operands.Skip(at + 1)], ns), ns)
+				: Lower(operand, ns);
 
 			// Not next to trivia the author already wrote. §4.5's own argument for
 			// unconditional insertion is that a second application consumes nothing;
@@ -1693,6 +1707,9 @@ sealed partial class GrammarNormalizer
 				nodes.Add(trivia);
 
 			nodes.Add(lowered);
+
+			if (lowered is Node.Block && operand is Expr.Use { Body: null })
+				break;
 		}
 
 		return Flatten(MergeLiterals(nodes, _withRoots), _withRoots);
