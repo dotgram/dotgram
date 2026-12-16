@@ -43,16 +43,19 @@ namespace DotGram.Tests;
 public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 {
 	[Theory]
-	[InlineData(SqlVariants.Sql92, false, 0)]
-	[InlineData(SqlVariants.Sql92, true, 0)]
-	[InlineData(SqlVariants.Sql92, true, 1)]
-	[InlineData(SqlVariants.Standard, false, 0)]
-	[InlineData(SqlVariants.Standard, true, 0)]
-	[InlineData(SqlVariants.PostgreSql, false, 0)]
-	[InlineData(SqlVariants.PostgreSql, true, 0)]
-	public void A_SQL_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(string grammar, bool immediate, int budget)
+	[InlineData(SqlVariants.Sql92, false, 0, "off")]
+	[InlineData(SqlVariants.Sql92, false, 0, "true")]
+	[InlineData(SqlVariants.Sql92, false, 0, "split")]
+	[InlineData(SqlVariants.Sql92, true, 0, "off")]
+	[InlineData(SqlVariants.Sql92, true, 1, "off")]
+	[InlineData(SqlVariants.Standard, false, 0, "off")]
+	[InlineData(SqlVariants.Standard, false, 0, "split")]
+	[InlineData(SqlVariants.Standard, true, 0, "off")]
+	[InlineData(SqlVariants.PostgreSql, false, 0, "off")]
+	[InlineData(SqlVariants.PostgreSql, true, 0, "off")]
+	public void A_SQL_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(string grammar, bool immediate, int budget, string follow)
 	{
-		Held(grammar, immediate, budget);
+		Held(grammar, immediate, budget, follow);
 	}
 
 	/// <summary>T-SQL apart, which is four compilations of the largest grammar: on the tape and on the immediate carrier.</summary>
@@ -61,18 +64,19 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	[InlineData(true)]
 	public void The_TSql_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(bool immediate)
 	{
-		Held(SqlVariants.TransactSql, immediate, budget: 0);
+		Held(SqlVariants.TransactSql, immediate, budget: 0, follow: "off");
 	}
 
-	void Held(string grammar, bool immediate, int budget)
+	/// <param name="follow">The positional follow the parsers are compiled under, as <see cref="FailureMemoEqualityTests"/> has it: <c>off</c>, <c>true</c> or <c>split</c>.</param>
+	void Held(string grammar, bool immediate, int budget, string follow)
 	{
-		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate, units: budget);
-		var without = SqlVariants.Parser(grammar, "off", memo: false, counts: false, immediate);
-		var plan    = Planned(grammar, FailureMemoEqualityTests.Publications(with), new Random(grammar.Length * 7919 + (immediate ? 1 : 0) + budget));
+		var with    = SqlVariants.Parser(grammar, follow, memo: true, counts: false, immediate, units: budget);
+		var without = SqlVariants.Parser(grammar, follow, memo: false, counts: false, immediate);
+		var plan    = Planned(grammar, FailureMemoEqualityTests.Publications(with), new Random(grammar.Length * 7919 + (immediate ? 1 : 0) + budget + follow.Length));
 
 		var (count, wrong) = FailureMemoEqualityTests.Read(with, without, plan);
 
-		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}, positional follow {follow}: {count:N0} answers compared, {wrong.Count} different.");
 
 		Assert.True(count >= 20_000, $"{grammar}: only {count} answers were compared.");
 		Assert.True(wrong.Count == 0, $"{grammar}: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));

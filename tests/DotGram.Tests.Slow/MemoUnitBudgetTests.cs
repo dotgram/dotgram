@@ -82,6 +82,74 @@ public sealed class MemoUnitBudgetTests(ITestOutputHelper output)
 		Assert.Contains(accepted, static reading => reading.Work > 0);
 	}
 
+	/// <summary>
+	/// The nests the memo of failures is for, beside the honest texts: brackets a hundred and four hundred deep,
+	/// closed and left open, through every publication of a SQL parser. What a deep reading costs a token today,
+	/// and so which budgets such a reading would pass.
+	/// </summary>
+	[Theory]
+	[InlineData("T-SQL")]
+	[InlineData("SQL:2023")]
+	[InlineData("SQL-92")]
+	[InlineData("PostgreSQL")]
+	public void The_work_of_deep_nests_is_tabled_against_the_budgets(string name)
+	{
+		var (parser, _, _) = Corpus(name);
+		var entries  = Entries(parser, FailureMemoEqualityTests.Publications(parser));
+		var readings = new List<(int Work, int Tokens)>();
+		var table    = new StringBuilder();
+
+		table.AppendLine(CultureInfo.InvariantCulture, $"## {name}: nests of brackets");
+		table.AppendLine();
+		table.AppendLine("| Text | entry | accepted | readings | tokens | entries a token, the reading that made most | " + string.Join(" | ", Budgets.Select(static budget => $"armed at {budget}")) + " |");
+		table.AppendLine("|---|---|---|---:|---:|---:|" + string.Concat(Budgets.Select(static _ => "---|")));
+
+		Hook(parser.Assembly, (work, tokens) => readings.Add((work, tokens)));
+
+		try
+		{
+			foreach (var depth in new[] { 100, 400 })
+				foreach (var (label, text) in new[]
+				{
+					($"{depth} deep, closed", new string('(', depth) + "a = 1" + new string(')', depth)),
+					($"{depth} deep, open", new string('(', depth) + "a = 1"),
+					($"{depth} deep, a comparison after", new string('(', depth) + "a" + new string(')', depth) + " = 1"),
+					($"{depth} deep, a value alone", new string('(', depth) + "a" + new string(')', depth)),
+				})
+				{
+					foreach (var entry in entries)
+					{
+						readings.Clear();
+
+						var match = entry.Invoke(null, [text])!;
+
+						// Only where the nest is the entry's to read: an entry that refuses it at its first token says
+						// nothing, and one whose rules never come back to themselves counts nothing.
+						if (readings.Count == 0 || readings.Max(static one => one.Work) < depth)
+							continue;
+
+						var most = readings.OrderByDescending(static one => (double)one.Work / one.Tokens).First();
+
+						table.AppendLine(string.Create(CultureInfo.InvariantCulture,
+							$"| {label} | {entry.Name} | {match.GetType().GetProperty("IsSuccess")!.GetValue(match)} | {readings.Count} | {most.Tokens - 1} | {(double)most.Work / most.Tokens:F2} | ") +
+							string.Join(" | ", Budgets.Select(budget => most.Work > (long)budget * most.Tokens ? "yes" : "no")) + " |");
+					}
+				}
+		}
+		finally
+		{
+			Hook(parser.Assembly, null);
+		}
+
+		output.WriteLine(table.ToString());
+
+		if (Environment.GetEnvironmentVariable("MEMO_UNIT_TABLES") is { Length: > 0 } directory)
+		{
+			Directory.CreateDirectory(directory);
+			File.WriteAllText(Path.Combine(directory, "budget-nests-" + name.Replace(':', '-') + ".md"), table.ToString());
+		}
+	}
+
 	static string Row(string what, List<(int Work, int Tokens)> readings)
 	{
 		if (readings.Count == 0)
