@@ -444,7 +444,11 @@ written directly in a short form's sequence.
   grammar with `recover` anywhere under a block is refused.
 - Not over tokens: a grammar with a binding is read over characters; asked to be cut into a lexer and a parser, it is
   refused with the reason.
-- No streamed forms for a grammar with a binding.
+- No streamed forms for a grammar with a binding: a publication that reaches a line block is not handed over in parts
+  (`yield`), read through a buffer, read from a position the caller names (`positional`) or hunted for with `find` —
+  a reading that begins inside a line knows no block open there. Each is refused where it was asked; the window a
+  `find` is offered beside it unasked is left out instead. A look over a rule that reaches a binding (`?=Quote`) is
+  read as any look is: the scope it opens ends with the look, and nothing is kept for it by position.
 - Not lowered flat on the engine.
 - No answer kept by position for a rule that reaches a line step or a binding: its answer at a position depends on the
   frames open there, so a cell keyed by the position alone would be a silently wrong parse. This exclusion is on trial:

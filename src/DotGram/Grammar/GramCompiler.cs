@@ -288,6 +288,10 @@ static partial class GramCompiler
 				"for it (docs/syntax.md §6.3).",
 				segmented.Position, segmented.Length, GramSeverity.Error));
 
+		// What this version does not read line blocks in, said where it was asked.
+		if (LineBlocksAt(graph) is { } framed)
+			diagnostics.AddRange(LineBlocksNotRead(graph, options, framed));
+
 		var lexical = options.Lexical && !HasErrors(diagnostics) ? Cut(graph, diagnostics, language) : null;
 
 		cancellation.ThrowIfCancellationRequested();
@@ -327,7 +331,10 @@ static partial class GramCompiler
 				diagnostics.Add(Incomplete(searched));
 		}
 
-		var shared = searched?.Found;
+		// A choice in a rule that reads by the block frames in force keeps no answer by position, so none is
+		// remembered for it and none is said to be (GRAM4054).
+		var shared = searched?.Found.Where(pair =>
+			!LineReach.Reaches(graph, pair.Rule) && !pair.Cycle.Any(rule => LineReach.Reaches(graph, rule))).ToList();
 
 		cancellation.ThrowIfCancellationRequested();
 
@@ -1050,6 +1057,55 @@ static partial class GramCompiler
 				return declared.At;
 
 		return new Location(0, 0);
+	}
+
+	/// <summary>
+	/// The forms this version does not read a grammar with line blocks in: cut into a lexer and a parser, read through
+	/// a window or a buffer, handed over in parts, read from a position the caller names or hunted for (<c>find</c>).
+	/// Each is a limit of this version, said where it was asked.
+	/// </summary>
+	/// <remarks>
+	/// A reading that begins anywhere but where the grammar's own first line begins has no way to know the blocks
+	/// open there; and the forms that read the input a part at a time keep it by position.
+	/// </remarks>
+	static List<GramDiagnostic> LineBlocksNotRead(RecognitionGraph graph, GramCompilerOptions options, Location framed)
+	{
+		var said = new List<GramDiagnostic>();
+
+		void Say(string what, Location at)
+		{
+			said.Add(new GramDiagnostic(
+				GrammarNormalizer.LineBlocksNotRead,
+				$"A grammar with line blocks ('use … as …', 'blockline') is not {what} in this version.",
+				at.Position,
+				at.Length,
+				GramSeverity.Error));
+		}
+
+		if (options.Lexical)
+			Say("cut into a lexer and a parser (Lexical = true): it is read over characters. Leave Lexical off", framed);
+
+		if (options.BufferedInput || options.BufferedBytes)
+			Say("read through a buffer: its parsers take the whole text. Leave the buffered forms off", framed);
+
+		foreach (var publication in graph.Publications)
+		{
+			if (!LineReach.Reaches(graph, publication.Rule))
+				continue;
+
+			if (publication.Kind == PublishKind.Find)
+				Say("hunted for with 'find': a reading that begins inside a line knows no block open there", publication.At);
+			else if (publication.Kind == PublishKind.Yield || publication.Yield)
+				Say("handed over in parts ('yield')", publication.At);
+			else if (publication.BufferedInput || publication.BufferedBytes)
+				Say("read through a buffer: its parsers take the whole text", publication.At);
+			else if (publication.Positional)
+				Say(
+					"read from a position the caller names ('positional'): a reading that begins inside a line knows no block open there",
+					publication.PositionalAt >= 0 ? new Location(publication.PositionalAt, "positional".Length) : publication.At);
+		}
+
+		return said;
 	}
 
 	static bool HasErrors(List<GramDiagnostic> diagnostics)
