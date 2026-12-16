@@ -12,14 +12,16 @@ namespace DotGram;
 /// unloaded.
 /// </summary>
 /// <remarks>
-/// Emitted parsers keep <c>[ThreadStatic]</c> pools. From .NET 9 on, threads that touched a thread-static of a
-/// collectible assembly and exit while that assembly's context is being collected corrupt the managed heap: the
-/// process dies in the garbage collector (an internal CLR error <c>0x80131506</c> or an access violation on Windows,
-/// SIGSEGV on Linux), or goes on with a damaged heap and reads wrong. Thread-pool threads are such threads: the pool
-/// retires idle ones at any moment. .NET 8 is not affected, and neither is a thread that has ended before
-/// <see cref="AssemblyLoadContext.Unload"/>: so every call into the loaded code is made on a thread of its own, which is
-/// joined before the context is let go of. Nothing loaded may be touched from another thread, the caller's included:
-/// a value of a type from the context is read inside the callback, not after it.
+/// Emitted parsers keep <c>[ThreadStatic]</c> pools. On .NET 9.0, 10.0 before 10.0.16 and 11.0.0, a thread that
+/// touched a thread-static of a collectible assembly, outlives the collection of that assembly's context and exits
+/// later frees a handle of the dead context in whichever live collectible context took over its thread-static index
+/// (dotnet/runtime#135441): that context's statics or the managed heap are corrupted, and the process dies in the
+/// garbage collector (an internal CLR error <c>0x80131506</c> or an access violation on Windows, SIGSEGV on Linux), or
+/// goes on and reads wrong. Thread-pool threads are such threads: the pool retires idle ones at any moment. .NET 8 is
+/// not affected, and neither is a thread that has ended before <see cref="AssemblyLoadContext.Unload"/>: so every call
+/// into the loaded code is made on a thread of its own, which is joined before the context is let go of. Nothing
+/// loaded may be touched from another thread, the caller's included: a value of a type from the context is read inside
+/// the callback, not after it.
 /// </remarks>
 static class CollectibleContext
 {

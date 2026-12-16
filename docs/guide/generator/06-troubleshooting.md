@@ -142,11 +142,25 @@ folder beside the project when a report is on: the path is worked out before the
 ## The process crashes with SIGSEGV after a plugin is unloaded
 
 A host that loads an assembly containing a generated parser into a collectible
-`AssemblyLoadContext` and later unloads it can crash with SIGSEGV inside the garbage collector, while
-thread-pool threads exit. The generated parsers keep reusable buffers in `[ThreadStatic]` fields,
-and a .NET runtime bug mishandles the thread-static data of an unloaded collectible assembly
-([dotnet/runtime#134928](https://github.com/dotnet/runtime/issues/134928)). It affects .NET 9.0.x,
-.NET 10.0 up to 10.0.16 and .NET 11.0.0 to 11.0.1. Update to .NET 10.0.17 or 11.0.2 or later.
+`AssemblyLoadContext` and later unloads it can crash, or read wrong, once the context is gone. A
+thread that used a parser from that context and lives on past its unload — a thread-pool thread,
+typically — corrupts memory when it exits: the statics of another collectible context loaded since
+(the same plugin, reloaded), or the garbage collector's heap. What it looks like depends on what was
+hit: SIGSEGV inside the garbage collector, an access violation in the thread a generated parser
+hands a deep reading to (a call to address 0 under `ExecutionContext.Run`), or an exception such as
+`IndexOutOfRangeException` from inside a parser that was never unloaded.
+
+The generated parsers keep reusable buffers in `[ThreadStatic]` fields, and a .NET runtime bug
+mishandles the thread-static data of an unloaded collectible assembly
+([dotnet/runtime#134928](https://github.com/dotnet/runtime/issues/134928),
+[dotnet/runtime#135441](https://github.com/dotnet/runtime/issues/135441)). It affects .NET 9.0,
+which is out of support and has no fix (9.0.23 still crashes), .NET 10.0 up to 10.0.15 and
+.NET 11.0.0. Update to .NET 10.0.16 or 11.0.1 or later.
+
+Where the runtime cannot be updated, call the parsers of a collectible context only on threads of
+your own that have ended before the context is unloaded. The thread a parser hands a deep reading
+to is the parser's own: it keeps the context alive while it runs and ends within a fraction of a
+second of its last reading.
 
 ## The generator failed (GRAM0001)
 
