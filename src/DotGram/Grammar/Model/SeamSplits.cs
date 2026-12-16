@@ -177,6 +177,9 @@ static class SeamSplits
 				// read what a shorter one leaves to the seam after them. `X = 'b' & { 'a'* }` before `& 'a'` reads
 				// `b  a` only where the seam inside `X` leaves a space to the one after `X`.
 				case Node.Atomic(var body):       return Still(Walk(body, state, ref hazard));
+
+				// Its opener, read as braces read it, then its body.
+				case Node.Block block:            return Walk(block.Body, Still(Walk(block.Opener, state, ref hazard)), ref hazard);
 				case Node.Marked(var body, _):    return Walk(body, state, ref hazard);
 				case Node.Bind(_, var body, _):   return Walk(body, state, ref hazard);
 

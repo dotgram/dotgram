@@ -365,6 +365,16 @@ static partial class GramCompiler
 			ReadersOnly   = readersOnly,
 		};
 
+		// Temporary, while line blocks are being built: every stage before this one reads them, and the
+		// emitter does not yet. Said here, the one way into the emitter, so that nothing it reaches meets them.
+		if (!HasErrors(diagnostics) && LineBlocksAt(graph) is { } held)
+			diagnostics.Add(new GramDiagnostic(
+				GrammarBinder.LineBlocksNotCompiled,
+				GrammarBinder.LineBlocksNotCompiledText,
+				held.Position,
+				held.Length,
+				GramSeverity.Error));
+
 		// Nothing where the plan refused what the grammar asks of the target: that is said, and no
 		// parser is written. Nor for a rewrite being tried, of which only what is said is asked.
 		if (trial is null && !HasErrors(diagnostics) && language.Emit(lexical?.Syntax ?? graph, options, context) is { } text)
@@ -1020,6 +1030,26 @@ static partial class GramCompiler
 		{
 			return value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 		}
+	}
+
+	/// <summary>
+	/// Where the first rule the author declared that holds a block binding or names <c>blockline</c> was declared;
+	/// null where the graph holds neither. Temporary, with <see cref="GrammarBinder.LineBlocksNotCompiled"/>.
+	/// </summary>
+	static Location? LineBlocksAt(RecognitionGraph graph)
+	{
+		if (!GrammarNormalizer.HoldsLineBlocks(graph))
+			return null;
+
+		foreach (var rule in graph.Rules)
+			if (rule.Declaration is { } declared && graph.Bodies.TryGetValue(rule, out var body) &&
+				NodeWalk.Reading(body, graph).Any(node =>
+					GrammarNormalizer.ReadsFrames(node) ||
+					node is Node.Call(var called, _) && called.IsBuiltIn &&
+					graph.Bodies.TryGetValue(called, out var builtIn) && GrammarNormalizer.ReadsFrames(builtIn)))
+				return declared.At;
+
+		return new Location(0, 0);
 	}
 
 	static bool HasErrors(List<GramDiagnostic> diagnostics)

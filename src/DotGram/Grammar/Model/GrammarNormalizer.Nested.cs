@@ -289,6 +289,12 @@ sealed partial class GrammarNormalizer
 			Node.Construct built   => built with { Body = Replaced(built.Body, target, by) },
 			Node.Bind bind         => bind with { Body = Replaced(bind.Body, target, by) },
 			Node.Counted counted   => counted with { Body = Replaced(counted.Body, target, by) },
+			Node.Block block       => block with
+			{
+				Opener      = Replaced(block.Opener, target, by),
+				RolePattern = block.RolePattern is { } pattern ? Replaced(pattern, target, by) : null,
+				Body        = Replaced(block.Body, target, by),
+			},
 			_                      => throw new InvalidOperationException($"A marked repetition stands where it cannot be lifted from: {node.GetType().Name}."),
 		};
 

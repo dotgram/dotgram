@@ -857,6 +857,16 @@ sealed partial class GrammarNormalizer
 						pending.Push((child, through));
 
 					break;
+
+				// The opener, then the body where the opener may stand; not the role pattern, read only after a
+				// line break.
+				case Node.Block block:
+					pending.Push((block.Opener, through));
+
+					if (MayStand(block.Opener))
+						pending.Push((block.Body, through));
+
+					break;
 			}
 		}
 
