@@ -123,14 +123,35 @@ sealed partial class GrammarBinder
 	public const string AmbiguousTrivia           = "GRAM3022";
 
 	/// <summary>
-	/// Temporary, while line blocks are being built: a grammar that holds a block binding or names the
-	/// built-in <c>blockline</c>, read with line blocks on, which nothing after the parser compiles yet.
+	/// Temporary, while line blocks are being built: a grammar whose graph holds a block binding or a
+	/// block line step, read with line blocks on, which the emitter does not compile yet.
 	/// </summary>
 	/// <remarks>
-	/// Never reaches a user: the switch that lets a grammar get here is internal. It is deleted, with
-	/// its two call sites, once the later stages compile line blocks.
+	/// Never reaches a user: the switch that lets a grammar get here is internal. Said by the compiler
+	/// right before the parser would be written (GramCompiler), so that every stage before it reads the
+	/// grammar; deleted, with its one call site, once the emitter compiles line blocks.
 	/// </remarks>
 	public const string LineBlocksNotCompiled     = "GRAM3026";
+
+	/// <summary>
+	/// The block width <c>indent</c> where it cannot stand: inside <c>as (P)</c> anywhere but alone or as
+	/// the last alternative of P's choice, or where a rule named <c>indent</c> in the file's top-level
+	/// namespace would be hidden by it.
+	/// </summary>
+	/// <remarks>Said only where line blocks are read; reported by the code until they are published.</remarks>
+	public const string BlockWidthMisplaced       = "GRAM4070";
+
+	/// <summary>
+	/// A block binding in its short form with nothing after it to govern: last in its sequence, alone
+	/// in a group, an alternative, an argument or a rule body.
+	/// </summary>
+	/// <remarks>Said only where line blocks are read; reported by the code until they are published.</remarks>
+	public const string BindingGovernsNothing     = "GRAM4071";
+
+	/// <summary>What <see cref="LineBlocksNotCompiled"/> says.</summary>
+	public const string LineBlocksNotCompiledText =
+		"Line blocks are not compiled yet: this grammar holds a block binding ('use X as …') or names " +
+		"'blockline', which the stages after the parser do not read yet.";
 
 	/// <summary>
 	/// A name two imports at one scope both supply, read where neither the scope nor one nearer
@@ -1058,9 +1079,36 @@ sealed partial class GrammarBinder
 				ResolveReference(reference, reference, ns, parameters, csharpValue, inValue);
 				return;
 
-			// What it holds is resolved as anything else is, below.
-			case Expr.Use:
-				TellLineBlocksNotCompiled(expression.At);
+			// A block binding: its opener and its body are resolved as anything else is; its role pattern
+			// too, but there the bare word `indent` is the block's width and names no rule.
+			case Expr.Use(var opener, _, var pattern, var body) use:
+				if (body is null && !_governing.Contains(use))
+					Report(
+						BindingGovernsNothing,
+						"This block binding governs nothing: in its short form it reaches the rest of its " +
+							"sequence, and nothing follows it here. Write 'use … in Body' to bind exactly Body, put " +
+							"the binding in the sequence it governs ('use QuoteMark as prefix & Blocks'), or name " +
+							"the construct with a rule that takes the body as a grammar parameter: " +
+							"'Quoted(body) = use QuoteMark as prefix in body'.",
+						use.At);
+
+				ResolveExpression(opener, ns, parameters);
+
+				if (pattern is not null)
+					ResolveRolePattern(pattern, ns, parameters);
+
+				if (body is not null)
+					ResolveExpression(body, ns, parameters);
+
+				return;
+
+			// A short binding governs the elements after it, so it is told it governs nothing only where
+			// none follows.
+			case Expr.Sequence(var operands):
+				for (var i = 0; i < operands.Count - 1; i++)
+					if (operands[i] is Expr.Use { Body: null } governing)
+						_governing.Add(governing);
+
 				break;
 
 			case Expr.Construct(var pattern, var value):
@@ -1200,25 +1248,106 @@ sealed partial class GrammarBinder
 			ResolveExpression(child, ns, parameters, csharpValue, inValue);
 	}
 
-	/// <summary>Whether this grammar was told <see cref="LineBlocksNotCompiled"/>, which it is once.</summary>
-	bool _toldLineBlocks;
+	/// <summary>The short block bindings that have elements after them in their sequence to govern.</summary>
+	readonly HashSet<Expr> _governing = new(NodeIdentityComparer.Instance);
+
+	/// <summary>The references inside role patterns that are the block width, not a rule.</summary>
+	readonly HashSet<Expr> _widths = new(NodeIdentityComparer.Instance);
 
 	/// <summary>
-	/// <see cref="LineBlocksNotCompiled"/>, once a grammar. Temporary: it goes when the stages after this one
-	/// compile line blocks.
+	/// <c>P</c> of <c>as (P)</c>: resolved as any operand is, but for the block width, which is told where it
+	/// cannot stand.
 	/// </summary>
-	void TellLineBlocksNotCompiled(Location at)
+	void ResolveRolePattern(Expr pattern, GrammarNamespace ns, Dictionary<string, ParameterSymbol> parameters)
 	{
-		if (_toldLineBlocks)
-			return;
+		var place  = WidthPlace(pattern);
+		var hidden = TopLevel(ns).Rules.TryGetValue(BlockWidthWord, out var named) && !named.IsBuiltIn;
 
-		_toldLineBlocks = true;
+		foreach (var width in Widths(pattern))
+		{
+			_widths.Add(width);
 
-		Report(
-			LineBlocksNotCompiled,
-			"Line blocks are not compiled yet: this grammar holds a block binding ('use X as …') or names " +
-				"'blockline', which the stages after the parser do not read yet.",
-			at);
+			if (hidden)
+				Report(
+					BlockWidthMisplaced,
+					$"A rule named '{BlockWidthWord}' hides the block width here: inside 'as (…)' the bare word " +
+						$"'{BlockWidthWord}' is the width, and a rule of that name in the file's top-level namespace " +
+						"cannot be told from it. Rename the rule.",
+					width.At);
+			else if (!ReferenceEquals(width, place))
+				Report(
+					BlockWidthMisplaced,
+					$"The block width '{BlockWidthWord}' is misplaced: inside 'as (…)' it stands alone or as the " +
+						"last alternative of the pattern's choice, as in 'as (BlankRest | indent)'.",
+					width.At);
+		}
+
+		ResolveExpression(pattern, ns, parameters);
+	}
+
+	/// <summary>The word that is the block width inside <c>as (P)</c>.</summary>
+	internal const string BlockWidthWord = "indent";
+
+	/// <summary>
+	/// Whether a reference in a role pattern is the block width: the bare word <c>indent</c>, unqualified,
+	/// with no type arguments. Called, <c>indent(…)</c>, it is a rule's name.
+	/// </summary>
+	internal static bool IsBlockWidth(Expr.Reference reference)
+	{
+		return !reference.IsHost && reference.TypeArguments.Count == 0 &&
+			string.Equals(reference.Name, BlockWidthWord, StringComparison.Ordinal);
+	}
+
+	/// <summary>Every block width in a role pattern, in the order written; a call's target is a name, not one.</summary>
+	internal static IEnumerable<Expr.Reference> Widths(Expr pattern)
+	{
+		var pending = new Stack<Expr>();
+
+		pending.Push(pattern);
+
+		while (pending.Count > 0)
+		{
+			var expression = pending.Pop();
+
+			if (expression is Expr.Reference reference && IsBlockWidth(reference))
+				yield return reference;
+
+			var children = expression is Expr.Call(_, var arguments) ? arguments : Dump.Children(expression);
+
+			for (var i = children.Count - 1; i >= 0; i--)
+				pending.Push(children[i]);
+		}
+	}
+
+	/// <summary>
+	/// The one place in a role pattern where the block width may stand: the whole pattern, or the last
+	/// alternative of its choice, groups seen through; null where neither is a width.
+	/// </summary>
+	static Expr.Reference? WidthPlace(Expr pattern)
+	{
+		var whole = Ungrouped(pattern);
+
+		if (whole is Expr.Choice(var alternatives) && alternatives.Count > 0)
+			whole = Ungrouped(alternatives[alternatives.Count - 1]);
+
+		return whole is Expr.Reference reference && IsBlockWidth(reference) ? reference : null;
+
+		static Expr Ungrouped(Expr expression)
+		{
+			while (expression is Expr.Group(var inner))
+				expression = inner;
+
+			return expression;
+		}
+	}
+
+	/// <summary>The file's top-level namespace: the root a namespace is written in.</summary>
+	GrammarNamespace TopLevel(GrammarNamespace ns)
+	{
+		while (ns.Parent is { } parent && parent != _standard && !ns.IsRoot)
+			ns = parent;
+
+		return ns;
 	}
 
 	void ResolveReference(
@@ -1273,13 +1402,13 @@ sealed partial class GrammarBinder
 		// it is left to that message.
 		var captured = _captures.Contains(reference.Name) && !SuppliedNames.All.Contains(reference.Name);
 
+		// The block width inside a role pattern names no rule (ResolveRolePattern).
+		if (_widths.Contains(reference))
+			return;
+
 		if (Resolve(ns, reference.Name, at) is { } rule)
 		{
 			Bind(rule);
-
-			// The built-in, not a rule of the grammar's own that shadows it.
-			if (rule.IsBuiltIn && Array.IndexOf(LineBlockBuiltIn, rule.Name) >= 0)
-				TellLineBlocksNotCompiled(at);
 		}
 		else if (reportCapture || !captured)
 		{
