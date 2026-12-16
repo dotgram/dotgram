@@ -275,22 +275,35 @@ public sealed class LineBlockGraphTests
 		var told = Assert.Single(Bound(text).Diagnostics);
 
 		Assert.Equal(GrammarBinder.BlockWidthMisplaced, told.Id);
-		Assert.Contains("rename the rule", told.Message, StringComparison.OrdinalIgnoreCase);
+		Assert.Contains("Rename the rule", told.Message, StringComparison.Ordinal);
 	}
 
-	/// <summary>A rule named <c>indent</c> in a namespace is reached qualified; bare, the word is the width.</summary>
+	/// <summary>A rule named <c>indent</c> in a namespace is reached qualified, which is never the width.</summary>
 	[Fact]
 	public void A_namespace_rule_named_indent_is_reached_qualified()
 	{
-		var text = "namespace N\n{\n\tindent = ' '\n\tR = use X as (N.indent | indent) & B\n}\n" + Rules + "parse N.R";
+		var text = "namespace N\n{\n\tindent = ' '\n}\nR = use X as (P | N.indent) & B\nS = use X as (P | indent) & B\n" + Rules + "parse R\nparse S";
 
 		Assert.Empty(Bound(text).Diagnostics);
 
 		var graph = Graph(text);
-		var block = Assert.Single(NodeWalk.Descendants(graph.Bodies[Rule(graph, "R")]).OfType<Node.Block>());
+		var named = Assert.Single(NodeWalk.Descendants(graph.Bodies[Rule(graph, "R")]).OfType<Node.Block>());
+		var width = Assert.Single(NodeWalk.Descendants(graph.Bodies[Rule(graph, "S")]).OfType<Node.Block>());
 
-		Assert.Contains(NodeWalk.Descendants(block.RolePattern!), static node => node is Node.BlockWidth);
-		Assert.Contains(NodeWalk.Descendants(block.RolePattern!), static node => node is Node.Call { Rule.Name: "indent" });
+		Assert.Contains(NodeWalk.Descendants(named.RolePattern!), static node => node is Node.Call { Rule.Name: "indent" });
+		Assert.Contains(NodeWalk.Descendants(width.RolePattern!), static node => node is Node.BlockWidth);
+	}
+
+	/// <summary>A rule or a parameter named <c>indent</c> in view from the pattern could be meant as well as the width.</summary>
+	[Theory]
+	[InlineData("namespace N\n{\n\tindent = '\\t'\n\tR = use X as (P | indent) & B\n}\n", "parse N.R")]
+	[InlineData("Q(indent) = use X as (P | indent) & B\nR = Q(' ')\n", "parse R")]
+	public void A_rule_or_parameter_named_indent_in_view_hides_the_width(string rules, string publication)
+	{
+		var told = Assert.Single(Bound(rules + Rules + publication).Diagnostics);
+
+		Assert.Equal(GrammarBinder.BlockWidthMisplaced, told.Id);
+		Assert.Contains("Rename the rule or the parameter", told.Message, StringComparison.Ordinal);
 	}
 
 	/// <summary>Outside <c>as (P)</c> the word is an ordinary name.</summary>

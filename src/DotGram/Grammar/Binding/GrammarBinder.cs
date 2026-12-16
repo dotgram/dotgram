@@ -135,18 +135,18 @@ sealed partial class GrammarBinder
 
 	/// <summary>
 	/// The block width <c>indent</c> where it cannot stand: inside <c>as (P)</c> anywhere but alone or as
-	/// the last alternative of P's choice, or where a rule named <c>indent</c> in the file's top-level
-	/// namespace would be hidden by it.
+	/// the last alternative of P's choice, or where a rule or a parameter named <c>indent</c> is in view and
+	/// could be meant as well.
 	/// </summary>
 	/// <remarks>Said only where line blocks are read; reported by the code until they are published.</remarks>
-	public const string BlockWidthMisplaced       = "GRAM4070";
+	public const string BlockWidthMisplaced       = "GRAM3027";
 
 	/// <summary>
 	/// A block binding in its short form with nothing after it to govern: last in its sequence, alone
 	/// in a group, an alternative, an argument or a rule body.
 	/// </summary>
 	/// <remarks>Said only where line blocks are read; reported by the code until they are published.</remarks>
-	public const string BindingGovernsNothing     = "GRAM4071";
+	public const string BindingGovernsNothing     = "GRAM3028";
 
 	/// <summary>What <see cref="LineBlocksNotCompiled"/> says.</summary>
 	public const string LineBlocksNotCompiledText =
@@ -1273,8 +1273,9 @@ sealed partial class GrammarBinder
 			return;
 		}
 
+		// A rule or a parameter of the name in view here could be meant as well as the width: never read as either.
 		var place  = WidthPlace(pattern);
-		var hidden = TopLevel(ns).Rules.TryGetValue(BlockWidthWord, out var named) && !named.IsBuiltIn;
+		var hidden = parameters.ContainsKey(BlockWidthWord) || ns.Lookup(BlockWidthWord) is { IsBuiltIn: false };
 
 		foreach (var width in Widths(pattern))
 		{
@@ -1283,9 +1284,9 @@ sealed partial class GrammarBinder
 			if (hidden)
 				Report(
 					BlockWidthMisplaced,
-					$"A rule named '{BlockWidthWord}' hides the block width here: inside 'as (…)' the bare word " +
-						$"'{BlockWidthWord}' is the width, and a rule of that name in the file's top-level namespace " +
-						"cannot be told from it. Rename the rule.",
+					$"A rule or a parameter named '{BlockWidthWord}' is in view here, and inside 'as (…)' the bare word " +
+						$"'{BlockWidthWord}' is the block width: the two cannot be told apart. Rename the rule or the " +
+						"parameter.",
 					width.At);
 			else if (!ReferenceEquals(width, place))
 				Report(
@@ -1325,7 +1326,13 @@ sealed partial class GrammarBinder
 			if (expression is Expr.Reference reference && IsBlockWidth(reference))
 				yield return reference;
 
-			var children = expression is Expr.Call(_, var arguments) ? arguments : Dump.Children(expression);
+			// A binding written inside the pattern has its own role pattern, whose widths are its own.
+			IReadOnlyList<Expr> children = expression switch
+			{
+				Expr.Call(_, var arguments)                => arguments,
+				Expr.Use(var opener, _, _, var body)       => body is null ? [opener] : [opener, body],
+				_                                          => Dump.Children(expression),
+			};
 
 			for (var i = children.Count - 1; i >= 0; i--)
 				pending.Push(children[i]);
@@ -1352,15 +1359,6 @@ sealed partial class GrammarBinder
 
 			return expression;
 		}
-	}
-
-	/// <summary>The file's top-level namespace: the root a namespace is written in.</summary>
-	GrammarNamespace TopLevel(GrammarNamespace ns)
-	{
-		while (ns.Parent is { } parent && parent != _standard && !ns.IsRoot)
-			ns = parent;
-
-		return ns;
 	}
 
 	void ResolveReference(
