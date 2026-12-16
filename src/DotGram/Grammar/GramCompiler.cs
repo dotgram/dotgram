@@ -1048,6 +1048,18 @@ static partial class GramCompiler
 		if (!GrammarNormalizer.HoldsLineBlocks(graph))
 			return null;
 
+		// A block binding where it was written, which may be an argument of another rule's call; the first in the text.
+		var written = graph.Bodies.Values
+			.SelectMany(body => NodeWalk.Reading(body, graph))
+			.OfType<Node.Block>()
+			.Select(block => graph.BlockAt.TryGetValue(block.Site, out var at) ? at : (Location?)null)
+			.Where(static at => at is not null)
+			.OrderBy(static at => at!.Value.Position)
+			.FirstOrDefault();
+
+		if (written is { } binding)
+			return binding;
+
 		foreach (var rule in graph.Rules)
 			if (rule.Declaration is { } declared && graph.Bodies.TryGetValue(rule, out var body) &&
 				NodeWalk.Reading(body, graph).Any(node =>
