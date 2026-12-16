@@ -1554,13 +1554,11 @@ sealed partial class GrammarNormalizer
 					RewriteCall(called, targets, cloneMap, siteName),
 					[.. arguments.Select(child => CloneAndRewrite(child, targets, cloneMap, siteName))]),
 			// A copy of a block binding is another binding, with a site of its own; what it reads is the same.
-			Node.Block block                                                        =>
-				new Node.Block(
-					CloneAndRewrite(block.Opener, targets, cloneMap, siteName),
-					block.Role,
-					block.RolePattern is { } pattern ? CloneAndRewrite(pattern, targets, cloneMap, siteName) : null,
-					CloneAndRewrite(block.Body, targets, cloneMap, siteName),
-					NextBlockSite()),
+			Node.Block block                                                        => CopiedBlock(
+				block,
+				CloneAndRewrite(block.Opener, targets, cloneMap, siteName),
+				block.RolePattern is { } pattern ? CloneAndRewrite(pattern, targets, cloneMap, siteName) : null,
+				CloneAndRewrite(block.Body, targets, cloneMap, siteName)),
 			Node.LineStep (var kind)                                                => new Node.LineStep (kind),
 			Node.BlockWidth                                                         => Node.BlockWidth.Instance,
 			_ => throw new InvalidOperationException($"Unhandled node kind: {node.GetType().Name}"),
