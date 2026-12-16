@@ -8,6 +8,10 @@ CHANGED
 
 - The package is marked AOT-compatible on net10.0: an application that publishes with PublishAot or trims gets no warning from it.
 
+FASTER
+
+- The URL, date-time and URI-template readers no longer pay, on every input, for the bookkeeping that only explaining a refusal needs: about a tenth of their parse. Values, refusals and messages are as before.
+
 0.3.0
 
 Since 0.2.0. The same formats, read the same way on accepted input; refusals that cost more than linear time are gone, and a few readers follow their RFC more closely.
