@@ -9,6 +9,8 @@
 --- GRAM2028 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM2029 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM3026 said only where line blocks are read, an internal compiler option the editor never sets; temporary, until the later stages compile them
+--- GRAM4070 said only where line blocks are read, an internal compiler option the editor never sets
+--- GRAM4071 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM4057 no grammar is known to reach it that is not refused already (GRAM4002); it guards the first-set fixed point against going round
 --- GRAM4054 the shared-recursion analysis is a second on a grammar of a thousand rules; the editor leaves it to the build (GramCompilerOptions.AnalyseSharedRecursion)
 --- GRAM4068 said by the shared-recursion analysis, which the editor leaves to the build (GramCompilerOptions.AnalyseSharedRecursion)
