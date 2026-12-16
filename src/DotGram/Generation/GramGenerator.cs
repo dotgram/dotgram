@@ -37,6 +37,16 @@ sealed class GramGenerator : IIncrementalGenerator
 		return type.ToDisplayString().Replace('<', '_').Replace('>', '_') + (suffix is { Length: > 0 } ? "." + suffix : "");
 	}
 
+	/// <summary>
+	/// The budget past which the parsers of this generator remember where the units of their rules failed
+	/// (GramCompilerOptions.MemoUnitBudget); null, as every build has it, writes none of it. Set by the tests that
+	/// hold a parser with it to the parser without, on the generator they make: nothing of a build reaches it.
+	/// </summary>
+	internal int? MemoUnitBudget { get; init; }
+
+	/// <summary>Whether the parsers of this generator tell a hook how much work a reading made (GramCompilerOptions.MeasureUnitWork).</summary>
+	internal bool MeasureUnitWork { get; init; }
+
 	const string GramFileExtension = ".gram";
 
 	/// <summary>What the name of a class of this compilation begins with as an include names it.</summary>
@@ -267,7 +277,8 @@ sealed class GramGenerator : IIncrementalGenerator
 		var attributes = context.CompilationProvider.Select(static (compilation, _) =>
 			(MaybeNullWhen: Sees(compilation, MaybeNullWhenAttribute), StringSyntax: Sees(compilation, StringSyntaxAttribute)));
 
-		var counting = context.ParseOptionsProvider.Combine(tracing).Combine(attributes).Select(static (both, _) =>
+		// The two the tests set on the generator itself are read here, so this one is not static.
+		var counting = context.ParseOptionsProvider.Combine(tracing).Combine(attributes).Select((both, _) =>
 		{
 			var (input, seen) = both;
 
@@ -284,6 +295,8 @@ sealed class GramGenerator : IIncrementalGenerator
 				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
 				MaybeNullWhen =  seen.MaybeNullWhen,
 				StringSyntax  =  seen.StringSyntax,
+				UnitBudget    =  MemoUnitBudget,
+				MeasuresUnits =  MeasureUnitWork,
 			};
 		});
 
@@ -673,6 +686,12 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether the compilation sees <c>StringSyntaxAttribute</c> (GramCompilerOptions.StringSyntax).</summary>
 		public bool StringSyntax { get; init; }
+
+		/// <summary>The budget of the memo of units, or null where there is none (GramCompilerOptions.MemoUnitBudget).</summary>
+		public int? UnitBudget { get; init; }
+
+		/// <summary>Whether a reading's work is told to a hook (GramCompilerOptions.MeasureUnitWork).</summary>
+		public bool MeasuresUnits { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -1736,6 +1755,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			CountRules         = counting.Counts,
 			MemoiseFailures    = counting.Memoises,
 			MemoiseSuccesses   = counting.Keeps,
+			MemoUnitBudget     = counting.UnitBudget,
+			MeasureUnitWork    = counting.MeasuresUnits,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,

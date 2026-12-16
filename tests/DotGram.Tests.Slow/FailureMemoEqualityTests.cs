@@ -112,7 +112,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>One publication asked of a text, with the places the random draws chose for it.</summary>
-	readonly record struct Ask(string Name, string Text, int Cut, int At, int Length)
+	internal readonly record struct Ask(string Name, string Text, int Cut, int At, int Length)
 	{
 		/// <summary>Draws the cut, the place and the window the way a single pass over the plan would, so that the plan is the same whichever thread reads it.</summary>
 		public static Ask Draw(string name, string text, Random random)
@@ -130,7 +130,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	/// plan: the answers compared are the ones a single pass would have compared, and the differences
 	/// are told in its order.
 	/// </summary>
-	static (int Count, List<string> Wrong) Read(Type with, Type without, List<Ask> plan)
+	internal static (int Count, List<string> Wrong) Read(Type with, Type without, List<Ask> plan)
 	{
 		var count = 0;
 		var wrong = new List<string>();
@@ -259,7 +259,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>Every publication of a parser that answers with a match.</summary>
-	static List<string> Publications(Type parser)
+	internal static List<string> Publications(Type parser)
 	{
 		return
 		[
@@ -274,7 +274,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The nests the memo is for, at fifty levels, with the publication each is read by in T-SQL.</summary>
-	static IEnumerable<(string Name, string Text)> Nests(bool Tsql)
+	internal static IEnumerable<(string Name, string Text)> Nests(bool Tsql)
 	{
 		const int n = 50;
 
@@ -300,7 +300,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The T-SQL corpus, as the round trip cuts it.</summary>
-	static List<string> Statements()
+	internal static List<string> Statements()
 	{
 		return _statements.Value;
 	}
@@ -313,7 +313,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	}
 
 	/// <summary>The string literals of the SQL tests whose file names begin so.</summary>
-	static IEnumerable<string> Harvested(string prefix, [CallerFilePath] string here = "")
+	internal static IEnumerable<string> Harvested(string prefix, [CallerFilePath] string here = "")
 	{
 		var tests = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "DotGram.Sql.Tests"));
 		var found = new SortedSet<string>(StringComparer.Ordinal);

@@ -3908,6 +3908,9 @@ static partial class CSharpEmitter
 				return KeptCount++;
 			}
 			// </kept>
+			// <units>
+			/*UNITS*/
+			// </units>
 
 			#if DOTGRAM_CHECKS
 

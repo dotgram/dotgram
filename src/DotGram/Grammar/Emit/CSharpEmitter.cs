@@ -397,6 +397,8 @@ static partial class CSharpEmitter
 			// Over tokens only, which the machine asks itself (Machine.Memo.cs).
 			MemoisesFailures  = options.MemoiseFailures,
 			MemoisesSuccesses = options.MemoiseSuccesses,
+			UnitBudget        = options.MemoUnitBudget,
+			MeasuresUnitWork  = options.MeasureUnitWork,
 			SharedChoices     = sharedChoices,
 		};
 
@@ -1531,8 +1533,13 @@ static partial class CSharpEmitter
 			// And its form for a parser that reads tokens.
 			var namedKinds = machines.Exists(static compiled => compiled.Direct && compiled.Machine.OverKinds && compiled.Plan.Sites?.All().Any(static place => place.Site is LexemeSite) == true);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
+			// The store of the memo's units, where some reader wrote to it, and how its readings end (Support.MemoUnits.cs).
+			var units    = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits);
+			var measured = machines.Exists(static compiled => compiled.Direct && compiled.Machine.MeasuresUnitWork);
+
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
+				.Replace("\t/*UNITS*/", (MemoUnitsSupport + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
 				.Replace("/*TIEDHERE*/", Machine.TiedHere)
 				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
@@ -7042,6 +7049,10 @@ file.Line("return spare;");
 					$"; kept {kept.Count}" +
 					(kept.Count > 0 ? ": " + string.Join(", ", kept) : "") +
 					(machine.KeptAlwaysWhy is { } always ? "; every success stored: " + always : ""));
+
+			// And the units of the memo, where the machine was asked for them (Machine.MemoUnits.cs).
+			foreach (var line in machine.UnitLines(Read(one)))
+				lines.Add(line);
 		}
 	}
 

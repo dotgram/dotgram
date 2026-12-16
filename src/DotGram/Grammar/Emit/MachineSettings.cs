@@ -187,6 +187,12 @@ sealed record MachineSettings
 	/// <summary>Whether the reader may remember where its rules succeeded (<see cref="GramCompilerOptions.MemoiseSuccesses"/>).</summary>
 	public bool MemoisesSuccesses { get; init; }
 
+	/// <summary>The budget past which the reader remembers where its units failed, or null where it remembers none (<see cref="GramCompilerOptions.MemoUnitBudget"/>).</summary>
+	public int? UnitBudget { get; init; }
+
+	/// <summary>Whether the reader tells a hook how many entries of its recursion a reading made (<see cref="GramCompilerOptions.MeasureUnitWork"/>).</summary>
+	public bool MeasuresUnitWork { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

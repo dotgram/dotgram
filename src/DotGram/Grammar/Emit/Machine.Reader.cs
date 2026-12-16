@@ -410,6 +410,9 @@ sealed partial class Machine
 		// Which rules remember where they failed, knowing which of them give back (Machine.Memo.cs).
 		ChooseMemo(rules);
 
+		// And where their units fail, where the machine was asked to (Machine.MemoUnits.cs).
+		ChooseUnits(rules);
+
 		// The first pass asked the carrier about its calls, and the carrier asked demand — before the
 		// rules that give back were known, so without them (GivingBack). Forgotten here, on both
 		// sides, so that the readers are written against the report that has them.
@@ -601,7 +604,9 @@ sealed partial class Machine
 
 				reader.Memoised = slot >= 0 && Tracing is not null;
 
-				var body = slot >= 0 ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
+				// A rule that is a unit of the memo and no entry of the recursion is written whole first as well (Machine.MemoUnits.cs).
+				var unit = slot < 0 && !tape && !checks ? UnitOf(rule) : null;
+				var body = slot >= 0 || unit is not null ? reader.Render(_graph.Bodies[rule], FollowOf(rule)) : null;
 
 				if (body is not null && !body.Contains(Tracing is null ? "return -1;" : "goto Failed;", StringComparison.Ordinal))
 					slot = -1;
@@ -637,7 +642,7 @@ sealed partial class Machine
 
 					if (body is null)
 						reader.Render(file, _graph.Bodies[rule], FollowOf(rule));
-					else if (slot < 0 || !MemoBody(file, rule, slot, body))
+					else if (unit is not null ? !UnitRule(file, unit, body) : slot < 0 || !MemoBody(file, rule, slot, body))
 						file.Write(body);
 				}
 
@@ -954,6 +959,9 @@ sealed partial class Machine
 		file.Line("if (StackLow_DotGram())");
 		file.Then($"return Deepen_DotGram(pos, {DeepOf(rule)}{power});");
 		file.Line();
+
+		// After the probe, so that an entry carried onto another stack is counted once, there (Machine.MemoUnits.cs).
+		UnitWorked(file);
 	}
 
 	/// <summary>Which of the rules that probe the stack this one is, for the switch that resumes it.</summary>
@@ -2021,6 +2029,8 @@ sealed partial class Machine
 			if (Memoises)
 				MemoFailedMethod(header, _looks);
 
+			UnitMethods(header, _looks);
+
 			if (Probes)
 				RenderDeepening(header, state, registers);
 
@@ -2115,6 +2125,8 @@ sealed partial class Machine
 				if (Memoises)
 					MemoBegun(file);
 
+				UnitsBegun(file);
+
 				file.Line($"var reader = new {ReaderStruct}(text{(_readerWays ? ", ways" : "")}{Carrier.ReaderArgument}{WholeArgument});");
 				file.Line();
 				file.Line("reader.failure = failure;");
@@ -2144,6 +2156,7 @@ sealed partial class Machine
 				file.Line();
 				file.Line($"var end = reader.{CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule))}(pos{asked});");
 				file.Line();
+				UnitsEnded(file);
 				file.Line("failure = reader.failure;");
 				file.Line();
 
@@ -5050,6 +5063,14 @@ sealed partial class Machine
 			var written = apart.Render(part, following);
 			ObservedOpen |= apart.ObservedOpen;
 			_pushed      |= apart._pushed;
+
+			// A part that is a unit of the memo asks where it begins whether it failed here already, and says so where
+			// it fails (Machine.MemoUnits.cs): written before what it is handed is settled, since it names what its key takes.
+			if (!analyzing)
+				written = machine.UnitPart(
+					part, written, _climbs,
+					_ceils && (Mentions(">= ceiling)", written, apart.Parts) || Mentions(", ceiling", written, apart.Parts)),
+					_positions || _guarded);
 
 			// The ceiling only to a part that reads it or hands it on, as the strength is to every
 			// part: a parameter nothing reads is a warning in the consumer's analysis.
