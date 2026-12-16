@@ -727,9 +727,13 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Comment(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				var ro0 = failure.OutOfInput;
 				failure.Looking++;
-				var q0 = ReadPart1_Comment(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '*') ? ReadPart1_Comment(p) : -1;
 				failure.Looking--;
 				failure.OutOfInput = ro0;
 
@@ -852,8 +856,12 @@ namespace DotGram.Snapshots
 			public int ReadPart0_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				failure.Looking++;
-				var q0 = ReadPart1_Std_Quoted_0(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '\'') ? ReadPart1_Std_Quoted_0(p) : -1;
 				failure.Looking--;
 
 
@@ -942,8 +950,12 @@ namespace DotGram.Snapshots
 			public int ReadPart3_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var c = '\0';
+				var text = this.text;
 				failure.Looking++;
-				var q0 = ReadPart4_Std_Quoted_0(p);
+				var open0 = (uint)p < (uint)text.Length;
+				if (open0) c = text[p];
+				var q0 = !open0 || (c == '\'') ? ReadPart4_Std_Quoted_0(p) : -1;
 				failure.Looking--;
 
 
