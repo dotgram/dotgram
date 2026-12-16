@@ -9,8 +9,8 @@
 --- GRAM2028 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM2029 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM3026 said only where line blocks are read, an internal compiler option the editor never sets; temporary, until the later stages compile them
---- GRAM4070 said only where line blocks are read, an internal compiler option the editor never sets
---- GRAM4071 said only where line blocks are read, an internal compiler option the editor never sets
+--- GRAM3027 said only where line blocks are read, an internal compiler option the editor never sets
+--- GRAM3028 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM4072 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM4073 said only where line blocks are read, an internal compiler option the editor never sets
 --- GRAM4074 said only where line blocks are read, an internal compiler option the editor never sets

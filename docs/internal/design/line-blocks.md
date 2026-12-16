@@ -162,9 +162,11 @@ The other words:
   unaffected elsewhere. `parse X as Name` keeps `as` as its alias; a binding is not a directive's target (a directive
   takes a quantified core, never an element), and `parse (use QuoteMark as prefix & Blocks) as Quote` reads both: `as`
   after `use X` is the role, `as` after `)` the alias.
-- **`indent` inside `as (P)`** is the width (section 4.3). A rule named `indent` in a namespace is reached there
-  qualified (`Ns.indent`); one in the file's top-level namespace has no qualifier, so where such a rule exists a bare
-  `indent` inside `as (P)` is refused with a message asking to rename the rule — never silently read as either.
+- **`indent` inside `as (P)`** is the width (section 4.3). Where a rule or a grammar parameter named `indent` is in
+  view from the pattern — in its namespace, an enclosing one or an import, or among the rule's parameters — a bare
+  `indent` inside `as (P)` could mean either, and is refused with a message asking to rename the rule or the
+  parameter — never silently read as either. A rule named `indent` in another namespace is reached qualified
+  (`Ns.indent`), which is never the width.
 - **`blockline`** (and `lazyline`, section 6.2) are built-in rules, beside `eol` and `eof`: a rule of the same name
   shadows the built-in, as every built-in can be shadowed, and keeps working.
 - **`use` and `using`** never meet: `using X;` imports at file level, `use` binds inside a rule body.
@@ -469,7 +471,7 @@ neither catalogued nor listed in `diagnostics.md` — and every text below is a 
 | A short binding that governs nothing: last in its sequence, alone in a group or a rule | Error | write `use … in Body`, put it in the sequence it governs, or use a rule with a grammar parameter |
 | `recover` on X, or anywhere a binding's scope reaches | Error | a limit of this version, said as one |
 | X or P holds what a prefix may not: a capture, guard, host call, binding or back-reference; reaches itself, a line step or a binding; a look that can pass the line's end; an unbounded reach other than a run of one class. Reported at the call site for a specialised library rule | Error | what a prefix may hold, and which part of this one is not |
-| `indent` used wrongly: outside `as (P)`; not alone or last in P's choice; a top-level rule named `indent` hides the width inside `as (P)` | Error | per case |
+| `indent` used wrongly inside `as (P)`: not alone or last in P's choice; a rule or a parameter named `indent` in view, which the width would hide (outside `as (P)` the word is an ordinary name) | Error | per case |
 | `blockline` or `lazyline` inside `trivia` | Error | a line step is the grammar's, not trivia's |
 | A grammar with a binding asked to be read over tokens, asked for a streamed form, or asked to be lowered flat on the engine | Error | a limit of this version, with the reason |
 | A binding reachable after `lazyline` before the next `blockline` | Error | a lazy line continues the blocks it found; it cannot open one |
