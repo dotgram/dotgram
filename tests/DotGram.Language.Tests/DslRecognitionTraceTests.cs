@@ -397,6 +397,11 @@ public sealed class DslRecognitionTraceTests
 			[typeof(Node.Construct)] = [(new Node.Construct(a, Construction.Sequence.Instance), "a", success)],
 			[typeof(Node.External)]  = [(new Node.External("Read"), "a", unsupported)],
 			[typeof(Node.Call)]      = [(new Node.Call(other, []), "a", success), (new Node.Call(other, []), "b", failure)],
+
+			// Line blocks: the editor parses with them off, and its interpreter does not read them.
+			[typeof(Node.Block)]      = [(new Node.Block(b, BlockRole.Prefix, null, a, 0), "ba", unsupported)],
+			[typeof(Node.LineStep)]   = [(new Node.LineStep(LineStepKind.Block), "\na", unsupported)],
+			[typeof(Node.BlockWidth)] = [(Node.BlockWidth.Instance, "", unsupported)],
 		};
 
 		var kinds = typeof(Node).Assembly.GetTypes()
