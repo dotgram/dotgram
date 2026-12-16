@@ -189,10 +189,10 @@ public sealed class TraceCostTests(ITestOutputHelper output)
 
 		for (var i = 0; i < 3; i++)
 		{
-			var clock = Stopwatch.StartNew();
+			var mark = OwnClock.Start();
 
 			why  = target.Traced(text);
-			best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
+			best = Math.Min(best, OwnClock.Since(mark).Own.TotalMilliseconds);
 		}
 
 		output.WriteLine($"{text.Length} characters: explained in {best:F1} ms, {why!.Stacks.Length} paths: {why.Message}");

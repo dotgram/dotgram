@@ -1,18 +1,18 @@
 using System;
-using System.Diagnostics;
 
 namespace DotGram.Tests;
 
 /// <summary>
-/// The fewest milliseconds of repeated readings, for a guard against a cost that grows with the
-/// input.
+/// The fewest milliseconds of repeated readings, each on <see cref="OwnClock"/>, for a guard against a
+/// cost that grows with the input.
 /// </summary>
 /// <remarks>
 /// One reading beside other tests, which compile and collect all the while, can fall behind a
 /// stalled scheduler or a collection and cost several times what it costs alone, and the guard then
-/// fails on time that is not the regression. A cost that grows with the input is in every reading,
-/// so the fewest of enough of them is the figure the code itself costs, and the limit stays as
-/// strict as it was.
+/// fails on time that is not the regression. Each reading is timed without the collections and the
+/// wait for a processor that fell in it, and what is left of a slow stretch, a cost that grows with
+/// the input does not leave: it is in every reading, so the fewest of enough of them is the figure the
+/// code itself costs, and the limit stays as strict as it was.
 /// </remarks>
 static class Fewest
 {
@@ -28,11 +28,7 @@ static class Fewest
 
 		for (var round = 0; round < MaxRounds && steady < 3; round++)
 		{
-			var watch = Stopwatch.StartNew();
-
-			run();
-
-			var took = watch.Elapsed;
+			var took = OwnClock.Time(run);
 
 			if (took < best - best / 100)
 				steady = 0;

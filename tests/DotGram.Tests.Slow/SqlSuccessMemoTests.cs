@@ -728,7 +728,7 @@ public abstract class SqlSuccessMemoTests(ITestOutputHelper output)
 			thread.Start();
 
 			// A reading that outlives this wait goes on adding to the counters, and nothing read from them afterwards means anything.
-			if (!thread.Join(TimeSpan.FromSeconds(30)))
+			if (!OwnClock.Within(TimeSpan.FromSeconds(30), thread.Join))
 			{
 				// The reading without the memo only informs: it is marked and its type given up. The one the guard is about fails.
 				if (informative)

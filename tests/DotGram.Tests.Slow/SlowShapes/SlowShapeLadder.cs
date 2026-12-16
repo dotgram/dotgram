@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -204,10 +203,10 @@ static class SlowShapeLadder
 		{
 			try
 			{
-				var watch = Stopwatch.StartNew();
+				var mark = OwnClock.Start();
 
 				match   = read.Invoke(null, [text]);
-				elapsed = watch.Elapsed;
+				elapsed = OwnClock.Since(mark).Own;
 			}
 			catch (Exception e)
 			{

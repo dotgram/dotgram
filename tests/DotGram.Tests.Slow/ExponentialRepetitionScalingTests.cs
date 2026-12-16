@@ -298,7 +298,7 @@ public sealed class ExponentialRepetitionScalingTests
 
 		var steps = 0;
 		var bytes = 0L;
-		var watch = Stopwatch.StartNew();
+		var mark  = OwnClock.Start();
 
 		OnThread(
 			() =>
@@ -309,7 +309,9 @@ public sealed class ExponentialRepetitionScalingTests
 			},
 			1 << 20);
 
-		Said($"seed {seed}, depth {depth}, {root}: {result!.Loops} loops, {result.Skipped} skipped, {result.Found.Count} told, {steps} steps, {bytes} bytes, {watch.Elapsed.TotalMilliseconds:F1} ms");
+		var spent = OwnClock.Since(mark);
+
+		Said($"seed {seed}, depth {depth}, {root}: {result!.Loops} loops, {result.Skipped} skipped, {result.Found.Count} told, {steps} steps, {bytes} bytes, {spent}");
 
 		var planted = Assert.Single(result.Found, static one => one.Rule.Name == "P");
 
@@ -322,8 +324,8 @@ public sealed class ExponentialRepetitionScalingTests
 		// Half a second, and twenty microseconds a step: what an uncounted walk down ten thousand
 		// rules, or every path of a diamond, would overrun.
 		Assert.True(
-			watch.Elapsed.TotalMilliseconds <= 500 + steps * 0.02,
-			$"{watch.Elapsed.TotalMilliseconds:F0} ms for {steps} steps");
+			spent.Own.TotalMilliseconds <= 500 + steps * 0.02,
+			$"{spent} for {steps} steps");
 	}
 
 	static void OnThread(Action run, int stack)

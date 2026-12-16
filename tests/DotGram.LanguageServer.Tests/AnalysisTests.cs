@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 using DotGram.Grammar;
 using DotGram.Language;
+using DotGram.Tests;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -89,7 +90,7 @@ public sealed class AnalysisTests
 		await client.DiagnosticsAsync(uri, 1);
 		await client.SettleAsync();
 
-		var watch = Stopwatch.StartNew();
+		var mark = OwnClock.Start();
 
 		client.Scheduler.Delays.Clear();
 
@@ -100,7 +101,7 @@ public sealed class AnalysisTests
 		});
 		await client.DiagnosticsAsync(uri, 2);
 
-		var elapsed  = watch.Elapsed;
+		var elapsed  = OwnClock.Since(mark).Own;
 		var analysis = client.Server.Document(uri)!.Session.Result!.Timing.Total;
 
 		TestContext.Current.TestOutputHelper?.WriteLine(

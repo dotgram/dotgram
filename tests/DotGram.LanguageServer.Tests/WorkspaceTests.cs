@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using DotGram.Language;
+using DotGram.Tests;
 
 using Xunit;
 
@@ -473,7 +474,7 @@ public sealed class WorkspaceTests : IDisposable
 		// what the deadline below runs out on.
 		FolderWorkspace.Create([_folder], static _ => { }, TestContext.Current.CancellationToken).Workspace.Dispose();
 
-		var watch = System.Diagnostics.Stopwatch.StartNew();
+		var mark = OwnClock.Start();
 
 		try
 		{
@@ -495,8 +496,11 @@ public sealed class WorkspaceTests : IDisposable
 				TimeSpan.FromSeconds(1),
 				maxEvaluation: bound);
 
+			var spent = OwnClock.Since(mark);
+
 			Assert.True(entered.IsSet, "The reading was given up before it evaluated.");
-			Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"The reading was let go after {watch.Elapsed.TotalSeconds:F1} s.");
+
+			Assert.True(spent.Own < TimeSpan.FromSeconds(30), $"The reading was let go after {spent}.");
 			Assert.False(workspace.Hosts);
 			Assert.Contains(said, static message => message.Contains("the workspace took longer than", StringComparison.Ordinal));
 		}

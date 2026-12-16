@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Linq;
 
 using DotGram.Grammar;
@@ -78,10 +77,10 @@ public sealed class ParserLadderTests
 		for (var depth = 1; depth <= 40; depth++)
 		{
 			var grammar = Grammar(shape, depth);
-			var watch   = Stopwatch.StartNew();
+			var mark    = OwnClock.Start();
 
 			var parsed  = GramCompiler.Read(grammar, RoslynCSharpScanner.Instance);
-			var elapsed = watch.Elapsed;
+			var elapsed = OwnClock.Since(mark).Own;
 
 			// A grammar that reads: one recovered from would be timed on the recovery.
 			Assert.True(

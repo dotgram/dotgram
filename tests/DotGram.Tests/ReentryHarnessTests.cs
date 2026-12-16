@@ -52,14 +52,18 @@ namespace DotGram.Tests;
 public sealed class ReentryHarnessTests
 {
 	// Not thread-static: a reading carried onto a stack of its own goes on on another thread, and has to find the count
-	// and the clock it began with there. Each parser is read by one thread at a time.
+	// and the clock it began with there. Each parser is read by one thread at a time. The clock leaves out the process's
+	// pauses for collections, which stop the reading without being its work: beside the other test classes they last
+	// seconds, and a reading that ends was told it went round.
 	const string Counter = """
 		static int calls;
 		static long since;
+		static System.TimeSpan paused;
 		public static int Cap = 1000;
 		public static long Ticks = System.Diagnostics.Stopwatch.Frequency / 2;
-		public static void Reset() { calls = 0; since = System.Diagnostics.Stopwatch.GetTimestamp(); }
-		static void Count() { if (++calls > Cap || System.Diagnostics.Stopwatch.GetTimestamp() - since > Ticks) throw new System.InvalidOperationException("went round"); }
+		public static void Reset() { calls = 0; since = System.Diagnostics.Stopwatch.GetTimestamp(); paused = System.GC.GetTotalPauseDuration(); }
+		static void Count() { if (++calls > Cap || Spent() > Ticks) throw new System.InvalidOperationException("went round"); }
+		static long Spent() { return System.Diagnostics.Stopwatch.GetTimestamp() - since - (long)((System.GC.GetTotalPauseDuration() - paused).TotalSeconds * System.Diagnostics.Stopwatch.Frequency); }
 		""";
 
 	const string Context = """

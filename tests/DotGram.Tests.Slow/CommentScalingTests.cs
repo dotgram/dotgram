@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -122,11 +121,9 @@ public sealed class CommentScalingTests
 
 		for (var round = 0; round < 7; round++)
 		{
-			var watch = Stopwatch.StartNew();
+			var took = OwnClock.Time(() => read());
 
-			_ = read();
-
-			least = Math.Min(least, watch.Elapsed.TotalMilliseconds);
+			least = Math.Min(least, took.TotalMilliseconds);
 		}
 
 		return least;

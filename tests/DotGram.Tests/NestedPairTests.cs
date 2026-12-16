@@ -362,14 +362,17 @@ public sealed class NestedPairTests
 		Assert.True(EmittedCode.Match(cut, "Grammar", "TryParseStart", many).IsSuccess);
 		Assert.False(EmittedCode.Match(cut, "Grammar", "TryParseStart", open).IsSuccess);
 
-		// Linear cost, held as a ratio and not as a time: the fewest of repeated readings at a size and at four
-		// times it, on the same machine at the same moment. A reader that came back over the text for each
-		// bracket would take sixteen times as long, and one that does not takes about four; a slow or loaded
-		// machine moves both readings alike. (The scanner's loop has no entry counter to count instead.)
-		var small = Fewest.Of(() => ReadBoth(cut, 50_000), TimeSpan.Zero);
-		var large = Fewest.Of(() => ReadBoth(cut, 200_000), TimeSpan.Zero);
+		// Linear cost, held as a ratio and not as a time: a size and four times it, timed in alternating rounds
+		// on the clock of the reading itself (ScalingClock). A reader that came back over the text for each
+		// bracket would take sixteen times as long, and one that does not takes about four. Timed one size after
+		// the other on the wall clock, a stretch of collections beside the large size alone read 13 ms against
+		// 1,365 ms in a full run. (The scanner's loop has no entry counter to count instead.)
+		var reading = ScalingClock.Settle(() => ReadBoth(cut, 50_000), () => ReadBoth(cut, 200_000), 8);
 
-		Assert.True(large < small * 8, $"{small.TotalMilliseconds:F0} ms at 50,000 brackets, {large.TotalMilliseconds:F0} ms at 200,000");
+		Assert.True(
+			reading.Within,
+			$"{reading.Shorter / 1000:F1} ms at 50,000 brackets, {reading.Longer / 1000:F1} ms at 200,000: {reading.Ratio:F1} times, " +
+			$"against a bound of 8, on every one of {ScalingClock.Attempts} measurements ({reading.Readings}).");
 	}
 
 	/// <summary>

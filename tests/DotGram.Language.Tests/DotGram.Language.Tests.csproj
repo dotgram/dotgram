@@ -33,6 +33,7 @@
 	<ItemGroup>
 		<!-- The compiler of emitted code, written once in DotGram.Tests. -->
 		<Compile Include="..\DotGram.Tests\EmittedCode.cs" Link="Shared\EmittedCode.cs" />
+		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="Shared\OwnClock.cs" />
 	</ItemGroup>
 
 </Project>

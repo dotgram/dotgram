@@ -25,6 +25,8 @@
 	<ItemGroup>
 		<Compile Include="..\DotGram.Tests\ShippedPages.cs" Link="ShippedPages.cs" />
 		<Compile Include="..\DotGram.Tests\SourceRoot.cs" Link="SourceRoot.cs" />
+		<!-- How the one timed guard here reads a time that a loaded machine cannot decide. -->
+		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="OwnClock.cs" />
 	</ItemGroup>
 
 </Project>

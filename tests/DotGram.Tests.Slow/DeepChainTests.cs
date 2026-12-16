@@ -225,13 +225,15 @@ public sealed class DeepChainTests
 		Assert.False(compiled.HasErrors, string.Join("\n", compiled.Diagnostics));
 
 		var assembly = EmittedCode.Compile(Assert.Single(compiled.Sources).Text);
-		var watch    = System.Diagnostics.Stopwatch.StartNew();
+		var mark     = OwnClock.Start();
 
 		Assert.False(EmittedCode.Match(assembly, "Grammar", "TryParseR", new string('a', 20)).IsSuccess);
 		Assert.True(EmittedCode.Match(assembly, "Grammar", "TryParseR", new string('a', 20) + "z").IsSuccess);
 
+		var spent = OwnClock.Since(mark);
+
 		// Two to the twenty-two ways of reading each character, had the choices been kept.
-		Assert.True(watch.Elapsed.TotalSeconds < 5, $"{watch.Elapsed.TotalMilliseconds:F0} ms");
+		Assert.True(spent.Own.TotalSeconds < 5, spent.ToString());
 	}
 
 	/// <summary>

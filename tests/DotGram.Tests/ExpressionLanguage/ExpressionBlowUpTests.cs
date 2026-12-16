@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Threading;
 
 using DotGram.ExpressionLanguage;
@@ -83,14 +82,14 @@ public sealed class ExpressionBlowUpTests
 	public void An_unclosed_string_is_refused_at_once(string opens, string piece)
 	{
 		var text  = "(int x) => " + opens + Repeated(piece, 64);
-		var watch = Stopwatch.StartNew();
-
+		var mark  = OwnClock.Start();
 		var match = ExpressionParser.TryParse(text);
+		var spent = OwnClock.Since(mark);
 
 		Assert.False(match.IsSuccess);
 		Assert.True(
-			watch.Elapsed.TotalSeconds < 5,
-			$"{opens} with 64 of `{piece}` after it took {watch.Elapsed.TotalSeconds:F1} s.");
+			spent.Own.TotalSeconds < 5,
+			$"{opens} with 64 of `{piece}` after it took {spent}.");
 	}
 
 	[Theory]

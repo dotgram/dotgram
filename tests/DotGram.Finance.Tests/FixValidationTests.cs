@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 
 using DotGram.Finance.Fix;
 using DotGram.Finance.Fix.Fix44;
+using DotGram.Tests;
 
 using Xunit;
 
@@ -359,10 +360,10 @@ public sealed class FixValidationTests
 
 			for (var run = 0; run < 3; run++)
 			{
-				var watch = System.Diagnostics.Stopwatch.StartNew();
+				var mark  = OwnClock.Start();
 				var found = message.Validate(Fix44Context.Default).Count(one => one.Rule == FixRule.LengthFieldNotBeforeData);
 
-				best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+				best = Math.Min(best, OwnClock.Since(mark).Own.TotalMilliseconds);
 				Assert.Equal(expected, found);
 			}
 

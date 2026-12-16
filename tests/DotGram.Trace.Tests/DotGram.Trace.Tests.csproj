@@ -22,6 +22,7 @@
 	<ItemGroup>
 		<!-- How a ratio of two timings is read so that a loaded machine cannot decide it: written for the scaling classes. -->
 		<Compile Include="..\DotGram.Tests.Slow\ScalingClock.cs" Link="Shared\ScalingClock.cs" />
+		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="Shared\OwnClock.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

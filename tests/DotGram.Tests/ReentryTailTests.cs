@@ -248,10 +248,13 @@ public sealed class ReentryTailTests
 
 		foreach (var over in new[] { typeof(TextReader), typeof(Stream) })
 		{
-			var watch = Stopwatch.StartNew();
+			var mark = OwnClock.Start();
 
 			Assert.StartsWith("no@0 NoMatch", Answer(parser, input, over), StringComparison.Ordinal);
-			Assert.True(watch.Elapsed.TotalSeconds < 30, $"{over.Name}: {watch.Elapsed}");
+
+			var spent = OwnClock.Since(mark);
+
+			Assert.True(spent.Own.TotalSeconds < 30, $"{over.Name}: {spent}");
 		}
 	}
 

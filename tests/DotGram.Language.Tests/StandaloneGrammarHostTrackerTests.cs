@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using DotGram.Tests;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -427,7 +429,7 @@ public sealed class StandaloneGrammarHostTrackerTests : IDisposable
 		/// </summary>
 		void Unlocked(string service)
 		{
-			if (_tracker is { } tracker && !Task.Run(() => tracker.Kept).Wait(TimeSpan.FromSeconds(10)))
+			if (_tracker is { } tracker && !OwnClock.Within(TimeSpan.FromSeconds(10), Task.Run(() => tracker.Kept).Wait))
 				CalledUnderLock.Add(service);
 		}
 

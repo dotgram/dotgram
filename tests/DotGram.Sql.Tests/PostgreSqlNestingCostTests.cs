@@ -6,6 +6,8 @@ using System.Threading;
 
 using DotGram.Sql.PostgreSql;
 
+using DotGram.Tests;
+
 using Xunit;
 
 namespace DotGram.Sql.Tests;
@@ -242,7 +244,7 @@ public sealed class PostgreSqlNestingCostTests
 
 		thread.Start();
 
-		var finished = thread.Join(Watchdog);
+		var finished = OwnClock.Within(Watchdog, thread.Join);
 
 		return (finished, read, allocated);
 	}

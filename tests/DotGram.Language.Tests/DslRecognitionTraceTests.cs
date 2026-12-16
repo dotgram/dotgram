@@ -567,7 +567,7 @@ public sealed class DslRecognitionTraceTests
 		thread.IsBackground = true;
 		thread.Start();
 
-		Assert.True(thread.Join(System.TimeSpan.FromSeconds(30)), "the interpreter followed every division of the text");
+		Assert.True(OwnClock.Within(System.TimeSpan.FromSeconds(30), thread.Join), "the interpreter followed every division of the text");
 		Assert.Equal(DslRecognitionStatus.Failure, result!.Status);
 		Assert.Equal(200, result.FailurePosition);
 	}
