@@ -18,9 +18,13 @@ sealed partial class Machine
 			return;
 
 		var stacks = new HashSet<string>(carriers.SelectMany(carrier => carrier.GatheredRequirements), StringComparer.Ordinal);
+		var handed = new HashSet<string>(carriers.SelectMany(carrier => carrier.HandedRequirements), StringComparer.Ordinal);
 
 		foreach (var carrier in carriers)
+		{
 			carrier.SharedRequirements = stacks;
+			carrier.SharedHanded       = handed;
+		}
 	}
 
 	/// <summary>The class an immediate parser rents: only the stacks its readers require.</summary>
@@ -41,7 +45,11 @@ sealed partial class Machine
 	/// Whether a value type is a class, which decides how its stack is written to
 	/// (<see cref="Machine.IsReferenceType"/>); null treats every type as a struct.
 	/// </param>
-	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null)
+	/// <param name="handed">
+	/// The stacks some record takes a run from that a guard was handed straight before it
+	/// (<see cref="ImmediateCarrier.Collect"/>): those have a <c>Taken</c> beside their <c>Take</c>.
+	/// </param>
+	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null, IReadOnlyCollection<string>? handed = null)
 	{
 		var text = new StringBuilder();
 
@@ -254,6 +262,14 @@ sealed partial class Machine
 			text.Append("\t\tvar taken = ").Append(Made("count")).Append(";\n\n");
 			text.Append("\t\tglobal::System.Array.Copy(Stack").Append(tag).Append(", from, taken, 0, count);\n\n");
 			text.Append("\t\treturn taken;\n\t}\n\n");
+
+			if (handed is null || !handed.Contains(tag))
+				return;
+
+			text.Append("\t/// <summary>What was pushed since the mark, in the array a guard was handed of it straight before, and the stack back at the mark.</summary>\n");
+			text.Append("\tinternal ").Append(type).Append("[] Taken").Append(tag).Append("(int from, ").Append(type).Append("[] peeked)\n\t{\n");
+			text.Append("\t\tCount").Append(tag).Append(" = from;\n\n");
+			text.Append("\t\treturn peeked;\n\t}\n\n");
 		}
 	}
 
@@ -311,6 +327,10 @@ sealed partial class Machine
 		readonly List<string> _drops = [];
 		internal readonly HashSet<string> GatheredRequirements = new(StringComparer.Ordinal);
 		internal IReadOnlyCollection<string>? SharedRequirements;
+
+		/// <summary>The stacks a record of this machine takes a run from that a guard was handed (<see cref="Collect"/>).</summary>
+		internal readonly HashSet<string> HandedRequirements = new(StringComparer.Ordinal);
+		internal IReadOnlyCollection<string>? SharedHanded;
 
 		// Requirements are collected while writing the rule bodies, before entries and
 		// reader fields. Sharing the generated store must not add needs to this reader.
@@ -1054,13 +1074,29 @@ sealed partial class Machine
 		/// What the rule pushed since it began, taken off its type's stack as one array — the
 		/// text joined where the member is pieces of it.
 		/// </summary>
-		public override string Collect(DirectMember member, string from, bool pairs)
+		/// <remarks>
+		/// A guard written straight before the record that names the member was handed the run as
+		/// an array already (<see cref="Gathered"/>), and nothing was pushed between the two: the
+		/// record takes that array rather than the stack copied a second time. Every rule that
+		/// checks what it gathered before building from it is written so, and a list of a
+		/// thousand was a thousand references copied twice and an array made twice; a list of
+		/// none, the commonest, was a call the less. What the guard was handed and what the
+		/// construction is are then one array, as a text both name is one string.
+		/// </remarks>
+		public override string Collect(DirectMember member, string from, bool pairs, (string Local, string Of)? handed = null)
 		{
 			using var own = machine.OwnText(_factory < 0);
 
 			var joins = pairs && machine.JoinsText;
 			var stack = pairs ? Gathering("Spans") : StackOf(machine._results.ValueOf(member.Member.Rule));
 			var taken = $"values.Take{stack}({from}_{stack})";
+
+			if (!pairs && handed is var (local, of) && of == stack)
+			{
+				HandedRequirements.Add(stack);
+
+				taken = $"values.Taken{stack}({from}_{stack}, {local})";
+			}
 
 			machine.JoinedText |= joins;
 
@@ -1366,12 +1402,18 @@ sealed partial class Machine
 			return record;
 		}
 
-		/// <remarks>Peeked rather than taken: the record written later collects the same items.</remarks>
-		public override void Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text)
+		/// <remarks>
+		/// Peeked rather than taken: the record written later collects the same items — and,
+		/// written straight after, takes this very array (<see cref="Collect"/>). Not a run of
+		/// text, which the record joins from where its pieces stood and not from their strings.
+		/// </remarks>
+		public override string? Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text)
 		{
 			var stack = text ? Gathering("Text") : StackOf(type);
 
 			code.Line($"var {handed} = values.Peek{stack}({from}_{stack});");
+
+			return text ? null : stack;
 		}
 
 		public override IEnumerable<string> Rent()
@@ -1407,7 +1449,9 @@ sealed partial class Machine
 
 		public override string RenderStore(IReadOnlyList<string> valueTypes, string? stateType)
 		{
-			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType);
+			return ImmediateValuesClass(
+				valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType,
+				SharedHanded ?? HandedRequirements);
 		}
 
 		/// <remarks>

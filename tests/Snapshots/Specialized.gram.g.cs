@@ -523,6 +523,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -576,6 +577,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -627,6 +629,7 @@ namespace DotGram.Snapshots
 			public int Read_Comma(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ',')
 				{
 					RefusedSet_DotGram(ref failure, p, 2);
@@ -639,6 +642,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List(p);
 				if (q0 < 0) return -1;
@@ -708,6 +712,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -761,6 +766,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -812,6 +818,7 @@ namespace DotGram.Snapshots
 			public int Read_Comma_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != ';')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -824,6 +831,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List_With1(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With1(p);
 				if (q0 < 0) return -1;
@@ -893,6 +901,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_0 = values.Count0;
 				int r0;
 				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
@@ -946,6 +955,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				int a0;
 				int b0;
 				a0 = p;
@@ -998,6 +1008,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 6);
@@ -1016,6 +1027,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_List_With2(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_0 = values.Count0;
 				var q0 = Read_List_With2(p);
 				if (q0 < 0) return -1;

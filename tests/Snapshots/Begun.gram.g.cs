@@ -341,6 +341,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb = ways.RefsCount;
 				while (true)
 				{
@@ -393,6 +394,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var a0 = -1;
 				var b0 = -1;
@@ -508,9 +510,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_Item(int pos, int start)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				int a4;
 				int b4;
@@ -549,6 +553,7 @@ namespace DotGram.Snapshots
 			public int Read_Token_Heredoc(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				if ((uint)p >= (uint)text.Length || text[p] != '\a')
 				{
@@ -564,6 +569,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Items(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb = ways.RefsCount;
 				var q0 = Read_Items(p);
 				if (q0 < 0) return -1;
@@ -4381,81 +4387,84 @@ namespace DotGram.Snapshots
 
 				var limit = text.Length;
 
-				if (kind == 4)
+				if ((uint)(kind - 4) <= 3u)
 				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Raw(text, p, ref failure);
-
-					if (measured > end)
+					if (kind == 4)
 					{
-						kind = 4;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 4)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Raw(text, p, ref failure);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 4;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 4)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Raw(text, p, ref again);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Raw(text, p, ref again);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
-				}
-				else if (kind == 6)
-				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Long(text, p, ref failure);
-
-					if (measured > end)
+					else if (kind == 6)
 					{
-						kind = 6;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 6)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Long(text, p, ref failure);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 6;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 6)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Long(text, p, ref again);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Long(text, p, ref again);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
-				}
-				else if (kind == 7)
-				{
-					var failure  = new Failure { Quiet = true };
-					var measured = Measure_DotGram_Token_Heredoc(text, p, ref failure, out _);
-
-					if (measured > end)
+					else if (kind == 7)
 					{
-						kind = 7;
-						end  = measured;
-					}
-					else if (measured >= 0 && kind == 7)
-						end = measured;
-					else if (measured != end)
-					{
-						end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
+						var failure  = new Failure { Quiet = true };
+						var measured = Measure_DotGram_Token_Heredoc(text, p, ref failure, out _);
 
-						if (kind == 0 && measured < 0)
+						if (measured > end)
 						{
-							var again = new Failure();
+							kind = 7;
+							end  = measured;
+						}
+						else if (measured >= 0 && kind == 7)
+							end = measured;
+						else if (measured != end)
+						{
+							end = Lex_DotGram_Unbound(text.Slice(0, limit), p, out kind);
 
-							Measure_DotGram_Token_Heredoc(text, p, ref again, out _);
+							if (kind == 0 && measured < 0)
+							{
+								var again = new Failure();
 
-							kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+								Measure_DotGram_Token_Heredoc(text, p, ref again, out _);
+
+								kind = again.OutOfInput == again.Position + 1 || again.Position >= text.Length ? -1 : 0;
+							}
 						}
 					}
 				}

@@ -225,6 +225,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_1 = values.Count1;
 				while (true)
 				{
@@ -346,6 +347,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				var a1 = -1;
@@ -447,6 +449,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 14);
@@ -489,9 +492,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Arg(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 8) > (uint)text.Length || !global::System.MemoryExtensions.SequenceEqual(text.Slice(p, 8), global::System.MemoryExtensions.AsSpan("--output")))
 				{
 					return -1;
@@ -503,6 +508,7 @@ namespace DotGram.Snapshots
 			public int ReadPart2_Arg(int pos, ref int a1, ref int b1)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 9) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "--comment", false, !failure.Quiet, true, ref failure);
@@ -538,6 +544,7 @@ namespace DotGram.Snapshots
 			public int ReadPart3_Arg(int pos, ref int a2, ref int b2)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 8) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "--quoted", false, !failure.Quiet, true, ref failure);
@@ -586,6 +593,7 @@ namespace DotGram.Snapshots
 			public int Read_eos(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\0')
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -599,6 +607,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				while (true)
 				{
 					if ((uint)p >= (uint)text.Length)
@@ -620,6 +629,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -639,6 +649,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "/*", false, !failure.Quiet, true, ref failure);
@@ -731,9 +742,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Comment(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "*/", false, !failure.Quiet, true, ref failure);
@@ -755,6 +768,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -851,9 +865,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -867,6 +883,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				if ((uint)(p + 2) > (uint)text.Length)
 				{
 					p = RecognizeRanOut_DotGram(text, p, "''", false, !failure.Quiet, true, ref failure);
@@ -938,9 +955,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart4_Std_Quoted_0(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length || text[p] != '\'')
 				{
 					RefusedSet_DotGram(ref failure, p, 3);
@@ -966,10 +985,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_eof(int pos)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 4);
@@ -1018,6 +1039,7 @@ namespace DotGram.Snapshots
 			public int RecWholeReadBody_Args(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_1 = values.Count1;
 				var q0 = Read_Args(p);
 				if (q0 < 0) return -1;

@@ -96,9 +96,15 @@ sealed partial class Machine
 	/// </summary>
 	bool Trivial(RuleSymbol rule)
 	{
+		return Trivial(_graph.Bodies[rule]);
+	}
+
+	/// <summary>The same of what a rule or a part of one reads.</summary>
+	static bool Trivial(Node read)
+	{
 		var leaves = 0;
 
-		foreach (var node in NodeWalk.Descendants(_graph.Bodies[rule]))
+		foreach (var node in NodeWalk.Descendants(read))
 		{
 			switch (node)
 			{
@@ -653,7 +659,13 @@ sealed partial class Machine
 						file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]");
 					}
 					else
+					{
 						file.Line($"/// <summary>One alternative of <c>{rule.Name}</c>, read where it stood.</summary>");
+
+						// A token or a few, called from one place: compiled there (ReaderWriter.Small).
+						if (reader.Small.Contains(name))
+							file.Line("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
+					}
 
 					using (file.Block($"public int {name}(int pos{taken})"))
 					{
@@ -2476,6 +2488,20 @@ sealed partial class Machine
 		/// <summary>The parts only a failure reaches, written out of line (<see cref="EmitRecovering"/>).</summary>
 		public HashSet<string> Cold { get; } = [];
 
+		/// <summary>
+		/// The parts that are a token or a few tokens and nothing else (<see cref="Machine.Trivial(Node)"/>),
+		/// written to be compiled where they are called.
+		/// </summary>
+		/// <remarks>
+		/// A part is called from one place, so compiling it there writes nothing twice; and what such a
+		/// part is — the token a look asks for, an alternative that is one key word — is a test a person
+		/// would have written where it stands. The JIT does it on its own while the method that calls
+		/// has room left in what it may inline, which depends on everything else in that method: a
+		/// change to another line of <c>Identifier</c> in SQL:2023 left the one token its look asks for
+		/// behind a call, at every identifier of a query.
+		/// </remarks>
+		public HashSet<string> Small { get; } = [];
+
 		/// <summary>Whether the provisional method or any of its parts writes an open way.</summary>
 		public bool ObservedOpen { get; private set; }
 
@@ -2578,6 +2604,10 @@ sealed partial class Machine
 			// character a set or a literal is written in.
 			if (_character)
 				Declare(machine.BufferedBytes ? "var c = 0;" : "var c = '\\0';");
+
+			// The input through a local of the method's own, where the method reads it (ReadsInput).
+			if (!machine.BufferedInput && !machine.BufferedBytes && ReadsInput(code.Since(prefix)))
+				Declare("var text = this.text;");
 
 			// The refs mark: where this method writes a record, and where the rule gathers
 			// and this is its body, which hands the mark to every part whether or not it
@@ -2741,6 +2771,45 @@ sealed partial class Machine
 			}
 
 			return -1;
+		}
+
+		/// <summary>
+		/// Whether a method's text reads the input where it stands — <c>text[p]</c>, <c>text.Length</c>,
+		/// a slice of it — and so begins by taking the reader's span into a local of its own.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The span is a field of the reader, and a reader's method reaches it through <c>this</c>:
+		/// its length and its first character's place are loaded from the reader again at every
+		/// token asked for, because a call between two of them might have written the reader. A
+		/// local the method fills once is two registers, which nothing but the method writes. That
+		/// is a load or two less for every token tested: about one per cent of the instructions
+		/// an SQL statement takes to parse, for one line a method.
+		/// </para>
+		/// <para>
+		/// Every method that reads the input, and not only one that reads it often: held to the
+		/// methods that ask for two tokens or more the gain was half, and for four or more a
+		/// sixth. A method that never reads it — one that only calls others — is written as it was.
+		/// Not over a buffer that reads on as it is asked, which is an object and a load either way.
+		/// </para>
+		/// </remarks>
+		static bool ReadsInput(string body)
+		{
+			for (var at = body.IndexOf("text", StringComparison.Ordinal); at >= 0; at = body.IndexOf("text", at + 4, StringComparison.Ordinal))
+			{
+				// `context[`, `parserText.` and the like are other names.
+				if (at > 0 && (char.IsLetterOrDigit(body[at - 1]) || body[at - 1] == '_'))
+					continue;
+
+				if (string.CompareOrdinal(body, at + 4, "[", 0, 1) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Length", 0, 7) == 0 ||
+					string.CompareOrdinal(body, at + 4, ".Slice(", 0, 7) == 0)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		/// <summary>
@@ -2940,6 +3009,9 @@ sealed partial class Machine
 
 		void EmitInside(Writer code, Node node, FollowSets.Continuation following, bool loaded)
 		{
+			// Whatever is written from here, the guard written before it is no longer the last thing written.
+			_guardLast = false;
+
 			// An alternative of a rule written with binding powers is entered only at a
 			// strength it allows. Refused without a word: what could not be entered here was
 			// never expected here, and the alternatives after it still can be.
@@ -3010,6 +3082,9 @@ sealed partial class Machine
 						{
 							EmitRecovering(code, recovering, read, following);
 
+							// A guard the sequence ends with was written inside the repetition's own blocks.
+							_guardLast = false;
+
 							break;
 						}
 
@@ -3040,6 +3115,38 @@ sealed partial class Machine
 							{
 								code.Line(Refusal("null"));
 								code.Line(Fails());
+							}
+						}
+
+						// And where what has to follow it is one of a few tokens, or a rule only a few
+						// tokens begin: the same question, asked as a door asks it (Door). What may
+						// read nothing, or begin with anything, is not asked for; nor what many tokens
+						// begin, an operand say, where the token is there nearly every time and the
+						// question was only one more to ask before the guard (FewBegin).
+						else if (parts[i] is Node.Guard before && i + 1 < parts.Count && TokenFirst(before) &&
+							Doorway([parts[i + 1]]) is { } doorway && FewBegin(doorway) &&
+							Door([parts[i + 1]]) is { } begun)
+						{
+							var door = $"open{_doors++}";
+
+							using (code.Block("if (failure.Quiet)"))
+							{
+								code.Line($"var {door} = {machine.RawWithin("p")};");
+								code.Line();
+
+								using (code.Block($"if ({door})"))
+								{
+									code.Line($"c = {machine.ReadAt("p")};");
+									code.Line($"{door} = {begun};");
+								}
+
+								code.Line();
+
+								using (code.Block($"if (!{door})"))
+								{
+									code.Line(Refusal("null"));
+									code.Line(Fails());
+								}
 							}
 						}
 
@@ -3153,6 +3260,7 @@ sealed partial class Machine
 
 				case Node.Guard guard:
 					EmitGuard(code, guard, loaded ? _guardRefuses : null);
+					_guardLast = true;
 					break;
 
 				// A mark is a record of its own: it goes with the log wherever the log is put
@@ -3168,9 +3276,11 @@ sealed partial class Machine
 					break;
 				}
 
+				// Where what was read ends with a guard, the record is written straight after it, in
+				// the block the guard is in, and may take a run the guard was handed (_guardRuns).
 				case Node.Construct(var built, _):
 					Emit(code, built, following, loaded);
-					EmitRecord(code, machine._constructs[node]);
+					EmitRecord(code, machine._constructs[node], _guardLast);
 					break;
 
 				case Node.Bind(var binding, var bound, _):
@@ -3200,6 +3310,12 @@ sealed partial class Machine
 			{
 				code.Line($"ceiled = {after};");
 			}
+
+			// A guard stays the last thing written through the sequences it ends, which write their
+			// parts one after another in one block, and through nothing else: any other node may
+			// have written it inside a block of its own, which has closed by now.
+			if (node is not (Node.Guard or Node.Sequence))
+				_guardLast = false;
 		}
 
 		/// <summary>
@@ -3450,7 +3566,12 @@ sealed partial class Machine
 		}
 
 		/// <summary>The rule's record: which arm wrote it, and each member the factory names.</summary>
-		void EmitRecord(Writer code, int factory)
+		/// <param name="guarded">
+		/// Whether a guard is the last thing written before the record, in the block the record
+		/// is written in: what it was handed of a gathered member still stands, and the record
+		/// takes it (<see cref="_guardRuns"/>).
+		/// </param>
+		void EmitRecord(Writer code, int factory, bool guarded = false)
 		{
 			// An alternative that only hands its operand up writes no record of its own, and
 			// the operand's is the value: for a folded rule that is what the step after it
@@ -3482,7 +3603,9 @@ sealed partial class Machine
 						member, First("a", "a", member.Slots), First("a", "b", member.Slots),
 						_guardTexts.TryGetValue(member.Member.Name, out var cut) ? cut : null),
 					MemberShape.Pieces  => machine.Carrier.Collect(member, Refs, true),
-					MemberShape.Records => machine.Carrier.Collect(member, Refs, member.Member.Element is not null),
+					MemberShape.Records => machine.Carrier.Collect(
+						member, Refs, member.Member.Element is not null,
+						guarded && _guardRuns.TryGetValue(member.Member.Name, out var run) ? run : null),
 					_                   => machine.Carrier.PutRecord(
 						member, machine.Carrier.FirstRecord(member.Slots, member.Member.Rule!)),
 				});
@@ -5081,10 +5204,14 @@ sealed partial class Machine
 
 			Parts.Add((name, Handing(given, taken, "int ", wider, ceilings, handed), written));
 
+			if (Trivial(part))
+				Small.Add(name);
+
 			foreach (var made in apart.Parts)
 				Parts.Add(made);
 
 			Cold.UnionWith(apart.Cold);
+			Small.UnionWith(apart.Small);
 
 			var undo = new System.Text.StringBuilder();
 
@@ -7293,6 +7420,8 @@ sealed partial class Machine
 			var accumulator = machine.GuardAccumulator(rule, guard);
 			var members     = machine.GuardMembers(rule, guard);
 
+			_guardRuns.Clear();
+
 			// A value the guard names is built already on a carrier that builds as it reads, and
 			// what a construction under it threw is thrown now, where the tape would build it.
 			if (machine.GuardAsksValue(rule, guard))
@@ -7406,7 +7535,8 @@ sealed partial class Machine
 
 				// Gathered turn by turn on the tape, and collected here the way the rule's end
 				// would collect them.
-				machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null);
+				if (machine.Carrier.Gathered(code, Refs, slots, handed, type, build, member.Rule is null) is { } of)
+					_guardRuns[member.Name] = (handed, of);
 			}
 
 			if (selection is null)
@@ -7525,6 +7655,27 @@ sealed partial class Machine
 			return true;
 		}
 
+		/// <summary>
+		/// Whether so few tokens begin what follows a guard that the token in hand is worth asking for
+		/// before the guard (<see cref="TokenFirst"/>): no more than four.
+		/// </summary>
+		/// <remarks>
+		/// The question pays where the token is usually not there, and costs where it usually is. A
+		/// name after a word, a bracket after a name, is one token of hundreds, and a reading tried at
+		/// every word finds it now and then. An operand after an operator is there nearly every time:
+		/// PostgreSQL's arithmetic asks a guard between the two at thirteen places, and asking for the
+		/// operand's token first made its ordinary SELECT a quarter of a per cent slower.
+		/// </remarks>
+		static bool FewBegin(FirstSets.First begins)
+		{
+			var kinds = 0;
+
+			foreach (var range in begins.Ranges)
+				kinds += range.To - range.From + 1;
+
+			return kinds <= 4;
+		}
+
 		void EmitGuard(Writer code, Node.Guard guard, string? expected = null)
 		{
 			var call = EmitGuardCall(code, guard);
@@ -7631,6 +7782,21 @@ sealed partial class Machine
 
 		/// <summary>Those locals' declarations, for the method's start.</summary>
 		readonly List<string> _hoisted = [];
+
+		/// <summary>
+		/// The gathered members the guard written last was handed as arrays, by name: the local
+		/// holding each, and what the carrier said it is of (<see cref="ValueCarrier.Gathered"/>).
+		/// The rule's record takes one instead of collecting the member again where the guard is
+		/// the last thing written before it (<see cref="_guardLast"/>).
+		/// </summary>
+		readonly Dictionary<string, (string Local, string Of)> _guardRuns = new(StringComparer.Ordinal);
+
+		/// <summary>
+		/// Whether a guard is the last thing this method wrote, and in the block being written:
+		/// set where a guard has been written, and cleared where any other node begins or ends,
+		/// a sequence's end excepted (<see cref="EmitInside"/>).
+		/// </summary>
+		bool _guardLast;
 
 		/// <summary>A record's value as a guard sees it.</summary>
 		string ValueAt(RuleSymbol rule, string record)

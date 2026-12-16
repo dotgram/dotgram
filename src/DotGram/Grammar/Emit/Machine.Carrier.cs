@@ -1087,7 +1087,12 @@ sealed partial class Machine
 		public abstract string PutRecord(DirectMember member, string record);
 
 		/// <summary>A member gathered across a repetition: everything pushed since the rule began, in its slots.</summary>
-		public abstract string Collect(DirectMember member, string from, bool pairs);
+		/// <param name="handed">
+		/// The local a guard written straight before the record was handed the same member in, and
+		/// what <see cref="Gathered"/> said of it, where there is one: a carrier that collects into
+		/// an array of its own may hand that one on rather than make it again.
+		/// </param>
+		public abstract string Collect(DirectMember member, string from, bool pairs, (string Local, string Of)? handed = null);
 
 		/// <summary>The record closed.</summary>
 		public abstract string End(string gatheredFrom);
@@ -1147,7 +1152,12 @@ sealed partial class Machine
 		/// sequence member; <paramref name="text"/> where the member is pieces of text rather
 		/// than records.
 		/// </summary>
-		public abstract void Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text);
+		/// <returns>
+		/// What the array is of, for <see cref="Collect"/> to know it by, where the array is the one
+		/// the rule's record would collect were it written now; null where the record collects
+		/// something else, or another way.
+		/// </returns>
+		public abstract string? Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text);
 
 		/// <summary>What an entry rents before reading, beside the ways.</summary>
 		public abstract IEnumerable<string> Rent();
@@ -1426,7 +1436,7 @@ sealed partial class Machine
 			return $"ways.Put({record});";
 		}
 
-		public override string Collect(DirectMember member, string from, bool pairs)
+		public override string Collect(DirectMember member, string from, bool pairs, (string Local, string Of)? handed = null)
 		{
 			return $"ways.Collect({from}, {member.Mask}L, {(pairs ? "true" : "false")});";
 		}
@@ -1504,7 +1514,7 @@ sealed partial class Machine
 		/// Gathered turn by turn on the tape, and collected here the way the rule's end would
 		/// collect them: counted first so the array is the right size, then visited.
 		/// </remarks>
-		public override void Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text)
+		public override string? Gathered(Writer code, string from, IReadOnlyList<int> slots, string handed, string type, string build, bool text)
 		{
 			var bits    = MaskOf(slots);
 
@@ -1532,6 +1542,9 @@ sealed partial class Machine
 				code.Line($"if (({bits}L & (1L << ways.Refs[at])) == 0) continue;");
 				code.Line($"{handed}[{handed}Count++] = {ValueOfType(type, "ways.Refs[at + 1]")};");
 			}
+
+			// The record collects references on the tape, and the walk builds the array from them.
+			return null;
 		}
 
 		public override IEnumerable<string> Rent()

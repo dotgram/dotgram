@@ -102,6 +102,7 @@ public sealed class PoolRetentionTests
 			first.SetValue(value, Array.CreateInstance(first.FieldType.GetElementType()!, firstCount));
 			if (arrays.Length > 1)
 				arrays[1].SetValue(value, Array.CreateInstance(arrays[1].FieldType.GetElementType()!, count - firstCount));
+
 			Carried(type, value, count);
 		}
 

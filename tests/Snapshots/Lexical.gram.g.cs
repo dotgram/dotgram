@@ -851,6 +851,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				var c = '\0';
+				var text = this.text;
 				var rb_1 = values.Count1;
 				while (true)
 				{
@@ -903,10 +904,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart1_Program(int pos, int refs_1)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -921,6 +924,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				int a0;
 				int b0;
 				string r1;
@@ -971,6 +975,7 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				var a0 = -1;
 				var b0 = -1;
 				var a2 = -1;
@@ -1012,9 +1017,11 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_Expression(int pos, int a0, int b0)
 			{
 				var p = pos;
+				var text = this.text;
 				int a1;
 				int b1;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0006')
@@ -1038,6 +1045,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Program(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var rb_1 = values.Count1;
 				var q0 = Read_Program(p);
 				if (q0 < 0) return -1;

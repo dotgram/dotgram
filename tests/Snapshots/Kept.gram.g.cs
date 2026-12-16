@@ -1069,10 +1069,12 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
 			public int ReadPart0_Start(int pos)
 			{
 				var p = pos;
 				char c;
+				var text = this.text;
 				if ((uint)p >= (uint)text.Length)
 				{
 					RefusedSet_DotGram(ref failure, p, 1);
@@ -1108,6 +1110,7 @@ namespace DotGram.Snapshots
 
 				var p = pos;
 				char c;
+				var text = this.text;
 				var a2 = -1;
 				var b2 = -1;
 				if ((uint)p >= (uint)text.Length)
@@ -1160,6 +1163,7 @@ namespace DotGram.Snapshots
 			public int Read_B(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				string r0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
@@ -1190,6 +1194,7 @@ namespace DotGram.Snapshots
 			public int Read_C(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				string r0;
 				if ((uint)p >= (uint)text.Length || text[p] != '\u0001')
 				{
@@ -1220,6 +1225,7 @@ namespace DotGram.Snapshots
 			public int RecWholeRead_Start(int pos)
 			{
 				var p = pos;
+				var text = this.text;
 				var q0 = Read_Start(p);
 				if (q0 < 0) return -1;
 				p = q0;
