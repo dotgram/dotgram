@@ -68,10 +68,25 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	{
 		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate, units: budget);
 		var without = SqlVariants.Parser(grammar, "off", memo: false, counts: false, immediate);
-		var all     = FailureMemoEqualityTests.Publications(with);
-		var random  = new Random(grammar.Length * 7919 + (immediate ? 1 : 0) + budget);
-		var plan    = new List<FailureMemoEqualityTests.Ask>();
-		var tsql    = grammar == SqlVariants.TransactSql;
+		var plan    = Planned(grammar, FailureMemoEqualityTests.Publications(with), new Random(grammar.Length * 7919 + (immediate ? 1 : 0) + budget));
+
+		var (count, wrong) = FailureMemoEqualityTests.Read(with, without, plan);
+
+		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}: {count:N0} answers compared, {wrong.Count} different.");
+
+		Assert.True(count >= 20_000, $"{grammar}: only {count} answers were compared.");
+		Assert.True(wrong.Count == 0, $"{grammar}: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));
+	}
+
+	/// <summary>
+	/// What a SQL parser is asked: T-SQL every statement of its corpus, every sixteenth through every publication;
+	/// the others every text of their own tests and every fourth corpus statement, three publications a text; and
+	/// the nests of brackets the memo is for.
+	/// </summary>
+	internal static List<FailureMemoEqualityTests.Ask> Planned(string grammar, IReadOnlyList<string> all, Random random)
+	{
+		var plan = new List<FailureMemoEqualityTests.Ask>();
+		var tsql = grammar == SqlVariants.TransactSql;
 
 		if (tsql)
 		{
@@ -109,12 +124,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 					plan.Add(FailureMemoEqualityTests.Ask.Draw(one, text, random));
 		}
 
-		var (count, wrong) = FailureMemoEqualityTests.Read(with, without, plan);
-
-		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}: {count:N0} answers compared, {wrong.Count} different.");
-
-		Assert.True(count >= 20_000, $"{grammar}: only {count} answers were compared.");
-		Assert.True(wrong.Count == 0, $"{grammar}: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));
+		return plan;
 	}
 
 	/// <summary>The query language, its package compiled whole with the units and without: every text of its tests, whole and cut short.</summary>
