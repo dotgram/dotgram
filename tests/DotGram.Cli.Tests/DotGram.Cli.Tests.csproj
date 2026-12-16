@@ -19,6 +19,8 @@
 	<ItemGroup>
 		<!-- The census of the shipped grammars' host fragments, which DotGram.Tests.Slow reads under the
 		     generator's floor Roslyn: here it is read under the tool's (FragmentLoweringVersionTests). -->
+		<!-- The module initializer that forces line blocks on where the run asks (DOTGRAM_TEST_LINE_BLOCKS=1): one file for every test assembly. -->
+		<Compile Include="..\DotGram.Tests\LineBlocksSwitch.cs" Link="Shared\LineBlocksSwitch.cs" />
 		<Compile Include="..\DotGram.Tests.Slow\Fragments\FragmentCensus.cs" Link="Shared\FragmentCensus.cs" />
 	</ItemGroup>
 

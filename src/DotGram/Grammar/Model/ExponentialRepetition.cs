@@ -817,7 +817,6 @@ static partial class ExponentialRepetition
 
 		HashSet<RuleSymbol>? _unsettled;
 
-		bool? _framed;
 
 		/// <summary>
 		/// Whether what a node reads may differ between two times it is asked at one place: it names the grammar's
@@ -827,9 +826,7 @@ static partial class ExponentialRepetition
 		/// </summary>
 		public bool Unsettled(Node node)
 		{
-			_framed ??= GrammarNormalizer.HoldsLineBlocks(graph);
-
-			if (graph.Context is null && graph.Recoveries.Count == 0 && _framed == false)
+			if (graph.Context is null && graph.Recoveries.Count == 0 && LineReach.Of(graph).None)
 				return false;
 
 			if (Unsettles(node))

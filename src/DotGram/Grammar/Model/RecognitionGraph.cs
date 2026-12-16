@@ -843,6 +843,9 @@ sealed class RecognitionGraph(
 	public IReadOnlyDictionary<RuleSymbol, Fold> Folds { get; init; } =
 		new Dictionary<RuleSymbol, Fold>();
 
+	/// <summary>Where each block binding was written, by its site (<see cref="Node.Block.Site"/>); a copy is where its original was.</summary>
+	public IReadOnlyDictionary<int, Location> BlockAt { get; init; } = new Dictionary<int, Location>();
+
 	/// <summary>The repetitions marked <c>recover</c>, by the repetition (§8.2).</summary>
 	public IReadOnlyDictionary<Node, Recovery> Recoveries { get; init; } =
 		new Dictionary<Node, Recovery>();
