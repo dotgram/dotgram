@@ -120,6 +120,12 @@ public sealed class NestedPairTests
 		return EmittedCode.Compile(Assert.Single(result.Sources).Text);
 	}
 
+	static void ReadBoth(Assembly cut, int size)
+	{
+		EmittedCode.Match(cut, "Grammar", "TryParseStart", "x " + new string('(', size) + new string(')', size) + " y");
+		EmittedCode.Match(cut, "Grammar", "TryParseStart", "x " + new string('(', size) + " #( y");
+	}
+
 	static string Source(string grammar, bool lexical = false, bool direct = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
@@ -356,16 +362,14 @@ public sealed class NestedPairTests
 		Assert.True(EmittedCode.Match(cut, "Grammar", "TryParseStart", many).IsSuccess);
 		Assert.False(EmittedCode.Match(cut, "Grammar", "TryParseStart", open).IsSuccess);
 
-		// The fewest of repeated readings, so that a stall beside other tests does not fail it.
-		var took = Fewest.Of(
-			() =>
-			{
-				EmittedCode.Match(cut, "Grammar", "TryParseStart", many);
-				EmittedCode.Match(cut, "Grammar", "TryParseStart", open);
-			},
-			TimeSpan.FromSeconds(1));
+		// Linear cost, held as a ratio and not as a time: the fewest of repeated readings at a size and at four
+		// times it, on the same machine at the same moment. A reader that came back over the text for each
+		// bracket would take sixteen times as long, and one that does not takes about four; a slow or loaded
+		// machine moves both readings alike. (The scanner's loop has no entry counter to count instead.)
+		var small = Fewest.Of(() => ReadBoth(cut, 50_000), TimeSpan.Zero);
+		var large = Fewest.Of(() => ReadBoth(cut, 200_000), TimeSpan.Zero);
 
-		Assert.True(took < TimeSpan.FromSeconds(1), $"took {took.TotalMilliseconds:F0} ms");
+		Assert.True(large < small * 8, $"{small.TotalMilliseconds:F0} ms at 50,000 brackets, {large.TotalMilliseconds:F0} ms at 200,000");
 	}
 
 	/// <summary>
