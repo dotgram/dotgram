@@ -95,6 +95,7 @@ public sealed class MemoUnitBudgetTests(ITestOutputHelper output)
 	public void The_work_of_deep_nests_is_tabled_against_the_budgets(string name)
 	{
 		var (parser, _, _) = Corpus(name);
+
 		var entries  = Entries(parser, FailureMemoEqualityTests.Publications(parser));
 		var readings = new List<(int Work, int Tokens)>();
 		var table    = new StringBuilder();

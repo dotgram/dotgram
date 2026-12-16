@@ -174,7 +174,7 @@ sealed partial class Machine
 
 					units.Add(entry);
 				}
-				else if (reaching.Contains(rule) && RefusesAfter(graph, facts, reaching, body, false, out _))
+				else if (reaching.Contains(rule) && RefusesAfter(graph, facts, reaching, body, false).Refuses)
 				{
 					units.Add(Classify(graph, facts, new MemoUnit(units.Count, UnitKind.Rule, rule, null, rule.Name), body, body, looked: false));
 				}
@@ -203,7 +203,7 @@ sealed partial class Machine
 						ordinal++;
 
 						for (var i = 0; i < choice.Nodes.Count; i++)
-							if (RefusesAfter(graph, facts, reaching, choice.Nodes[i], false, out _))
+							if (RefusesAfter(graph, facts, reaching, choice.Nodes[i], false).Refuses)
 								units.Add(Classify(
 									graph, facts,
 									new MemoUnit(units.Count, UnitKind.Alternative, rule, choice.Nodes[i], $"{rule.Name} #{ordinal} alternative {i + 1}/{choice.Nodes.Count}"),
@@ -214,7 +214,7 @@ sealed partial class Machine
 					case Node.Repeat repeat:
 						ordinal++;
 
-						if (RefusesAfter(graph, facts, reaching, repeat.Body, false, out _))
+						if (RefusesAfter(graph, facts, reaching, repeat.Body, false).Refuses)
 						{
 							var option = repeat is { Min: 0, Max: 1 };
 
@@ -227,7 +227,7 @@ sealed partial class Machine
 						break;
 
 					case Node.Call(var called, _) when facts.InPlace(called) && graph.Bodies.TryGetValue(called, out var copied):
-						if (RefusesAfter(graph, facts, reaching, copied, false, out _))
+						if (RefusesAfter(graph, facts, reaching, copied, false).Refuses)
 						{
 							ordinal++;
 							units.Add(Classify(
@@ -295,101 +295,95 @@ sealed partial class Machine
 		/// alternatives does, since which of them the reader writes in place, with no method of its
 		/// own to carry a bit, is not the graph's to say.
 		/// </remarks>
-		static bool RefusesAfter(RecognitionGraph graph, Facts facts, HashSet<RuleSymbol> reaching, Node node, bool returned, out bool after)
+		static (bool Refuses, bool After) RefusesAfter(RecognitionGraph graph, Facts facts, HashSet<RuleSymbol> reaching, Node node, bool returned)
 		{
-			after = returned;
+			// As deep as a body is nested, and through a call read in place into the body it stands for (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(() => RefusesAfter(graph, facts, reaching, node, returned));
 
 			switch (node)
 			{
 				case Node.Empty or Node.Reading or Node.Condition:
-					return false;
+					return (false, returned);
 
 				case Node.Call(var called, _):
 					if (facts.InPlace(called) && graph.Bodies.TryGetValue(called, out var copied))
-						return RefusesAfter(graph, facts, reaching, copied, returned, out after);
+						return RefusesAfter(graph, facts, reaching, copied, returned);
 
-					after = returned || reaching.Contains(called);
-
-					return returned;
+					return (returned, returned || reaching.Contains(called));
 
 				case Node.Sequence(var nodes):
 				{
 					var refuses = false;
+					var after   = returned;
 
 					foreach (var one in nodes)
 					{
-						refuses |= RefusesAfter(graph, facts, reaching, one, after, out var next);
+						var (refused, next) = RefusesAfter(graph, facts, reaching, one, after);
+
+						refuses |= refused;
 						after    = next;
 					}
 
-					return refuses;
+					return (refuses, after);
 				}
 
 				case Node.Choice choice:
 				{
 					var refuses = choice.Selection is not null && returned;
-					var left    = returned;
+					var after   = returned;
 
 					foreach (var one in choice.Nodes)
 					{
-						refuses |= RefusesAfter(graph, facts, reaching, one, returned, out var next);
-						left    |= next;
+						var (refused, next) = RefusesAfter(graph, facts, reaching, one, returned);
+
+						refuses |= refused;
+						after   |= next;
 					}
 
-					after = left;
-
-					return refuses;
+					return (refuses, after);
 				}
 
 				case Node.Repeat(var turn, var min, _):
 				{
 					var reaches = Reaches(reaching, turn);
-					var refuses = RefusesAfter(graph, facts, reaching, turn, returned || min > 1 && reaches, out _);
 
-					after = returned || reaches;
-
-					return min > 0 && refuses;
+					return (min > 0 && RefusesAfter(graph, facts, reaching, turn, returned || min > 1 && reaches).Refuses, returned || reaches);
 				}
 
 				case Node.Counted(var turn, _, _):
 				{
 					var reaches = Reaches(reaching, turn);
-					var refuses = RefusesAfter(graph, facts, reaching, turn, returned || reaches, out _);
 
-					after = returned || reaches;
-
-					return refuses;
+					return (RefusesAfter(graph, facts, reaching, turn, returned || reaches).Refuses, returned || reaches);
 				}
 
+				// A negative look refuses where its body was read through.
 				case Node.Lookahead(var positive, var looked):
 				{
 					var reaches = Reaches(reaching, looked);
-					var refuses = RefusesAfter(graph, facts, reaching, looked, returned, out _);
 
-					after = returned || reaches;
-
-					// A negative look refuses where its body was read through.
-					return positive ? refuses : returned || reaches;
+					return (positive ? RefusesAfter(graph, facts, reaching, looked, returned).Refuses : returned || reaches, returned || reaches);
 				}
 
 				case Node.Atomic(var kept):
-					return RefusesAfter(graph, facts, reaching, kept, returned, out after);
+					return RefusesAfter(graph, facts, reaching, kept, returned);
 
 				case Node.Marked(var marked, _):
-					return RefusesAfter(graph, facts, reaching, marked, returned, out after);
+					return RefusesAfter(graph, facts, reaching, marked, returned);
 
 				case Node.Capture(_, var captured):
-					return RefusesAfter(graph, facts, reaching, captured, returned, out after);
+					return RefusesAfter(graph, facts, reaching, captured, returned);
 
 				case Node.Bind(_, var bound, _):
-					return RefusesAfter(graph, facts, reaching, bound, returned, out after);
+					return RefusesAfter(graph, facts, reaching, bound, returned);
 
 				case Node.Construct(var built, _):
-					return RefusesAfter(graph, facts, reaching, built, returned, out after);
+					return RefusesAfter(graph, facts, reaching, built, returned);
 
 				// A terminal, a guard, a back-reference, a recognizer of the host: it refuses where it stands.
 				default:
-					return returned;
+					return (returned, returned);
 			}
 		}
 
