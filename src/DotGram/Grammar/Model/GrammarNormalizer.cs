@@ -469,6 +469,7 @@ sealed partial class GrammarNormalizer
 			Made       = normalizer._made,
 			Trivia     = normalizer._trivia,
 			Recoveries = normalizer._recoveries,
+			BlockAt    = normalizer._blockAt,
 			StandingRefused = normalizer._standingRefused,
 			SplitFrom  = normalizer._splitFrom,
 			SplitWritten = normalizer._splitWritten,
