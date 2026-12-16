@@ -111,7 +111,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 
 		var (count, wrong) = FailureMemoEqualityTests.Read(with, without, plan);
 
-		output.WriteLine($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}: {count:N0} answers compared, {wrong.Count} different.");
 
 		Assert.True(count >= 20_000, $"{grammar}: only {count} answers were compared.");
 		Assert.True(wrong.Count == 0, $"{grammar}: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));
@@ -143,10 +143,24 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 						wrong.Add($"{name} of '{asked}':\n  with    {one}\n  without {other}");
 				}
 
-		output.WriteLine($"QL: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"QL: {count:N0} answers compared, {wrong.Count} different.");
 
 		Assert.True(count >= 3_000, $"QL: only {count} answers were compared.");
 		Assert.True(wrong.Count == 0, $"QL: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));
+	}
+
+	/// <summary>A line of the run, and of the file MEMO_UNIT_TABLES names a directory for: what was compared, for a report.</summary>
+	void Said(string line)
+	{
+		output.WriteLine(line);
+
+		if (Environment.GetEnvironmentVariable("MEMO_UNIT_TABLES") is { Length: > 0 } directory)
+		{
+			Directory.CreateDirectory(directory);
+
+			lock (_compiled)
+				File.AppendAllText(Path.Combine(directory, "differential.txt"), line + "\n");
+		}
 	}
 
 	/// <summary>A split grammar: the units are a reader's over tokens.</summary>
@@ -269,7 +283,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 				wrong.Add($"'{text}':\n  with    {one}\n  without {other}");
 		}
 
-		output.WriteLine($"{name}, {carrier}, {(armed ? "armed at once" : "armed by a budget of 1")}: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"{name}, {carrier}, {(armed ? "armed at once" : "armed by a budget of 1")}: {count:N0} answers compared, {wrong.Count} different.");
 
 		Assert.True(wrong.Count == 0, $"{name}, {carrier}: of {count} answers, these differ:\n" + string.Join("\n", wrong));
 	}
