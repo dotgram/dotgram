@@ -2306,10 +2306,14 @@ namespace DotGram.Snapshots
 						{
 							p += 1;
 							a0 = p;
-							var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-							var q0 = Read_Word(p);
-							if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
-							if (q0 < 0) return -1;
+							var q0 = failure.Quiet ? Scan_DotGram_Word_DotGram_Quoted(text, p) : -1;
+							if (q0 < 0)
+							{
+								var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+								q0 = Read_Word(p);
+								if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
+								if (q0 < 0) return -1;
+							}
 							p = q0;
 							b0 = p;
 							if ((uint)p >= (uint)text.Length || text[p] != '\'')
@@ -2323,10 +2327,14 @@ namespace DotGram.Snapshots
 					case 'a': case 'b': case 'c': case 'd': case 'e': case 'f': case 'g': case 'h': case 'i': case 'j': case 'k': case 'l': case 'm': case 'n': case 'o': case 'p': case 'q': case 'r': case 's': case 't': case 'u': case 'v': case 'w': case 'x': case 'y': case 'z':
 						{
 							a0 = p;
-							var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-							var q1 = Read_Word(p);
-							if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq1, false);
-							if (q1 < 0) return -1;
+							var q1 = failure.Quiet ? Scan_DotGram_Word_DotGram_Quoted(text, p) : -1;
+							if (q1 < 0)
+							{
+								var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+								q1 = Read_Word(p);
+								if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq1, false);
+								if (q1 < 0) return -1;
+							}
 							p = q1;
 							b0 = p;
 							break;
@@ -2409,6 +2417,29 @@ namespace DotGram.Snapshots
 			return end;
 		}
 
+		static int Scan_DotGram_Word_DotGram_Quoted(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+			char c;
+			int turns0;
+
+			turns0 = 0;
+			L0_turn:
+			if ((uint)p >= (uint)text.Length) goto L1_done;
+			c = text[p];
+			if (!(((c >= 'a' && c <= 'z')))) goto L1_done;
+			p++;
+			turns0++;
+			goto L0_turn;
+			L1_done:
+			if (turns0 < 1) goto Refuse;
+
+			return p;
+
+			Refuse:
+			return -1 - p;
+		}
+
 		private ref struct Reader_DotGram_Heading
 		{
 			readonly global::System.ReadOnlySpan<char> text;
@@ -2452,10 +2483,14 @@ namespace DotGram.Snapshots
 				int a0;
 				int b0;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var q0 = Read_Title(p);
-				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(22), nq0, false);
-				if (q0 < 0) return -1;
+				var q0 = failure.Quiet ? Scan_DotGram_Title_DotGram_Heading(text, p) : -1;
+				if (q0 < 0)
+				{
+					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+					q0 = Read_Title(p);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(22), nq0, false);
+					if (q0 < 0) return -1;
+				}
 				p = q0;
 				b0 = p;
 				var q1 = Read_eol(p);
@@ -2652,6 +2687,21 @@ namespace DotGram.Snapshots
 			{
 				Ways_DotGram.Return(ways);
 			}
+		}
+
+		static int Scan_DotGram_Title_DotGram_Heading(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+
+			var from0 = p;
+			var found0 = global::System.MemoryExtensions.IndexOfAny(text.Slice(p), '\n', '\r');
+			p = found0 < 0 ? text.Length : p + found0;
+			if (p - from0 < 1) goto Refuse;
+
+			return p;
+
+			Refuse:
+			return -1 - p;
 		}
 
 		private ref struct Reader_DotGram_Between
@@ -3012,10 +3062,14 @@ namespace DotGram.Snapshots
 				}
 				p += 1;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var q0 = Read_Word(p);
-				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
-				if (q0 < 0) return -1;
+				var q0 = failure.Quiet ? Scan_DotGram_Word_DotGram_Element(text, p) : -1;
+				if (q0 < 0)
+				{
+					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+					q0 = Read_Word(p);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
+					if (q0 < 0) return -1;
+				}
 				p = q0;
 				b0 = p;
 				if ((uint)p >= (uint)text.Length || text[p] != '>')
@@ -3130,11 +3184,15 @@ namespace DotGram.Snapshots
 				}
 				else
 				{
-					var q1 = Read_Text(p);
+					var q1 = failure.Quiet ? Scan_DotGram_Text_DotGram_Element(text, p) : -1;
 					if (q1 < 0)
 					{
-						RefusedSet_DotGram(ref failure, p, 32);
-						return -1;
+						q1 = Read_Text(p);
+						if (q1 < 0)
+						{
+							RefusedSet_DotGram(ref failure, p, 32);
+							return -1;
+						}
 					}
 					p = q1;
 				}
@@ -3541,6 +3599,44 @@ namespace DotGram.Snapshots
 			}
 		}
 
+		static int Scan_DotGram_Text_DotGram_Element(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+
+			var from0 = p;
+			var found0 = global::System.MemoryExtensions.IndexOf(text.Slice(p), '<');
+			p = found0 < 0 ? text.Length : p + found0;
+			if (p - from0 < 1) goto Refuse;
+
+			return p;
+
+			Refuse:
+			return -1 - p;
+		}
+
+		static int Scan_DotGram_Word_DotGram_Element(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+			char c;
+			int turns0;
+
+			turns0 = 0;
+			L0_turn:
+			if ((uint)p >= (uint)text.Length) goto L1_done;
+			c = text[p];
+			if (!(((c >= 'a' && c <= 'z')))) goto L1_done;
+			p++;
+			turns0++;
+			goto L0_turn;
+			L1_done:
+			if (turns0 < 1) goto Refuse;
+
+			return p;
+
+			Refuse:
+			return -1 - p;
+		}
+
 		private ref struct Reader_DotGram_Pair
 		{
 			readonly global::System.ReadOnlySpan<char> text;
@@ -3568,10 +3664,14 @@ namespace DotGram.Snapshots
 				int b2;
 				a2 = p;
 				a0 = p;
-				var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var q0 = Read_Word(p);
-				if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
-				if (q0 < 0) return -1;
+				var q0 = failure.Quiet ? Scan_DotGram_Word_DotGram_Pair(text, p) : -1;
+				if (q0 < 0)
+				{
+					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
+					q0 = Read_Word(p);
+					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
+					if (q0 < 0) return -1;
+				}
 				p = q0;
 				b0 = p;
 				b2 = p;
@@ -3663,6 +3763,29 @@ namespace DotGram.Snapshots
 		}
 
 
+
+		static int Scan_DotGram_Word_DotGram_Pair(global::System.ReadOnlySpan<char> text, int pos)
+		{
+			var p = pos;
+			char c;
+			int turns0;
+
+			turns0 = 0;
+			L0_turn:
+			if ((uint)p >= (uint)text.Length) goto L1_done;
+			c = text[p];
+			if (!(((c >= 'a' && c <= 'z')))) goto L1_done;
+			p++;
+			turns0++;
+			goto L0_turn;
+			L1_done:
+			if (turns0 < 1) goto Refuse;
+
+			return p;
+
+			Refuse:
+			return -1 - p;
+		}
 
 		static bool Same_DotGram_RawString(global::System.ReadOnlySpan<char> text, int at, int from, int to)
 		{
