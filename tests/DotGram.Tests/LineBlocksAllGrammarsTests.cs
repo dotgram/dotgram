@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
+using DotGram.Grammar;
+using DotGram.Grammar.Binding;
+using DotGram.Grammar.Model;
 using DotGram.Grammar.Parsing;
 using DotGram.Language;
 
@@ -26,7 +29,8 @@ namespace DotGram.Tests;
 /// syntax walk over the C# files of <c>src/</c>, <c>examples/</c> and <c>tests/</c> — and read both ways in process.
 /// </para>
 /// <para>
-/// What is compared grows with the feature: for now the parser's tree and its diagnostics.
+/// What is compared grows with the feature: the parser's tree and its diagnostics, and what the binder and the
+/// normalizer say of the grammar.
 /// </para>
 /// </remarks>
 public sealed class LineBlocksAllGrammarsTests
@@ -50,6 +54,37 @@ public sealed class LineBlocksAllGrammarsTests
 		// would pass over nothing.
 		Assert.True(grammars.Count >= 100, $"Only {grammars.Count} grammars were collected.");
 		Assert.True(different.Count == 0, "Read differently with line blocks on: " + string.Join(", ", different));
+	}
+
+	/// <summary>
+	/// What the binder and the normalizer say of every grammar, with line blocks off and on: the same, since none of
+	/// them binds a block.
+	/// </summary>
+	[Fact]
+	public void Every_grammar_is_bound_and_normalized_the_same_with_line_blocks_on_and_off()
+	{
+		var grammars  = Grammars();
+		var different = new List<string>();
+
+		foreach (var (where, text) in grammars)
+			if (Said(text, lineBlocks: false) != Said(text, lineBlocks: true))
+				different.Add(where);
+
+		Assert.True(grammars.Count >= 100, $"Only {grammars.Count} grammars were collected.");
+		Assert.True(different.Count == 0, "Bound or normalized differently with line blocks on: " + string.Join(", ", different));
+	}
+
+	/// <summary>Every diagnostic the binder and the normalizer give a grammar, one to a line.</summary>
+	static string Said(string text, bool lineBlocks)
+	{
+		var language = new CSharpLanguage(PermissiveSymbolResolver.Instance, RoslynCSharpScanner.Instance);
+		var parsed   = GramCompiler.Read(language, text, null, null, lineBlocks);
+		var model    = GrammarBinder.BindIn(parsed.File, language, text.Length, lineBlocks);
+		var graph    = GrammarNormalizer.NormalizeIn(model, language);
+
+		return string.Join(
+			"\n",
+			model.Diagnostics.Concat(graph.Diagnostics).Concat(graph.WhenSound).Select(static one => one.ToString()));
 	}
 
 	/// <summary>
