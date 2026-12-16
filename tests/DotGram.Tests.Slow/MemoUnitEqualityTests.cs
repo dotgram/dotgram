@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using DotGram.Benchmarks;
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Emit;
 using DotGram.Language;
 
 using Microsoft.CodeAnalysis;
@@ -48,6 +49,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	[InlineData(SqlVariants.Sql92, false, 0, "split")]
 	[InlineData(SqlVariants.Sql92, true, 0, "off")]
 	[InlineData(SqlVariants.Sql92, true, 1, "off")]
+	[InlineData(SqlVariants.Sql92, true, Machine.ProvisionalUnitBudget, "off")]
 	[InlineData(SqlVariants.Standard, false, 0, "off")]
 	[InlineData(SqlVariants.Standard, false, 0, "split")]
 	[InlineData(SqlVariants.Standard, true, 0, "off")]
@@ -344,6 +346,35 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		Assert.Contains("ways.UnitFailed(", Source(grammar, "immediate", 0, memo: true), StringComparison.Ordinal);
 	}
 
+	/// <summary>
+	/// A trace build says what it entered and left, and a unit answered from the store is a frame it never opened: so
+	/// a trace build is written with no unit at all, the same text whether units were asked for or not.
+	/// </summary>
+	[Theory]
+	[InlineData(nameof(Plain))]
+	[InlineData(nameof(Guarded))]
+	[InlineData(nameof(Climbing))]
+	[InlineData(nameof(Looked))]
+	public void A_trace_build_is_written_the_same_with_units_asked_for(string name)
+	{
+		var grammar = name switch
+		{
+			nameof(Plain)    => Plain,
+			nameof(Guarded)  => Guarded,
+			nameof(Climbing) => Climbing,
+			_                => Looked,
+		};
+
+		foreach (var carrier in new[] { "deferred", "immediate" })
+		{
+			var traced = Compile(grammar, carrier, units: null, memo: true, reported: false, traced: true).Sources[0].Text;
+
+			Assert.Contains("failure.Trace?.Enter(", traced, StringComparison.Ordinal);
+			Assert.Equal(traced, Compile(grammar, carrier, units: 0, memo: true, reported: false, traced: true).Sources[0].Text);
+			Assert.Equal(traced, Compile(grammar, carrier, units: Machine.ProvisionalUnitBudget, memo: true, reported: false, traced: true).Sources[0].Text);
+		}
+	}
+
 	/// <summary>A nest of the grammar's brackets, closed, with the signs and tails drawn at random.</summary>
 	static string Nest(string name, Random random, int depth)
 	{
@@ -462,7 +493,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		return result.Sources[0].Text;
 	}
 
-	static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported)
+	static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported, bool traced = false)
 	{
 		var host = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
 			"Host",
@@ -480,6 +511,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 			MemoiseFailures       = memo,
 			MemoiseSuccesses      = memo,
 			MemoUnitBudget        = units,
+			Trace                 = traced,
 			ReportCarriers        = reported,
 		});
 

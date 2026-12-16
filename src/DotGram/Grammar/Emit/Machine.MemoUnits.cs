@@ -557,6 +557,14 @@ sealed partial class Machine
 			_graph.Climbing.Values.All(static levels => levels.Values.All(static level => level is >= 0 and < UnitStrengths));
 	}
 
+	/// <summary>
+	/// The budget a build would be given were the units written by default, in entries of the recursion a token:
+	/// provisional. The honest texts of the shipped grammars' tests make at most 3.5, and a nest of brackets left
+	/// open, which the entries' own bits already read in time linear in its depth, 5; so 4 would arm what needs no
+	/// arming, and 16 leaves a factor of three. To be set again once the grammars' shared prefixes are folded.
+	/// </summary>
+	internal const int ProvisionalUnitBudget = 16;
+
 	/// <summary>One past the greatest strength a key can hold.</summary>
 	const int UnitStrengths = 0x7FFF;
 
@@ -570,6 +578,12 @@ sealed partial class Machine
 	/// A part of a rule as the reader wrote it, with the unit's test before it and its set where it
 	/// fails, where the part is a unit that is remembered; as it was otherwise.
 	/// </summary>
+	/// <remarks>
+	/// A part handed locals of its rule by reference may write them before it refuses, and an answer from the store
+	/// writes none of them. That is the same to the rule only because every caller of a part puts those locals back
+	/// where the part failed (ReaderWriter.Called, what it hands back as <c>Undo</c>) and reads none of them after a
+	/// failure: a change to how a part hands its outputs back has to keep that, or leave such a part out here.
+	/// </remarks>
 	/// <param name="power">Whether the part is handed the strength its rule was entered at.</param>
 	/// <param name="ceiling">Whether it is handed the ceiling the turn before left.</param>
 	/// <param name="starts">Whether its rule has a start to hand it: the word <c>start</c>, which the part is handed where it names it.</param>
@@ -693,7 +707,6 @@ sealed partial class Machine
 		if (held != extra)
 			text.Append("var unitKey = ").Append(extra).Append(';').Append(Lines.Ending).Append(Lines.Ending);
 
-		text.Append("// Failed here already, once the reading remembers (Machine.MemoUnits.cs).").Append(Lines.Ending);
 		text.Append("if (unitCredit < 0 && ways.UnitFailed(").Append(id).Append(", pos, ").Append(held).Append("))").Append(Lines.Ending);
 
 		text.Append("\treturn -1;").Append(Lines.Ending).Append(Lines.Ending);
