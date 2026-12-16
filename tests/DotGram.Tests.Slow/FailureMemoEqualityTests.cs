@@ -240,11 +240,12 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 	/// </summary>
 	static string WrittenNode(ISqlNode node)
 	{
+		// A node of another dialect's own — PostgreSQL's — is one neither writes, and says so by another exception.
 		try
 		{
 			return SqlWriter.Write(node);
 		}
-		catch (ArgumentException)
+		catch (Exception thrown) when (thrown is ArgumentException or NotSupportedException)
 		{
 		}
 
@@ -252,7 +253,7 @@ public abstract class FailureMemoEqualityTests(ITestOutputHelper output, string 
 		{
 			return "T-SQL: " + TransactSqlWriter.Write(node);
 		}
-		catch (ArgumentException)
+		catch (Exception thrown) when (thrown is ArgumentException or NotSupportedException)
 		{
 			return PositionalSplitWebTests.Dump(node);
 		}

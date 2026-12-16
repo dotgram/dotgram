@@ -50,9 +50,21 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	[InlineData(SqlVariants.Standard, true, 0)]
 	[InlineData(SqlVariants.PostgreSql, false, 0)]
 	[InlineData(SqlVariants.PostgreSql, true, 0)]
-	[InlineData(SqlVariants.TransactSql, false, 0)]
-	[InlineData(SqlVariants.TransactSql, true, 0)]
 	public void A_SQL_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(string grammar, bool immediate, int budget)
+	{
+		Held(grammar, immediate, budget);
+	}
+
+	/// <summary>T-SQL apart, which is four compilations of the largest grammar: on the tape and on the immediate carrier.</summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void The_TSql_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(bool immediate)
+	{
+		Held(SqlVariants.TransactSql, immediate, budget: 0);
+	}
+
+	void Held(string grammar, bool immediate, int budget)
 	{
 		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate, units: budget);
 		var without = SqlVariants.Parser(grammar, "off", memo: false, counts: false, immediate);
