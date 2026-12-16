@@ -161,7 +161,7 @@ sealed partial class GrammarNormalizer
 		typeof(Node.Atomic), typeof(Node.Marked), typeof(Node.Repeat), typeof(Node.Lookahead), typeof(Node.Behind),
 		typeof(Node.Reading), typeof(Node.Glue), typeof(Node.Capture), typeof(Node.Bind), typeof(Node.Same),
 		typeof(Node.Counted), typeof(Node.Condition), typeof(Node.Guard), typeof(Node.Construct), typeof(Node.External),
-		typeof(Node.Call),
+		typeof(Node.Call), typeof(Node.Block), typeof(Node.LineStep), typeof(Node.BlockWidth),
 	];
 
 	/// <summary>
@@ -194,6 +194,9 @@ sealed partial class GrammarNormalizer
 
 		["Node.Atomic.Body"]                      = "Child",
 		["Node.Bind.Body"]                        = "Child",
+		["Node.Block.Body"]                       = "Child",
+		["Node.Block.Opener"]                     = "Child",
+		["Node.Block.RolePattern"]                = "Child",
 		["Node.Call.Arguments"]                   = "Child",
 		["Node.Capture.Body"]                     = "Child",
 		["Node.Choice.Nodes"]                     = "Child",
@@ -411,7 +414,8 @@ sealed partial class GrammarNormalizer
 				return null;
 
 			case Node.Empty or Node.Element or Node.Literal or Node.Sequence or Node.Choice or Node.Atomic
-				or Node.Repeat or Node.Lookahead or Node.Behind or Node.Reading or Node.Glue or Node.Call:
+				or Node.Repeat or Node.Lookahead or Node.Behind or Node.Reading or Node.Glue or Node.Call
+				or Node.Block or Node.LineStep or Node.BlockWidth:
 				return null;
 
 			default:
@@ -550,7 +554,17 @@ sealed partial class GrammarNormalizer
 				return;
 
 			case Node.Empty or Node.Element or Node.Literal or Node.Behind or Node.Reading or Node.Glue
-				or Node.Same or Node.External:
+				or Node.Same or Node.External or Node.LineStep or Node.BlockWidth:
+				return;
+
+			// The opener, then the body after it; the role pattern is read at later line breaks, after anything.
+			case Node.Block block:
+				CheckSuppliedText(block.Opener, before, rule, at, reaching, inPlace);
+
+				if (block.RolePattern is { } pattern)
+					CheckSuppliedText(pattern, true, rule, at, reaching, inPlace);
+
+				CheckSuppliedText(block.Body, before || ReachesEndOfSegment(block.Opener, reaching), rule, at, reaching, inPlace);
 				return;
 
 			default:
@@ -733,8 +747,17 @@ sealed partial class GrammarNormalizer
 			case Node.Empty or Node.Behind or Node.Reading or Node.Glue or Node.Guard or Node.Condition:
 				return false;
 
+			// White space only.
+			case Node.BlockWidth:
+				return false;
+
+			// A line step reads the prefixes of the frames in force, which this check cannot see from here:
+			// taken to reach one, the side that refuses.
+			case Node.LineStep:
+				return true;
+
 			case Node.Sequence or Node.Choice or Node.Atomic or Node.Marked or Node.Capture or Node.Bind
-				or Node.Construct:
+				or Node.Construct or Node.Block:
 				return node.Children.Any(child => ReachesEndOfSegment(child, reaching));
 
 			default:

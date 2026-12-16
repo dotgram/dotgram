@@ -1662,6 +1662,10 @@ sealed partial class GrammarNormalizer
 			case Node.Construct(var built, _):
 				return WritesBefore(built, site, name);
 
+			// Read as its opener and then its body; a site in the role pattern has no route from the rule's writes.
+			case Node.Block block:
+				return WritesBefore(new Node.Sequence([block.Opener, block.Body]), site, name);
+
 			default:
 				return false;
 		}
@@ -1691,6 +1695,7 @@ sealed partial class GrammarNormalizer
 			Node.Sequence(var nodes) => nodes.Any(child => Writes(child, name)),
 			Node.Choice(var nodes) => nodes.All(child => Writes(child, name)),
 			Node.Construct(var built, _) => Writes(built, name),
+			Node.Block block => Writes(block.Opener, name) || Writes(block.Body, name),
 
 			// A run that may be empty still writes: the text of no iterations is "". Only a
 			// genuine option — `X?`, which either happened or did not — leaves it unwritten.

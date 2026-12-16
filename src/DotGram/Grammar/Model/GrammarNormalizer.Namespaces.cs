@@ -980,7 +980,8 @@ sealed partial class GrammarNormalizer
 				one is null
 					? null
 					: NodeWalk.ByIdentity(NodeWalk.Descendants(one).Where(static node =>
-						!ReferenceEquals(node, Node.Empty.Instance) && !ReferenceEquals(node, Node.Glue.Instance))));
+						!ReferenceEquals(node, Node.Empty.Instance) && !ReferenceEquals(node, Node.Glue.Instance) &&
+						!ReferenceEquals(node, Node.BlockWidth.Instance))));
 
 		return received;
 	}
@@ -1552,6 +1553,16 @@ sealed partial class GrammarNormalizer
 				CallTo(
 					RewriteCall(called, targets, cloneMap, siteName),
 					[.. arguments.Select(child => CloneAndRewrite(child, targets, cloneMap, siteName))]),
+			// A copy of a block binding is another binding, with a site of its own; what it reads is the same.
+			Node.Block block                                                        =>
+				new Node.Block(
+					CloneAndRewrite(block.Opener, targets, cloneMap, siteName),
+					block.Role,
+					block.RolePattern is { } pattern ? CloneAndRewrite(pattern, targets, cloneMap, siteName) : null,
+					CloneAndRewrite(block.Body, targets, cloneMap, siteName),
+					NextBlockSite()),
+			Node.LineStep (var kind)                                                => new Node.LineStep (kind),
+			Node.BlockWidth                                                         => Node.BlockWidth.Instance,
 			_ => throw new InvalidOperationException($"Unhandled node kind: {node.GetType().Name}"),
 		};
 

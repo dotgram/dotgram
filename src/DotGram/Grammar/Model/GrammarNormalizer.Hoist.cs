@@ -159,6 +159,18 @@ sealed partial class GrammarNormalizer
 						? node
 						: Kept(node, new Node.Atomic(atomic));
 
+				// What a block's opener and body capture is the rule's, as anywhere; its role pattern captures
+				// nothing.
+				case Node.Block block:
+				{
+					var opener = Hoist(block.Opener);
+					var body   = Hoist(block.Body);
+
+					return ReferenceEquals(opener, block.Opener) && ReferenceEquals(body, block.Body)
+						? node
+						: Kept(node, block with { Opener = opener, Body = body });
+				}
+
 				case Node.Marked(var kept, var text):
 					return Hoist(kept) is var marked && ReferenceEquals(marked, kept)
 						? node
@@ -263,7 +275,15 @@ sealed partial class GrammarNormalizer
 		// none before it.
 		static bool WrittenBefore(Node node, Node guard, string name)
 		{
-			if (node is Node.Sequence(var parts))
+			// A block is read as its opener and then its body.
+			var parts = node switch
+			{
+				Node.Sequence(var sequence) => sequence,
+				Node.Block block            => [block.Opener, block.Body],
+				_                           => null,
+			};
+
+			if (parts is not null)
 			{
 				foreach (var part in parts)
 				{

@@ -63,6 +63,10 @@ sealed partial class GrammarNormalizer
 				case Node.Construct(var built, _):
 					return Ends(built);
 
+				// What a block reads last is its body's last.
+				case Node.Block block:
+					return Ends(block.Body);
+
 				case Node.Capture(_, var captured):
 					return Ends(captured);
 
@@ -136,6 +140,10 @@ sealed partial class GrammarNormalizer
 			{
 				case Node.Construct(var built, _):
 					return Only(built);
+
+				// The opener and then the body, read as the call only where the opener may read nothing.
+				case Node.Block block:
+					return MayReadNothing(block.Opener) ? Only(block.Body) : null;
 
 				case Node.Capture(_, var captured):
 					return Only(captured);

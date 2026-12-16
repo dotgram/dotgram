@@ -1089,6 +1089,7 @@ sealed partial class GrammarNormalizer
 			Node.Marked(var body, var text)         => new Node.Marked(WithoutRefused(body), text),
 			Node.Bind bind                          => bind with { Body = WithoutRefused(bind.Body) },
 			Node.Counted counted                    => counted with { Body = WithoutRefused(counted.Body) },
+			Node.Block block                        => block with { Opener = WithoutRefused(block.Opener), Body = WithoutRefused(block.Body) },
 			_                                       => node,
 		};
 	}
@@ -1305,6 +1306,16 @@ sealed partial class GrammarNormalizer
 				case Node.Marked   (var marked, _):      pending.Push(marked);   break;
 				case Node.Repeat   (var repeated, _, _): pending.Push(repeated); break;
 				case Node.Lookahead(_, var ahead):       pending.Push(ahead);    break;
+
+				// The opener, then the body where the opener may match nothing: a sequence of the two. The role
+				// pattern is read only after a line break, which consumes.
+				case Node.Block block:
+					pending.Push(block.Opener);
+
+					if (IsNullable(block.Opener))
+						pending.Push(block.Body);
+
+					break;
 			}
 		}
 

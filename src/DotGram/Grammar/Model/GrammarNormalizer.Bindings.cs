@@ -772,6 +772,14 @@ sealed partial class GrammarNormalizer
 			case Node.Marked   (var body, _):    return BindsBefore(body, site, binding, throughLookaheads);
 			case Node.Construct(var body, _):    return BindsBefore(body, site, binding, throughLookaheads);
 			case Node.Lookahead(_, var body):    return BindsBefore(body, site, binding, throughLookaheads);
+
+			// The opener, then the body: a site in the body is bound by either. Its role pattern is read only at
+			// later line breaks, which no binding of the rule reaches.
+			case Node.Block block:
+				return Holds(block.Body, site)
+					? BindsBefore(block.Body, site, binding, throughLookaheads) || Binds(block.Opener, binding, throughLookaheads)
+					: Holds(block.Opener, site) && BindsBefore(block.Opener, site, binding, throughLookaheads);
+
 			default:                             return false;
 		}
 	}
@@ -793,6 +801,7 @@ sealed partial class GrammarNormalizer
 			Node.Lookahead(_, var body) when throughLookaheads => Binds(body, binding, throughLookaheads),
 			Node.Sequence(var nodes)          => nodes.Any(child => Binds(child, binding, throughLookaheads)),
 			Node.Choice(var nodes)            => nodes.All(child => Binds(child, binding, throughLookaheads)),
+			Node.Block block                  => Binds(block.Opener, binding, throughLookaheads) || Binds(block.Body, binding, throughLookaheads),
 
 			// A repetition binds nothing a reading after it can rely on: one that repeats only a
 			// binding was lifted out of it while lowering, and what is left is an option — which may

@@ -93,6 +93,12 @@ static class Doors
 			// A repetition, whose turns can be given back like any other's. A reference
 			// matches one way, the text it reads, and leaves no way back in.
 			Node.Counted => true,
+
+			// The opener commits as braces do; the body keeps its ways back unless the block commits it.
+			Node.Block block => !GrammarNormalizer.CommitsBody(block) && LeavesOne(block.Body, doors),
+
+			// Read as `eol` reads its break, a choice of three; how a reader gives a line step back is the reader's.
+			Node.LineStep => true,
 			_ => false,
 		};
 	}
