@@ -193,7 +193,7 @@ public sealed class SuccessMemoTests
 			Assert.Equal(value, with.Value);
 	}
 
-	/// <summary>A nest read inside a look first is not remembered there, and the reading outside the look answers as the reader without the memo does.</summary>
+	/// <summary>A nest read inside a look first is read again outside it, and the reading outside the look answers as the reader without the memo does.</summary>
 	[Theory]
 	[InlineData("((a)-)-")]
 	[InlineData("((a)-)+")]

@@ -2042,12 +2042,12 @@ entry at the same token is answered without reading, and every level is read onc
 costs is a store at each success of that rule of four tokens or more while the reader is
 inside the earlier alternative of the choice — it counts them, so a success is stored while
 an earlier alternative is being read, whether or not it wins, and not otherwise — and 8 bytes
-a token for it; where some flagged alternative
+a token for it. A positive lookahead is one of the readings the choice may stand on: where it reads a rule of the recursion whole, `?=A`, followed by the same recursion read again, the rule's success read inside the lookahead is stored too, so the reading after the lookahead reads each level once more and the nest costs its depth, and the message says so. Where some flagged alternative
 is read in place rather than called, or stands in a clone of its rule the reader could not
 match to the choice the analysis named, every success is stored, and the carriers report says
 so. Over characters, carried deferred, in a trace build, where a
-construction may throw, inside a lookahead and for a rule that reaches its context nothing is
-remembered, and the message says so: there the shape costs its depth's power until the grammar
+construction may throw, and for a rule that reaches its
+context nothing is remembered, and the message says so: there the shape costs its depth's power until the grammar
 is rewritten.
 
 The rewrite needs no memo and is what the message shows. Factor the prefix the alternatives
