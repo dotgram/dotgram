@@ -905,6 +905,10 @@ sealed partial class Machine
 			case Node.External { UsesContext: true }:
 				return "context";
 
+			// What a line step or a block binding reads depends on the block frames in force, not on the position alone.
+			case var _ when GrammarNormalizer.ReadsFrames(node):
+				return "line blocks";
+
 			// Over tokens a literal is one kind; one of more is read as characters, and the input
 			// running out inside it is recorded beside the refusal.
 			case Node.Literal { Text.Length: > 1 }:

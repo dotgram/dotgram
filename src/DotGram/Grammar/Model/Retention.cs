@@ -697,6 +697,8 @@ static class Retention
 	/// Nor where a reading reaches a binding (<c>$q: X</c>): a reference compares text bound
 	/// earlier, and a window may have let it go. Left out rather than refused, because this form
 	/// is offered beside every <c>find</c> unasked, and the string form reads the same grammar.
+	/// The same for a reading that reaches a line step or a block binding (<see cref="LineReach"/>):
+	/// a window does not hold the lines whose blocks are open where it begins.
 	/// </para>
 	/// <para>
 	/// Nor for a target without jumps: a window is read by the jump machine and by nothing else, so
@@ -707,6 +709,7 @@ static class Retention
 	{
 		return !overKinds && graph.Language.Can.UnstructuredJumps &&
 		publication.Kind != PublishKind.Yield && !graph.ReachesBoundText(publication.Rule) &&
+		!LineReach.Reaches(graph, publication.Rule) &&
 		(publication.Kind != PublishKind.Parse || publication.ResultType is null) &&
 		(publication.Kind == PublishKind.Find
 			? Reads(graph, publication.Rule) is null &&
