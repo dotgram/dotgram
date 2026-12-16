@@ -1,8 +1,10 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
+﻿0.4.0
+
+Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
 
 SECURITY
 
-- Reading a text could take time exponential in its nesting depth, valid and invalid texts alike. An if where a value is wanted, the last expression of a block with no ';' and a declaration whose type is inferred were read once for every way they could be read, and a lambda whose parameters say no types once for every type the calls around it could give them, the readings multiplying with every level. The first are now read once; lambdas read again are held to a limit that grows with the length of the text, past which the text is refused (BREAKING CHANGES, below), and many such lambdas, side by side or nested, no longer cost the square of their number (FASTER, below). Lambdas whose parameters say their types are read once, as before. 0.3.0 and earlier are affected, and there is no 0.3.x release with this fix. The package is still not a sandbox: read text you do not control in a process of its own. The advisory: https://github.com/dotgram/dotgram/security/advisories.
+- Reading a text could take time exponential in its nesting depth, valid and invalid texts alike. An if where a value is wanted, the last expression of a block with no ';' and a declaration whose type is inferred were read once for every way they could be read, and a lambda whose parameters say no types once for every type the calls around it could give them, the readings multiplying with every level. The first are now read once; lambdas read again are held to a limit that grows with the length of the text, past which the text is refused (BREAKING CHANGES, below), and many such lambdas, side by side or nested, no longer cost the square of their number (FASTER, below). Lambdas whose parameters say their types are read once, as before. 0.3.0 and earlier are affected, and there is no 0.3.x release with this fix. The package is still not a sandbox: read text you do not control in a process of its own.
 
 BREAKING CHANGES, and what to do
 

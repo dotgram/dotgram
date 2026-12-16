@@ -1,8 +1,10 @@
-﻿0.4.0 (unreleased). Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.
+﻿0.4.0
+
+Since 0.3.0. A fourth parser, PostgreSqlParser, reads PostgreSQL 18 into the same tree, and PostgreSqlWriter prints it back.
 
 SECURITY
 
-- SqlStandardParser took time exponential in the nesting depth of POSITION_REGEX calls with START or AFTER nested in another one's search, valid and invalid texts alike, so a short text from an untrusted source could keep a thread busy for minutes or longer. Such a nest is now read in time that grows with its depth: what a lookahead read is remembered for the reading after it. 0.2.0 and 0.3.0 are affected; 0.1.0 is not, and neither are Sql92Parser, TransactSqlParser and PostgreSqlParser. There is no 0.3.x release with this fix. The advisory: https://github.com/dotgram/dotgram/security/advisories.
+- SqlStandardParser took time exponential in the nesting depth of POSITION_REGEX calls with START or AFTER nested in another one's search, valid and invalid texts alike, so a short text from an untrusted source could keep a thread busy for minutes or longer. Such a nest is now read in time that grows with its depth: what a lookahead read is remembered for the reading after it. 0.2.0 and 0.3.0 are affected; 0.1.0 is not, and neither are Sql92Parser, TransactSqlParser and PostgreSqlParser. There is no 0.3.x release with this fix.
 
 BREAKING CHANGES, and what to write instead
 

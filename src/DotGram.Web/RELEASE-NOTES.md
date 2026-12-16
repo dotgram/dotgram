@@ -1,4 +1,6 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
+﻿0.4.0
+
+Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
 
 NEW
 

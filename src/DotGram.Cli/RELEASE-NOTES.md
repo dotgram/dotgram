@@ -1,4 +1,6 @@
-﻿0.4.0 (unreleased). Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
+﻿0.4.0
+
+Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
 
 NEW
 

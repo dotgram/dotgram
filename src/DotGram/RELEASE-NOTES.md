@@ -1,4 +1,6 @@
-﻿0.4.0 (unreleased). Since 0.3.0. A rule's value without => follows its declared type alone, a rule's value may be absent (@T?), a guard may say its own refusal (on fail), a C# type may be given a name in the header (@using R = …), and a program may set a parser's limits while it runs.
+﻿0.4.0
+
+Since 0.3.0. A rule's value without => follows its declared type alone, a rule's value may be absent (@T?), a guard may say its own refusal (on fail), a C# type may be given a name in the header (@using R = …), and a program may set a parser's limits while it runs.
 
 BREAKING CHANGES, and what to do about each. Regenerate the parser to take any of them.
 
