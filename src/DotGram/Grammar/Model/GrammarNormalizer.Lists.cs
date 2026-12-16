@@ -105,6 +105,17 @@ sealed partial class GrammarNormalizer
 						? node
 						: new Node.Atomic(atomic);
 
+				// A list inside a block is spaced as it is outside one; the seams stay inside the scope.
+				case Node.Block block:
+				{
+					var opener = Spaced(block.Opener, seam);
+					var body   = Spaced(block.Body, seam);
+
+					return ReferenceEquals(opener, block.Opener) && ReferenceEquals(body, block.Body)
+						? node
+						: block with { Opener = opener, Body = body };
+				}
+
 				case Node.Marked(var kept, var text):
 					return Spaced(kept, seam) is var marked && ReferenceEquals(marked, kept)
 						? node

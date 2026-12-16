@@ -83,6 +83,7 @@ sealed partial class GrammarNormalizer
 					Node.Lookahead look    => look with { Body = Visit(look.Body, false) },
 					Node.Bind bind         => bind with { Body = Visit(bind.Body, false) },
 					Node.Counted counted   => counted with { Body = Visit(counted.Body, false) },
+					Node.Block block       => block with { Opener = Visit(block.Opener, false), Body = Visit(block.Body, false) },
 					_                      => node,
 				};
 

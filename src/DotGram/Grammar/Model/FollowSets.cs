@@ -861,6 +861,26 @@ static class FollowSets
 				case Node.Marked(var kept, _):      Contribute(kept,     after, seam); return;
 				case Node.Bind(_, var bound, _):    Contribute(bound,    after, seam); return;
 
+				// The body is followed by what follows the block; the opener, read whole as braces are, by the
+				// body. An opener read again at every line step as a prefix, and the role pattern, read only
+				// there, are followed by text this pass cannot see: what follows them is not known.
+				case Node.Block block:
+				{
+					Contribute(block.Body, commits && GrammarNormalizer.CommitsBody(block) ? after.Committed() : after, seam);
+
+					var opened = Precedes(block.Body, after, graph, seam);
+
+					Contribute(
+						block.Opener,
+						block.Role == BlockRole.Prefix ? Continuation.All : commits ? opened.Committed() : opened,
+						seam);
+
+					if (block.RolePattern is { } pattern)
+						Contribute(pattern, Continuation.All, seam);
+
+					return;
+				}
+
 				// Inside, the body is sealed: a look is decided at its first match and gives
 				// back everything it read, so nothing after it can ever ask its body for a
 				// different reading. What is read again by whatever comes next follows the
@@ -1116,7 +1136,8 @@ static class FollowSets
 
 		switch (node)
 		{
-			case Node.Sequence or Node.Choice or Node.Capture or Node.Construct or Node.Atomic or Node.Marked or Node.Bind:
+			case Node.Sequence or Node.Choice or Node.Capture or Node.Construct or Node.Atomic or Node.Marked or Node.Bind
+				or Node.Block:
 				return made;
 
 			case Node.Behind(var test) when test.References.Count == 0:
@@ -1189,6 +1210,10 @@ static class FollowSets
 
 				return next;
 			}
+
+			// Its opener, then its body.
+			case Node.Block block:
+				return Precedes(block.Opener, Precedes(block.Body, after, graph, seam), graph, seam);
 
 			case Node.Choice(var alternatives) choice:
 			{

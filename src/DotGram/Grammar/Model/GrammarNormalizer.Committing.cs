@@ -481,6 +481,10 @@ sealed partial class GrammarNormalizer
 
 			switch (node)
 			{
+				// Not proved through a block: its body is read under a frame of its own.
+				case Node.Block:
+					return false;
+
 				case Node.Call(var called, { Count: 0 }) when ReferenceEquals(called, rule):
 					return operands.Contains(node) || Determinism.NeverGivesBack(loop, following.Taught, graph, seam);
 
@@ -548,7 +552,8 @@ sealed partial class GrammarNormalizer
 			{
 				switch (node)
 				{
-					case Node.Guard or Node.External or Node.Counted or Node.Reading:
+					// And what reads by the block frames in force: read again, it may find others.
+					case Node.Guard or Node.External or Node.Counted or Node.Reading or Node.LineStep or Node.Block or Node.BlockWidth:
 						return false;
 
 					case Node.Call(var called, var arguments):

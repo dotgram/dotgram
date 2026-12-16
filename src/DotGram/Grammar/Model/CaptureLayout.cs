@@ -224,6 +224,13 @@ sealed class CaptureLayout
 
 				break;
 
+			// What its opener and its body capture is the rule's, in the order written; its role pattern
+			// captures nothing.
+			case Node.Block block:
+				Walk(block.Opener, buildsValue, repeated, inFold);
+				Walk(block.Body, buildsValue, repeated, inFold);
+				break;
+
 			case Node.Repeat(var body, _, var max):
 
 				_before[node] = _slots.Count;

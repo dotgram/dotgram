@@ -203,6 +203,20 @@ sealed partial class GrammarNormalizer
 				return ways;
 			}
 
+			// Read as its opener and then its body, once on every route through it; the role pattern is read at
+			// later line breaks and gives the rule nothing.
+			case Node.Block block:
+			{
+				var (openerLeast, openerMost) = Walk(block.Opener, visit, out var opener, written);
+				var (bodyLeast, bodyMost)     = Walk(block.Body, visit, out var body, written);
+
+				result = ReferenceEquals(opener, block.Opener) && ReferenceEquals(body, block.Body)
+					? node
+					: block with { Opener = opener, Body = body };
+
+				return (Math.Min(openerLeast + bodyLeast, 2), Math.Min(openerMost + bodyMost, 2));
+			}
+
 			case Node.Marked(var body, var text):
 			{
 				var ways = Walk(body, visit, out var inner, written);
@@ -833,6 +847,7 @@ sealed partial class GrammarNormalizer
 			Node.Repeat(var body, _, var max)        => max == 0 || YieldsNothing(body, seen),
 			Node.Counted(var body, _, _)             => YieldsNothing(body, seen),
 			Node.Atomic(var body)                    => YieldsNothing(body, seen),
+			Node.Block block                         => YieldsNothing(block.Opener, seen) && YieldsNothing(block.Body, seen),
 			Node.Marked(var body, _)                 => YieldsNothing(body, seen),
 			Node.Capture(_, var body)                => YieldsNothing(body, seen),
 			Node.Bind(_, var body, _)                => YieldsNothing(body, seen),
@@ -1502,8 +1517,9 @@ sealed partial class GrammarNormalizer
 
 					return new WalkStep(node, false);
 
-				// A group is gone into: what it holds is joined in place, and a brace keeps its commit around the captures.
-				case Node.Sequence or Node.Capture or Node.Marked or Node.Atomic:
+				// A group is gone into: what it holds is joined in place, and a brace keeps its commit around the captures,
+				// as a block keeps its frame around them.
+				case Node.Sequence or Node.Capture or Node.Marked or Node.Atomic or Node.Block:
 					return null;
 
 				// A binding is a call like any other, and the back-reference a piece that matches text: it gives its text.
@@ -1744,7 +1760,7 @@ sealed partial class GrammarNormalizer
 						case Node.Counted(_, _, CountBound.Items(0)):
 							return new WalkStep(node, false);
 
-						case Node.Sequence or Node.Choice or Node.Repeat or Node.Counted or Node.Marked or Node.Atomic or Node.Bind:
+						case Node.Sequence or Node.Choice or Node.Repeat or Node.Counted or Node.Marked or Node.Atomic or Node.Bind or Node.Block:
 							return null;
 
 						// A terminal is the text it matched.
@@ -1992,6 +2008,10 @@ sealed partial class GrammarNormalizer
 
 				case Node.Lookahead lookahead:
 					return lookahead with { Body = Visit(lookahead.Body) };
+
+				// A role pattern holds no guard (it reads no value), so only the opener and the body are rewritten.
+				case Node.Block block:
+					return block with { Opener = Visit(block.Opener), Body = Visit(block.Body) };
 
 				default:
 					return one;

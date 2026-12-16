@@ -477,6 +477,13 @@ sealed class TerminalInventory
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
 
+		// A grammar with line blocks is read over characters, until a grammar asked to be cut in two is refused
+		// for them instead. Asked before anything is walked: nothing past here knows a block or a line step, and
+		// if this ever goes, the questions asked of the syntactic half (FirstSets.Committed's: the calls with what
+		// follows them, the one-token readings) need their cases too.
+		if (GrammarNormalizer.HoldsLineBlocks(graph))
+			return new TerminalInventory(true, [], [], [], ["a grammar with line blocks is read over characters"]);
+
 		var walker = new Walker(graph);
 
 		if (!walker.Applies)
@@ -526,6 +533,10 @@ sealed class TerminalInventory
 	{
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
+
+		// Not cut in two at all (Of): read over characters, where a binding is read as written.
+		if (GrammarNormalizer.HoldsLineBlocks(graph))
+			return [];
 
 		var walker   = new Walker(graph);
 		var refusals = new List<GramDiagnostic>();

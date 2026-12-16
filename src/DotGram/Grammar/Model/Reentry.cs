@@ -549,6 +549,17 @@ static class Reentry
 				case Node.Counted  (var counted, _, _):  pending.Push((counted, false, reads, true));  break;
 				case Node.Atomic   (var atomic):         pending.Push((atomic, false, reads, true));   break;
 				case Node.Lookahead(_, var ahead):       pending.Push((ahead, false, reads, true));    break;
+
+				// A block's body is read under a frame its opener made, which the level above does not read under: a
+				// call into the cycle inside it does not pass what follows on unchanged.
+				case Node.Block block:
+					pending.Push((block.Opener, false, reads, true));
+					pending.Push((block.Body, false, reads, true));
+
+					if (block.RolePattern is { } pattern)
+						pending.Push((pattern, false, reads, true));
+
+					break;
 			}
 		}
 
@@ -733,6 +744,9 @@ static class Reentry
 				case Node.Marked   (var marked, _):       pending.Push(marked);    break;
 				case Node.Bind     (_, var bound, _):     pending.Push(bound);     break;
 				case Node.Atomic   (var atomic):          pending.Push(atomic);    break;
+
+				// Its opener and then its body, as a sequence of the two.
+				case Node.Block block:                    pending.Push(new Node.Sequence([block.Opener, block.Body])); break;
 			}
 		}
 
@@ -1070,6 +1084,7 @@ static class Reentry
 				case Node.Counted:                   return "a count";
 				case Node.Atomic:                    return "braces";
 				case Node.Lookahead:                 return "a lookahead";
+				case Node.Block:                     return "a block binding";
 			}
 
 		return null;
@@ -1629,6 +1644,10 @@ static class Reentry
 				case Node.Atomic   (var atomic):         pending.Push((atomic, past));   break;
 				case Node.Marked   (var marked, _):      pending.Push((marked, past));   break;
 				case Node.Lookahead(_, var ahead):       pending.Push((ahead, past));    break;
+
+				// Its opener and then its body, as a sequence of the two; the role pattern is read only after a
+				// line break, which moves.
+				case Node.Block block:                   pending.Push((new Node.Sequence([block.Opener, block.Body]), past)); break;
 			}
 		}
 
