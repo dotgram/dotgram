@@ -1882,7 +1882,7 @@ sealed partial class Machine
 	{
 		var header    = new Writer(0);
 		var state     = Carrier.ReaderState.ToList();
-		var registers = Carrier.ReaderRegisters.Concat(ReentryRegisters()).Concat(RunEndRegisters()).ToList();
+		var registers = Carrier.ReaderRegisters.Concat(ReentryRegisters()).Concat(RunEndRegisters()).Concat(UnitRegisters()).ToList();
 		var cuts      = _graph.Segmented && file.Contains("ref segmentEnd", 0);
 
 		header.Line("/// <summary>The readers of the grammar, and what they all read from, in one place: a call between them passes a position and nothing else.</summary>");
@@ -2125,11 +2125,11 @@ sealed partial class Machine
 				if (Memoises)
 					MemoBegun(file);
 
-				UnitsBegun(file);
-
 				file.Line($"var reader = new {ReaderStruct}(text{(_readerWays ? ", ways" : "")}{Carrier.ReaderArgument}{WholeArgument});");
 				file.Line();
 				file.Line("reader.failure = failure;");
+
+				UnitsBegun(file);
 
 				// The limits the parse began with, which its first reading takes from the class and
 				// every reading after it finds on the failure: a reading of the same input made again

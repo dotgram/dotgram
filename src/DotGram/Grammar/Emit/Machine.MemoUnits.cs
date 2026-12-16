@@ -694,7 +694,7 @@ sealed partial class Machine
 			text.Append("var unitKey = ").Append(extra).Append(';').Append(Lines.Ending).Append(Lines.Ending);
 
 		text.Append("// Failed here already, once the reading remembers (Machine.MemoUnits.cs).").Append(Lines.Ending);
-		text.Append("if (ways.UnitsArmed && ways.UnitFailed(").Append(id).Append(", pos, ").Append(held).Append("))").Append(Lines.Ending);
+		text.Append("if (unitCredit < 0 && ways.UnitFailed(").Append(id).Append(", pos, ").Append(held).Append("))").Append(Lines.Ending);
 
 		text.Append("\treturn -1;").Append(Lines.Ending).Append(Lines.Ending);
 
@@ -709,29 +709,32 @@ sealed partial class Machine
 
 		return
 			"UnitFailed:" + Lines.Ending +
-			$"if (ways.UnitsArmed) UnitFail({id}, pos, {held});" + Lines.Ending +
+			$"if (unitCredit < 0) UnitFail({id}, pos, {held});" + Lines.Ending +
 			"return -1;" + Lines.Ending;
 	}
 
 	/// <summary>The count of the recursion's entries, written where a rule probes the stack: past the budget the units remember.</summary>
+	/// <remarks>
+	/// The entries left before the reading is armed, kept in the reader itself rather than on the tape: one decrement of a
+	/// field the reader already holds where it probes, and one sign test where a unit begins. The reading is armed once the
+	/// count is below nought, and a reading carried onto another stack takes it there and back as a register.
+	/// </remarks>
 	void UnitWorked(Writer file)
 	{
 		if (!CountsUnitWork)
 			return;
 
-		if (RemembersUnits)
-		{
-			file.Line("if (ways.UnitWork++ == ways.UnitBudget)");
-			file.Then("ways.UnitsArmed = true;");
-		}
-		else
-		{
-			file.Line("ways.UnitWork++;");
-		}
-
+		file.Line("unitCredit--;");
 		file.Line();
 
 		_unitsWritten = true;
+	}
+
+	/// <summary>The register that counts down to arming, where the reader wrote anything of the units.</summary>
+	IEnumerable<(string Type, string Name)> UnitRegisters()
+	{
+		if (_unitsWritten)
+			yield return ("long", "unitCredit");
 	}
 
 	/// <summary>The reader's half of the set: nothing a look refuses is recorded, so nothing read inside one is remembered here.</summary>
@@ -758,7 +761,7 @@ sealed partial class Machine
 		}
 	}
 
-	/// <summary>The entry's half, before the reading: nothing remembered, nothing counted, and the budget of this input.</summary>
+	/// <summary>The entry's half, once the reader is made: nothing remembered, and the entries this input may make before it is armed.</summary>
 	void UnitsBegun(Writer file)
 	{
 		if (!_unitsWritten)
@@ -767,7 +770,7 @@ sealed partial class Machine
 		var scale = RemembersUnits ? _settings.UnitBudget!.Value : -1;
 
 		file.Line("// The units remember nothing until the reading has done the work of its budget (Machine.MemoUnits.cs).");
-		file.Line($"ways.UnitsBegin(text.Length - pos + 1, {scale.ToString(CultureInfo.InvariantCulture)});");
+		file.Line($"reader.unitCredit = ways.UnitsBegin(text.Length - pos + 1, {scale.ToString(CultureInfo.InvariantCulture)});");
 	}
 
 	/// <summary>The entry's half, after the reading: what it remembered is let go, and its work told where a hook asks.</summary>
@@ -776,7 +779,7 @@ sealed partial class Machine
 		if (!_unitsWritten)
 			return;
 
-		file.Line("ways.UnitsEnd(text.Length - pos + 1);");
+		file.Line("ways.UnitsEnd(text.Length - pos + 1, reader.unitCredit);");
 		file.Line();
 	}
 

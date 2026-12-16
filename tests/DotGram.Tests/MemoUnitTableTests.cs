@@ -87,7 +87,7 @@ public sealed class MemoUnitTableTests(ITestOutputHelper output)
 
 		// A parser with several readings writes each machine's again, so the count is of the report's machines at least.
 		Assert.True(Occurrences(bare, "ways.UnitFailed(") >= written, $"{written} units written, {Occurrences(bare, "ways.UnitFailed(")} asked.");
-		Assert.Equal(Occurrences(bare, "ways.UnitFailed("), Occurrences(bare, "if (ways.UnitsArmed) UnitFail("));
+		Assert.Equal(Occurrences(bare, "ways.UnitFailed("), Occurrences(bare, "if (unitCredit < 0) UnitFail("));
 	}
 
 	static string Counted(IEnumerable<string?> items)

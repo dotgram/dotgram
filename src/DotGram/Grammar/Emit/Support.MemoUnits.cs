@@ -15,14 +15,8 @@ static partial class CSharpEmitter
 	/// those that failed. Past <c>UnitsLimit</c> slots it stops remembering and the reading goes on.
 	/// </remarks>
 	internal const string MemoUnitsSupport = """
-			/// <summary>Whether the reading under way remembers where its units fail: it has done the work of its budget (Machine.MemoUnits.cs).</summary>
-			internal bool UnitsArmed;
-
-			/// <summary>How many times the reading under way has entered a rule that probes the stack.</summary>
-			internal int UnitWork;
-
-			/// <summary>The count of those entries at which the reading is armed, or -1 where it began armed or never is.</summary>
-			internal int UnitBudget;
+			/// <summary>The entries of rules that probe the stack the reading under way began with before it is armed (Machine.MemoUnits.cs).</summary>
+			long _unitCredit;
 
 			/// <summary>The units that failed, in an open table: the unit above and the token below, plus one, or zero for an empty slot.</summary>
 			long[] _unitKeys = new long[0];
@@ -39,14 +33,18 @@ static partial class CSharpEmitter
 			/// <summary>The most slots a tape keeps from one reading to the next.</summary>
 			const int UnitsKept = 1 << 16;
 
-			/// <summary>A reading of <paramref name="tokens"/> tokens begun: nothing remembered, nothing counted, armed past <paramref name="scale"/> entries a token, at once where that is 0, never where it is below.</summary>
-			internal void UnitsBegin(int tokens, int scale)
+			/// <summary>
+			/// A reading of <paramref name="tokens"/> tokens begun: nothing remembered, and the entries it may make before
+			/// it is armed — past <paramref name="scale"/> a token, at once where that is 0, never where it is below. The
+			/// reader counts them down and is armed below nought.
+			/// </summary>
+			internal long UnitsBegin(int tokens, int scale)
 			{
 				UnitsForget();
 
-				UnitWork   = 0;
-				UnitsArmed = scale == 0;
-				UnitBudget = scale <= 0 ? -1 : (int)global::System.Math.Min(int.MaxValue, (long)scale * tokens);
+				_unitCredit = scale < 0 ? long.MaxValue : scale == 0 ? -1 : (long)scale * tokens;
+
+				return _unitCredit;
 			}
 
 			/// <summary>What the reading remembered is let go: a large table with it, a small one cleared.</summary>
@@ -168,7 +166,7 @@ static partial class CSharpEmitter
 	/// <summary>The end of a reading that tells nobody how much work it made.</summary>
 	internal const string MemoUnitsEnd = """
 			/// <summary>The reading ended: what it remembered is let go, so that a pooled tape holds no table of its size.</summary>
-			internal void UnitsEnd(int tokens)
+			internal void UnitsEnd(int tokens, long credit)
 			{
 				UnitsForget();
 			}
@@ -180,11 +178,11 @@ static partial class CSharpEmitter
 			internal static global::System.Action<int, int>? UnitsMeasured;
 
 			/// <summary>The reading ended: what it remembered is let go, and its work told where something asks.</summary>
-			internal void UnitsEnd(int tokens)
+			internal void UnitsEnd(int tokens, long credit)
 			{
 				UnitsForget();
 
-				UnitsMeasured?.Invoke(UnitWork, tokens);
+				UnitsMeasured?.Invoke((int)global::System.Math.Min(int.MaxValue, _unitCredit - credit), tokens);
 			}
 		""";
 }
