@@ -76,8 +76,12 @@
 		<PackageIcon>icon.png</PackageIcon>
 
 		<!-- A package's release notes are prose, kept beside its project as RELEASE-NOTES.md
-		     rather than inside the XML. The text goes into the package as it is in the file. -->
-		<PackageReleaseNotes Condition="Exists('$(MSBuildProjectDirectory)/RELEASE-NOTES.md')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/RELEASE-NOTES.md'))</PackageReleaseNotes>
+		     rather than inside the XML. The package carries the file's first section only, from
+		     its top line to the line that names the version before it: nuget.org refuses release
+		     notes longer than 35,000 characters, and the file keeps every version. A project whose
+		     section alone is longer sets PackageReleaseNotes itself (DotGram.csproj). -->
+		<_ReleaseNotesText Condition="Exists('$(MSBuildProjectDirectory)/RELEASE-NOTES.md')">$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/RELEASE-NOTES.md'))</_ReleaseNotesText>
+		<PackageReleaseNotes Condition="'$(_ReleaseNotesText)' != ''">$([System.Text.RegularExpressions.Regex]::Match($(_ReleaseNotesText), '(?s)\A.*?(?=\r?\n[0-9]+\.[0-9]+\.[0-9]+\r?\n|\z)').Value.Trim())</PackageReleaseNotes>
 
 		<!-- SourceLink, which the SDK carries itself: with the repository's URL above, a debugger
 		     steps from a package's line into the source on GitHub. The symbols are in the assembly
