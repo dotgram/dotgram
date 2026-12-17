@@ -1,5 +1,28 @@
 .Gram language support
 
+0.4.0
+
+- Completion in a .gram file opens on a name's characters and on the dot, not on every
+  keystroke: no longer on a space, a line break, the Tab that indents a line, punctuation or a
+  digit that begins a number. An open list closes on the first character that is no name's,
+  where before it stayed open and the next Tab committed the selected item over everything typed
+  since. Tab and Enter after a name typed in full keep the text as typed and still indent or
+  break the line; a rule with parameters no longer gains a parenthesis and loses the key.
+- Completion no longer opens inside a comment or a character or string literal of a grammar,
+  standalone or embedded in C#, where the next Enter could commit a rule's name over prose. In a
+  grammar inside a C# string it no longer commits a .Gram item on a space.
+- Rename and Find All References in a grammar embedded in a C# string take the whole name where
+  an escape spells it (W\x6Frd): rename no longer leaves part of the name in place.
+- Typing in a large grammar no longer copies the whole text on every keystroke or caret move.
+- A closed C# document no longer keeps its embedded grammars' analysis alive.
+- A standalone .gram file picks up a change made to the solution while its host is first being
+  looked for, where it could keep an included grammar's old text until the next change.
+- The activity log (devenv /log) says again which step of the analysis a failure broke, and a
+  critical failure (a stack overflow, an access violation, a runtime that cannot load the code)
+  is no longer swallowed by the analysis.
+- The Marketplace link in the release notes and the documentation site's links point at the
+  published extension and at https://dotgram.github.io/dotgram/.
+
 0.3.0
 
 - The navigation bar over a C# file with grammars spans the width in two lists, as C#'s does:
