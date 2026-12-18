@@ -22,6 +22,10 @@ on:
         description: 'Send the extension to the Marketplace (off: build and check only)'
         type: boolean
         default: false
+      ref:
+        description: 'The tag or commit to build (empty: the commit this run starts from)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -32,7 +36,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
+      # The release's own commit, normally its tag: main moves on after a release, and the extension
+      # that is sent must be the one the tag names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       # global.json's SDK, as in build.yml's `windows-rest`.
       - uses: actions/setup-dotnet@v4
@@ -116,7 +124,11 @@ jobs:
     steps:
       # For the publish manifest and the files it names (the overview and the assets); the .vsix
       # is the artifact's, not this checkout's.
+      # The release's own commit, normally its tag: main moves on after a release, and the extension
+      # that is sent must be the one the tag names.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v4
         with:
