@@ -56,8 +56,8 @@ jobs:
           echo "VSIX=$vsix" >> "$GITHUB_ENV"
 
       # What the extension says it is must be what the repository says it is: the version of a VSIX is
-      # taken from Directory.Build.props through the `GetVsixVersion` target, and the Marketplace
-      # overwrites a version it already has, so a stale one would replace a release under its number.
+      # taken from Directory.Build.props through the `GetVsixVersion` target, and the Marketplace lists
+      # whatever version the file carries, so a stale one would go out under the wrong number.
       # It is read from inside the file that is about to be sent, not from the sources.
       - name: The extension is the version
         shell: pwsh
