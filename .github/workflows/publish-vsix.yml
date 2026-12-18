@@ -1,0 +1,144 @@
+name: publish-vsix
+
+# The Visual Studio extension, built and sent to the Visual Studio Marketplace. It is a workflow of its
+# own, not a job of publish.yml, for the reason the extension is built on Windows only: publish.yml's
+# packages are built and checked on Linux, and nothing about a VSIX can be produced there.
+#
+# It is run by hand. With `publish` left off it is a dry run: the extension is built, its version is
+# checked against the repository's, and the .vsix is kept as an artifact of the run; nothing is sent.
+# With `publish` on, the second job takes that very file and sends it. There is no tag trigger for now:
+# a release is decided by a person, who starts this after the tag's packages are out.
+#
+# Nothing here holds a Marketplace token. The `publish` job asks GitHub for a short-lived OIDC token,
+# `VsixPublisher.exe -oidc` exchanges it for a Marketplace session token, and the Marketplace checks it
+# against the trusted publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`,
+# repository `dotgram`, workflow `publish-vsix.yml`, environment `marketplace`. A change of any of the
+# five (a renamed file, a renamed environment) makes the exchange fail rather than publish.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Send the extension to the Marketplace (off: build and check only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Everything that can be checked without leaving the machine; the whole of a dry run.
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json's SDK, as in build.yml's `windows-rest`.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore src/DotGram.VisualStudio/DotGram.VisualStudio.csproj
+
+      # The build docs/visual-studio.md describes: the extension's project alone, as Release, which
+      # writes .build/bin/DotGram.VisualStudio/release/. Warnings are errors, as everywhere.
+      - name: Build the extension
+        run: dotnet build src/DotGram.VisualStudio/DotGram.VisualStudio.csproj --no-restore --configuration Release -warnaserror
+
+      # Found the way build.yml's `windows-rest` finds it.
+      - name: Check the extension was built
+        shell: bash
+        run: |
+          vsix=$(find .build/bin/DotGram.VisualStudio -name '*.vsix' | head -1)
+          test -n "$vsix" || { echo "no .vsix was produced"; exit 1; }
+          echo "built $vsix"
+          echo "VSIX=$vsix" >> "$GITHUB_ENV"
+
+      # What the extension says it is must be what the repository says it is: the version of a VSIX is
+      # taken from Directory.Build.props through the `GetVsixVersion` target, and the Marketplace
+      # overwrites a version it already has, so a stale one would replace a release under its number.
+      # It is read from inside the file that is about to be sent, not from the sources.
+      - name: The extension is the version
+        shell: pwsh
+        run: |
+          $expected = ([xml](Get-Content Directory.Build.props)).SelectSingleNode('//Version').InnerText
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $env:VSIX))
+          try {
+            $entry = $zip.GetEntry('extension.vsixmanifest')
+            $reader = [System.IO.StreamReader]::new($entry.Open())
+            $manifest = [xml]$reader.ReadToEnd()
+            $reader.Dispose()
+          } finally { $zip.Dispose() }
+          $packed = $manifest.PackageManifest.Metadata.Identity.Version
+          if ($packed -ne $expected) {
+            Write-Error "The VSIX says $packed and Directory.Build.props says $expected."
+            exit 1
+          }
+          Write-Host "The VSIX is version $packed."
+
+      # Only to be seen in a dry run: which VsixPublisher.exe the image has and in what version, since
+      # `-oidc` needs one new enough (Visual Studio 18.13). Informational; the `publish` job is the
+      # one that depends on it.
+      - name: Which VsixPublisher this image has
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          & $vswhere -all -products * -format json | ConvertFrom-Json | ForEach-Object {
+            $tool = Join-Path $_.installationPath 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe'
+            $version = if (Test-Path $tool) { (Get-Item $tool).VersionInfo.FileVersion } else { 'not installed' }
+            Write-Host "$($_.displayName) $($_.installationVersion): VsixPublisher $version"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: ${{ env.VSIX }}
+          if-no-files-found: error
+
+  # The only job that sends anything anywhere. It runs only when asked to, and the `marketplace`
+  # environment is both the second gate (required reviewers can be added to it in the repository's
+  # settings) and the last of the five things the publisher's trusted publishing policy names.
+  #
+  # It builds nothing. It takes the file the job above checked, byte for byte, which is the argument
+  # publish.yml makes for its packages: what leaves is what was checked.
+  publish:
+    needs: build
+    if: ${{ inputs.publish }}
+    runs-on: windows-latest
+    environment: marketplace
+
+    permissions:
+      contents: read
+      id-token: write   # lets VsixPublisher ask GitHub for the OIDC token the Marketplace will verify
+
+    steps:
+      # For the publish manifest and the files it names (the overview and the assets); the .vsix
+      # is the artifact's, not this checkout's.
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: artifacts
+
+      # VsixPublisher.exe is part of the Visual Studio SDK in a Visual Studio installation. `-oidc` is
+      # in the version that came with Visual Studio 18.13; an older one rejects the flag as an invalid
+      # argument, and then the run fails here and sends nothing (it never falls back to a token).
+      - name: Publish to the Visual Studio Marketplace
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $tool = & $vswhere -latest -products * -find 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe' | Select-Object -First 1
+          if (-not $tool) { Write-Error 'VsixPublisher.exe was not found in any Visual Studio installation.'; exit 1 }
+          Write-Host "$tool $((Get-Item $tool).VersionInfo.FileVersion)"
+
+          $vsix = Get-ChildItem artifacts -Filter *.vsix | Select-Object -First 1
+          & $tool publish `
+            -payload $vsix.FullName `
+            -publishManifest (Resolve-Path src/DotGram.VisualStudio/vs-publish.json).Path `
+            -oidc
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }

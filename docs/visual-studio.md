@@ -132,6 +132,17 @@ The installable package is written to:
 .build/bin/DotGram.VisualStudio/release/DotGram.VisualStudio.vsix
 ```
 
+## Publish to the Marketplace
+
+The `publish-vsix` workflow (`.github/workflows/publish-vsix.yml`) builds the extension on Windows,
+checks that the version inside the VSIX is the one in `Directory.Build.props`, and keeps the VSIX as an
+artifact. Run it by hand from the Actions tab; with the `publish` input off it stops there, which is
+a dry run. With `publish` on, a second job, in the `marketplace` environment, sends that same file to the
+Visual Studio Marketplace with `VsixPublisher.exe publish ... -oidc` and `src/DotGram.VisualStudio/vs-publish.json`.
+No token is stored: the Marketplace verifies the workflow's GitHub OIDC identity against the publisher's
+trusted publishing policy (repository, workflow file and environment name). `-oidc` needs a
+`VsixPublisher.exe` from Visual Studio 18.13 or later.
+
 ## Install
 
 Close Visual Studio, then open `DotGram.VisualStudio.vsix` in File Explorer or run:
