@@ -103,6 +103,9 @@ jobs:
             exit 1
           }
 
+          # Asked for its usage, it exits with 1; that is not this step's failure.
+          exit 0
+
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
