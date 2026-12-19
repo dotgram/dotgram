@@ -9,9 +9,9 @@ name: publish-vsix
 # With `publish` on, the second job takes that very file and sends it. There is no tag trigger for now:
 # a release is decided by a person, who starts this after the tag's packages are out.
 #
-# Nothing here holds a Marketplace token. The `publish` job asks GitHub for a short-lived OIDC token,
-# `VsixPublisher.exe -oidc` (a pinned version, see .github/scripts/get-vsixpublisher.ps1) exchanges it for a Marketplace session token, and the Marketplace checks it
-# against the trusted publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`,
+# Nothing here holds a Marketplace token. The `publish` job asks GitHub for a short-lived OIDC token
+# and exchanges it for a Marketplace session token itself (VsixPublisher's own `-oidc` fails in both
+# 18.12 and 18.13, see the step); the Marketplace checks it against the trusted publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`,
 # repository `dotgram`, workflow `publish-vsix.yml`, environment `marketplace`. A change of any of the
 # five (a renamed file, a renamed environment) makes the exchange fail rather than publish.
 
@@ -164,18 +164,44 @@ jobs:
         shell: pwsh
         run: ./.workflow/.github/scripts/get-vsixpublisher.ps1
 
-      # `-oidc` only: if the flag is rejected the run fails here and sends nothing (it never falls back
-      # to a token).
+      # The trusted publishing exchange is made here rather than by `VsixPublisher -oidc`: 18.12 sends
+      # it without an api-version and is refused (VsixPub0047), 18.13 exchanges and then has the upload
+      # refused (VS30063). GitHub's OIDC token for the Marketplace is exchanged for a Marketplace
+      # session token of the publisher, which is masked in the log and lives as long as this job. No
+      # personal access token exists anywhere; the parameter is only how VsixPublisher takes a token.
       - name: Publish to the Visual Studio Marketplace
         shell: pwsh
         run: |
           $tool = '${{ steps.publisher.outputs.path }}'
+          $manifest = (Resolve-Path src/DotGram.VisualStudio/vs-publish.json).Path
+          $publisher = (Get-Content $manifest -Raw | ConvertFrom-Json).publisher
+
+          $request = @{
+            Uri     = "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=marketplace.visualstudio.com"
+            Headers = @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN"; Accept = 'application/json' }
+          }
+          $oidc = (Invoke-RestMethod @request).value
+          Write-Host "::add-mask::$oidc"
+
+          $exchange = @{
+            Method      = 'Post'
+            Uri         = 'https://marketplace.visualstudio.com/_apis/gallery/token?api-version=7.2-preview.1'
+            Headers     = @{ Authorization = "FederatedToken $oidc"; Accept = 'application/json'; 'X-Market-CI-Provider' = 'github-actions' }
+            ContentType = 'application/json'
+            Body        = (@{ publisherName = $publisher } | ConvertTo-Json -Compress)
+          }
+          $session = (Invoke-RestMethod @exchange).credential
+          if (-not $session) {
+            Write-Error 'The Marketplace answered the exchange without a session token.'
+            exit 1
+          }
+          Write-Host "::add-mask::$session"
 
           $vsix = Get-ChildItem artifacts -Filter *.vsix | Select-Object -First 1
           & $tool publish `
             -payload $vsix.FullName `
-            -publishManifest (Resolve-Path src/DotGram.VisualStudio/vs-publish.json).Path `
-            -oidc
+            -publishManifest $manifest `
+            -personalAccessToken $session
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
