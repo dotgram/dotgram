@@ -10,7 +10,7 @@ name: publish-vsix
 # a release is decided by a person, who starts this after the tag's packages are out.
 #
 # Nothing here holds a Marketplace token. The `publish` job asks GitHub for a short-lived OIDC token,
-# `VsixPublisher.exe -oidc` exchanges it for a Marketplace session token, and the Marketplace checks it
+# `VsixPublisher.exe -oidc` (a pinned version, see .github/scripts/get-vsixpublisher.ps1) exchanges it for a Marketplace session token, and the Marketplace checks it
 # against the trusted publishing policy of the publisher `dotgram`: GitHub Actions, owner `dotgram`,
 # repository `dotgram`, workflow `publish-vsix.yml`, environment `marketplace`. A change of any of the
 # five (a renamed file, a renamed environment) makes the exchange fail rather than publish.
@@ -86,17 +86,21 @@ jobs:
           }
           Write-Host "The VSIX is version $packed."
 
-      # Only to be seen in a dry run: which VsixPublisher.exe the image has and in what version, since
-      # `-oidc` needs one new enough (Visual Studio 18.13). Informational; the `publish` job is the
-      # one that depends on it.
-      - name: Which VsixPublisher this image has
+      # The publisher the `publish` job will use, fetched and checked here too, so that a dry run shows
+      # its version and that it knows `-oidc` before anything is sent.
+      - name: Get the pinned VsixPublisher
+        id: publisher
+        shell: pwsh
+        run: ./.github/scripts/get-vsixpublisher.ps1
+
+      - name: Check that it accepts -oidc
         shell: pwsh
         run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          & $vswhere -all -products * -format json | ConvertFrom-Json | ForEach-Object {
-            $tool = Join-Path $_.installationPath 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe'
-            $version = if (Test-Path $tool) { (Get-Item $tool).VersionInfo.FileVersion } else { 'not installed' }
-            Write-Host "$($_.displayName) $($_.installationVersion): VsixPublisher $version"
+          $usage = & '${{ steps.publisher.outputs.path }}' publish 2>&1 | Out-String
+          Write-Host $usage
+          if ($usage -notmatch '-oidc') {
+            Write-Error 'This VsixPublisher does not list -oidc.'
+            exit 1
           }
 
       - uses: actions/upload-artifact@v4
@@ -135,16 +139,18 @@ jobs:
           name: vsix
           path: artifacts
 
-      # VsixPublisher.exe is part of the Visual Studio SDK in a Visual Studio installation. `-oidc` is
-      # in the version that came with Visual Studio 18.13; an older one rejects the flag as an invalid
-      # argument, and then the run fails here and sends nothing (it never falls back to a token).
+      # Not the VsixPublisher of the image's Visual Studio: see the script for why the version is pinned.
+      - name: Get the pinned VsixPublisher
+        id: publisher
+        shell: pwsh
+        run: ./.github/scripts/get-vsixpublisher.ps1
+
+      # `-oidc` only: if the flag is rejected the run fails here and sends nothing (it never falls back
+      # to a token).
       - name: Publish to the Visual Studio Marketplace
         shell: pwsh
         run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $tool = & $vswhere -latest -products * -find 'VSSDK\VisualStudioIntegration\Tools\Bin\VsixPublisher.exe' | Select-Object -First 1
-          if (-not $tool) { Write-Error 'VsixPublisher.exe was not found in any Visual Studio installation.'; exit 1 }
-          Write-Host "$tool $((Get-Item $tool).VersionInfo.FileVersion)"
+          $tool = '${{ steps.publisher.outputs.path }}'
 
           $vsix = Get-ChildItem artifacts -Filter *.vsix | Select-Object -First 1
           & $tool publish `
