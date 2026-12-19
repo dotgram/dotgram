@@ -1,14 +1,15 @@
 # Fetches VsixPublisher.exe from a pinned Microsoft.VSSDK.BuildTools package and prints its path.
 #
-# The VsixPublisher that ships with the runner's Visual Studio is not used: 18.13.1091 exchanges the
-# OIDC token and then has every upload refused with VS30063 ("not authorized"), while 18.12.1606
-# uploads with the same trusted publishing policy. The package is checked against its SHA-512 before
-# anything in it is run, and the version and hash change only together, by hand.
+# The VsixPublisher that ships with the runner's Visual Studio (18.13.1091) has every upload refused
+# with VS30063 after a trusted publishing exchange, and 18.12.1606 fails to load its own
+# Microsoft.Identity.Client (VsixPub0031). 18.9.820 is the newest that publishes with a session token;
+# the workflow makes the exchange itself, so this one needs no -oidc. The package is checked against
+# its SHA-512 before anything in it is run, and the version and hash change only together, by hand.
 
 $ErrorActionPreference = 'Stop'
 
-$version = '18.12.1606'
-$sha512 = 'USqvVK+43nKAtT9xx5FCH00xUPudLreGa4GMc886MnUwj98avOvhWgdQPSxZrxaFK75Ubj5q8J69Wa3sYAG2DA=='
+$version = '18.9.820'
+$sha512 = 'R13VOYo+/h05Aycz6O1RRRblxDL9YTI+TMKsCwAOkoj0S8t0oH1E/9mRLtciTmUQlcvReNpjtmDoqJOAJKXU/Q=='
 
 $directory = Join-Path $env:RUNNER_TEMP "vssdk-buildtools-$version"
 $package = "$directory.nupkg"

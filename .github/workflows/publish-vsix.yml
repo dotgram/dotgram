@@ -87,7 +87,7 @@ jobs:
           Write-Host "The VSIX is version $packed."
 
       # The publisher the `publish` job will use, fetched and checked here too, so that a dry run shows
-      # its version and that it knows `-oidc` before anything is sent.
+      # that it is fetched and checked before anything is sent.
       # The script comes from the commit this workflow runs from, not from the checkout above: a
       # release tag that is built may be older than the script.
       - uses: actions/checkout@v4
@@ -100,19 +100,6 @@ jobs:
         id: publisher
         shell: pwsh
         run: ./.workflow/.github/scripts/get-vsixpublisher.ps1
-
-      - name: Check that it accepts -oidc
-        shell: pwsh
-        run: |
-          $usage = & '${{ steps.publisher.outputs.path }}' publish 2>&1 | Out-String
-          Write-Host $usage
-          if ($usage -notmatch '-oidc') {
-            Write-Error 'This VsixPublisher does not list -oidc.'
-            exit 1
-          }
-
-          # Asked for its usage, it exits with 1; that is not this step's failure.
-          exit 0
 
       - uses: actions/upload-artifact@v4
         with:
@@ -166,9 +153,10 @@ jobs:
 
       # The trusted publishing exchange is made here rather than by `VsixPublisher -oidc`: 18.12 sends
       # it without an api-version and is refused (VsixPub0047), 18.13 exchanges and then has the upload
-      # refused (VS30063). GitHub's OIDC token for the Marketplace is exchanged for a Marketplace
-      # session token of the publisher, which is masked in the log and lives as long as this job. No
-      # personal access token exists anywhere; the parameter is only how VsixPublisher takes a token.
+      # refused (VS30063), and the pinned 18.9 has no -oidc. GitHub's OIDC token for the Marketplace is
+      # exchanged for a Marketplace session token of the publisher, which is masked in the log and lives
+      # as long as this job. No personal access token exists anywhere; the parameter is only how
+      # VsixPublisher takes a token.
       - name: Publish to the Visual Studio Marketplace
         shell: pwsh
         run: |
