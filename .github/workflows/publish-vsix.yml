@@ -88,10 +88,18 @@ jobs:
 
       # The publisher the `publish` job will use, fetched and checked here too, so that a dry run shows
       # its version and that it knows `-oidc` before anything is sent.
+      # The script comes from the commit this workflow runs from, not from the checkout above: a
+      # release tag that is built may be older than the script.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow
+          sparse-checkout: .github/scripts
+
       - name: Get the pinned VsixPublisher
         id: publisher
         shell: pwsh
-        run: ./.github/scripts/get-vsixpublisher.ps1
+        run: ./.workflow/.github/scripts/get-vsixpublisher.ps1
 
       - name: Check that it accepts -oidc
         shell: pwsh
@@ -143,10 +151,18 @@ jobs:
           path: artifacts
 
       # Not the VsixPublisher of the image's Visual Studio: see the script for why the version is pinned.
+      # The script comes from the commit this workflow runs from, not from the checkout above: a
+      # release tag that is built may be older than the script.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .workflow
+          sparse-checkout: .github/scripts
+
       - name: Get the pinned VsixPublisher
         id: publisher
         shell: pwsh
-        run: ./.github/scripts/get-vsixpublisher.ps1
+        run: ./.workflow/.github/scripts/get-vsixpublisher.ps1
 
       # `-oidc` only: if the flag is rejected the run fails here and sends nothing (it never falls back
       # to a token).
