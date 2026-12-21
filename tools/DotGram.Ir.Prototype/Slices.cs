@@ -40,6 +40,9 @@ sealed record SliceAnswer(string Head, List<string> Log)
 	/// <summary>Where the parser was asked for it (<see cref="Slices.TypeScript"/>'s <c>messageOf</c>) and refused: the message it said.</summary>
 	public string? Message { get; init; }
 
+	/// <summary>Where the sets were asked for and the parser refused: whether it was starved rather than unmatched (<see cref="IrOutcome.Starved"/>).</summary>
+	public bool? Starved { get; init; }
+
 	/// <summary>
 	/// Whether a printed parser's host calls are the evaluator's: the same, or where both restarted,
 	/// the evaluator's calls up to the restart, the printed parser's calls after the trip, then the
@@ -252,27 +255,31 @@ static class Slices
 	{
 		var answers = new List<SliceAnswer>();
 
-		string?      head   = null;
-		List<string> log    = [];
-		long[]?      counts = null;
-		long?        after  = null;
-		string?      said   = null;
-		string?      words  = null;
+		string?      head    = null;
+		List<string> log     = [];
+		long[]?      counts  = null;
+		long?        after   = null;
+		string?      said    = null;
+		string?      words   = null;
+		bool?        starved = null;
 
 		foreach (var line in output.Split('\n'))
 		{
 			if (line == ".")
 			{
-				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said, Message = words });
-				head   = null;
-				log    = [];
-				counts = null;
-				after  = null;
-				said   = null;
-				words  = null;
+				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said, Message = words, Starved = starved });
+				head    = null;
+				log     = [];
+				counts  = null;
+				after   = null;
+				said    = null;
+				words   = null;
+				starved = null;
 			}
 			else if (line.StartsWith("S ", StringComparison.Ordinal))
 				said = line[2..];
+			else if (line.StartsWith("O ", StringComparison.Ordinal))
+				starved = line[2..] == "1";
 			else if (line.StartsWith("M ", StringComparison.Ordinal))
 				words = string.Concat(line[2..].Chunk(4).Select(static unit => (char)int.Parse(unit, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
 			else if (line.StartsWith("C ", StringComparison.Ordinal))

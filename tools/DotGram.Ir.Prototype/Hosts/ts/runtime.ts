@@ -30,6 +30,11 @@ export class Runtime
 	refused: number[] = [];
 	said: number[] = [];
 
+	// One past where the input ran out, as the C# parser marks it (Failure.OutOfInput): a refusal inside a look at
+	// the end of the input, and a positive look refused where anything in it ran out, where it began. A refusal at
+	// the place after the mark is starved: more input was wanted there.
+	outOfInput = 0;
+
 	// The reading that records only how far it got, as a published C# parse reads a refused input first.
 	silent = false;
 
@@ -121,6 +126,7 @@ export class Runtime
 		this.quiet = 0;
 		this.unbuilt = 0;
 		this.refusedAt = -1;
+		this.outOfInput = 0;
 		this.refused.length = 0;
 		this.untieAll();
 		this.count = 0;
@@ -201,6 +207,13 @@ export class Runtime
 
 		if (at === this.refusedAt && expected >= 0 && !this.refused.includes(expected))
 			this.refused.push(expected);
+	}
+
+	// A refusal inside a look, at the end of the input: the look it is in ran out, if it is refused.
+	ranOut(at: number): void
+	{
+		if (at + 1 > this.outOfInput)
+			this.outOfInput = at + 1;
 	}
 
 	// A set that tied (Tie_DotGram): kept while fewer than the cap tied, then the mark of the cut once, then
@@ -408,8 +421,10 @@ export class Runtime
 
 	// What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on,
 	// it goes back to where it stood with nothing named there; where it stood still, the later ties are taken back.
-	gave(at: number, tied: number): void
+	gave(at: number, outOfInput: number, tied: number): void
 	{
+		this.outOfInput = outOfInput;
+
 		if (this.refusedAt !== at || tied < 0)
 		{
 			this.refusedAt = at;

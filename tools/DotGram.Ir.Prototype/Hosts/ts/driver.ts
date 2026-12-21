@@ -105,15 +105,23 @@ for (let i = 0; i < count; i++)
 			? "A " + end + " " + render(P.rv)
 			: "R " + P.refusedAt + " " + P.refused.slice().sort((a, b) => a - b).join(","));
 
-		// The sets as said, in order, where the reading refused: each by its number, the mark of a cut list as -3.
+		// Whether the input ran out where it was refused, as the C# parser tells Starved from NoMatch: it stopped at the
+		// end, or where a positive look began that ran out.
+		const starved = P.outOfInput === P.refusedAt + 1 || P.refusedAt >= text.length;
+
+		// The sets as said, in order, where the reading refused: each by its number, the mark of a cut list as -3; and
+		// whether it starved.
 		if (end < 0 && said)
+		{
 			out.push("S " + P.said.filter((one: number) => one !== -2).join(","));
+			out.push("O " + (starved ? "1" : "0"));
+		}
 
 		// And the words it is said in, as the C# parser says them: the code units in hex, four digits each, for
 		// a message quotes the input and may hold half a surrogate pair.
 		if (end < 0 && messageOf !== undefined)
 		{
-			const otherwise = P.refusedAt >= text.length ? "Expected more input." : "Input does not match '" + messageOf + "'.";
+			const otherwise = starved ? "Expected more input." : "Input does not match '" + messageOf + "'.";
 			const words = message(P.said.filter((one: number) => one !== -2), parser.items, otherwise);
 
 			let units = "";

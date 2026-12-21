@@ -155,7 +155,7 @@ public sealed class FoldTests(ITestOutputHelper output)
 				continue;
 			}
 
-			var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Position, input.Length));
+			var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Starved));
 
 			if (message != error)
 				apart.Add($"{Twin.Quoted(input)}: the parser says {Twin.Quoted(error ?? "null")}, the tree {Twin.Quoted(message)}");
@@ -205,7 +205,7 @@ public sealed class FoldTests(ITestOutputHelper output)
 				if (printed != expected)
 					apart.Add($"{Twin.Quoted(inputs[i])} in {target}: {printed}, the evaluator {expected}");
 				else if (!ours.Accepted && answers[i].Message is { } words &&
-					words != Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Position, inputs[i].Length)))
+					words != Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Starved)))
 					apart.Add($"{Twin.Quoted(inputs[i])} in {target} says {Twin.Quoted(words)}");
 			}
 		}

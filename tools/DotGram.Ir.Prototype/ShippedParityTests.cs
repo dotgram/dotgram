@@ -486,7 +486,7 @@ public sealed partial class ShippedParityTests(ITestOutputHelper output)
 
 		// And the words: the parser's message, and the one said over the tree's sets in the items the parser keeps of each.
 		var error   = (string?)type.GetProperty("Error")!.GetValue(match);
-		var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Position, input.Length));
+		var message = Messages.Of(Messages.Sets(program, ours), Messages.Otherwise(rule, ours.Starved));
 
 		if (error != message)
 		{

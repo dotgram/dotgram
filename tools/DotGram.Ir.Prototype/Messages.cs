@@ -78,10 +78,10 @@ static class Messages
 		return [said.Append(" said no.").ToString()];
 	}
 
-	/// <summary>What a refusal that names nothing says: that more input was wanted where it stopped at the end, otherwise that the rule was not matched.</summary>
-	public static string Otherwise(string rule, int position, int length)
+	/// <summary>What a refusal that names nothing says: that more input was wanted where it starved (<see cref="IrOutcome.Starved"/>), otherwise that the rule was not matched.</summary>
+	public static string Otherwise(string rule, bool starved)
 	{
-		return position >= length ? "Expected more input." : "Input does not match '" + rule + "'.";
+		return starved ? "Expected more input." : "Input does not match '" + rule + "'.";
 	}
 
 	/// <summary>The sets an outcome said, by number, as the items each holds.</summary>

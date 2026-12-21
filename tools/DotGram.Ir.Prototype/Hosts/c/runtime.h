@@ -108,6 +108,11 @@ typedef struct Parser
 	int32_t refused[64];
 	int32_t refusedCount;
 
+	/* One past where the input ran out, as the C# parser marks it (Failure.OutOfInput): a refusal inside a look at
+	   the end of the input, and a positive look refused where anything in it ran out, where it began. A refusal at
+	   the place after the mark is starved: more input was wanted there. */
+	int32_t outOfInput;
+
 	/* The furthest refusal as the generated C# parser keeps it (Refuse_DotGram and the rest), sets told
 	   apart by number as the C# parser tells its arrays apart by reference: the sets as said, the first
 	   (RT_NOTHING where it named nothing) and then each that tied with it in order, the mark of a cut
@@ -345,6 +350,7 @@ RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 	P->quiet        = 0;
 	P->unbuilt      = 0;
 	P->refusedAt    = -1;
+	P->outOfInput   = 0;
 	P->refusedCount = 0;
 	rt_untie_all(P);
 	P->count        = 0;
@@ -373,6 +379,13 @@ RT_INLINE void rt_begin(Parser *P, const uint16_t *text, int32_t len)
 	}
 }
 
+
+/* A refusal inside a look, at the end of the input: the look it is in ran out, if it is refused. */
+static inline void rt_ranOut(Parser *P, int32_t at)
+{
+	if (at + 1 > P->outOfInput)
+		P->outOfInput = at + 1;
+}
 
 /* A refusal: furthest, it clears what was said short of it (one that names nothing too); where the
    reading stands, a set ties unless it is the first or the last tie; a guard's set is said once. Only
@@ -528,8 +541,10 @@ static inline int32_t rt_gaveTied(Parser *P)
 
 /* What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on, it
    goes back to where it stood with nothing named there; where it stood still, the later ties are taken back. */
-static __attribute__((noinline, unused)) void rt_gave(Parser *P, int32_t at, int32_t tied)
+static __attribute__((noinline, unused)) void rt_gave(Parser *P, int32_t at, int32_t outOfInput, int32_t tied)
 {
+	P->outOfInput = outOfInput;
+
 	if (P->refusedAt != at || tied < 0)
 	{
 		P->refusedAt    = at;
@@ -1163,6 +1178,7 @@ static __attribute__((noinline, cold, unused)) void rt_restarted(Parser *P)
 	P->quiet          = 0;
 	P->unbuilt        = 0;
 	P->refusedAt      = -1;
+	P->outOfInput     = 0;
 	P->refusedCount   = 0;
 	rt_untie_all(P);
 	P->count          = 0;
@@ -1210,14 +1226,14 @@ RT_INLINE int32_t rt_first(Parser *P, int32_t read, const char *entry)
 #define RT_AND_CHARGE(P, start)
 #define RT_OR_NOT_CHARGE(P, start)
 #define RT_LOOK(P, start, reach)
-#define RT_REFUSE_FAR(P, at, expected) if ((P)->quiet == 0 && (at) >= (P)->refusedAt) rt_refuse(P, at, expected)
-#define RT_REFUSE_FAR_cold(P, at, expected) if ((P)->quiet == 0 && (at) >= (P)->refusedAt) rt_refuse_cold(P, at, expected)
+#define RT_REFUSE_FAR(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse(P, at, expected); } else if ((at) >= (P)->len) rt_ranOut(P, at)
+#define RT_REFUSE_FAR_cold(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse_cold(P, at, expected); } else if ((at) >= (P)->len) rt_ranOut(P, at)
 #else
 #define RT_AND_CHARGE(P, start) && rt_charge(P, start)
 #define RT_OR_NOT_CHARGE(P, start) || !rt_charge(P, start)
 #define RT_LOOK(P, start, reach) if ((start) + (reach) > (P)->far) (P)->far = (start) + (reach);
-#define RT_REFUSE_FAR(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse(P, at, expected); } else if ((at) > (P)->far) rt_far(P, at)
-#define RT_REFUSE_FAR_cold(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse_cold(P, at, expected); } else if ((at) > (P)->far) rt_far(P, at)
+#define RT_REFUSE_FAR(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse(P, at, expected); } else { if ((at) > (P)->far) rt_far(P, at); if ((at) >= (P)->len) rt_ranOut(P, at); }
+#define RT_REFUSE_FAR_cold(P, at, expected) if ((P)->quiet == 0) { if ((at) >= (P)->refusedAt) rt_refuse_cold(P, at, expected); } else { if ((at) > (P)->far) rt_far(P, at); if ((at) >= (P)->len) rt_ranOut(P, at); }
 #endif
 
 /* A refusal inside a look whose reach is unbounded: the furthest that look has read. */

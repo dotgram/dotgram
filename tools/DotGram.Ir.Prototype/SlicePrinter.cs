@@ -1151,7 +1151,9 @@ sealed class SlicePrinter
 		if (_budget && !_noLookClause && (_unboundedLooks > 0 || _looks!.Reached.Contains(_function!)))
 			return $"RT_REFUSE_FAR(P, {at}, {expected});";
 
-		return $"if ({Member("quiet")} == 0 && {at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected)};";
+		// Inside a look nothing is recorded but a refusal at the end of the input, which a positive look reads.
+		return $"if ({Member("quiet")} == 0) {{ if ({at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected)}; }} " +
+			$"else if ({at} >= {Member("len")}) {Runtime("ranOut", at)};";
 	}
 
 	/// <summary>
@@ -1377,7 +1379,7 @@ sealed class SlicePrinter
 		{
 			var over = call.Over.ToString(CultureInfo.InvariantCulture);
 
-			Line($"if ({with} != {over}) {{ if ({Member("quiet")} == 0) {Runtime("refuseOver", $"p, {with}, {over}, {stood}")}; }}");
+			Line($"if ({with} != {over}) {{ if ({Member("quiet")} == 0) {Runtime("refuseOver", $"p, {with}, {over}, {stood}")}; else if (p >= {Member("len")}) {Runtime("ranOut", "p")}; }}");
 			Line($"else {{ {Refuse("p", with)} }}");
 		}
 		else
@@ -1618,11 +1620,13 @@ sealed class SlicePrinter
 				// And what a rule the engine scans first gives back where it matched: where the furthest refusal
 				// stood, and how many sets tied there.
 				var gaveAt   = Temp("ga");
+				var gaveOut  = Temp("go");
 				var gaveTied = Temp("gc");
 
 				if (call.GivesBack)
 				{
 					Line(Int(gaveAt, Member("refusedAt")));
+					Line(Int(gaveOut, Member("outOfInput")));
 					Line(Int(gaveTied, Runtime("gaveTied", "")));
 				}
 
@@ -1649,7 +1653,7 @@ sealed class SlicePrinter
 					Line("I = P.I;");
 
 				if (call.GivesBack)
-					Line($"if ({end} >= 0 && {Member("refusedAt")} <= {end} && {Member("refusedAt")} >= p) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
+					Line($"if ({end} >= 0 && {Member("refusedAt")} <= {end} && {Member("refusedAt")} >= p) {Runtime("gave", $"{gaveAt}, {gaveOut}, {gaveTied}")};");
 
 				if (call.Says >= 0 || call.Names >= 0 || call.RefusesWith >= 0)
 				{
@@ -2123,6 +2127,7 @@ sealed class SlicePrinter
 		var count  = Temp("ln");
 		var read   = Temp("ok");
 		var u      = Temp("u");
+		var ran    = Temp("ro");
 
 		Line("{");
 		_indent++;
@@ -2130,6 +2135,9 @@ sealed class SlicePrinter
 		Line(Int(cursor, Member("cursor")));
 		Line(Int(count, Member("count")));
 		Line(Flag(read));
+
+		if (look is not null)
+			Line(Int(ran, Member("outOfInput")));
 
 		if (defers)
 			Line(Int(u, "0"));
@@ -2205,6 +2213,12 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			// A positive look refused is starved where it began where anything in it ran out; whatever else its body
+			// marked, a look that holds and a negative look keep to themselves.
+			if (look.IsPositive)
+				Line($"if (!{read} && {Member("outOfInput")} > {start} && {start} + 1 > {ran}) {ran} = {start} + 1;");
+
+			Line($"{Member("outOfInput")} = {ran};");
 			Line($"p = {start};");
 			PutBack(resets, kept);
 			Line($"if ({read} != {(look.IsPositive ? "true" : "false")}) {{ {Refuse("p", look.Expected)} {fail} }}");
@@ -2419,6 +2433,7 @@ sealed class SlicePrinter
 				var named    = call.Names >= 0 ? FrameNumber() : "";
 				var gaveFrom = call.GivesBack ? recorded ? at : FrameNumber() : "";
 				var gaveAt   = call.GivesBack ? FrameNumber() : "";
+				var gaveOut  = call.GivesBack ? FrameNumber() : "";
 				var gaveTied = call.GivesBack ? FrameNumber() : "";
 				var builds   = _sites.BuildsForGuard(call);
 				var unbuilt  = builds ? FrameNumber() : "";
@@ -2442,6 +2457,7 @@ sealed class SlicePrinter
 						Line($"{gaveFrom} = p;");
 
 					Line($"{gaveAt} = {Member("refusedAt")};");
+					Line($"{gaveOut} = {Member("outOfInput")};");
 					Line($"{gaveTied} = {Runtime("gaveTied", "")};");
 				}
 
@@ -2479,7 +2495,7 @@ sealed class SlicePrinter
 					Line($"if (p < 0) {FailTo(fail)}");
 
 				if (call.GivesBack)
-					Line($"if ({Member("refusedAt")} <= p && {Member("refusedAt")} >= {gaveFrom}) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
+					Line($"if ({Member("refusedAt")} <= p && {Member("refusedAt")} >= {gaveFrom}) {Runtime("gave", $"{gaveAt}, {gaveOut}, {gaveTied}")};");
 
 				if (call.Into is { } into)
 				{
@@ -2855,6 +2871,7 @@ sealed class SlicePrinter
 		var count  = FrameNumber();
 		var read   = FrameNumber();
 		var u      = defers ? FrameNumber() : "";
+		var ran    = look is not null ? FrameNumber() : "";
 		var again  = State();
 		var failed = State();
 		var done   = State();
@@ -2872,6 +2889,7 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			Line($"{ran} = P.outOfInput;");
 			Line("P.quiet++;");
 			Line("P.unbuilt++;");
 		}
@@ -2927,6 +2945,10 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			if (look.IsPositive)
+				Line($"if ({read} == 0 && P.outOfInput > {start} && {start} + 1 > {ran}) {ran} = {start} + 1;");
+
+			Line($"P.outOfInput = {ran};");
 			Line($"p = {start};");
 			PutBack(resets, kept);
 			Line($"if ({read} != {(look.IsPositive ? "1" : "0")}) {{ {Refuse("p", look.Expected)} {FailTo(fail)} }}");
