@@ -41,7 +41,7 @@ Delimiters : @InlineToken = { '*'+ } => @(InlineToken.Of(InlineKind.Delimiters, 
 // Named references are those of the HTML specification that end in ';' (Entities.cs); a numeric
 // one has at most seven decimal or six hexadecimal digits.
 Reference : @InlineToken = '&' & name: { ['a'..'z' | 'A'..'Z' | '0'..'9']+ } & ';' & when @(Entities.Find(name) is not null)
-	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Find(name)!))
+	=> @(InlineToken.Named(parserSpan.Start, parserSpan.Length, name))
                          | "&#" & digits: Std.Digit{1,7} & ';'
 	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Numeric(digits, 10)))
                          | "&#" & ['x' | 'X'] & digits: Std.HexDigit{1,6} & ';'

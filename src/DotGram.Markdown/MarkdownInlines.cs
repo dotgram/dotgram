@@ -53,6 +53,12 @@ readonly struct InlineToken(InlineKind kind, int start, int length, string? lite
 		return new InlineToken(InlineKind.Text, start, length, literal);
 	}
 
+	/// <summary>A named reference, of a name the table holds.</summary>
+	public static InlineToken Named(int start, int length, string name)
+	{
+		return new InlineToken(InlineKind.Text, start, length, Entities.Find(name) ?? throw new ArgumentException(name, nameof(name)));
+	}
+
 	/// <summary>
 	/// A code span, from what stands between its backtick runs: line endings read as spaces, and one
 	/// space taken from each end where both ends have one and the content is not all spaces.
