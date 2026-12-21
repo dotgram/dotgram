@@ -8,16 +8,16 @@
 #
 # Written by StatusTests: DOTGRAM_WRITE_MARKDOWN_STATUS=1 dotnet test tests/DotGram.Markdown.Tests
 # -c Release --filter StatusTests. An open line keeps its construct when written again.
-1 | Tabs | pass (no container rules yet)
-2 | Tabs | pass (no container rules yet)
-3 | Tabs | pass (no container rules yet)
+1 | Tabs | pass
+2 | Tabs | pass
+3 | Tabs | pass
 4 | Tabs | containers
 5 | Tabs | containers
 6 | Tabs | containers
 7 | Tabs | containers
-8 | Tabs | pass (no container rules yet)
+8 | Tabs | pass
 9 | Tabs | containers
-10 | Tabs | pass (no container rules yet)
+10 | Tabs | pass
 11 | Tabs | pass (no container rules yet)
 12 | Backslash escapes | pass
 13 | Backslash escapes | pass

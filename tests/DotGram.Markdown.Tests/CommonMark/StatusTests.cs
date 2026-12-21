@@ -49,7 +49,7 @@ public sealed class StatusTests(ITestOutputHelper output)
 	/// list item, and every other example of the sections on those two blocks whose HTML has neither.
 	/// </summary>
 	static readonly int[] LooksLikeAContainer =
-		[1, 2, 3, 8, 10, 11, 51, 53, 54, 105, 119, 120, 231, 261, 266, 269, 272, 275, 285, 289, 304, 367];
+		[11, 51, 53, 54, 105, 119, 120, 231, 261, 266, 269, 272, 275, 285, 289, 304, 367];
 
 	static readonly string[] ContainerSections = ["Block quotes", "List items", "Lists"];
 

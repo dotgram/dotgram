@@ -67,12 +67,12 @@ static string Escaped(string value)
 {
 	var text = new StringBuilder();
 
-	foreach (var c in value)
+	foreach (var character in value)
 	{
-		if (c is >= ' ' and <= '~' && c != '"' && c != '\\')
-			text.Append(c);
+		if (character is >= ' ' and <= '~' && character != '"' && character != '\\')
+			text.Append(character);
 		else
-			text.Append($"\\u{(int)c:X4}");
+			text.Append($"\\u{(int)character:X4}");
 	}
 
 	return text.ToString();
