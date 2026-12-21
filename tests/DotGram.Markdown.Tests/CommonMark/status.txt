@@ -8,14 +8,14 @@
 #
 # Written by StatusTests: DOTGRAM_WRITE_MARKDOWN_STATUS=1 dotnet test tests/DotGram.Markdown.Tests
 # -c Release --filter StatusTests. An open line keeps its construct when written again.
-1 | Tabs | open tabs
-2 | Tabs | open tabs
+1 | Tabs | pass (no container rules yet)
+2 | Tabs | pass (no container rules yet)
 3 | Tabs | pass (no container rules yet)
 4 | Tabs | containers
 5 | Tabs | containers
 6 | Tabs | containers
 7 | Tabs | containers
-8 | Tabs | open tabs
+8 | Tabs | pass (no container rules yet)
 9 | Tabs | containers
 10 | Tabs | pass (no container rules yet)
 11 | Tabs | pass (no container rules yet)
@@ -32,9 +32,9 @@
 22 | Backslash escapes | open links
 23 | Backslash escapes | open reference definitions
 24 | Backslash escapes | open fenced code
-25 | Entity and numeric character references | open entities
-26 | Entity and numeric character references | open entities
-27 | Entity and numeric character references | open entities
+25 | Entity and numeric character references | pass
+26 | Entity and numeric character references | pass
+27 | Entity and numeric character references | pass
 28 | Entity and numeric character references | pass
 29 | Entity and numeric character references | pass
 30 | Entity and numeric character references | pass
@@ -44,11 +44,11 @@
 34 | Entity and numeric character references | open fenced code
 35 | Entity and numeric character references | pass
 36 | Entity and numeric character references | pass
-37 | Entity and numeric character references | open entities
+37 | Entity and numeric character references | pass
 38 | Entity and numeric character references | containers
-39 | Entity and numeric character references | open entities
-40 | Entity and numeric character references | open entities
-41 | Entity and numeric character references | open links
+39 | Entity and numeric character references | pass
+40 | Entity and numeric character references | pass
+41 | Entity and numeric character references | pass
 42 | Precedence | containers
 43 | Thematic breaks | pass
 44 | Thematic breaks | pass
