@@ -39,3 +39,9 @@ tests/DotGram.Tests/Web/HttpState/** -text
 
 # is_email's tests, kept as their author wrote them.
 tests/DotGram.Tests/Web/IsEmail/** -text
+
+# The CommonMark specification, the text its examples are read from at test time, and the HTML
+# named character references, as WHATWG publishes them: their bytes, their licence header. A
+# test holds each to the SHA-256 it was taken at, which a normalized line ending would break.
+tests/Corpus/CommonMark/** -text
+tests/Corpus/Html/** -text
