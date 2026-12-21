@@ -216,8 +216,11 @@ jobs:
   # over 3 GB.
   #
   # The printed parsers run on node and gcc. A test whose tool is missing is skipped, not failed, so
-  # node is pinned (TypeScript runs with the types stripped, node 22.6 or later) and a skip fails the
-  # job (-failSkips): otherwise half of the check could drop out green.
+  # node is set up as the newest 22.x (TypeScript runs with the types stripped, node 22.6 or later) and
+  # a skip fails the job (-failSkips): otherwise half of the check could drop out green.
+  #
+  # The budgeted C parser refuses through macros of its own, which only the left-out classes print, so
+  # the recorder theory runs once more with the C parser printed under a budget.
   ir-prototype:
     runs-on: ubuntu-latest
 
@@ -248,6 +251,14 @@ jobs:
           -class DotGram.Ir.Prototype.SliceTests -class DotGram.Ir.Prototype.RecorderContractTests
           -class DotGram.Ir.Prototype.ShippedParityTests -class DotGram.Ir.Prototype.FoldTests
           -class DotGram.Ir.Prototype.GiveBackTests -class DotGram.Ir.Prototype.SlowShapeStepsTests
+          -failSkips
+
+      - name: The recorder's contract with the C parser under a budget
+        env:
+          IR_C_ABLATION: RestartByBudget
+        run: >-
+          dotnet .build/bin/DotGram.Ir.Prototype/release/DotGram.Ir.Prototype.dll
+          -method DotGram.Ir.Prototype.RecorderContractTests.EveryTargetSaysARefusalAsTheGeneratedParser
           -failSkips
 
   # The generator's own output, analysed permanently for dead or redundant emitted code
