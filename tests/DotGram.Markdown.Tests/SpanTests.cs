@@ -99,6 +99,7 @@ public sealed class SpanTests
 			var other = gapped[index];
 
 			Assert.Equal(one.Kind, other.Kind);
+
 			var start = Moved(segments, shifted, one.Start);
 			var end   = Moved(segments, shifted, one.End);
 
