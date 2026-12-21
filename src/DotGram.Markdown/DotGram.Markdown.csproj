@@ -1,0 +1,52 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- The two targets DotGram.Web has, for its reasons: a parser here is ordinary C# over
+		     generated ones, so netstandard2.0 is what every consumer can read, and net10.0 is what a
+		     consumer on the newest runtime gets without the shims. Built for both now so that
+		     becoming a package later is not a port. -->
+		<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>
+
+		<!-- Its netstandard2.0 build declares MaybeNullWhenAttribute itself, so that a generated TryParse's value is
+		     annotated there as on net10.0 (Directory.Build.targets). -->
+		<DotGramDeclaresMaybeNullWhen>true</DotGramDeclaresMaybeNullWhen>
+
+		<RootNamespace>DotGram.Markdown</RootNamespace>
+
+		<!-- Not a package yet: everything here is internal, and the tests are its only caller. -->
+		<IsPackable>false</IsPackable>
+
+		<!-- Generated files land on disk so a reader can open what the grammars became. -->
+		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+		<CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)GeneratedFiles</CompilerGeneratedFilesOutputPath>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The generator, and nothing else: a .gram parser acquires no runtime dependency
+		     (docs/syntax.md §6.1). -->
+		<ProjectReference Include="..\DotGram\DotGram.csproj"
+		                  OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+
+		<AdditionalFiles Include="*.gram" />
+
+		<!-- The table of entity names is written by a file-based app (top-level statements, run with
+		     `dotnet run`), which the default globbing would otherwise compile into the library. -->
+		<Compile Remove="Entities.generate.cs" />
+
+		<InternalsVisibleTo Include="DotGram.Markdown.Tests" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+		<!-- The generated parsers' own methods take `ReadOnlySpan<char>`, which is not in the framework there. -->
+		<PackageReference Include="System.Memory" />
+
+		<!-- What the compilation needs rather than a consumer: the polyfill is a generator and emits
+		     what it fills in as internal types. -->
+		<PackageReference Include="Meziantou.Polyfill" PrivateAssets="all" />
+	</ItemGroup>
+
+	<PropertyGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+		<MeziantouPolyfill_IncludedPolyfills>T:System.Runtime.CompilerServices.IsExternalInit;T:System.Index;T:System.Range;T:System.Diagnostics.CodeAnalysis</MeziantouPolyfill_IncludedPolyfills>
+	</PropertyGroup>
+
+</Project>
