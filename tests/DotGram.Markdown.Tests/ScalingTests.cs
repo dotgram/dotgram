@@ -26,9 +26,9 @@ public sealed class Alone;
 /// inconclusive rather than failed.
 /// </para>
 /// <para>
-/// Runs of backticks of many different lengths are measured and not held to anything: each opening
-/// run looks to the end of the leaf for a closer of its length, which is quadratic, and is printed so
-/// that the number is known.
+/// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
+/// is quadratic on: each run would look to the end of the leaf for a closer of its own length. At the
+/// sizes here (128 and 256 KB) that once took 5 and 28 seconds.
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
@@ -53,6 +53,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("mismatched * and _")]
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
+	[InlineData("backtick runs of many lengths")]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
 		var shorter = Counted(Shape(what, Size));
@@ -72,6 +73,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("mismatched * and _")]
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
+	[InlineData("backtick runs of many lengths")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(Shape(what, Size));
@@ -90,6 +92,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("mismatched * and _")]
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
+	[InlineData("backtick runs of many lengths")]
 	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
 	{
 		var control = Control.Value;
@@ -104,7 +107,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			return;
 		}
 
-		var reading = what == ControlWhat ? control : Timed(what, TimeExponent);
+		var reading = what == ControlWhat ? control : Timed(what);
 
 		output.WriteLine($"{what}: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, exponent {reading.Exponent(2.0):F2} ({reading.Readings})");
 
@@ -115,23 +118,15 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			$"{ScalingClock.Attempts} measurements ({reading.Readings}).");
 	}
 
-	[Fact]
-	public void Backtick_runs_of_many_lengths_are_measured_and_not_held()
-	{
-		var reading = Timed("backtick runs of many lengths", 4.0);
-
-		output.WriteLine($"backtick runs of many lengths: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, exponent {reading.Exponent(2.0):F2} ({reading.Readings})");
-	}
-
 	/// <summary>The control's reading, measured once for the process and shared by every row.</summary>
-	static readonly Lazy<ScalingClock.Reading> Control = new(static () => Timed(ControlWhat, TimeExponent));
+	static readonly Lazy<ScalingClock.Reading> Control = new(static () => Timed(ControlWhat));
 
-	static ScalingClock.Reading Timed(string what, double exponent)
+	static ScalingClock.Reading Timed(string what)
 	{
 		var shorter = Shape(what, Size);
 		var longer  = Shape(what, 2 * Size);
 
-		return ScalingClock.Settle(() => Read(shorter, null), () => Read(longer, null), Math.Pow(2.0, exponent));
+		return ScalingClock.Settle(() => Read(shorter, null), () => Read(longer, null), Math.Pow(2.0, TimeExponent));
 	}
 
 	/// <summary>The text of a row, its piece written <paramref name="count"/> times.</summary>
@@ -146,12 +141,12 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "mismatched * and _":                return Repeated("*a_ ", count);
 			case "a long paragraph":                  return Repeated("abc def ghi\n", count);
 			case "many spaces inside an ATX heading": return "# a" + new string(' ', 8 * count) + "b\n";
-			case "backtick runs of many lengths":     return BacktickRuns(count / 4);
+			case "backtick runs of many lengths":     return BacktickRuns(count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
 
-	/// <summary>Runs of one, two, three … backticks after a letter each, about eight characters a count, none closed: a quarter of the others' size, being quadratic.</summary>
+	/// <summary>Runs of one, two, three … backticks after a letter each, about eight characters a count, none closed.</summary>
 	static string BacktickRuns(int count)
 	{
 		var text = new StringBuilder();

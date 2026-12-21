@@ -11,6 +11,9 @@
 
 trivia = none
 
+// The leaf's backtick runs, indexed once before it is read (InlineContext, MarkdownInlines.cs).
+context : @InlineContext
+
 Inlines : @InlineToken[] = { Inline* } & eof
 
 Inline : @InlineToken = Escape | CodeSpan | Break | Spaces | Delimiters | Reference | Plain | Other
@@ -22,9 +25,9 @@ Escape : @InlineToken = '\\' & AsciiPunctuation => @(InlineToken.Text(parserSpan
 AsciiPunctuation = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
 
 // A code span closes on a backtick run exactly as long as the one that opened it; a run with no
-// such closer is literal text.
-CodeSpan : @InlineToken = { $run: '`'+ } & body: (?!($run & ?!'`') & ({ '`'+ } | [^ '`']))* & $run & ?!'`'
-	=> @(InlineToken.Code(parserSpan.Start, parserSpan.Length, body))
+// such closer is literal text. Where the closer is is looked up (ClosedCodeSpan, MarkdownInlines.cs):
+// written as a rule, every run without one would read the rest of the leaf.
+CodeSpan : @InlineToken = @ClosedCodeSpan => @(InlineToken.Code(parserSpan.Start, parserText))
                         | { '`'+ } => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))
 
 // A line ending, hard where two spaces or a backslash stand before it. The spaces after it, which
