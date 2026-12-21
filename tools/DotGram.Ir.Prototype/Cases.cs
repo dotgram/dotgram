@@ -65,6 +65,7 @@ static class Cases
 		["LastInBraces"]          = new(Grammars.LastInBraces,          typeof(LastInBracesParser),          "ParseStart"),
 		["FailsRoundACycle"]      = new(Grammars.FailsRoundACycle,      typeof(FailsRoundACycleParser),      "ParseStart"),
 		["LookAfterDecider"]      = new(Grammars.LookAfterDecider,      typeof(LookAfterDeciderParser),      "ParseStart"),
+		["LookRanOut"]            = new(Grammars.LookRanOut,            typeof(LookRanOutParser),            "ParseStart"),
 		["StoodInRecursion"]      = new(Grammars.StoodInRecursion,      typeof(StoodInRecursionParser),      "ParseStart"),
 		["GivesBackInTurn"]       = new(GiveBackGrammars.GivesBackInTurn, typeof(GivesBackInTurnParser),   "ParseStart"),
 		["GivesBackPastStop"]     = new(GiveBackGrammars.GivesBackPastStop, typeof(GivesBackPastStopParser), "ParseStart"),
@@ -158,6 +159,7 @@ static class Cases
 		Add("LastInBraces",          "a", "00a", "000a,b,c", "00a,b,!", "0a,b;c", "0", "a,b;", "0a;!");
 		Add("FailsRoundACycle",      "a", "00ab", "0(0a,b,)c", "00a,b,!", "(a,)", "((0a))b", "0(", "a,b,");
 		Add("LookAfterDecider",      "a!", "00a,b!", "000a,b,c!", "00a,b,!", "0a,", "a", "0!", "a,b!x");
+		Add("LookRanOut",            "xacd", "xac", "xab", "xa", "va", "vb", "vaa", "ya", "yab", "yb", "za", "zab", "zb", "z", "wab", "wax", "wabc", "wb", "", "q");
 		Add("StoodInRecursion",      "x", "(x)ab", "(x)abc0y", "((x)abc0y)a,b,c00yy;", "(x)a", "((x)ab", "(x)ab0y;y", "(x)");
 		Add("GivesBackInTurn",       "00a,b;c;", "a;", "ab;", "a,b;", "a,b,;", "0a,b;c,d;e;", "00a,b;c", "a;;", "");
 		Add("GivesBackPastStop",     "0\"a,b;\"", "\"\"", "00\"ab;\"", "\"a,b,c;\"\"\"d,e;\"", "\"a,;\"", "\"\"\"\"", "0\"a,b;", "\"\"\"", "\"a;\"", "a");

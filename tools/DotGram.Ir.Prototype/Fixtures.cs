@@ -554,6 +554,26 @@ static class Grammars
 		""";
 
 	/// <summary>
+	/// Positive looks that run out: refused where a test past the look's first item met the end (<c>xac</c>), or
+	/// where a positive look inside it was so refused (<c>wab</c>), both starved where the look began. And looks
+	/// that keep what ran out inside them to themselves, none of these starved: one that holds although a literal
+	/// in it ran out (<c>va</c>) or a positive look in it was refused so (<c>ya</c>), and a negative look that holds
+	/// over such a positive look, inside a positive look refused after it (<c>za</c>).
+	/// </summary>
+	public const string LookRanOut = """
+		Start : @V = s: Shape & eof                                         => @(Twin.C(0, s))
+		Shape : @V = 'x' & ?=(['a'..'b'] & "cd") & t: ['a'..'b'] & "cd"    => @(Twin.C(1, t))
+		           | 'v' & ?=("aa" | 'a') & t: 'b'                          => @(Twin.C(2, t))
+		           | 'y' & ?=(Ab | 'a') & t: 'b'                            => @(Twin.C(3, t))
+		           | 'z' & ?=(?!Ab & 'b') & t: Letter                       => @(Twin.C(4, t))
+		           | 'w' & ?=(?=('a' & "bc") & 'a' | 'b') & t: Letter & Letter* => @(Twin.C(5, t))
+		Ab         = ?=("ab") & 'a'
+		Letter     = ['a'..'z']
+
+		parse Start
+		""";
+
+	/// <summary>
 	/// An attempt read unbuilt that stands, read once more built, at every depth of a recursion: each
 	/// level gives two turns back after the recursive call, and ends in braces whose repetition stands
 	/// before a decision nothing can fail back to.
@@ -747,6 +767,7 @@ static class Grammars
 [Gram(Grammars.LastInBraces, Carrier = GramCarrier.Immediate)]         static partial class LastInBracesParser;
 [Gram(Grammars.FailsRoundACycle, Carrier = GramCarrier.Immediate)]     static partial class FailsRoundACycleParser;
 [Gram(Grammars.LookAfterDecider, Carrier = GramCarrier.Immediate)]     static partial class LookAfterDeciderParser;
+[Gram(Grammars.LookRanOut)]                                           static partial class LookRanOutParser;
 [Gram(Grammars.StoodInRecursion, Carrier = GramCarrier.Immediate)]     static partial class StoodInRecursionParser;
 [Gram(Grammars.DeepSplitOpen)]                                        static partial class DeepSplitOpenParser;
 [Gram(Grammars.Json)]                  static partial class JsonTwinParser;
