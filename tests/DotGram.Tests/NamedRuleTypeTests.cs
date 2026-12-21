@@ -147,7 +147,7 @@ public sealed class NamedRuleTypeTests
 	[InlineData(Numbers + "Other = a: Number & '-' & b: Number\nSwapped : Pair = o: Other => Pair(o, 1)",   "o")]
 	[InlineData(Numbers + "Plain = 'p'\nX : @string = a: Number => Plain(a)",                              "Plain(a)")]
 	[InlineData(Numbers + "Made : @string = 'm' => @(\"m\")\nX : @string = a: Number => Made(a)",            "Made(a)")]
-	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @string[] = items: { Item }* => @(items)",           "(items)")]
+	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @string[] = items: (Item & ';')* => @(items)",       "(items)")]
 	[InlineData("Item : @string = 'a' => @(\"A\")\nOne : @string = items: Item+ => items",                   "items")]
 	[InlineData(Numbers + "One : @string = p: Pair => @(p)",                                                "(p)")]
 	[InlineData(Numbers + "One : int = p: Pair => p",                                                       "p")]
@@ -162,6 +162,7 @@ public sealed class NamedRuleTypeTests
 
 	[Theory]
 	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @string[] = items: Item* => @(items)")]
+	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @string[] = items: { Item }* => @(items)")]
 	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @object = items: { Item }* => @(items)")]
 	[InlineData("Item : @string = 'a' => @(\"A\")\nItems : @System.Collections.Generic.IEnumerable<string> = items: Item* => @(items)")]
 	[InlineData(Numbers + "One : @object = p: Pair => @(p)")]

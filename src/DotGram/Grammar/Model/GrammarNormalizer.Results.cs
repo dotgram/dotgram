@@ -414,7 +414,7 @@ sealed partial class GrammarNormalizer
 
 	/// <summary>
 	/// A construction that hands a capture back as the rule's value, held to the type the rule declares:
-	/// <c>Items : @string[] = items: { Item }* =&gt; @(items)</c> hands back text where an array is
+	/// <c>Items : @string[] = items: (Item &amp; ';')* =&gt; @(items)</c> hands back text where an array is
 	/// declared. Said on the construction rather than by the C# compiler in the generated file.
 	/// </summary>
 	/// <remarks>

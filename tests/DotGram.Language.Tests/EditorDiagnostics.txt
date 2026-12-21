@@ -527,7 +527,7 @@ Start : @int = (any* & eos)* => @(0)
 positional parse Start
 === GRAM4056
 Item : @string = 'a' => @("A")
-Items : @string[] = items: { Item }* => @(items)
+Items : @string[] = items: (Item & ';')* => @(items)
 parse Items
 === GRAM4060
 A = ?=($q: 'x') & 'y'
