@@ -261,6 +261,9 @@ static class FragmentCensus
 		if (place.StartsWith("src/DotGram.Cli/", StringComparison.Ordinal))
 			return "CLI";
 
+		if (place.StartsWith("src/DotGram.Markdown/", StringComparison.Ordinal))
+			return "Markdown";
+
 		return place;
 	}
 
