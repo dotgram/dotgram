@@ -175,9 +175,9 @@ public sealed class StandingPrefixReadingsTests
 	/// can, given back only where the reading is not yet kept. 0.3.0 read the base first there, and answered otherwise.
 	/// </summary>
 	[Theory]
-	[InlineData("T : @string = s: { Sum } & eof => @(s)", "1+2", "ok@3 1+2")]
+	[InlineData("T : @string = s: { Sum } & eof => @(s)", "1+2", "ok@3 (1+2)")]
 	[InlineData("T : @string = s: { Sum } & '+' & n: Num & eof => @(s + \"|\" + n)", "1+2", "no@3")]
-	[InlineData("T : @string = s: { Wrap } & eof => @(s)\nWrap : @string = s: Sum => @(s)", "1+2+3", "ok@5 1+2+3")]
+	[InlineData("T : @string = s: { Wrap } & eof => @(s)\nWrap : @string = s: Sum => @(s)", "1+2+3", "ok@5 ((1+2)+3)")]
 	[InlineData("T : @string = s: { Wrap } & '+' & n: Num & eof => @(s + \"|\" + n)\nWrap : @string = s: Sum => @(s)", "1+2+3", "no@5")]
 	[InlineData("T : @string = { s: Sum & '+' & n: Num } & eof => @(s + \"|\" + n)", "1+2+3", "ok@5 (1+2)|3")]
 	[InlineData("T = Sum+ recover ';' & '+' & Num & eof", "1+1", "no@3")]

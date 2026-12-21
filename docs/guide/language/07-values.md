@@ -185,14 +185,14 @@ parse Row
 
 ```dotgram GRAM4056
 Item  : @string   = 'a' => @("A")
-Items : @string[] = items: { Item }* => @(items)
+Items : @string[] = items: (Item & ';')* => @(items)
 
 parse Items
 ```
 
 `GRAM4008`: nothing says how to make an `int` of the text. `GRAM3002`: `Missing` is neither a rule in
 view nor a C# type (which would be written `@Missing`). A capture whose type does not fit what the
-`=>` makes of it — here a repetition of a braced group, which is its text and not an array — is said
+`=>` makes of it — here a group of two parts, whose capture is the text they matched and not an array — is said
 against the grammar's line (`GRAM4056`), rather than by the C# compiler in the generated file.
 
 ## Construction: `=>`
