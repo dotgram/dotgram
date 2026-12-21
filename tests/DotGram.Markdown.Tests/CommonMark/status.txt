@@ -1,0 +1,662 @@
+# The examples of tests/Corpus/CommonMark/spec.txt, one line each: number | section | state.
+#
+#   pass                            must pass
+#   pass (no container rules yet)   must pass, and proves nothing yet: a line that looks like the start
+#                                   of a block quote or a list item and is not one
+#   containers                      the expected HTML holds a block quote or a list; must fail
+#   open <construct>                not read yet, for want of the construct named; must fail
+#
+# Written by StatusTests: DOTGRAM_WRITE_MARKDOWN_STATUS=1 dotnet test tests/DotGram.Markdown.Tests
+# -c Release --filter StatusTests. An open line keeps its construct when written again.
+1 | Tabs | open tabs
+2 | Tabs | open tabs
+3 | Tabs | pass (no container rules yet)
+4 | Tabs | containers
+5 | Tabs | containers
+6 | Tabs | containers
+7 | Tabs | containers
+8 | Tabs | open tabs
+9 | Tabs | containers
+10 | Tabs | pass (no container rules yet)
+11 | Tabs | pass (no container rules yet)
+12 | Backslash escapes | pass
+13 | Backslash escapes | pass
+14 | Backslash escapes | pass
+15 | Backslash escapes | pass
+16 | Backslash escapes | pass
+17 | Backslash escapes | pass
+18 | Backslash escapes | pass
+19 | Backslash escapes | open fenced code
+20 | Backslash escapes | open autolinks
+21 | Backslash escapes | open HTML blocks
+22 | Backslash escapes | open links
+23 | Backslash escapes | open reference definitions
+24 | Backslash escapes | open fenced code
+25 | Entity and numeric character references | open entities
+26 | Entity and numeric character references | open entities
+27 | Entity and numeric character references | open entities
+28 | Entity and numeric character references | pass
+29 | Entity and numeric character references | pass
+30 | Entity and numeric character references | pass
+31 | Entity and numeric character references | open HTML blocks
+32 | Entity and numeric character references | open links
+33 | Entity and numeric character references | open reference definitions
+34 | Entity and numeric character references | open fenced code
+35 | Entity and numeric character references | pass
+36 | Entity and numeric character references | pass
+37 | Entity and numeric character references | open entities
+38 | Entity and numeric character references | containers
+39 | Entity and numeric character references | open entities
+40 | Entity and numeric character references | open entities
+41 | Entity and numeric character references | open links
+42 | Precedence | containers
+43 | Thematic breaks | pass
+44 | Thematic breaks | pass
+45 | Thematic breaks | pass
+46 | Thematic breaks | pass
+47 | Thematic breaks | pass
+48 | Thematic breaks | pass
+49 | Thematic breaks | pass
+50 | Thematic breaks | pass
+51 | Thematic breaks | pass (no container rules yet)
+52 | Thematic breaks | pass
+53 | Thematic breaks | pass (no container rules yet)
+54 | Thematic breaks | pass (no container rules yet)
+55 | Thematic breaks | pass
+56 | Thematic breaks | pass
+57 | Thematic breaks | containers
+58 | Thematic breaks | pass
+59 | Thematic breaks | pass
+60 | Thematic breaks | containers
+61 | Thematic breaks | containers
+62 | ATX headings | pass
+63 | ATX headings | pass
+64 | ATX headings | pass
+65 | ATX headings | pass
+66 | ATX headings | pass
+67 | ATX headings | pass
+68 | ATX headings | pass
+69 | ATX headings | pass
+70 | ATX headings | pass
+71 | ATX headings | pass
+72 | ATX headings | pass
+73 | ATX headings | pass
+74 | ATX headings | pass
+75 | ATX headings | pass
+76 | ATX headings | pass
+77 | ATX headings | pass
+78 | ATX headings | pass
+79 | ATX headings | pass
+80 | Setext headings | pass
+81 | Setext headings | pass
+82 | Setext headings | pass
+83 | Setext headings | pass
+84 | Setext headings | pass
+85 | Setext headings | pass
+86 | Setext headings | pass
+87 | Setext headings | pass
+88 | Setext headings | pass
+89 | Setext headings | pass
+90 | Setext headings | pass
+91 | Setext headings | pass
+92 | Setext headings | containers
+93 | Setext headings | containers
+94 | Setext headings | containers
+95 | Setext headings | pass
+96 | Setext headings | pass
+97 | Setext headings | pass
+98 | Setext headings | pass
+99 | Setext headings | containers
+100 | Setext headings | pass
+101 | Setext headings | containers
+102 | Setext headings | pass
+103 | Setext headings | pass
+104 | Setext headings | pass
+105 | Setext headings | pass (no container rules yet)
+106 | Setext headings | pass
+107 | Indented code blocks | pass
+108 | Indented code blocks | containers
+109 | Indented code blocks | containers
+110 | Indented code blocks | pass
+111 | Indented code blocks | pass
+112 | Indented code blocks | pass
+113 | Indented code blocks | pass
+114 | Indented code blocks | pass
+115 | Indented code blocks | pass
+116 | Indented code blocks | pass
+117 | Indented code blocks | pass
+118 | Indented code blocks | pass
+119 | Fenced code blocks | open fenced code
+120 | Fenced code blocks | open fenced code
+121 | Fenced code blocks | pass
+122 | Fenced code blocks | open fenced code
+123 | Fenced code blocks | open fenced code
+124 | Fenced code blocks | open fenced code
+125 | Fenced code blocks | open fenced code
+126 | Fenced code blocks | open fenced code
+127 | Fenced code blocks | open fenced code
+128 | Fenced code blocks | containers
+129 | Fenced code blocks | open fenced code
+130 | Fenced code blocks | open fenced code
+131 | Fenced code blocks | open fenced code
+132 | Fenced code blocks | open fenced code
+133 | Fenced code blocks | open fenced code
+134 | Fenced code blocks | pass
+135 | Fenced code blocks | open fenced code
+136 | Fenced code blocks | open fenced code
+137 | Fenced code blocks | open fenced code
+138 | Fenced code blocks | pass
+139 | Fenced code blocks | open fenced code
+140 | Fenced code blocks | open fenced code
+141 | Fenced code blocks | open fenced code
+142 | Fenced code blocks | open fenced code
+143 | Fenced code blocks | open fenced code
+144 | Fenced code blocks | open fenced code
+145 | Fenced code blocks | pass
+146 | Fenced code blocks | open fenced code
+147 | Fenced code blocks | open fenced code
+148 | HTML blocks | open HTML blocks
+149 | HTML blocks | open HTML blocks
+150 | HTML blocks | open HTML blocks
+151 | HTML blocks | open HTML blocks
+152 | HTML blocks | open HTML blocks
+153 | HTML blocks | open HTML blocks
+154 | HTML blocks | open HTML blocks
+155 | HTML blocks | open HTML blocks
+156 | HTML blocks | open HTML blocks
+157 | HTML blocks | open HTML blocks
+158 | HTML blocks | open HTML blocks
+159 | HTML blocks | open HTML blocks
+160 | HTML blocks | open HTML blocks
+161 | HTML blocks | open HTML blocks
+162 | HTML blocks | open HTML blocks
+163 | HTML blocks | open HTML blocks
+164 | HTML blocks | open HTML blocks
+165 | HTML blocks | open HTML blocks
+166 | HTML blocks | open HTML blocks
+167 | HTML blocks | open HTML blocks
+168 | HTML blocks | open HTML blocks
+169 | HTML blocks | open HTML blocks
+170 | HTML blocks | open HTML blocks
+171 | HTML blocks | open HTML blocks
+172 | HTML blocks | open HTML blocks
+173 | HTML blocks | open HTML blocks
+174 | HTML blocks | containers
+175 | HTML blocks | containers
+176 | HTML blocks | open HTML blocks
+177 | HTML blocks | open HTML blocks
+178 | HTML blocks | open HTML blocks
+179 | HTML blocks | open HTML blocks
+180 | HTML blocks | open HTML blocks
+181 | HTML blocks | open HTML blocks
+182 | HTML blocks | open HTML blocks
+183 | HTML blocks | open HTML blocks
+184 | HTML blocks | open HTML blocks
+185 | HTML blocks | open HTML blocks
+186 | HTML blocks | open HTML blocks
+187 | HTML blocks | open HTML blocks
+188 | HTML blocks | open HTML blocks
+189 | HTML blocks | open HTML blocks
+190 | HTML blocks | open HTML blocks
+191 | HTML blocks | open HTML blocks
+192 | Link reference definitions | open reference definitions
+193 | Link reference definitions | open reference definitions
+194 | Link reference definitions | open reference definitions
+195 | Link reference definitions | open reference definitions
+196 | Link reference definitions | open reference definitions
+197 | Link reference definitions | pass
+198 | Link reference definitions | open reference definitions
+199 | Link reference definitions | pass
+200 | Link reference definitions | open reference definitions
+201 | Link reference definitions | open reference definitions
+202 | Link reference definitions | open reference definitions
+203 | Link reference definitions | open reference definitions
+204 | Link reference definitions | open reference definitions
+205 | Link reference definitions | open reference definitions
+206 | Link reference definitions | open reference definitions
+207 | Link reference definitions | open reference definitions
+208 | Link reference definitions | open reference definitions
+209 | Link reference definitions | pass
+210 | Link reference definitions | open reference definitions
+211 | Link reference definitions | pass
+212 | Link reference definitions | open reference definitions
+213 | Link reference definitions | pass
+214 | Link reference definitions | containers
+215 | Link reference definitions | open reference definitions
+216 | Link reference definitions | open reference definitions
+217 | Link reference definitions | open reference definitions
+218 | Link reference definitions | containers
+219 | Paragraphs | pass
+220 | Paragraphs | pass
+221 | Paragraphs | pass
+222 | Paragraphs | pass
+223 | Paragraphs | pass
+224 | Paragraphs | pass
+225 | Paragraphs | pass
+226 | Paragraphs | pass
+227 | Blank lines | pass
+228 | Block quotes | containers
+229 | Block quotes | containers
+230 | Block quotes | containers
+231 | Block quotes | pass (no container rules yet)
+232 | Block quotes | containers
+233 | Block quotes | containers
+234 | Block quotes | containers
+235 | Block quotes | containers
+236 | Block quotes | containers
+237 | Block quotes | containers
+238 | Block quotes | containers
+239 | Block quotes | containers
+240 | Block quotes | containers
+241 | Block quotes | containers
+242 | Block quotes | containers
+243 | Block quotes | containers
+244 | Block quotes | containers
+245 | Block quotes | containers
+246 | Block quotes | containers
+247 | Block quotes | containers
+248 | Block quotes | containers
+249 | Block quotes | containers
+250 | Block quotes | containers
+251 | Block quotes | containers
+252 | Block quotes | containers
+253 | List items | containers
+254 | List items | containers
+255 | List items | containers
+256 | List items | containers
+257 | List items | containers
+258 | List items | containers
+259 | List items | containers
+260 | List items | containers
+261 | List items | pass (no container rules yet)
+262 | List items | containers
+263 | List items | containers
+264 | List items | containers
+265 | List items | containers
+266 | List items | pass (no container rules yet)
+267 | List items | containers
+268 | List items | containers
+269 | List items | pass (no container rules yet)
+270 | List items | containers
+271 | List items | containers
+272 | List items | pass (no container rules yet)
+273 | List items | containers
+274 | List items | containers
+275 | List items | pass (no container rules yet)
+276 | List items | containers
+277 | List items | containers
+278 | List items | containers
+279 | List items | containers
+280 | List items | containers
+281 | List items | containers
+282 | List items | containers
+283 | List items | containers
+284 | List items | containers
+285 | List items | pass (no container rules yet)
+286 | List items | containers
+287 | List items | containers
+288 | List items | containers
+289 | List items | pass (no container rules yet)
+290 | List items | containers
+291 | List items | containers
+292 | List items | containers
+293 | List items | containers
+294 | List items | containers
+295 | List items | containers
+296 | List items | containers
+297 | List items | containers
+298 | List items | containers
+299 | List items | containers
+300 | List items | containers
+301 | Lists | containers
+302 | Lists | containers
+303 | Lists | containers
+304 | Lists | pass (no container rules yet)
+305 | Lists | containers
+306 | Lists | containers
+307 | Lists | containers
+308 | Lists | containers
+309 | Lists | containers
+310 | Lists | containers
+311 | Lists | containers
+312 | Lists | containers
+313 | Lists | containers
+314 | Lists | containers
+315 | Lists | containers
+316 | Lists | containers
+317 | Lists | containers
+318 | Lists | containers
+319 | Lists | containers
+320 | Lists | containers
+321 | Lists | containers
+322 | Lists | containers
+323 | Lists | containers
+324 | Lists | containers
+325 | Lists | containers
+326 | Lists | containers
+327 | Inlines | pass
+328 | Code spans | pass
+329 | Code spans | pass
+330 | Code spans | pass
+331 | Code spans | pass
+332 | Code spans | pass
+333 | Code spans | pass
+334 | Code spans | pass
+335 | Code spans | pass
+336 | Code spans | pass
+337 | Code spans | pass
+338 | Code spans | pass
+339 | Code spans | pass
+340 | Code spans | pass
+341 | Code spans | pass
+342 | Code spans | pass
+343 | Code spans | pass
+344 | Code spans | open raw HTML
+345 | Code spans | pass
+346 | Code spans | open autolinks
+347 | Code spans | pass
+348 | Code spans | pass
+349 | Code spans | pass
+350 | Emphasis and strong emphasis | pass
+351 | Emphasis and strong emphasis | pass
+352 | Emphasis and strong emphasis | pass
+353 | Emphasis and strong emphasis | pass
+354 | Emphasis and strong emphasis | pass
+355 | Emphasis and strong emphasis | pass
+356 | Emphasis and strong emphasis | pass
+357 | Emphasis and strong emphasis | pass
+358 | Emphasis and strong emphasis | pass
+359 | Emphasis and strong emphasis | pass
+360 | Emphasis and strong emphasis | pass
+361 | Emphasis and strong emphasis | pass
+362 | Emphasis and strong emphasis | pass
+363 | Emphasis and strong emphasis | pass
+364 | Emphasis and strong emphasis | pass
+365 | Emphasis and strong emphasis | pass
+366 | Emphasis and strong emphasis | pass
+367 | Emphasis and strong emphasis | pass (no container rules yet)
+368 | Emphasis and strong emphasis | pass
+369 | Emphasis and strong emphasis | pass
+370 | Emphasis and strong emphasis | pass
+371 | Emphasis and strong emphasis | pass
+372 | Emphasis and strong emphasis | pass
+373 | Emphasis and strong emphasis | pass
+374 | Emphasis and strong emphasis | pass
+375 | Emphasis and strong emphasis | pass
+376 | Emphasis and strong emphasis | pass
+377 | Emphasis and strong emphasis | pass
+378 | Emphasis and strong emphasis | pass
+379 | Emphasis and strong emphasis | pass
+380 | Emphasis and strong emphasis | pass
+381 | Emphasis and strong emphasis | pass
+382 | Emphasis and strong emphasis | pass
+383 | Emphasis and strong emphasis | pass
+384 | Emphasis and strong emphasis | pass
+385 | Emphasis and strong emphasis | pass
+386 | Emphasis and strong emphasis | pass
+387 | Emphasis and strong emphasis | pass
+388 | Emphasis and strong emphasis | pass
+389 | Emphasis and strong emphasis | pass
+390 | Emphasis and strong emphasis | pass
+391 | Emphasis and strong emphasis | pass
+392 | Emphasis and strong emphasis | pass
+393 | Emphasis and strong emphasis | pass
+394 | Emphasis and strong emphasis | pass
+395 | Emphasis and strong emphasis | pass
+396 | Emphasis and strong emphasis | pass
+397 | Emphasis and strong emphasis | pass
+398 | Emphasis and strong emphasis | pass
+399 | Emphasis and strong emphasis | pass
+400 | Emphasis and strong emphasis | pass
+401 | Emphasis and strong emphasis | pass
+402 | Emphasis and strong emphasis | pass
+403 | Emphasis and strong emphasis | pass
+404 | Emphasis and strong emphasis | open links
+405 | Emphasis and strong emphasis | pass
+406 | Emphasis and strong emphasis | pass
+407 | Emphasis and strong emphasis | pass
+408 | Emphasis and strong emphasis | pass
+409 | Emphasis and strong emphasis | pass
+410 | Emphasis and strong emphasis | pass
+411 | Emphasis and strong emphasis | pass
+412 | Emphasis and strong emphasis | pass
+413 | Emphasis and strong emphasis | pass
+414 | Emphasis and strong emphasis | pass
+415 | Emphasis and strong emphasis | pass
+416 | Emphasis and strong emphasis | pass
+417 | Emphasis and strong emphasis | pass
+418 | Emphasis and strong emphasis | pass
+419 | Emphasis and strong emphasis | open links
+420 | Emphasis and strong emphasis | pass
+421 | Emphasis and strong emphasis | pass
+422 | Emphasis and strong emphasis | open links
+423 | Emphasis and strong emphasis | pass
+424 | Emphasis and strong emphasis | pass
+425 | Emphasis and strong emphasis | pass
+426 | Emphasis and strong emphasis | pass
+427 | Emphasis and strong emphasis | pass
+428 | Emphasis and strong emphasis | pass
+429 | Emphasis and strong emphasis | pass
+430 | Emphasis and strong emphasis | pass
+431 | Emphasis and strong emphasis | pass
+432 | Emphasis and strong emphasis | pass
+433 | Emphasis and strong emphasis | open links
+434 | Emphasis and strong emphasis | pass
+435 | Emphasis and strong emphasis | pass
+436 | Emphasis and strong emphasis | pass
+437 | Emphasis and strong emphasis | pass
+438 | Emphasis and strong emphasis | pass
+439 | Emphasis and strong emphasis | pass
+440 | Emphasis and strong emphasis | pass
+441 | Emphasis and strong emphasis | pass
+442 | Emphasis and strong emphasis | pass
+443 | Emphasis and strong emphasis | pass
+444 | Emphasis and strong emphasis | pass
+445 | Emphasis and strong emphasis | pass
+446 | Emphasis and strong emphasis | pass
+447 | Emphasis and strong emphasis | pass
+448 | Emphasis and strong emphasis | pass
+449 | Emphasis and strong emphasis | pass
+450 | Emphasis and strong emphasis | pass
+451 | Emphasis and strong emphasis | pass
+452 | Emphasis and strong emphasis | pass
+453 | Emphasis and strong emphasis | pass
+454 | Emphasis and strong emphasis | pass
+455 | Emphasis and strong emphasis | pass
+456 | Emphasis and strong emphasis | pass
+457 | Emphasis and strong emphasis | pass
+458 | Emphasis and strong emphasis | pass
+459 | Emphasis and strong emphasis | pass
+460 | Emphasis and strong emphasis | pass
+461 | Emphasis and strong emphasis | pass
+462 | Emphasis and strong emphasis | pass
+463 | Emphasis and strong emphasis | pass
+464 | Emphasis and strong emphasis | pass
+465 | Emphasis and strong emphasis | pass
+466 | Emphasis and strong emphasis | pass
+467 | Emphasis and strong emphasis | pass
+468 | Emphasis and strong emphasis | pass
+469 | Emphasis and strong emphasis | pass
+470 | Emphasis and strong emphasis | pass
+471 | Emphasis and strong emphasis | pass
+472 | Emphasis and strong emphasis | pass
+473 | Emphasis and strong emphasis | open links
+474 | Emphasis and strong emphasis | open links
+475 | Emphasis and strong emphasis | open raw HTML
+476 | Emphasis and strong emphasis | open raw HTML
+477 | Emphasis and strong emphasis | open raw HTML
+478 | Emphasis and strong emphasis | pass
+479 | Emphasis and strong emphasis | pass
+480 | Emphasis and strong emphasis | open autolinks
+481 | Emphasis and strong emphasis | open autolinks
+482 | Links | open links
+483 | Links | open links
+484 | Links | open links
+485 | Links | open links
+486 | Links | open links
+487 | Links | open links
+488 | Links | pass
+489 | Links | open links
+490 | Links | pass
+491 | Links | open links
+492 | Links | open links
+493 | Links | pass
+494 | Links | open links
+495 | Links | open links
+496 | Links | open links
+497 | Links | pass
+498 | Links | open links
+499 | Links | open links
+500 | Links | open links
+501 | Links | open links
+502 | Links | open links
+503 | Links | open links
+504 | Links | open links
+505 | Links | open links
+506 | Links | open links
+507 | Links | open links
+508 | Links | pass
+509 | Links | open links
+510 | Links | open links
+511 | Links | pass
+512 | Links | open links
+513 | Links | pass
+514 | Links | open links
+515 | Links | open links
+516 | Links | open links
+517 | Links | open links
+518 | Links | open links
+519 | Links | open links
+520 | Links | open links
+521 | Links | open links
+522 | Links | open links
+523 | Links | pass
+524 | Links | open links
+525 | Links | pass
+526 | Links | open links
+527 | Links | open links
+528 | Links | open links
+529 | Links | open links
+530 | Links | open links
+531 | Links | open links
+532 | Links | open links
+533 | Links | open links
+534 | Links | open links
+535 | Links | open links
+536 | Links | open links
+537 | Links | open links
+538 | Links | open links
+539 | Links | open links
+540 | Links | open links
+541 | Links | open links
+542 | Links | open links
+543 | Links | open links
+544 | Links | open links
+545 | Links | open links
+546 | Links | pass
+547 | Links | pass
+548 | Links | pass
+549 | Links | open links
+550 | Links | open links
+551 | Links | pass
+552 | Links | pass
+553 | Links | open links
+554 | Links | open links
+555 | Links | open links
+556 | Links | open links
+557 | Links | open links
+558 | Links | open links
+559 | Links | open links
+560 | Links | open links
+561 | Links | open links
+562 | Links | open links
+563 | Links | open links
+564 | Links | open links
+565 | Links | open links
+566 | Links | open links
+567 | Links | open links
+568 | Links | open links
+569 | Links | open links
+570 | Links | open links
+571 | Links | open links
+572 | Images | open images
+573 | Images | open images
+574 | Images | open images
+575 | Images | open images
+576 | Images | open images
+577 | Images | open images
+578 | Images | open images
+579 | Images | open images
+580 | Images | open images
+581 | Images | open images
+582 | Images | open images
+583 | Images | open images
+584 | Images | open images
+585 | Images | open images
+586 | Images | open images
+587 | Images | open images
+588 | Images | open images
+589 | Images | open images
+590 | Images | pass
+591 | Images | open images
+592 | Images | open images
+593 | Images | open images
+594 | Autolinks | open autolinks
+595 | Autolinks | open autolinks
+596 | Autolinks | open autolinks
+597 | Autolinks | open autolinks
+598 | Autolinks | open autolinks
+599 | Autolinks | open autolinks
+600 | Autolinks | open autolinks
+601 | Autolinks | open autolinks
+602 | Autolinks | pass
+603 | Autolinks | open autolinks
+604 | Autolinks | open autolinks
+605 | Autolinks | open autolinks
+606 | Autolinks | pass
+607 | Autolinks | pass
+608 | Autolinks | pass
+609 | Autolinks | pass
+610 | Autolinks | pass
+611 | Autolinks | pass
+612 | Autolinks | pass
+613 | Raw HTML | open raw HTML
+614 | Raw HTML | open raw HTML
+615 | Raw HTML | open raw HTML
+616 | Raw HTML | open raw HTML
+617 | Raw HTML | open raw HTML
+618 | Raw HTML | pass
+619 | Raw HTML | pass
+620 | Raw HTML | pass
+621 | Raw HTML | pass
+622 | Raw HTML | pass
+623 | Raw HTML | open raw HTML
+624 | Raw HTML | pass
+625 | Raw HTML | open raw HTML
+626 | Raw HTML | open raw HTML
+627 | Raw HTML | open raw HTML
+628 | Raw HTML | open raw HTML
+629 | Raw HTML | open raw HTML
+630 | Raw HTML | open raw HTML
+631 | Raw HTML | open raw HTML
+632 | Raw HTML | pass
+633 | Hard line breaks | pass
+634 | Hard line breaks | pass
+635 | Hard line breaks | pass
+636 | Hard line breaks | pass
+637 | Hard line breaks | pass
+638 | Hard line breaks | pass
+639 | Hard line breaks | pass
+640 | Hard line breaks | pass
+641 | Hard line breaks | pass
+642 | Hard line breaks | open raw HTML
+643 | Hard line breaks | open raw HTML
+644 | Hard line breaks | pass
+645 | Hard line breaks | pass
+646 | Hard line breaks | pass
+647 | Hard line breaks | pass
+648 | Soft line breaks | pass
+649 | Soft line breaks | pass
+650 | Textual content | pass
+651 | Textual content | pass
+652 | Textual content | pass
