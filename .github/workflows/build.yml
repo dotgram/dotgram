@@ -204,6 +204,52 @@ jobs:
           kill "$monitor" || true
           exit "$status"
 
+  # The execution tree (src/DotGram/Grammar/Ir) and the prototype that holds it: a lowering of the
+  # recognition graph into the tree, an evaluator, a check of every tree's shape, and printers of it
+  # in TypeScript and in C. The prototype is outside DotGram.slnx, so no job above builds it, and
+  # for weeks nothing did: its pins went red on main unseen. These are its contract classes — what
+  # any reading of the tree is held to, against the generated C# parsers of its fixtures, of the
+  # folds and the calculator, and of DotGram.Web's grammars — and the steps of the slow shapes,
+  # which are counted, not timed. Its measurements stay a run by hand: SpeedTests and
+  # AllocationTests time and weigh, DepthTests measures the stack the runner gives, RestartTests is
+  # a budget ablation, and ResumptionTests, what a resuming reading costs, takes some 25 minutes and
+  # over 3 GB.
+  #
+  # The printed parsers run on node and gcc. A test whose tool is missing is skipped, not failed, so
+  # node is pinned (TypeScript runs with the types stripped, node 22.6 or later) and a skip fails the
+  # job (-failSkips): otherwise half of the check could drop out green.
+  ir-prototype:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: dotnet restore tools/DotGram.Ir.Prototype/DotGram.Ir.Prototype.csproj
+
+      - name: Build
+        run: dotnet build tools/DotGram.Ir.Prototype/DotGram.Ir.Prototype.csproj --no-restore --configuration Release -warnaserror
+
+      - name: The tree's contracts
+        run: >-
+          dotnet .build/bin/DotGram.Ir.Prototype/release/DotGram.Ir.Prototype.dll
+          -class DotGram.Ir.Prototype.PlanTests -class DotGram.Ir.Prototype.ContractTests
+          -class DotGram.Ir.Prototype.VerifierTests -class DotGram.Ir.Prototype.RecordSiteParityTests
+          -class DotGram.Ir.Prototype.RefusalSpikeTests -class DotGram.Ir.Prototype.HostTests
+          -class DotGram.Ir.Prototype.SliceTests -class DotGram.Ir.Prototype.RecorderContractTests
+          -class DotGram.Ir.Prototype.ShippedParityTests -class DotGram.Ir.Prototype.FoldTests
+          -class DotGram.Ir.Prototype.GiveBackTests -class DotGram.Ir.Prototype.SlowShapeStepsTests
+          -failSkips
+
   # The generator's own output, analysed permanently for dead or redundant emitted code
   # (docs/internal/development.md, "Analysing the generator's own output"). Two halves:
   #
