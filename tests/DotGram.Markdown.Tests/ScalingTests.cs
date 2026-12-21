@@ -34,7 +34,11 @@ public sealed class Alone;
 [Collection(typeof(Alone))]
 public sealed class ScalingTests(ITestOutputHelper output)
 {
-	const int Size = 4_000;
+	/// <summary>
+	/// How many times the smaller text of a row writes its piece: enough that every row's text is on
+	/// the large-object heap at both sizes, so that the doubling does not also move it there.
+	/// </summary>
+	const int Size = 16_000;
 
 	const double TimeExponent = 1.3;
 
@@ -142,12 +146,12 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "mismatched * and _":                return Repeated("*a_ ", count);
 			case "a long paragraph":                  return Repeated("abc def ghi\n", count);
 			case "many spaces inside an ATX heading": return "# a" + new string(' ', 8 * count) + "b\n";
-			case "backtick runs of many lengths":     return BacktickRuns(count);
+			case "backtick runs of many lengths":     return BacktickRuns(count / 4);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
 
-	/// <summary>Runs of one, two, three … backticks after a letter each, about eight characters a count, none closed.</summary>
+	/// <summary>Runs of one, two, three … backticks after a letter each, about eight characters a count, none closed: a quarter of the others' size, being quadratic.</summary>
 	static string BacktickRuns(int count)
 	{
 		var text = new StringBuilder();

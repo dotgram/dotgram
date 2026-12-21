@@ -42,9 +42,9 @@ Delimiters : @InlineToken = { '*'+ } => @(InlineToken.Of(InlineKind.Delimiters, 
 // one has at most seven decimal or six hexadecimal digits.
 Reference : @InlineToken = '&' & name: { ['a'..'z' | 'A'..'Z' | '0'..'9']+ } & ';' & when @(Entities.Find(name) is not null)
 	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Find(name)!))
-                         | "&#" & digits: ['0'..'9']{1,7} & ';'
+                         | "&#" & digits: Std.Digit{1,7} & ';'
 	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Numeric(digits, 10)))
-                         | "&#" & ['x' | 'X'] & digits: ['0'..'9' | 'a'..'f' | 'A'..'F']{1,6} & ';'
+                         | "&#" & ['x' | 'X'] & digits: Std.HexDigit{1,6} & ';'
 	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Numeric(digits, 16)))
 
 Plain : @InlineToken = { [^ '\\' | '`' | '*' | '_' | '&' | ' ' | '\n']+ } => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))

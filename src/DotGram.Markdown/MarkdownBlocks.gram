@@ -7,9 +7,10 @@
 // after its lines. A paragraph's and a heading's text is not read here: what comes out of them is
 // where each of their lines' text stands (MarkdownBlocks.cs), which the inline phase reads.
 //
-// There are no block quotes and no lists yet. The three rules under "Lines" are what a container
-// will change — where a line ends, and the two indentations, measured from where the container's
-// content begins — and every other rule reaches them through their names alone.
+// There are no block quotes and no lists yet. Three rules under "Lines" are what a container will
+// change — LineEnd, ShallowIndent and CodeIndent: where a line ends, and the two indentations,
+// measured from where the container's content begins — and every other rule reaches them through
+// their names alone.
 
 trivia = none
 
@@ -31,29 +32,28 @@ ShallowIndent = ' '{0,3}
 // multiple of four, so a tab after up to three spaces is as far as four spaces.
 CodeIndent = ' '{0,3} & '\t' | "    "
 
-Blank    = [' ' | '\t']
 LineText = [^ ' ' | '\t' | '\r' | '\n'] & [^ '\r' | '\n']*
 
-BlankLine = { Blank* & LineEnd }
+BlankLine = { Std.Space* & LineEnd }
 
 // ---- ATX headings -----------------------------------------------------------------------------
 
-// The text is words and the gaps between them, each read whole. A closing sequence is the last word
-// where it is nothing but '#', which the heading's construction leaves out (MarkdownBlocks.cs):
-// asked of every gap, whether a closing sequence follows it would read every long gap twice over.
-Atx : @Node = ShallowIndent & opening: AtxOpening & (AtxGap & content: AtxText)? & { Blank* } & LineEnd
+// The text is words and the gaps between them, each read whole. A closing sequence, a last word of
+// nothing but '#', is left out by the heading's construction (MarkdownBlocks.cs): told apart from a
+// word here, it would take a look past every gap, a second reading of each long one, and the same
+// text read two ways, which the generator refuses.
+Atx : @Node = ShallowIndent & opening: AtxOpening & (Std.Blank & content: AtxText)? & { Std.Space* } & LineEnd
 	=> @(NewAtx(parserInput, opening, content, parserSpan))
 
 AtxOpening : @string     = { '#'{1,6} }
-AtxText    : @SourceSpan = AtxWord & (AtxGap & AtxWord)*
+AtxText    : @SourceSpan = AtxWord & (Std.Blank & AtxWord)*
 AtxWord                  = { [^ ' ' | '\t' | '\r' | '\n']+ }
-AtxGap                   = { Blank+ }
 
 // ---- Thematic breaks --------------------------------------------------------------------------
 
 Thematic : @Node = ThematicLine => @(new ThematicBreak(parserSpan.Start, parserSpan.Length))
 
-ThematicLine = ShallowIndent & (('*' & Blank*){3,} | ('-' & Blank*){3,} | ('_' & Blank*){3,}) & LineEnd
+ThematicLine = ShallowIndent & (('*' & Std.Space*){3,} | ('-' & Std.Space*){3,} | ('_' & Std.Space*){3,}) & LineEnd
 
 // ---- Indented code ----------------------------------------------------------------------------
 
@@ -62,9 +62,9 @@ ThematicLine = ShallowIndent & (('*' & Blank*){3,} | ('-' & Blank*){3,} | ('_' &
 Indented : @Node = text: CodeText => @(new CodeBlock(parserSpan.Start, parserSpan.Length, null, text))
 
 CodeText      : @string = CodeLine & ({ BlankCodeLine* } & CodeLine)*
-CodeLine      : @string = CodeIndent & text: { Blank* & LineText } & LineEnd => @(text + "\n")
-BlankCodeLine : @string = CodeIndent & text: { Blank* } & LineEnd            => @(text + "\n")
-                        | { Blank* } & LineEnd                               => @("\n")
+CodeLine      : @string = CodeIndent & text: { Std.Space* & LineText } & LineEnd => @(text + "\n")
+BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd            => @(text + "\n")
+                        | { Std.Space* } & LineEnd                               => @("\n")
 
 // ---- Paragraphs and setext headings -----------------------------------------------------------
 
@@ -73,16 +73,19 @@ BlankCodeLine : @string = CodeIndent & text: { Blank* } & LineEnd            => 
 Paragraph : @Node = lines: ParagraphLines & level: SetextUnderline => @(NewLeaf(parserInput, lines, level, parserSpan))
 
 ParagraphLines : @SourceSpan[] = ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
-ParagraphLine  : @SourceSpan   = { Blank* } & text: ParagraphText & LineEnd => text
+ParagraphLine  : @SourceSpan   = { Std.Space* } & text: ParagraphText & LineEnd => text
 ParagraphText  : @SourceSpan   = LineText
 
+// What may interrupt a paragraph so far; a fence, the start of an HTML block and a list item come
+// with those blocks. A line of '-' that may be either a thematic break or an underline ends the
+// paragraph's lines, and is then read as its underline.
 Interrupt = AtxStart | ThematicLine
-AtxStart  = ShallowIndent & '#'{1,6} & (Blank | LineEnd)
+AtxStart  = ShallowIndent & '#'{1,6} & (Std.Space | LineEnd)
 
-SetextUnderline : @int = ShallowIndent & '='+ & { Blank* } & LineEnd => @(1)
-                       | ShallowIndent & '-'+ & { Blank* } & LineEnd => @(2)
-                       | none                                        => @(0)
+SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
+                       | ShallowIndent & '-'+ & { Std.Space* } & LineEnd => @(2)
+                       | none                                             => @(0)
 
-SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Blank* } & LineEnd
+SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Std.Space* } & LineEnd
 
 parse Document
