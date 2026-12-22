@@ -35,7 +35,7 @@ namespace DotGram.Tests;
 /// <para>
 /// <b>What is read.</b> The shipped SQL grammars over their corpora, as
 /// <see cref="FailureMemoEqualityTests"/> reads them — whole, cut short, from a place and in a
-/// window — on the tape and on the immediate carrier; the query language over the texts of its
+/// window — on the tape and on the immediate carrier (T-SQL in <see cref="TSqlMemoEqualityTests"/>); the query language over the texts of its
 /// tests; and small grammars written for the units' keys, over random tokens. Armed from the first
 /// token, so that every failure is remembered, and once more armed by a budget of one entry a
 /// token, so that a reading passes from not remembering to remembering part way.
@@ -58,15 +58,6 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	public void A_SQL_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(string grammar, bool immediate, int budget, string follow)
 	{
 		Held(grammar, immediate, budget, follow);
-	}
-
-	/// <summary>T-SQL apart, which is four compilations of the largest grammar: on the tape and on the immediate carrier.</summary>
-	[Theory]
-	[InlineData(false)]
-	[InlineData(true)]
-	public void The_TSql_parser_reads_its_corpus_the_same_with_its_units_remembered_and_with_nothing_remembered(bool immediate)
-	{
-		Held(SqlVariants.TransactSql, immediate, budget: 0, follow: "off");
 	}
 
 	/// <summary>
