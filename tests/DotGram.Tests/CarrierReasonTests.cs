@@ -31,7 +31,8 @@ namespace DotGram.Tests;
 /// </para>
 /// <para>
 /// A carrier the author named is told none of it, and a machine the immediate carrier refuses is
-/// on the tape in silence under the default; asked for by name, the refusal is a warning (GRAM5007).
+/// on the tape under the default, which is information (GRAM5024); asked for by name, the refusal is a
+/// warning (GRAM5007).
 /// </para>
 /// </remarks>
 public sealed class CarrierReasonTests
@@ -244,11 +245,12 @@ public sealed class CarrierReasonTests
 
 	/// <summary>
 	/// A machine the immediate carrier refuses, whose constructions and guard share the context and
-	/// whose reading may not stand: under the default it is on the tape in silence — the reasons are
-	/// for what the immediate carrier carries — and named, it is a warning naming what it refused.
+	/// whose reading may not stand: under the default it is on the tape, which is information and no
+	/// more — the reasons are for what the immediate carrier carries — and named, it is a warning naming
+	/// what it refused.
 	/// </summary>
 	[Fact]
-	public void A_refused_machine_sharing_the_context_falls_back_in_silence()
+	public void A_refused_machine_sharing_the_context_falls_back_with_information_only()
 	{
 		const string grammar =
 			"""
@@ -263,6 +265,12 @@ public sealed class CarrierReasonTests
 			Told(grammar),
 			static one => one.Id is GramCompiler.CarrierCaution or GramCompiler.CarrierChosen or GramCompiler.CarrierRefused);
 
+		var fallback = Assert.Single(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
+
+		Assert.Equal(GramSeverity.Info, fallback.Severity);
+		Assert.Contains("ParseS [whole] is carried deferred, where the generator would have chosen Immediate", fallback.Message, StringComparison.Ordinal);
+		Assert.Contains("'S' gathers two members onto one stack", fallback.Message, StringComparison.Ordinal);
+
 		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
 
 		Assert.Equal(GramSeverity.Warning, refused.Severity);
@@ -272,16 +280,17 @@ public sealed class CarrierReasonTests
 	}
 
 	/// <summary>
-	/// Every kind of refusal the immediate carrier has: the default falls back to the tape in
-	/// silence and writes the tape's parser byte for byte; the carrier named warns, naming why.
+	/// Every kind of refusal the immediate carrier has: the default falls back to the tape, says why
+	/// as information and writes the tape's parser byte for byte; the carrier named warns, naming why.
 	/// </summary>
 	[Theory]
 	[InlineData("an extent gathered",   "Where : @SourceSpan = ['a'..'z']\nStart : @SourceSpan[] = items: Where+ => @(items)\nparse Start\n",                                       "is an extent collected across turns")]
 	[InlineData("a shared stack",       "X : @string = t: ['a'..'z'] => @(t)\nS : @string = a: X* & ';' & b: X* & eof => @(string.Concat(a) + string.Concat(b))\nparse S\n", "gathers two members onto one stack")]
 	[InlineData("an unsettled recovery", "Mark : @string = t: ';' => @(\";\")\nRow : @string = 'R' & t: ['a'..'z']+ & ';' => @(t)\nStart : @string = rows: Row* recover Mark => @(\"!\") & eof => @(string.Join(\",\", rows))\nparse Start\n", "recovers")]
-	public void Every_refusal_falls_back_in_silence_and_warns_where_named(string kind, string grammar, string why)
+	public void Every_refusal_falls_back_with_information_and_warns_where_named(string kind, string grammar, string why)
 	{
 		Assert.DoesNotContain(Told(grammar), static one => one.Severity != GramSeverity.Info);
+		Assert.Contains(Told(grammar), one => one.Id == GramCompiler.CarrierFallback && one.Message.Contains(why, StringComparison.Ordinal));
 		Assert.Equal(Source(grammar, CarrierKind.Deferred), Source(grammar, CarrierKind.Auto));
 
 		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
@@ -292,7 +301,7 @@ public sealed class CarrierReasonTests
 
 	/// <summary>A sequence gathered from several types, which needs the host's types to be compiled at all.</summary>
 	[Fact]
-	public void A_sequence_of_several_types_falls_back_in_silence_and_warns_where_named()
+	public void A_sequence_of_several_types_falls_back_with_information_and_warns_where_named()
 	{
 		static string Host(string carrier)
 		{
@@ -311,12 +320,109 @@ public sealed class CarrierReasonTests
 		var tape  = GeneratorDriverTests.RunGenerator(Host(", Carrier = GramCarrier.Deferred"));
 
 		Assert.DoesNotContain(auto.Diagnostics, static one => one.Severity != DiagnosticSeverity.Info);
+		Assert.Contains(
+			auto.Diagnostics,
+			static one => one.Id == GramCompiler.CarrierFallback &&
+				one.GetMessage().Contains("gathers values of several types into one sequence", StringComparison.Ordinal));
 		Assert.Equal(GeneratorDriverTests.GetGeneratedSource(tape, "P.g.cs"), GeneratorDriverTests.GetGeneratedSource(auto, "P.g.cs"));
 
 		var refused = Assert.Single(named.Diagnostics, static one => one.Id == GramCompiler.CarrierRefused);
 
 		Assert.Equal(DiagnosticSeverity.Warning, refused.Severity);
 		Assert.Contains("gathers values of several types into one sequence", refused.GetMessage(), StringComparison.Ordinal);
+	}
+
+	// ── A grammar left to choose and put on the tape ─────────────────────────
+
+	/// <summary>
+	/// A host class with a recognizer of its own, <c>Rest</c>, used by the grammar with or without
+	/// an <c>out</c> value, and the carrier named or not.
+	/// </summary>
+	static string Recognizing(bool valued, string carrier)
+	{
+		var grammar = valued
+			? "Start : @int = 'a' & n: @Rest => @(n)\\nparse Start"
+			: "Start : @string = t: 'a' & @Rest => @(t.ToString())\\nparse Start";
+		var method  = valued
+			? "static bool Rest(ReadOnlySpan<char> input, ref int p, out int value) { value = input.Length - p; p = input.Length; return true; }"
+			: "static bool Rest(ReadOnlySpan<char> input, ref int p) { p = input.Length; return true; }";
+
+		return
+			"using System;\n" +
+			"using DotGram;\n" +
+			$"[Gram(\"{grammar}\"{carrier})]\n" +
+			"public static partial class Probe\n" +
+			"{\n" +
+			$"\t{method}\n" +
+			"}\n";
+	}
+
+	/// <summary>
+	/// A recognizer of the host that keeps a value cannot be read by methods, so a grammar left to
+	/// choose is carried deferred: information naming the recognizer, on its rule, and how to keep
+	/// the immediate carrier. The parser is the one <c>Deferred</c> writes, byte for byte.
+	/// </summary>
+	[Fact]
+	public void A_recognizer_with_a_value_puts_a_grammar_left_to_choose_on_the_tape_and_says_so()
+	{
+		var auto     = GeneratorDriverTests.RunGenerator(Recognizing(valued: true, ""));
+		var deferred = GeneratorDriverTests.RunGenerator(Recognizing(valued: true, ", Carrier = GramCarrier.Deferred"));
+		var said     = Assert.Single(auto.Diagnostics, static one => one.Id == GramCompiler.CarrierFallback);
+		var message  = said.GetMessage();
+
+		Assert.Equal(DiagnosticSeverity.Info, said.Severity);
+		Assert.Contains("carried deferred, where the generator would have chosen Immediate", message, StringComparison.Ordinal);
+		Assert.Contains("'@Rest' cannot be read by methods because it is an external recognizer that keeps a value", message, StringComparison.Ordinal);
+		Assert.Contains("a recognizer of the host that only moves the position", message, StringComparison.Ordinal);
+		Assert.StartsWith("Start", said.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(said.Location.SourceSpan), StringComparison.Ordinal);
+		Assert.Contains("Carrier = GramCarrier.Deferred", message, StringComparison.Ordinal);
+		Assert.DoesNotContain(auto.Diagnostics, static one => one.Severity != DiagnosticSeverity.Info);
+		Assert.Equal(GeneratorDriverTests.GetGeneratedSource(deferred, "Probe.g.cs"), GeneratorDriverTests.GetGeneratedSource(auto, "Probe.g.cs"));
+	}
+
+	/// <summary>The same grammar naming the immediate carrier is warned as before (GRAM5007), and told nothing else.</summary>
+	[Fact]
+	public void A_recognizer_with_a_value_under_the_immediate_carrier_named_warns_as_before()
+	{
+		var named = GeneratorDriverTests.RunGenerator(Recognizing(valued: true, ", Carrier = GramCarrier.Immediate"));
+		var said  = Assert.Single(named.Diagnostics, static one => one.Id == GramCompiler.CarrierRefused);
+
+		Assert.Equal(DiagnosticSeverity.Warning, said.Severity);
+		Assert.Contains("This grammar is carried deferred rather than as Immediate", said.GetMessage(), StringComparison.Ordinal);
+		Assert.Contains("external recognizer that keeps a value", said.GetMessage(), StringComparison.Ordinal);
+		Assert.DoesNotContain(named.Diagnostics, static one => one.Id == GramCompiler.CarrierFallback);
+	}
+
+	/// <summary>The same grammar naming the deferred carrier has chosen it, and is told nothing of it.</summary>
+	[Fact]
+	public void A_recognizer_with_a_value_under_the_deferred_carrier_named_is_told_nothing()
+	{
+		var named = GeneratorDriverTests.RunGenerator(Recognizing(valued: true, ", Carrier = GramCarrier.Deferred"));
+
+		Assert.DoesNotContain(
+			named.Diagnostics,
+			static one => one.Id is GramCompiler.CarrierFallback or GramCompiler.CarrierRefused or GramCompiler.CarrierChosen or GramCompiler.CarrierCaution);
+	}
+
+	/// <summary>A recognizer that only moves the position is read by methods, and the grammar stays immediate in silence.</summary>
+	[Fact]
+	public void A_recognizer_without_a_value_keeps_the_immediate_carrier_in_silence()
+	{
+		var auto = GeneratorDriverTests.RunGenerator(Recognizing(valued: false, ""));
+
+		Assert.DoesNotContain(auto.Diagnostics, static one => one.Id.StartsWith("GRAM", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// A grammar left to choose with nothing that refuses the immediate carrier, and one compiled
+	/// flat, which builds as it reads already: neither is told of a fallback.
+	/// </summary>
+	[Theory]
+	[InlineData("Expr : @string = '(' & e: Expr & ')' => @(e) | t: ['0'..'9']+ => @(t.ToString())\nparse Expr\n")]
+	[InlineData("Word : @string = t: ['a'..'z']+ => @(t.ToString())\nparse Word\n")]
+	public void A_grammar_that_stays_immediate_is_told_no_fallback(string grammar)
+	{
+		Assert.DoesNotContain(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
 	}
 
 	// ── Helpers ──────────────────────────────────────────────────────────────

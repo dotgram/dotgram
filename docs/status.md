@@ -1656,8 +1656,8 @@ How a reader carries what it read until the constructions run: `[Gram(..., Carri
 GramCarrier.…)]`, `CarrierKind` on the grammar side, `Machine.Carrier.cs`.
 
 - **`Auto`**, the default: compiled exactly as `Immediate`, byte for byte, and deferred
-  for a machine that carrier refuses, in silence. Where `Deferred` would hold back
-  constructions the immediate carrier runs — a rule the machine builds read for a
+  for a machine that carrier refuses, which `GRAM5024` tells as information. Where `Deferred`
+  would hold back constructions the immediate carrier runs — a rule the machine builds read for a
   derivation that may not stand, or read again after it has answered — the grammar is told:
   `GRAM5016`, a warning, where constructions share `context` with a `when`, a `switch`
   selector or a recognizer (what is accepted and what is built can differ), or a loop

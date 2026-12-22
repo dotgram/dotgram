@@ -6809,13 +6809,18 @@ file.Line("return spare;");
 
 	/// <summary>
 	/// What a build is told about its carrier: a carrier asked for by name and not given
-	/// (GRAM5007), and for a grammar left to the generator, why the tape would have been safer
-	/// (GRAM5016) or would have held something back (GRAM5012).
+	/// (GRAM5007), and for a grammar left to the generator, a machine it put on the tape (GRAM5024)
+	/// and why the tape would have been safer (GRAM5016) or would have held something back (GRAM5012).
 	/// </summary>
 	/// <remarks>
 	/// <para>
 	/// A grammar left to choose is carried as Immediate wherever that carrier does not refuse a
-	/// machine, and a refused machine is on the tape in silence: the carriers report says which.
+	/// machine, and a refused machine is on the tape, which is information (GRAM5024): the same
+	/// refusals a request by name is warned of, less the machines whose place the grammar chose
+	/// itself — one compiled flat, which builds as it reads already, and one that publishes
+	/// nothing, a <c>find</c> or a <c>yield</c>, or reads a window at a time, which only the engine
+	/// reads. The tape is the slower of the two, and a grammar that lands there by one
+	/// recognizer's <c>out</c> value says so nowhere else.
 	/// What the tape would have held back is said only of the machines that are carried
 	/// immediately — a machine on the tape holds everything back already — and never where the
 	/// author named a carrier: an explicit <c>Immediate</c> is the author having looked.
@@ -6833,7 +6838,7 @@ file.Line("return spare;");
 		ICollection<GramDiagnostic> diagnostics, CarrierKind requested, CarrierKind carrier, List<Compiled> machines,
 		RecognitionGraph graph, bool overKinds, bool constructionsMayThrow)
 	{
-		if (requested == CarrierKind.Immediate)
+		if (requested is CarrierKind.Immediate or CarrierKind.Auto)
 		{
 			// Two ways to end up on the tape after asking not to be. A carrier that refuses a
 			// machine says so, naming what it reads; the rest of the grammar keeps the carrier. A
@@ -6842,40 +6847,86 @@ file.Line("return spare;");
 			// *no* machine in the grammar is read by methods: one `find` beside a `parse` is a
 			// machine on the engine next to one the carrier is carrying, which is GRAM5005's
 			// subject. A warning, though the parser that comes out is correct: a carrier asked for
-			// by name is one somebody means to measure or rely on.
+			// by name is one somebody means to measure or rely on. Left to the generator,
+			// information, and only of a machine the grammar could have kept off the tape: not one
+			// compiled flat, which builds as it reads already, nor one that publishes nothing (a
+			// grammar written to be included), a `find` or a `yield`, or reads a window at a time,
+			// all of which only the engine reads, nor one kept off the methods by an option rather
+			// than by something the grammar says (no reason to name).
+			var named   = requested == CarrierKind.Immediate;
 			var reader  = machines.Exists(static one => one.Direct);
 			var carried = machines.Exists(static one => one.Direct && one.Plan.Carrier?.Immediate == true);
-			var refused = new List<(string Why, List<string> Read)>();
+			var refused = new List<(string Why, List<string> Read, Location At, bool Valued)>();
 
 			foreach (var compiled in machines)
 			{
+				if (!named && !reader &&
+					(compiled.Flat || compiled.Publications.Count == 0 ||
+						compiled.Publications.Any(one => one.Kind != PublishKind.Parse || Streams(graph, one, overKinds)) ||
+						(compiled.Machine.Refusal is null && compiled.Plan.Carrier?.WouldRefuse is null)))
+				{
+					continue;
+				}
+
 				var why = compiled.Plan.Carrier?.Refusal ??
 					(reader ? null : Unread(compiled, graph, overKinds));
 
 				if (why is null)
 					continue;
 
-				var at = refused.FindIndex(one => one.Why == why);
+				var known = refused.FindIndex(one => one.Why == why);
 
-				if (at < 0)
-					refused.Add((why, [Read(compiled)]));
-				else if (!refused[at].Read.Contains(Read(compiled)))
-					refused[at].Read.Add(Read(compiled));
+				if (known < 0)
+				{
+					var cause  = compiled.Machine.Refusal?.Rule ?? compiled.Publications.FirstOrDefault()?.Rule;
+					var valued = cause is not null && graph.Externals.ContainsKey(cause);
+
+					// A recognizer of the host is a rule nobody declared: said at the first rule that calls it.
+					if (cause is not null && graph.Origin(cause).Declaration is null)
+						cause = graph.Bodies
+							.Where(one => graph.Origin(one.Key).Declaration is not null &&
+								NodeWalk.Descendants(one.Value).Any(node => node is Node.Call call && call.Rule == cause))
+							.Select(static one => one.Key)
+							.FirstOrDefault() ?? cause;
+
+					var at = (cause is null ? null : graph.Origin(cause))?.Declaration?.At ?? default;
+
+					refused.Add((why, [Read(compiled)], at, valued));
+				}
+				else if (!refused[known].Read.Contains(Read(compiled)))
+				{
+					refused[known].Read.Add(Read(compiled));
+				}
 			}
 
-			foreach (var (why, read) in refused)
-				diagnostics.Add(new GramDiagnostic(
-					GramCompiler.CarrierRefused,
-					reader
-						? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
-							$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
-						: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
-							"The parser is the one it would have been without the request.",
-					0,
-					0,
-					GramSeverity.Warning));
+			foreach (var (why, read, at, valued) in refused)
+				diagnostics.Add(named
+					? new GramDiagnostic(
+						GramCompiler.CarrierRefused,
+						reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred rather than as " +
+								$"Immediate: {why}." + (carried ? " The rest of the grammar is Immediate." : "")
+							: $"This grammar is carried deferred rather than as {carrier}: {why}. " +
+								"The parser is the one it would have been without the request.",
+						0,
+						0,
+						GramSeverity.Warning)
+					: new GramDiagnostic(
+						GramCompiler.CarrierFallback,
+						(reader
+							? $"{string.Join("; ", read)} {(read.Count == 1 ? "is" : "are")} carried deferred"
+							: "This grammar is carried deferred") +
+							$", where the generator would have chosen Immediate: {why}. The deferred carrier records what is " +
+							"read and builds the values once the parse is accepted, which is slower than building them as " +
+							"they are read. To keep Immediate, change what is named here" +
+							(valued ? " (a recognizer of the host that only moves the position, with no out value, is read by methods)" : "") +
+							"; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.",
+						at.Position,
+						at.Length,
+						GramSeverity.Info));
 
-			return;
+			if (named)
+				return;
 		}
 
 		if (requested != CarrierKind.Auto)
@@ -7525,9 +7576,9 @@ file.Line("return spare;");
 				if (candidate.Direct)
 					candidate.Machine.SettleAhead(candidate.Publications);
 
-		// What the immediate carrier, asked for by name, would say of a machine with no readers: said
-		// only where no machine of the file has readers (Told).
-		var unread  = requested == CarrierKind.Immediate && !candidates.Exists(static one => one.Direct);
+		// What the immediate carrier, asked for by name or left to choose, would say of a machine with
+		// no readers: said only where no machine of the file has readers (Told).
+		var unread  = (requested is CarrierKind.Immediate or CarrierKind.Auto) && !candidates.Exists(static one => one.Direct);
 		var entries = new List<MachinePlan>(candidates.Count + 1);
 		var printed = new List<Compiled>(candidates.Count);
 

@@ -167,7 +167,7 @@ static class Carriers
 		text.AppendLine("sites that build — a call whose value is built, a construction — have a point past which what they");
 		text.AppendLine("read is settled (`Commit`), of how many there are: what building at that point could take out of");
 		text.AppendLine("deferral. **Refused** is how many of a grammar's machines the immediate carrier refuses, which are carried");
-		text.AppendLine("deferred in silence (gate `refused` where nothing else would be held back), each named under the");
+		text.AppendLine("deferred and told by `GRAM5024` (gate `refused` where nothing else would be held back), each named under the");
 		text.AppendLine("grammar with its reason; their building rules count in **Building**. **Alone** is how many of those");
 		text.AppendLine("neither gate holds anything back of: what lifting the refusal would move without a word said.");
 		text.AppendLine();
