@@ -552,6 +552,10 @@ sealed partial class Machine
 	/// a compilation today, so it is a trap rather than a defect; this closes it, and closes
 	/// the one that did not restore on the way out of an exception at the same time.
 	/// </para>
+	/// <para>
+	/// The seam is kept with them: a proof asked of a rule is asked against that rule's own seam,
+	/// as its method is compiled, and the caller's seam is the one to go back to.
+	/// </para>
 	/// </remarks>
 	Modes Keeping()
 	{
@@ -564,6 +568,7 @@ sealed partial class Machine
 		readonly bool _valuesInLocals     = machine._valuesInLocals;
 		readonly bool _lowering           = machine._lowering;
 		readonly bool _planningLowered    = machine._planningLowered;
+		readonly RuleSymbol? _seam        = machine._seam;
 
 		public void Dispose()
 		{
@@ -571,6 +576,7 @@ sealed partial class Machine
 			machine._valuesInLocals     = _valuesInLocals;
 			machine._lowering           = _lowering;
 			machine._planningLowered    = _planningLowered;
+			machine._seam               = _seam;
 		}
 	}
 
@@ -851,9 +857,15 @@ sealed partial class Machine
 			_withinLexeme = ReadsOneLexeme(rule);
 			_lexemeFromTheTop = _withinLexeme && _graph.Publications.Any(one => one.Kind == Parsing.PublishKind.Parse && one.Rule.Equals(rule));
 
+			// Over kinds a rule's answer stands at its boundary (§4): the end of a rule marked `?`, whose
+			// choices are revisited inside it, is an end that keeps what reached it (KeptEnd).
+			var follows = OverKinds && rule.GivesBack
+				? Follows(rule) with { KeptEnd = new FollowSets.Split(FollowSets.Continuation.Stop) }
+				: Follows(rule);
+
 			var body = _lowering && !ReadFromTheTop(rule) && NamesAtItsDoor(new Node.Call(rule, []), rule)
-				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, Follows(rule)))
-				: Compile(graph.Bodies[rule], Return, Follows(rule));
+				? CompileNaming(new Node.Call(rule, []), rule, () => Compile(graph.Bodies[rule], Return, follows))
+				: Compile(graph.Bodies[rule], Return, follows);
 
 			_withinLexeme     = false;
 			_lexemeFromTheTop = false;
@@ -1430,6 +1442,10 @@ sealed partial class Machine
 		_checkpointsAllowed = true;
 		_lowering           = true;
 		_planningLowered    = true;
+
+		// And against the rule's own seam, as the method is compiled (RenderFlat): what a call read in place
+		// is handed past its own seam depends on whether that seam is this one (SilentInPlace).
+		_seam = FollowSets.SeamOf(rule, _graph);
 
 		return Silent(
 			BodyOf(rule, whole),
@@ -5561,7 +5577,7 @@ sealed partial class Machine
 	bool CallScanned(RuleSymbol rule, FollowSets.Continuation following)
 	{
 		return ScannerOf(rule) is not null &&
-			(ScannedHere(rule) || _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following))));
+			(ScannedHere(rule) || _lowering && !(CanInline(rule) && SilentInPlace(rule, following)));
 	}
 
 	/// <summary>
@@ -7669,11 +7685,26 @@ sealed partial class Machine
 	/// </summary>
 	bool _recordsBeforeFail;
 
+	/// <summary>
+	/// What follows a turn of a repetition kept in locals: another turn, or what follows the repetition; past
+	/// the seam, anything — the turn's own seam may have read where either would begin, as FollowSets says of a
+	/// turn. The one continuation the body of such a loop is compiled under and proved silent under
+	/// (<see cref="SilentRepeat"/>): proved under a narrower one, a repetition inside it was taken for a plain
+	/// loop and then compiled with arena entries, which a lowered method has no arena for.
+	/// It governs that loop only: the arena's repetitions and the reader hand their turns continuations of
+	/// their own, each proved and compiled under the same one.
+	/// </summary>
+	FollowSets.Continuation TurnFollowing(Node.Repeat repeat, FollowSets.Continuation following)
+	{
+		var first = FirstSets.Of(repeat.Body, _graph);
+
+		return following.Map(one => new FollowSets.Continuation(first.Or(one.Plain), FirstSets.First.All));
+	}
+
 	int CompileSilentRepeat(Node.Repeat repeatNode, int next, FollowSets.Continuation following)
 	{
 		var (body, min, max) = repeatNode;
-		var inside = following.Map(one => new FollowSets.Continuation(
-			FirstSets.Of(body, _graph).Or(one.Plain), FirstSets.First.All));
+		var inside = TurnFollowing(repeatNode, following);
 		var target = next;
 
 		// A turn's failure leaves by the loop's door, and one set of site locals holds
@@ -7771,7 +7802,13 @@ sealed partial class Machine
 		// the first reading and so never asks the contents back for another
 		// (Continuation.Committed) — the same view FollowSets hands a rule called inside
 		// the braces, and Silent's own Atomic case asks of (Commits).
-		var inside = Commits(node) ? following.Committed() : following;
+		//
+		// Over kinds, where the contents see the continuation as it stands, the group's end is still
+		// an end that keeps what reached it: told as a kept end (KeptEnd), which only the settled
+		// optional's entry reads (MayStop).
+		var inside = Commits(node) ? following.Committed() :
+			OverKinds ? following with { KeptEnd = new FollowSets.Split(FollowSets.Continuation.Stop) } :
+			following;
 
 		// A committed choice whose tails read nothing — the fold's residue, where
 		// past the shared operand the alternatives differ in which factory runs
@@ -8058,8 +8095,16 @@ sealed partial class Machine
 		// opener cut short — must give its turn back for the rule after the trivia to say what it
 		// wanted, as the direct reader and the scan of the trivia do; entered with no way back
 		// out, the reading would be refused with nothing recorded.
+		//
+		// Nor where the end of braces can stand next with nothing that refuses between (MayStop).
+		// Skipping there ends the braces, which keep that reading; what follows them
+		// refusing goes back past the braces. A body entered and failed instead goes back to the
+		// ways inside them: in `'a' & { ('b' & 'c' & Start?)? | 'b' }` over `ab`, to the second
+		// alternative the braces never reach. The halves say what may stand past the braces, not
+		// whether a failure lands where the skip's would.
+		// Over kinds the end of a choice's alternative keeps what reached it too (KeptEnd).
 		if (settled && min == 0 && max == 1 && !InSeam(repeatNode) && Decidable(body) is { } begins &&
-			!begins.Overlaps(following.Surface.Plain))
+			!following.MayStop && !begins.Overlaps(following.Surface.Plain))
 		{
 			_usesChar = true;
 

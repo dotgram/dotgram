@@ -309,6 +309,10 @@ sealed partial class Machine
 		_lowering        = true;
 		_planningLowered = true;
 
+		// And against the rule's own seam, as the method is compiled (RenderFlat): what a call read in place
+		// is handed past its own seam depends on whether that seam is this one (SilentInPlace).
+		_seam = FollowSets.SeamOf(rule, _graph);
+
 		return Silent(
 			BodyOf(rule, whole),
 			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All);

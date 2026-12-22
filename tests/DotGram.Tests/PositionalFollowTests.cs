@@ -373,7 +373,9 @@ public sealed class PositionalFollowTests
 	/// The proofs that may read a continuation's view (<c>Continuation.Taught</c>): each asks only
 	/// whether what follows can fail after a construct succeeded and then succeed earlier. Whether
 	/// what follows can <em>begin</em> somewhere — the settled optional's entry, a run past its stop
-	/// character (<c>NeverGivesBackPast</c>), the replay of a carrier — is never one of them.
+	/// character (<c>NeverGivesBackPast</c>), the replay of a carrier — is never one of them. The
+	/// settled optional's entry asks the view one thing only: whether the end of braces may stand next
+	/// (<c>Continuation.MayStop</c>), where its skip is kept.
 	/// The plan's write decisions are those proofs composed (<c>WriteProofs.Choice</c> asks
 	/// <c>LiteralRun</c> and <c>SettledText</c>, <c>WriteProofs.Repetition</c> asks <c>NeverGivesBack</c>),
 	/// and the places they are held under are told apart by what those proofs read
@@ -399,9 +401,10 @@ public sealed class PositionalFollowTests
 	[Fact]
 	public void Only_the_listed_proofs_read_the_view()
 	{
-		var source = System.IO.Path.Combine(SourceRoot.Directory, "src", "DotGram");
-		var found  = new List<string>();
-		var reads  = 0;
+		var source    = System.IO.Path.Combine(SourceRoot.Directory, "src", "DotGram");
+		var found     = new List<string>();
+		var reads     = 0;
+		var stopAsked = 0;
 
 		foreach (var file in System.IO.Directory.GetFiles(source, "*.cs", System.IO.SearchOption.AllDirectories)
 			.Where(one => !one.Contains(System.IO.Path.DirectorySeparatorChar + "obj" + System.IO.Path.DirectorySeparatorChar)))
@@ -424,6 +427,14 @@ public sealed class PositionalFollowTests
 				if (text == "Reordering" && !Reorders(identifier))
 					found.Add($"{name}:{Line(identifier)}: `{identifier.Parent}` reads the view for a proof that reorders outside Determinism.Of");
 
+				if (text == "MayStop")
+				{
+					stopAsked++;
+
+					if (!SettledEntry(identifier))
+						found.Add($"{name}:{Line(identifier)}: `{identifier.Parent}` asks whether a stop may follow outside the settled optional's entry");
+				}
+
 				if (text != "Taught")
 					continue;
 
@@ -435,11 +446,26 @@ public sealed class PositionalFollowTests
 		}
 
 		Assert.True(reads >= 10, $"Only {reads} reads of the view were found under {source}: has it been renamed?");
+		Assert.True(stopAsked == 1, $"Continuation.MayStop is asked {stopAsked} times; the settled optional's entry asks it once");
 		Assert.True(found.Count == 0, string.Join("\n", found));
 
 		static int Line(Microsoft.CodeAnalysis.SyntaxNode node)
 		{
 			return node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+		}
+
+		// Whether a question of whether a stop may follow (`Continuation.MayStop`) is asked by the settled
+		// optional's entry, the one place that keeps its skip for it: in CompileRepeat, inside the condition
+		// of the `if` that also asks whether one character decides the body (`Decidable`).
+		static bool SettledEntry(Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax mayStop)
+		{
+			var condition = mayStop.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.IfStatementSyntax>().FirstOrDefault()?.Condition;
+
+			return condition is not null && condition.Span.Contains(mayStop.Span) &&
+				condition.DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax>()
+					.Any(static call => call.Expression is Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax { Identifier.ValueText: "Decidable" }) &&
+				mayStop.Ancestors().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>().FirstOrDefault()
+					?.Identifier.ValueText == "CompileRepeat";
 		}
 
 		// Whether a read of the view for a proof that reorders (`Continuation.Reordering`) is handed to

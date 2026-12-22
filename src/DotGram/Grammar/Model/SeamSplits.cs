@@ -18,8 +18,9 @@ namespace DotGram.Grammar.Model;
 /// split ends where the one run would, and the first tried is the first seam's longest reading.
 /// So a split other than the longest is ever the answer only where something between the two
 /// seams succeeds or fails by where it stands without reading: a <c>when</c>, a look (other
-/// than the end's own <c>?!any</c>, which fails anywhere inside a run), a look behind, glue, or
-/// a recognizer the host measures. Where nothing can stand there, the seam's own run need never
+/// than the end's own <c>?!any</c>, which fails anywhere inside a run), a look behind, glue, a
+/// recognizer the host measures, or braces whose first reading may be nothing at one place and
+/// something at another. Where nothing can stand there, the seam's own run need never
 /// give back to a seam after it, and <see cref="Determinism.NeverGivesBack"/> may compare it with
 /// what follows past that seam.
 /// </para>
@@ -171,7 +172,11 @@ static class SeamSplits
 
 				case Node.Capture(_, var body):   return Walk(body, state, ref hazard);
 				case Node.Construct(var body, _): return Walk(body, state, ref hazard);
-				case Node.Atomic(var body):       return Walk(body, state, ref hazard);
+				// Braces keep their first reading, so where the contents may read nothing but need not, whether they
+				// read nothing is decided by where they stand: at the end of the first seam's longest reading they may
+				// read what a shorter one leaves to the seam after them. `X = 'b' & { 'a'* }` before `& 'a'` reads
+				// `b  a` only where the seam inside `X` leaves a space to the one after `X`.
+				case Node.Atomic(var body):       return Still(Walk(body, state, ref hazard));
 				case Node.Marked(var body, _):    return Walk(body, state, ref hazard);
 				case Node.Bind(_, var body, _):   return Walk(body, state, ref hazard);
 

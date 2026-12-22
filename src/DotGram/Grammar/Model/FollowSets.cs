@@ -146,8 +146,34 @@ static class FollowSets
 			}
 		}
 
-		/// <summary>The three halves alone, without a view.</summary>
-		internal Continuation Surface => View is null ? this : this with { View = null };
+		/// <summary>
+		/// Over kinds, the end of a choice that is read as braced (<c>Machine.Stands</c>) as it composes
+		/// back to here: a stop where that end may stand next with nothing that refuses between, or null
+		/// where no such end is ahead.
+		/// </summary>
+		/// <remarks>
+		/// Not the view, which every proof that asks whether what follows can fail reads: over kinds those
+		/// see the continuation as it stands (<c>Machine.Commits</c>). Only <see cref="MayStop"/> reads this.
+		/// </remarks>
+		internal Split? KeptEnd { get; init; }
+
+		/// <summary>
+		/// Whether the end of something that keeps its first reading — braces, a positional parse, over
+		/// kinds a choice read as braced — may stand next with nothing that refuses between
+		/// (<see cref="Taught"/> or <see cref="KeptEnd"/> stops).
+		/// </summary>
+		/// <remarks>
+		/// Asked only by the settled optional's entry, which drops the skip where what follows cannot
+		/// begin on the character that entered the body. That reasoning needs a failure of the body to
+		/// land where the skip's would. Where such an end may stand next, the skip holds up to that end
+		/// and is kept, so what follows refusing goes back past it. A failure of the body instead goes
+		/// back to a way inside: inside braces, the next alternative the braces never reach. Over kinds a
+		/// choice keeps the first alternative that matches (§4), so the end of each is such an end.
+		/// </remarks>
+		internal bool MayStop => Taught.Plain.Stops || KeptEnd is { } kept && kept.Value.Plain.Stops;
+
+		/// <summary>The three halves alone, without a view or a kept end.</summary>
+		internal Continuation Surface => View is null && KeptEnd is null ? this : this with { View = null, KeptEnd = null };
 
 		/// <summary>
 		/// What the continuation can begin with where the character before it is one of
@@ -213,6 +239,9 @@ static class FollowSets
 				joined = joined.NarrowedBehind(
 					BeginsAfterRefused.Or(other.BeginsAfterRefused), RefusedBehind.And(other.RefusedBehind));
 
+			if (KeptEnd is not null || other.KeptEnd is not null)
+				joined = joined with { KeptEnd = new Split((KeptEnd?.Value ?? Surface).Or(other.KeptEnd?.Value ?? other.Surface)) };
+
 			return View is null && other.View is null
 				? joined
 				: joined with { View = new Split(Taught.Or(other.Taught)) };
@@ -277,6 +306,9 @@ static class FollowSets
 		{
 			var surface = shape(Surface);
 
+			if (KeptEnd is { } kept)
+				surface = surface with { KeptEnd = new Split(shape(kept.Value)) };
+
 			return View is null ? surface : surface with { View = new Split(shape(View.Value)) };
 		}
 
@@ -286,7 +318,12 @@ static class FollowSets
 		/// </summary>
 		internal Continuation Unseamed()
 		{
-			var plain = new Continuation(Plain, FirstSets.First.All) { BeginsBehind = BeginsBehind, Behind = Behind };
+			var plain = new Continuation(Plain, FirstSets.First.All)
+			{
+				BeginsBehind = BeginsBehind,
+				Behind       = Behind,
+				KeptEnd      = KeptEnd is { } kept ? new Split(new Continuation(kept.Value.Plain, FirstSets.First.All)) : null,
+			};
 
 			return View is null
 				? plain
@@ -858,13 +895,19 @@ static class FollowSets
 		if (graph is null)
 			throw new ArgumentNullException(nameof(graph));
 
-		// A view is composed as the halves are, on its own: the halves never see the stop it holds.
-		if (after.View is { } view)
+		// A view is composed as the halves are, on its own: the halves never see the stop it holds. So is
+		// a kept end.
+		if (after.View is not null || after.KeptEnd is not null)
 		{
 			var surface = Precedes(node, after.Surface, graph, seam);
-			var taught  = Precedes(node, view.Value, graph, seam);
 
-			return surface with { View = new Split(taught) };
+			if (after.View is { } view)
+				surface = surface with { View = new Split(Precedes(node, view.Value, graph, seam)) };
+
+			if (after.KeptEnd is { } kept)
+				surface = surface with { KeptEnd = new Split(Precedes(node, kept.Value, graph, seam)) };
+
+			return surface;
 		}
 
 		var cache = graph.Continuations;
