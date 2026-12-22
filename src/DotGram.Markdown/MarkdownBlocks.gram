@@ -4,10 +4,10 @@
 //
 // The choice of a block is ordered as the specification's precedence: a blank line, an ATX heading,
 // a thematic break, a fenced code block, an HTML block, indented code, and a paragraph, whose setext
-// underline, if it has one, is decided after its lines. A paragraph may begin with link reference
-// definitions, which are read before it. A paragraph's and a heading's text is not read here: what
-// comes out of them is where each of their lines' text stands (MarkdownBlocks.cs), which the inline
-// phase reads.
+// underline, if it has one, is decided after its lines. The link reference definitions a paragraph
+// begins with are read once its lines are known, as cmark reads them (MarkdownBlocks.cs). A
+// paragraph's and a heading's text is not read here: what comes out of them is where each of their
+// lines' text stands, which the inline phase reads.
 //
 // There are no block quotes and no lists yet. Three rules under "Lines" are what a container will
 // change — LineEnd, ShallowIndent and CodeIndent: where a line ends, and the two indentations,
@@ -16,10 +16,11 @@
 
 trivia = none
 
-// A paragraph that begins with definitions is tried first: nothing else begins with a bracket.
-Document : @Node[] = { (Defined | Block)* } & eof
+// A paragraph is the last block tried, and the only one that may come out as several nodes: the
+// definitions it begins with, and the rest of it.
+Document : @Node[] = { (Block | Paragraph)* } & eof
 
-Block : @Node? = BlankLine | Atx | Thematic | Fenced | Html | Indented | Paragraph
+Block : @Node? = BlankLine | Atx | Thematic | Fenced | Html | Indented
 
 // ---- Lines ------------------------------------------------------------------------------------
 
@@ -122,18 +123,16 @@ HtmlBlockName = "address"i    | "article"i    | "aside"i      | "basefont"i   | 
               | "td"i         | "tfoot"i      | "thead"i      | "th"i         | "title"i      | "track"i
               | "tr"i         | "ul"i
 
-// A whole open tag, whose name is none of the four the first kind begins with, or a whole closing
-// tag, and nothing after it on its line but spaces. Each is read on its line alone.
-HtmlCompleteTag    = (HtmlOpenTag | HtmlClosingTag) & { Std.Space* } & LineEnd
-HtmlOpenTag        = '<' & ?!(HtmlRawName & ?!HtmlNameCharacter) & HtmlTagName & HtmlAttribute* & { Std.Space* } & '/'? & '>'
-HtmlClosingTag     = "</" & HtmlTagName & { Std.Space* } & '>'
-HtmlTagName        = { HtmlLetter & HtmlNameCharacter* }
-HtmlNameCharacter  = ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']
-HtmlAttribute      = Std.Blank & { ['a'..'z' | 'A'..'Z' | '_' | ':'] & ['a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '.' | ':' | '-']* }
-                     & ({ Std.Space* } & '=' & { Std.Space* } & HtmlAttributeValue)?
-HtmlAttributeValue = { [^ ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '=' | '<' | '>' | '`']+ }
-                   | '\'' & { [^ '\'' | '\r' | '\n']* } & '\''
-                   | '"' & { [^ '"' | '\r' | '\n']* } & '"'
+// A whole open tag or a whole closing tag, and nothing after it on its line but spaces: the tags
+// the inline phase reads (MarkdownHtml.gram), read on their line alone. Any name will do, the four
+// the first kind begins with too, as cmark, commonmark.js and markdown-it read it: where the first
+// kind applies it has already been tried, and the specification's parenthetical that leaves those
+// names out is read as giving them to the first kind, not as taking <pre/> from the seventh.
+HtmlCompleteTag = HtmlLineTag & { Std.Space* } & LineEnd
+HtmlLineTag     = (Html.OpenTag | Html.ClosingTag) with (Html.TagLineEnd = HtmlNoLineEnd)
+
+// Matches nothing: no character stands where the text has ended.
+HtmlNoLineEnd = ?!any & any
 
 // ---- Indented code ----------------------------------------------------------------------------
 
@@ -149,8 +148,11 @@ BlankCodeLine : @string = CodeIndent & text: { Std.Space* } & LineEnd           
 // ---- Paragraphs and setext headings -----------------------------------------------------------
 
 // A paragraph goes on until a blank line or a line that may interrupt it; a setext underline after
-// its lines makes it a heading.
-Paragraph : @Node = lines: ParagraphLines & level: SetextUnderline => @(NewLeaf(parserInput, lines, level, parserSpan))
+// its lines makes it a heading. An underline after lines that are only link reference definitions
+// underlines nothing: the paragraph ends before it, and the line is read as the next block, '='
+// the first line of a paragraph and '-' a thematic break where it is one.
+Paragraph : @Node[] = lines: ParagraphLines & (?=SetextUnderlineLine & when @(!OnlyDefinitions(parserText, parserSpan.Start, lines)) & level: SetextUnderline)?
+	=> @(NewParagraph(parserInput, lines, level ?? 0, parserSpan))
 
 ParagraphLines : @SourceSpan[] = ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
 ParagraphLine  : @SourceSpan   = { Std.Space* } & text: ParagraphText & LineEnd => text
@@ -164,53 +166,7 @@ AtxStart  = ShallowIndent & '#'{1,6} & (Std.Space | LineEnd)
 
 SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
                        | ShallowIndent & '-'+ & { Std.Space* } & LineEnd => @(2)
-                       | none                                             => @(0)
 
 SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Std.Space* } & LineEnd
-
-// ---- Link reference definitions ---------------------------------------------------------------
-
-// A paragraph may begin with definitions, each line of which is one of the paragraph's: a line
-// inside a definition may not be blank, interrupt the paragraph or underline it. What follows the
-// last definition is the rest of the paragraph, whose first line is read as a paragraph's later
-// lines are, never as the start of another block.
-Defined : @Node[] = ShallowIndent & Definition & ({ Std.Space* } & Definition)* & DefinedRest?
-
-DefinedRest : @Node = lines: DefinedLines & level: SetextUnderline => @(NewLeaf(parserInput, lines, level, parserSpan))
-
-DefinedLines : @SourceSpan[] = ?!Interrupt & ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
-
-// A title may follow the destination after a space or a line ending; where it does not end its
-// line, the definition is the destination's alone, if that ends its own.
-Definition : @Node = label: DefinitionLabel & ':' & { Std.Space* } & (DefinitionLineEnd & { Std.Space* })? & destination: DefinitionDestination
-                     & title: DefinitionEnd
-	=> @(NewDefinition(label, destination, title, parserSpan))
-
-DefinitionEnd : @string? = DefinitionGap & title: DefinitionTitle & { Std.Space* } & LineEnd => title
-                         | { Std.Space* } & LineEnd                                         => @(null)
-
-DefinitionGap = Std.Blank & (DefinitionLineEnd & { Std.Space* })? | DefinitionLineEnd & { Std.Space* }
-
-// A line ending inside a definition, the next line still the paragraph's.
-DefinitionLineEnd = LineEnd & ?!BlankLine & ?!Interrupt & ?!SetextUnderlineLine
-
-// At most 999 characters between the brackets, not all of them spaces, and no bracket unless it
-// is escaped.
-DefinitionLabel : @string = '[' & label: { ('\\' & AsciiPunctuation | [^ '[' | ']' | '\r' | '\n'] | DefinitionLineEnd)* } & ']'
-                            & when @(IsLabel(label))
-	=> label
-
-// Between angle brackets, on one line; or a run of anything but spaces and control characters
-// that does not begin with '<' and whose parentheses, those not escaped, are balanced.
-DefinitionDestination : @string = '<' & destination: { ('\\' & [^ '\r' | '\n'] | [^ '<' | '>' | '\\' | '\r' | '\n'] | '\\')* } & '>'
-	=> destination
-                                | ?!'<' & destination: { [^ '\0'..' ' | '\u007F']+ } & when @(Balanced(destination))
-	=> destination
-
-DefinitionTitle : @string = '"'  & title: { ('\\' & AsciiPunctuation | [^ '"' | '\r' | '\n']  | DefinitionLineEnd)* } & '"'  => title
-                          | '\'' & title: { ('\\' & AsciiPunctuation | [^ '\'' | '\r' | '\n'] | DefinitionLineEnd)* } & '\'' => title
-                          | '('  & title: { ('\\' & AsciiPunctuation | [^ '(' | ')' | '\r' | '\n'] | DefinitionLineEnd)* } & ')' => title
-
-AsciiPunctuation = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
 
 parse Document

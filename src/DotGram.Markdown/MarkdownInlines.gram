@@ -83,25 +83,11 @@ AsciiAlphanumeric = ['a'..'z' | 'A'..'Z' | '0'..'9']
 // written. Where the last four end is looked up (MarkdownInlines.cs): each may hold anything up to
 // the string that closes it, so read by a rule, every one left open would read the rest of the
 // leaf. A tag is read here, and a '<' that opens none is read past no further than its first
-// quoted value, which ends at the next quote of its kind.
-// A tag's attributes are kept once read: one given back leaves a name character where the end of
-// the tag wants '/' or '>', so giving back finds nothing, and one at a time costs the square of
-// their number.
+// quoted value, which ends at the next quote of its kind. The tags themselves are read as the
+// block phase reads them (MarkdownHtml.gram), a line ending allowed inside one.
 RawHtml : @InlineToken = HtmlTag => @(InlineToken.Of(InlineKind.Html, parserSpan.Start, parserSpan.Length))
 
-HtmlTag = OpenTag | ClosingTag | HtmlComment | Instruction | Cdata | Declaration
-
-OpenTag        = '<' & TagName & { Attribute* } & HtmlSpace? & '/'? & '>'
-ClosingTag     = "</" & TagName & HtmlSpace? & '>'
-TagName        = AsciiLetter & ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']*
-Attribute      = HtmlSpace & AttributeName & (HtmlSpace? & '=' & HtmlSpace? & AttributeValue)?
-AttributeName  = ['a'..'z' | 'A'..'Z' | '_' | ':'] & ['a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '.' | ':' | '-']*
-AttributeValue = [^ ' ' | '\t' | '\n' | '\r' | '"' | '\'' | '=' | '<' | '>' | '`']+
-               | '\'' & [^ '\'']* & '\''
-               | '"' & [^ '"']* & '"'
-
-// Spaces and tabs, and at most one line ending among them.
-HtmlSpace = Std.Blank & ('\n' & Std.Space*)? | '\n' & Std.Space*
+HtmlTag = Html.OpenTag | Html.ClosingTag | HtmlComment | Instruction | Cdata | Declaration
 
 // A comment is "<!-->", "<!--->", or "<!--" and anything up to the first "-->".
 HtmlComment = "<!-->" | "<!--->" | "<!--" & @CommentEnd

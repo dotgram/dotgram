@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace DotGram.Markdown;
@@ -11,6 +12,7 @@ namespace DotGram.Markdown;
 /// each of its lines stands in the original; its inlines are read from them afterwards
 /// (<see cref="InlinePhase"/>).
 /// </remarks>
+[GramInclude(typeof(MarkdownHtml), Alias = "Html")]
 [Gram]
 static partial class MarkdownBlocks
 {
@@ -46,14 +48,68 @@ static partial class MarkdownBlocks
 
 	/// <summary>
 	/// A paragraph, or a setext heading of <paramref name="level"/> where the paragraph had an
-	/// underline (0 where it had none).
+	/// underline (0 where it had none), after the link reference definitions it begins with: the
+	/// definitions, then what is left of it, if anything is.
 	/// </summary>
 	/// <remarks>
-	/// Each line's text begins after its indentation; the last line's ends before the spaces and tabs
-	/// at its end, which belong to no inline. Those before the end of an earlier line stay, since two
-	/// spaces there make a hard line break.
+	/// What is left begins on the line after the last definition, and its span with that line's
+	/// indentation, as a paragraph's does.
 	/// </remarks>
-	static Node NewLeaf(string input, SourceSpan[] lines, int level, SourceSpan span)
+	static Node[] NewParagraph(string input, SourceSpan[] lines, int level, SourceSpan span)
+	{
+		var segments    = Segments(input, lines);
+		var definitions = Definitions(input, segments, out var rest);
+
+		if (rest == segments.Length)
+			return [.. definitions];
+
+		var start = span.Start;
+
+		if (rest > 0)
+		{
+			start = segments[rest].Start;
+
+			while (input[start - 1] is ' ' or '\t')
+				start--;
+
+			segments = segments[rest..];
+		}
+
+		Node leaf = level == 0
+			? new Paragraph(start, span.End - start, segments)
+			: new Heading(start, span.End - start, level, segments);
+
+		definitions.Add(leaf);
+
+		return [.. definitions];
+	}
+
+	/// <summary>
+	/// Whether a paragraph's lines are link reference definitions and nothing else, given the
+	/// paragraph's <paramref name="text"/> so far, which begins at <paramref name="start"/>.
+	/// </summary>
+	static bool OnlyDefinitions(string text, int start, SourceSpan[] lines)
+	{
+		if (text[lines[0].Start - start] != '[')
+			return false;
+
+		var shifted = new SourceSpan[lines.Length];
+
+		for (var index = 0; index < lines.Length; index++)
+			shifted[index] = new SourceSpan(lines[index].Start - start, lines[index].Length);
+
+		Definitions(text, Segments(text, shifted), out var rest);
+
+		return rest == lines.Length;
+	}
+
+	/// <summary>
+	/// A paragraph's lines as the segments the inline phase reads: each line's text after its
+	/// indentation, the last one's without the spaces and tabs at its end, which belong to no
+	/// inline. Those before the end of an earlier line stay, since two spaces there make a hard
+	/// line break.
+	/// </summary>
+	static Segment[] Segments(string input, SourceSpan[] lines)
 	{
 		var segments = new Segment[lines.Length];
 
@@ -68,10 +124,120 @@ static partial class MarkdownBlocks
 
 		segments[^1] = new Segment(last.Start, end - last.Start);
 
-		if (level == 0)
-			return new Paragraph(span.Start, span.Length, segments);
+		return segments;
+	}
 
-		return new Heading(span.Start, span.Length, level, segments);
+	/// <summary>
+	/// The link reference definitions <paramref name="segments"/> begin with, and in
+	/// <paramref name="rest"/> the first segment none of them holds.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// They are read from the segments' text joined as the inline phase joins it, by the inline
+	/// grammar's own entries for a label, a destination and a title: a label, a colon, a
+	/// destination, and a title, each part after spaces and tabs among which at most one line
+	/// ending stands, and nothing after the definition on its line but spaces and tabs. A title
+	/// with something after it on its line is no title; where it began on a line of its own, the
+	/// definition is the destination's alone and ends with the destination's line, and otherwise
+	/// there is no definition.
+	/// </para>
+	/// <para>
+	/// The first text that is no definition ends them. Each definition ends a line, so the next
+	/// begins a segment. A label or a title left open reads at most to the end of the paragraph,
+	/// once a paragraph: a title can fail only before a line that begins with its quote, and such a
+	/// line begins no definition.
+	/// </para>
+	/// </remarks>
+	static List<Node> Definitions(string input, Segment[] segments, out int rest)
+	{
+		var definitions = new List<Node>();
+
+		rest = 0;
+
+		if (input[segments[0].Start] != '[')
+			return definitions;
+
+		var text     = InlinePhase.Joined(input, segments);
+		var context  = new InlineContext(text);
+		var offsets  = new int[segments.Length];
+		var position = 0;
+
+		for (var index = 1; index < segments.Length; index++)
+			offsets[index] = offsets[index - 1] + segments[index - 1].Length + 1;
+
+		while (position < text.Length && text[position] == '[')
+		{
+			var start = position;
+
+			if (!MarkdownInlines.TryParseLinkLabel(text, ref position, out var label) || position == text.Length || text[position] != ':')
+				break;
+
+			position = Whitespace(text, position + 1);
+
+			if (!MarkdownInlines.TryParseLinkDestination(text, ref position, context, out var destination))
+				break;
+
+			var end    = position;
+			var next   = LineEnd(text, position);
+			var title  = (string?)null;
+			var titled = Whitespace(text, position);
+
+			if (titled > position && MarkdownInlines.TryParseLinkTitle(text, ref titled, out var read) && LineEnd(text, titled) is var after and >= 0)
+			{
+				title = read;
+				end   = titled;
+				next  = after;
+			}
+
+			if (next < 0)
+				break;
+
+			// The definition begins in the segment of `rest`, the first one no earlier definition
+			// holds, and ends in it or a later one.
+			var last = rest;
+
+			while (last + 1 < segments.Length && offsets[last + 1] < end)
+				last++;
+
+			var first  = segments[rest].Start + start - offsets[rest];
+			var ending = segments[last].Start + end - offsets[last];
+
+			definitions.Add(new LinkReferenceDefinition(first, ending - first, label, destination, title));
+
+			position = next + 1;
+			rest     = last;
+
+			while (rest < segments.Length && offsets[rest] < position)
+				rest++;
+		}
+
+		return definitions;
+	}
+
+	/// <summary>Past the spaces and tabs at <paramref name="position"/>, at most one line ending among them.</summary>
+	static int Whitespace(string text, int position)
+	{
+		while (position < text.Length && text[position] is ' ' or '\t')
+			position++;
+
+		if (position < text.Length && text[position] == '\n')
+		{
+			position++;
+
+			while (position < text.Length && text[position] is ' ' or '\t')
+				position++;
+		}
+
+		return position;
+	}
+
+	/// <summary>Where the line ends that has nothing but spaces and tabs left at <paramref name="position"/>, or -1.</summary>
+	static int LineEnd(string text, int position)
+	{
+		while (position < text.Length && text[position] is ' ' or '\t')
+			position++;
+
+		return position == text.Length || text[position] == '\n' ? position : -1;
 	}
 
 	/// <summary>
@@ -110,7 +276,7 @@ static partial class MarkdownBlocks
 			index = Line(literal, body, index);
 		}
 
-		return new CodeBlock(span.Start, span.Length, Resolved(info.Trim(' ', '\t')), literal.ToString());
+		return new CodeBlock(span.Start, span.Length, MarkdownInlines.TryParseLiteral(info.Trim(' ', '\t')).Value, literal.ToString());
 	}
 
 	/// <summary>Lines as they were written, each ending in a line feed whatever ended it.</summary>
@@ -139,166 +305,5 @@ static partial class MarkdownBlocks
 			end++;
 
 		return end + 1;
-	}
-
-	/// <summary>
-	/// A link reference definition. A title that runs over several lines keeps their line endings,
-	/// as line feeds, without the indentation each later line begins with.
-	/// </summary>
-	static Node NewDefinition(string label, string destination, string? title, SourceSpan span)
-	{
-		if (title is not null)
-		{
-			var lines = new StringBuilder(title.Length);
-			var index = 0;
-
-			while (index < title.Length)
-			{
-				if (index > 0)
-				{
-					while (index < title.Length && title[index] is ' ' or '\t')
-						index++;
-				}
-
-				index = Line(lines, title, index);
-			}
-
-			// Every line was given a line feed, the last too where the title ends before its line does.
-			var ended = title.Length == 0 || title[^1] is '\n' or '\r';
-
-			title = Resolved(lines.ToString(0, lines.Length - (ended ? 0 : 1)));
-		}
-
-		return new LinkReferenceDefinition(span.Start, span.Length, label, Resolved(destination), title);
-	}
-
-	/// <summary>A label's text: at most 999 characters, and not only whitespace.</summary>
-	static bool IsLabel(string label)
-	{
-		if (label.Length > 999)
-			return false;
-
-		foreach (var character in label)
-		{
-			if (character is not (' ' or '\t' or '\n' or '\r'))
-				return true;
-		}
-
-		return false;
-	}
-
-	/// <summary>Whether every parenthesis of a destination that is not escaped has its pair.</summary>
-	static bool Balanced(string destination)
-	{
-		var depth = 0;
-
-		for (var index = 0; index < destination.Length; index++)
-		{
-			switch (destination[index])
-			{
-				case '\\': index++;                 break;
-				case '(':  depth++;                 break;
-				case ')' when depth == 0: return false;
-				case ')':  depth--;                 break;
-			}
-		}
-
-		return depth == 0;
-	}
-
-	/// <summary>
-	/// Text with its backslash escapes and its character references resolved, as an info string, a
-	/// destination and a title are read: a backslash before ASCII punctuation stands for the
-	/// punctuation, and a reference for its character.
-	/// </summary>
-	static string Resolved(string text)
-	{
-		if (text.IndexOf('\\') < 0 && text.IndexOf('&') < 0)
-			return text;
-
-		var literal = new StringBuilder(text.Length);
-		var index   = 0;
-
-		while (index < text.Length)
-		{
-			var character = text[index];
-
-			if (character == '\\' && index + 1 < text.Length && IsAsciiPunctuation(text[index + 1]))
-			{
-				literal.Append(text[index + 1]);
-				index += 2;
-
-				continue;
-			}
-
-			if (character == '&' && Reference(text, index, out var length) is { } value)
-			{
-				literal.Append(value);
-				index += length;
-
-				continue;
-			}
-
-			literal.Append(character);
-			index++;
-		}
-
-		return literal.ToString();
-	}
-
-	/// <summary>
-	/// The character reference at <paramref name="start"/>, and how long it is: a name the table
-	/// holds, at most seven decimal digits or six hexadecimal ones, each before a semicolon.
-	/// </summary>
-	static string? Reference(string text, int start, out int length)
-	{
-		length = 0;
-
-		var index   = start + 1;
-		var numeric = index < text.Length && text[index] == '#';
-		var radix   = 10;
-
-		if (numeric)
-		{
-			index++;
-
-			if (index < text.Length && text[index] is 'x' or 'X')
-			{
-				radix = 16;
-				index++;
-			}
-		}
-
-		var first   = index;
-		var longest = numeric ? (radix == 10 ? 7 : 6) : 32;
-
-		while (index < text.Length && index - first < longest && IsReferenceCharacter(text[index], numeric, radix))
-			index++;
-
-		if (index == first || index >= text.Length || text[index] != ';')
-			return null;
-
-		var name  = text.Substring(first, index - first);
-		var value = numeric ? Entities.Numeric(name, radix) : Entities.Find(name);
-
-		length = index + 1 - start;
-
-		return value;
-	}
-
-	static bool IsReferenceCharacter(char character, bool numeric, int radix)
-	{
-		if (character is >= '0' and <= '9')
-			return true;
-
-		if (numeric)
-			return radix == 16 && character is >= 'a' and <= 'f' or >= 'A' and <= 'F';
-
-		return character is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
-	}
-
-	static bool IsAsciiPunctuation(char character)
-	{
-		return character is >= '!' and <= '/' or >= ':' and <= '@' or >= '[' and <= '`' or >= '{' and <= '~';
 	}
 }
