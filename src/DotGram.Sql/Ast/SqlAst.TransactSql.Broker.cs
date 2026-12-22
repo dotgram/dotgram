@@ -249,7 +249,7 @@ public abstract record MessageValidation : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this validation was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -270,7 +270,7 @@ public abstract record MessageValidation : ISqlNode
 
 /// <summary>T-SQL: CREATE CONTRACT (Transact-SQL). One message type of a contract and who may send it.</summary>
 public sealed record ContractMessage(Identifier MessageType, ContractSender SentBy) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -289,7 +289,7 @@ public abstract record QueueOption : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this option was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -322,7 +322,7 @@ public abstract record ActivationSetting : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this setting was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -355,7 +355,7 @@ public abstract record QueueChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this change was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -379,7 +379,7 @@ public abstract record QueueChange : ISqlNode
 
 /// <summary>T-SQL: ALTER SERVICE (Transact-SQL). One contract added to a service or dropped from it.</summary>
 public sealed record ServiceChange(AddOrDrop Action, Identifier Contract) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

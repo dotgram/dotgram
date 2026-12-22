@@ -74,7 +74,7 @@ public abstract record ColumnOption : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -267,7 +267,7 @@ public sealed record IndexDefinition(Identifier? Name) : ISqlNode
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -693,7 +693,7 @@ public sealed record PromotedPath(Identifier? Name, LiteralValue.String Path) : 
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -708,7 +708,7 @@ public abstract record PathHint : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -736,7 +736,7 @@ public abstract record PathAction : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -767,7 +767,7 @@ public abstract record IndexAlteration : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -823,7 +823,7 @@ public sealed record FullTextIndexColumn(Identifier Column) : ISqlNode
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -844,7 +844,7 @@ public abstract record FullTextAlteration : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

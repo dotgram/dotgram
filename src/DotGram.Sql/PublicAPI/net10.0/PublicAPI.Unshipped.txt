@@ -1,5 +1,18 @@
 #nullable enable
+*REMOVED*DotGram.Sql.Ast.ConflictClause.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.ConflictResolution.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.ConflictTarget.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.ExclusionElement.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.IndexElement.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.ObjectReference.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.PartitionBound.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.PartitionParent.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.PartitionSpecification.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.Ast.PostgreSqlWriter
+*REMOVED*DotGram.Sql.Ast.QuantifiedOperator.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.ReturningClause.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.RowsFromItem.Locate(int at, int length) -> void
+*REMOVED*DotGram.Sql.Ast.VacuumRelation.Locate(int at, int length) -> void
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Located
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>

@@ -1431,7 +1431,7 @@ static partial class Nodes
 			// The brackets' span is the source's, which the located reading gave; with operations or clauses after
 			// them, the query made runs from the brackets to the last of those.
 			if (subquery.Span.IsKnown)
-				bracketed.Locate(subquery.Span.At, subquery.Span.Length);
+				((ISqlSpan)bracketed).Locate(subquery.Span.At, subquery.Span.Length);
 
 			Query query = bracketed;
 
@@ -1456,7 +1456,7 @@ static partial class Nodes
 				if (tail?.Locking is { Length: > 0 } locks && locks[locks.Length - 1].Span is { IsKnown: true } locked)
 					end = Math.Max(end, locked.End);
 
-				query.Locate(subquery.Span.At, end - subquery.Span.At);
+				((ISqlSpan)query).Locate(subquery.Span.At, end - subquery.Span.At);
 			}
 
 			return new Held(query, null);

@@ -30,7 +30,7 @@ public sealed record IndexElement(Expression Key, CollationName? Collation = nul
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -282,7 +282,7 @@ public sealed record PartitionParent(QualifiedName Parent, PartitionBound Bound)
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -294,7 +294,7 @@ public abstract record PartitionBound : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -329,7 +329,7 @@ public sealed record PartitionSpecification(Identifier Strategy, SqlList<IndexEl
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -348,7 +348,7 @@ public sealed record ExclusionElement(IndexElement Element, QualifiedName Operat
 	Type EqualityContract => SqlLocation.Guard(GetType());
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

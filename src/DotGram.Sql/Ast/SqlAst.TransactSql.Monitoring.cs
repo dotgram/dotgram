@@ -134,7 +134,7 @@ public abstract partial record Statement
 /// run of a name's characters, a reserved one included, but <c>ON</c>, <c>TO</c>, <c>FROM</c>, <c>WITH</c> and <c>CASCADE</c>.
 /// </summary>
 public sealed record ActionWords(SqlList<Identifier> Words) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -148,7 +148,7 @@ public abstract record AuditTarget : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this target was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -184,7 +184,7 @@ public abstract record AuditChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this change was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -221,7 +221,7 @@ public abstract record AuditChange : ISqlNode
 /// of an audit specification: the actions, or groups of them, and what they are watched on.
 /// </summary>
 public sealed record AuditAction(AddOrDrop Action, SqlList<ActionWords> Actions) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -239,7 +239,7 @@ public sealed record AuditAction(AddOrDrop Action, SqlList<ActionWords> Actions)
 
 /// <summary>T-SQL: CREATE DATABASE AUDIT SPECIFICATION. What an audit action is watched on, and for whom: <c>ON OBJECT::dbo.t BY dbo, NULL</c>.</summary>
 public sealed record AuditActionOn(SecurableClass? Class, QualifiedName Name, SqlList<Grantee> Grantees) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -253,7 +253,7 @@ public abstract record EventSessionPiece : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this piece was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -303,7 +303,7 @@ public abstract record EventPredicate : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this predicate was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

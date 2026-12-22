@@ -37,7 +37,7 @@ public sealed partial record WithClause
 /// <c>DEFAULT 'uri'</c>, where <see cref="Prefix"/> is null.
 /// </summary>
 public sealed record XmlNamespace(Expression Uri, Identifier? Prefix) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -244,7 +244,7 @@ public abstract partial record TableSource
 /// is initialised with.
 /// </summary>
 public sealed record OpenDataSource(Expression Provider, Expression InitString) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -254,7 +254,7 @@ public sealed record OpenDataSource(Expression Provider, Expression InitString) 
 /// T-SQL: OPENROWSET (Transact-SQL). <c>'datasource'; 'user'; 'password'</c>: where OPENROWSET connects, and as whom.
 /// </summary>
 public sealed record RowsetLogin(Expression DataSource, Expression User, Expression Password) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -373,7 +373,7 @@ public abstract record GraphPattern : ISqlNode
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
 
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -398,7 +398,7 @@ public abstract record GraphPattern : ISqlNode
 
 /// <summary>T-SQL: MATCH (SQL Graph). A node: the alias or one-part name of a node table, or <c>LAST_NODE (x)</c>.</summary>
 public sealed record GraphNode(Identifier Alias, bool LastNode) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -406,7 +406,7 @@ public sealed record GraphNode(Identifier Alias, bool LastNode) : ISqlNode { Sql
 
 /// <summary>T-SQL: MATCH (SQL Graph). An edge and the node it reaches.</summary>
 public sealed record GraphStep(GraphEdge Edge, GraphNode Node) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -414,7 +414,7 @@ public sealed record GraphStep(GraphEdge Edge, GraphNode Node) : ISqlNode { SqlL
 
 /// <summary>T-SQL: MATCH (SQL Graph). An edge, <c>-(e)-></c> or <c>&lt;-(e)-</c>.</summary>
 public sealed record GraphEdge(Identifier Alias, GraphDirection Direction) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -429,7 +429,7 @@ public enum GraphDirection { Right, Left }
 /// bounds).
 /// </summary>
 public sealed record GraphQuantifier(int Min, int? Max, bool Plus) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span; [Spelling] public bool Plus { get => _plus.Value; init => _plus = new(value); } SqlSpelling<bool> _plus = new(Plus);
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

@@ -46,7 +46,7 @@ public readonly record struct SqlSpan
 	/// A span of <paramref name="length"/> characters at <paramref name="at"/>, the text in front of
 	/// which begins at <paramref name="gapStart"/>.
 	/// </summary>
-	public SqlSpan(int at, int length, int gapStart)
+	internal SqlSpan(int at, int length, int gapStart)
 	{
 		At       = at;
 		_length  = length;
@@ -86,7 +86,7 @@ public readonly record struct SqlSpan
 	/// Nought in a span made with an object initializer that does not set it, where the two-number
 	/// constructor sets it to <see cref="At"/>.
 	/// </remarks>
-	public int GapStart { get; init; }
+	public int GapStart { get; internal init; }
 
 	/// <summary>
 	/// Whether the node was copied with <c>with</c> since it was read. The span is still where its

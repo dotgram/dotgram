@@ -126,7 +126,7 @@ public abstract record QuantifiedOperator : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -245,7 +245,7 @@ public abstract partial record Statement
 
 /// <summary>PostgreSQL: INSERT. <c>ON CONFLICT [target] action</c>: what is done where a row would break a unique constraint.</summary>
 public sealed record ConflictClause(ConflictTarget? Target, ConflictResolution Resolution) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -256,7 +256,7 @@ public abstract record ConflictTarget : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -280,7 +280,7 @@ public abstract record ConflictResolution : ISqlNode
 {
 	SqlLocation _location;
 	public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -357,7 +357,7 @@ public abstract partial record DataType
 
 /// <summary>PostgreSQL: SELECT (FROM Clause). One function of a <c>ROWS FROM (…)</c>, with its column definition list where one was written.</summary>
 public sealed record RowsFromItem(Expression.Invocation Invocation, SqlList<FieldDefinition>? ColumnDefinitions = null) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
