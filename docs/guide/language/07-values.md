@@ -195,6 +195,12 @@ view nor a C# type (which would be written `@Missing`). A capture whose type doe
 `=>` makes of it — here a group of two parts, whose capture is the text they matched and not an array — is said
 against the grammar's line (`GRAM4056`), rather than by the C# compiler in the generated file.
 
+Braces change nothing in what a capture holds: `{ X }` has the value `X` has, and a capture of it
+holds what a capture of `X` would. So `items: { Item }*` collects an array, as `items: Item*` does
+(0.3.0 gave the text), and `q: { ?=Item }` holds `Item`'s value, as `q: ?=Item` does (0.3.0 gave
+empty text). To keep the text of a call that builds a value, capture a group of more than the call:
+`q: { Item & none }`.
+
 ## Construction: `=>`
 
 `=> value` gives its alternative a value. It never reads input, and it belongs to **one

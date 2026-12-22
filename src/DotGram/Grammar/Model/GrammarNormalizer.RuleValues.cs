@@ -924,7 +924,7 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <c>{ X }</c> has the same matches and value as <c>X</c> (§3.2), and so a capture of it holds what a capture of
+	/// <c>{ X }</c> has the same matches and value as <c>X</c> (§11), and so a capture of it holds what a capture of
 	/// <c>X</c> would. A capture holds a rule's value where it stands right at the call (<see cref="CaptureLayout.ValuedCall"/>),
 	/// and outside the braces it held the text the call matched: a <c>=&gt;</c> that handed it on as the rule's type did not
 	/// compile. Inside, it stands on the same span and is written when the call succeeds, as it was, and the braces still
@@ -933,7 +933,7 @@ sealed partial class GrammarNormalizer
 	/// <para>
 	/// A positive lookahead is committed to the first reading it finds (what it leaves behind is dropped when it succeeds),
 	/// so braces right inside one add nothing, and a captured lookahead at braces is the captured lookahead at the call that
-	/// holds the call's value (§3.4).
+	/// holds the call's value (§3.4, §3.5).
 	/// </para>
 	/// <para>
 	/// Here, once each rule's value is decided and before anything reads the captures, because what is entered is decided

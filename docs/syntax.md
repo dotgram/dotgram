@@ -513,6 +513,13 @@ while the value has type `@DateOnly`.
 A capture cannot take a type: a group and a call are allowed on its right
 (`value: (A & B)`, `y: Digits(4)`), and those are recognizers, not types.
 
+A capture of braces around a call of a rule that builds a value holds what a capture of the
+call would: `n: { Number }` holds `Number`'s value, as `n: Number` does, and so do
+`n: { ?=Number }` and `n: ?={ Number }`, as `n: ?=Number` does (§3.4). Braces have the same
+value as what they hold (§11); they only commit. Braces around anything else are captured as
+the same thing without them would be: `t: { Number & none }`, a group of two parts, is the
+text it matched.
+
 **A capture may be called anything the grammar can spell, C#'s own words included.** A
 capture becomes a parameter of the method a `=>` compiles into, and one named `using`,
 `base` or `checked` is written there as C# writes such a name — `@using` — so that is how

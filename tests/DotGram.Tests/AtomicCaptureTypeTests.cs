@@ -7,7 +7,7 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// §3.2, §3.5: <c>{ X }</c> has the same matches and value as <c>X</c>, so a capture of it holds what a
+/// §11, §3.5: <c>{ X }</c> has the same matches and value as <c>X</c>, so a capture of it holds what a
 /// capture of <c>X</c> would: the value of a rule that builds one, of that rule's type, and text where
 /// <c>X</c> is text. The braces were read as text, and the generated code did not compile where the
 /// value was handed on (CS0029, CS1503).
@@ -93,6 +93,7 @@ public sealed class AtomicCaptureTypeTests
 			Binds  : @string = kids: $q: { Words } & ';' & $q => @(Joined(kids))
 			Each   : @string = (kid: { Word } & ';')* => @(Joined(kid))
 			Looked : @string = kid: ?={ Word } & Word => @(kid.Text)
+			InLook : @string = kid: { ?=Word } & Word => @(kid.Text)
 			parse Parens
 			parse Inside
 			parse Twice
@@ -100,6 +101,7 @@ public sealed class AtomicCaptureTypeTests
 			parse Binds
 			parse Each
 			parse Looked
+			parse InLook
 			""", carrier, direct, buffered, Host);
 
 		LookaheadValueCaptureTests.Same(assembly, "TryParseParens", "ab cd;", "ab|cd", buffered);
@@ -109,11 +111,13 @@ public sealed class AtomicCaptureTypeTests
 		LookaheadValueCaptureTests.Same(assembly, "TryParseBinds", "ab cd;ab cd", "ab|cd", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseEach", "ab;cd;", "ab|cd", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseLooked", "ab", "ab", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseInLook", "ab", "ab", buffered);
 	}
 
 	/// <summary>
 	/// What stays text without the braces stays text with them: a pattern, a rule whose value is its
-	/// text, and a sequence of several valued parts, whose capture is the text they matched together.
+	/// text, and a sequence of several valued parts, whose capture is the text they matched together. A
+	/// group of a call and <c>none</c> is such a sequence, and the way to keep the text of a call that builds.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Readings))]
@@ -127,14 +131,17 @@ public sealed class AtomicCaptureTypeTests
 			Pattern  : @string = t: { ['a'..'z']+ & '-' } & ';' => @(Shown(t))
 			Texted   : @string = t: { T } & ';' => @(Shown(t))
 			Several  : @string = t: { Word & '=' & Word } & ';' => @(Shown(t))
+			Kept     : @string = t: { Word & none } & ';' => @(Plain(t))
 			parse Pattern
 			parse Texted
 			parse Several
+			parse Kept
 			""", carrier, direct, buffered, Host);
 
 		LookaheadValueCaptureTests.Same(assembly, "TryParsePattern", "ab-;", "ab-", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseTexted", "ab-;", "ab-", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseSeveral", "ab=cd;", "ab=cd", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseKept", "ab;", "ab", buffered);
 	}
 
 	/// <summary>
@@ -179,5 +186,8 @@ public sealed class AtomicCaptureTypeTests
 		"static string Shown(Item item) { return item.Text; } " +
 		"static string Shown(string text) { return text; } " +
 		"static string Shown(global::System.ReadOnlySpan<char> text) { return text.ToString(); } " +
-		"static string Shown(global::System.ReadOnlySpan<byte> text) { return global::System.Text.Encoding.ASCII.GetString(text.ToArray()); }";
+		"static string Shown(global::System.ReadOnlySpan<byte> text) { return global::System.Text.Encoding.ASCII.GetString(text.ToArray()); } " +
+		"static string Plain(string text) { return text; } " +
+		"static string Plain(global::System.ReadOnlySpan<char> text) { return text.ToString(); } " +
+		"static string Plain(global::System.ReadOnlySpan<byte> text) { return global::System.Text.Encoding.ASCII.GetString(text.ToArray()); }";
 }
