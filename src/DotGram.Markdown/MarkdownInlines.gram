@@ -49,7 +49,7 @@ Reference : @InlineToken = c: CharacterReference => @(InlineToken.Text(parserSpa
 
 // Named references are those of the HTML specification that end in ';' (Entities.cs); a numeric
 // one has at most seven decimal or six hexadecimal digits.
-CharacterReference : @string = '&' & body: { ReferenceBody } & when @(Entities.Reference(body) is not null) => @(Entities.Reference(body)!)
+CharacterReference : @string = '&' & body: { ReferenceBody } & when @(Entities.Reference(body) is not null) => @(Entities.Reference(body) ?? "&" + body)
 
 ReferenceBody = AsciiAlphanumeric+ & ';' | '#' & Std.Digit{1,7} & ';' | '#' & ['x' | 'X'] & Std.HexDigit{1,6} & ';'
 
