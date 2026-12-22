@@ -2160,9 +2160,7 @@ sealed partial class Machine
 					file.Line("if (failure.Unasked) reader.unbuilt = 1;");
 
 				file.Line();
-				file.Line($"var end = reader.{CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule))}(pos{asked});");
-				file.Line();
-				UnitsEnded(file);
+				ReadUnits(file, $"reader.{CSharpEmitter.Inner(ends ? "RecWholeRead" : "RecRead", CSharpEmitter.IdentifierOf(rule))}(pos{asked})");
 				file.Line("failure = reader.failure;");
 				file.Line();
 

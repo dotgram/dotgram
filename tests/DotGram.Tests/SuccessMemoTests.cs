@@ -195,11 +195,15 @@ public sealed class SuccessMemoTests
 
 	/// <summary>A nest read inside a look first is read again outside it, and the reading outside the look answers as the reader without the memo does.</summary>
 	[Theory]
-	[InlineData("((a)-)-")]
-	[InlineData("((a)-)+")]
-	[InlineData("((a)-")]
-	[InlineData("((a)+)-!")]
-	public void A_reading_inside_a_look_is_not_remembered(string input)
+	[InlineData("((a)-)-", false)]
+	[InlineData("((a)-)+", false)]
+	[InlineData("((a)-", false)]
+	[InlineData("((a)+)-!", false)]
+	[InlineData("((a)-)-", true)]
+	[InlineData("((a)-)+", true)]
+	[InlineData("((a)-", true)]
+	[InlineData("((a)+)-!", true)]
+	public void A_reading_inside_a_look_is_not_remembered(string input, bool looking)
 	{
 		const string looked =
 			Lexical +
@@ -211,7 +215,7 @@ public sealed class SuccessMemoTests
 
 		Assert.Equal(
 			EmittedCode.Match(Compiled(looked, keeps: false), "Grammar", "TryParseStart", input),
-			EmittedCode.Match(Compiled(looked, keeps: true), "Grammar", "TryParseStart", input));
+			EmittedCode.Match(Compiled(looked, keeps: true, looking: looking), "Grammar", "TryParseStart", input));
 	}
 
 	/// <summary>
@@ -237,11 +241,18 @@ public sealed class SuccessMemoTests
 		return text;
 	}
 
-	[Fact]
-	public void What_a_look_read_is_not_read_again_at_every_level()
+	/// <remarks>
+	/// Without the memo of successes a closed nest doubles with every level either way. An unclosed one fails
+	/// inside its looks, and where the switch remembers what a rule read inside a look, the memo of failures
+	/// remembers that there by itself, so it costs its depth; where it does not, it doubles too.
+	/// </remarks>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void What_a_look_read_is_not_read_again_at_every_level(bool looking)
 	{
-		var with    = Compiled(LookedPair, keeps: true, counts: true);
-		var without = Compiled(LookedPair, keeps: false, counts: true);
+		var with    = Compiled(LookedPair, keeps: true, counts: true, looking: looking);
+		var without = Compiled(LookedPair, keeps: false, counts: true, looking: looking);
 
 		// Each depth only while the one before it doubled no worse than linearly: a reading that doubles
 		// with every level would not end at thirty-two.
@@ -261,30 +272,43 @@ public sealed class SuccessMemoTests
 
 			Assert.True(
 				remembered.Count == 4 && remembered[3] <= 2.2 * remembered[2],
-				$"With the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", remembered)} rule entries at 4, 8, 16 and 32 levels.");
+				$"With the memo{(closed ? "" : ", unclosed")}{(looking ? ", while looking" : "")}: {string.Join(", ", remembered)} rule entries at 4, 8, 16 and 32 levels.");
 
 			Assert.True(
-				forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1],
-				$"Without the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", forgotten)} rule entries at 4, 8 and 12 levels.");
+				closed || !looking
+					? forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1]
+					: forgotten[1] <= 2.2 * forgotten[0] && forgotten[2] <= 2.2 * forgotten[1],
+				$"Without the memo{(closed ? "" : ", unclosed")}{(looking ? ", while looking" : "")}: {string.Join(", ", forgotten)} rule entries at 4, 8 and 12 levels.");
 		}
 	}
 
 	/// <summary>What the look read is remembered for the look alone: the reading after it records what it refused, and builds.</summary>
 	[Theory]
-	[InlineData("[! a / [! a / a]]")]
-	[InlineData("[! a / [a / [! a]]]")]
-	[InlineData("[a / [! a / a]]")]
-	[InlineData("[! a / [! a / a]")]
-	[InlineData("[! a / [! a / ]]")]
-	[InlineData("[! a / [! a / a / a]]")]
-	[InlineData("[! a / [! a a]]")]
-	[InlineData("[! a / [! a] a]")]
-	[InlineData("[! a / a] x")]
-	[InlineData("[! a / [! a / [! a / a")]
-	[InlineData("[!")]
-	public void What_a_look_remembered_answers_what_the_reader_without_it_answers(string input)
+	[InlineData("[! a / [! a / a]]", false)]
+	[InlineData("[! a / [a / [! a]]]", false)]
+	[InlineData("[a / [! a / a]]", false)]
+	[InlineData("[! a / [! a / a]", false)]
+	[InlineData("[! a / [! a / ]]", false)]
+	[InlineData("[! a / [! a / a / a]]", false)]
+	[InlineData("[! a / [! a a]]", false)]
+	[InlineData("[! a / [! a] a]", false)]
+	[InlineData("[! a / a] x", false)]
+	[InlineData("[! a / [! a / [! a / a", false)]
+	[InlineData("[!", false)]
+	[InlineData("[! a / [! a / a]]", true)]
+	[InlineData("[! a / [a / [! a]]]", true)]
+	[InlineData("[a / [! a / a]]", true)]
+	[InlineData("[! a / [! a / a]", true)]
+	[InlineData("[! a / [! a / ]]", true)]
+	[InlineData("[! a / [! a / a / a]]", true)]
+	[InlineData("[! a / [! a a]]", true)]
+	[InlineData("[! a / [! a] a]", true)]
+	[InlineData("[! a / a] x", true)]
+	[InlineData("[! a / [! a / [! a / a", true)]
+	[InlineData("[!", true)]
+	public void What_a_look_remembered_answers_what_the_reader_without_it_answers(string input, bool looking)
 	{
-		var with    = EmittedCode.Match(Compiled(LookedPair, keeps: true), "Grammar", "TryParseStart", input);
+		var with    = EmittedCode.Match(Compiled(LookedPair, keeps: true, looking: looking), "Grammar", "TryParseStart", input);
 		var without = EmittedCode.Match(Compiled(LookedPair, keeps: false), "Grammar", "TryParseStart", input);
 
 		Assert.Equal(without, with);
@@ -341,10 +365,12 @@ public sealed class SuccessMemoTests
 	/// tell its own from what it found; its success is still remembered, for the readings that find the
 	/// mark as far, which are all the ones that read it again here.
 	/// </summary>
-	[Fact]
-	public void What_a_look_read_is_remembered_where_the_input_was_marked_past_it()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void What_a_look_read_is_remembered_where_the_input_was_marked_past_it(bool looking)
 	{
-		var with = Compiled(LookedPastTheNest, keeps: true, counts: true);
+		var with = Compiled(LookedPastTheNest, keeps: true, counts: true, looking: looking);
 
 		foreach (var tail in new[] { "", " . .", " ." })
 		{
@@ -384,10 +410,12 @@ public sealed class SuccessMemoTests
 	/// look around it marked before: a look that finds the input marked short of where an earlier
 	/// one did is answered from the cell, and the nest is read once, not once for every look.
 	/// </summary>
-	[Fact]
-	public void What_a_look_read_is_remembered_whatever_the_looks_around_it_marked()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void What_a_look_read_is_remembered_whatever_the_looks_around_it_marked(bool looking)
 	{
-		var with = Compiled(LookedFallingMarks, keeps: true, counts: true);
+		var with = Compiled(LookedFallingMarks, keeps: true, counts: true, looking: looking);
 
 		long[] remembered = [.. new[] { 16, 32, 64 }.Select(n => Entries(with, FallingMarks(n, 64), accepted: false))];
 
@@ -397,10 +425,12 @@ public sealed class SuccessMemoTests
 	}
 
 	/// <summary>The same grammar, every prefix of a few such texts, each token in turn replaced by every other: the reader with the memo answers as the one without.</summary>
-	[Fact]
-	public void Every_prefix_reads_alike_under_looks_that_marked_the_input()
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void Every_prefix_reads_alike_under_looks_that_marked_the_input(bool looking)
 	{
-		var with    = Compiled(LookedFallingMarks, keeps: true);
+		var with    = Compiled(LookedFallingMarks, keeps: true, looking: looking);
 		var without = Compiled(LookedFallingMarks, keeps: false);
 
 		string[] tokens = ["(", ")", "[", "!", "a", "/", "=", ".", "]", "#"];
@@ -445,11 +475,15 @@ public sealed class SuccessMemoTests
 	/// the input has to come from the cell, or a look refused around it is no longer starved.
 	/// </summary>
 	[Theory]
-	[InlineData(nameof(LookedPair))]
-	[InlineData(nameof(LookedRefusable))]
-	[InlineData(nameof(LookedStarved))]
-	[InlineData(nameof(LookedPastTheNest))]
-	public void Every_short_text_reads_alike_with_what_a_look_remembered(string name)
+	[InlineData(nameof(LookedPair), false)]
+	[InlineData(nameof(LookedRefusable), false)]
+	[InlineData(nameof(LookedStarved), false)]
+	[InlineData(nameof(LookedPastTheNest), false)]
+	[InlineData(nameof(LookedPair), true)]
+	[InlineData(nameof(LookedRefusable), true)]
+	[InlineData(nameof(LookedStarved), true)]
+	[InlineData(nameof(LookedPastTheNest), true)]
+	public void Every_short_text_reads_alike_with_what_a_look_remembered(string name, bool looking)
 	{
 		var grammar = name switch
 		{
@@ -458,10 +492,10 @@ public sealed class SuccessMemoTests
 			nameof(LookedStarved)   => LookedStarved,
 			_                       => LookedPastTheNest,
 		};
-		var with    = Compiled(grammar, keeps: true);
+		var with    = Compiled(grammar, keeps: true, looking: looking);
 		var without = Compiled(grammar, keeps: false);
 
-		Assert.Contains("Kept(pos", Compile(grammar, keeps: true).Source, StringComparison.Ordinal);
+		Assert.Contains("Kept(pos", Compile(grammar, keeps: true, looking: looking).Source, StringComparison.Ordinal);
 
 		string[] tokens = grammar == LookedStarved || grammar == LookedPastTheNest ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
 
@@ -505,7 +539,7 @@ public sealed class SuccessMemoTests
 			.Take(10)
 			.ToList();
 
-		Assert.True(differing.Count == 0, $"{name}, {texts.Count} texts; first that differ:\n" + string.Join("\n", differing.Select(static one => $"'{one.Text}': with {one.With}, without {one.Without}")));
+		Assert.True(differing.Count == 0, $"{name}{(looking ? ", while looking" : "")}, {texts.Count} texts; first that differ:\n" + string.Join("\n", differing.Select(static one => $"'{one.Text}': with {one.With}, without {one.Without}")));
 
 		static string Outcome(Assembly assembly, string input)
 		{
@@ -633,12 +667,15 @@ public sealed class SuccessMemoTests
 	/// refused around it is starved.
 	/// </summary>
 	[Theory]
-	[InlineData(" [! a =] . .")]
-	[InlineData(" [! a =] .")]
-	[InlineData(" [! a =] . . . ] .")]
-	public void A_level_carried_onto_another_stack_reads_as_on_one(string tail)
+	[InlineData(" [! a =] . .", false)]
+	[InlineData(" [! a =] .", false)]
+	[InlineData(" [! a =] . . . ] .", false)]
+	[InlineData(" [! a =] . .", true)]
+	[InlineData(" [! a =] .", true)]
+	[InlineData(" [! a =] . . . ] .", true)]
+	public void A_level_carried_onto_another_stack_reads_as_on_one(string tail, bool looking)
 	{
-		var with = Compiled(LookedDeepening, keeps: true);
+		var with = Compiled(LookedDeepening, keeps: true, looking: looking);
 		var text = string.Concat(Enumerable.Repeat("[! a / ", 2000)) + tail;
 
 		Assert.Equal(OnStack(with, text, 512 << 20), OnStack(with, text, 256 << 10));
@@ -681,21 +718,22 @@ public sealed class SuccessMemoTests
 		return counters.Sum(static counter => (long)counter.GetValue(null)!);
 	}
 
-	static readonly Dictionary<(string, bool, bool, bool), Assembly> _compiled = [];
+	static readonly Dictionary<(string, bool, bool, bool, bool), Assembly> _compiled = [];
 
-	static Assembly Compiled(string grammar, bool keeps, bool counts = false, bool mayThrow = false)
+	/// <param name="looking">Whether what a rule read inside a look is remembered apart (GramCompilerOptions.MemoiseWhileLooking).</param>
+	static Assembly Compiled(string grammar, bool keeps, bool counts = false, bool mayThrow = false, bool looking = false)
 	{
 		lock (_compiled)
 		{
-			if (!_compiled.TryGetValue((grammar, keeps, counts, mayThrow), out var assembly))
-				_compiled[(grammar, keeps, counts, mayThrow)] = assembly = EmittedCode.Compile(
-					Compile(grammar, keeps, counts, mayThrow: mayThrow).Source, "Grammar", symbols: counts ? ["DOTGRAM_COUNTS"] : null);
+			if (!_compiled.TryGetValue((grammar, keeps, counts, mayThrow, looking), out var assembly))
+				_compiled[(grammar, keeps, counts, mayThrow, looking)] = assembly = EmittedCode.Compile(
+					Compile(grammar, keeps, counts, mayThrow: mayThrow, looking: looking).Source, "Grammar", symbols: counts ? ["DOTGRAM_COUNTS"] : null);
 
 			return assembly;
 		}
 	}
 
-	static (IReadOnlyList<GramDiagnostic> Diagnostics, string Source) Compile(string grammar, bool keeps, bool counts = false, bool lexical = true, bool mayThrow = false)
+	static (IReadOnlyList<GramDiagnostic> Diagnostics, string Source) Compile(string grammar, bool keeps, bool counts = false, bool lexical = true, bool mayThrow = false, bool looking = false)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -705,6 +743,7 @@ public sealed class SuccessMemoTests
 			Lexical               = lexical,
 			CountRules            = counts,
 			MemoiseSuccesses      = keeps,
+			MemoiseWhileLooking   = looking,
 			ConstructionsMayThrow = mayThrow,
 		});
 

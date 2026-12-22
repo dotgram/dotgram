@@ -69,16 +69,29 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		Held(SqlVariants.TransactSql, immediate, budget: 0, follow: "off");
 	}
 
-	/// <param name="follow">The positional follow the parsers are compiled under, as <see cref="FailureMemoEqualityTests"/> has it: <c>off</c>, <c>true</c> or <c>split</c>.</param>
-	void Held(string grammar, bool immediate, int budget, string follow)
+	/// <summary>
+	/// The units armed beside what a rule read inside a look remembered apart: SQL:2023, whose looks reach its
+	/// recursion, on the carrier it ships on, armed at once and by the provisional budget.
+	/// </summary>
+	[Theory]
+	[InlineData(0)]
+	[InlineData(Machine.ProvisionalUnitBudget)]
+	public void A_SQL_parser_reads_its_corpus_the_same_with_its_units_and_what_it_read_while_looking_remembered(int budget)
 	{
-		var with    = SqlVariants.Parser(grammar, follow, memo: true, counts: false, immediate, units: budget);
+		Held(SqlVariants.Standard, immediate: true, budget, follow: "off", looking: true);
+	}
+
+	/// <param name="follow">The positional follow the parsers are compiled under, as <see cref="FailureMemoEqualityTests"/> has it: <c>off</c>, <c>true</c> or <c>split</c>.</param>
+	/// <param name="looking">Whether the parser with the units also remembers what its rules read inside a look apart (GramCompilerOptions.MemoiseWhileLooking).</param>
+	void Held(string grammar, bool immediate, int budget, string follow, bool looking = false)
+	{
+		var with    = SqlVariants.Parser(grammar, follow, memo: true, counts: false, immediate, units: budget, looking: looking);
 		var without = SqlVariants.Parser(grammar, follow, memo: false, counts: false, immediate);
 		var plan    = Planned(grammar, FailureMemoEqualityTests.Publications(with), new Random(grammar.Length * 7919 + (immediate ? 1 : 0) + budget + follow.Length));
 
 		var (count, wrong) = FailureMemoEqualityTests.Read(with, without, plan);
 
-		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}, positional follow {follow}: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"{grammar}, {(immediate ? "immediate" : "deferred")}, budget {budget}, positional follow {follow}{(looking ? ", while looking" : "")}: {count:N0} answers compared, {wrong.Count} different.");
 
 		Assert.True(count >= 20_000, $"{grammar}: only {count} answers were compared.");
 		Assert.True(wrong.Count == 0, $"{grammar}: of {count} answers, these differ:\n" + string.Join("\n", wrong.Take(20)));
@@ -247,14 +260,20 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		"T : @string = '!' & a: A & '!' => @(\"!\" + a)\n" +
 		"parse Start\n";
 
-	public static TheoryData<string, string, bool> Shapes()
+	/// <summary>Every grammar, carrier and way of arming; the grammar with looks once more where what a rule read inside a look is remembered apart.</summary>
+	public static TheoryData<string, string, bool, bool> Shapes()
 	{
-		var shapes = new TheoryData<string, string, bool>();
+		var shapes = new TheoryData<string, string, bool, bool>();
 
 		foreach (var name in new[] { nameof(Plain), nameof(Guarded), nameof(Climbing), nameof(Looked) })
 			foreach (var carrier in new[] { "deferred", "immediate", "immediate, may throw" })
 				foreach (var armed in new[] { true, false })
-					shapes.Add(name, carrier, armed);
+				{
+					shapes.Add(name, carrier, armed, false);
+
+					if (name == nameof(Looked))
+						shapes.Add(name, carrier, armed, true);
+				}
 
 		return shapes;
 	}
@@ -265,7 +284,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Shapes))]
-	public void A_grammar_written_for_the_keys_reads_random_tokens_the_same(string name, string carrier, bool armed)
+	public void A_grammar_written_for_the_keys_reads_random_tokens_the_same(string name, string carrier, bool armed, bool looking)
 	{
 		var grammar = name switch
 		{
@@ -275,8 +294,8 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 			_                => Looked,
 		};
 
-		var with    = Compiled(grammar, carrier, armed ? 0 : 1);
-		var without = Compiled(grammar, carrier, null);
+		var with    = Compiled(grammar, carrier, armed ? 0 : 1, looking);
+		var without = Compiled(grammar, carrier, null, looking: false);
 		var random  = new Random(name.Length * 31 + carrier.Length + (armed ? 1 : 0));
 
 		string[] tokens = ["(", ")", "+", "-", "a", "b", "aa", "!", "=", "[", "]", ",", "*", "."];
@@ -299,9 +318,9 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 				wrong.Add($"'{text}':\n  with    {one}\n  without {other}");
 		}
 
-		Said($"{name}, {carrier}, {(armed ? "armed at once" : "armed by a budget of 1")}: {count:N0} answers compared, {wrong.Count} different.");
+		Said($"{name}, {carrier}, {(armed ? "armed at once" : "armed by a budget of 1")}{(looking ? ", while looking" : "")}: {count:N0} answers compared, {wrong.Count} different.");
 
-		Assert.True(wrong.Count == 0, $"{name}, {carrier}: of {count} answers, these differ:\n" + string.Join("\n", wrong));
+		Assert.True(wrong.Count == 0, $"{name}, {carrier}{(looking ? ", while looking" : "")}: of {count} answers, these differ:\n" + string.Join("\n", wrong));
 	}
 
 	/// <summary>The grammars written for the keys have the units they were written for, keyed as they were meant to be, and their bits are written.</summary>
@@ -476,19 +495,20 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 			((bool)kind.GetProperty("IsSuccess")!.GetValue(match)! ? PositionalSplitWebTests.Dump(kind.GetProperty("Value")!.GetValue(match)) : "");
 	}
 
-	static readonly ConcurrentDictionary<(string Grammar, string Carrier, int? Units), Lazy<Type>> _compiled = new();
+	static readonly ConcurrentDictionary<(string Grammar, string Carrier, int? Units, bool Looking), Lazy<Type>> _compiled = new();
 
 	/// <summary>A small grammar compiled one way: with no units and no memo at all, or with both memos and the units under a budget.</summary>
-	static Type Compiled(string grammar, string carrier, int? units)
+	/// <param name="looking">Whether what a rule read inside a look is remembered apart as well (GramCompilerOptions.MemoiseWhileLooking).</param>
+	static Type Compiled(string grammar, string carrier, int? units, bool looking = false)
 	{
 		return _compiled.GetOrAdd(
-			(grammar, carrier, units),
-			static key => new Lazy<Type>(() => EmittedCode.Compile(Source(key.Grammar, key.Carrier, key.Units, memo: key.Units is not null), "Grammar").GetType("Grammar")!)).Value;
+			(grammar, carrier, units, looking),
+			static key => new Lazy<Type>(() => EmittedCode.Compile(Source(key.Grammar, key.Carrier, key.Units, memo: key.Units is not null, key.Looking), "Grammar").GetType("Grammar")!)).Value;
 	}
 
-	static string Source(string grammar, string carrier, int? units, bool memo)
+	static string Source(string grammar, string carrier, int? units, bool memo, bool looking = false)
 	{
-		var result = Compile(grammar, carrier, units, memo, reported: false);
+		var result = Compile(grammar, carrier, units, memo, reported: false, looking: looking);
 
 		return result.Sources[0].Text;
 	}

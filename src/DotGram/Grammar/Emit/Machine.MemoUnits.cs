@@ -786,13 +786,32 @@ sealed partial class Machine
 		file.Line($"reader.unitCredit = ways.UnitsBegin(text.Length - pos + 1, {scale.ToString(CultureInfo.InvariantCulture)});");
 	}
 
-	/// <summary>The entry's half, after the reading: what it remembered is let go, and its work told where a hook asks.</summary>
-	void UnitsEnded(Writer file)
+	/// <summary>
+	/// The entry's reading, <paramref name="read"/>, into <c>end</c>, and where the store is written its half after the
+	/// reading: what it remembered is let go, and its work told where a hook asks. In a <c>finally</c>, so that a
+	/// construction which throws does not hand the pool a tape still holding the keys of its reading.
+	/// </summary>
+	void ReadUnits(Writer file, string read)
 	{
 		if (!_unitsWritten)
-			return;
+		{
+			file.Line($"var end = {read};");
+			file.Line();
 
-		file.Line("ways.UnitsEnd(text.Length - pos + 1, reader.unitCredit);");
+			return;
+		}
+
+		file.Line("int end;");
+		file.Line();
+
+		using (file.Block("try"))
+			file.Line($"end = {read};");
+
+		file.Line("finally");
+
+		using (file.Block(""))
+			file.Line("ways.UnitsEnd(text.Length - pos + 1, reader.unitCredit);");
+
 		file.Line();
 	}
 

@@ -17,8 +17,8 @@ static partial class CSharpEmitter
 	/// and the reading goes on.
 	/// </remarks>
 	internal const string MemoUnitsSupport = """
-			/// <summary>The units that failed in the reading under way, once it is armed: the unit above its token, and the second half of its key (Machine.MemoUnits.cs).</summary>
-			global::System.Collections.Generic.HashSet<(long, long)>? _units;
+			/// <summary>The units that failed in the reading under way, once it is armed: the unit, its token, and the second half of its key (Machine.MemoUnits.cs). Three fields, so that the set hashes them apart, where a unit packed above its token into one long folds the two together.</summary>
+			global::System.Collections.Generic.HashSet<(int, int, long)>? _units;
 
 			/// <summary>The entries of rules that probe the stack the reading under way began with before it is armed.</summary>
 			long _unitCredit;
@@ -45,17 +45,17 @@ static partial class CSharpEmitter
 			/// <summary>Whether a unit entered at <paramref name="at"/> under <paramref name="extra"/> has failed there in this reading.</summary>
 			internal bool UnitFailed(int unit, int at, long extra)
 			{
-				return _units != null && _units.Contains(((long)unit << 32 | (uint)at, extra));
+				return _units != null && _units.Contains((unit, at, extra));
 			}
 
 			/// <summary>Remembers that a unit entered at <paramref name="at"/> under <paramref name="extra"/> failed there; past two million of them nothing more is remembered, and the reading goes on.</summary>
 			internal void UnitFail(int unit, int at, long extra)
 			{
 				if (_units == null)
-					_units = new global::System.Collections.Generic.HashSet<(long, long)>();
+					_units = new global::System.Collections.Generic.HashSet<(int, int, long)>();
 
 				if (_units.Count < 2097152)
-					_units.Add(((long)unit << 32 | (uint)at, extra));
+					_units.Add((unit, at, extra));
 			}
 
 		""";

@@ -575,6 +575,11 @@ sealed partial class Machine
 		_looked.Clear();
 		_lookedCells.Clear();
 
+		// What the last render wrote down, so that a second render of this machine writes only the methods its own bodies call.
+		_lookFails  = false;
+		_keeps      = false;
+		_keepsMarks = false;
+
 		if (!MemoisesFailures)
 			return;
 
@@ -1525,7 +1530,10 @@ sealed partial class Machine
 				Stored(file, climbs ? ["power == 0"] : [], inside, "~p", MarksOwn());
 		}
 
-		// Outside a look, what a choice keeps: a look's own cell answers no reading outside one.
+		// Outside a look, what a choice keeps: a look's own cell answers no reading outside one. Every success
+		// is stored here, without the shortest reading worth remembering that a rule without a look's cell
+		// keeps to (KeptSpan): a short success answers as reading it again would, so this is sound, and
+		// costs only the stores the threshold would have saved.
 		if (cell is { } outside && chosen)
 		{
 			var when = new List<string>();
