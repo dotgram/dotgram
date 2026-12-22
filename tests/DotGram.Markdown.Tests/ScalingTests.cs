@@ -32,6 +32,17 @@ public sealed class Alone;
 /// lines it reads.
 /// </para>
 /// <para>
+/// Open tags never closed are tens of thousands of paragraphs, and what their time mostly measures
+/// is not the tag each begins with but what every leaf costs: its inline phase and its nodes, some
+/// 1.7 KB allocated a leaf. At the common size the smaller text allocates about 27 MB, as much as
+/// a desktop processor's last-level cache holds, and the larger twice that, so the doubling also
+/// moves the work out of the cache: a step of constant factor, not of growth, which read as an
+/// exponent sat on the bound (1.3 to 1.4, the same with no tag at all). The two rows of many
+/// paragraphs are timed at four times the pieces, both texts past that step. Many short paragraphs,
+/// the same leaves without a tag, are the row beside it: where both fail, the cost is the leaves',
+/// not the tags'.
+/// </para>
+/// <para>
 /// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
 /// is quadratic on: each run would look to the end of the leaf for a closer of its own length. At the
 /// sizes here (128 and 256 KB) that once took 5 and 28 seconds.
@@ -92,6 +103,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("lines that open no fence")]
 	[InlineData("an HTML comment never closed")]
 	[InlineData("a script with no end tag")]
+	[InlineData("many short paragraphs")]
 	[InlineData("open tags never closed")]
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
@@ -135,6 +147,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("lines that open no fence")]
 	[InlineData("an HTML comment never closed")]
 	[InlineData("a script with no end tag")]
+	[InlineData("many short paragraphs")]
 	[InlineData("open tags never closed")]
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
@@ -174,6 +187,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("lines that open no fence")]
 	[InlineData("an HTML comment never closed")]
 	[InlineData("a script with no end tag")]
+	[InlineData("many short paragraphs")]
 	[InlineData("open tags never closed")]
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
@@ -243,7 +257,8 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "lines that open no fence":          return Repeated("``` a `\n", count);
 			case "an HTML comment never closed":      return "<!--\n" + Repeated("a -- b-\n", count);
 			case "a script with no end tag":          return "<script>\n" + Repeated("</scrip\n", count);
-			case "open tags never closed":            return Repeated("<a b=c\n\n", count);
+			case "many short paragraphs":             return Repeated("a b=c\n\n", 4 * count);
+			case "open tags never closed":            return Repeated("<a b=c\n\n", 4 * count);
 			case "a label never closed":              return "[" + Repeated("abc def\n", count);
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
