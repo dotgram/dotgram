@@ -1,1 +1,3 @@
 #nullable enable
+*REMOVED*DotGram.ExpressionLanguage.ResolutionScope.ImportsDefault.get -> bool
+DotGram.ExpressionLanguage.ResolutionScope.UsesDefaultImports.get -> bool

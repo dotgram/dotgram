@@ -93,8 +93,8 @@ public sealed class DefaultImportTests
 		var bare  = scope.WithoutDefaultImports();
 
 		Assert.NotSame(scope, bare);
-		Assert.False(bare.ImportsDefault);
-		Assert.True(scope.ImportsDefault);
+		Assert.False(bare.UsesDefaultImports);
+		Assert.True(scope.UsesDefaultImports);
 
 		// Made once and kept: a scope is what every cache inside the parser is keyed by.
 		Assert.Same(bare, scope.WithoutDefaultImports());
