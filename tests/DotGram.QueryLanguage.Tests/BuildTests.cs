@@ -46,13 +46,13 @@ public sealed class BuildTests
 		var text  = "from orders let x = 1 where qty > @low select id";
 		var info  = model.Describe(text);
 
-		Assert.Throws<NotSupportedException>(() => ((IList<QlColumnInfo>)info.Columns)[0]       = info.Columns[0]);
-		Assert.Throws<NotSupportedException>(() => ((IList<QlParameterInfo>)info.Parameters)[0] = info.Parameters[0]);
-		Assert.Throws<NotSupportedException>(() => ((IList<QlWarning>)info.Warnings)[0]         = info.Warnings[0]);
+		Assert.Throws<NotSupportedException>(() => ((IList<QueryColumnInfo>)info.Columns)[0]       = info.Columns[0]);
+		Assert.Throws<NotSupportedException>(() => ((IList<QueryParameterInfo>)info.Parameters)[0] = info.Parameters[0]);
+		Assert.Throws<NotSupportedException>(() => ((IList<QueryWarning>)info.Warnings)[0]         = info.Warnings[0]);
 
-		Assert.False(info.Columns    is QlColumnInfo[]    or List<QlColumnInfo>);
-		Assert.False(info.Parameters is QlParameterInfo[] or List<QlParameterInfo>);
-		Assert.False(info.Warnings   is QlWarning[]       or List<QlWarning>);
+		Assert.False(info.Columns    is QueryColumnInfo[]    or List<QueryColumnInfo>);
+		Assert.False(info.Parameters is QueryParameterInfo[] or List<QueryParameterInfo>);
+		Assert.False(info.Warnings   is QueryWarning[]       or List<QueryWarning>);
 
 		Assert.Equal(info.ToJson(), model.Describe(text).ToJson());
 	}
@@ -60,7 +60,7 @@ public sealed class BuildTests
 	[Fact]
 	public void AnEntityWithoutANameTakesTheMembersName()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Entity(db => db.Items).Column(i => i.Id);
 		builder.Entity(db => db.OtherItems).Column(i => i.Id);
@@ -73,7 +73,7 @@ public sealed class BuildTests
 	[Fact]
 	public void AnEntityWithoutANameIsAMemberOfTheContextAndNothingElse()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		Assert.Throws<ArgumentException>(() => builder.Entity(db => db.Items.Where(i => i.Id > 0)));
 		Assert.Throws<ArgumentException>(() => builder.Entity(db => db.Make()));
@@ -83,7 +83,7 @@ public sealed class BuildTests
 	[Fact]
 	public void AnEntityWithANameTakesAnySource()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Entity("items", db => db.Items.Where(i => i.Id > 0)).Column(i => i.Id);
 
@@ -93,7 +93,7 @@ public sealed class BuildTests
 	[Fact]
 	public void AColumnIsAMemberReadDirectly()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 		var entity  = builder.Entity(db => db.Items);
 
 		entity.Column(i => i.Id).Column("f", i => i.Field);
@@ -115,42 +115,42 @@ public sealed class BuildTests
 	[Fact]
 	public void AColumnWithoutUsesHasTheThree()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
-		builder.Entity(db => db.Items).Column(i => i.Id).Column(i => i.Name, QlUse.Select);
+		builder.Entity(db => db.Items).Column(i => i.Id).Column(i => i.Name, QueryUse.Select);
 
 		var fields = builder.Build().Entities["Items"].Fields;
 
-		Assert.Equal(QlUse.Select | QlUse.Filter | QlUse.Sort, fields[0].Use);
-		Assert.Equal(QlUse.Select,                              fields[1].Use);
+		Assert.Equal(QueryUse.Select | QueryUse.Filter | QueryUse.Sort, fields[0].Use);
+		Assert.Equal(QueryUse.Select,                              fields[1].Use);
 	}
 
 	[Fact]
 	public void NoUseOrAnUnknownOneIsRefused()
 	{
-		var entity = new QlModelBuilder<Db>().Entity(db => db.Items);
+		var entity = new QueryModelBuilder<Db>().Entity(db => db.Items);
 
 		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id, 0));
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id, (QlUse)8));
-		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id, QlUse.Select | (QlUse)16));
+		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id, (QueryUse)8));
+		Assert.Throws<ArgumentException>(() => entity.Column(i => i.Id, QueryUse.Select | (QueryUse)16));
 	}
 
 	[Fact]
 	public void MemberTypesOutsideTheNineAreFieldsOfTypeOther()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Entity(db => db.Items).Column(i => i.Id).Column(i => i.Name).Column(i => i.Price).Column(i => i.Day).Column(i => i.Blob);
 
 		var fields = builder.Build().Entities["Items"].Fields;
 
-		Assert.Equal((QlType.Int,     false, typeof(int)),      Describe(fields[0]));
-		Assert.Equal((QlType.String,  true,  typeof(string)),   Describe(fields[1]));
-		Assert.Equal((QlType.Decimal, true,  typeof(decimal)),  Describe(fields[2]));
-		Assert.Equal((QlType.Other,   false, typeof(DateOnly)), Describe(fields[3]));
-		Assert.Equal((QlType.Other,   true,  typeof(byte[])),   Describe(fields[4]));
+		Assert.Equal((QueryValueType.Int,     false, typeof(int)),      Describe(fields[0]));
+		Assert.Equal((QueryValueType.String,  true,  typeof(string)),   Describe(fields[1]));
+		Assert.Equal((QueryValueType.Decimal, true,  typeof(decimal)),  Describe(fields[2]));
+		Assert.Equal((QueryValueType.Other,   false, typeof(DateOnly)), Describe(fields[3]));
+		Assert.Equal((QueryValueType.Other,   true,  typeof(byte[])),   Describe(fields[4]));
 
-		static (QlType, bool, Type) Describe(ModelField field)
+		static (QueryValueType, bool, Type) Describe(ModelField field)
 		{
 			return (field.Value.Type, field.Value.Nullable, field.Value.Core);
 		}
@@ -167,13 +167,13 @@ public sealed class BuildTests
 	[InlineData("False")]
 	public void ANameTheLanguageCannotWriteIsRefusedAtBuild(string name)
 	{
-		var column = new QlModelBuilder<Db>();
+		var column = new QueryModelBuilder<Db>();
 
 		column.Entity("items", db => db.Items).Column(name, i => i.Id);
 
 		Assert.Throws<ArgumentException>(() => column.Build());
 
-		var entity = new QlModelBuilder<Db>();
+		var entity = new QueryModelBuilder<Db>();
 
 		entity.Entity(name, db => db.Items).Column(i => i.Id);
 
@@ -183,7 +183,7 @@ public sealed class BuildTests
 	[Fact]
 	public void ADerivedEntityNameIsCheckedLikeAWrittenOne()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Entity(db => db.Items);
 		builder.Entity(db => db.items);
@@ -197,7 +197,7 @@ public sealed class BuildTests
 	[Fact]
 	public void NamesThatDifferOnlyInCaseAreRefused()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Entity(db => db.Items).Column("name", i => i.Name).Column("Name", i => i.Field);
 
@@ -210,9 +210,9 @@ public sealed class BuildTests
 	[Fact]
 	public void OneMemberMayHaveTwoNames()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
-		builder.Entity(db => db.Items).Column("amount", i => i.Price).Column("price", i => i.Price, QlUse.Select);
+		builder.Entity(db => db.Items).Column("amount", i => i.Price).Column("price", i => i.Price, QueryUse.Select);
 
 		Assert.Equal(2, builder.Build().Entities["Items"].Fields.Length);
 	}
@@ -220,7 +220,7 @@ public sealed class BuildTests
 	[Fact]
 	public void AFormatIsForExactlyOneTypeOnce()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		builder.Format<DateOnly>(d => d.ToString("O")).Format<byte[]>(Convert.ToBase64String).Format<DateTime>(d => d.ToString("O"));
 
@@ -239,7 +239,7 @@ public sealed class BuildTests
 	[Fact]
 	public void LikeIsDeclaredOnce()
 	{
-		var builder = new QlModelBuilder<Db>();
+		var builder = new QueryModelBuilder<Db>();
 
 		Assert.Throws<ArgumentNullException>(() => builder.Like(null!));
 
@@ -247,42 +247,42 @@ public sealed class BuildTests
 
 		Assert.Throws<ArgumentException>(() => builder.Like((s, p) => s != p));
 		Assert.NotNull(builder.Build().Like);
-		Assert.Null(new QlModelBuilder<Db>().Build().Like);
+		Assert.Null(new QueryModelBuilder<Db>().Build().Like);
 	}
 
 	[Theory]
-	[InlineData(nameof(QlOptions.MaxTextLength))]
-	[InlineData(nameof(QlOptions.MaxSyntaxDepth))]
-	[InlineData(nameof(QlOptions.MaxNodes))]
-	[InlineData(nameof(QlOptions.MaxTreeDepth))]
-	[InlineData(nameof(QlOptions.MaxArithmeticOperands))]
-	[InlineData(nameof(QlOptions.MaxInList))]
-	[InlineData(nameof(QlOptions.MaxColumns))]
-	[InlineData(nameof(QlOptions.MaxRows))]
-	[InlineData(nameof(QlOptions.MaxStringLength))]
-	[InlineData(nameof(QlOptions.MaxParameterBytes))]
+	[InlineData(nameof(QueryOptions.MaxTextLength))]
+	[InlineData(nameof(QueryOptions.MaxSyntaxDepth))]
+	[InlineData(nameof(QueryOptions.MaxNodes))]
+	[InlineData(nameof(QueryOptions.MaxTreeDepth))]
+	[InlineData(nameof(QueryOptions.MaxArithmeticOperands))]
+	[InlineData(nameof(QueryOptions.MaxInList))]
+	[InlineData(nameof(QueryOptions.MaxColumns))]
+	[InlineData(nameof(QueryOptions.MaxRows))]
+	[InlineData(nameof(QueryOptions.MaxStringLength))]
+	[InlineData(nameof(QueryOptions.MaxParameterBytes))]
 	public void ABoundThatIsNotPositiveIsRefused(string bound)
 	{
-		var options = typeof(QlOptions).GetProperty(bound)!;
-		var zero    = QlOptions.Default with { };
+		var options = typeof(QueryOptions).GetProperty(bound)!;
+		var zero    = QueryOptions.Default with { };
 
 		options.SetValue(zero, 0);
 
-		Assert.Throws<ArgumentException>(() => new QlModelBuilder<Db>().Build(zero));
+		Assert.Throws<ArgumentException>(() => new QueryModelBuilder<Db>().Build(zero));
 	}
 
 	[Fact]
 	public void TheDefaultsAreTheDocumentedOnes()
 	{
-		var options = QlOptions.Default;
+		var options = QueryOptions.Default;
 
 		Assert.Equal(
 			(8192, 64, 100, 32, 8, 100, 32, (int?)1000, 10_000, 4096, 16384),
 			(options.MaxTextLength, options.MaxSyntaxDepth, options.MaxNodes, options.MaxTreeDepth, options.MaxArithmeticOperands,
 				options.MaxInList, options.MaxColumns, options.MaxRows, options.MaxSkip, options.MaxStringLength, options.MaxParameterBytes));
 
-		Assert.Null(new QlModelBuilder<Db>().Build(options with { MaxRows = null }).Options.MaxRows);
-		Assert.Throws<ArgumentException>(() => new QlModelBuilder<Db>().Build(options with { MaxSkip = -1 }));
-		Assert.Equal(0, new QlModelBuilder<Db>().Build(options with { MaxSkip = 0 }).Options.MaxSkip);
+		Assert.Null(new QueryModelBuilder<Db>().Build(options with { MaxRows = null }).Options.MaxRows);
+		Assert.Throws<ArgumentException>(() => new QueryModelBuilder<Db>().Build(options with { MaxSkip = -1 }));
+		Assert.Equal(0, new QueryModelBuilder<Db>().Build(options with { MaxSkip = 0 }).Options.MaxSkip);
 	}
 }

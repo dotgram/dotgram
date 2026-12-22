@@ -7,8 +7,8 @@ namespace DotGram.QueryLanguage;
 
 /// <summary>
 /// The rights each field a text names will need where it stands, worked out from the text alone before it is bound:
-/// a field in a <c>where</c> needs <see cref="QlUse.Filter"/>, in an <c>order by</c> <see cref="QlUse.Sort"/>, in the
-/// result <see cref="QlUse.Select"/>, and in a <c>let</c> or a <c>select</c> column whatever the places that read that
+/// a field in a <c>where</c> needs <see cref="QueryUse.Filter"/>, in an <c>order by</c> <see cref="QueryUse.Sort"/>, in the
+/// result <see cref="QueryUse.Select"/>, and in a <c>let</c> or a <c>select</c> column whatever the places that read that
 /// column need. The binder checks them where it resolves the field, so a field without its right fails exactly where
 /// and as a field the model does not have would — before any error of type the rest of the text might hold.
 /// </summary>
@@ -21,14 +21,14 @@ static class RightsPlan
 	/// <summary>A <c>let</c> or a <c>select</c> column: the rights the places reading it need, and the columns it reads.</summary>
 	sealed class Declared
 	{
-		public QlUse                Needs;
+		public QueryUse                Needs;
 		public readonly List<Declared> Reads = [];
 	}
 
 	/// <summary>Where a field stands: a place that needs a right of its own, or a column, which needs what its readers need.</summary>
-	readonly struct Place(QlUse right, Declared? column)
+	readonly struct Place(QueryUse right, Declared? column)
 	{
-		public QlUse     Right  { get; } = right;
+		public QueryUse     Right  { get; } = right;
 		public Declared? Column { get; } = column;
 	}
 
@@ -38,7 +38,7 @@ static class RightsPlan
 	/// the field's name. <paramref name="selectable"/> are the names of the entity's fields with Select, which that
 	/// <c>*</c> takes.
 	/// </summary>
-	public static Dictionary<NameSyntax, QlUse> Of(QuerySyntax query, string qualifier, Func<string, bool> isField, IEnumerable<string> selectable, out Dictionary<(SelectClause, string), QlUse> star)
+	public static Dictionary<NameSyntax, QueryUse> Of(QuerySyntax query, string qualifier, Func<string, bool> isField, IEnumerable<string> selectable, out Dictionary<(SelectClause, string), QueryUse> star)
 	{
 		var stars    = new List<(SelectClause Select, string Field, Declared Column)>();
 		var fields   = new List<(NameSyntax Name, Place Place)>();
@@ -147,12 +147,12 @@ static class RightsPlan
 			switch (clause)
 			{
 				case WhereClause where:
-					Walk(where.Condition, new Place(QlUse.Filter, null), null);
+					Walk(where.Condition, new Place(QueryUse.Filter, null), null);
 					break;
 
 				case OrderClause order:
 					foreach (var item in order.Items)
-						Walk(item.Key, new Place(QlUse.Sort, null), null);
+						Walk(item.Key, new Place(QueryUse.Sort, null), null);
 
 					break;
 
@@ -249,18 +249,18 @@ static class RightsPlan
 		}
 
 		foreach (var column in last ?? [])
-			column.Needs |= QlUse.Select;
+			column.Needs |= QueryUse.Select;
 
 		// The row is returned with the `let`s made since the last `select`, as `*` would spread it.
 		foreach (var column in row)
-			column.Needs |= QlUse.Select;
+			column.Needs |= QueryUse.Select;
 
 		// A column reads only columns declared before it: from the last back, each passes on what it needs.
 		for (var i = declared.Count - 1; i >= 0; i--)
 			foreach (var read in declared[i].Reads)
 				read.Needs |= declared[i].Needs;
 
-		var needs = new Dictionary<NameSyntax, QlUse>();
+		var needs = new Dictionary<NameSyntax, QueryUse>();
 
 		foreach (var (name, place) in fields)
 			needs[name] = place.Column?.Needs ?? place.Right;

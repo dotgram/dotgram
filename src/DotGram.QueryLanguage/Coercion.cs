@@ -24,39 +24,39 @@ static class Coercion
 
 		switch (type.Type)
 		{
-			case QlType.Bool:
+			case QueryValueType.Bool:
 				return value is bool;
 
-			case QlType.Int:
+			case QueryValueType.Int:
 				return value switch
 				{
 					sbyte or byte or short or ushort or int => Set(out result, System.Convert.ToInt32(value, CultureInfo.InvariantCulture)),
 					_                                       => false,
 				};
 
-			case QlType.Long:
+			case QueryValueType.Long:
 				return value switch
 				{
 					sbyte or byte or short or ushort or int or uint or long => Set(out result, System.Convert.ToInt64(value, CultureInfo.InvariantCulture)),
 					_                                                       => false,
 				};
 
-			case QlType.Decimal:
+			case QueryValueType.Decimal:
 				return ToDecimal(value, out var exact) && Set(out result, exact);
 
-			case QlType.Double:
+			case QueryValueType.Double:
 				return ToDouble(value, out var real) && Set(out result, real);
 
-			case QlType.String:
+			case QueryValueType.String:
 				return value is string;
 
-			case QlType.Timestamp:
+			case QueryValueType.Timestamp:
 				if (value is DateTime)
 					return true;
 
 				return value is string text && TryTimestamp(text, out var timestamp) && Set(out result, timestamp);
 
-			case QlType.TimestampTz:
+			case QueryValueType.TimestampTz:
 				if (value is DateTimeOffset)
 					return true;
 
@@ -65,7 +65,7 @@ static class Coercion
 
 				return value is string zoned && TryTimestampTz(zoned, out var offset) && Set(out result, offset);
 
-			case QlType.Guid:
+			case QueryValueType.Guid:
 				if (value is Guid)
 					return true;
 
@@ -204,7 +204,7 @@ static class Coercion
 	}
 
 	/// <summary>
-	/// What a value weighs against <see cref="QlOptions.MaxParameterBytes"/>: a string as UTF-16, a value of the
+	/// What a value weighs against <see cref="QueryOptions.MaxParameterBytes"/>: a string as UTF-16, a value of the
 	/// language's types as its size in memory, a byte array by its length and a char array as UTF-16, any other array
 	/// as 16 bytes an item, and any other value of a type outside the language as 16 bytes.
 	/// </summary>

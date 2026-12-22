@@ -57,9 +57,9 @@ public sealed class Shop(IQueryable<Order> orders, int tenant)
 	}
 
 	/// <summary>The model the tests use: each right missing somewhere, fields outside the language's types, and linq2db's LIKE.</summary>
-	public static QlModel<Shop> Model(QlOptions? options = null, bool salary = true, bool like = true)
+	public static QueryModel<Shop> Model(QueryOptions? options = null, bool salary = true, bool like = true)
 	{
-		var builder = new QlModelBuilder<Shop>();
+		var builder = new QueryModelBuilder<Shop>();
 
 		if (like)
 			builder.Like((s, p) => Sql.Like(s, p, '\\'));
@@ -68,7 +68,7 @@ public sealed class Shop(IQueryable<Order> orders, int tenant)
 
 		orders
 			.Column("id",       o => o.Id)
-			.Column("status",   o => o.Status, QlUse.Select | QlUse.Filter)
+			.Column("status",   o => o.Status, QueryUse.Select | QueryUse.Filter)
 			.Column("total",    o => o.Total)
 			.Column("qty",      o => o.Qty)
 			.Column("big",      o => o.Big)
@@ -77,18 +77,18 @@ public sealed class Shop(IQueryable<Order> orders, int tenant)
 			.Column("shipped",  o => o.Shipped)
 			.Column("stamp",    o => o.Stamp)
 			.Column("priority", o => o.Priority)
-			.Column("customer", o => o.Customer, QlUse.Select | QlUse.Filter)
-			.Column("rank",     o => o.Rank, QlUse.Sort)
-			.Column("note",     o => o.Note, QlUse.Select)
+			.Column("customer", o => o.Customer, QueryUse.Select | QueryUse.Filter)
+			.Column("rank",     o => o.Rank, QueryUse.Sort)
+			.Column("note",     o => o.Note, QueryUse.Select)
 			.Column("ref",      o => o.Ref)
 			.Column("active",   o => o.Active)
 			.Column("flag",     o => o.Flag)
 			.Column("day",      o => o.Day)
 			.Column("kind",     o => o.Kind)
-			.Column("blob",     o => o.Blob, QlUse.Select);
+			.Column("blob",     o => o.Blob, QueryUse.Select);
 
 		if (salary)
-			orders.Column("salary", o => o.Salary, QlUse.Filter);
+			orders.Column("salary", o => o.Salary, QueryUse.Filter);
 
 		return builder.Build(options);
 	}

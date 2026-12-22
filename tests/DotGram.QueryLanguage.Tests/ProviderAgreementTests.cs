@@ -153,11 +153,11 @@ public sealed class EdgeDatabases : IDisposable
 /// </summary>
 public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixture<EdgeDatabases>
 {
-	static readonly QlModel<Edges> Model = Build();
+	static readonly QueryModel<Edges> Model = Build();
 
-	static QlModel<Edges> Build()
+	static QueryModel<Edges> Build()
 	{
-		var builder = new QlModelBuilder<Edges>();
+		var builder = new QueryModelBuilder<Edges>();
 
 		builder.Entity("edges", e => e.Rows)
 			.Column("id",   e => e.Id)
@@ -321,16 +321,16 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 		var model = Formatted("yyyy-MM-dd");
 
 		Assert.Equal(["[1,\"2026-03-05\"]", "[2,null]", "[3,\"2026-04-01\"]"], model.QueryJsonRow(databases.Get(provider), "from edges order by id select id, when").ToList());
-		Assert.Equal(["{\"when\":\"2026-03-05\",\"id\":1}"], model.QueryJsonRow(databases.Get(provider), "from edges where id == 1 select when, id", format: QlJsonFormat.Object).ToList());
+		Assert.Equal(["{\"when\":\"2026-03-05\",\"id\":1}"], model.QueryJsonRow(databases.Get(provider), "from edges where id == 1 select when, id", format: QueryJsonFormat.Object).ToList());
 
 		// Another model's format over the same text is that model's: a provider that caches the query by its shape
 		// reads each call's formats, not the first call's.
 		Assert.Equal(["[1,\"2026\"]"], Formatted("yyyy").QueryJsonRow(databases.Get(provider), "from edges where id == 1 select id, when").ToList());
 		Assert.Equal(["[1,\"2026-03-05\"]"], model.QueryJsonRow(databases.Get(provider), "from edges where id == 1 select id, when").ToList());
 
-		static QlModel<Edges> Formatted(string pattern)
+		static QueryModel<Edges> Formatted(string pattern)
 		{
-			var builder = new QlModelBuilder<Edges>();
+			var builder = new QueryModelBuilder<Edges>();
 
 			builder.Format<DateTime>(d => d.ToString(pattern, System.Globalization.CultureInfo.InvariantCulture));
 			builder.Entity("edges", e => e.Rows)
@@ -367,7 +367,7 @@ public sealed class ProviderAgreementTests(EdgeDatabases databases) : IClassFixt
 	[MemberData(nameof(EdgeDatabases.Providers), MemberType = typeof(EdgeDatabases))]
 	public void ALongMeetsADoubleInADouble(string provider)
 	{
-		Assert.Equal(QlType.Double, Assert.Single(Model.Describe("from edges select big + rate as s").Columns).Type);
+		Assert.Equal(QueryValueType.Double, Assert.Single(Model.Describe("from edges select big + rate as s").Columns).Type);
 		Assert.Equal("[[1],[3]]", Answer(provider, "from edges where big == rate order by id select id"));
 		Assert.Equal("[[1,2],[2,4.5],[3,18014398509481984]]", Answer(provider, "from edges order by id select id, big + rate as s"));
 	}

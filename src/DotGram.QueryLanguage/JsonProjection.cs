@@ -21,7 +21,7 @@ static class JsonProjection
 	/// <paramref name="formats"/> are the model's, by type; <paramref name="inMemory"/> says whether the provider is
 	/// LINQ to Objects.
 	/// </summary>
-	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats, bool inMemory)
+	public static Expression Row(ParameterExpression row, BoundExpr[] output, Expression[] columns, string[] names, QueryJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats, bool inMemory)
 	{
 		// The formats the row uses, one a formatted column, in column order: one constant beside the anchor, so the
 		// provider reads one value a row however many columns are formatted.
@@ -36,7 +36,7 @@ static class JsonProjection
 		Expression chain = Expression.Call(
 			StartMethod.MakeGenericMethod(anchor.Type),
 			anchor,
-			Expression.Constant(format == QlJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null, typeof(string[])),
+			Expression.Constant(format == QueryJsonFormat.Object ? names.Select(n => QlJson.Quote(n) + ":").ToArray() : null, typeof(string[])),
 			Formats(used.Count > 0 ? used.ToArray() : null, inMemory));
 
 		for (var i = 0; i < columns.Length; i++)
@@ -82,7 +82,7 @@ static class JsonProjection
 				continue;
 
 			var type = columns[i].Type;
-			var mine = !type.IsValueType ? 2 : output[i].Type.Type == QlType.Other ? 1 : 0;
+			var mine = !type.IsValueType ? 2 : output[i].Type.Type == QueryValueType.Other ? 1 : 0;
 
 			if (mine < rank)
 			{
@@ -114,7 +114,7 @@ static class JsonProjection
 		if (formats.ContainsKey(type))
 			return Call(nullable ? nameof(QlJson.FormattedNullable) : nameof(QlJson.Formatted), type, state, value);
 
-		if (bound.Type.Type != QlType.Other)
+		if (bound.Type.Type != QueryValueType.Other)
 		{
 			var method = typeof(QlJson).GetMethod(bound.Type.Type.ToString(), [typeof(QlJsonState), value.Type])
 				?? throw new InvalidOperationException($"No writer for {value.Type}.");

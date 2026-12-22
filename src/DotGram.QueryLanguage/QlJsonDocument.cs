@@ -18,7 +18,7 @@ namespace DotGram.QueryLanguage;
 static class QlJsonDocument
 {
 	/// <summary><c>{"status":"started","columns":[…]</c>, and the warnings where there are any.</summary>
-	public static void Start(StringBuilder json, string[] names, IReadOnlyList<QlWarning> warnings)
+	public static void Start(StringBuilder json, string[] names, IReadOnlyList<QueryWarning> warnings)
 	{
 		json.Append("{\"status\":\"started\",\"columns\":[");
 
@@ -46,7 +46,7 @@ static class QlJsonDocument
 	}
 
 	/// <summary><c>{"status":"error","error":{"code":…,"message":…,"position":…}}</c>, the position only where there is one.</summary>
-	public static string Error(QlError error)
+	public static string Error(QueryError error)
 	{
 		var json = new StringBuilder();
 
@@ -63,7 +63,7 @@ static class QlJsonDocument
 	/// <c>{"status":"started","columns":[{"name","type","nullable"},…],"parameters":[{"name","type","nullable","list"},…]</c>,
 	/// the warnings where there are any, and <c>,"result":"completed"}</c>.
 	/// </summary>
-	public static string Describe(QlQueryInfo info)
+	public static string Describe(QueryInfo info)
 	{
 		var json = new StringBuilder();
 
@@ -107,7 +107,7 @@ static class QlJsonDocument
 	}
 
 	/// <summary><c>{"name":…,"type":…,"nullable":…</c>, left open for what follows.</summary>
-	static void Typed(StringBuilder json, string name, QlType type, bool nullable)
+	static void Typed(StringBuilder json, string name, QueryValueType type, bool nullable)
 	{
 		json.Append("{\"name\":");
 		json.Append(QlJson.Quote(name));
@@ -118,7 +118,7 @@ static class QlJsonDocument
 	}
 
 	/// <summary><c>,"warnings":[…]</c>, or nothing where there are none: a warning is a hint, not a status.</summary>
-	static void Warnings(StringBuilder json, IReadOnlyList<QlWarning> warnings)
+	static void Warnings(StringBuilder json, IReadOnlyList<QueryWarning> warnings)
 	{
 		if (warnings.Count == 0)
 			return;

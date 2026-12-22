@@ -17,11 +17,11 @@ namespace DotGram.QueryLanguage;
 /// Every method reads and binds the text (the binding is kept, by the exact text, for the next call with it),
 /// checks the values, calls the sources of the entities the text names with the context, and builds a new
 /// tree. Nothing runs: the host executes what is returned, with its provider, its timeout and its handling of
-/// the provider's errors. A text or a value the language refuses throws <see cref="QlException"/>.
+/// the provider's errors. A text or a value the language refuses throws <see cref="QueryException"/>.
 /// </remarks>
-public sealed class QlModel<TContext>
+public sealed class QueryModel<TContext>
 {
-	internal QlModel(Dictionary<string, ModelEntity> entities, Dictionary<Type, Delegate> formats, LambdaExpression? like, QlOptions options)
+	internal QueryModel(Dictionary<string, ModelEntity> entities, Dictionary<Type, Delegate> formats, LambdaExpression? like, QueryOptions options)
 	{
 		Entities = entities;
 		Formats  = formats;
@@ -36,13 +36,13 @@ public sealed class QlModel<TContext>
 	internal LambdaExpression? Like { get; }
 
 	/// <summary>The bounds every query of this model is held to.</summary>
-	public QlOptions Options { get; }
+	public QueryOptions Options { get; }
 
 	/// <summary>The rows, as arrays of values in the order of the columns, filled straight from the reader.</summary>
 	/// <param name="context">What the entities' sources are called with.</param>
 	/// <param name="text">The query.</param>
 	/// <param name="values">The values of the parameters the text names, by name without the <c>@</c>.</param>
-	/// <exception cref="QlException">The text, or a value, is refused.</exception>
+	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
 	public IQueryable<object?[]> QueryData(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null)
 	{
 		var bound     = Bind(text);
@@ -73,15 +73,15 @@ public sealed class QlModel<TContext>
 	/// <param name="text">The query.</param>
 	/// <param name="values">The values of the parameters the text names, by name without the <c>@</c>.</param>
 	/// <param name="format">An array or an object a row.</param>
-	/// <exception cref="QlException">The text, or a value, is refused.</exception>
-	public IQueryable<string> QueryJsonRow(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null, QlJsonFormat format = QlJsonFormat.Array)
+	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
+	public IQueryable<string> QueryJsonRow(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null, QueryJsonFormat format = QueryJsonFormat.Array)
 	{
 		return JsonRows(context, text, values, format, Options.MaxRows, out _);
 	}
 
-	IQueryable<string> JsonRows(TContext context, string text, IReadOnlyDictionary<string, object?>? values, QlJsonFormat format, int? maxRows, out BoundQuery bound)
+	IQueryable<string> JsonRows(TContext context, string text, IReadOnlyDictionary<string, object?>? values, QueryJsonFormat format, int? maxRows, out BoundQuery bound)
 	{
-		if (format is not (QlJsonFormat.Array or QlJsonFormat.Object))
+		if (format is not (QueryJsonFormat.Array or QueryJsonFormat.Object))
 			throw new ArgumentOutOfRangeException(nameof(format), format, "A row is an array or an object.");
 
 		bound = Bind(text);
@@ -94,14 +94,14 @@ public sealed class QlModel<TContext>
 	/// <summary>Runs <see cref="QueryJsonRow"/> and returns the whole result as one JSON document.</summary>
 	/// <remarks>
 	/// The document is <c>{"status":"started","columns":["id","name"],"rows":[[1,"Ann"]],"count":1,"truncated":false,"result":"completed"}</c>,
-	/// with the rows as objects in <see cref="QlJsonFormat.Object"/>, and the text's warnings after the columns where
-	/// it has any. <c>truncated</c> is true where <see cref="QlOptions.MaxRows"/> left rows out: one row past the bound
+	/// with the rows as objects in <see cref="QueryJsonFormat.Object"/>, and the text's warnings after the columns where
+	/// it has any. <c>truncated</c> is true where <see cref="QueryOptions.MaxRows"/> left rows out: one row past the bound
 	/// is read to tell, and dropped. The rows are read through the provider's <see cref="IAsyncEnumerable{T}"/> where its
-	/// query is one, and synchronously where not. The whole document is held in memory: <see cref="QlOptions.MaxRows"/>
+	/// query is one, and synchronously where not. The whole document is held in memory: <see cref="QueryOptions.MaxRows"/>
 	/// bounds the rows, nothing here bounds the size of the values in them. One row more than
-	/// <see cref="QlOptions.MaxRows"/> is read, to tell a cut from an exact fit; it is formatted as the others are,
+	/// <see cref="QueryOptions.MaxRows"/> is read, to tell a cut from an exact fit; it is formatted as the others are,
 	/// so a host <c>Format&lt;T&gt;</c> that throws on it fails the document, though the row is not written. A refused text or value fails the returned
-	/// task with <see cref="QlException"/>, whose <see cref="QlError.ToJson"/> is the document of the refusal; the
+	/// task with <see cref="QueryException"/>, whose <see cref="QueryError.ToJson"/> is the document of the refusal; the
 	/// provider's errors fail it with the provider's own exceptions, and nothing of them is written.
 	/// </remarks>
 	/// <param name="context">What the entities' sources are called with.</param>
@@ -109,8 +109,8 @@ public sealed class QlModel<TContext>
 	/// <param name="values">The values of the parameters the text names, by name without the <c>@</c>.</param>
 	/// <param name="format">An array or an object a row.</param>
 	/// <param name="cancellationToken">Stops the reading of rows.</param>
-	/// <exception cref="QlException">The text, or a value, is refused.</exception>
-	public async Task<string> ToJsonAsync(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null, QlJsonFormat format = QlJsonFormat.Array, CancellationToken cancellationToken = default)
+	/// <exception cref="QueryException">The text, or a value, is refused.</exception>
+	public async Task<string> ToJsonAsync(TContext context, string text, IReadOnlyDictionary<string, object?>? values = null, QueryJsonFormat format = QueryJsonFormat.Array, CancellationToken cancellationToken = default)
 	{
 		cancellationToken.ThrowIfCancellationRequested();
 
@@ -177,9 +177,9 @@ public sealed class QlModel<TContext>
 	}
 
 	/// <summary>Reads and binds <paramref name="text"/> without values: its columns, its parameters and its warnings.</summary>
-	/// <remarks><see cref="QlQueryInfo.ToJson"/> is the same as JSON, and <see cref="QlError.ToJson"/> the refusal's.</remarks>
-	/// <exception cref="QlException">The text is refused.</exception>
-	public QlQueryInfo Describe(string text)
+	/// <remarks><see cref="QueryInfo.ToJson"/> is the same as JSON, and <see cref="QueryError.ToJson"/> the refusal's.</remarks>
+	/// <exception cref="QueryException">The text is refused.</exception>
+	public QueryInfo Describe(string text)
 	{
 		return Bind(text).Info;
 	}
@@ -215,28 +215,28 @@ public sealed class QlModel<TContext>
 }
 
 /// <summary>What a query text returns and needs, known before any value is passed.</summary>
-public sealed class QlQueryInfo
+public sealed class QueryInfo
 {
-	internal QlQueryInfo(IReadOnlyList<QlColumnInfo> columns, IReadOnlyList<QlParameterInfo> parameters, IReadOnlyList<QlWarning> warnings)
+	internal QueryInfo(IReadOnlyList<QueryColumnInfo> columns, IReadOnlyList<QueryParameterInfo> parameters, IReadOnlyList<QueryWarning> warnings)
 	{
 		Columns    = columns;
 		Parameters = parameters;
 		Warnings   = warnings;
 	}
 
-	/// <summary>The columns of a row: the last <c>select</c>'s, or the fields with <see cref="QlUse.Select"/> of the entity.</summary>
-	public IReadOnlyList<QlColumnInfo> Columns { get; }
+	/// <summary>The columns of a row: the last <c>select</c>'s, or the fields with <see cref="QueryUse.Select"/> of the entity.</summary>
+	public IReadOnlyList<QueryColumnInfo> Columns { get; }
 
 	/// <summary>The parameters the text names, in the order it first names them.</summary>
-	public IReadOnlyList<QlParameterInfo> Parameters { get; }
+	public IReadOnlyList<QueryParameterInfo> Parameters { get; }
 
 	/// <summary>What is worth telling whoever wrote the text.</summary>
-	public IReadOnlyList<QlWarning> Warnings { get; }
+	public IReadOnlyList<QueryWarning> Warnings { get; }
 
 	/// <summary>
 	/// The description as JSON: <c>{"status":"started","columns":[{"name":"id","type":"Int","nullable":false},…],
 	/// "parameters":[{"name":"low","type":"Decimal","nullable":false,"list":false},…],"result":"completed"}</c>, and
-	/// <c>"warnings"</c> after the parameters where there are any. A type is the name of its <see cref="QlType"/>.
+	/// <c>"warnings"</c> after the parameters where there are any. A type is the name of its <see cref="QueryValueType"/>.
 	/// A description reads no row, so it is whole when it is written, yet it opens and closes as the document of the
 	/// rows does: <c>"status":"started"</c> first and <c>"result":"completed"</c> last.
 	/// </summary>

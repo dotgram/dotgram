@@ -13,7 +13,7 @@ namespace DotGram.QueryLanguage;
 /// learn is not exposed at all.
 /// </remarks>
 [Flags]
-public enum QlUse
+public enum QueryUse
 {
 	/// <summary>
 	/// In the value a query returns: a column of the last <c>select</c> (<c>*</c> included), or, in a
@@ -29,7 +29,7 @@ public enum QlUse
 }
 
 /// <summary>The scalar types of the language. Each is one CLR type; whether a value may be null is the field's.</summary>
-public enum QlType
+public enum QueryValueType
 {
 	/// <summary><see cref="bool"/>.</summary>
 	Bool = 1,
@@ -66,7 +66,7 @@ public enum QlType
 }
 
 /// <summary>The shape of a JSON row: an array in column order, or an object keyed by column name.</summary>
-public enum QlJsonFormat
+public enum QueryJsonFormat
 {
 	/// <summary><c>[1,"paid"]</c>.</summary>
 	Array = 0,
@@ -76,9 +76,9 @@ public enum QlJsonFormat
 }
 
 /// <summary>One column of what a query returns.</summary>
-public sealed class QlColumnInfo
+public sealed class QueryColumnInfo
 {
-	internal QlColumnInfo(string name, QlType type, bool isNullable)
+	internal QueryColumnInfo(string name, QueryValueType type, bool isNullable)
 	{
 		Name       = name;
 		Type       = type;
@@ -89,16 +89,16 @@ public sealed class QlColumnInfo
 	public string Name { get; }
 
 	/// <summary>The column's type.</summary>
-	public QlType Type { get; }
+	public QueryValueType Type { get; }
 
 	/// <summary>Whether a value may be null.</summary>
 	public bool IsNullable { get; }
 }
 
 /// <summary>One parameter a query text names, with the type the place it stands in gives it.</summary>
-public sealed class QlParameterInfo
+public sealed class QueryParameterInfo
 {
-	internal QlParameterInfo(string name, QlType type, bool isList, bool isNullable)
+	internal QueryParameterInfo(string name, QueryValueType type, bool isList, bool isNullable)
 	{
 		Name       = name;
 		Type       = type;
@@ -110,7 +110,7 @@ public sealed class QlParameterInfo
 	public string Name { get; }
 
 	/// <summary>The type of a value, or of each value of a list.</summary>
-	public QlType Type { get; }
+	public QueryValueType Type { get; }
 
 	/// <summary>Whether the parameter takes a list: <c>x in @values</c>.</summary>
 	public bool IsList { get; }

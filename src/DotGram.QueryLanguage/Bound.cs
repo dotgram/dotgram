@@ -18,7 +18,7 @@ sealed class BoundQuery(
 	BoundExpr[]          output,
 	string[]             names,
 	Parameter[]          parameters,
-	QlWarning[]          warnings)
+	QueryWarning[]          warnings)
 {
 	public ModelEntity   Entity     { get; } = entity;
 	public BoundClause[] Clauses    { get; } = clauses;
@@ -31,15 +31,15 @@ sealed class BoundQuery(
 
 	public string[]    Names      { get; } = names;
 	public Parameter[] Parameters { get; } = parameters;
-	public QlWarning[] Warnings   { get; } = warnings;
+	public QueryWarning[] Warnings   { get; } = warnings;
 
 	/// <summary>
 	/// What the text returns and needs, as the host is told it: one for every call with the text, so its lists are
 	/// read-only wrappers that no cast turns back into something a caller could change for the next.
 	/// </summary>
-	public QlQueryInfo Info { get; } = new(
-		Array.AsReadOnly(output.Select((value, i) => new QlColumnInfo(names[i], value.Type.Type, value.Type.Nullable)).ToArray()),
-		Array.AsReadOnly(parameters.Select(p => new QlParameterInfo(p.Name, p.Type!.Value.Type, p.IsList, p.Nullable && !p.IsCount)).ToArray()),
+	public QueryInfo Info { get; } = new(
+		Array.AsReadOnly(output.Select((value, i) => new QueryColumnInfo(names[i], value.Type.Type, value.Type.Nullable)).ToArray()),
+		Array.AsReadOnly(parameters.Select(p => new QueryParameterInfo(p.Name, p.Type!.Value.Type, p.IsList, p.Nullable && !p.IsCount)).ToArray()),
 		Array.AsReadOnly(warnings));
 }
 
@@ -72,7 +72,7 @@ sealed class Column(string name, int position, BoundExpr value)
 	public bool Used { get; set; }
 
 	/// <summary>The rights already checked for it, so that a column read many times is walked once a right.</summary>
-	public QlUse Checked { get; set; }
+	public QueryUse Checked { get; set; }
 
 	/// <summary>
 	/// How many nodes the column's value is with every name in it replaced by what it names: what a name of this
@@ -229,7 +229,7 @@ sealed class BoundBinary(ExpressionType kind, BoundExpr left, BoundExpr right, S
 	public BoundExpr      Right { get; } = right;
 
 	/// <summary>Strings are ordered by <c>string.Compare(left, right) op 0</c>, which providers read as the comparison.</summary>
-	public bool ComparesStrings => Left.Type.Type == QlType.String && Kind is ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual;
+	public bool ComparesStrings => Left.Type.Type == QueryValueType.String && Kind is ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual;
 
 	public override bool ReadsRow => Left.ReadsRow || Right.ReadsRow;
 }
@@ -245,7 +245,7 @@ sealed class BoundIn(BoundExpr operand, BoundExpr[]? items, BoundParameter? list
 }
 
 /// <summary><c>x like p</c>: the host's LIKE, its lambda's parameters to be replaced by the two strings.</summary>
-sealed class BoundLike(BoundExpr operand, BoundExpr pattern, bool negated, LambdaExpression like, int position) : BoundExpr(ScalarType.Of(QlType.Bool, false), position)
+sealed class BoundLike(BoundExpr operand, BoundExpr pattern, bool negated, LambdaExpression like, int position) : BoundExpr(ScalarType.Of(QueryValueType.Bool, false), position)
 {
 	public BoundExpr        Operand { get; } = operand;
 	public BoundExpr        Pattern { get; } = pattern;

@@ -11,14 +11,14 @@ namespace DotGram.QueryLanguage.Tests;
 /// <summary>The text as written: what reads, what is refused, and where.</summary>
 public sealed class ParseTests
 {
-	static QuerySyntax Read(string text, QlOptions? options = null)
+	static QuerySyntax Read(string text, QueryOptions? options = null)
 	{
-		return Reader.Read(text, options ?? QlOptions.Default);
+		return Reader.Read(text, options ?? QueryOptions.Default);
 	}
 
-	static QlError Refused(string text, QlOptions? options = null)
+	static QueryError Refused(string text, QueryOptions? options = null)
 	{
-		return Assert.Throws<QlException>(() => Read(text, options)).Error;
+		return Assert.Throws<QueryException>(() => Read(text, options)).Error;
 	}
 
 	[Fact]
@@ -94,7 +94,7 @@ public sealed class ParseTests
 	{
 		var error = Refused(text);
 
-		Assert.Equal(QlErrorCode.Syntax, error.Code);
+		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(position, error.Position);
 		Assert.DoesNotContain("join", error.Message);
 	}
@@ -177,7 +177,7 @@ public sealed class ParseTests
 	{
 		var error = Refused(text);
 
-		Assert.Equal(QlErrorCode.Syntax, error.Code);
+		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(position, error.Position);
 	}
 
@@ -196,7 +196,7 @@ public sealed class ParseTests
 	{
 		var error = Refused("from t where a == 'it''s'");
 
-		Assert.Equal(QlErrorCode.Syntax, error.Code);
+		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(22, error.Position);
 		Assert.Contains("\\'", error.Message);
 	}
@@ -204,7 +204,7 @@ public sealed class ParseTests
 	[Fact]
 	public void AStringEndsOnItsLine()
 	{
-		Assert.Equal(QlErrorCode.Syntax, Refused("from t where a == 'x\ny'").Code);
+		Assert.Equal(QueryErrorCode.Syntax, Refused("from t where a == 'x\ny'").Code);
 	}
 
 	[Fact]
@@ -293,7 +293,7 @@ public sealed class ParseTests
 	{
 		var error = Refused(text);
 
-		Assert.Equal(QlErrorCode.Syntax, error.Code);
+		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(text.IndexOf('!'), error.Position);
 		Assert.Contains("`!(a == b)` or `(!a) == b`", error.Message, StringComparison.Ordinal);
 	}
@@ -337,7 +337,7 @@ public sealed class ParseTests
 	{
 		var error = Refused(text);
 
-		Assert.Equal(QlErrorCode.Syntax, error.Code);
+		Assert.Equal(QueryErrorCode.Syntax, error.Code);
 		Assert.Equal(position, error.Position);
 		Assert.False(string.IsNullOrEmpty(error.Message));
 	}
@@ -369,77 +369,77 @@ public sealed class ParseTests
 	[Fact]
 	public void ATextTooLongIsRefusedBeforeItIsRead()
 	{
-		var error = Refused("from t where " + new string(' ', 100) + "(", QlOptions.Default with { MaxTextLength = 50 });
+		var error = Refused("from t where " + new string(' ', 100) + "(", QueryOptions.Default with { MaxTextLength = 50 });
 
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 	}
 
 	[Fact]
 	public void NestingAsWrittenIsBounded()
 	{
-		var options = QlOptions.Default with { MaxSyntaxDepth = 5, MaxTreeDepth = 100 };
+		var options = QueryOptions.Default with { MaxSyntaxDepth = 5, MaxTreeDepth = 100 };
 
 		Read("from t where ((((a))))", options);
 
 		var error = Refused("from t where (((((a)))))", options);
 
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 		Assert.Equal(18, error.Position);
 
-		Assert.Equal(QlErrorCode.Limit, Refused("from t where !!!!!a", options).Code);
-		Assert.Equal(QlErrorCode.Limit, Refused("from t where - - - - -a > 1", options).Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from t where !!!!!a", options).Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from t where - - - - -a > 1", options).Code);
 	}
 
 	[Fact]
 	public void TheDepthOfAnExpressionIsBoundedWithoutItsParentheses()
 	{
-		var options = QlOptions.Default with { MaxTreeDepth = 3 };
+		var options = QueryOptions.Default with { MaxTreeDepth = 3 };
 
 		Read("from t where ((((((a > 1))))))", options);
 
 		var error = Refused("from t where -(-(-a)) > 1", options);
 
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 		Assert.Equal(17, error.Position);
 	}
 
 	[Fact]
 	public void NodesAreBounded()
 	{
-		var options = QlOptions.Default with { MaxNodes = 11 };
+		var options = QueryOptions.Default with { MaxNodes = 11 };
 
 		Read("from t where a > 1 && b > 2 select a", options);
 
 		var error = Refused("from t where a > 1 && b > 2 select a, b, c", options);
 
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 		Assert.Equal(28, error.Position);
 	}
 
 	[Fact]
 	public void ArithmeticOperandsAreCountedThroughParentheses()
 	{
-		var options = QlOptions.Default with { MaxArithmeticOperands = 4 };
+		var options = QueryOptions.Default with { MaxArithmeticOperands = 4 };
 
 		Read("from t let x = (a + b) * (c - d)", options);
 
 		var error = Refused("from t let x = (a + b) * (c - -(d + e))", options);
 
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 		Assert.Equal(23, error.Position);
 	}
 
 	[Fact]
 	public void InListsAndColumnsAreBounded()
 	{
-		var options = QlOptions.Default with { MaxInList = 3, MaxColumns = 2 };
+		var options = QueryOptions.Default with { MaxInList = 3, MaxColumns = 2 };
 
 		Read("from t where a in (1, 2, 3) select a, b", options);
 
-		Assert.Equal((QlErrorCode.Limit, (int?)15), Code(Refused("from t where a in (1, 2, 3, 4)", options)));
-		Assert.Equal((QlErrorCode.Limit, (int?)7),  Code(Refused("from t select a, b, c", options)));
+		Assert.Equal((QueryErrorCode.Limit, (int?)15), Code(Refused("from t where a in (1, 2, 3, 4)", options)));
+		Assert.Equal((QueryErrorCode.Limit, (int?)7),  Code(Refused("from t select a, b, c", options)));
 
-		static (QlErrorCode, int?) Code(QlError error)
+		static (QueryErrorCode, int?) Code(QueryError error)
 		{
 			return (error.Code, error.Position);
 		}
@@ -451,7 +451,7 @@ public sealed class ParseTests
 		// Read over tokens, a rule that failed at a token is not read there again: a nest of brackets is read
 		// once, however many alternatives could have begun inside it. The text bound is lifted so that the
 		// whole nest is read before the depth bound refuses it.
-		var options = QlOptions.Default with { MaxTextLength = 1 << 20 };
+		var options = QueryOptions.Default with { MaxTextLength = 1 << 20 };
 
 		var small = Time(2000);
 		var large = Time(4000);
@@ -467,7 +467,7 @@ public sealed class ParseTests
 			{
 				var mark = OwnClock.Start();
 
-				Assert.Equal(QlErrorCode.Limit, Refused(text, options).Code);
+				Assert.Equal(QueryErrorCode.Limit, Refused(text, options).Code);
 
 				best = Math.Min(best, (long)OwnClock.Since(mark).Own.TotalMilliseconds);
 			}

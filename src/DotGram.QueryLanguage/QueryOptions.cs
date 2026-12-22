@@ -18,10 +18,10 @@ namespace DotGram.QueryLanguage;
 /// uses of its fields, never by how many rows it can reach.
 /// </para>
 /// </remarks>
-public sealed record QlOptions
+public sealed record QueryOptions
 {
-	/// <summary>The bounds a model has when <see cref="QlModelBuilder{TContext}.Build"/> is given none.</summary>
-	public static QlOptions Default { get; } = new();
+	/// <summary>The bounds a model has when <see cref="QueryModelBuilder{TContext}.Build"/> is given none.</summary>
+	public static QueryOptions Default { get; } = new();
 
 	/// <summary>Characters of text, checked before the text is read. 8 KB by default.</summary>
 	public int MaxTextLength { get; init; } = 8 * 1024;
@@ -52,7 +52,7 @@ public sealed record QlOptions
 	/// <summary>
 	/// Rows a query returns at most: a <c>Take</c> of this many is the last call before the final
 	/// projection. Null adds no <c>Take</c>, and the host bounds the rows itself. 1000 by default.
-	/// <see cref="QlModel{TContext}.ToJsonAsync"/> reads one row more than this, to tell whether the result was cut.
+	/// <see cref="QueryModel{TContext}.ToJsonAsync"/> reads one row more than this, to tell whether the result was cut.
 	/// </summary>
 	public int? MaxRows { get; init; } = 1000;
 

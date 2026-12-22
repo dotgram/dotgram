@@ -40,16 +40,16 @@ public sealed class ShippedExampleTests
 	}
 
 	/// <summary>The README's model, as it declares it.</summary>
-	static QlModel<AppDb> Model()
+	static QueryModel<AppDb> Model()
 	{
-		var builder = new QlModelBuilder<AppDb>();
+		var builder = new QueryModelBuilder<AppDb>();
 
 		builder.Entity("orders", db => db.Orders.Where(o => o.TenantId == db.TenantId))
 			.Column("id",      o => o.Id)
 			.Column("status",  o => o.Status)
 			.Column("total",   o => o.Total)
 			.Column("created", o => o.Created)
-			.Column("margin",  o => o.Margin, QlUse.Filter);
+			.Column("margin",  o => o.Margin, QueryUse.Filter);
 
 		return builder.Build();
 	}
@@ -82,7 +82,7 @@ public sealed class ShippedExampleTests
 	[Fact]
 	public void TheQueryOfThePictureReads()
 	{
-		var builder = new QlModelBuilder<IQueryable<Book>>();
+		var builder = new QueryModelBuilder<IQueryable<Book>>();
 
 		builder.Entity("books", books => books)
 			.Column("title",  b => b.Title)
@@ -110,7 +110,7 @@ public sealed class ShippedExampleTests
 		var model = Model();
 
 		Assert.Single(model.QueryData(new AppDb(1), "from orders where margin > 40 select id").ToList());
-		Assert.Equal(QlErrorCode.UnknownName, Assert.Throws<QlException>(() => model.QueryData(new AppDb(1), "from orders select margin")).Error.Code);
+		Assert.Equal(QueryErrorCode.UnknownName, Assert.Throws<QueryException>(() => model.QueryData(new AppDb(1), "from orders select margin")).Error.Code);
 	}
 
 	// ── The web endpoint ──
@@ -118,21 +118,21 @@ public sealed class ShippedExampleTests
 	sealed record QueryRequest(string Text, Dictionary<string, JsonElement>? Values);
 
 	/// <summary>The README's <c>Values</c> and <c>Read</c>, as they are written there.</summary>
-	static Dictionary<string, object?>? Values(QlQueryInfo info, Dictionary<string, JsonElement>? given)
+	static Dictionary<string, object?>? Values(QueryInfo info, Dictionary<string, JsonElement>? given)
 	{
 		return given?.ToDictionary(v => v.Key, v => Read(v.Value, info.Parameters.FirstOrDefault(p => string.Equals(p.Name, v.Key, StringComparison.OrdinalIgnoreCase))?.Type));
 	}
 
-	static object? Read(JsonElement value, QlType? type)
+	static object? Read(JsonElement value, QueryValueType? type)
 	{
 		switch (value.ValueKind)
 		{
 			case JsonValueKind.Number:
 				return type switch
 				{
-					QlType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
-					QlType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
-					QlType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
+					QueryValueType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
+					QueryValueType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
+					QueryValueType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
 					_              => (object)value.GetDouble(),
 				};
 
@@ -156,7 +156,7 @@ public sealed class ShippedExampleTests
 
 			return await model.ToJsonAsync(new AppDb(1), request.Text, values);
 		}
-		catch (QlException e)
+		catch (QueryException e)
 		{
 			return e.Error.ToJson();
 		}
@@ -181,7 +181,7 @@ public sealed class ShippedExampleTests
 	[Fact]
 	public void FormatsAsTheReadmeRegistersThem()
 	{
-		var builder = new QlModelBuilder<AppDb>()
+		var builder = new QueryModelBuilder<AppDb>()
 			.Format<byte[]>(b => Convert.ToBase64String(b))
 			.Format<DateTime>(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 

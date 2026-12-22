@@ -61,9 +61,9 @@ public sealed class EntityFrameworkTests : IDisposable
 		return new Crm(store.Customers.AsNoTracking());
 	}
 
-	static QlModel<Crm> Model(QlOptions? options = null)
+	static QueryModel<Crm> Model(QueryOptions? options = null)
 	{
-		var builder = new QlModelBuilder<Crm>();
+		var builder = new QueryModelBuilder<Crm>();
 
 		builder.Like((s, p) => EF.Functions.Like(s, p, "\\"));
 
@@ -107,7 +107,7 @@ public sealed class EntityFrameworkTests : IDisposable
 
 		Assert.Equal(
 			Document("""{"id":1,"name":"Ann \"A\" Lee"},{"id":2,"name":"C:\\temp\\x\n\u003Cb\u003E"},{"id":3,"name":"Пётр \u0026 Co"}""", 3),
-			await With(c => Model().ToJsonAsync(c, "from customers order by id select id, name", format: QlJsonFormat.Object, cancellationToken: ct)));
+			await With(c => Model().ToJsonAsync(c, "from customers order by id select id, name", format: QueryJsonFormat.Object, cancellationToken: ct)));
 
 		Assert.Equal(Document("", 0), await With(c => Model().ToJsonAsync(c, "from customers where id > 100 select id, name", cancellationToken: ct)));
 	}
@@ -147,9 +147,9 @@ public sealed class EntityFrameworkTests : IDisposable
 	{
 		var ct = TestContext.Current.CancellationToken;
 
-		Assert.Equal(Document("[1],[2]", 2, truncated: true, columns: "\"id\""), await With(c => Model(new QlOptions { MaxRows = 2 }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
-		Assert.Equal(Document("[1],[2],[3]", 3, columns: "\"id\""), await With(c => Model(new QlOptions { MaxRows = 3 }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
-		Assert.Equal(Document("[1],[2],[3]", 3, columns: "\"id\""), await With(c => Model(new QlOptions { MaxRows = int.MaxValue }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
+		Assert.Equal(Document("[1],[2]", 2, truncated: true, columns: "\"id\""), await With(c => Model(new QueryOptions { MaxRows = 2 }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
+		Assert.Equal(Document("[1],[2],[3]", 3, columns: "\"id\""), await With(c => Model(new QueryOptions { MaxRows = 3 }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
+		Assert.Equal(Document("[1],[2],[3]", 3, columns: "\"id\""), await With(c => Model(new QueryOptions { MaxRows = int.MaxValue }).ToJsonAsync(c, "from customers order by id select id", cancellationToken: ct)));
 	}
 
 	[Fact]

@@ -74,7 +74,7 @@ static class Translator
 	/// The rows as JSON text, over <paramref name="source"/>, with the call's coerced <paramref name="values"/>: the same
 	/// chain as <see cref="QueryData"/>, ending in the calls of <see cref="QlJson"/> instead of an array.
 	/// </summary>
-	public static IQueryable<string> QueryJsonRow(BoundQuery query, IQueryable source, object?[] values, int? maxRows, QlJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
+	public static IQueryable<string> QueryJsonRow(BoundQuery query, IQueryable source, object?[] values, int? maxRows, QueryJsonFormat format, IReadOnlyDictionary<Type, Delegate> formats)
 	{
 		var call  = new Call(values, query.Parameters);
 		var chain = Chain(query, source.Expression, call, maxRows);

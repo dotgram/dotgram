@@ -8,16 +8,16 @@ namespace DotGram.QueryLanguage;
 
 /// <summary>
 /// Declares what a query text may name — the entities, the fields of each and where each field may be
-/// used — and is built once into an immutable <see cref="QlModel{TContext}"/>. Not thread-safe.
+/// used — and is built once into an immutable <see cref="QueryModel{TContext}"/>. Not thread-safe.
 /// </summary>
 /// <typeparam name="TContext">
 /// What the host hands every query: its connection, and whatever the entities' sources read from it, such as
 /// the tenant of the request.
 /// </typeparam>
-public sealed class QlModelBuilder<TContext>
+public sealed class QueryModelBuilder<TContext>
 {
 	/// <summary>Starts an empty model.</summary>
-	public QlModelBuilder()
+	public QueryModelBuilder()
 	{
 	}
 
@@ -35,7 +35,7 @@ public sealed class QlModelBuilder<TContext>
 	/// The body is anything else — a filter, a call: an entity whose rows are chosen by an expression is
 	/// given its name with <see cref="Entity{T}(string, Func{TContext, IQueryable{T}})"/>.
 	/// </exception>
-	public QlEntityBuilder<TContext, T> Entity<T>(Expression<Func<TContext, IQueryable<T>>> source)
+	public QueryEntityBuilder<TContext, T> Entity<T>(Expression<Func<TContext, IQueryable<T>>> source)
 	{
 		if (source is null)
 			throw new ArgumentNullException(nameof(source));
@@ -56,7 +56,7 @@ public sealed class QlModelBuilder<TContext>
 	/// every query with the query's context, and is where the rows a request may see are chosen:
 	/// <c>db =&gt; db.Orders.Where(o =&gt; o.TenantId == db.TenantId)</c>.
 	/// </summary>
-	public QlEntityBuilder<TContext, T> Entity<T>(string name, Func<TContext, IQueryable<T>> source)
+	public QueryEntityBuilder<TContext, T> Entity<T>(string name, Func<TContext, IQueryable<T>> source)
 	{
 		if (name is null)
 			throw new ArgumentNullException(nameof(name));
@@ -67,18 +67,18 @@ public sealed class QlModelBuilder<TContext>
 		return Add(name, source);
 	}
 
-	QlEntityBuilder<TContext, T> Add<T>(string name, Func<TContext, IQueryable<T>> source)
+	QueryEntityBuilder<TContext, T> Add<T>(string name, Func<TContext, IQueryable<T>> source)
 	{
 		var entity = new EntityDeclaration(name, typeof(T), context => source(context));
 
 		_entities.Add(entity);
 
-		return new QlEntityBuilder<TContext, T>(this, entity);
+		return new QueryEntityBuilder<TContext, T>(this, entity);
 	}
 
 	/// <summary>
 	/// How a value of <typeparamref name="T"/>, or of <c>T?</c>, is printed in JSON: as the string
-	/// <paramref name="format"/> returns, ahead of the built-in formats. <see cref="QlModel{TContext}.QueryData"/>
+	/// <paramref name="format"/> returns, ahead of the built-in formats. <see cref="QueryModel{TContext}.QueryData"/>
 	/// is not affected and returns the value itself.
 	/// </summary>
 	/// <param name="format">
@@ -90,7 +90,7 @@ public sealed class QlModelBuilder<TContext>
 	/// <see cref="object"/>, an interface or an abstract type, or already has a format. A format applies to
 	/// members of exactly its type.
 	/// </exception>
-	public QlModelBuilder<TContext> Format<T>(Func<T, string?> format)
+	public QueryModelBuilder<TContext> Format<T>(Func<T, string?> format)
 	{
 		if (format is null)
 			throw new ArgumentNullException(nameof(format));
@@ -126,7 +126,7 @@ public sealed class QlModelBuilder<TContext>
 	/// the query says <c>x.Contains(@q)</c>, whose value the provider escapes; <c>like</c> is for a pattern written as one.
 	/// </remarks>
 	/// <exception cref="ArgumentException">The model already has one.</exception>
-	public QlModelBuilder<TContext> Like(Expression<Func<string?, string?, bool>> like)
+	public QueryModelBuilder<TContext> Like(Expression<Func<string?, string?, bool>> like)
 	{
 		if (like is null)
 			throw new ArgumentNullException(nameof(like));
@@ -140,14 +140,14 @@ public sealed class QlModelBuilder<TContext>
 	}
 
 	/// <summary>Freezes the declarations into a model.</summary>
-	/// <param name="options">The bounds of every query; <see cref="QlOptions.Default"/> when null.</param>
+	/// <param name="options">The bounds of every query; <see cref="QueryOptions.Default"/> when null.</param>
 	/// <exception cref="ArgumentException">
 	/// A name that is not a name of the language, two names that differ only in case, or a bound that is not
 	/// positive.
 	/// </exception>
-	public QlModel<TContext> Build(QlOptions? options = null)
+	public QueryModel<TContext> Build(QueryOptions? options = null)
 	{
-		options ??= QlOptions.Default;
+		options ??= QueryOptions.Default;
 
 		Check(options);
 
@@ -175,10 +175,10 @@ public sealed class QlModelBuilder<TContext>
 			entities.Add(declaration.Name, new ModelEntity(declaration.Name, declaration.Type, declaration.Source, [.. declaration.Fields]));
 		}
 
-		return new QlModel<TContext>(entities, new Dictionary<Type, Delegate>(_formats), _like, options);
+		return new QueryModel<TContext>(entities, new Dictionary<Type, Delegate>(_formats), _like, options);
 	}
 
-	static void Check(QlOptions options)
+	static void Check(QueryOptions options)
 	{
 		Positive(options.MaxTextLength,         nameof(options.MaxTextLength));
 		Positive(options.MaxSyntaxDepth,        nameof(options.MaxSyntaxDepth));
@@ -213,16 +213,16 @@ public sealed class QlModelBuilder<TContext>
 }
 
 /// <summary>Declares the fields of one entity. Not thread-safe.</summary>
-public sealed class QlEntityBuilder<TContext, T>
+public sealed class QueryEntityBuilder<TContext, T>
 {
-	internal QlEntityBuilder(QlModelBuilder<TContext> model, QlModelBuilder<TContext>.EntityDeclaration entity)
+	internal QueryEntityBuilder(QueryModelBuilder<TContext> model, QueryModelBuilder<TContext>.EntityDeclaration entity)
 	{
 		_model  = model;
 		_entity = entity;
 	}
 
-	readonly QlModelBuilder<TContext>                   _model;
-	readonly QlModelBuilder<TContext>.EntityDeclaration _entity;
+	readonly QueryModelBuilder<TContext>                   _model;
+	readonly QueryModelBuilder<TContext>.EntityDeclaration _entity;
 
 	// RS0026 asks that no two overloads both take optional parameters, so that adding one later cannot make a
 	// call ambiguous. These two are the designed pair and differ by a leading required string, which no call
@@ -237,10 +237,10 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// <see cref="ArgumentException"/>: a field is one value, and such a member would be returned whole.
 	/// </param>
 	/// <param name="use">
-	/// Where the field may be named; null is <see cref="QlUse.Select"/> | <see cref="QlUse.Filter"/> |
-	/// <see cref="QlUse.Sort"/>, and will never mean more.
+	/// Where the field may be named; null is <see cref="QueryUse.Select"/> | <see cref="QueryUse.Filter"/> |
+	/// <see cref="QueryUse.Sort"/>, and will never mean more.
 	/// </param>
-	public QlEntityBuilder<TContext, T> Column<TValue>(Expression<Func<T, TValue>> member, QlUse? use = null)
+	public QueryEntityBuilder<TContext, T> Column<TValue>(Expression<Func<T, TValue>> member, QueryUse? use = null)
 	{
 		var info = Member(member);
 
@@ -251,8 +251,8 @@ public sealed class QlEntityBuilder<TContext, T>
 	/// Exposes a member of <typeparamref name="T"/> as the field <paramref name="name"/>. One member may be
 	/// exposed under two names, each with its own uses: an old name kept beside a new one.
 	/// </summary>
-	/// <inheritdoc cref="Column{TValue}(Expression{Func{T, TValue}}, QlUse?)"/>
-	public QlEntityBuilder<TContext, T> Column<TValue>(string name, Expression<Func<T, TValue>> member, QlUse? use = null)
+	/// <inheritdoc cref="Column{TValue}(Expression{Func{T, TValue}}, QueryUse?)"/>
+	public QueryEntityBuilder<TContext, T> Column<TValue>(string name, Expression<Func<T, TValue>> member, QueryUse? use = null)
 	{
 		if (name is null)
 			throw new ArgumentNullException(nameof(name));
@@ -262,23 +262,23 @@ public sealed class QlEntityBuilder<TContext, T>
 
 #pragma warning restore RS0026
 
-	/// <summary>Continues with the next entity, as <see cref="QlModelBuilder{TContext}.Entity{T}(Expression{Func{TContext, IQueryable{T}}})"/>.</summary>
-	public QlEntityBuilder<TContext, T2> Entity<T2>(Expression<Func<TContext, IQueryable<T2>>> source)
+	/// <summary>Continues with the next entity, as <see cref="QueryModelBuilder{TContext}.Entity{T}(Expression{Func{TContext, IQueryable{T}}})"/>.</summary>
+	public QueryEntityBuilder<TContext, T2> Entity<T2>(Expression<Func<TContext, IQueryable<T2>>> source)
 	{
 		return _model.Entity(source);
 	}
 
-	/// <summary>Continues with the next entity, as <see cref="QlModelBuilder{TContext}.Entity{T}(string, Func{TContext, IQueryable{T}})"/>.</summary>
-	public QlEntityBuilder<TContext, T2> Entity<T2>(string name, Func<TContext, IQueryable<T2>> source)
+	/// <summary>Continues with the next entity, as <see cref="QueryModelBuilder{TContext}.Entity{T}(string, Func{TContext, IQueryable{T}})"/>.</summary>
+	public QueryEntityBuilder<TContext, T2> Entity<T2>(string name, Func<TContext, IQueryable<T2>> source)
 	{
 		return _model.Entity(name, source);
 	}
 
-	QlEntityBuilder<TContext, T> Add(string name, MemberInfo member, QlUse? use)
+	QueryEntityBuilder<TContext, T> Add(string name, MemberInfo member, QueryUse? use)
 	{
-		var uses = use ?? QlUse.Select | QlUse.Filter | QlUse.Sort;
+		var uses = use ?? QueryUse.Select | QueryUse.Filter | QueryUse.Sort;
 
-		if (uses == 0 || (uses & ~(QlUse.Select | QlUse.Filter | QlUse.Sort)) != 0)
+		if (uses == 0 || (uses & ~(QueryUse.Select | QueryUse.Filter | QueryUse.Sort)) != 0)
 			throw new ArgumentException($"`{uses}` is not a use of a field: give Select, Filter or Sort, or leave it out.", nameof(use));
 
 		_entity.Fields.Add(new ModelField(name, member, uses, _entity.Fields.Count));

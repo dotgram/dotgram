@@ -8,20 +8,20 @@ namespace DotGram.QueryLanguage.Tests;
 /// <summary>What a text means against the model: names, scopes, rights, types, members, aggregates and warnings.</summary>
 public sealed class BinderTests
 {
-	static readonly QlModel<Shop> Model   = Shop.Model();
-	static readonly QlModel<Shop> Without = Shop.Model(salary: false);
+	static readonly QueryModel<Shop> Model   = Shop.Model();
+	static readonly QueryModel<Shop> Without = Shop.Model(salary: false);
 
-	static QlQueryInfo Describe(string text, QlModel<Shop>? model = null)
+	static QueryInfo Describe(string text, QueryModel<Shop>? model = null)
 	{
 		return (model ?? Model).Describe(text);
 	}
 
-	static QlError Refused(string text, QlModel<Shop>? model = null)
+	static QueryError Refused(string text, QueryModel<Shop>? model = null)
 	{
-		return Assert.Throws<QlException>(() => Describe(text, model)).Error;
+		return Assert.Throws<QueryException>(() => Describe(text, model)).Error;
 	}
 
-	static void Fails(string text, QlErrorCode code, int position)
+	static void Fails(string text, QueryErrorCode code, int position)
 	{
 		var error = Refused(text);
 
@@ -41,7 +41,7 @@ public sealed class BinderTests
 	[Fact]
 	public void AnUnknownEntityIsAnUnknownName()
 	{
-		Fails("from customers", QlErrorCode.UnknownName, 5);
+		Fails("from customers", QueryErrorCode.UnknownName, 5);
 	}
 
 	[Fact]
@@ -57,11 +57,11 @@ public sealed class BinderTests
 
 		var field = Refused("from orders select id where total > 1");
 
-		Assert.Equal((QlErrorCode.UnknownName, (int?)28, "`total` is not in the `select` at 12."), (field.Code, field.Position, field.Message));
+		Assert.Equal((QueryErrorCode.UnknownName, (int?)28, "`total` is not in the `select` at 12."), (field.Code, field.Position, field.Message));
 
 		var alias = Refused("from orders o select id where o.id > 1");
 
-		Assert.Equal((QlErrorCode.UnknownName, (int?)30, "`o` is not available after the `select` at 14."), (alias.Code, alias.Position, alias.Message));
+		Assert.Equal((QueryErrorCode.UnknownName, (int?)30, "`o` is not available after the `select` at 14."), (alias.Code, alias.Position, alias.Message));
 	}
 
 	[Fact]
@@ -80,14 +80,14 @@ public sealed class BinderTests
 		Describe("from orders as o where o.qty > 1 select o.id");
 		Describe("from orders where orders.qty > 1 select orders.id");
 
-		Fails("from o in orders where orders.qty > 1", QlErrorCode.UnknownName, 23);
+		Fails("from o in orders where orders.qty > 1", QueryErrorCode.UnknownName, 23);
 	}
 
 	[Fact]
 	public void TheEntityIsNotAValue()
 	{
-		Fails("from orders o where o > 1", QlErrorCode.Type, 20);
-		Fails("from orders o select o", QlErrorCode.Type, 21);
+		Fails("from orders o where o > 1", QueryErrorCode.Type, 20);
+		Fails("from orders o select o", QueryErrorCode.Type, 21);
 	}
 
 	/// <summary>
@@ -100,38 +100,38 @@ public sealed class BinderTests
 	{
 		var total = Describe("from orders total where total > 1 && total.qty > 1 select total, total.id");
 
-		Assert.Equal([(QlType.Decimal, "total"), (QlType.Int, "id")], total.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal([(QueryValueType.Decimal, "total"), (QueryValueType.Int, "id")], total.Columns.Select(c => (c.Type, c.Name)));
 		Describe("from total in orders where total > 1 select total");
 
 		// The alias and a string field: `.Length` is the field's, `.id` the alias's.
 		var customer = Describe("from orders customer where customer.Length > 1 && customer.id > 1 select customer.Length as n, customer.id, customer");
 
-		Assert.Equal([QlType.Int, QlType.Int, QlType.String], customer.Columns.Select(c => c.Type));
+		Assert.Equal([QueryValueType.Int, QueryValueType.Int, QueryValueType.String], customer.Columns.Select(c => c.Type));
 
 		// A `let` and a column of the alias's name: the name alone is the value, `o.qty` the field.
 		var let = Describe("from orders o let o = qty * 2 where o > 1 && o.qty > 0 select o, o.qty as q");
 
-		Assert.Equal([(QlType.Int, "o"), (QlType.Int, "q")], let.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal([(QueryValueType.Int, "o"), (QueryValueType.Int, "q")], let.Columns.Select(c => (c.Type, c.Name)));
 		Assert.Equal(["o"], Describe("from orders o select id as o where o > 1").Columns.Select(c => c.Name));
 
 		// What is neither a field nor a value is reported as before.
-		Fails("from orders customer where customer.nosuch > 1",  QlErrorCode.UnknownName, 36);
-		Fails("from orders o where o.nosuch > 1",                QlErrorCode.UnknownName, 22);
-		Fails("from orders o where o.salary > 1 select o.salary", QlErrorCode.UnknownName, 42);
+		Fails("from orders customer where customer.nosuch > 1",  QueryErrorCode.UnknownName, 36);
+		Fails("from orders o where o.nosuch > 1",                QueryErrorCode.UnknownName, 22);
+		Fails("from orders o where o.salary > 1 select o.salary", QueryErrorCode.UnknownName, 42);
 	}
 
 	/// <summary>An entity named as one of its fields: the name alone is the field, written twice it is the field after the entity.</summary>
 	[Fact]
 	public void AnEntityMayBeNamedAsItsField()
 	{
-		var builder = new QlModelBuilder<Shop>();
+		var builder = new QueryModelBuilder<Shop>();
 
 		builder.Entity("total", s => s.AllOrders).Column("total", o => o.Total).Column("id", o => o.Id);
 
 		var model = builder.Build();
 		var info  = model.Describe("from total where total > 1 select total.total as t, total, total.id");
 
-		Assert.Equal([(QlType.Decimal, "t"), (QlType.Decimal, "total"), (QlType.Int, "id")], info.Columns.Select(c => (c.Type, c.Name)));
+		Assert.Equal([(QueryValueType.Decimal, "t"), (QueryValueType.Decimal, "total"), (QueryValueType.Int, "id")], info.Columns.Select(c => (c.Type, c.Name)));
 		Assert.Equal(new object?[] { 112.5m, 112.5m, 9 }, model.QueryData(Shop.InMemory(), "from total where total > 100 order by id select total.total as t, total, total.id").ToList()[0]);
 	}
 
@@ -149,14 +149,14 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders o let qty = 1.5 where qty > 1 && o.qty > 1 select qty, o.qty as real");
 
-		Assert.Equal([QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QueryValueType.Double, QueryValueType.Int], info.Columns.Select(c => c.Type));
 	}
 
 	[Fact]
 	public void ALetIsNamedOnce()
 	{
-		Fails("from orders let a = 1 let a = 2", QlErrorCode.Syntax, 26);
-		Fails("from orders select id let id = 1", QlErrorCode.Syntax, 26);
+		Fails("from orders let a = 1 let a = 2", QueryErrorCode.Syntax, 26);
+		Fails("from orders select id let id = 1", QueryErrorCode.Syntax, 26);
 		Describe("from orders select id as x let id = x");
 	}
 
@@ -167,9 +167,9 @@ public sealed class BinderTests
 
 		Assert.Equal(["id", "x", "t"], info.Columns.Select(c => c.Name));
 
-		Fails("from orders select total * 2",  QlErrorCode.Syntax, 19);
-		Fails("from orders select id, id",     QlErrorCode.Syntax, 23);
-		Fails("from orders select qty as id, id", QlErrorCode.Syntax, 30);
+		Fails("from orders select total * 2",  QueryErrorCode.Syntax, 19);
+		Fails("from orders select id, id",     QueryErrorCode.Syntax, 23);
+		Fails("from orders select qty as id, id", QueryErrorCode.Syntax, 30);
 	}
 
 	[Fact]
@@ -206,7 +206,7 @@ public sealed class BinderTests
 		var info = Describe("from orders select *, qty as status");
 
 		Assert.Equal([.. Fields.Where(f => f != "status"), "status"], info.Columns.Select(c => c.Name));
-		Assert.Equal(QlType.Int, info.Columns[^1].Type);
+		Assert.Equal(QueryValueType.Int, info.Columns[^1].Type);
 
 		Assert.Equal(["total", .. Fields.Where(f => f != "total")], Names("from orders select total, *"));
 	}
@@ -260,8 +260,8 @@ public sealed class BinderTests
 	[Fact]
 	public void ALetTheRowReturnsNeedsSelect()
 	{
-		Fails("from orders let s = salary", QlErrorCode.UnknownName, 20);
-		Fails("from orders let r = rank where r > 1", QlErrorCode.UnknownName, 20);
+		Fails("from orders let s = salary", QueryErrorCode.UnknownName, 20);
+		Fails("from orders let r = rank where r > 1", QueryErrorCode.UnknownName, 20);
 		Describe("from orders let s = salary where s > 1 select id");
 	}
 
@@ -275,21 +275,21 @@ public sealed class BinderTests
 	[Fact]
 	public void StarStandsOnceInASelect()
 	{
-		Fails("from orders select *, *", QlErrorCode.Syntax, 22);
-		Fails("from orders select 1 as a, *, id, *", QlErrorCode.Syntax, 34);
+		Fails("from orders select *, *", QueryErrorCode.Syntax, 22);
+		Fails("from orders select 1 as a, *, id, *", QueryErrorCode.Syntax, 34);
 	}
 
 	[Fact]
 	public void StarNeedsNoNameButTheOtherItemsDo()
 	{
-		Fails("from orders select *, 1", QlErrorCode.Syntax, 22);
-		Fails("from orders select *, total * 2", QlErrorCode.Syntax, 22);
+		Fails("from orders select *, 1", QueryErrorCode.Syntax, 22);
+		Fails("from orders select *, total * 2", QueryErrorCode.Syntax, 22);
 	}
 
 	[Fact]
 	public void StarIsNotAggregated()
 	{
-		Fails("from orders select *, Count(*) as c", QlErrorCode.Type, 19);
+		Fails("from orders select *, Count(*) as c", QueryErrorCode.Type, 19);
 	}
 
 	[Fact]
@@ -301,8 +301,8 @@ public sealed class BinderTests
 		Assert.DoesNotContain("salary", names);
 
 		// Named in the list, a field without Select is refused as ever.
-		Fails("from orders select *, rank as r", QlErrorCode.UnknownName, 22);
-		Fails("from orders select 1 as one, *, note where note == 'x'", QlErrorCode.UnknownName, 32);
+		Fails("from orders select *, rank as r", QueryErrorCode.UnknownName, 22);
+		Fails("from orders select 1 as one, *, note where note == 'x'", QueryErrorCode.UnknownName, 32);
 	}
 
 	[Fact]
@@ -319,10 +319,10 @@ public sealed class BinderTests
 	[Fact]
 	public void ColumnsAreBounded()
 	{
-		var model = Shop.Model(QlOptions.Default with { MaxColumns = 5 });
+		var model = Shop.Model(QueryOptions.Default with { MaxColumns = 5 });
 
-		Assert.Equal(QlErrorCode.Limit, Refused("from orders", model).Code);
-		Assert.Equal(QlErrorCode.Limit, Refused("from orders select *", model).Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from orders", model).Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from orders select *", model).Code);
 
 		Describe("from orders select id, total", model);
 	}
@@ -364,7 +364,7 @@ public sealed class BinderTests
 		var error  = Refused(text);
 		var absent = Refused(nowhere, Without);
 
-		Assert.Equal(QlErrorCode.UnknownName, error.Code);
+		Assert.Equal(QueryErrorCode.UnknownName, error.Code);
 		Assert.Equal(text.IndexOf(name, StringComparison.Ordinal), error.Position);
 		Assert.Equal((absent.Code, absent.Position, absent.Message.Replace("nosuch", name)), (error.Code, error.Position, error.Message));
 	}
@@ -407,7 +407,7 @@ public sealed class BinderTests
 		var error   = Refused(text);
 		var absent  = Refused(text.Replace(name, "nosuch"), Without);
 
-		Assert.Equal(QlErrorCode.UnknownName, error.Code);
+		Assert.Equal(QueryErrorCode.UnknownName, error.Code);
 		Assert.Equal((absent.Code, absent.Position, absent.Message.Replace("nosuch", name)), (error.Code, error.Position, error.Message));
 	}
 
@@ -448,7 +448,7 @@ public sealed class BinderTests
 	public void AnUnusedValueNeedsNoRightButTheFieldMustBeExposed()
 	{
 		Assert.Single(Describe("from orders let s = salary select id").Warnings);
-		Assert.Equal(QlErrorCode.UnknownName, Refused("from orders let s = tenant select id").Code);
+		Assert.Equal(QueryErrorCode.UnknownName, Refused("from orders let s = tenant select id").Code);
 	}
 
 	// ── Warnings ────────────────────────────────────────────────────────────
@@ -460,7 +460,7 @@ public sealed class BinderTests
 
 		Assert.Equal(["`a` is never used.", "`b` is never used.", "`t` is never used."], warnings.Select(w => w.Message));
 		Assert.Equal([16, 32, 74], warnings.Select(w => w.Position));
-		Assert.All(warnings, w => Assert.Equal(QlWarningCode.UnusedName, w.Code));
+		Assert.All(warnings, w => Assert.Equal(QueryWarningCode.UnusedName, w.Code));
 	}
 
 	[Fact]
@@ -477,7 +477,7 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders where total > 1 && score > 1 && big > 1 && qty > 1.5 select total + 1 as a, score * 2 as b, big - 1 as c, qty + 1.5 as d, qty / 2 as e");
 
-		Assert.Equal([QlType.Decimal, QlType.Double, QlType.Long, QlType.Double, QlType.Int], info.Columns.Select(c => c.Type));
+		Assert.Equal([QueryValueType.Decimal, QueryValueType.Double, QueryValueType.Long, QueryValueType.Double, QueryValueType.Int], info.Columns.Select(c => c.Type));
 	}
 
 	/// <summary>
@@ -488,13 +488,13 @@ public sealed class BinderTests
 	[Fact]
 	public void NumbersMeetAsCSharpConvertsThem()
 	{
-		Assert.Equal([QlType.Double, QlType.Double], Describe("from orders where big == score select big + score as s, big * 1.5 as t").Columns.Select(c => c.Type));
-		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select 1.5 as x").Columns).Type);
-		Assert.Equal(QlType.Double, Assert.Single(Describe("from orders select qty * 0.1 as x").Columns).Type);
+		Assert.Equal([QueryValueType.Double, QueryValueType.Double], Describe("from orders where big == score select big + score as s, big * 1.5 as t").Columns.Select(c => c.Type));
+		Assert.Equal(QueryValueType.Double, Assert.Single(Describe("from orders select 1.5 as x").Columns).Type);
+		Assert.Equal(QueryValueType.Double, Assert.Single(Describe("from orders select qty * 0.1 as x").Columns).Type);
 		Assert.Equal(0.1m, Literal("from orders where total == 0.1 select id"));
 
-		Fails("from orders where total == score select id", QlErrorCode.Type, 24);
-		Fails("from orders where total + score > 1",        QlErrorCode.Type, 24);
+		Fails("from orders where total == score select id", QueryErrorCode.Type, 24);
+		Fails("from orders where total + score > 1",        QueryErrorCode.Type, 24);
 	}
 
 	/// <summary>The literal on the right of the first `where`, as it was bound.</summary>
@@ -526,7 +526,7 @@ public sealed class BinderTests
 	[InlineData("from orders where -status == 'a'",        18)]
 	public void ValuesThatDoNotMeetAreATypeError(string text, int position)
 	{
-		Fails(text, QlErrorCode.Type, position);
+		Fails(text, QueryErrorCode.Type, position);
 	}
 
 	[Fact]
@@ -570,29 +570,29 @@ public sealed class BinderTests
 	[InlineData("'\\u12'",      29)]
 	public void AnyOtherEscapeIsRefusedWhereItIs(string literal, int position)
 	{
-		Fails("from orders where status == " + literal + " select id", QlErrorCode.Syntax, position);
+		Fails("from orders where status == " + literal + " select id", QueryErrorCode.Syntax, position);
 	}
 
 	[Fact]
 	public void AStringIsBounded()
 	{
-		var model = Shop.Model(QlOptions.Default with { MaxStringLength = 3 });
+		var model = Shop.Model(QueryOptions.Default with { MaxStringLength = 3 });
 
 		model.Describe("from orders where status == 'abc' select id");
 
-		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where status == 'abcd' select id")).Error.Code);
+		Assert.Equal(QueryErrorCode.Limit, Assert.Throws<QueryException>(() => model.Describe("from orders where status == 'abcd' select id")).Error.Code);
 	}
 
 	/// <summary>The text of a typed literal is a string like any other, bounded once its escapes are read.</summary>
 	[Fact]
 	public void ATypedLiteralsTextIsBounded()
 	{
-		var model = Shop.Model(QlOptions.Default with { MaxStringLength = 10 });
+		var model = Shop.Model(QueryOptions.Default with { MaxStringLength = 10 });
 
 		model.Describe("from orders where created > timestamp '2026-01-02' select id");
 
-		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where created > timestamp '2026-01-02 03:04' select id")).Error.Code);
-		Assert.Equal(QlErrorCode.Limit, Assert.Throws<QlException>(() => model.Describe("from orders where stamp > timestamptz '2026-01-02T03:04:05+02:00' select id")).Error.Code);
+		Assert.Equal(QueryErrorCode.Limit, Assert.Throws<QueryException>(() => model.Describe("from orders where created > timestamp '2026-01-02 03:04' select id")).Error.Code);
+		Assert.Equal(QueryErrorCode.Limit, Assert.Throws<QueryException>(() => model.Describe("from orders where stamp > timestamptz '2026-01-02T03:04:05+02:00' select id")).Error.Code);
 	}
 
 	/// <summary>A `null` written as a member's argument is bound as C# compiles it: what it gives is the provider's.</summary>
@@ -647,7 +647,7 @@ public sealed class BinderTests
 	[InlineData("from orders select 1e400 as x",                              19)]
 	public void ANumberPastItsRangeOverflows(string text, int position)
 	{
-		Fails(text, QlErrorCode.Overflow, position);
+		Fails(text, QueryErrorCode.Overflow, position);
 	}
 
 	[Fact]
@@ -657,9 +657,9 @@ public sealed class BinderTests
 
 		Assert.Empty(bound.Parameters);
 
-		Fails("from orders where created > timestamp '2026-01-02 03:04:05+02:00'", QlErrorCode.Type, 38);
-		Fails("from orders where stamp > timestamptz '2026-01-02 03:04:05'",        QlErrorCode.Type, 38);
-		Fails("from orders where created > date '2026-01-02'",                      QlErrorCode.Type, 28);
+		Fails("from orders where created > timestamp '2026-01-02 03:04:05+02:00'", QueryErrorCode.Type, 38);
+		Fails("from orders where stamp > timestamptz '2026-01-02 03:04:05'",        QueryErrorCode.Type, 38);
+		Fails("from orders where created > date '2026-01-02'",                      QueryErrorCode.Type, 28);
 	}
 
 	[Fact]
@@ -670,10 +670,10 @@ public sealed class BinderTests
 
 		Assert.Equal(7, ((BoundLiteral)right).Value);
 
-		Fails("from orders where qty > 1 / 0 select id",               QlErrorCode.DivisionByZero, 26);
-		Fails("from orders where qty > 2147483647 + 1 select id",      QlErrorCode.Overflow,       35);
-		Fails("from orders where total > 1.5 % 0 select id",           QlErrorCode.DivisionByZero, 30);
-		Fails("from orders where qty > 99999999999999999999999999999999 select id", QlErrorCode.Overflow, 24);
+		Fails("from orders where qty > 1 / 0 select id",               QueryErrorCode.DivisionByZero, 26);
+		Fails("from orders where qty > 2147483647 + 1 select id",      QueryErrorCode.Overflow,       35);
+		Fails("from orders where total > 1.5 % 0 select id",           QueryErrorCode.DivisionByZero, 30);
+		Fails("from orders where qty > 99999999999999999999999999999999 select id", QueryErrorCode.Overflow, 24);
 
 		Assert.Equal(-2147483648L, ((BoundLiteral)((BoundBinary)((BoundWhere)Model.Bind("from orders where big > -2147483648 select id").Clauses[0]).Condition).Right).Value);
 	}
@@ -686,14 +686,14 @@ public sealed class BinderTests
 		var info = Describe("from orders where total > @min && qty in @qs && status == @s && day == @d && customer.StartsWith('x') == false || id == 1 skip @skip take @take select id");
 		var parameters = info.Parameters.ToDictionary(p => p.Name);
 
-		Assert.Equal((QlType.Decimal, false, true),  Shape(parameters["min"]));
-		Assert.Equal((QlType.Int,     true,  false), Shape(parameters["qs"]));
-		Assert.Equal((QlType.String,  false, true),  Shape(parameters["s"]));
-		Assert.Equal((QlType.Other,   false, true),  Shape(parameters["d"]));
-		Assert.Equal((QlType.Int,     false, false), Shape(parameters["skip"]));
+		Assert.Equal((QueryValueType.Decimal, false, true),  Shape(parameters["min"]));
+		Assert.Equal((QueryValueType.Int,     true,  false), Shape(parameters["qs"]));
+		Assert.Equal((QueryValueType.String,  false, true),  Shape(parameters["s"]));
+		Assert.Equal((QueryValueType.Other,   false, true),  Shape(parameters["d"]));
+		Assert.Equal((QueryValueType.Int,     false, false), Shape(parameters["skip"]));
 		Assert.Equal(["min", "qs", "s", "d", "skip", "take"], info.Parameters.Select(p => p.Name));
 
-		static (QlType, bool, bool) Shape(QlParameterInfo parameter)
+		static (QueryValueType, bool, bool) Shape(QueryParameterInfo parameter)
 		{
 			return (parameter.Type, parameter.IsList, parameter.IsNullable);
 		}
@@ -711,7 +711,7 @@ public sealed class BinderTests
 	public void OneParameterHasOneType()
 	{
 		Describe("from orders where qty > @n && priority < @n select id");
-		Fails("from orders where status == @n take @n select id", QlErrorCode.Type, 36);
+		Fails("from orders where status == @n take @n select id", QueryErrorCode.Type, 36);
 	}
 
 	// ── Members ─────────────────────────────────────────────────────────────
@@ -722,7 +722,7 @@ public sealed class BinderTests
 		var info = Describe("from orders select status.Length as l, status.ToUpper().Trim() as u, created.Year as y, shipped.Month as m, stamp.Date as d, customer.Contains('1') as c");
 
 		Assert.Equal(
-			[(QlType.Int, true), (QlType.String, true), (QlType.Int, false), (QlType.Int, true), (QlType.Timestamp, false), (QlType.Bool, false)],
+			[(QueryValueType.Int, true), (QueryValueType.String, true), (QueryValueType.Int, false), (QueryValueType.Int, true), (QueryValueType.Timestamp, false), (QueryValueType.Bool, false)],
 			info.Columns.Select(c => (c.Type, c.IsNullable)));
 
 		// A string the host declares never null gives a length never null, and so do its upper case and its literal.
@@ -751,21 +751,21 @@ public sealed class BinderTests
 		var error = Refused(text);
 
 		// a5 is 63 nodes once its names are replaced: the text crosses 100 there.
-		Assert.Equal(QlErrorCode.Limit, error.Code);
+		Assert.Equal(QueryErrorCode.Limit, error.Code);
 		Assert.Equal(text.IndexOf("let a5", StringComparison.Ordinal), error.Position);
 		Assert.Contains("every use", error.Message, StringComparison.Ordinal);
 
 		Describe(Doubling(4));
 
 		// Through a `select` too, and through `*`.
-		Assert.Equal(QlErrorCode.Limit, Refused("from orders let a = qty + qty + qty + qty + qty + qty + qty select a, a + a as b select a, b, a + b as c select a, b, c, c + c as d select *").Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from orders let a = qty + qty + qty + qty + qty + qty + qty select a, a + a as b select a, b, a + b as c select a, b, c, c + c as d select *").Code);
 	}
 
 	// ── Nullable annotations ────────────────────────────────────────────────
 
-	static QlModel<Annotations> Annotated()
+	static QueryModel<Annotations> Annotated()
 	{
-		var builder = new QlModelBuilder<Annotations>();
+		var builder = new QueryModelBuilder<Annotations>();
 
 		builder.Entity(a => a.Annotated).Column(x => x.Name).Column(x => x.Code).Column(x => x.Comment).Column(x => x.Field).Column(x => x.Optional).Column(x => x.Bytes);
 		builder.Entity(a => a.Inner).Column(x => x.Name);
@@ -798,24 +798,24 @@ public sealed class BinderTests
 
 		Assert.Equal([false, true, true], info.Parameters.Select(p => p.IsNullable));
 
-		var error = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), "from orders where customer in @cs select id", new System.Collections.Generic.Dictionary<string, object?> { ["cs"] = new[] { "c1", null } })).Error;
+		var error = Assert.Throws<QueryException>(() => Model.QueryData(Shop.InMemory(), "from orders where customer in @cs select id", new System.Collections.Generic.Dictionary<string, object?> { ["cs"] = new[] { "c1", null } })).Error;
 
-		Assert.Equal(QlErrorCode.Parameter, error.Code);
+		Assert.Equal(QueryErrorCode.Parameter, error.Code);
 		Assert.NotEmpty(Model.QueryData(Shop.InMemory(), "from orders where status in @ss select id", new System.Collections.Generic.Dictionary<string, object?> { ["ss"] = new[] { "paid", null } }).ToList());
 		Assert.Empty(Model.QueryData(Shop.InMemory(), "from orders where customer == @c select id", new System.Collections.Generic.Dictionary<string, object?> { ["c"] = null }).ToList());
 	}
 
 	[Theory]
-	[InlineData("from orders where status.Size > 1",            25, QlErrorCode.UnknownName)]
-	[InlineData("from orders where qty.Length > 1",             22, QlErrorCode.UnknownName)]
-	[InlineData("from orders where status.Length() > 1",        25, QlErrorCode.Type)]
-	[InlineData("from orders where status.StartsWith > 1",      25, QlErrorCode.Type)]
-	[InlineData("from orders where status.StartsWith(1)",       36, QlErrorCode.Type)]
-	[InlineData("from orders where status.StartsWith('a', 'b')", 25, QlErrorCode.Type)]
-	[InlineData("from orders where @p.ToUpper() == status",     18, QlErrorCode.Type)]
-	[InlineData("from orders where day.Year > 1",               22, QlErrorCode.UnknownName)]
-	[InlineData("from orders where Lower(status) == 'a'",       18, QlErrorCode.UnknownName)]
-	public void AnythingElseIsRefused(string text, int position, QlErrorCode code)
+	[InlineData("from orders where status.Size > 1",            25, QueryErrorCode.UnknownName)]
+	[InlineData("from orders where qty.Length > 1",             22, QueryErrorCode.UnknownName)]
+	[InlineData("from orders where status.Length() > 1",        25, QueryErrorCode.Type)]
+	[InlineData("from orders where status.StartsWith > 1",      25, QueryErrorCode.Type)]
+	[InlineData("from orders where status.StartsWith(1)",       36, QueryErrorCode.Type)]
+	[InlineData("from orders where status.StartsWith('a', 'b')", 25, QueryErrorCode.Type)]
+	[InlineData("from orders where @p.ToUpper() == status",     18, QueryErrorCode.Type)]
+	[InlineData("from orders where day.Year > 1",               22, QueryErrorCode.UnknownName)]
+	[InlineData("from orders where Lower(status) == 'a'",       18, QueryErrorCode.UnknownName)]
+	public void AnythingElseIsRefused(string text, int position, QueryErrorCode code)
 	{
 		Fails(text, code, position);
 	}
@@ -833,14 +833,14 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders where day == @d && day < @d && kind == @k && kind in @ks && day is not null order by kind, day select day, kind, blob");
 
-		Assert.All(info.Columns, c => Assert.Equal(QlType.Other, c.Type));
+		Assert.All(info.Columns, c => Assert.Equal(QueryValueType.Other, c.Type));
 
 		var error = Refused("from orders where kind < @k select id");
 
-		Assert.Equal((QlErrorCode.Type, "Operator `<` is not defined for `Kind`."), (error.Code, error.Message));
+		Assert.Equal((QueryErrorCode.Type, "Operator `<` is not defined for `Kind`."), (error.Code, error.Message));
 
-		Fails("from orders where day == '2026-01-01' select id", QlErrorCode.Type, 22);
-		Fails("from orders where day == kind select id",         QlErrorCode.Type, 22);
+		Fails("from orders where day == '2026-01-01' select id", QueryErrorCode.Type, 22);
+		Fails("from orders where day == kind select id",         QueryErrorCode.Type, 22);
 	}
 
 	// ── Aggregates ──────────────────────────────────────────────────────────
@@ -853,22 +853,22 @@ public sealed class BinderTests
 		Assert.Equal(["Count", "p", "s", "a", "t", "mn", "mx", "ss"], info.Columns.Select(c => c.Name));
 
 		Assert.Equal(
-			[(QlType.Int, false), (QlType.Int, false), (QlType.Int, true), (QlType.Double, true), (QlType.Decimal, true), (QlType.String, true), (QlType.Other, true), (QlType.Double, true)],
+			[(QueryValueType.Int, false), (QueryValueType.Int, false), (QueryValueType.Int, true), (QueryValueType.Double, true), (QueryValueType.Decimal, true), (QueryValueType.String, true), (QueryValueType.Other, true), (QueryValueType.Double, true)],
 			info.Columns.Select(c => (c.Type, c.IsNullable)));
 	}
 
 	[Theory]
-	[InlineData("from orders select Count(*), id",           29, QlErrorCode.Type)]
-	[InlineData("from orders select id, Count(*)",           19, QlErrorCode.Type)]
-	[InlineData("from orders where Count(*) > 1",            18, QlErrorCode.Type)]
-	[InlineData("from orders select Count(*) + 1 as c",      19, QlErrorCode.Type)]
-	[InlineData("from orders select Sum(status) as s",       23, QlErrorCode.Type)]
-	[InlineData("from orders select Avg(day) as a",          23, QlErrorCode.Type)]
-	[InlineData("from orders select Sum(*) as s",            19, QlErrorCode.Type)]
-	[InlineData("from orders select Count(id, qty) as c",    19, QlErrorCode.Type)]
-	[InlineData("from orders select Sum(Count(*)) as s",     23, QlErrorCode.Type)]
-	[InlineData("from orders select Count(*), Count(id)",    29, QlErrorCode.Syntax)]
-	public void AggregatesStandAlone(string text, int position, QlErrorCode code)
+	[InlineData("from orders select Count(*), id",           29, QueryErrorCode.Type)]
+	[InlineData("from orders select id, Count(*)",           19, QueryErrorCode.Type)]
+	[InlineData("from orders where Count(*) > 1",            18, QueryErrorCode.Type)]
+	[InlineData("from orders select Count(*) + 1 as c",      19, QueryErrorCode.Type)]
+	[InlineData("from orders select Sum(status) as s",       23, QueryErrorCode.Type)]
+	[InlineData("from orders select Avg(day) as a",          23, QueryErrorCode.Type)]
+	[InlineData("from orders select Sum(*) as s",            19, QueryErrorCode.Type)]
+	[InlineData("from orders select Count(id, qty) as c",    19, QueryErrorCode.Type)]
+	[InlineData("from orders select Sum(Count(*)) as s",     23, QueryErrorCode.Type)]
+	[InlineData("from orders select Count(*), Count(id)",    29, QueryErrorCode.Syntax)]
+	public void AggregatesStandAlone(string text, int position, QueryErrorCode code)
 	{
 		Fails(text, code, position);
 	}
@@ -878,7 +878,7 @@ public sealed class BinderTests
 	{
 		var info = Describe("from orders where qty > 1 select Count(*) as c, Sum(total) as s where c > 1 select s / c as average");
 
-		Assert.Equal((QlType.Decimal, true), (info.Columns[0].Type, info.Columns[0].IsNullable));
+		Assert.Equal((QueryValueType.Decimal, true), (info.Columns[0].Type, info.Columns[0].IsNullable));
 	}
 
 	// ── Bounds the binding knows ────────────────────────────────────────────
@@ -887,17 +887,17 @@ public sealed class BinderTests
 	[Fact]
 	public void AParameterIsTypedByItsFirstPlace()
 	{
-		Assert.Equal(QlType.Int, Assert.Single(Describe("from orders where qty > @n && id < @n select id").Parameters).Type);
-		Assert.Equal(QlType.Decimal, Assert.Single(Describe("from orders where total > @n select id").Parameters).Type);
+		Assert.Equal(QueryValueType.Int, Assert.Single(Describe("from orders where qty > @n && id < @n select id").Parameters).Type);
+		Assert.Equal(QueryValueType.Decimal, Assert.Single(Describe("from orders where total > @n select id").Parameters).Type);
 
-		Assert.Equal(QlErrorCode.Type, Refused("from orders where qty > @n && total > @n select id").Code);
-		Assert.Equal(QlErrorCode.Type, Refused("from orders where @a == @b select id").Code);
+		Assert.Equal(QueryErrorCode.Type, Refused("from orders where qty > @n && total > @n select id").Code);
+		Assert.Equal(QueryErrorCode.Type, Refused("from orders where @a == @b select id").Code);
 	}
 
 	[Fact]
 	public void ACountIsAnInt()
 	{
-		Fails("from orders take 2147483648", QlErrorCode.Limit, 17);
+		Fails("from orders take 2147483648", QueryErrorCode.Limit, 17);
 	}
 
 	/// <summary>A count is a whole number however it is written, as a number against an int field is; a fraction is not one.</summary>
@@ -907,10 +907,10 @@ public sealed class BinderTests
 		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 1.0 take 2e0 select id").Select(r => (int)r[0]!));
 		Assert.Equal([2, 3], Model.QueryData(Shop.InMemory(), "from orders order by id skip 10e-1 take 2.0e0 select id").Select(r => (int)r[0]!));
 
-		Fails("from orders skip 1.5",          QlErrorCode.Type,  17);
-		Fails("from orders take 2.5e0",        QlErrorCode.Type,  17);
-		Fails("from orders take 2147483648.0", QlErrorCode.Limit, 17);
-		Fails("from orders skip 1e4 skip 1.0", QlErrorCode.Limit, 21);
+		Fails("from orders skip 1.5",          QueryErrorCode.Type,  17);
+		Fails("from orders take 2.5e0",        QueryErrorCode.Type,  17);
+		Fails("from orders take 2147483648.0", QueryErrorCode.Limit, 17);
+		Fails("from orders skip 1e4 skip 1.0", QueryErrorCode.Limit, 21);
 	}
 
 	[Fact]
@@ -918,11 +918,11 @@ public sealed class BinderTests
 	{
 		var lets = string.Join(" ", Enumerable.Range(0, 32).Select(i => $"let v{i} = qty + {i}"));
 
-		var model = Shop.Model(QlOptions.Default with { MaxNodes = 1000 });
+		var model = Shop.Model(QueryOptions.Default with { MaxNodes = 1000 });
 
 		model.Describe("from orders " + lets + " select id");
 
-		Assert.Equal(QlErrorCode.Limit, Refused("from orders " + lets + " let w = qty select id", model).Code);
+		Assert.Equal(QueryErrorCode.Limit, Refused("from orders " + lets + " let w = qty select id", model).Code);
 	}
 
 	[Fact]
@@ -930,10 +930,10 @@ public sealed class BinderTests
 	{
 		var model = Shop.Model();
 
-		for (var i = 0; i < QlModel<Shop>.CacheSize * 2 + 10; i++)
+		for (var i = 0; i < QueryModel<Shop>.CacheSize * 2 + 10; i++)
 			model.Describe($"from orders where qty > {i} select id");
 
-		Assert.InRange(model.CacheCount, 1, QlModel<Shop>.CacheSize);
+		Assert.InRange(model.CacheCount, 1, QueryModel<Shop>.CacheSize);
 	}
 
 	[Fact]
