@@ -1431,9 +1431,22 @@ sealed partial class Machine
 		_lowering           = true;
 		_planningLowered    = true;
 
-		return Silent(
-			BodyOf(rule, whole),
-			whole ? FollowSets.Continuation.End : FollowSets.Continuation.All);
+		// And against the rule's own seam, as the method is compiled (RenderFlat): what a call read in place
+		// is handed past its own seam depends on whether that seam is this one (SilentInPlace).
+		var seam = _seam;
+
+		_seam = FollowSets.SeamOf(rule, _graph);
+
+		try
+		{
+			return Silent(
+				BodyOf(rule, whole),
+				whole ? FollowSets.Continuation.End : FollowSets.Continuation.All);
+		}
+		finally
+		{
+			_seam = seam;
+		}
 	}
 
 	public int Register(Node node)
@@ -5561,7 +5574,7 @@ sealed partial class Machine
 	bool CallScanned(RuleSymbol rule, FollowSets.Continuation following)
 	{
 		return ScannerOf(rule) is not null &&
-			(ScannedHere(rule) || _lowering && !(CanInline(rule) && Silent(Expanded(rule), Handed(rule, following))));
+			(ScannedHere(rule) || _lowering && !(CanInline(rule) && SilentInPlace(rule, following)));
 	}
 
 	/// <summary>
@@ -7669,11 +7682,24 @@ sealed partial class Machine
 	/// </summary>
 	bool _recordsBeforeFail;
 
+	/// <summary>
+	/// What follows a turn of a repetition kept in locals: another turn, or what follows the repetition; past
+	/// the seam, anything — the turn's own seam may have read where either would begin, as FollowSets says of a
+	/// turn. The one continuation the body of such a loop is compiled under and proved silent under
+	/// (<see cref="SilentRepeat"/>): proved under a narrower one, a repetition inside it was taken for a plain
+	/// loop and then compiled with arena entries, which a lowered method has no arena for.
+	/// </summary>
+	FollowSets.Continuation TurnFollowing(Node.Repeat repeat, FollowSets.Continuation following)
+	{
+		var first = FirstSets.Of(repeat.Body, _graph);
+
+		return following.Map(one => new FollowSets.Continuation(first.Or(one.Plain), FirstSets.First.All));
+	}
+
 	int CompileSilentRepeat(Node.Repeat repeatNode, int next, FollowSets.Continuation following)
 	{
 		var (body, min, max) = repeatNode;
-		var inside = following.Map(one => new FollowSets.Continuation(
-			FirstSets.Of(body, _graph).Or(one.Plain), FirstSets.First.All));
+		var inside = TurnFollowing(repeatNode, following);
 		var target = next;
 
 		// A turn's failure leaves by the loop's door, and one set of site locals holds
