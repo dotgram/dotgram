@@ -15,6 +15,8 @@ enum NodeKind
 	Code,
 	Emphasis,
 	Strong,
+	Link,
+	HtmlInline,
 	SoftBreak,
 	LineBreak,
 }
@@ -115,6 +117,18 @@ sealed class Code(int start, int length, string literal) : Node(NodeKind.Code, s
 sealed class Emphasis(int start, int length) : ParentNode(NodeKind.Emphasis, start, length);
 
 sealed class Strong(int start, int length) : ParentNode(NodeKind.Strong, start, length);
+
+/// <summary>A link, its destination as written once escapes and references are resolved, before it is encoded for a URL.</summary>
+sealed class Link(int start, int length, string destination) : ParentNode(NodeKind.Link, start, length)
+{
+	public string Destination { get; } = destination;
+}
+
+/// <summary>Raw HTML in a paragraph or a heading: a tag, a comment, an instruction, a declaration or a CDATA section, written out as it stands.</summary>
+sealed class HtmlInline(int start, int length, string literal) : Node(NodeKind.HtmlInline, start, length)
+{
+	public string Literal { get; } = literal;
+}
 
 sealed class SoftBreak(int start, int length) : Node(NodeKind.SoftBreak, start, length);
 

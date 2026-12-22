@@ -109,6 +109,12 @@ public sealed class SpanTests
 			if (one is Text { } plainText && other is Text { } gappedText)
 				Assert.Equal(plainText.Literal, gappedText.Literal);
 
+			if (one is HtmlInline { } plainHtml && other is HtmlInline { } gappedHtml)
+				Assert.Equal(plainHtml.Literal, gappedHtml.Literal);
+
+			if (one is Link { } plainLink && other is Link { } gappedLink)
+				Assert.Equal(plainLink.Destination, gappedLink.Destination);
+
 			Compare(number, segments, [.. one.Children], shifted, [.. other.Children]);
 		}
 	}
@@ -173,6 +179,20 @@ public sealed class SpanTests
 
 				case Strong:
 					Assert.True(covered.Length >= 4 && covered[0] is '*' or '_' && covered[1] == covered[0] && covered[^1] == covered[0] && covered[^2] == covered[0], $"Strong emphasis covers '{covered}'.");
+					break;
+
+				// An autolink covers its angle brackets, and its text what stands between them.
+				case Link:
+					Assert.True(covered[0] == '<' && covered[^1] == '>' && node.Children is [Text { } inner] && inner.Start == node.Start + 1 && inner.End == node.End - 1, $"An autolink covers '{covered}'.");
+					break;
+
+				// Raw HTML on one line is the characters it covers; over several, its lines as the leaf joins them.
+				case HtmlInline html:
+					Assert.True(covered[0] == '<' && covered[^1] == '>', $"Raw HTML covers '{covered}'.");
+
+					if (!covered.Contains('\n'))
+						Assert.Equal(html.Literal, covered);
+
 					break;
 
 				case SoftBreak:

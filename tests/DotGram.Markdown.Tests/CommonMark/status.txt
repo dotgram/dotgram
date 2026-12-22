@@ -27,7 +27,7 @@
 17 | Backslash escapes | pass
 18 | Backslash escapes | pass
 19 | Backslash escapes | open fenced code
-20 | Backslash escapes | open autolinks
+20 | Backslash escapes | pass
 21 | Backslash escapes | open HTML blocks
 22 | Backslash escapes | open links
 23 | Backslash escapes | open reference definitions
@@ -175,7 +175,7 @@
 165 | HTML blocks | open HTML blocks
 166 | HTML blocks | open HTML blocks
 167 | HTML blocks | open HTML blocks
-168 | HTML blocks | open HTML blocks
+168 | HTML blocks | pass
 169 | HTML blocks | open HTML blocks
 170 | HTML blocks | open HTML blocks
 171 | HTML blocks | open HTML blocks
@@ -194,7 +194,7 @@
 184 | HTML blocks | open HTML blocks
 185 | HTML blocks | open HTML blocks
 186 | HTML blocks | open HTML blocks
-187 | HTML blocks | open HTML blocks
+187 | HTML blocks | pass
 188 | HTML blocks | open HTML blocks
 189 | HTML blocks | open HTML blocks
 190 | HTML blocks | open HTML blocks
@@ -208,7 +208,7 @@
 198 | Link reference definitions | open reference definitions
 199 | Link reference definitions | pass
 200 | Link reference definitions | open reference definitions
-201 | Link reference definitions | open reference definitions
+201 | Link reference definitions | pass
 202 | Link reference definitions | open reference definitions
 203 | Link reference definitions | open reference definitions
 204 | Link reference definitions | open reference definitions
@@ -351,9 +351,9 @@
 341 | Code spans | pass
 342 | Code spans | pass
 343 | Code spans | pass
-344 | Code spans | open raw HTML
+344 | Code spans | pass
 345 | Code spans | pass
-346 | Code spans | open autolinks
+346 | Code spans | pass
 347 | Code spans | pass
 348 | Code spans | pass
 349 | Code spans | pass
@@ -482,13 +482,13 @@
 472 | Emphasis and strong emphasis | pass
 473 | Emphasis and strong emphasis | open links
 474 | Emphasis and strong emphasis | open links
-475 | Emphasis and strong emphasis | open raw HTML
-476 | Emphasis and strong emphasis | open raw HTML
-477 | Emphasis and strong emphasis | open raw HTML
+475 | Emphasis and strong emphasis | pass
+476 | Emphasis and strong emphasis | pass
+477 | Emphasis and strong emphasis | pass
 478 | Emphasis and strong emphasis | pass
 479 | Emphasis and strong emphasis | pass
-480 | Emphasis and strong emphasis | open autolinks
-481 | Emphasis and strong emphasis | open autolinks
+480 | Emphasis and strong emphasis | pass
+481 | Emphasis and strong emphasis | pass
 482 | Links | open links
 483 | Links | open links
 484 | Links | open links
@@ -498,10 +498,10 @@
 488 | Links | pass
 489 | Links | open links
 490 | Links | pass
-491 | Links | open links
+491 | Links | pass
 492 | Links | open links
 493 | Links | pass
-494 | Links | open links
+494 | Links | pass
 495 | Links | open links
 496 | Links | open links
 497 | Links | pass
@@ -531,9 +531,9 @@
 521 | Links | open links
 522 | Links | open links
 523 | Links | pass
-524 | Links | open links
+524 | Links | pass
 525 | Links | pass
-526 | Links | open links
+526 | Links | pass
 527 | Links | open links
 528 | Links | open links
 529 | Links | open links
@@ -601,18 +601,18 @@
 591 | Images | open images
 592 | Images | open images
 593 | Images | open images
-594 | Autolinks | open autolinks
-595 | Autolinks | open autolinks
-596 | Autolinks | open autolinks
-597 | Autolinks | open autolinks
-598 | Autolinks | open autolinks
-599 | Autolinks | open autolinks
-600 | Autolinks | open autolinks
-601 | Autolinks | open autolinks
+594 | Autolinks | pass
+595 | Autolinks | pass
+596 | Autolinks | pass
+597 | Autolinks | pass
+598 | Autolinks | pass
+599 | Autolinks | pass
+600 | Autolinks | pass
+601 | Autolinks | pass
 602 | Autolinks | pass
-603 | Autolinks | open autolinks
-604 | Autolinks | open autolinks
-605 | Autolinks | open autolinks
+603 | Autolinks | pass
+604 | Autolinks | pass
+605 | Autolinks | pass
 606 | Autolinks | pass
 607 | Autolinks | pass
 608 | Autolinks | pass
@@ -620,25 +620,25 @@
 610 | Autolinks | pass
 611 | Autolinks | pass
 612 | Autolinks | pass
-613 | Raw HTML | open raw HTML
-614 | Raw HTML | open raw HTML
-615 | Raw HTML | open raw HTML
-616 | Raw HTML | open raw HTML
-617 | Raw HTML | open raw HTML
+613 | Raw HTML | pass
+614 | Raw HTML | pass
+615 | Raw HTML | pass
+616 | Raw HTML | pass
+617 | Raw HTML | pass
 618 | Raw HTML | pass
 619 | Raw HTML | pass
 620 | Raw HTML | pass
 621 | Raw HTML | pass
 622 | Raw HTML | pass
-623 | Raw HTML | open raw HTML
+623 | Raw HTML | pass
 624 | Raw HTML | pass
-625 | Raw HTML | open raw HTML
-626 | Raw HTML | open raw HTML
-627 | Raw HTML | open raw HTML
-628 | Raw HTML | open raw HTML
-629 | Raw HTML | open raw HTML
-630 | Raw HTML | open raw HTML
-631 | Raw HTML | open raw HTML
+625 | Raw HTML | pass
+626 | Raw HTML | pass
+627 | Raw HTML | pass
+628 | Raw HTML | pass
+629 | Raw HTML | pass
+630 | Raw HTML | pass
+631 | Raw HTML | pass
 632 | Raw HTML | pass
 633 | Hard line breaks | pass
 634 | Hard line breaks | pass
@@ -649,8 +649,8 @@
 639 | Hard line breaks | pass
 640 | Hard line breaks | pass
 641 | Hard line breaks | pass
-642 | Hard line breaks | open raw HTML
-643 | Hard line breaks | open raw HTML
+642 | Hard line breaks | pass
+643 | Hard line breaks | pass
 644 | Hard line breaks | pass
 645 | Hard line breaks | pass
 646 | Hard line breaks | pass

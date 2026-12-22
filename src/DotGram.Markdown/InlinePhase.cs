@@ -29,7 +29,7 @@ static class InlinePhase
 	public static List<Node> Read(string source, Segment[] segments, ParseCounters? counters)
 	{
 		var text   = Joined(source, segments);
-		var tokens = MarkdownInlines.ParseInlines(text, new InlineContext(text));
+		var tokens = MarkdownInlines.ParseInlines(text, new InlineContext(text, counters));
 		var nodes  = EmphasisPass.Run(text, tokens, counters);
 
 		Map(nodes, segments, counters);
