@@ -2613,7 +2613,7 @@ public readonly record struct QualifiedName : ISqlNode
 			throw new ArgumentException("A name has a part at least.", nameof(parts));
 
 		_first = parts[0];
-		_rest  = parts.Length > 1 ? parts.AsSpan().Slice(1).ToArray() : null;
+		_rest  = parts.Count > 1 ? parts.AsSpan().Slice(1).ToArray() : null;
 	}
 
 	internal static QualifiedName Of(params Identifier[] parts)

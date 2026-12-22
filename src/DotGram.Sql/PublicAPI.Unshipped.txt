@@ -39,6 +39,7 @@ DotGram.Sql.SqlDialect.PostgreSql = 3 -> DotGram.Sql.SqlDialect
 DotGram.Sql.SqlDialect.StandardSql = 1 -> DotGram.Sql.SqlDialect
 DotGram.Sql.SqlDialect.TransactSql = 2 -> DotGram.Sql.SqlDialect
 DotGram.Sql.SqlDialect.Unknown = 0 -> DotGram.Sql.SqlDialect
+*REMOVED*DotGram.Sql.SqlList<T>.Length.get -> int
 DotGram.Sql.SqlMatch<T>
 DotGram.Sql.SqlMatch<T>.Error.get -> string?
 DotGram.Sql.SqlMatch<T>.IsSuccess.get -> bool

@@ -1196,12 +1196,12 @@ static partial class Build
 			if (column is not Clause.ColumnDefinition { Options: var options })
 				return true;
 
-			for (var at = 0; at < options.Length; at++)
+			for (var at = 0; at < options.Count; at++)
 			{
 				if (options[at] is not Clause.ColumnOption { Kind: var kind, ConstraintName: null })
 					return false;
 
-				if (Fronting(kind) || at == options.Length - 1 && kind is "NULL" or "NOT NULL")
+				if (Fronting(kind) || at == options.Count - 1 && kind is "NULL" or "NOT NULL")
 					continue;
 
 				return false;
@@ -1573,7 +1573,7 @@ static partial class Build
 		/// </remarks>
 		public static Statement Preceded(SqlList<Clause>? with, Statement statement)
 		{
-			return with is not { Length: > 0 } ? statement : statement switch
+			return with is not { Count: > 0 } ? statement : statement switch
 			{
 				Statement.Insert insert => insert with { With = with },
 				Statement.Update update => update with { With = with },

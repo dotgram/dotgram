@@ -13,6 +13,7 @@ BREAKING CHANGES, and what to write instead
 - The static Limits of the four classes, a setting of the process, are gone: the limits are the parser's own, SqlParserOptions.Limits, and two parsers with different limits read side by side. SqlParserLimits has MaxExtraStacks only; there is no MaxBufferedInputLength, since no SQL entry reads a reader or a stream. A setting made on TransactSqlParser.Limits at start-up is the options a parser is made with.
 - SqlSpan's constructors and its Deconstruct take at, length and gapStart where they took At, Length and GapStart, so new SqlSpan(At: 1, Length: 2) is new SqlSpan(at: 1, length: 2); and SqlSpan.Known is SqlSpan.IsKnown, as IsStale is.
 - ScriptOptions.MaximumIncludes is ScriptOptions.MaxIncludes, as the other limits of the packages are named.
+- SqlList<T>.Length is gone: it was Count under the name an array gives it, and a list has one name for one number. list.Length is list.Count; a list pattern (list is [var first, ..]) reads Count as it read Length.
 
 NEW
 
