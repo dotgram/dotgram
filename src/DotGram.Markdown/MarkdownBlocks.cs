@@ -72,7 +72,11 @@ static partial class MarkdownBlocks
 			while (input[start - 1] is ' ' or '\t')
 				start--;
 
-			segments = segments[rest..];
+			var remaining = new Segment[segments.Length - rest];
+
+			Array.Copy(segments, rest, remaining, 0, remaining.Length);
+
+			segments = remaining;
 		}
 
 		Node leaf = level == 0
