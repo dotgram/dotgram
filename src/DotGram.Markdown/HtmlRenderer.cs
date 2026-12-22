@@ -52,12 +52,16 @@ static class HtmlRenderer
 			case Heading heading:      WriteHeading(html, heading, entering);        break;
 			case ThematicBreak:        WriteThematicBreak(html);                     break;
 			case CodeBlock codeBlock:  WriteCodeBlock(html, codeBlock);              break;
+			case HtmlBlock htmlBlock:  WriteHtmlBlock(html, htmlBlock);              break;
 			case Text text:            WriteText(html, text);                        break;
 			case Code code:            WriteCode(html, code);                        break;
 			case Emphasis:             WriteTag(html, "em", entering);               break;
 			case Strong:               WriteTag(html, "strong", entering);           break;
 			case SoftBreak:            WriteSoftBreak(html);                         break;
 			case LineBreak:            WriteLineBreak(html);                         break;
+
+			// A definition writes nothing; the links that name it will write what it says.
+			case LinkReferenceDefinition: break;
 		}
 	}
 
@@ -93,6 +97,12 @@ static class HtmlRenderer
 		html.Append('>');
 		Escape(html, codeBlock.Literal);
 		html.Append("</code></pre>\n");
+	}
+
+	/// <summary>An HTML block, as it was written.</summary>
+	static void WriteHtmlBlock(StringBuilder html, HtmlBlock htmlBlock)
+	{
+		html.Append(htmlBlock.Literal);
 	}
 
 	static void WriteText(StringBuilder html, Text text)

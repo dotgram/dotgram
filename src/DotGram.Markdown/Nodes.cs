@@ -1,9 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text;
 
 namespace DotGram.Markdown;
 
-/// <summary>The kinds of node a document is read into, named as CommonMark's own document type definition names them.</summary>
+/// <summary>
+/// The kinds of node a document is read into, named as CommonMark's own document type definition
+/// names them, and the link reference definition, which that leaves out of the tree.
+/// </summary>
 enum NodeKind
 {
 	Document,
@@ -11,6 +15,8 @@ enum NodeKind
 	Heading,
 	ThematicBreak,
 	CodeBlock,
+	HtmlBlock,
+	LinkReferenceDefinition,
 	Text,
 	Code,
 	Emphasis,
@@ -53,7 +59,14 @@ abstract class ParentNode(NodeKind kind, int start, int length) : Node(kind, sta
 }
 
 /// <summary>A whole text, its blocks one after another.</summary>
-sealed class Document(int start, int length) : ParentNode(NodeKind.Document, start, length);
+sealed class Document(int start, int length) : ParentNode(NodeKind.Document, start, length)
+{
+	/// <summary>
+	/// The text's link reference definitions by their labels' common form
+	/// (<see cref="LinkReferenceDefinition.Key"/>): where two labels match, the first definition.
+	/// </summary>
+	public Dictionary<string, LinkReferenceDefinition> Definitions { get; } = new(StringComparer.Ordinal);
+}
 
 /// <summary>
 /// A run of the source a leaf block's inline content is made of: one line of it, without the
@@ -98,6 +111,64 @@ sealed class CodeBlock(int start, int length, string? info, string literal) : No
 	public string? Info { get; } = info;
 
 	public string Literal { get; } = literal;
+}
+
+/// <summary>An HTML block: its lines as they were written, each ending in a line feed, which the HTML is given unescaped.</summary>
+sealed class HtmlBlock(int start, int length, string literal) : Node(NodeKind.HtmlBlock, start, length)
+{
+	public string Literal { get; } = literal;
+}
+
+/// <summary>
+/// A link reference definition: a label, and the destination and title a link of that label
+/// takes. It writes nothing of its own.
+/// </summary>
+sealed class LinkReferenceDefinition(int start, int length, string label, string destination, string? title)
+	: Node(NodeKind.LinkReferenceDefinition, start, length)
+{
+	/// <summary>The label as written between its brackets.</summary>
+	public string Label { get; } = label;
+
+	/// <summary>The destination, its escapes and character references resolved.</summary>
+	public string Destination { get; } = destination;
+
+	/// <summary>The title, its escapes and character references resolved; <c>null</c> where there is none.</summary>
+	public string? Title { get; } = title;
+
+	/// <summary>
+	/// The label's common form, which two labels that match share: every run of whitespace one
+	/// space, none at either end, and the letters' case folded.
+	/// </summary>
+	/// <remarks>
+	/// The case is folded a character at a time, through upper case and back to lower, which
+	/// leaves out the few foldings that change a character's length (<c>ß</c> and <c>SS</c>).
+	/// </remarks>
+	public string Key { get; } = Common(label);
+
+	static string Common(string label)
+	{
+		var key   = new StringBuilder(label.Length);
+		var space = false;
+
+		foreach (var character in label)
+		{
+			if (character is ' ' or '\t' or '\n' or '\r')
+			{
+				space = key.Length > 0;
+
+				continue;
+			}
+
+			if (space)
+				key.Append(' ');
+
+			space = false;
+
+			key.Append(char.ToLowerInvariant(char.ToUpperInvariant(character)));
+		}
+
+		return key.ToString();
+	}
 }
 
 /// <summary>Text, its escapes and references resolved.</summary>

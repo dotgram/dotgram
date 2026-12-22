@@ -3,9 +3,11 @@
 // The block phase of CommonMark 0.31.2: a text read into its leaf blocks, one after another.
 //
 // The choice of a block is ordered as the specification's precedence: a blank line, an ATX heading,
-// a thematic break, indented code, and a paragraph, whose setext underline, if it has one, is decided
-// after its lines. A paragraph's and a heading's text is not read here: what comes out of them is
-// where each of their lines' text stands (MarkdownBlocks.cs), which the inline phase reads.
+// a thematic break, a fenced code block, an HTML block, indented code, and a paragraph, whose setext
+// underline, if it has one, is decided after its lines. A paragraph may begin with link reference
+// definitions, which are read before it. A paragraph's and a heading's text is not read here: what
+// comes out of them is where each of their lines' text stands (MarkdownBlocks.cs), which the inline
+// phase reads.
 //
 // There are no block quotes and no lists yet. Three rules under "Lines" are what a container will
 // change — LineEnd, ShallowIndent and CodeIndent: where a line ends, and the two indentations,
@@ -14,9 +16,10 @@
 
 trivia = none
 
-Document : @Node[] = { Block* } & eof
+// A paragraph that begins with definitions is tried first: nothing else begins with a bracket.
+Document : @Node[] = { (Defined | Block)* } & eof
 
-Block : @Node? = BlankLine | Atx | Thematic | Indented | Paragraph
+Block : @Node? = BlankLine | Atx | Thematic | Fenced | Html | Indented | Paragraph
 
 // ---- Lines ------------------------------------------------------------------------------------
 
@@ -33,6 +36,8 @@ ShallowIndent = ' '{0,3}
 CodeIndent = ' '{0,3} & '\t' | "    "
 
 LineText = [^ ' ' | '\t' | '\r' | '\n'] & [^ '\r' | '\n']*
+
+LineRest = { [^ '\r' | '\n']* }
 
 BlankLine = { Std.Space* & LineEnd }
 
@@ -55,6 +60,81 @@ Thematic : @Node = ThematicLine => @(new ThematicBreak(parserSpan.Start, parserS
 
 ThematicLine = ShallowIndent & (('*' & Std.Space*){3,} | ('-' & Std.Space*){3,} | ('_' & Std.Space*){3,}) & LineEnd
 
+// ---- Fenced code ------------------------------------------------------------------------------
+
+// A fence of three or more backticks or tildes; the block's lines run to a fence of the same
+// character at least as long, with nothing after it but spaces, or to the end of the text. Each
+// line is asked once whether it closes the block, from its beginning, so a block costs what its
+// lines are long. A backtick fence's info string has no backtick, or the line is a code span.
+Fenced : @Node = indent: ShallowIndent & { $fence: '`'{3,} } & info: { [^ '`' | '\r' | '\n']* } & LineEnd
+                 & body: { (?!{ ShallowIndent & $fence & '`'* & Std.Space* & LineEnd } & LineRest & LineEnd)* }
+                 & { ShallowIndent & $fence & '`'* & Std.Space* & LineEnd }?
+	=> @(NewFenced(indent, info, body, parserSpan))
+               | indent: ShallowIndent & { $fence: '~'{3,} } & info: LineRest & LineEnd
+                 & body: { (?!{ ShallowIndent & $fence & '~'* & Std.Space* & LineEnd } & LineRest & LineEnd)* }
+                 & { ShallowIndent & $fence & '~'* & Std.Space* & LineEnd }?
+	=> @(NewFenced(indent, info, body, parserSpan))
+
+FenceStart = ShallowIndent & ({ '`'{3,} } & { [^ '`' | '\r' | '\n']* } & LineEnd | "~~~")
+
+// ---- HTML blocks ------------------------------------------------------------------------------
+
+// Seven kinds, told apart by how their first line begins. The first five end with the first line
+// that holds their end, the first line included, and the last two before a blank line; any of
+// them may run to the end of the text. A line is looked through for an end once, from where its
+// text begins, and the line that holds it is read once more.
+Html : @Node = text: HtmlLines => @(new HtmlBlock(parserSpan.Start, parserSpan.Length, Lines(text)))
+
+HtmlLines = { ShallowIndent } & ( ?=HtmlRawStart        & HtmlUntil(HtmlRawEnd)
+                                | ?="<!--"              & HtmlUntil("-->")
+                                | ?="<?"                & HtmlUntil("?>")
+                                | ?=("<!" & HtmlLetter) & HtmlUntil('>')
+                                | ?="<![CDATA["         & HtmlUntil("]]>")
+                                | ?=HtmlBlockTag        & HtmlUntilBlank
+                                | ?=HtmlCompleteTag     & HtmlUntilBlank
+                                )
+
+// The kinds that may interrupt a paragraph: all but the last.
+HtmlStart = ShallowIndent & (HtmlRawStart | "<!--" | "<?" | "<!" & HtmlLetter | "<![CDATA[" | HtmlBlockTag)
+
+HtmlUntil(end)     = HtmlEndLine(end) | { HtmlOpenLine(end)+ } & HtmlEndLine(end)?
+HtmlOpenLine(end)  = { (?!end & [^ '\r' | '\n'])* } & LineEnd
+HtmlEndLine(end)   = { (?!end & [^ '\r' | '\n'])* } & end & LineRest & LineEnd
+HtmlUntilBlank     = LineRest & LineEnd & { (?!BlankLine & LineRest & LineEnd)* }
+
+HtmlLetter   = ['a'..'z' | 'A'..'Z']
+HtmlRawName  = "pre"i | "script"i | "style"i | "textarea"i
+HtmlRawStart = '<' & HtmlRawName & ([' ' | '\t' | '>'] | LineEnd)
+HtmlRawEnd   = "</pre>"i | "</script>"i | "</style>"i | "</textarea>"i
+
+// A name is read before the one it begins, where one begins another (colgroup before col), so that
+// the longer is ever tried.
+HtmlBlockTag  = '<' & '/'? & HtmlBlockName & ([' ' | '\t' | '>'] | "/>" | LineEnd)
+HtmlBlockName = "address"i    | "article"i    | "aside"i      | "basefont"i   | "base"i       | "blockquote"i
+              | "body"i       | "caption"i    | "center"i     | "colgroup"i   | "col"i        | "dd"i
+              | "details"i    | "dialog"i     | "dir"i        | "div"i        | "dl"i         | "dt"i
+              | "fieldset"i   | "figcaption"i | "figure"i     | "footer"i     | "form"i       | "frameset"i
+              | "frame"i      | "h1"i         | "h2"i         | "h3"i         | "h4"i         | "h5"i
+              | "h6"i         | "header"i     | "head"i       | "hr"i         | "html"i       | "iframe"i
+              | "legend"i     | "link"i       | "li"i         | "main"i       | "menuitem"i   | "menu"i
+              | "nav"i        | "noframes"i   | "ol"i         | "optgroup"i   | "option"i     | "param"i
+              | "p"i          | "search"i     | "section"i    | "summary"i    | "table"i      | "tbody"i
+              | "td"i         | "tfoot"i      | "thead"i      | "th"i         | "title"i      | "track"i
+              | "tr"i         | "ul"i
+
+// A whole open tag, whose name is none of the four the first kind begins with, or a whole closing
+// tag, and nothing after it on its line but spaces. Each is read on its line alone.
+HtmlCompleteTag    = (HtmlOpenTag | HtmlClosingTag) & { Std.Space* } & LineEnd
+HtmlOpenTag        = '<' & ?!(HtmlRawName & ?!HtmlNameCharacter) & HtmlTagName & HtmlAttribute* & { Std.Space* } & '/'? & '>'
+HtmlClosingTag     = "</" & HtmlTagName & { Std.Space* } & '>'
+HtmlTagName        = { HtmlLetter & HtmlNameCharacter* }
+HtmlNameCharacter  = ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']
+HtmlAttribute      = Std.Blank & { ['a'..'z' | 'A'..'Z' | '_' | ':'] & ['a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '.' | ':' | '-']* }
+                     & ({ Std.Space* } & '=' & { Std.Space* } & HtmlAttributeValue)?
+HtmlAttributeValue = { [^ ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '=' | '<' | '>' | '`']+ }
+                   | '\'' & { [^ '\'' | '\r' | '\n']* } & '\''
+                   | '"' & { [^ '"' | '\r' | '\n']* } & '"'
+
 // ---- Indented code ----------------------------------------------------------------------------
 
 // Blank lines inside the block keep what stands past its four columns; blank lines after its last
@@ -76,10 +156,10 @@ ParagraphLines : @SourceSpan[] = ParagraphLine & (?!Interrupt & ?!SetextUnderlin
 ParagraphLine  : @SourceSpan   = { Std.Space* } & text: ParagraphText & LineEnd => text
 ParagraphText  : @SourceSpan   = LineText
 
-// What may interrupt a paragraph so far; a fence, the start of an HTML block and a list item come
-// with those blocks. A line of '-' that may be either a thematic break or an underline ends the
-// paragraph's lines, and is then read as its underline.
-Interrupt = AtxStart | ThematicLine
+// What may interrupt a paragraph so far; a list item comes with lists. A line of '-' that may be
+// either a thematic break or an underline ends the paragraph's lines, and is then read as its
+// underline.
+Interrupt = AtxStart | ThematicLine | FenceStart | HtmlStart
 AtxStart  = ShallowIndent & '#'{1,6} & (Std.Space | LineEnd)
 
 SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
@@ -87,5 +167,50 @@ SetextUnderline : @int = ShallowIndent & '='+ & { Std.Space* } & LineEnd => @(1)
                        | none                                             => @(0)
 
 SetextUnderlineLine = ShallowIndent & ('='+ | '-'+) & { Std.Space* } & LineEnd
+
+// ---- Link reference definitions ---------------------------------------------------------------
+
+// A paragraph may begin with definitions, each line of which is one of the paragraph's: a line
+// inside a definition may not be blank, interrupt the paragraph or underline it. What follows the
+// last definition is the rest of the paragraph, whose first line is read as a paragraph's later
+// lines are, never as the start of another block.
+Defined : @Node[] = ShallowIndent & Definition & ({ Std.Space* } & Definition)* & DefinedRest?
+
+DefinedRest : @Node = lines: DefinedLines & level: SetextUnderline => @(NewLeaf(parserInput, lines, level, parserSpan))
+
+DefinedLines : @SourceSpan[] = ?!Interrupt & ParagraphLine & (?!Interrupt & ?!SetextUnderlineLine & ParagraphLine)*
+
+// A title may follow the destination after a space or a line ending; where it does not end its
+// line, the definition is the destination's alone, if that ends its own.
+Definition : @Node = label: DefinitionLabel & ':' & { Std.Space* } & (DefinitionLineEnd & { Std.Space* })? & destination: DefinitionDestination
+                     & title: DefinitionEnd
+	=> @(NewDefinition(label, destination, title, parserSpan))
+
+DefinitionEnd : @string? = DefinitionGap & title: DefinitionTitle & { Std.Space* } & LineEnd => title
+                         | { Std.Space* } & LineEnd                                         => @(null)
+
+DefinitionGap = Std.Blank & (DefinitionLineEnd & { Std.Space* })? | DefinitionLineEnd & { Std.Space* }
+
+// A line ending inside a definition, the next line still the paragraph's.
+DefinitionLineEnd = LineEnd & ?!BlankLine & ?!Interrupt & ?!SetextUnderlineLine
+
+// At most 999 characters between the brackets, not all of them spaces, and no bracket unless it
+// is escaped.
+DefinitionLabel : @string = '[' & label: { ('\\' & AsciiPunctuation | [^ '[' | ']' | '\r' | '\n'] | DefinitionLineEnd)* } & ']'
+                            & when @(IsLabel(label))
+	=> label
+
+// Between angle brackets, on one line; or a run of anything but spaces and control characters
+// that does not begin with '<' and whose parentheses, those not escaped, are balanced.
+DefinitionDestination : @string = '<' & destination: { ('\\' & [^ '\r' | '\n'] | [^ '<' | '>' | '\\' | '\r' | '\n'] | '\\')* } & '>'
+	=> destination
+                                | ?!'<' & destination: { [^ '\0'..' ' | '\u007F']+ } & when @(Balanced(destination))
+	=> destination
+
+DefinitionTitle : @string = '"'  & title: { ('\\' & AsciiPunctuation | [^ '"' | '\r' | '\n']  | DefinitionLineEnd)* } & '"'  => title
+                          | '\'' & title: { ('\\' & AsciiPunctuation | [^ '\'' | '\r' | '\n'] | DefinitionLineEnd)* } & '\'' => title
+                          | '('  & title: { ('\\' & AsciiPunctuation | [^ '(' | ')' | '\r' | '\n'] | DefinitionLineEnd)* } & ')' => title
+
+AsciiPunctuation = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
 
 parse Document
