@@ -54,7 +54,10 @@ public sealed class Alone;
 /// shape for raw HTML: each closes on a string that may stand anywhere after it. So is a bare link
 /// destination with a parenthesis it never closes, read from every link that begins inside it. The
 /// autolinks, the tags and their quoted values left open are rows to show that they are not: none
-/// of them reads past the next opener of its own kind.
+/// of them reads past the next opener of its own kind. The quoted values left open are one leaf of
+/// some 1.9 KB allocated a piece, so they cross the same cache step as the many paragraphs below
+/// (the time a piece rose by half from 16 to 64 thousand pieces and is flat after), and are timed
+/// at eight times the pieces as those are.
 /// An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
 /// attribute loop that gave its attributes back one at a time failed it in time quadratic in their
 /// number, which only the clock sees.
@@ -251,7 +254,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "unclosed processing instructions":  return Repeated("<? a ", count);
 			case "unclosed CDATA sections":           return Repeated("<![CDATA[ a ", count);
 			case "unclosed declarations":             return Repeated("<!A a ", count);
-			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", count);
+			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", 8 * count);
 			case "an open tag of many attributes":    return "x <x" + Repeated(" k", count);
 			case "backslashes":                       return new string('\\', 8 * count);
 			case Destinations:                        return Repeated("[a](b(", count);
