@@ -227,7 +227,7 @@ public abstract record EndpointTransport : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this transport was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -254,7 +254,7 @@ public abstract record EndpointPayload : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this payload was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -292,7 +292,7 @@ public abstract record SoapItem : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this item was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -332,7 +332,7 @@ public abstract record AvailabilitySource : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this source was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -356,7 +356,7 @@ public abstract record AvailabilitySource : ISqlNode
 /// bracket that says how it takes part.
 /// </summary>
 public sealed record AvailabilityReplica(LiteralValue.String Server, SqlList<Option> Options) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -367,7 +367,7 @@ public sealed record AvailabilityReplica(LiteralValue.String Server, SqlList<Opt
 /// where to listen.
 /// </summary>
 public sealed record AvailabilityGroupSpec(LiteralValue.String Group, SqlList<Option> Options) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -381,7 +381,7 @@ public abstract record AvailabilityListener : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this listener was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -406,7 +406,7 @@ public abstract record AvailabilityListener : ISqlNode
 /// its subnet mask, a string, where the address has one.
 /// </summary>
 public sealed record ListenerAddress(LiteralValue.String Address, LiteralValue.String? Mask) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -420,7 +420,7 @@ public abstract record AvailabilityAction : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this action was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -489,7 +489,7 @@ public abstract record ListenerChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this change was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -528,7 +528,7 @@ public abstract record ResourceGovernorAction : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this action was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -558,7 +558,7 @@ public abstract record ResourceGovernorAction : ISqlNode
 /// resource pool by its name, or <c>EXTERNAL</c> and an external resource pool by its name.
 /// </summary>
 public sealed record WorkloadPool(Identifier Name, bool External) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}

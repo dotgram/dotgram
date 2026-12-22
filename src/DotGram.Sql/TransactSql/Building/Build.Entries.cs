@@ -40,7 +40,7 @@ static partial class Build
 			var made = new Ast.Expression.Extension(Dialect, gap.Message, []);
 
 			if (locate && read.Read is { IsKnown: true } span)
-				made.Locate(span.At, span.Length);
+				((ISqlSpan)made).Locate(span.At, span.Length);
 
 			return made;
 		}

@@ -457,7 +457,7 @@ public sealed class LocatedReadingTests
 			Assert.False(name.Span.IsKnown, text);
 
 		for (var i = 0; i < nodes.Count; i++)
-			nodes[i].Locate(i + 1, 2 * i + 3);
+			((ISqlSpan)nodes[i]).Locate(i + 1, 2 * i + 3);
 
 		// The walk handed each name out as a copy; the copy reads its parts, which the walk located.
 		foreach (var name in names)
@@ -573,11 +573,11 @@ public sealed class LocatedReadingTests
 		var last  = new Ast.Identifier("t");
 		var name  = new Ast.QualifiedName(first, [last]);
 
-		first.Locate(10, 1);
+		((ISqlSpan)first).Locate(10, 1);
 
 		Assert.False(name.Span.IsKnown);
 
-		last.Locate(12, 1);
+		((ISqlSpan)last).Locate(12, 1);
 
 		Assert.Equal(new SqlSpan(10, 3), name.Span);
 
@@ -587,7 +587,7 @@ public sealed class LocatedReadingTests
 
 		var reversed = new Ast.QualifiedName(first, [new Ast.Identifier("v")]);
 
-		reversed[1].Locate(2, 1);
+		((ISqlSpan)reversed[1]).Locate(2, 1);
 
 		Assert.False(reversed.Span.IsKnown);
 	}

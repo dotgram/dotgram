@@ -15,6 +15,8 @@ BREAKING CHANGES, and what to write instead
 - ScriptOptions.MaximumIncludes is ScriptOptions.MaxIncludes, as the other limits of the packages are named.
 - SqlList<T>.Length is gone: it was Count under the name an array gives it, and a list has one name for one number. list.Length is list.Count; a list pattern (list is [var first, ..]) reads Count as it read Length.
 - SqlWriter, TransactSqlWriter, PostgreSqlWriter and StatementCategories are in DotGram.Sql, beside SqlWalker and SqlComparer, and no longer in DotGram.Sql.Ast, which holds the nodes of the tree alone: DotGram.Sql.Ast.SqlWriter.Write(node) is DotGram.Sql.SqlWriter.Write(node). A file that has using DotGram.Sql.Ast and not using DotGram.Sql adds the second; statement.Category() is written as it was.
+- ISqlSpan.Locate(at, length) is implemented explicitly on every node of the tree, no longer as a public method of each record: node.Locate(at, length), which moved where a node that others may share says it was written, does not compile, and the method is no longer offered on a node. ISqlSpan keeps it, so a grammar of your own that builds the tree's nodes with LocationType = typeof(ISqlSpan) is told where each was read as before; code that calls it itself writes ((ISqlSpan)node).Locate(at, length).
+- SqlSpan's constructor of three numbers, SqlSpan(at, length, gapStart), and the init of SqlSpan.GapStart are internal: where the gap in front of a node begins is the reading's to say. GapStart is read as before, a span copied with with keeps it, and new SqlSpan(at, length) still makes a span whose gap is empty.
 
 NEW
 

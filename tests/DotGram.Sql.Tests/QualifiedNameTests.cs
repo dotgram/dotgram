@@ -71,10 +71,10 @@ public sealed class QualifiedNameTests
 		var here  = new QualifiedName(new Identifier("s"), [new Identifier("t")]);
 		var there = new QualifiedName(new Identifier("s"), [new Identifier("t")]);
 
-		here.First.Locate(0, 1);
-		here.Last.Locate(2, 1);
-		there.First.Locate(10, 1);
-		there.Last.Locate(14, 1);
+		((ISqlSpan)here.First).Locate(0, 1);
+		((ISqlSpan)here.Last).Locate(2, 1);
+		((ISqlSpan)there.First).Locate(10, 1);
+		((ISqlSpan)there.Last).Locate(14, 1);
 
 		Assert.Equal(new SqlSpan(0, 3), here.Span);
 		Assert.Equal(new SqlSpan(10, 5), there.Span);
@@ -92,13 +92,13 @@ public sealed class QualifiedNameTests
 	{
 		var reference = new Expression.Reference(new QualifiedName(new Identifier("s"), [new Identifier("t")]));
 
-		reference.Name.First.Locate(4, 1);
-		reference.Name.Last.Locate(6, 1);
+		((ISqlSpan)reference.Name.First).Locate(4, 1);
+		((ISqlSpan)reference.Name.Last).Locate(6, 1);
 
 		var copy = reference.Name;
 		ISqlNode boxed = reference.Name;
 
-		boxed.Locate(0, 100);
+		((ISqlSpan)boxed).Locate(0, 100);
 
 		Assert.Equal(new SqlSpan(4, 3), reference.Name.Span);
 		Assert.Equal(new SqlSpan(4, 3), copy.Span);

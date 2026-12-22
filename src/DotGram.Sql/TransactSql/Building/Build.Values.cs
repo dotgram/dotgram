@@ -48,7 +48,7 @@ static partial class Build
 			var made = held.Resolved();
 
 			if (locating && held.Read is { IsKnown: true } span)
-				made.Locate(span.At, span.Length);
+				((ISqlSpan)made).Locate(span.At, span.Length);
 
 			return made;
 		}

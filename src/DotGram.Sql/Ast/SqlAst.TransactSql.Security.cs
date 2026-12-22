@@ -354,7 +354,7 @@ public abstract record RoleAction : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this action was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -381,7 +381,7 @@ public abstract record AuthorizationTo : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -405,7 +405,7 @@ public abstract record LoginSource : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -452,7 +452,7 @@ public abstract record AlterLoginAction : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this action was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -488,7 +488,7 @@ public abstract record UserSource : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -543,7 +543,7 @@ public abstract record KeyEncryptor : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -584,7 +584,7 @@ public abstract record AsymmetricKeySource : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -615,7 +615,7 @@ public abstract record CertificateSource : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -656,7 +656,7 @@ public abstract record AsymmetricKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -686,7 +686,7 @@ public abstract record CertificateChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -719,7 +719,7 @@ public abstract record SymmetricKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -743,7 +743,7 @@ public abstract record MasterKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -774,7 +774,7 @@ public abstract record ServiceMasterKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -805,7 +805,7 @@ public abstract record DatabaseEncryptionKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -832,7 +832,7 @@ public enum DatabaseKeyAlgorithm { Aes128, Aes192, Aes256, TripleDes3Key }
 /// <c>(COLUMN_MASTER_KEY = m, ALGORITHM = 'RSA_OAEP', ENCRYPTED_VALUE = 0x…)</c>, the settings in the order written.
 /// </summary>
 public sealed record ColumnKeyValue(SqlList<Option> Settings) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -846,7 +846,7 @@ public abstract record ColumnKeyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -870,7 +870,7 @@ public abstract record CryptographicProviderChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -897,7 +897,7 @@ public abstract record SecurityPolicyChange : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -927,7 +927,7 @@ public abstract record PolicyPredicate : ISqlNode
 	public SqlSpan Span => _location.Span;
 
 	/// <summary>Records where this was written.</summary>
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
@@ -960,7 +960,7 @@ public abstract record PolicyPredicate : ISqlNode
 /// called with, no variable among them.
 /// </summary>
 public sealed record PolicyFunction(QualifiedName Name, SqlList<Expression> Arguments) : ISqlNode { SqlLocation _location; Type EqualityContract => SqlLocation.Guard(GetType()); public SqlSpan Span => _location.Span;
-	public void Locate(int at, int length)
+	void ISqlSpan.Locate(int at, int length)
 	{
 		_location = new SqlLocation(new SqlSpan(at, length));
 	}
