@@ -1,1 +1,3 @@
 #nullable enable
+DotGram.Finance.Fix.FixParseError.Message.get -> string!
+*REMOVED*DotGram.Finance.Fix.FixParseError.Reason.get -> string!

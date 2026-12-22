@@ -129,7 +129,7 @@ public sealed class FixCustomFieldsTests
 		var wire = Framed("35=0|49=A|56=B|34=1|52=20260919-12:00:00|25000=3|25001=xyz|");
 		var read = FixParser.TryParseMessage(wire, out var message, out var error, Context(pairs: true) with { Framing = FixFraming.Wire });
 
-		Assert.True(read, error?.Reason);
+		Assert.True(read, error?.Message);
 		Assert.Contains(message!.Fields, field => field is FixField.Integer { Tag: 25000 });
 		Assert.Contains(message.Fields, field => field is FixField.Data { Tag: 25001 });
 	}

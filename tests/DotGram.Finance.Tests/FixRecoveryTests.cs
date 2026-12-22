@@ -30,7 +30,7 @@ public sealed class FixRecoveryTests
 		Assert.False(FixParser.TryParseMessage(wire, out var message, out var error, options));
 		Assert.Null(message);
 		Assert.Equal(invalid.Position, error!.Position);
-		Assert.Equal(invalid.Message, error.Reason);
+		Assert.Equal(invalid.Message, error.Message);
 
 		using var reader = new StringReader(wire);
 		using var stream = new MemoryStream(Encoding.Latin1.GetBytes(wire));
@@ -38,14 +38,14 @@ public sealed class FixRecoveryTests
 		Assert.False(FixParser.TryReadMessage(reader, out message, out error));
 		Assert.Null(message);
 		Assert.Equal(invalid.Position, error!.Position);
-		Assert.Equal(invalid.Message, error.Reason);
+		Assert.Equal(invalid.Message, error.Message);
 		Assert.False(FixParser.TryReadMessage(stream, out message, out error));
 		Assert.Null(message);
 		Assert.Equal(invalid.Position, error!.Position);
-		Assert.Equal(invalid.Message, error.Reason);
+		Assert.Equal(invalid.Message, error.Message);
 		Assert.False(FixParser.TryBuildMessage(wire, fields, out message, out error, options));
 		Assert.Null(message);
 		Assert.Equal(invalid.Position, error!.Position);
-		Assert.Equal(invalid.Message, error.Reason);
+		Assert.Equal(invalid.Message, error.Message);
 	}
 }
