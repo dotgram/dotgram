@@ -279,12 +279,20 @@ static class SlowShapeLadder
 			return;
 		}
 
-		// A shape not yet fixed is held to what it is. A refusal that has become cheaper is the news the record waits for:
-		// it fails, and the fix is to set Linear on the input.
+		// A shape not yet fixed is held to what it is, from above only: a refusal that has become dearer fails. One that has
+		// become cheaper is the news the record waits for, and is said, never failed: a build is not red because the generator
+		// got better. The line says to set Linear on the input, or to lower what is recorded.
+		var tolerance = input.ByTime ? TimeTolerance : Tolerance;
+
 		Assert.True(
-			Math.Abs(exponent - input.Today) <= (input.ByTime ? TimeTolerance : Tolerance),
-			$"{label}: exponent {exponent:F2}, recorded {input.Today:F1}. If the generator work for {input.Item ?? shape.Item} has landed and this is now " +
-			$"at most {LinearBound}, set Linear on this input; otherwise the shape changed and the record is wrong.");
+			exponent <= input.Today + tolerance,
+			$"{label}: exponent {exponent:F2}, recorded {input.Today:F1}: the refusal costs more than it did. The shape changed, or the generator " +
+			$"reads it worse than it did.");
+
+		if (exponent < input.Today - tolerance)
+			write(
+				$"{label}: IMPROVED, exponent {exponent:F2}, recorded {input.Today:F1}. If the generator work for {input.Item ?? shape.Item} has " +
+				$"landed and this is now at most {LinearBound}, set Linear on this input; otherwise record the new exponent.");
 	}
 
 	/// <summary>Writes the table of every ladder where <c>SLOWSHAPES_REPORT</c> names a directory.</summary>
