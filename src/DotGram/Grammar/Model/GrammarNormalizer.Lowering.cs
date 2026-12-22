@@ -1358,8 +1358,17 @@ sealed partial class GrammarNormalizer
 	/// <summary>Binding already reported it; a placeholder keeps lowering going.</summary>
 	static RuleSymbol Unresolved(string name)
 	{
-		return new(name, new GrammarNamespace("<unresolved>", null), Declaration: null);
+		return new(name, new GrammarNamespace(UnresolvedNamespace, null), Declaration: null);
 	}
+
+	/// <summary>Whether a name read where an operand goes resolved to nothing (<see cref="Unresolved"/>), which GRAM3002 has told.</summary>
+	static bool IsUnresolved(Node node)
+	{
+		return node is Node.Element { References: var references } &&
+			references.Any(static symbol => symbol is RuleSymbol { Namespace.Name: UnresolvedNamespace });
+	}
+
+	const string UnresolvedNamespace = "<unresolved>";
 
 	/// <summary>
 	/// Values in `=&gt;` and `when` are host code by the time they get here — rendered by the target

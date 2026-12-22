@@ -1224,10 +1224,17 @@ sealed partial class GrammarBinder
 			// that switches vocabulary, and saying which character is the difference between
 			// a message and a message worth reading. Inside an `@` call this no longer
 			// arises: everything under the `@` is the consumer's C# and is not looked up.
+			// A grammar a referenced assembly's grammar includes is reached inside that grammar:
+			// `Pairs.L.Number`, not `L.Number`. Where the name stands at the end of exactly one
+			// longer path, that path is what was meant.
+			var through = reference.Name.Contains(".") ? Through(ns, reference.Name) : null;
+
 			Report(
 				UndefinedName,
 				$"No rule, parameter or capture named '{reference.Name}'." +
-				(reference.Name.Contains(".")
+				(through is not null
+					? $" '{through}' is one: a grammar included by an included grammar is reached through it (docs/syntax.md §6.7)."
+					: reference.Name.Contains(".")
 					? $" A {HostLanguage} name is reached with '@' — '@{reference.Name}' (docs/syntax.md §2)."
 					: captured
 						? $" '{reference.Name}' is a capture here, and a capture is a value: an operand, a side of " +
@@ -1237,5 +1244,39 @@ sealed partial class GrammarBinder
 						: ""),
 				at);
 		}
+	}
+
+	/// <summary>
+	/// The one rule whose qualified name ends in <paramref name="name"/> on a namespace boundary, by its
+	/// whole path; null where none or several do.
+	/// </summary>
+	string? Through(GrammarNamespace ns, string name)
+	{
+		var global = ns;
+
+		while (global.Parent is { } parent && parent != _standard)
+			global = parent;
+
+		var dot    = name.LastIndexOf('.');
+		var suffix = "." + name.Substring(0, dot);
+		var rule   = name.Substring(dot + 1);
+		var found  = new List<string>();
+		var stack  = new Stack<(GrammarNamespace Namespace, string Path)>();
+
+		foreach (var nested in global.Nested)
+			stack.Push((nested, nested.Name));
+
+		while (stack.Count > 0)
+		{
+			var (current, path) = stack.Pop();
+
+			if (path.EndsWith(suffix, StringComparison.Ordinal) && current.Rules.ContainsKey(rule))
+				found.Add(path + "." + rule);
+
+			foreach (var nested in current.Nested)
+				stack.Push((nested, path + "." + nested.Name));
+		}
+
+		return found.Count == 1 ? found[0] : null;
 	}
 }

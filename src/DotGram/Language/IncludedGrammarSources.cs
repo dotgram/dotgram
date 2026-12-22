@@ -88,14 +88,13 @@ abstract class IncludedGrammarSources
 /// One compilation and its project's files, without the solution around them: a class of another
 /// assembly carries what its <c>[GramSource]</c> says, as the generator wrote it there or a person did.
 /// </summary>
-sealed class CompilationIncludedGrammars(Compilation compilation, Func<string, string?>? file) : IncludedGrammarSources
+sealed class CompilationIncludedGrammars(Func<string, string?>? file) : IncludedGrammarSources
 {
 	public IncludedGrammarChoice Select(GramInclude include)
 	{
-		var placed   = include.Type.DeclaringSyntaxReferences.Any(reference => compilation.ContainsSyntaxTree(reference.SyntaxTree));
 		var resolved = Inline(include) ?? file?.Invoke(GramIncludes.Wanted(include));
 
-		return IncludedGrammarChoice.Of(placed, (include.Portable, null), (resolved, null));
+		return IncludedGrammarChoice.Of(include.Placed, (include.Portable, null), (resolved, null));
 	}
 
 	public override Task<IncludedGrammarChoice> SelectAsync(GramInclude include, CancellationToken cancellationToken)
@@ -214,13 +213,12 @@ sealed class SolutionIncludedGrammars : IncludedGrammarSources
 	public override async Task<IncludedGrammarChoice> SelectAsync(GramInclude include, CancellationToken cancellationToken)
 	{
 		var declared = Declaring(include.Type);
-		var placed   = declared == _project.Id;
 		var carried  = await CarriedAsync(include, declared, cancellationToken).ConfigureAwait(false);
 		var resolved = Inline(include) is { } inline
 			? (inline, null)
 			: await FileAsync(_project, GramIncludes.Wanted(include), Dependencies, cancellationToken).ConfigureAwait(false);
 
-		return IncludedGrammarChoice.Of(placed, carried, resolved);
+		return IncludedGrammarChoice.Of(include.Placed, carried, resolved);
 	}
 
 	/// <summary>

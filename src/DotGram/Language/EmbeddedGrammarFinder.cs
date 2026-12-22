@@ -66,7 +66,7 @@ static class EmbeddedGrammarFinder
 		CancellationToken cancellationToken = default,
 		Func<string, string?>? includedFile = null)
 	{
-		var includes = new CompilationIncludedGrammars(model.Compilation, includedFile);
+		var includes = new CompilationIncludedGrammars(includedFile);
 
 		return Find(model, root, cancellationToken, type => includes.Includes(type)
 			.Where(static item => item.Choice.Text is not null)

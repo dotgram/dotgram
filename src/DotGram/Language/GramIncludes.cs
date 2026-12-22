@@ -12,12 +12,18 @@ namespace DotGram.Language;
 /// <param name="Name">What the including grammar reaches it under: the includer's <c>Alias</c>, its <c>DefaultAlias</c>, or its class name.</param>
 /// <param name="Source">The attribute's argument unresolved — a path or the text — or null where it has none.</param>
 /// <param name="Portable">What the class carries in <c>[GramSource]</c>, which crosses an assembly reference.</param>
+/// <param name="Placed">
+/// Whether the class is of the host's own assembly, not of one it references, however that reference is
+/// handed over: an image, or another project's compilation, as a solution hands it to an editor and to the
+/// generator the editor runs. The one answer the walk's stop and <see cref="GramIncludes.Choose"/> take.
+/// </param>
 readonly record struct GramInclude(
 	INamedTypeSymbol Type,
 	AttributeData    Attribute,
 	string           Name,
 	string?          Source,
-	string?          Portable);
+	string?          Portable,
+	bool             Placed);
 
 /// <summary>
 /// Which grammars a host is built on, and which of a class's attributes is its grammar: the one
@@ -134,7 +140,7 @@ static class GramIncludes
 		{
 			included.Add(include);
 
-			if (!CarriesIncludes(placed: !include.Type.DeclaringSyntaxReferences.IsEmpty, include.Portable))
+			if (!CarriesIncludes(include.Placed, include.Portable))
 				walker.Enter();
 		}
 
@@ -146,14 +152,21 @@ static class GramIncludes
 	/// to go on into what it includes: not where the text it is compiled with carries those already
 	/// (<see cref="CarriesIncludes"/>). A class without a grammar of its own is walked past.
 	/// </summary>
+	/// <remarks>
+	/// The host's bases are its first includes, nearest first. A base not gone on into ends them: a
+	/// class carries its grammar with its own bases' spliced on, as it carries what it includes.
+	/// </remarks>
 	public sealed class Walker
 	{
-		readonly HashSet<string>                            _seen;
-		readonly Queue<(INamedTypeSymbol Type, string? As)> _pending = new();
-		readonly Action<INamedTypeSymbol>?                  _visited;
-		readonly Func<INamedTypeSymbol, INamedTypeSymbol>?  _rebind;
+		readonly IAssemblySymbol?                                     _assembly;
+		readonly HashSet<string>                                      _seen;
+		readonly Queue<(INamedTypeSymbol Type, string? As, bool Base)> _pending = new();
+		readonly Action<INamedTypeSymbol>?                            _visited;
+		readonly Func<INamedTypeSymbol, INamedTypeSymbol>?            _rebind;
 
 		INamedTypeSymbol? _current;
+		bool              _currentIsBase;
+		bool              _basesEnded;
 
 		/// <param name="type">The host whose includes are walked.</param>
 		/// <param name="visited">
@@ -171,26 +184,34 @@ static class GramIncludes
 			Action<INamedTypeSymbol>? visited,
 			Func<INamedTypeSymbol, INamedTypeSymbol>? rebind)
 		{
-			_seen    = new HashSet<string>(StringComparer.Ordinal) { Key(type) };
-			_visited = visited;
-			_rebind  = rebind;
+			_assembly = type.ContainingAssembly;
+			_seen     = new HashSet<string>(StringComparer.Ordinal) { Key(type) };
+			_visited  = visited;
+			_rebind   = rebind;
 
 			for (var above = type.BaseType; above is not null; above = above.BaseType)
-				_pending.Enqueue((above, null));
+				_pending.Enqueue((above, null, true));
 
-			foreach (var named in Named(type))
-				_pending.Enqueue(named);
+			foreach (var (named, alias) in Named(type))
+				_pending.Enqueue((named, alias, false));
 		}
 
 		/// <summary>The next grammar the host is built on; false where there is none.</summary>
 		public bool MoveNext(out GramInclude include)
 		{
+			// The base given last and not gone on into carries the bases above it.
+			if (_current is not null && _currentIsBase)
+				_basesEnded = true;
+
 			_current = null;
 
 			while (_pending.Count > 0)
 			{
-				var (above, called) = _pending.Dequeue();
+				var (above, called, isBase) = _pending.Dequeue();
 				var declared = _rebind?.Invoke(above) ?? above;
+
+				if (isBase && _basesEnded)
+					continue;
 
 				if (!_seen.Add(Key(above)))
 					continue;
@@ -204,8 +225,8 @@ static class GramIncludes
 
 				if (attribute is null)
 				{
-					foreach (var named in Named(declared))
-						_pending.Enqueue(named);
+					foreach (var (named, alias) in Named(declared))
+						_pending.Enqueue((named, alias, false));
 
 					continue;
 				}
@@ -214,8 +235,9 @@ static class GramIncludes
 				// name a grammar is reached under inside yours is your business.
 				var under = called ?? Named(attribute, DefaultAliasArgument);
 
-				_current = declared;
-				include  = new GramInclude(
+				_current       = declared;
+				_currentIsBase = isBase;
+				include        = new GramInclude(
 					above,
 					attribute,
 					under ?? above.Name,
@@ -227,7 +249,11 @@ static class GramIncludes
 						.GetAttributes()
 						.FirstOrDefault(static candidate =>
 							candidate.AttributeClass?.ToDisplayString() == GramSourceAttribute)
-						?.ConstructorArguments.FirstOrDefault().Value as string);
+						?.ConstructorArguments.FirstOrDefault().Value as string,
+
+					// By the assembly and not by the syntax: a class of another project of a solution has
+					// syntax, and is that project's all the same.
+					SymbolEqualityComparer.Default.Equals(above.ContainingAssembly, _assembly));
 
 				return true;
 			}
@@ -243,8 +269,8 @@ static class GramIncludes
 			if (_current is null)
 				throw new InvalidOperationException("Nothing to enter: MoveNext gave no grammar.");
 
-			foreach (var named in Named(_current))
-				_pending.Enqueue(named);
+			foreach (var (named, alias) in Named(_current))
+				_pending.Enqueue((named, alias, false));
 
 			_current = null;
 		}

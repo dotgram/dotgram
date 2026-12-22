@@ -2649,8 +2649,10 @@ sealed class GramGenerator : IIncrementalGenerator
 						: default;
 
 				// Null where the base is in a referenced assembly, which is what makes
-				// a diagnostic in its grammar have nowhere to point (docs/internal/next.md).
-				var at = Place.Of(attribute.ApplicationSyntaxReference is { } reference
+				// a diagnostic in its grammar have nowhere to point (docs/internal/next.md):
+				// another project's compilation handed over as a reference has syntax, but
+				// not this compilation's.
+				var at = Place.Of(include.Placed && attribute.ApplicationSyntaxReference is { } reference
 					? Microsoft.CodeAnalysis.Location.Create(reference.SyntaxTree, reference.Span)
 					: null);
 
@@ -2660,7 +2662,7 @@ sealed class GramGenerator : IIncrementalGenerator
 						ClassName: include.Type.ToDisplayString(),
 						Source:    include.Source,
 						Literal:   spelled == default ? null : spelled.Text,
-						Placed:    at is not null,
+						Placed:    include.Placed,
 						Portable:  include.Portable,
 						Imported:  Imported(include.Type, compilation)),
 					new Site.Base(at, spelled == default ? 0 : spelled.SpanStart)));

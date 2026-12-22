@@ -442,7 +442,9 @@ sealed partial class GrammarNormalizer
 
 				var from = TypeOf(held);
 
-				if (CannotHold(type, from))
+				// A capture of a name that resolved to nothing holds nothing yet: what it would hold is
+				// unknown, and the name is told of already (GRAM3002).
+				if (CannotHold(type, from) && !NodeWalk.Reading(alternative, _recoveries).Any(IsUnresolved))
 					Report(
 						ConstructionTypeMismatch,
 						$"'{rule.Name}' is declared {type} and hands back '{name}', which holds {from}. Capture what " +
