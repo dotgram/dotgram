@@ -185,29 +185,23 @@ quickinfo 14:17 span=14:17+1
   icon IntellisenseKeyword
   text DotGram ']': element set: one input item, as in ['a'..'z' | '_']
 quickinfo 15:1 span=15:1+4
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon Method
   text Rows = Row* recover eol
   text Show referenced rules
   hidden Referenced rule:\nRow  = ['a'..'z']
 quickinfo 15:6 span=15:6+1
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon IntellisenseKeyword
   text DotGram '=': a rule's definition, or a rebinding 'A = B'
 quickinfo 15:8 span=15:8+3
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon Method
   text Row  = ['a'..'z']
 quickinfo 15:11 span=15:11+1
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon IntellisenseKeyword
   text DotGram '*': repetition: zero or more
 quickinfo 15:13 span=15:13+7
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon IntellisenseKeyword
   text DotGram keyword recover: a repetition that survives a bad element: 'X* recover Sync' skips to Sync and goes on; '=> @Factory(...)' builds the rejected element
 quickinfo 15:21 span=15:21+3
-  text GRAM5024: This grammar is carried deferred, where the generator would have chosen Immediate: it recovers. The deferred carrier records what is read and builds the values once the parse is accepted, which is slower than building them as they are read. To keep Immediate, change what is named here; to keep this carrier, set Carrier = GramCarrier.Deferred, which silences this.
   icon IntellisenseKeyword
   text DotGram built-in rule eol: one line ending: "\\r\\n", "\\n" or "\\r"
 quickinfo 17:1 span=17:1+89

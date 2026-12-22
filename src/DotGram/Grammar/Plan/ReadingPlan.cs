@@ -133,8 +133,7 @@ sealed class CarrierPlan
 
 	/// <summary>
 	/// What the immediate carrier would say of a machine that has no readers, where the file has no
-	/// reader at all and the immediate carrier was asked for, by name or by leaving the choice to the
-	/// generator; null otherwise.
+	/// reader at all and the immediate carrier was asked for by name; null otherwise.
 	/// </summary>
 	public string? WouldRefuse { get; init; }
 }

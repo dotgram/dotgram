@@ -37,7 +37,8 @@ sealed partial class Machine
 	/// </summary>
 	public bool CanDirect(IReadOnlyList<Publication> publications)
 	{
-		Refusal = null;
+		Refusal            = null;
+		RefusedForRecovery = false;
 
 		if (publications.Count == 0)
 			return Refused(null, "there is nothing published");
@@ -72,6 +73,9 @@ sealed partial class Machine
 	/// (GRAM5005) rather than left to run there silently.
 	/// </remarks>
 	public (RuleSymbol? Rule, string Why)? Refusal { get; private set; }
+
+	/// <summary>Whether <see cref="Refusal"/> is a repetition marked <c>recover</c> the methods do not read yet.</summary>
+	public bool RefusedForRecovery { get; private set; }
 
 	bool Refused(RuleSymbol? rule, string why)
 	{
@@ -136,7 +140,11 @@ sealed partial class Machine
 					if (_graph.Recoveries.TryGetValue(node, out var recovery))
 					{
 						if (UnreadRecovery(root, rule, node) is { } unread)
+						{
+							RefusedForRecovery |= Refusal is null;
+
 							return Refused(rule, unread);
+						}
 
 						bodies.Add(recovery.Sync);
 					}
@@ -239,7 +247,7 @@ sealed partial class Machine
 	/// it. A call only hands up what its rule built at its own end; a bad element is built where
 	/// it is stepped over, past which the turn it stands in is settled by construction.
 	/// </summary>
-	internal string? RecoveryRefusal()
+	internal (RuleSymbol? Rule, string Why)? RecoveryRefusal()
 	{
 		const string Why = "it recovers";
 
@@ -248,14 +256,14 @@ sealed partial class Machine
 
 		foreach (var pair in _recoveries)
 			if (!_recoveryReads.ContainsKey(pair.Key))
-				return Why;
+				return (null, Why);
 
 		var commit = Commit.Of(_graph, _settings.Replay ?? Replay.Of(_graph));
 
 		foreach (var site in commit.Sites)
 			if (site.Node is Node.Construct && _rules.Contains(site.Owner) &&
 				!(commit.TryGet(site.Node, out var point) && point.Kind == Commit.Kind.Rule))
-				return $"it recovers, and a construction of '{site.Owner.Name}' is not settled at the rule's end (Commit)";
+				return (site.Owner, $"it recovers, and a construction of '{site.Owner.Name}' is not settled at the rule's end");
 
 		return null;
 	}

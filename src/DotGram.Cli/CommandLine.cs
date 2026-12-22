@@ -50,7 +50,9 @@ readonly record struct Option(ItemKind Kind, string? Name, string? Value, Argume
 /// The one place the argument vector is read: response files expanded, each argument told for what
 /// it is, the command told. Everything after it works on a <see cref="Command"/>.
 /// </summary>
-[Gram("CommandLine.gram")]
+// Deferred by name: ResponseText gathers every word of a response file into one array, which the
+// immediate carrier does not carry, and a response file is a few hundred bytes read once a run.
+[Gram("CommandLine.gram", Carrier = GramCarrier.Deferred)]
 static partial class CommandLine
 {
 	/// <summary>The options that take the next argument as their value, whatever it begins with.</summary>

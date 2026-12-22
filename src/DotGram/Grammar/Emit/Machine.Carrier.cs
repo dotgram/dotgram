@@ -354,6 +354,12 @@ sealed partial class Machine
 	/// <summary>Why the carrier asked for was not the one used, or null.</summary>
 	public string? CarrierRefusal { get; private set; }
 
+	/// <summary>The same, one reason at a time with the rule it names: empty where the carrier was not refused.</summary>
+	public IReadOnlyList<(RuleSymbol? Rule, string Why)> CarrierRefusals { get; private set; } = [];
+
+	/// <summary>Whether a rule of this machine builds a value: one it declares a type for, or one it constructs.</summary>
+	internal bool BuildsValues => _rules.Any(rule => _graph.Types.ContainsKey(rule) || _factories.TryGetValue(rule, out var made) && made.Count > 0);
+
 	/// <summary>What the gates say of a machine: the rules whose constructions may run for a reading that does not stand.</summary>
 	/// <param name="Building">The rules it builds.</param>
 	/// <param name="Replayed">Those of them read for derivations that may not stand, the ones to look at first.</param>
@@ -800,10 +806,13 @@ sealed partial class Machine
 			{
 				var asked = new ImmediateCarrier(this);
 
-				if (asked.Refuses() is { } why)
-					CarrierRefusal = why;
-				else
+				var reasons = asked.Refusals();
+
+				if (reasons.Count == 0)
 					return field = asked;
+
+				CarrierRefusals = reasons;
+				CarrierRefusal  = string.Join("; ", reasons.Select(static one => one.Why));
 			}
 
 			return field = new TapeCarrier(this);

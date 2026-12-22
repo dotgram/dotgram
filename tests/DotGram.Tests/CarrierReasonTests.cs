@@ -268,7 +268,8 @@ public sealed class CarrierReasonTests
 		var fallback = Assert.Single(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
 
 		Assert.Equal(GramSeverity.Info, fallback.Severity);
-		Assert.Contains("ParseS [whole] is carried deferred, where the generator would have chosen Immediate", fallback.Message, StringComparison.Ordinal);
+		Assert.Contains("ParseS [whole] is carried deferred instead of Immediate, the default", fallback.Message, StringComparison.Ordinal);
+		Assert.Contains("To get Immediate, change 'S'", fallback.Message, StringComparison.Ordinal);
 		Assert.Contains("'S' gathers two members onto one stack", fallback.Message, StringComparison.Ordinal);
 
 		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
@@ -371,7 +372,7 @@ public sealed class CarrierReasonTests
 		var message  = said.GetMessage();
 
 		Assert.Equal(DiagnosticSeverity.Info, said.Severity);
-		Assert.Contains("carried deferred, where the generator would have chosen Immediate", message, StringComparison.Ordinal);
+		Assert.Contains("ParseStart [whole] is read by the engine rather than by methods, and carried deferred instead of Immediate", message, StringComparison.Ordinal);
 		Assert.Contains("'@Rest' cannot be read by methods because it is an external recognizer that keeps a value", message, StringComparison.Ordinal);
 		Assert.Contains("a recognizer of the host that only moves the position", message, StringComparison.Ordinal);
 		Assert.StartsWith("Start", said.Location.SourceTree!.GetText(TestContext.Current.CancellationToken).ToString(said.Location.SourceSpan), StringComparison.Ordinal);
@@ -425,6 +426,92 @@ public sealed class CarrierReasonTests
 		Assert.DoesNotContain(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
 	}
 
+	/// <summary>
+	/// The carrier's refusal is said at the rule it names, not at the publication's: <c>Inner</c>
+	/// gathers two members onto one stack, and <c>S</c>, which publishes it, does nothing wrong.
+	/// </summary>
+	[Fact]
+	public void A_refusal_is_said_at_the_rule_it_names()
+	{
+		const string grammar =
+			"X : @string = t: ['a'..'z'] => @(t)\n" +
+			"Inner : @string = a: X* & ';' & b: X* => @(string.Concat(a) + string.Concat(b))\n" +
+			"S : @string = '<' & i: Inner & '>' & eof => @(i)\n" +
+			"parse S\n";
+
+		var said = Assert.Single(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
+
+		Assert.StartsWith("Inner", At(grammar, said), StringComparison.Ordinal);
+		Assert.Contains("'Inner' gathers two members onto one stack", said.Message, StringComparison.Ordinal);
+		Assert.Contains("To get Immediate, change 'Inner'", said.Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>Two rules refused for two reasons are told twice, each at its own rule.</summary>
+	[Fact]
+	public void Two_refused_rules_are_told_once_each_at_each()
+	{
+		const string grammar =
+			"Where : @SourceSpan = ['a'..'z']\n" +
+			"E : @SourceSpan[] = items: Where+ => @(items)\n" +
+			"X : @string = t: ['0'..'9'] => @(t)\n" +
+			"Inner : @string = a: X* & ';' & b: X* => @(string.Concat(a) + string.Concat(b))\n" +
+			"S : @string = e: E & ':' & i: Inner & eof => @(i)\n" +
+			"parse S\n";
+
+		var said = Told(grammar).Where(static one => one.Id == GramCompiler.CarrierFallback).ToList();
+
+		Assert.Equal(2, said.Count);
+		Assert.Contains(said, one => At(grammar, one).StartsWith("Where", StringComparison.Ordinal) && one.Message.Contains("'Where' is an extent", StringComparison.Ordinal));
+		Assert.Contains(said, one => At(grammar, one).StartsWith("Inner", StringComparison.Ordinal) && one.Message.Contains("'Inner' gathers two members", StringComparison.Ordinal));
+	}
+
+	/// <summary>
+	/// A grammar on the engine that builds a value is told why it is not read by methods, at the rule
+	/// the reason names; one that builds nothing has nothing the carrier would build later, and one
+	/// that recovers where the methods do not read it yet has no rule to change: neither is told.
+	/// </summary>
+	[Fact]
+	public void The_engine_is_told_only_where_the_grammar_builds_and_has_a_rule_to_change()
+	{
+		const string valued = "Word : @string = t: ['a'..'z']+ => @(t)\nStart : @string = p: Word & peek: ?=Word & eof => @(p)\nparse Start\n";
+
+		var said = Assert.Single(Told(valued), static one => one.Id == GramCompiler.CarrierFallback);
+
+		Assert.Contains("ParseStart [whole] is read by the engine rather than by methods", said.Message, StringComparison.Ordinal);
+		Assert.Contains("'Start' cannot be read by methods because it captures what a lookahead saw", said.Message, StringComparison.Ordinal);
+		Assert.StartsWith("Start", At(valued, said), StringComparison.Ordinal);
+
+		foreach (var grammar in new[]
+		{
+			"Word = ['a'..'z']+\nStart = Word & peek: ?=Word & eof\nparse Start\n",
+			"Row = ['a'..'z']\nRows = Row* recover eol\nparse Rows\n",
+			"Row : @string = t: ['a'..'z']+ => @(t)\nRows : @string[] = r: Row* recover eol & eof => @(r)\nparse Rows : @string[]\n",
+		})
+			Assert.DoesNotContain(Told(grammar), static one => one.Id == GramCompiler.CarrierFallback);
+	}
+
+	/// <summary>Over kinds a machine on the engine is GRAM5005's, a warning on the same rule: it is not said twice.</summary>
+	[Theory]
+	[InlineData("trivia = { ' '* }\nnamespace Lex\n{\n\ttrivia = none\n\tNum : @int = ['0'..'9']+ => @(int.Parse(parserText))\n}\nStart : @int = v: Lex.Num & peek: ?=Lex.Num & Lex.Num & eof => @(v)\nparse Start\n")]
+	[InlineData("trivia = { ' '* }\nnamespace Lex\n{\n\ttrivia = none\n\tNum : @int = ['0'..'9']+ => @(int.Parse(parserText))\n}\nRow : @int = v: Lex.Num & ';' => @(v)\nStart : @string = r: Row* recover ';' & '.' & eof => @(string.Join(\",\", r))\nparse Start\n")]
+	public void Over_kinds_the_engine_is_said_by_GRAM5005_alone(string grammar)
+	{
+		var told = Told(grammar, lexical: true);
+
+		Assert.Contains(told, static one => one.Id == "GRAM5005");
+		Assert.DoesNotContain(told, static one => one.Id == GramCompiler.CarrierFallback);
+	}
+
+	/// <summary>A machine kept off the methods by an option, not by the grammar, is not told.</summary>
+	[Fact]
+	public void A_machine_kept_off_the_methods_by_an_option_is_not_told()
+	{
+		const string grammar =
+			"X : @string = t: ['a'..'z'] => @(t)\nS : @string = a: X* & ';' & b: X* & eof => @(string.Concat(a) + string.Concat(b))\nparse S\n";
+
+		Assert.DoesNotContain(Told(grammar, direct: false), static one => one.Id == GramCompiler.CarrierFallback);
+	}
+
 	// ── Helpers ──────────────────────────────────────────────────────────────
 
 	static void Warned(IReadOnlyList<Diagnostic> told, string rule)
@@ -474,9 +561,16 @@ public sealed class CarrierReasonTests
 	}
 
 	static IReadOnlyList<GramDiagnostic> Told(
-		string grammar, CarrierKind carrier = CarrierKind.Auto, bool trace = false, bool buffered = false)
+		string grammar, CarrierKind carrier = CarrierKind.Auto, bool trace = false, bool buffered = false, bool lexical = false,
+		bool direct = true)
 	{
-		return Compiled(grammar, carrier, trace, buffered).Diagnostics;
+		return Compiled(grammar, carrier, trace, buffered, lexical, direct).Diagnostics;
+	}
+
+	/// <summary>The grammar's text where a diagnostic is said.</summary>
+	static string At(string grammar, GramDiagnostic said)
+	{
+		return grammar.Substring(said.Position, said.Length);
 	}
 
 	static string Source(string grammar, CarrierKind carrier)
@@ -484,7 +578,8 @@ public sealed class CarrierReasonTests
 		return Assert.Single(Compiled(grammar, carrier).Sources).Text;
 	}
 
-	static GramCompilation Compiled(string grammar, CarrierKind carrier, bool trace = false, bool buffered = false)
+	static GramCompilation Compiled(
+		string grammar, CarrierKind carrier, bool trace = false, bool buffered = false, bool lexical = false, bool direct = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
 		{
@@ -493,6 +588,8 @@ public sealed class CarrierReasonTests
 			Carrier       = carrier,
 			Trace         = trace,
 			BufferedInput = buffered,
+			Lexical       = lexical,
+			Direct        = direct,
 		});
 
 		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
