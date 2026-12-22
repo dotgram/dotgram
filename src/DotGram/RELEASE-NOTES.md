@@ -1,5 +1,9 @@
 ﻿0.5.0 (unreleased)
 
+BREAKING CHANGES, and what to write instead
+
+- The ParserLimits of a generated class declares MaxBufferedInputLength and WithMaxBufferedInputLength only where a reading that shares those limits holds its input in a buffer — a TextReader, a Stream, a reader over segments. A class that reads only whole strings and arrays had them, and they bounded nothing; there they are gone, and a call to either does not compile. Drop it: MaxExtraStacks and WithMaxExtraStacks are where they were, and a class with a buffered reading has all four.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0, except where a line names what 0.4.0 itself brought, such as GRAM5021 and the counted rules, which 0.3.0 did not have. A CORRECTED line says what holds where a published 0.4.0 entry does not.
