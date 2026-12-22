@@ -513,12 +513,15 @@ while the value has type `@DateOnly`.
 A capture cannot take a type: a group and a call are allowed on its right
 (`value: (A & B)`, `y: Digits(4)`), and those are recognizers, not types.
 
-A capture of braces around a call of a rule that builds a value holds what a capture of the
-call would: `n: { Number }` holds `Number`'s value, as `n: Number` does, and so do
-`n: { ?=Number }` and `n: ?={ Number }`, as `n: ?=Number` does (§3.4). Braces have the same
-value as what they hold (§11); they only commit. Braces around anything else are captured as
-the same thing without them would be: `t: { Number & none }`, a group of two parts, is the
-text it matched.
+Braces (§3.2) have the same value as what they hold; they only commit. So a capture of
+braces holds what a capture of their content would, at any depth of braces. A capture of
+braces around a call of a rule that builds a value holds that value: `n: { Number }` holds
+`Number`'s value, as `n: Number` does. A capture of braces around a positive lookahead holds
+what the captured lookahead would (§3.4): `n: { ?=Number }` and `n: ?={ Number }` hold
+`Number`'s value, as `n: ?=Number` does, and `t: { ?=Text }`, at a rule whose value is its
+text, holds the text the lookahead saw, as `t: ?=Text` does. A captured `{ ?!X }` holds `""`,
+as `?!X` does. Braces around anything else are captured as the same thing without them
+would be: `t: { Number & none }`, a group of two parts, is the text it matched.
 
 **A capture may be called anything the grammar can spell, C#'s own words included.** A
 capture becomes a parameter of the method a `=>` compiles into, and one named `using`,

@@ -919,12 +919,13 @@ sealed partial class GrammarNormalizer
 	}
 
 	/// <summary>
-	/// Every capture of braces around a call of a rule that builds a value, taken inside them: <c>q: { X }</c> is
-	/// <c>{ q: X }</c>, and <c>q: ?={ X }</c> is <c>q: ?=X</c>.
+	/// Every capture of braces around a call of a rule that builds a value, or around a positive lookahead, taken inside
+	/// them: <c>q: { X }</c> is <c>{ q: X }</c>, <c>q: { ?=Y }</c> is <c>{ q: ?=Y }</c>, and <c>q: ?={ X }</c> is
+	/// <c>q: ?=X</c>.
 	/// </summary>
 	/// <remarks>
 	/// <para>
-	/// <c>{ X }</c> has the same matches and value as <c>X</c> (§11), and so a capture of it holds what a capture of
+	/// <c>{ X }</c> has the same matches and value as <c>X</c> (§3.2), and so a capture of it holds what a capture of
 	/// <c>X</c> would. A capture holds a rule's value where it stands right at the call (<see cref="CaptureLayout.ValuedCall"/>),
 	/// and outside the braces it held the text the call matched: a <c>=&gt;</c> that handed it on as the rule's type did not
 	/// compile. Inside, it stands on the same span and is written when the call succeeds, as it was, and the braces still
@@ -933,11 +934,15 @@ sealed partial class GrammarNormalizer
 	/// <para>
 	/// A positive lookahead is committed to the first reading it finds (what it leaves behind is dropped when it succeeds),
 	/// so braces right inside one add nothing, and a captured lookahead at braces is the captured lookahead at the call that
-	/// holds the call's value (§3.4, §3.5).
+	/// holds the call's value (§3.4, §3.5). Braces around a positive lookahead, whatever it looks at, are taken inside for
+	/// the same reason as at a call: a captured lookahead holds what it saw, while the braces around it match no text, so a
+	/// capture of them held empty text. A negative lookahead sees nothing it can hand on, and its capture is empty text
+	/// either way: it is left as written.
 	/// </para>
 	/// <para>
 	/// Here, once each rule's value is decided and before anything reads the captures, because what is entered is decided
-	/// by whether the call builds a value: a capture of braces around text is text either way and is left as written.
+	/// by whether the call builds a value: a capture of braces around any other text is text either way and is left as
+	/// written.
 	/// </para>
 	/// </remarks>
 	void CaptureInsideBraces()
@@ -974,8 +979,8 @@ sealed partial class GrammarNormalizer
 			_bodies[rule] = body;
 		}
 
-		// Whether the node is a call of a rule that builds a value, or a positive lookahead at one, under braces and bindings
-		// with braces somewhere on the way.
+		// Whether the node is a call of a rule that builds a value, or any positive lookahead, under braces and bindings with
+		// braces somewhere on the way; or a positive lookahead at braces around such a call.
 		bool Valued(Node node, bool braced)
 		{
 			if (DeepStack.Low)
@@ -986,8 +991,8 @@ sealed partial class GrammarNormalizer
 				Node.Call(var called, _)       => braced && BuildsValue(called),
 				Node.Atomic(var body)          => Valued(body, braced: true),
 				Node.Bind(_, var body, _)      => Valued(body, braced),
-				Node.Lookahead(true, var seen) => Unbraced(seen) is Node.Call(var called, _) &&
-					(braced || seen is Node.Atomic) && BuildsValue(called),
+				Node.Lookahead(true, var seen) => braced ||
+					seen is Node.Atomic && Unbraced(seen) is Node.Call(var called, _) && BuildsValue(called),
 				_                              => false,
 			};
 		}

@@ -198,8 +198,9 @@ against the grammar's line (`GRAM4056`), rather than by the C# compiler in the g
 Braces change nothing in what a capture holds: `{ X }` has the value `X` has, and a capture of it
 holds what a capture of `X` would. So `items: { Item }*` collects an array, as `items: Item*` does
 (0.3.0 gave the text), and `q: { ?=Item }` holds `Item`'s value, as `q: ?=Item` does (0.3.0 gave
-empty text). To keep the text of a call that builds a value, capture a group of more than the call:
-`q: { Item & none }`.
+empty text). A lookahead at text is no different: `t: { ?=Text }` holds the text the lookahead saw,
+as `t: ?=Text` does. To keep the text of a call that builds a value, capture a group of more than the
+call: `q: { Item & none }`.
 
 ## Construction: `=>`
 

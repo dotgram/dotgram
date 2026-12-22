@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 
 using DotGram.Grammar;
 
@@ -7,7 +8,7 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// §11, §3.5: <c>{ X }</c> has the same matches and value as <c>X</c>, so a capture of it holds what a
+/// §3.2, §3.5: <c>{ X }</c> has the same matches and value as <c>X</c>, so a capture of it holds what a
 /// capture of <c>X</c> would: the value of a rule that builds one, of that rule's type, and text where
 /// <c>X</c> is text. The braces were read as text, and the generated code did not compile where the
 /// value was handed on (CS0029, CS1503).
@@ -46,7 +47,7 @@ public sealed class AtomicCaptureTypeTests
 		var group = EmittedCode.Match(assembly, "Grammar", "TryParseGroup", "(ab cd e)");
 
 		Assert.True(group.IsSuccess, group.Error);
-		Assert.Equal(3, ((System.Array)group.Value!).Length);
+		Assert.Equal(3, ((Array)group.Value!).Length);
 	}
 
 	/// <summary>
@@ -75,8 +76,9 @@ public sealed class AtomicCaptureTypeTests
 
 	/// <summary>
 	/// Whatever else stands around the braces and inside them that leaves the value as it is: a
-	/// parenthesized group, braces in braces, a binding, a repetition the capture collects under,
-	/// and a lookahead.
+	/// parenthesized group, braces in braces, a binding, a repetition the capture collects under —
+	/// an array, handed to a method or back whole — an option, null where it took nothing, and a
+	/// lookahead.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Readings))]
@@ -86,12 +88,16 @@ public sealed class AtomicCaptureTypeTests
 			Items +
 			"""
 
+			Letter : @Item   = w: ['a'..'z'] => @(new Item(Shown(w)))
 			Parens : @string = kids: ({ Words }) & ';' => @(Joined(kids))
 			Inside : @string = kids: { (Words) } & ';' => @(Joined(kids))
 			Twice  : @string = kids: { { Words } } & ';' => @(Joined(kids))
 			Bound  : @string = kids: { $q: Words } & ';' & $q => @(Joined(kids))
 			Binds  : @string = kids: $q: { Words } & ';' & $q => @(Joined(kids))
 			Each   : @string = (kid: { Word } & ';')* => @(Joined(kid))
+			Many   : @string = kids: { Letter }* & ';' => @(Joined(kids))
+			Items  : @Item[] = kids: { Letter }* => @(kids)
+			Maybe  : @string = kid: { Word }? & ';' => @(kid is null ? "null" : kid.Text)
 			Looked : @string = kid: ?={ Word } & Word => @(kid.Text)
 			InLook : @string = kid: { ?=Word } & Word => @(kid.Text)
 			parse Parens
@@ -100,6 +106,9 @@ public sealed class AtomicCaptureTypeTests
 			parse Bound
 			parse Binds
 			parse Each
+			parse Many
+			parse Items
+			parse Maybe
 			parse Looked
 			parse InLook
 			""", carrier, direct, buffered, Host);
@@ -110,8 +119,43 @@ public sealed class AtomicCaptureTypeTests
 		LookaheadValueCaptureTests.Same(assembly, "TryParseBound", "ab cd;ab cd", "ab|cd", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseBinds", "ab cd;ab cd", "ab|cd", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseEach", "ab;cd;", "ab|cd", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseMany", "abc;", "a|b|c", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseMaybe", "ab;", "ab", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseMaybe", ";", "null", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseLooked", "ab", "ab", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseInLook", "ab", "ab", buffered);
+
+		var items = EmittedCode.Match(assembly, "Grammar", "TryParseItems", "abc");
+
+		Assert.True(items.IsSuccess, items.Error);
+		Assert.Equal(3, ((Array)items.Value!).Length);
+	}
+
+	/// <summary>
+	/// A rule built by no <c>=&gt;</c> is the record of its captures, and a member captured at braces around a call
+	/// that builds a value is of that value's type, as it is without the braces: <c>Kid</c> is an <c>Item</c>, not
+	/// the text <c>Word</c> matched.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Readings))]
+	public void A_record_member_captured_at_braces_has_the_values_type(CarrierKind carrier, bool direct, bool buffered)
+	{
+		var assembly = EmptyRunCaptureTests.Compile(
+			Item +
+			"""
+
+			Box = '<' & kid: { Word } & '>'
+			parse Box
+			""", carrier, direct, buffered, Host);
+
+		var box = EmittedCode.Match(assembly, "Grammar", "TryParseBox", "<ab>");
+
+		Assert.True(box.IsSuccess, box.Error);
+
+		var kid = box.Value!.GetType().GetProperty("Kid")!;
+
+		Assert.Equal("Item", kid.PropertyType.Name);
+		Assert.Equal("ab", kid.PropertyType.GetProperty("Text")!.GetValue(kid.GetValue(box.Value)));
 	}
 
 	/// <summary>
@@ -132,16 +176,37 @@ public sealed class AtomicCaptureTypeTests
 			Texted   : @string = t: { T } & ';' => @(Shown(t))
 			Several  : @string = t: { Word & '=' & Word } & ';' => @(Shown(t))
 			Kept     : @string = t: { Word & none } & ';' => @(Plain(t))
+			Looked   : @string = t: { ?=T } & T & ';' => @(Shown(t))
+			Nested   : @string = t: { { ?={ T } } } & T & ';' => @(Shown(t))
+			LookPat  : @string = t: { ?=(['a'..'z']+) } & T & ';' => @(Shown(t))
+			LookBind : @string = t: { $q: ?=T } & T & ';' => @(Shown(t))
+			LookEach : @string = (t: { ?=T } & T)* & ';' => @(Shown(t))
+			Refused  : @string = t: { ?!'x' } & T & ';' => @(Plain(t))
+			Refused2 : @string = t: { { ?!{ 'x' } } } & T & ';' => @(Plain(t))
 			parse Pattern
 			parse Texted
 			parse Several
 			parse Kept
+			parse Looked
+			parse Nested
+			parse LookPat
+			parse LookBind
+			parse LookEach
+			parse Refused
+			parse Refused2
 			""", carrier, direct, buffered, Host);
 
 		LookaheadValueCaptureTests.Same(assembly, "TryParsePattern", "ab-;", "ab-", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseTexted", "ab-;", "ab-", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseSeveral", "ab=cd;", "ab=cd", buffered);
 		LookaheadValueCaptureTests.Same(assembly, "TryParseKept", "ab;", "ab", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseLooked", "ab-;", "ab-", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseNested", "ab-;", "ab-", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseLookPat", "ab-;", "ab", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseLookBind", "ab-;", "ab-", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseLookEach", "ab-cd-;", "ab-cd-", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseRefused", "ab-;", "", buffered);
+		LookaheadValueCaptureTests.Same(assembly, "TryParseRefused2", "ab-;", "", buffered);
 	}
 
 	/// <summary>
@@ -174,7 +239,7 @@ public sealed class AtomicCaptureTypeTests
 			"""");
 
 		var type  = assembly.GetType("Atomic")!;
-		var group = (System.Array)type.GetMethod("ParseGroup", [typeof(string)])!.Invoke(null, ["(ab cd e)"])!;
+		var group = (Array)type.GetMethod("ParseGroup", [typeof(string)])!.Invoke(null, ["(ab cd e)"])!;
 
 		Assert.Equal(3, group.Length);
 		Assert.Equal("AB", type.GetMethod("ParseBody", [typeof(string)])!.Invoke(null, ["<ab>"]));
