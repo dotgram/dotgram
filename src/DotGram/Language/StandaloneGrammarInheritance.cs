@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -145,20 +145,10 @@ static class StandaloneGrammarInheritance
 		var documents = new HashSet<DocumentId> { hostDocument!.Id };
 		var included  = new List<StandaloneIncludedGrammar>();
 
-		// Every class the walk passes is watched, a base without a grammar too: it may be
-		// given one, or a [GramInclude], and then what is included changes.
-		void Watch(INamedTypeSymbol type)
-		{
-			foreach (var declaration in type.DeclaringSyntaxReferences)
-				if (solution.GetDocumentId(declaration.SyntaxTree) is { } declared)
-				{
-					documents.Add(declared);
-					projects.Add(declared.ProjectId);
-				}
-		}
-
 		// Each include as the generator compiles it here (GramIncludes.Choose), a class of another
-		// project with what that project would carry; what each answer read is followed.
+		// project with what that project would carry; what each answer read is followed, and every
+		// class the walk passes, a base without a grammar too: it may be given one, or a
+		// [GramInclude], and then what is included changes.
 		var sources = SolutionIncludedGrammars.For(project);
 
 		// The host's own declarations first: an include written on another part of the class is the class's.
@@ -166,10 +156,8 @@ static class StandaloneGrammarInheritance
 			if (solution.GetDocumentId(declaration.SyntaxTree) is { } part)
 				documents.Add(part);
 
-		var rebind = await sources.RebinderAsync(cancellationToken).ConfigureAwait(false);
-
-		foreach (var include in GramIncludes.Walk(host, Watch, rebind))
-			if (await sources.SelectAsync(include, cancellationToken).ConfigureAwait(false) is { Text: { } text } choice)
+		foreach (var (include, choice) in await sources.IncludesAsync(host, cancellationToken).ConfigureAwait(false))
+			if (choice.Text is { } text)
 				included.Add(new StandaloneIncludedGrammar(include.Name, text, choice.FilePath));
 
 		var (read, touched) = sources.Dependencies.Snapshot();

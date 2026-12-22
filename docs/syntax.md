@@ -3413,7 +3413,10 @@ compiled — `[GramSource("…")]` — and an include across a project reference
 the type it already names. A class of a referenced assembly is always read from there: it is
 the grammar the assembly was compiled from, and a `.gram` file of the same name in this project
 is somebody else's — a fixture, a copy — and is not read in its place (`GRAM0017`, information,
-says so where the two differ). A class compiled in this project is read from its file, so that a
+says so where the two differ). What it carries is its grammar with what that grammar includes already
+spliced on, under the names it gave them, so what it includes comes along inside it: a library class
+`Pairs` that includes `Lexemes` as `L` gives its includer `Pairs.L.Number`, and the walk of the
+includer's includes does not go on into `Lexemes` to splice it a second time beside it. A class compiled in this project is read from its file, so that a
 diagnostic points at something somebody can edit. It costs the size of the grammar, and it follows
 what the class already says: a host that is public, with every class around it, carries its
 grammar and one nobody outside can name does not, and `[Gram(ExportGrammar = …)]` says otherwise where that guess
