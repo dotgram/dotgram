@@ -105,13 +105,9 @@ right as it stands, silence that one number at the narrowest place, with the rea
 
 0.4.0 sees more of the shapes that make a refused input cost exponential time, and says so:
 
-- **`GRAM4052`** reads braces as what they hold where they read one way — so `T+` over
-  `T = { ['a'..'z']+ } | any` is told — and a rule that calls itself one level deep, and the trivia a
-  word that builds its value from its pieces reads between them. Each such grammar took seconds on a
-  refused input before; rewrite the repetition so that each text has one reading.
-- **`GRAM5004`**, over tokens: a token reached past a seam on one way and touching what is before it on
-  another (`'(' & Word? ~ Num`) leaves the grammar read over characters. Give the token one spacing on
-  every way ([reading over tokens](../language/06-lexical.md#a-grammar-that-cannot-be-cut)).
+- **`GRAM4052`** reads braces as what they hold where they read one way, so `T+` over
+  `T = { ['a'..'z']+ } | any` is told. Such a grammar took seconds on a refused input before; rewrite the
+  repetition so that each text has one reading.
 
 These shapes are explained, each with its rewrite run, in
 [Writing grammars that stay fast](../language/18-fast-grammars.md).

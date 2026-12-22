@@ -318,6 +318,6 @@ ParseWhole("f(1,, 2)") → refused
 | a rule coming back to itself past a hook, no chain | `GRAM5021`, error | the hook after the call back, braced `trivia`, or `@Op:+` |
 
 `GRAM4054`'s own analysis is held to a budget; a grammar that reaches it is told so (`GRAM4068`,
-information), and the parser is correct either way. A refusal that is still slow on a grammar the build
+a warning), and the parser is correct either way. A refusal that is still slow on a grammar the build
 says nothing about is worth a trace build: `GramProfile` counts each rule
 ([`syntax.md` §6.9](../../syntax.md#69-tracing-a-grammar)).

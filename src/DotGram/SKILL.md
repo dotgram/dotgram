@@ -1003,10 +1003,10 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM4018` | a rule nothing reaches, and so nothing compiled — publish it or delete it |
 | `GRAM4051` | `trivia` without braces beside a class that reads its characters: write `trivia = { … }` |
 | `GRAM4052` | a repetition reads some text two ways, exponential on refusal — usually `eol` beside an empty line: `{ eol }`; braces count only where they read one way |
-| `GRAM4068` | information: the analysis behind `GRAM4054` stopped at its budget; the parser is correct, nothing to do |
+| `GRAM4068` | warning: the analysis behind `GRAM4054` stopped at its budget; the parser is correct, nothing to do |
 | `GRAM5001` | a publication got no reader overload, and why |
 | `GRAM5002` | a repetition can begin with the same input as what follows it |
-| `GRAM5004` | `Lexical = true` not given: the grammar is read over characters, correct and slower — often a token reached past a seam one way and touching another (`'(' & Word? ~ Num`): give it one spacing on every way |
+| `GRAM5004` | `Lexical = true` asked for and the grammar cannot be cut in two: it is read over characters, correct and slower; the message names what stood in the way |
 | `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
 | `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
 
