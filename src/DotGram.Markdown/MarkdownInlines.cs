@@ -11,6 +11,7 @@ namespace DotGram.Markdown;
 /// can carry: the deferred carrier reads this grammar about three times slower. A recognizer that
 /// kept a value would be such a change, which is why the recognizers here only measure.
 /// </remarks>
+[GramInclude(typeof(MarkdownHtml), Alias = "Html")]
 [Gram(Carrier = GramCarrier.Immediate)]
 static partial class MarkdownInlines
 {

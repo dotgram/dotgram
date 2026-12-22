@@ -74,7 +74,7 @@ public sealed class AutolinkAndRawHtmlTests
 	[InlineData("a <!> c",                     "<p>a &lt;!&gt; c</p>\n")]
 	[InlineData("a <!b c",                     "<p>a &lt;!b c</p>\n")]
 	// One that is not closed leaves the ones after it to be read.
-	[InlineData("<![CDATA[a <?b?> <!-- c -->", "<p>&lt;![CDATA[a <?b?> <!-- c --></p>\n")]
+	[InlineData("a <![CDATA[b <?c?> <!-- d -->", "<p>a &lt;![CDATA[b <?c?> <!-- d --></p>\n")]
 	public void A_comment_an_instruction_a_cdata_section_and_a_declaration_close_where_the_specification_says(string markdown, string html)
 	{
 		Assert.Equal(html, Rendered(markdown));
@@ -84,7 +84,7 @@ public sealed class AutolinkAndRawHtmlTests
 	// A tag may hold one line ending between its parts, and not two.
 	[InlineData("<a\nb\nc>",                   "<p><a\nb\nc></p>\n")]
 	[InlineData("<a b =\n'c'>",               "<p><a b =\n'c'></p>\n")]
-	[InlineData("<a\tb='c' d=\"e\" f=g/>",     "<p><a\tb='c' d=\"e\" f=g/></p>\n")]
+	[InlineData("x <a\tb='c' d=\"e\" f=g/>",   "<p>x <a\tb='c' d=\"e\" f=g/></p>\n")]
 	// A quoted value may hold what no other part may.
 	[InlineData("<a b=\"<c>\n'd'\">",           "<p><a b=\"<c>\n'd'\"></p>\n")]
 	// A value without quotes is not empty.
@@ -99,7 +99,7 @@ public sealed class AutolinkAndRawHtmlTests
 
 	/// <summary>Neither an escape nor a reference means anything inside raw HTML or an autolink, and a code span or emphasis that begins before one reaches into it.</summary>
 	[Theory]
-	[InlineData("<a b=\"\\*&amp;\">",          "<p><a b=\"\\*&amp;\"></p>\n")]
+	[InlineData("x <a b=\"\\*&amp;\">",        "<p>x <a b=\"\\*&amp;\"></p>\n")]
 	[InlineData("<ab:\\*&amp;>",               "<p><a href=\"ab:%5C*&amp;amp;\">ab:\\*&amp;amp;</a></p>\n")]
 	[InlineData("`<a b=\"`\">",                "<p><code>&lt;a b=&quot;</code>&quot;&gt;</p>\n")]
 	[InlineData("*<a b=\"*\">",                "<p>*<a b=\"*\"></p>\n")]

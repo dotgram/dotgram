@@ -33,6 +33,10 @@ public sealed class LeafBlockTests
 	[InlineData("<!-- a\r\nb -->c\r\nd",    "<!-- a\nb -->c\n<p>d</p>\n")]
 	[InlineData("<a b='c' d=e f>\nx\n\ny",  "<a b='c' d=e f>\nx\n<p>y</p>\n")]
 	[InlineData("<a b=>\nx",                "<p>&lt;a b=&gt;\nx</p>\n")]
+	// A tag begins a block of the seventh kind only where it is whole on its first line; inline, a
+	// line ending may stand inside one.
+	[InlineData("<a\nb='c'>\nx",           "<p><a\nb='c'>\nx</p>\n")]
+	[InlineData("<a b='c\nd'>\nx",         "<p><a b='c\nd'>\nx</p>\n")]
 	// The seventh kind begins with any closing tag.
 	[InlineData("</pre>\nx",                "</pre>\nx\n")]
 	public void An_HTML_block(string markdown, string html)
@@ -41,14 +45,18 @@ public sealed class LeafBlockTests
 	}
 
 	/// <summary>
-	/// An open tag of one of the names the first kind begins with, where the first kind does not
-	/// take it, begins no block of the seventh: the specification leaves those names out of it,
-	/// though cmark and commonmark.js do not.
+	/// An open or closing tag of one of the names the first kind begins with, where the first kind
+	/// does not take it, begins a block of the seventh, as cmark, commonmark.js and markdown-it read
+	/// it: the specification's parenthetical that leaves those names out is read as giving them to
+	/// the first kind, which is tried before.
 	/// </summary>
-	[Fact]
-	public void An_open_tag_of_the_first_kinds_names_begins_no_block()
+	[Theory]
+	[InlineData("<pre/>\nx",          "<pre/>\nx\n")]
+	[InlineData("<script />\nx",      "<script />\nx\n")]
+	[InlineData("</style>\nx",        "</style>\nx\n")]
+	public void A_tag_of_the_first_kinds_names_begins_a_block_of_the_seventh(string markdown, string html)
 	{
-		Assert.IsType<Paragraph>(Assert.Single(MarkdownParser.Parse("<pre/>\nx").Content));
+		Assert.Equal(html, HtmlRenderer.Render(MarkdownParser.Parse(markdown)));
 	}
 
 	/// <summary>
@@ -65,6 +73,35 @@ public sealed class LeafBlockTests
 	public void What_follows_a_definition(string markdown, string kinds)
 	{
 		Assert.Equal(kinds, string.Join(" ", MarkdownParser.Parse(markdown).Content.Select(static node => node.Kind)));
+	}
+
+	/// <summary>
+	/// A setext underline after lines that are only definitions underlines nothing: it is read as
+	/// the next block, as cmark reads '=' and commonmark.js and markdown-it read '-'. After other
+	/// lines too, the definitions come out first and the rest is the heading.
+	/// </summary>
+	[Theory]
+	[InlineData("[a]: /a\n===\n[a]",  "LinkReferenceDefinition Paragraph")]
+	[InlineData("[a]: /a\n---",        "LinkReferenceDefinition ThematicBreak")]
+	[InlineData("[a]: /a\n--",         "LinkReferenceDefinition Paragraph")]
+	[InlineData("[a]: /a\nb\n===",     "LinkReferenceDefinition Heading")]
+	[InlineData("[a]: /a\n[b]: /b\n=", "LinkReferenceDefinition LinkReferenceDefinition Paragraph")]
+	public void An_underline_after_definitions(string markdown, string kinds)
+	{
+		Assert.Equal(kinds, string.Join(" ", MarkdownParser.Parse(markdown).Content.Select(static node => node.Kind)));
+	}
+
+	/// <summary>
+	/// A definition spans its text from its label to the end of its destination or title; the rest
+	/// of the paragraph spans its lines from the indentation of the first.
+	/// </summary>
+	[Fact]
+	public void A_definition_and_the_rest_of_its_paragraph_span_their_lines()
+	{
+		var content = MarkdownParser.Parse(" [a]:\n  /u 't'  \n  b\nc").Content;
+
+		Assert.Equal((1, 13), (content[0].Start, content[0].Length));
+		Assert.Equal((17, 5), (content[1].Start, content[1].Length));
 	}
 
 	[Theory]
