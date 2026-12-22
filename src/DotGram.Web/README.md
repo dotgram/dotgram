@@ -310,7 +310,7 @@ var local   = joe.Address.LocalPart;  // john.q.public
 var domain  = joe.Address.Domain;     // example.com
 
 var group   = (EmailAddress.Group)list[2];
-var members = group.Members.Count;    // 0
+var members = group.Members.Length;   // 0
 
 var quoted = AddrSpec.Parse("(comment)\"john smith\"@example.com").LocalPart;  // john smith
 var loose  = AddrSpec.TryParseStrict("john . smith@example.com", out _);       // false: obsolete syntax

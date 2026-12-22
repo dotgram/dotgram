@@ -3,6 +3,8 @@
 BREAKING CHANGES, and what to write instead
 
 - FixParseError.Reason is FixParseError.Message, as the text of every other error and diagnostic of the packages is named: error.Reason is error.Message.
+- FixFinding.Path is FixGroupStep[], the array itself, where it was an IReadOnlyList<FixGroupStep> over a read-only copy: reading it allocates nothing, and the findings of one group entry share one array, so writing into it moves them all. FixFinding.Missing and FixFinding.Of keep the array they are given rather than a copy of it. path.Count is path.Length.
+- FixMessage.Findings is List<FixFinding>, the message's own list, where it was a read-only IReadOnlyList<FixFinding>; it is made on first asking where reading found nothing. FixMessage.Validate(context) answers FixFinding[], a new array or the one empty array, where it answered IReadOnlyList<FixFinding>: findings.Count is findings.Length. Validate(context, findings) is as it was.
 
 LEFT OUT OF THE 0.4.0 NOTES
 

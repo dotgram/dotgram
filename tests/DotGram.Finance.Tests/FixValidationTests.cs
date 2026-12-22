@@ -213,9 +213,9 @@ public sealed class FixValidationTests
 		Assert.Equal(FixTag.Account, Assert.Single(order.Validate(strict)).Tag);
 	}
 
-	/// <summary>A path is a view: cast back to an array or a list it cannot be written, so no finding moves another.</summary>
+	/// <summary>A path says the entries a finding is in, in the same words whether reading or the check found it.</summary>
 	[Fact]
-	public void A_finding_path_cannot_be_written_through_a_cast()
+	public void A_finding_path_names_the_entries_around_it()
 	{
 		// A duplicate the reading finds and two bad values the check finds, all in party 1's sub-ID entry.
 		var order = FixParser.ParseMessage(FixFixtures.Wire("D",
@@ -226,9 +226,6 @@ public sealed class FixValidationTests
 		foreach (var finding in order.Validate(Fix44Context.Default).Concat(value.Validate(Fix44Context.Default)))
 		{
 			Assert.NotEmpty(finding.Path);
-			Assert.False(finding.Path is FixGroupStep[]);
-			Assert.False(finding.Path is IList<FixGroupStep> { IsReadOnly: false });
-			Assert.Throws<NotSupportedException>(() => ((IList<FixGroupStep>)finding.Path)[0] = new FixGroupStep(999, 99));
 		}
 
 		Assert.Equal("453[1].802[0]", string.Join(".", Assert.Single(order.Findings).Path));
@@ -414,29 +411,24 @@ public sealed class FixValidationTests
 		Assert.Equal(3, findings.Count);
 	}
 
-	/// <summary>What reading found is the message's: a caller reads it and cannot change it.</summary>
+	/// <summary>
+	/// What reading found is the message's own list, the same one at every read, and Validate answers
+	/// it in an array of its own: what a caller does with the answer leaves the message as it was.
+	/// </summary>
 	[Fact]
-	public void The_findings_of_the_reading_are_read_only()
+	public void The_findings_of_the_reading_are_the_messages_own_list()
 	{
 		var message = FixParser.ParseMessage(FixFixtures.Wire("0", "112=TEST|9001=A|"));
 
 		Assert.Single(message.Findings);
-		Assert.False(message.Findings is ICollection<FixFinding> { IsReadOnly: false });
-		Assert.False(message.Findings is System.Collections.IList { IsReadOnly: false });
+		Assert.Same(message.Findings, message.Findings);
 
 		var answer = message.Validate(Fix44Context.Default);
 
-		Assert.NotSame(message.Findings, answer);
+		answer[0] = answer[^1];
+
 		Assert.Single(message.Findings);
-
-		// Nor the path of one: a write through a cast would follow the message into every later Validate.
-		var order = FixParser.ParseMessage(FixFixtures.Wire("D",
-			"11=ORDER|55=ABC|54=1|60=20260915-12:00:00|38=1|40=1|453=2|448=P1|452=1|448=P2|452=3|802=1|523=S1|803=1|803=2|"));
-		var path  = Assert.Single(order.Findings).Path;
-
-		Assert.False(path is FixGroupStep[]);
-		Assert.Throws<NotSupportedException>(() => ((IList<FixGroupStep>)path)[0] = new FixGroupStep(999, 99));
-		Assert.Equal("453[1].802[0]", string.Join(".", Assert.Single(order.Validate(Fix44Context.Default)).Path));
+		Assert.Equal(answer.Length, message.Validate(Fix44Context.Default).Length);
 	}
 
 	/// <summary>A message validated from many threads at once answers each of them alike.</summary>
@@ -454,7 +446,7 @@ public sealed class FixValidationTests
 			answers[at] = string.Join("; ", order.Validate(Fix44Context.Default));
 		});
 
-		Assert.Equal(3, order.Validate(Fix44Context.Default).Count);
+		Assert.Equal(3, order.Validate(Fix44Context.Default).Length);
 		Assert.All(answers, one => Assert.Equal(expected, one));
 	}
 

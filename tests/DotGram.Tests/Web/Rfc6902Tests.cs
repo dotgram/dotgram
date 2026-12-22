@@ -32,7 +32,7 @@ public sealed class Rfc6902Tests
 		{
 			var records = ((JsonValue.Array)Suite(file)).Items;
 
-			for (var index = 0; index < records.Count; index++)
+			for (var index = 0; index < records.Length; index++)
 				if (Member(records[index], "patch") is not null)
 					data.Add(file, index);
 		}

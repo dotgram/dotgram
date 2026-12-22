@@ -16,7 +16,7 @@ namespace DotGram.Web;
 /// template is written once and expanded many times.
 /// </remarks>
 /// <param name="Parts">The literals and expressions of the template, in the order written.</param>
-public sealed record UriTemplate(IReadOnlyList<UriTemplate.Part> Parts)
+public sealed record UriTemplate(UriTemplate.Part[] Parts)
 {
 	/// <summary>A URI Template of any of RFC 6570's four levels.</summary>
 	/// <exception cref="FormatException">The text is no template; the message says where.</exception>
@@ -54,7 +54,7 @@ public sealed record UriTemplate(IReadOnlyList<UriTemplate.Part> Parts)
 	/// <summary>§2.2: an operator, or none, and the variables it expands.</summary>
 	/// <param name="Operator">One of <c>+ # . / ; ? &amp;</c>, or null for simple string expansion.</param>
 	/// <param name="Variables">In the order written; one expression may expand several.</param>
-	public sealed record Expression(char? Operator, IReadOnlyList<Variable> Variables) : Part
+	public sealed record Expression(char? Operator, Variable[] Variables) : Part
 	{
 		/// <summary>
 		/// Whether the other expression has the same operator and the same variables in the same

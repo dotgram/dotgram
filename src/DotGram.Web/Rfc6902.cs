@@ -15,7 +15,7 @@ namespace DotGram.Web;
 /// </para>
 /// </remarks>
 /// <param name="Operations">In the order they are applied.</param>
-public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
+public sealed record JsonPatch(JsonPatch.Operation[] Operations)
 {
 	/// <summary>The patch a JSON text holds (RFC 6902 §3): an array of operation objects.</summary>
 	/// <exception cref="FormatException">The text is not JSON.</exception>
@@ -126,7 +126,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 			else if (this is Test { Value: var expected })
 				members.Add(new("value", expected));
 
-			return new JsonValue.Object(members);
+			return new JsonValue.Object([.. members]);
 		}
 
 		/// <summary>The operation as compact JSON text.</summary>
@@ -167,7 +167,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 
 		result = document;
 
-		for (var index = 0; index < Operations.Count; index++)
+		for (var index = 0; index < Operations.Length; index++)
 		{
 			if (Rfc6902.Applied(result, Operations[index], out error) is not { } next)
 			{
@@ -186,7 +186,7 @@ public sealed record JsonPatch(IReadOnlyList<JsonPatch.Operation> Operations)
 	/// <summary>The patch as a patch document writes it: an array of operation objects.</summary>
 	public JsonValue ToJson()
 	{
-		var items = new JsonValue[Operations.Count];
+		var items = new JsonValue[Operations.Length];
 
 		for (var index = 0; index < items.Length; index++)
 			items[index] = Operations[index].ToJson();
@@ -249,7 +249,7 @@ static class Rfc6902
 			return false;
 		}
 
-		var operations = new JsonPatch.Operation[items.Items.Count];
+		var operations = new JsonPatch.Operation[items.Items.Length];
 
 		for (var index = 0; index < operations.Length; index++)
 		{
@@ -296,17 +296,17 @@ static class Rfc6902
 				return true;
 
 			case (JsonValue.Array one, JsonValue.Array other):
-				if (one.Items.Count != other.Items.Count)
+				if (one.Items.Length != other.Items.Length)
 					return false;
 
-				for (var index = 0; index < one.Items.Count; index++)
+				for (var index = 0; index < one.Items.Length; index++)
 					if (!AreEqual(one.Items[index], other.Items[index]))
 						return false;
 
 				return true;
 
 			case (JsonValue.Object one, JsonValue.Object other):
-				if (one.Members.Count != other.Members.Count)
+				if (one.Members.Length != other.Members.Length)
 					return false;
 
 				var unmatched = new Dictionary<string, List<JsonValue>>(StringComparer.Ordinal);
@@ -540,7 +540,7 @@ static class Rfc6902
 			{
 				var index = -1;
 
-				for (var place = 0; place < members.Members.Count; place++)
+				for (var place = 0; place < members.Members.Length; place++)
 				{
 					if (!string.Equals(members.Members[place].Key, token, StringComparison.Ordinal))
 						continue;
@@ -560,7 +560,7 @@ static class Rfc6902
 				{
 					list.Add(new(token, value!));
 					error = null;
-					return new JsonValue.Object(list);
+					return new JsonValue.Object([.. list]);
 				}
 
 				if (index < 0)
@@ -577,12 +577,12 @@ static class Rfc6902
 					return null;
 
 				error = null;
-				return new JsonValue.Object(list);
+				return new JsonValue.Object([.. list]);
 			}
 
 			case JsonValue.Array items:
 			{
-				var count = items.Items.Count;
+				var count = items.Items.Length;
 
 				int? index = last && change == Change.Add && JsonPointer.IsPastTheEnd(token) ? count : JsonPointer.ArrayIndex(token);
 
@@ -604,7 +604,7 @@ static class Rfc6902
 					return null;
 
 				error = null;
-				return new JsonValue.Array(list);
+				return new JsonValue.Array([.. list]);
 			}
 
 			default:
@@ -615,10 +615,10 @@ static class Rfc6902
 
 	static bool IsPrefix(JsonPointer prefix, JsonPointer path)
 	{
-		if (prefix.Tokens.Count >= path.Tokens.Count)
+		if (prefix.Tokens.Length >= path.Tokens.Length)
 			return false;
 
-		for (var index = 0; index < prefix.Tokens.Count; index++)
+		for (var index = 0; index < prefix.Tokens.Length; index++)
 			if (!string.Equals(prefix.Tokens[index], path.Tokens[index], StringComparison.Ordinal))
 				return false;
 

@@ -342,6 +342,12 @@ DotGram.Sql.SqlParserOptions.Limits.init -> void
 DotGram.Sql.SqlParserOptions.Locations.get -> bool
 DotGram.Sql.SqlParserOptions.Locations.init -> void
 DotGram.Sql.SqlParserOptions.SqlParserOptions() -> void
+*REMOVED*DotGram.Sql.SqlScript.Batches.get -> System.Collections.Generic.IReadOnlyList<DotGram.Sql.ScriptBatch!>!
+DotGram.Sql.SqlScript.Batches.get -> System.Collections.Generic.List<DotGram.Sql.ScriptBatch!>!
+*REMOVED*DotGram.Sql.SqlScript.Diagnostics.get -> System.Collections.Generic.IReadOnlyList<DotGram.Sql.ScriptDiagnostic!>!
+DotGram.Sql.SqlScript.Diagnostics.get -> System.Collections.Generic.List<DotGram.Sql.ScriptDiagnostic!>!
+*REMOVED*DotGram.Sql.SqlScript.Directives.get -> System.Collections.Generic.IReadOnlyList<DotGram.Sql.ScriptDirective!>!
+DotGram.Sql.SqlScript.Directives.get -> System.Collections.Generic.List<DotGram.Sql.ScriptDirective!>!
 *REMOVED*DotGram.Sql.SqlSpan.Deconstruct(out int At, out int Length) -> void
 DotGram.Sql.SqlSpan.Deconstruct(out int at, out int length) -> void
 *REMOVED*DotGram.Sql.SqlSpan.GapStart.init -> void

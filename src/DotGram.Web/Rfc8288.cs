@@ -21,7 +21,7 @@ namespace DotGram.Web;
 /// </remarks>
 /// <param name="Target">The URI-Reference between the angle brackets.</param>
 /// <param name="Parameters">Every link-param in the order written, names in lowercase, values unquoted.</param>
-public sealed record WebLink(string Target, IReadOnlyList<WebLink.Parameter> Parameters)
+public sealed record WebLink(string Target, WebLink.Parameter[] Parameters)
 {
 	/// <summary>A link-param: its name, its value after unquoting, and its RFC 8187 value where it has one.</summary>
 	/// <param name="Name">Lowercase: parameter names are case-insensitive.</param>
@@ -84,7 +84,7 @@ public sealed record WebLink(string Target, IReadOnlyList<WebLink.Parameter> Par
 
 	/// <summary>The relation types of the first <c>rel</c> (§3.3), which later ones do not replace.</summary>
 	/// <remarks>As written: compare them without case, as §2.1.1 does.</remarks>
-	public IReadOnlyList<string> Relations =>
+	public string[] Relations =>
 		First("rel") is { } rel ? rel.Value.Split([' '], StringSplitOptions.RemoveEmptyEntries) : [];
 
 	/// <summary>The first <c>anchor</c>, the link's context where it is not the representation's URL (§3.2).</summary>
@@ -100,7 +100,7 @@ public sealed record WebLink(string Target, IReadOnlyList<WebLink.Parameter> Par
 	public string? Media => First("media")?.Value;
 
 	/// <summary>Every <c>hreflang</c>, since several say several languages are available (§3.4.1).</summary>
-	public IReadOnlyList<string> HrefLangs
+	public List<string> HrefLangs
 	{
 		get
 		{

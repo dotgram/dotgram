@@ -1,3 +1,17 @@
 #nullable enable
+*REMOVED*DotGram.Finance.Fix.Fix42.FixMessage.Findings.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix42.FixMessage.Findings.get -> System.Collections.Generic.List<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix42.FixMessage.Validate(DotGram.Finance.Fix.Fix42.Fix42Context! context) -> DotGram.Finance.Fix.FixFinding![]!
+*REMOVED*DotGram.Finance.Fix.Fix42.FixMessage.Validate(DotGram.Finance.Fix.Fix42.Fix42Context! context) -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+*REMOVED*DotGram.Finance.Fix.Fix44.FixMessage.Findings.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix44.FixMessage.Findings.get -> System.Collections.Generic.List<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix44.FixMessage.Validate(DotGram.Finance.Fix.Fix44.Fix44Context! context) -> DotGram.Finance.Fix.FixFinding![]!
+*REMOVED*DotGram.Finance.Fix.Fix44.FixMessage.Validate(DotGram.Finance.Fix.Fix44.Fix44Context! context) -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+*REMOVED*DotGram.Finance.Fix.Fix50.FixMessage.Findings.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix50.FixMessage.Findings.get -> System.Collections.Generic.List<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.Fix50.FixMessage.Validate(DotGram.Finance.Fix.Fix50.Fix50Context! context) -> DotGram.Finance.Fix.FixFinding![]!
+*REMOVED*DotGram.Finance.Fix.Fix50.FixMessage.Validate(DotGram.Finance.Fix.Fix50.Fix50Context! context) -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixFinding!>!
+DotGram.Finance.Fix.FixFinding.Path.get -> DotGram.Finance.Fix.FixGroupStep[]!
+*REMOVED*DotGram.Finance.Fix.FixFinding.Path.get -> System.Collections.Generic.IReadOnlyList<DotGram.Finance.Fix.FixGroupStep>!
 DotGram.Finance.Fix.FixParseError.Message.get -> string!
 *REMOVED*DotGram.Finance.Fix.FixParseError.Reason.get -> string!

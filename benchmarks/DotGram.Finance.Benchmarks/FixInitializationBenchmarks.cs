@@ -112,6 +112,6 @@ public class FixInitializationBenchmarks
 	{
 		var message = FixParser.ParseMessage(wire);
 
-		return message.Validate(context).Count;
+		return message.Validate(context).Length;
 	}
 }

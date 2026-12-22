@@ -197,7 +197,7 @@ static class Both
 					text.Append('[');
 					pending.Push("]");
 
-					for (var index = array.Items.Count - 1; index >= 0; index--)
+					for (var index = array.Items.Length - 1; index >= 0; index--)
 					{
 						pending.Push(array.Items[index]);
 
@@ -211,7 +211,7 @@ static class Both
 					text.Append('{');
 					pending.Push("}");
 
-					for (var index = members.Members.Count - 1; index >= 0; index--)
+					for (var index = members.Members.Length - 1; index >= 0; index--)
 					{
 						pending.Push(members.Members[index].Value);
 						pending.Push(new JsonValue.String(members.Members[index].Key) + ":");

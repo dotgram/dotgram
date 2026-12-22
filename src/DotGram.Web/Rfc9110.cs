@@ -21,7 +21,7 @@ namespace DotGram.Web;
 /// <param name="Type">The type, as written.</param>
 /// <param name="Subtype">The subtype, as written.</param>
 /// <param name="Parameters">In the order written, values unquoted, empty parameters left out.</param>
-public sealed record MediaType(string Type, string Subtype, IReadOnlyList<MediaType.Parameter> Parameters)
+public sealed record MediaType(string Type, string Subtype, MediaType.Parameter[] Parameters)
 {
 	/// <summary>A parameter: its name as written and its value after unquoting.</summary>
 	/// <param name="Name">The parameter's name, case as written; compare it without regard to case.</param>
@@ -71,12 +71,12 @@ public sealed record MediaType(string Type, string Subtype, IReadOnlyList<MediaT
 		if (other is null ||
 			!string.Equals(Type, other.Type, StringComparison.OrdinalIgnoreCase) ||
 			!string.Equals(Subtype, other.Subtype, StringComparison.OrdinalIgnoreCase) ||
-			Parameters.Count != other.Parameters.Count)
+			Parameters.Length != other.Parameters.Length)
 		{
 			return false;
 		}
 
-		for (var index = 0; index < Parameters.Count; index++)
+		for (var index = 0; index < Parameters.Length; index++)
 		{
 			var mine   = Parameters[index];
 			var theirs = other.Parameters[index];
@@ -209,7 +209,7 @@ public sealed record MediaRange(MediaType Media, decimal Weight)
 
 	/// <summary>How specific the range is: a media type with more parameters, a media type, <c>type/*</c>, <c>*/*</c>.</summary>
 	internal (int Level, int Parameters) Precedence =>
-		(Media.Type == "*" ? 0 : Media.Subtype == "*" ? 1 : 2, Media.Parameters.Count);
+		(Media.Type == "*" ? 0 : Media.Subtype == "*" ? 1 : 2, Media.Parameters.Length);
 }
 
 // RFC 9110, HTTP Semantics: the Content-Type field (§8.3), the media type it holds (§8.3.1), and the Accept

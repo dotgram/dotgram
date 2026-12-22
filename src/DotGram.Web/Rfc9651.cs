@@ -25,7 +25,7 @@ public sealed record Item(BareItem Value, OrderedMap<BareItem> Parameters) : Mem
 /// <remarks>Equal to another with equal items in the same order and equal parameters.</remarks>
 /// <param name="Items">The items between the parentheses, in their order, each with its own parameters.</param>
 /// <param name="Parameters">The parameters written after the closing parenthesis, which belong to the whole list.</param>
-public sealed record InnerList(IReadOnlyList<Item> Items, OrderedMap<BareItem> Parameters) : Member(Parameters)
+public sealed record InnerList(Item[] Items, OrderedMap<BareItem> Parameters) : Member(Parameters)
 {
 	/// <summary>Whether the other list has the same items in the same order and the same parameters.</summary>
 	public bool Equals(InnerList? other)
@@ -66,13 +66,13 @@ public static class StructuredField
 
 	/// <summary>A List field value (§4.2.1).</summary>
 	/// <exception cref="FormatException">The text is no List; the message says where.</exception>
-	public static IReadOnlyList<Member> ParseList(string text)
+	public static Member[] ParseList(string text)
 	{
 		return Rfc9651.ParseList(text ?? throw new ArgumentNullException(nameof(text)));
 	}
 
 	/// <summary>A List field value, or false where the text is not one.</summary>
-	public static bool TryParseList(string text, [NotNullWhen(true)] out IReadOnlyList<Member>? list)
+	public static bool TryParseList(string text, [NotNullWhen(true)] out Member[]? list)
 	{
 		var read = Rfc9651.TryParseList(text ?? throw new ArgumentNullException(nameof(text)), out var parsed);
 
@@ -362,7 +362,7 @@ public sealed class OrderedMap<T> : IReadOnlyList<KeyValuePair<string, T>>, IEqu
 	// are atomic for the same reason; unsealed, a refused one gave its members back one at a time, each try reading
 	// the field again from its start: quadratic in the members, 0.15 s refusing four thousand `x,`, and twice that
 	// where a refusal is explained, which reads the field a second time.
-	ListField : @IReadOnlyList<Member> = ' '* & (first: ListMember & { rest: ListRest* } & Ows)?
+	ListField : @Member[] = ' '* & (first: ListMember & { rest: ListRest* } & Ows)?
 		=> @(Rfc9651.Members(first, rest))
 
 	DictionaryField : @OrderedMap<Member> = ' '* & (first: DictMember & { rest: DictRest* } & Ows)?
@@ -466,15 +466,15 @@ static partial class Rfc9651
 		return string.Join(", ", lines);
 	}
 
-	internal static IReadOnlyList<Member> Members(Member? first, Member[]? rest)
+	internal static Member[] Members(Member? first, Member[]? rest)
 	{
-		var members = new List<Member>(1 + (rest?.Length ?? 0));
+		if (first is null)
+			return [];
 
-		if (first is not null)
-			members.Add(first);
+		var members = new Member[1 + (rest?.Length ?? 0)];
 
-		if (rest is not null)
-			members.AddRange(rest);
+		members[0] = first;
+		rest?.CopyTo(members, 1);
 
 		return members;
 	}
@@ -669,7 +669,7 @@ static partial class Rfc9651
 		{
 			output.Append('(');
 
-			for (var index = 0; index < inner.Items.Count; index++)
+			for (var index = 0; index < inner.Items.Length; index++)
 			{
 				if (index > 0)
 					output.Append(' ');

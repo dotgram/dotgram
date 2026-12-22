@@ -19,7 +19,7 @@ namespace DotGram.Web;
 /// </para>
 /// </remarks>
 /// <param name="Pairs">In the order written, values unquoted.</param>
-public sealed record ForwardedElement(IReadOnlyList<ForwardedElement.Pair> Pairs)
+public sealed record ForwardedElement(ForwardedElement.Pair[] Pairs)
 {
 	/// <summary>A parameter-identifier pair: the name as written and the value after unquoting.</summary>
 	/// <param name="Name">The parameter's name, case as written: <c>for</c>, <c>by</c>, <c>host</c>, <c>proto</c> or an extension.</param>
@@ -74,10 +74,10 @@ public sealed record ForwardedElement(IReadOnlyList<ForwardedElement.Pair> Pairs
 	/// </summary>
 	public bool Equals(ForwardedElement? other)
 	{
-		if (other is null || Pairs.Count != other.Pairs.Count)
+		if (other is null || Pairs.Length != other.Pairs.Length)
 			return false;
 
-		for (var index = 0; index < Pairs.Count; index++)
+		for (var index = 0; index < Pairs.Length; index++)
 			if (!string.Equals(Pairs[index].Name, other.Pairs[index].Name, StringComparison.OrdinalIgnoreCase) ||
 				!string.Equals(Pairs[index].Value, other.Pairs[index].Value, StringComparison.Ordinal))
 			{
@@ -90,7 +90,7 @@ public sealed record ForwardedElement(IReadOnlyList<ForwardedElement.Pair> Pairs
 	/// <summary>A hash over the parameters, as <see cref="Equals(ForwardedElement?)"/> reads them.</summary>
 	public override int GetHashCode()
 	{
-		var hash = Pairs.Count;
+		var hash = Pairs.Length;
 
 		foreach (var pair in Pairs)
 			hash = Structural.Combine(
@@ -319,11 +319,11 @@ static partial class Rfc7239
 	{
 		var elements = new List<ForwardedElement>(1 + rest.Length);
 
-		if (first.Pairs.Count > 0)
+		if (first.Pairs.Length > 0)
 			elements.Add(first);
 
 		foreach (var element in rest)
-			if (element.Pairs.Count > 0)
+			if (element.Pairs.Length > 0)
 				elements.Add(element);
 
 		return [.. elements];

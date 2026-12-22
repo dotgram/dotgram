@@ -1,5 +1,10 @@
 ﻿0.5.0 (unreleased)
 
+BREAKING CHANGES, and what to write instead
+
+- The lists the values hold are arrays, where they were IReadOnlyList<T>: MediaType.Parameters, WebLink.Parameters, ContentDisposition.Parameters, SetCookie.Attributes, ForwardedElement.Pairs, EmailAddress.Group.Members, LanguageTag.ExtendedLanguages, Variants, Extensions and PrivateUse, LanguageTag.Extension.Subtags, JsonValue.Array.Items, JsonValue.Object.Members, JsonPointer.Tokens, JsonPatch.Operations, UriTemplate.Parts, UriTemplate.Expression.Variables and InnerList.Items, in the property, the constructor and Deconstruct alike. The array is the one the parse made, not a copy: a foreach over it allocates nothing. x.Count is x.Length; a value built by hand passes an array, which [a, b] makes.
+- StructuredField.ParseList and TryParseList answer Member[], as every other list entry of the package answers an array, where they answered IReadOnlyList<Member>. WebLink.Relations is string[] and WebLink.HrefLangs is List<string>, the collections each makes, where both were IReadOnlyList<string>.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.

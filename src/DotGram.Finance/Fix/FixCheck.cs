@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 
 namespace DotGram.Finance.Fix;
 
@@ -37,11 +35,11 @@ sealed class FixCheck
 
 	// What a run without a caller's collection fills, kept for the next; dropped when one message made
 	// it larger than a few hundred findings, so that one bad message does not hold its memory for good.
-	List<FixFinding>                  _buffer = [];
-	ICollection<FixFinding>           _findings;
-	FixGroupStep[]                    _steps  = new FixGroupStep[8];
-	int                               _depth;
-	ReadOnlyCollection<FixGroupStep>? _shared;
+	List<FixFinding>        _buffer = [];
+	ICollection<FixFinding> _findings;
+	FixGroupStep[]          _steps  = new FixGroupStep[8];
+	int                     _depth;
+	FixGroupStep[]?         _shared;
 
 	FixCheck()
 	{
@@ -63,7 +61,7 @@ sealed class FixCheck
 	}
 
 	/// <summary>What the run found, when it was given no collection: a new array, or the empty one.</summary>
-	public IReadOnlyList<FixFinding> Found()
+	public FixFinding[] Found()
 	{
 		return _buffer.Count == 0 ? Array.Empty<FixFinding>() : _buffer.ToArray();
 	}
@@ -85,7 +83,7 @@ sealed class FixCheck
 	/// <summary>Adds one finding, said in the groups and entries the check is in now.</summary>
 	public void Add(FixRule rule, int tag, int position, FixField? field)
 	{
-		_findings.Add(FixFinding.Shared(rule, tag, position, field, Path()));
+		_findings.Add(FixFinding.At(rule, tag, position, field, Path()));
 	}
 
 	/// <summary>
@@ -118,18 +116,16 @@ sealed class FixCheck
 	}
 
 	// The path of the entry the check is at, made once an entry and shared; null outside every group.
-	ReadOnlyCollection<FixGroupStep>? Path()
+	FixGroupStep[]? Path()
 	{
 		if (_depth == 0)
 			return null;
 
 		if (_shared is null)
 		{
-			var steps = new FixGroupStep[_depth];
+			_shared = new FixGroupStep[_depth];
 
-			Array.Copy(_steps, steps, _depth);
-
-			_shared = new ReadOnlyCollection<FixGroupStep>(steps);
+			Array.Copy(_steps, _shared, _depth);
 		}
 
 		return _shared;
@@ -213,36 +209,5 @@ static class FixEntries
 		step = new FixGroupStep(counter, low);
 
 		return entries[low];
-	}
-}
-
-/// <summary>What reading found wrong with a message: added to while it is read, and only read after.</summary>
-/// <remarks>Not a list a caller can cast back and change: the findings of a read message are its own.</remarks>
-sealed class FixReadFindings : IReadOnlyList<FixFinding>
-{
-	FixFinding[] _items = new FixFinding[4];
-	int          _count;
-
-	public int Count => _count;
-
-	public FixFinding this[int index] => (uint)index < (uint)_count ? _items[index] : throw new ArgumentOutOfRangeException(nameof(index));
-
-	public void Add(FixFinding finding)
-	{
-		if (_count == _items.Length)
-			Array.Resize(ref _items, _count * 2);
-
-		_items[_count++] = finding;
-	}
-
-	public IEnumerator<FixFinding> GetEnumerator()
-	{
-		for (var i = 0; i < _count; i++)
-			yield return _items[i];
-	}
-
-	IEnumerator IEnumerable.GetEnumerator()
-	{
-		return GetEnumerator();
 	}
 }

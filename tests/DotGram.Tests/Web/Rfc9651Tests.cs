@@ -292,8 +292,8 @@ public sealed class Rfc9651Tests
 	{
 		var items = expected[0];
 
-		if (items.GetArrayLength() != inner.Items.Count)
-			return $"{inner.Items.Count} items where {items.GetArrayLength()} were expected";
+		if (items.GetArrayLength() != inner.Items.Length)
+			return $"{inner.Items.Length} items where {items.GetArrayLength()} were expected";
 
 		var index = 0;
 

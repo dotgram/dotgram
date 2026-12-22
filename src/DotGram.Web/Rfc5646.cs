@@ -32,14 +32,14 @@ namespace DotGram.Web;
 /// and null otherwise. Such a tag means what its registration says, not what its subtags would.
 /// </param>
 public sealed record LanguageTag(
-	string?                   Language,
-	IReadOnlyList<string>     ExtendedLanguages,
-	string?                   Script,
-	string?                   Region,
-	IReadOnlyList<string>     Variants,
-	IReadOnlyList<LanguageTag.Extension> Extensions,
-	IReadOnlyList<string>     PrivateUse,
-	string?                   Grandfathered)
+	string?                 Language,
+	string[]                ExtendedLanguages,
+	string?                 Script,
+	string?                 Region,
+	string[]                Variants,
+	LanguageTag.Extension[] Extensions,
+	string[]                PrivateUse,
+	string?                 Grandfathered)
 {
 	/// <summary>A well-formed language tag (RFC 5646 §2.1), whatever its case.</summary>
 	/// <exception cref="FormatException">The text is no well-formed tag; the message says where.</exception>
@@ -62,7 +62,7 @@ public sealed record LanguageTag(
 	/// <remarks>Equal to another whatever the case of either, as a tag is (§2.1.1).</remarks>
 	/// <param name="Singleton">The letter or digit that opens the extension, case as written.</param>
 	/// <param name="Subtags">The two- to eight-character subtags after it, in order, case as written.</param>
-	public sealed record Extension(char Singleton, IReadOnlyList<string> Subtags)
+	public sealed record Extension(char Singleton, string[] Subtags)
 	{
 		/// <summary>
 		/// Whether the other extension has the same singleton and the same subtags, letter case
@@ -151,7 +151,7 @@ public sealed record LanguageTag(
 			}
 		}
 
-		if (PrivateUse.Count > 0)
+		if (PrivateUse.Length > 0)
 		{
 			subtags.Add("x");
 			subtags.AddRange(PrivateUse);

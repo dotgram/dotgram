@@ -171,9 +171,9 @@ static partial class Stand
 		return (version, form) switch
 		{
 			("42", "parse-string")  => () => Fix42.FixParser.ParseMessage(wire) is null ? 0 : 1,
-			("42", "strict-string") => () => Fix42.FixParser.ParseMessage(wire).Validate(Fix42.Fix42Context.Default).Count == 0 ? 1 : 0,
+			("42", "strict-string") => () => Fix42.FixParser.ParseMessage(wire).Validate(Fix42.Fix42Context.Default).Length == 0 ? 1 : 0,
 			("50", "parse-string")  => () => Fix50.FixParser.ParseMessage(wire) is null ? 0 : 1,
-			("50", "strict-string") => () => Fix50.FixParser.ParseMessage(wire).Validate(Fix50.Fix50Context.Default).Count == 0 ? 1 : 0,
+			("50", "strict-string") => () => Fix50.FixParser.ParseMessage(wire).Validate(Fix50.Fix50Context.Default).Length == 0 ? 1 : 0,
 			_ => throw new ArgumentException($"no reading of this process's own FIX {version} {form}", nameof(form)),
 		};
 	}

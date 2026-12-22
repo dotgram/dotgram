@@ -1,1 +1,105 @@
 #nullable enable
+DotGram.Web.ContentDisposition.ContentDisposition(string! Type, DotGram.Web.ContentDisposition.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.ContentDisposition.ContentDisposition(string! Type, System.Collections.Generic.IReadOnlyList<DotGram.Web.ContentDisposition.Parameter!>! Parameters) -> void
+DotGram.Web.ContentDisposition.Deconstruct(out string! Type, out DotGram.Web.ContentDisposition.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.ContentDisposition.Deconstruct(out string! Type, out System.Collections.Generic.IReadOnlyList<DotGram.Web.ContentDisposition.Parameter!>! Parameters) -> void
+DotGram.Web.ContentDisposition.Parameters.get -> DotGram.Web.ContentDisposition.Parameter![]!
+*REMOVED*DotGram.Web.ContentDisposition.Parameters.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.ContentDisposition.Parameter!>!
+DotGram.Web.EmailAddress.Group.Deconstruct(out string! DisplayName, out DotGram.Web.EmailAddress.Mailbox![]! Members) -> void
+*REMOVED*DotGram.Web.EmailAddress.Group.Deconstruct(out string! DisplayName, out System.Collections.Generic.IReadOnlyList<DotGram.Web.EmailAddress.Mailbox!>! Members) -> void
+DotGram.Web.EmailAddress.Group.Group(string! DisplayName, DotGram.Web.EmailAddress.Mailbox![]! Members) -> void
+*REMOVED*DotGram.Web.EmailAddress.Group.Group(string! DisplayName, System.Collections.Generic.IReadOnlyList<DotGram.Web.EmailAddress.Mailbox!>! Members) -> void
+DotGram.Web.EmailAddress.Group.Members.get -> DotGram.Web.EmailAddress.Mailbox![]!
+*REMOVED*DotGram.Web.EmailAddress.Group.Members.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.EmailAddress.Mailbox!>!
+DotGram.Web.ForwardedElement.Deconstruct(out DotGram.Web.ForwardedElement.Pair![]! Pairs) -> void
+*REMOVED*DotGram.Web.ForwardedElement.Deconstruct(out System.Collections.Generic.IReadOnlyList<DotGram.Web.ForwardedElement.Pair!>! Pairs) -> void
+DotGram.Web.ForwardedElement.ForwardedElement(DotGram.Web.ForwardedElement.Pair![]! Pairs) -> void
+*REMOVED*DotGram.Web.ForwardedElement.ForwardedElement(System.Collections.Generic.IReadOnlyList<DotGram.Web.ForwardedElement.Pair!>! Pairs) -> void
+DotGram.Web.ForwardedElement.Pairs.get -> DotGram.Web.ForwardedElement.Pair![]!
+*REMOVED*DotGram.Web.ForwardedElement.Pairs.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.ForwardedElement.Pair!>!
+DotGram.Web.InnerList.Deconstruct(out DotGram.Web.Item![]! Items, out DotGram.Web.OrderedMap<DotGram.Web.BareItem!>! Parameters) -> void
+*REMOVED*DotGram.Web.InnerList.Deconstruct(out System.Collections.Generic.IReadOnlyList<DotGram.Web.Item!>! Items, out DotGram.Web.OrderedMap<DotGram.Web.BareItem!>! Parameters) -> void
+DotGram.Web.InnerList.InnerList(DotGram.Web.Item![]! Items, DotGram.Web.OrderedMap<DotGram.Web.BareItem!>! Parameters) -> void
+*REMOVED*DotGram.Web.InnerList.InnerList(System.Collections.Generic.IReadOnlyList<DotGram.Web.Item!>! Items, DotGram.Web.OrderedMap<DotGram.Web.BareItem!>! Parameters) -> void
+DotGram.Web.InnerList.Items.get -> DotGram.Web.Item![]!
+*REMOVED*DotGram.Web.InnerList.Items.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.Item!>!
+DotGram.Web.JsonPatch.Deconstruct(out DotGram.Web.JsonPatch.Operation![]! Operations) -> void
+*REMOVED*DotGram.Web.JsonPatch.Deconstruct(out System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonPatch.Operation!>! Operations) -> void
+DotGram.Web.JsonPatch.JsonPatch(DotGram.Web.JsonPatch.Operation![]! Operations) -> void
+*REMOVED*DotGram.Web.JsonPatch.JsonPatch(System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonPatch.Operation!>! Operations) -> void
+DotGram.Web.JsonPatch.Operations.get -> DotGram.Web.JsonPatch.Operation![]!
+*REMOVED*DotGram.Web.JsonPatch.Operations.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonPatch.Operation!>!
+*REMOVED*DotGram.Web.JsonPointer.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Tokens) -> void
+DotGram.Web.JsonPointer.Deconstruct(out string![]! Tokens) -> void
+*REMOVED*DotGram.Web.JsonPointer.JsonPointer(System.Collections.Generic.IReadOnlyList<string!>! Tokens) -> void
+DotGram.Web.JsonPointer.JsonPointer(string![]! Tokens) -> void
+*REMOVED*DotGram.Web.JsonPointer.Tokens.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.JsonPointer.Tokens.get -> string![]!
+DotGram.Web.JsonValue.Array.Array(DotGram.Web.JsonValue![]! Items) -> void
+*REMOVED*DotGram.Web.JsonValue.Array.Array(System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonValue!>! Items) -> void
+DotGram.Web.JsonValue.Array.Deconstruct(out DotGram.Web.JsonValue![]! Items) -> void
+*REMOVED*DotGram.Web.JsonValue.Array.Deconstruct(out System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonValue!>! Items) -> void
+DotGram.Web.JsonValue.Array.Items.get -> DotGram.Web.JsonValue![]!
+*REMOVED*DotGram.Web.JsonValue.Array.Items.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.JsonValue!>!
+*REMOVED*DotGram.Web.JsonValue.Object.Deconstruct(out System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>>! Members) -> void
+DotGram.Web.JsonValue.Object.Deconstruct(out System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>[]! Members) -> void
+*REMOVED*DotGram.Web.JsonValue.Object.Members.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>>!
+DotGram.Web.JsonValue.Object.Members.get -> System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>[]!
+*REMOVED*DotGram.Web.JsonValue.Object.Object(System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>>! Members) -> void
+DotGram.Web.JsonValue.Object.Object(System.Collections.Generic.KeyValuePair<string!, DotGram.Web.JsonValue!>[]! Members) -> void
+*REMOVED*DotGram.Web.LanguageTag.Deconstruct(out string? Language, out System.Collections.Generic.IReadOnlyList<string!>! ExtendedLanguages, out string? Script, out string? Region, out System.Collections.Generic.IReadOnlyList<string!>! Variants, out System.Collections.Generic.IReadOnlyList<DotGram.Web.LanguageTag.Extension!>! Extensions, out System.Collections.Generic.IReadOnlyList<string!>! PrivateUse, out string? Grandfathered) -> void
+DotGram.Web.LanguageTag.Deconstruct(out string? Language, out string![]! ExtendedLanguages, out string? Script, out string? Region, out string![]! Variants, out DotGram.Web.LanguageTag.Extension![]! Extensions, out string![]! PrivateUse, out string? Grandfathered) -> void
+*REMOVED*DotGram.Web.LanguageTag.ExtendedLanguages.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.LanguageTag.ExtendedLanguages.get -> string![]!
+*REMOVED*DotGram.Web.LanguageTag.Extension.Deconstruct(out char Singleton, out System.Collections.Generic.IReadOnlyList<string!>! Subtags) -> void
+DotGram.Web.LanguageTag.Extension.Deconstruct(out char Singleton, out string![]! Subtags) -> void
+*REMOVED*DotGram.Web.LanguageTag.Extension.Extension(char Singleton, System.Collections.Generic.IReadOnlyList<string!>! Subtags) -> void
+DotGram.Web.LanguageTag.Extension.Extension(char Singleton, string![]! Subtags) -> void
+*REMOVED*DotGram.Web.LanguageTag.Extension.Subtags.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.LanguageTag.Extension.Subtags.get -> string![]!
+DotGram.Web.LanguageTag.Extensions.get -> DotGram.Web.LanguageTag.Extension![]!
+*REMOVED*DotGram.Web.LanguageTag.Extensions.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.LanguageTag.Extension!>!
+*REMOVED*DotGram.Web.LanguageTag.LanguageTag(string? Language, System.Collections.Generic.IReadOnlyList<string!>! ExtendedLanguages, string? Script, string? Region, System.Collections.Generic.IReadOnlyList<string!>! Variants, System.Collections.Generic.IReadOnlyList<DotGram.Web.LanguageTag.Extension!>! Extensions, System.Collections.Generic.IReadOnlyList<string!>! PrivateUse, string? Grandfathered) -> void
+DotGram.Web.LanguageTag.LanguageTag(string? Language, string![]! ExtendedLanguages, string? Script, string? Region, string![]! Variants, DotGram.Web.LanguageTag.Extension![]! Extensions, string![]! PrivateUse, string? Grandfathered) -> void
+*REMOVED*DotGram.Web.LanguageTag.PrivateUse.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.LanguageTag.PrivateUse.get -> string![]!
+*REMOVED*DotGram.Web.LanguageTag.Variants.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.LanguageTag.Variants.get -> string![]!
+DotGram.Web.MediaType.Deconstruct(out string! Type, out string! Subtype, out DotGram.Web.MediaType.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.MediaType.Deconstruct(out string! Type, out string! Subtype, out System.Collections.Generic.IReadOnlyList<DotGram.Web.MediaType.Parameter!>! Parameters) -> void
+DotGram.Web.MediaType.MediaType(string! Type, string! Subtype, DotGram.Web.MediaType.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.MediaType.MediaType(string! Type, string! Subtype, System.Collections.Generic.IReadOnlyList<DotGram.Web.MediaType.Parameter!>! Parameters) -> void
+DotGram.Web.MediaType.Parameters.get -> DotGram.Web.MediaType.Parameter![]!
+*REMOVED*DotGram.Web.MediaType.Parameters.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.MediaType.Parameter!>!
+DotGram.Web.SetCookie.Attributes.get -> DotGram.Web.SetCookie.Attribute![]!
+*REMOVED*DotGram.Web.SetCookie.Attributes.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.SetCookie.Attribute!>!
+DotGram.Web.SetCookie.Deconstruct(out string! Name, out string! Value, out DotGram.Web.SetCookie.Attribute![]! Attributes) -> void
+*REMOVED*DotGram.Web.SetCookie.Deconstruct(out string! Name, out string! Value, out System.Collections.Generic.IReadOnlyList<DotGram.Web.SetCookie.Attribute!>! Attributes) -> void
+DotGram.Web.SetCookie.SetCookie(string! Name, string! Value, DotGram.Web.SetCookie.Attribute![]! Attributes) -> void
+*REMOVED*DotGram.Web.SetCookie.SetCookie(string! Name, string! Value, System.Collections.Generic.IReadOnlyList<DotGram.Web.SetCookie.Attribute!>! Attributes) -> void
+DotGram.Web.UriTemplate.Deconstruct(out DotGram.Web.UriTemplate.Part![]! Parts) -> void
+*REMOVED*DotGram.Web.UriTemplate.Deconstruct(out System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Part!>! Parts) -> void
+DotGram.Web.UriTemplate.Expression.Deconstruct(out char? Operator, out DotGram.Web.UriTemplate.Variable![]! Variables) -> void
+*REMOVED*DotGram.Web.UriTemplate.Expression.Deconstruct(out char? Operator, out System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Variable!>! Variables) -> void
+DotGram.Web.UriTemplate.Expression.Expression(char? Operator, DotGram.Web.UriTemplate.Variable![]! Variables) -> void
+*REMOVED*DotGram.Web.UriTemplate.Expression.Expression(char? Operator, System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Variable!>! Variables) -> void
+DotGram.Web.UriTemplate.Expression.Variables.get -> DotGram.Web.UriTemplate.Variable![]!
+*REMOVED*DotGram.Web.UriTemplate.Expression.Variables.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Variable!>!
+DotGram.Web.UriTemplate.Parts.get -> DotGram.Web.UriTemplate.Part![]!
+*REMOVED*DotGram.Web.UriTemplate.Parts.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Part!>!
+DotGram.Web.UriTemplate.UriTemplate(DotGram.Web.UriTemplate.Part![]! Parts) -> void
+*REMOVED*DotGram.Web.UriTemplate.UriTemplate(System.Collections.Generic.IReadOnlyList<DotGram.Web.UriTemplate.Part!>! Parts) -> void
+DotGram.Web.WebLink.Deconstruct(out string! Target, out DotGram.Web.WebLink.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.WebLink.Deconstruct(out string! Target, out System.Collections.Generic.IReadOnlyList<DotGram.Web.WebLink.Parameter!>! Parameters) -> void
+*REMOVED*DotGram.Web.WebLink.HrefLangs.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.WebLink.HrefLangs.get -> System.Collections.Generic.List<string!>!
+DotGram.Web.WebLink.Parameters.get -> DotGram.Web.WebLink.Parameter![]!
+*REMOVED*DotGram.Web.WebLink.Parameters.get -> System.Collections.Generic.IReadOnlyList<DotGram.Web.WebLink.Parameter!>!
+*REMOVED*DotGram.Web.WebLink.Relations.get -> System.Collections.Generic.IReadOnlyList<string!>!
+DotGram.Web.WebLink.Relations.get -> string![]!
+DotGram.Web.WebLink.WebLink(string! Target, DotGram.Web.WebLink.Parameter![]! Parameters) -> void
+*REMOVED*DotGram.Web.WebLink.WebLink(string! Target, System.Collections.Generic.IReadOnlyList<DotGram.Web.WebLink.Parameter!>! Parameters) -> void
+static DotGram.Web.StructuredField.ParseList(string! text) -> DotGram.Web.Member![]!
+*REMOVED*static DotGram.Web.StructuredField.ParseList(string! text) -> System.Collections.Generic.IReadOnlyList<DotGram.Web.Member!>!
+static DotGram.Web.StructuredField.TryParseList(string! text, out DotGram.Web.Member![]? list) -> bool
+*REMOVED*static DotGram.Web.StructuredField.TryParseList(string! text, out System.Collections.Generic.IReadOnlyList<DotGram.Web.Member!>? list) -> bool

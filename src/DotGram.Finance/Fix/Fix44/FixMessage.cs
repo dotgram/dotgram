@@ -45,14 +45,14 @@ public abstract partial class FixMessage : IFixCarrier
 
 	/// <summary>Everything found wrong with this message, or null while nothing has been.</summary>
 	// What reading found, or null while it has found nothing.
-	FixReadFindings? _findings;
+	List<FixFinding>? _findings;
 
 	/// <summary>What reading this message found wrong with it, in the order it was found; empty when nothing.</summary>
 	/// <remarks>
-	/// A message is read once and these do not change after: <see cref="Validate(Fix44Context)"/> answers them
-	/// first, with what holding the message to a schema finds.
+	/// The message's own list, not a copy: <see cref="Validate(Fix44Context)"/> answers what it holds first,
+	/// with what holding the message to a schema finds. Made on first asking where reading found nothing.
 	/// </remarks>
-	public IReadOnlyList<FixFinding> Findings => (IReadOnlyList<FixFinding>?)_findings ?? Array.Empty<FixFinding>();
+	public List<FixFinding> Findings => _findings ??= [];
 
 	// What the reading measured of the octets this message was read from, which it does not keep: the
 	// octets of the body and their sum before CheckSum, for Validate to hold BodyLength and CheckSum to;
@@ -64,13 +64,13 @@ public abstract partial class FixMessage : IFixCarrier
 	/// <param name="context">The schema to hold it to.</param>
 	/// <returns>
 	/// What reading found, <see cref="Findings"/>, and then what the schema finds; empty when nothing is
-	/// wrong. A new list each call, the caller's to keep.
+	/// wrong. A new array each call, the caller's to keep, or the one empty array.
 	/// </returns>
 	/// <remarks>
 	/// Nothing is kept on the message: every call asks again, of the context it is given, and calls from
 	/// several threads on one message do not meet. A valid message is validated without allocating.
 	/// </remarks>
-	public IReadOnlyList<FixFinding> Validate(Fix44Context context)
+	public FixFinding[] Validate(Fix44Context context)
 	{
 		if (context == null) throw new ArgumentNullException(nameof(context));
 
@@ -135,7 +135,7 @@ public abstract partial class FixMessage : IFixCarrier
 	// which says when it may.
 	internal void AddFinding(FixFinding finding)
 	{
-		(_findings ??= new FixReadFindings()).Add(finding);
+		(_findings ??= []).Add(finding);
 	}
 
 	// The reader's findings, one helper a kind, so that each of the many places a message type reads a
