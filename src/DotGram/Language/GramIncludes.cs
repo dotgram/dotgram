@@ -137,8 +137,21 @@ static class GramIncludes
 
 			visited?.Invoke(above);
 
-			foreach (var named in Named(declared))
-				pending.Enqueue(named);
+			// What the class itself says its grammar is, which travels with the
+			// assembly when the file does not.
+			var portable = declared
+				.GetAttributes()
+				.FirstOrDefault(static candidate =>
+					candidate.AttributeClass?.ToDisplayString() == GramSourceAttribute)
+				?.ConstructorArguments.FirstOrDefault().Value as string;
+
+			// A class of a referenced assembly that carries its grammar carries it with what it
+			// includes already spliced on, under the names it gave them. Walking on from it
+			// would splice those a second time, under the same names beside it, and one of the
+			// two copies could never be reached.
+			if (!(portable is { Length: > 0 } && declared.DeclaringSyntaxReferences.IsEmpty))
+				foreach (var named in Named(declared))
+					pending.Enqueue(named);
 
 			// The one compiled into the base class itself where there are several: a
 			// grammar including another names a class, and what that class publishes
@@ -157,14 +170,7 @@ static class GramIncludes
 				attribute,
 				under ?? above.Name,
 				Source(attribute),
-
-				// What the class itself says its grammar is, which travels with the
-				// assembly when the file does not.
-				declared
-					.GetAttributes()
-					.FirstOrDefault(static candidate =>
-						candidate.AttributeClass?.ToDisplayString() == GramSourceAttribute)
-					?.ConstructorArguments.FirstOrDefault().Value as string));
+				portable));
 		}
 
 		return included;
