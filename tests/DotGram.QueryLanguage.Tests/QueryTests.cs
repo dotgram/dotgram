@@ -10,12 +10,12 @@ namespace DotGram.QueryLanguage.Tests;
 [Collection(nameof(Databases))]
 public sealed class QueryTests(Databases databases)
 {
-	static readonly QlModel<Shop> Model = Shop.Model();
+	static readonly QueryModel<Shop> Model = Shop.Model();
 
 	/// <summary>The tenant's own rows, as the source gives them.</summary>
 	static readonly Order[] Mine = [.. Shop.Rows().Where(o => o.TenantId == 1)];
 
-	List<object?[]> Run(string provider, string text, object? values = null, int tenant = 1, QlModel<Shop>? model = null)
+	List<object?[]> Run(string provider, string text, object? values = null, int tenant = 1, QueryModel<Shop>? model = null)
 	{
 		return Rows.Run(model ?? Model, databases.Get(provider), text, values, tenant);
 	}
@@ -125,9 +125,9 @@ public sealed class QueryTests(Databases databases)
 	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
 	public void MaxRowsIsTheLastTake(string provider)
 	{
-		Assert.Equal(5,  Run(provider, "from orders order by id select id", model: Shop.Model(QlOptions.Default with { MaxRows = 5 })).Count);
-		Assert.Equal(20, Run(provider, "from orders order by id select id", model: Shop.Model(QlOptions.Default with { MaxRows = null })).Count);
-		Assert.Equal(3,  Run(provider, "from orders order by id take 3 select id", model: Shop.Model(QlOptions.Default with { MaxRows = 5 })).Count);
+		Assert.Equal(5,  Run(provider, "from orders order by id select id", model: Shop.Model(QueryOptions.Default with { MaxRows = 5 })).Count);
+		Assert.Equal(20, Run(provider, "from orders order by id select id", model: Shop.Model(QueryOptions.Default with { MaxRows = null })).Count);
+		Assert.Equal(3,  Run(provider, "from orders order by id take 3 select id", model: Shop.Model(QueryOptions.Default with { MaxRows = 5 })).Count);
 	}
 
 	[Theory]
@@ -270,27 +270,27 @@ public sealed class QueryTests(Databases databases)
 
 		Assert.Equal(Mine.Where(o => o.Qty > 3).Select(o => o.Id), Run(provider, text, new { a = 7, b = 2 }).First<int>());
 
-		var error = Assert.Throws<QlException>(() => Run(provider, text, new { a = 7, b = 0 })).Error;
+		var error = Assert.Throws<QueryException>(() => Run(provider, text, new { a = 7, b = 0 })).Error;
 
-		Assert.Equal((QlErrorCode.DivisionByZero, (int?)27), (error.Code, error.Position));
+		Assert.Equal((QueryErrorCode.DivisionByZero, (int?)27), (error.Code, error.Position));
 
-		var overflow = Assert.Throws<QlException>(() => Run(provider, "from orders where qty > @a * 2 select id", new { a = int.MaxValue })).Error;
+		var overflow = Assert.Throws<QueryException>(() => Run(provider, "from orders where qty > @a * 2 select id", new { a = int.MaxValue })).Error;
 
-		Assert.Equal((QlErrorCode.Overflow, (int?)27), (overflow.Code, overflow.Position));
+		Assert.Equal((QueryErrorCode.Overflow, (int?)27), (overflow.Code, overflow.Position));
 	}
 
 	/// <summary>Double arithmetic of literals and values is computed as the other kinds are: no infinity and no NaN reaches the provider.</summary>
 	[Theory]
-	[InlineData("from orders where score > 1e308 * 10 select id",       QlErrorCode.Overflow,       32)]
-	[InlineData("from orders where score > -1e308 - 1e308 select id",   QlErrorCode.Overflow,       33)]
-	[InlineData("from orders where score > 1e0 / 0 select id",          QlErrorCode.DivisionByZero, 30)]
-	[InlineData("from orders where score > 0e0 / 0 select id",          QlErrorCode.DivisionByZero, 30)]
-	[InlineData("from orders where score > 1e0 % 0 select id",          QlErrorCode.DivisionByZero, 30)]
-	[InlineData("from orders where score > @d * 1e308 select id",       QlErrorCode.Overflow,       29)]
-	[InlineData("from orders where score > @d / @z select id",          QlErrorCode.DivisionByZero, 29)]
-	public void ADoubleThatIsNotFiniteIsTheTextsError(string text, QlErrorCode code, int position)
+	[InlineData("from orders where score > 1e308 * 10 select id",       QueryErrorCode.Overflow,       32)]
+	[InlineData("from orders where score > -1e308 - 1e308 select id",   QueryErrorCode.Overflow,       33)]
+	[InlineData("from orders where score > 1e0 / 0 select id",          QueryErrorCode.DivisionByZero, 30)]
+	[InlineData("from orders where score > 0e0 / 0 select id",          QueryErrorCode.DivisionByZero, 30)]
+	[InlineData("from orders where score > 1e0 % 0 select id",          QueryErrorCode.DivisionByZero, 30)]
+	[InlineData("from orders where score > @d * 1e308 select id",       QueryErrorCode.Overflow,       29)]
+	[InlineData("from orders where score > @d / @z select id",          QueryErrorCode.DivisionByZero, 29)]
+	public void ADoubleThatIsNotFiniteIsTheTextsError(string text, QueryErrorCode code, int position)
 	{
-		var error = Assert.Throws<QlException>(() => Model.QueryData(Shop.InMemory(), text, Rows.Values(new { d = 10.0, z = 0.0 })).ToList()).Error;
+		var error = Assert.Throws<QueryException>(() => Model.QueryData(Shop.InMemory(), text, Rows.Values(new { d = 10.0, z = 0.0 })).ToList()).Error;
 
 		Assert.Equal((code, (int?)position), (error.Code, error.Position));
 	}
@@ -304,7 +304,7 @@ public sealed class QueryTests(Databases databases)
 		Assert.Equal([1],    Run(provider, "from orders where created < @t select id", new { t = "2026-01-02T12:00:00" }).First<int>());
 		Assert.Equal([2],    Run(provider, "from orders where ref == @g select id", new { g = new Guid(2, 0, 0, new byte[8]).ToString("D") }).First<int>());
 		Assert.Equal([5],    Run(provider, "from orders where total == @p select id", new { p = 62.5m }).First<int>());
-		Assert.Equal(QlErrorCode.Parameter, Assert.Throws<QlException>(() => Run(provider, "from orders where id == @p select id", new { p = 2L })).Error.Code);
+		Assert.Equal(QueryErrorCode.Parameter, Assert.Throws<QueryException>(() => Run(provider, "from orders where id == @p select id", new { p = 2L })).Error.Code);
 	}
 
 	[Theory]
@@ -327,7 +327,7 @@ public sealed class QueryTests(Databases databases)
 			var sql   = LinqToDB.LinqExtensions.ToSqlQuery(query).Sql;
 
 			Assert.DoesNotContain("Salary", sql, StringComparison.Ordinal);
-			Assert.Contains(Model.Describe(text).Warnings, w => w.Code == QlWarningCode.UnusedName);
+			Assert.Contains(Model.Describe(text).Warnings, w => w.Code == QueryWarningCode.UnusedName);
 			Assert.NotEmpty(query.ToList());
 		}
 
@@ -391,7 +391,7 @@ public sealed class QueryTests(Databases databases)
 
 		var parameter = Assert.Single(Model.Describe("from orders where priority in @ids || qty in @ids select id").Parameters);
 
-		Assert.Equal((QlType.Int, true, false), (parameter.Type, parameter.IsList, parameter.IsNullable));
+		Assert.Equal((QueryValueType.Int, true, false), (parameter.Type, parameter.IsList, parameter.IsNullable));
 	}
 
 	/// <summary>A struct with no operators of its own: comparable for sorting, equatable for `in`, and nothing more.</summary>
@@ -436,7 +436,7 @@ public sealed class QueryTests(Databases databases)
 	[Fact]
 	public void ANullOfAStructWithoutOperatorsIsTestedByItsValue()
 	{
-		var builder = new QlModelBuilder<Codes>();
+		var builder = new QueryModelBuilder<Codes>();
 
 		builder.Entity("rows", c => c.Rows)
 			.Column("id",    r => r.Id)

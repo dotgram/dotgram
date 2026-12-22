@@ -5,13 +5,13 @@ namespace DotGram.QueryLanguage;
 
 /// <summary>
 /// The values passed with a text, checked against what the text needs before anything is built: each present, of a
-/// type that fits, within its bounds; all of them within <see cref="QlOptions.MaxParameterBytes"/>; every <c>skip</c>
-/// zero or more, and all of them together within <see cref="QlOptions.MaxSkip"/>.
+/// type that fits, within its bounds; all of them within <see cref="QueryOptions.MaxParameterBytes"/>; every <c>skip</c>
+/// zero or more, and all of them together within <see cref="QueryOptions.MaxSkip"/>.
 /// </summary>
 static class Arguments
 {
 	/// <summary>The values in parameter order, each converted to its parameter's type; a list as the list of its items.</summary>
-	public static object?[] Bind(BoundQuery query, IReadOnlyDictionary<string, object?>? given, QlOptions options)
+	public static object?[] Bind(BoundQuery query, IReadOnlyDictionary<string, object?>? given, QueryOptions options)
 	{
 		var values = new object?[query.Parameters.Length];
 		var bytes  = 0L;
@@ -19,19 +19,19 @@ static class Arguments
 		foreach (var parameter in query.Parameters)
 		{
 			if (!TryFind(given, parameter, out var value))
-				throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` has no value.", parameter);
+				throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` has no value.", parameter);
 
 			var type = parameter.Type!.Value;
 
 			if (parameter.IsList)
 			{
-				var items = value is null ? null : Coercion.Items(value, options.MaxInList) ?? throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` takes a list of {type.Name}.", parameter);
+				var items = value is null ? null : Coercion.Items(value, options.MaxInList) ?? throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` takes a list of {type.Name}.", parameter);
 
 				if (items is null)
-					throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` takes a list of {type.Name}, and is null.", parameter);
+					throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` takes a list of {type.Name}, and is null.", parameter);
 
 				if (items.Count > options.MaxInList)
-					throw Error(QlErrorCode.Limit, $"`@{parameter.Name}` has more than {options.MaxInList} values; at most {options.MaxInList} are taken.", parameter);
+					throw Error(QueryErrorCode.Limit, $"`@{parameter.Name}` has more than {options.MaxInList} values; at most {options.MaxInList} are taken.", parameter);
 
 				for (var i = 0; i < items.Count; i++)
 				{
@@ -48,7 +48,7 @@ static class Arguments
 			}
 
 			if (bytes > options.MaxParameterBytes)
-				throw Error(QlErrorCode.Limit, $"The values are larger than {options.MaxParameterBytes} bytes.", parameter);
+				throw Error(QueryErrorCode.Limit, $"The values are larger than {options.MaxParameterBytes} bytes.", parameter);
 		}
 
 		Pages(query, values, options);
@@ -76,7 +76,7 @@ static class Arguments
 				continue;
 
 			if (found is not null)
-				throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is given twice, as `{found}` and as `{pair.Key}`: names ignore case.", parameter);
+				throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` is given twice, as `{found}` and as `{pair.Key}`: names ignore case.", parameter);
 
 			found = pair.Key;
 			value = pair.Value;
@@ -85,30 +85,30 @@ static class Arguments
 		return found is not null;
 	}
 
-	static object? One(Parameter parameter, ScalarType type, object? value, QlOptions options)
+	static object? One(Parameter parameter, ScalarType type, object? value, QueryOptions options)
 	{
 		if (value is null)
 		{
 			if (!parameter.Nullable || parameter.IsCount)
-				throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` may not be null here.", parameter);
+				throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` may not be null here.", parameter);
 
 			return null;
 		}
 
 		if (!Coercion.TryConvert(value, type, out var converted))
-			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is {(type.Type == QlType.Other ? "a value of type " + type.Name : "a " + type.Name)} here, and a `{ScalarType.ShortName(value.GetType())}` is not converted to it implicitly: convert it before passing it.", parameter);
+			throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` is {(type.Type == QueryValueType.Other ? "a value of type " + type.Name : "a " + type.Name)} here, and a `{ScalarType.ShortName(value.GetType())}` is not converted to it implicitly: convert it before passing it.", parameter);
 
 		if (converted is string text && text.Length > options.MaxStringLength)
-			throw Error(QlErrorCode.Limit, $"`@{parameter.Name}` is longer than {options.MaxStringLength} characters.", parameter);
+			throw Error(QueryErrorCode.Limit, $"`@{parameter.Name}` is longer than {options.MaxStringLength} characters.", parameter);
 
 		if (parameter.IsCount && converted is < 0)
-			throw Error(QlErrorCode.Parameter, $"`@{parameter.Name}` is a count of rows: zero or more.", parameter);
+			throw Error(QueryErrorCode.Parameter, $"`@{parameter.Name}` is a count of rows: zero or more.", parameter);
 
 		return converted;
 	}
 
-	/// <summary>Every <c>skip</c> together, saturating rather than wrapping, within <see cref="QlOptions.MaxSkip"/>.</summary>
-	static void Pages(BoundQuery query, object?[] values, QlOptions options)
+	/// <summary>Every <c>skip</c> together, saturating rather than wrapping, within <see cref="QueryOptions.MaxSkip"/>.</summary>
+	static void Pages(BoundQuery query, object?[] values, QueryOptions options)
 	{
 		var skipped = 0L;
 
@@ -127,12 +127,12 @@ static class Arguments
 			skipped = Math.Min(skipped + count, long.MaxValue / 2);
 
 			if (skipped > options.MaxSkip)
-				throw new QlException(QlErrorCode.Limit, $"The query skips more than {options.MaxSkip} rows.", page.Position);
+				throw new QueryException(QueryErrorCode.Limit, $"The query skips more than {options.MaxSkip} rows.", page.Position);
 		}
 	}
 
-	static QlException Error(QlErrorCode code, string message, Parameter parameter)
+	static QueryException Error(QueryErrorCode code, string message, Parameter parameter)
 	{
-		return new QlException(code, message, parameter.Position);
+		return new QueryException(code, message, parameter.Position);
 	}
 }

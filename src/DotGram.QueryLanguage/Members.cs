@@ -15,7 +15,7 @@ static class Members
 	/// One member of the table. <c>Parameters</c> are the types of its arguments, null for a property; <c>Lifted</c>
 	/// says whether a null receiver makes a null result, so that the result is declared nullable.
 	/// </summary>
-	public sealed record Entry(QlType Receiver, string Name, QlType[]? Parameters, QlType Result, bool Lifted)
+	public sealed record Entry(QueryValueType Receiver, string Name, QueryValueType[]? Parameters, QueryValueType Result, bool Lifted)
 	{
 		/// <summary>The CLR member over a receiver of <paramref name="core"/>.</summary>
 		public MemberInfo Member(Type core)
@@ -29,33 +29,33 @@ static class Members
 
 	static readonly Entry[] Table =
 	[
-		new(QlType.String, "Length",     null,              QlType.Int,     true),
-		new(QlType.String, "Contains",   [QlType.String],   QlType.Bool,    false),
-		new(QlType.String, "StartsWith", [QlType.String],   QlType.Bool,    false),
-		new(QlType.String, "EndsWith",   [QlType.String],   QlType.Bool,    false),
-		new(QlType.String, "ToUpper",    [],                QlType.String,  true),
-		new(QlType.String, "ToLower",    [],                QlType.String,  true),
-		new(QlType.String, "Trim",       [],                QlType.String,  true),
-		.. Parts(QlType.Timestamp),
-		.. Parts(QlType.TimestampTz),
+		new(QueryValueType.String, "Length",     null,              QueryValueType.Int,     true),
+		new(QueryValueType.String, "Contains",   [QueryValueType.String],   QueryValueType.Bool,    false),
+		new(QueryValueType.String, "StartsWith", [QueryValueType.String],   QueryValueType.Bool,    false),
+		new(QueryValueType.String, "EndsWith",   [QueryValueType.String],   QueryValueType.Bool,    false),
+		new(QueryValueType.String, "ToUpper",    [],                QueryValueType.String,  true),
+		new(QueryValueType.String, "ToLower",    [],                QueryValueType.String,  true),
+		new(QueryValueType.String, "Trim",       [],                QueryValueType.String,  true),
+		.. Parts(QueryValueType.Timestamp),
+		.. Parts(QueryValueType.TimestampTz),
 	];
 
-	static Entry[] Parts(QlType receiver)
+	static Entry[] Parts(QueryValueType receiver)
 	{
 		return
 		[
-			new(receiver, "Year",   null, QlType.Int,       true),
-			new(receiver, "Month",  null, QlType.Int,       true),
-			new(receiver, "Day",    null, QlType.Int,       true),
-			new(receiver, "Hour",   null, QlType.Int,       true),
-			new(receiver, "Minute", null, QlType.Int,       true),
-			new(receiver, "Second", null, QlType.Int,       true),
-			new(receiver, "Date",   null, QlType.Timestamp, true),
+			new(receiver, "Year",   null, QueryValueType.Int,       true),
+			new(receiver, "Month",  null, QueryValueType.Int,       true),
+			new(receiver, "Day",    null, QueryValueType.Int,       true),
+			new(receiver, "Hour",   null, QueryValueType.Int,       true),
+			new(receiver, "Minute", null, QueryValueType.Int,       true),
+			new(receiver, "Second", null, QueryValueType.Int,       true),
+			new(receiver, "Date",   null, QueryValueType.Timestamp, true),
 		];
 	}
 
 	/// <summary>The member of that name, ignoring case as every name of the language does; null where there is none.</summary>
-	public static Entry? Find(QlType receiver, string name)
+	public static Entry? Find(QueryValueType receiver, string name)
 	{
 		foreach (var entry in Table)
 			if (entry.Receiver == receiver && Names.Comparer.Equals(entry.Name, name))

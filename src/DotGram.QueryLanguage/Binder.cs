@@ -15,7 +15,7 @@ namespace DotGram.QueryLanguage;
 /// </summary>
 sealed partial class Binder
 {
-	Binder(ModelEntity entity, LambdaExpression? like, QlOptions options)
+	Binder(ModelEntity entity, LambdaExpression? like, QueryOptions options)
 	{
 		_entity  = entity;
 		_like    = like;
@@ -25,7 +25,7 @@ sealed partial class Binder
 
 	readonly ModelEntity                    _entity;
 	readonly LambdaExpression?              _like;
-	readonly QlOptions                      _options;
+	readonly QueryOptions                      _options;
 	readonly Dictionary<string, Parameter>  _parameters = new(Names.Comparer);
 	readonly List<Parameter>                _order      = [];
 	readonly List<Column>                   _declared   = [];
@@ -44,23 +44,23 @@ sealed partial class Binder
 	/// <param name="entities">The model's entities by name.</param>
 	/// <param name="like">The host's LIKE, <c>(s, p) =&gt; …</c>; null where the model declares none and <c>like</c> is refused.</param>
 	/// <param name="options">The bounds of the query.</param>
-	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QlOptions options)
+	public static BoundQuery Bind(QuerySyntax query, IReadOnlyDictionary<string, ModelEntity> entities, LambdaExpression? like, QueryOptions options)
 	{
 		if (!entities.TryGetValue(query.Root.Text, out var entity))
-			throw new QlException(QlErrorCode.UnknownName, $"Unknown entity `{query.Root.Text}`.", query.Root.Position);
+			throw new QueryException(QueryErrorCode.UnknownName, $"Unknown entity `{query.Root.Text}`.", query.Root.Position);
 
 		return new Binder(entity, like, options).BindQuery(query);
 	}
 
-	static QlException Error(QlErrorCode code, string message, int position)
+	static QueryException Error(QueryErrorCode code, string message, int position)
 	{
-		return new QlException(code, message, position);
+		return new QueryException(code, message, position);
 	}
 
 	BoundQuery BindQuery(QuerySyntax query)
 	{
 		_qualifier = query.Alias?.Text ?? _entity.Name;
-		_needs     = RightsPlan.Of(query, _qualifier, name => _entity.Find(name) is not null, _entity.Fields.Where(f => (f.Use & QlUse.Select) != 0).Select(f => f.Name), out _star);
+		_needs     = RightsPlan.Of(query, _qualifier, name => _entity.Find(name) is not null, _entity.Fields.Where(f => (f.Use & QueryUse.Select) != 0).Select(f => f.Name), out _star);
 
 		var clauses = new List<BoundClause>();
 		var nodes   = 1L;
@@ -74,7 +74,7 @@ sealed partial class Binder
 			nodes += clause.Size;
 
 			if (Saturated(nodes + _expansion) > _options.MaxNodes)
-				throw Error(QlErrorCode.Limit, $"The query has more than {_options.MaxNodes} parts, counting each name at every use as what it names.", clause.Position);
+				throw Error(QueryErrorCode.Limit, $"The query has more than {_options.MaxNodes} parts, counting each name at every use as what it names.", clause.Position);
 		}
 
 		CheckSkips(query.Clauses);
@@ -82,24 +82,24 @@ sealed partial class Binder
 		var (output, names) = Output(query);
 
 		foreach (var value in output)
-			Use(value, QlUse.Select);
+			Use(value, QueryUse.Select);
 
 		var warnings = _declared
 			.Where(c => !c.Used)
 			.OrderBy(c => c.Position)
-			.Select(c => new QlWarning(QlWarningCode.UnusedName, $"`{c.Name}` is never used.", c.Position))
+			.Select(c => new QueryWarning(QueryWarningCode.UnusedName, $"`{c.Name}` is never used.", c.Position))
 			.ToArray();
 
 		foreach (var parameter in _order)
 			if (parameter.Type is null)
-				throw Error(QlErrorCode.Type, $"The type of `@{parameter.Name}` is not known: compare it with a field.", parameter.Position);
+				throw Error(QueryErrorCode.Type, $"The type of `@{parameter.Name}` is not known: compare it with a field.", parameter.Position);
 
 		return new BoundQuery(_entity, [.. clauses], _shape, output, names, [.. _order], warnings);
 	}
 
 	/// <summary>
 	/// The columns a row returns: the row as the last clause that made one leaves it, as <c>select *</c> would give it — the
-	/// columns of the last <c>select</c>, or the entity's fields with <see cref="QlUse.Select"/>, and the <c>let</c>s after it.
+	/// columns of the last <c>select</c>, or the entity's fields with <see cref="QueryUse.Select"/>, and the <c>let</c>s after it.
 	/// </summary>
 	(BoundExpr[] Output, string[] Names) Output(QuerySyntax query)
 	{
@@ -108,13 +108,13 @@ sealed partial class Binder
 
 		if (_selectAt is null)
 		{
-			var fields = _entity.Fields.Where(f => (f.Use & QlUse.Select) != 0 && !_shape.Columns.Any(c => Names.Comparer.Equals(c.Name, f.Name))).ToArray();
+			var fields = _entity.Fields.Where(f => (f.Use & QueryUse.Select) != 0 && !_shape.Columns.Any(c => Names.Comparer.Equals(c.Name, f.Name))).ToArray();
 
 			if (fields.Length + _shape.Columns.Length == 0)
-				throw Error(QlErrorCode.Type, $"`{_entity.Name}` has no fields to return.", query.Root.Position);
+				throw Error(QueryErrorCode.Type, $"`{_entity.Name}` has no fields to return.", query.Root.Position);
 
 			if (fields.Length + _shape.Columns.Length > _options.MaxColumns)
-				throw Error(QlErrorCode.Limit, $"`{_entity.Name}` has more than {_options.MaxColumns} fields to return: list them in `select`.", query.Root.Position);
+				throw Error(QueryErrorCode.Limit, $"`{_entity.Name}` has more than {_options.MaxColumns} fields to return: list them in `select`.", query.Root.Position);
 
 			foreach (var field in fields)
 			{
@@ -148,10 +148,10 @@ sealed partial class Binder
 			{
 				var condition = BindValue(where.Condition, null);
 
-				if (condition.Type.Type != QlType.Bool)
-					throw Error(QlErrorCode.Type, $"`where` takes a condition, and this is a {condition.Type.Name}.", where.Condition.Position);
+				if (condition.Type.Type != QueryValueType.Bool)
+					throw Error(QueryErrorCode.Type, $"`where` takes a condition, and this is a {condition.Type.Name}.", where.Condition.Position);
 
-				Use(condition, QlUse.Filter);
+				Use(condition, QueryUse.Filter);
 
 				return new BoundWhere(_shape, condition, where.Position);
 			}
@@ -168,7 +168,7 @@ sealed partial class Binder
 					var item = order.Items[i];
 					var key  = BindValue(item.Key, null);
 
-					Use(key, QlUse.Sort);
+					Use(key, QueryUse.Sort);
 
 					keys[i] = new BoundOrderKey(key, item.Descending, item.NullsFirst);
 				}
@@ -192,7 +192,7 @@ sealed partial class Binder
 		var name = let.Name.Text;
 
 		if (Find(name) is { } existing)
-			throw Error(QlErrorCode.Syntax, $"`{existing.Name}` is already a name here: call the `let` something else.", let.Name.Position);
+			throw Error(QueryErrorCode.Syntax, $"`{existing.Name}` is already a name here: call the `let` something else.", let.Name.Position);
 
 		var mark   = _expansion;
 		var value  = BindValue(let.Value, null);
@@ -222,7 +222,7 @@ sealed partial class Binder
 				continue;
 
 			if (star >= 0)
-				throw Error(QlErrorCode.Syntax, "`*` stands once in a `select`.", items[i].Value.Position);
+				throw Error(QueryErrorCode.Syntax, "`*` stands once in a `select`.", items[i].Value.Position);
 
 			star = i;
 		}
@@ -230,13 +230,13 @@ sealed partial class Binder
 		var aggregates = items.Count(i => i.Value is CallExpr call && Aggregates.Is(call.Name.Text));
 
 		if (aggregates > 0 && star >= 0)
-			throw Error(QlErrorCode.Type, "`*` is not aggregated: with an aggregate, every column of a `select` is one (group by comes later).", items[star].Value.Position);
+			throw Error(QueryErrorCode.Type, "`*` is not aggregated: with an aggregate, every column of a `select` is one (group by comes later).", items[star].Value.Position);
 
 		if (aggregates > 0 && aggregates < items.Length)
 		{
 			var plain = items.First(i => !(i.Value is CallExpr call && Aggregates.Is(call.Name.Text)));
 
-			throw Error(QlErrorCode.Type, $"`{Describe(plain.Value)}` is not aggregated: with an aggregate, every column of a `select` is one (group by comes later).", plain.Value.Position);
+			throw Error(QueryErrorCode.Type, $"`{Describe(plain.Value)}` is not aggregated: with an aggregate, every column of a `select` is one (group by comes later).", plain.Value.Position);
 		}
 
 		for (var i = 0; i < items.Length; i++)
@@ -251,10 +251,10 @@ sealed partial class Binder
 			var name  = item.Alias?.Text ?? DefaultName(item.Value);
 
 			if (name is null)
-				throw Error(QlErrorCode.Syntax, $"Name this column: `{Describe(item.Value)} as x`.", Start(item.Value));
+				throw Error(QueryErrorCode.Syntax, $"Name this column: `{Describe(item.Value)} as x`.", Start(item.Value));
 
 			if (!names.Add(name))
-				throw Error(QlErrorCode.Syntax, $"`{name}` names two columns of this `select`: rename one with `as`.", item.Alias?.Position ?? Start(item.Value));
+				throw Error(QueryErrorCode.Syntax, $"`{name}` names two columns of this `select`: rename one with `as`.", item.Alias?.Position ?? Start(item.Value));
 
 			slots[i] = [new Column(name, item.Alias?.Position ?? Start(item.Value), value) { Expanded = Saturated(item.Value.Size + _expansion - mark) }];
 		}
@@ -272,7 +272,7 @@ sealed partial class Binder
 				// A field the rest of the text uses without its right is left out, so that naming it later fails as a
 				// name the `*` never gave: as a field the model does not have would.
 				foreach (var field in _entity.Fields)
-					if ((field.Use & QlUse.Select) != 0 && (!_star.TryGetValue((select, field.Name), out var needs) || (field.Use & needs) == needs))
+					if ((field.Use & QueryUse.Select) != 0 && (!_star.TryGetValue((select, field.Name), out var needs) || (field.Use & needs) == needs))
 						expanded.Add(new Column(field.Name, at, new BoundField(field, field.Name, at, null)));
 			}
 
@@ -294,13 +294,13 @@ sealed partial class Binder
 			}
 
 			if (expanded.Count == 0 && items.Length == 1)
-				throw Error(QlErrorCode.Type, $"`{_entity.Name}` has no fields to return.", at);
+				throw Error(QueryErrorCode.Type, $"`{_entity.Name}` has no fields to return.", at);
 
 			slots[star] = expanded;
 			spread.UnionWith(expanded);
 
 			if (slots.Sum(s => s?.Count ?? 0) > _options.MaxColumns)
-				throw Error(QlErrorCode.Limit, $"`*` names more than {_options.MaxColumns} columns: list them.", at);
+				throw Error(QueryErrorCode.Limit, $"`*` names more than {_options.MaxColumns} columns: list them.", at);
 		}
 
 		var columns = slots.SelectMany(s => s ?? []).ToList();
@@ -364,7 +364,7 @@ sealed partial class Binder
 		var full = columns.GroupBy(c => Slots.KindOf(c.Type)).FirstOrDefault(g => g.Count() > Slots.PerKind);
 
 		if (full is not null)
-			throw Error(QlErrorCode.Limit, $"More than {Slots.PerKind} values of one type are in a row here.", position);
+			throw Error(QueryErrorCode.Limit, $"More than {Slots.PerKind} values of one type are in a row here.", position);
 	}
 
 	BoundExpr BindCount(PageClause page)
@@ -376,18 +376,18 @@ sealed partial class Binder
 			case LiteralExpr literal:
 			{
 				// A whole number however written, `2.0` and `2e0` as `2`, as a number takes an int field's type.
-				if (Numbers.Convert(literal.Text, QlType.Int) is int count)
-					return new BoundLiteral(count, ScalarType.Of(QlType.Int, false), literal.Position);
+				if (Numbers.Convert(literal.Text, QueryValueType.Int) is int count)
+					return new BoundLiteral(count, ScalarType.Of(QueryValueType.Int, false), literal.Position);
 
 				if (!Numbers.IsWhole(literal.Text))
-					throw Error(QlErrorCode.Type, $"`{word}` takes a whole number of rows, and `{literal.Text}` is not one.", literal.Position);
+					throw Error(QueryErrorCode.Type, $"`{word}` takes a whole number of rows, and `{literal.Text}` is not one.", literal.Position);
 
-				throw Error(QlErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
+				throw Error(QueryErrorCode.Limit, $"`{word}` takes a count up to {int.MaxValue}.", literal.Position);
 			}
 
 			case ParameterExpr parameter:
 			{
-				var bound = Parameter(parameter, ScalarType.Of(QlType.Int, false), nullable: false);
+				var bound = Parameter(parameter, ScalarType.Of(QueryValueType.Int, false), nullable: false);
 
 				bound.Parameter.IsCount = true;
 
@@ -399,7 +399,7 @@ sealed partial class Binder
 		}
 	}
 
-	/// <summary>The skips the text writes, counted now against <see cref="QlOptions.MaxSkip"/>; with a parameter's the call counts them again.</summary>
+	/// <summary>The skips the text writes, counted now against <see cref="QueryOptions.MaxSkip"/>; with a parameter's the call counts them again.</summary>
 	void CheckSkips(ClauseSyntax[] clauses)
 	{
 		var skipped = 0L;
@@ -408,10 +408,10 @@ sealed partial class Binder
 		{
 			if (clause is PageClause { Skip: true, Count: LiteralExpr literal } page)
 			{
-				skipped += (int)Numbers.Convert(literal.Text, QlType.Int)!;
+				skipped += (int)Numbers.Convert(literal.Text, QueryValueType.Int)!;
 
 				if (skipped > _options.MaxSkip)
-					throw Error(QlErrorCode.Limit, $"The query skips more than {_options.MaxSkip} rows.", page.Position);
+					throw Error(QueryErrorCode.Limit, $"The query skips more than {_options.MaxSkip} rows.", page.Position);
 			}
 		}
 	}
@@ -456,7 +456,7 @@ sealed partial class Binder
 		}
 
 		if (_selectAt is { } at)
-			throw Error(QlErrorCode.UnknownName, $"`{name.Text}` is not in the `select` at {at}.", name.Position);
+			throw Error(QueryErrorCode.UnknownName, $"`{name.Text}` is not in the `select` at {at}.", name.Position);
 
 		if (_entity.Find(name.Text) is { } field)
 		{
@@ -465,17 +465,17 @@ sealed partial class Binder
 		}
 		else if (Names.Comparer.Equals(name.Text, _qualifier))
 		{
-			throw Error(QlErrorCode.Type, $"`{name.Text}` is the entity: use one of its fields, `{name.Text}.name`.", name.Position);
+			throw Error(QueryErrorCode.Type, $"`{name.Text}` is the entity: use one of its fields, `{name.Text}.name`.", name.Position);
 		}
 
 		throw Unknown(name.Text, name.Position, null);
 	}
 
 	/// <summary>The rights each field the text names needs where it stands, known before anything is bound.</summary>
-	Dictionary<NameSyntax, QlUse> _needs = [];
+	Dictionary<NameSyntax, QueryUse> _needs = [];
 
 	/// <summary>The rights each field a <c>*</c> before any <c>select</c> takes will need, by that <c>select</c> and the field.</summary>
-	Dictionary<(SelectClause, string), QlUse> _star = [];
+	Dictionary<(SelectClause, string), QueryUse> _star = [];
 
 	/// <summary>
 	/// Whether <paramref name="field"/> has every right the text needs of it at <paramref name="name"/>. Asked where
@@ -490,15 +490,15 @@ sealed partial class Binder
 	/// The error for a name that is not there — and, word for word and at the same place, for a field used where
 	/// its rights do not reach, so that the error never tells which.
 	/// </summary>
-	QlException Unknown(string name, int position, string? qualifier)
+	QueryException Unknown(string name, int position, string? qualifier)
 	{
 		return qualifier is null
-			? Error(QlErrorCode.UnknownName, $"Unknown name `{name}`.", position)
-			: Error(QlErrorCode.UnknownName, $"`{qualifier}` has no field `{name}`.", position);
+			? Error(QueryErrorCode.UnknownName, $"Unknown name `{name}`.", position)
+			: Error(QueryErrorCode.UnknownName, $"`{qualifier}` has no field `{name}`.", position);
 	}
 
 	/// <summary>Checks that every field <paramref name="value"/> reads may be used for <paramref name="right"/>, and marks the columns it reads used.</summary>
-	void Use(BoundExpr value, QlUse right)
+	void Use(BoundExpr value, QueryUse right)
 	{
 		switch (value)
 		{
@@ -544,7 +544,7 @@ sealed partial class Binder
 		if (parameter.Type is { } known)
 		{
 			if (known.Type != type.Type || known.Core != type.Core || parameter.IsList != list)
-				throw Error(QlErrorCode.Type, $"`@{syntax.Name}` stands for {Kind(known, parameter.IsList)} and for {Kind(type, list)}.", syntax.Position);
+				throw Error(QueryErrorCode.Type, $"`@{syntax.Name}` stands for {Kind(known, parameter.IsList)} and for {Kind(type, list)}.", syntax.Position);
 		}
 		else
 		{

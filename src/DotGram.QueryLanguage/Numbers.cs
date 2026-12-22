@@ -38,22 +38,22 @@ static class Numbers
 	/// is no value of that type: a fraction or an integer out of range against an integer type, and an overflow
 	/// against a <c>decimal</c> or a <c>double</c> (<see cref="TakesAnyNumber"/>).
 	/// </summary>
-	public static object? Convert(string text, QlType type)
+	public static object? Convert(string text, QueryValueType type)
 	{
 		switch (type)
 		{
 			// An integer written with a point or an exponent is the integer: `n == 1.0` compares integers, as `n == 1`
 			// does, on every provider, where a decimal would be compared as SQLite compares decimals under EF Core.
-			case QlType.Int:
+			case QueryValueType.Int:
 				return Integer(text) is { } small and >= int.MinValue and <= int.MaxValue ? (int)small : null;
 
-			case QlType.Long:
+			case QueryValueType.Long:
 				return Integer(text);
 
-			case QlType.Decimal:
+			case QueryValueType.Decimal:
 				return decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var exact) ? exact : null;
 
-			case QlType.Double:
+			case QueryValueType.Double:
 				return Double(text);
 
 			default:
@@ -62,9 +62,9 @@ static class Numbers
 	}
 
 	/// <summary>Whether <paramref name="type"/> takes every number short of an overflow, so that one it does not take overflows.</summary>
-	public static bool TakesAnyNumber(QlType type)
+	public static bool TakesAnyNumber(QueryValueType type)
 	{
-		return type is QlType.Decimal or QlType.Double;
+		return type is QueryValueType.Decimal or QueryValueType.Double;
 	}
 
 	/// <summary>The <c>double</c> nearest the number written, 0 where it is smaller than any; null where it is past the range.</summary>
@@ -132,14 +132,14 @@ static class Numbers
 		}
 	}
 
-	public static QlType TypeOf(object number)
+	public static QueryValueType TypeOf(object number)
 	{
 		return number switch
 		{
-			int     => QlType.Int,
-			long    => QlType.Long,
-			decimal => QlType.Decimal,
-			_       => QlType.Double,
+			int     => QueryValueType.Int,
+			long    => QueryValueType.Long,
+			decimal => QueryValueType.Decimal,
+			_       => QueryValueType.Double,
 		};
 	}
 
@@ -148,42 +148,42 @@ static class Numbers
 	/// <c>int</c> or <c>long</c> to <c>double</c>, which rounds a <c>long</c> past 2^53 as C# does. A <c>decimal</c>
 	/// and a <c>double</c> do not meet: C# converts neither to the other implicitly.
 	/// </summary>
-	public static QlType? Common(QlType left, QlType right)
+	public static QueryValueType? Common(QueryValueType left, QueryValueType right)
 	{
 		if (left == right)
 			return left;
 
 		return (Rank(left), Rank(right)) switch
 		{
-			(0, 1) or (1, 0) => QlType.Long,
-			(0, 2) or (2, 0) => QlType.Decimal,
-			(1, 2) or (2, 1) => QlType.Decimal,
-			(0, 3) or (3, 0) => QlType.Double,
-			(1, 3) or (3, 1) => QlType.Double,
+			(0, 1) or (1, 0) => QueryValueType.Long,
+			(0, 2) or (2, 0) => QueryValueType.Decimal,
+			(1, 2) or (2, 1) => QueryValueType.Decimal,
+			(0, 3) or (3, 0) => QueryValueType.Double,
+			(1, 3) or (3, 1) => QueryValueType.Double,
 			_                => null,
 		};
 
-		static int Rank(QlType type)
+		static int Rank(QueryValueType type)
 		{
 			return type switch
 			{
-				QlType.Int     => 0,
-				QlType.Long    => 1,
-				QlType.Decimal => 2,
+				QueryValueType.Int     => 0,
+				QueryValueType.Long    => 1,
+				QueryValueType.Decimal => 2,
 				_              => 3,
 			};
 		}
 	}
 
 	/// <summary>A number of one type as a number of a wider one.</summary>
-	public static object Widen(object value, QlType type)
+	public static object Widen(object value, QueryValueType type)
 	{
 		return type switch
 		{
-			QlType.Int     => value,
-			QlType.Long    => value switch { int i => (long)i, _ => value },
-			QlType.Decimal => value switch { int i => (decimal)i, long l => (decimal)l, _ => value },
-			QlType.Double  => value switch { int i => (double)i, long l => (double)l, decimal d => (double)d, _ => value },
+			QueryValueType.Int     => value,
+			QueryValueType.Long    => value switch { int i => (long)i, _ => value },
+			QueryValueType.Decimal => value switch { int i => (decimal)i, long l => (decimal)l, _ => value },
+			QueryValueType.Double  => value switch { int i => (double)i, long l => (double)l, decimal d => (double)d, _ => value },
 			_              => value,
 		};
 	}
@@ -248,7 +248,7 @@ static class Evaluator
 		}
 		catch (OverflowException)
 		{
-			throw new QlException(QlErrorCode.Overflow, "The value overflows.", position);
+			throw new QueryException(QueryErrorCode.Overflow, "The value overflows.", position);
 		}
 	}
 
@@ -269,11 +269,11 @@ static class Evaluator
 		}
 		catch (OverflowException)
 		{
-			throw new QlException(QlErrorCode.Overflow, "The value overflows.", position);
+			throw new QueryException(QueryErrorCode.Overflow, "The value overflows.", position);
 		}
 		catch (DivideByZeroException)
 		{
-			throw new QlException(QlErrorCode.DivisionByZero, "Division by zero.", position);
+			throw new QueryException(QueryErrorCode.DivisionByZero, "Division by zero.", position);
 		}
 	}
 

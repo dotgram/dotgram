@@ -127,7 +127,7 @@ public sealed class DatabaseCollection : ICollectionFixture<Databases>;
 /// <summary>Helpers the end-to-end tests share.</summary>
 static class Rows
 {
-	public static List<object?[]> Run(QlModel<Shop> model, IDataContext db, string text, object? values = null, int tenant = 1)
+	public static List<object?[]> Run(QueryModel<Shop> model, IDataContext db, string text, object? values = null, int tenant = 1)
 	{
 		return [.. model.QueryData(Shop.Of(db, tenant), text, Values(values))];
 	}

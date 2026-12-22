@@ -1,6 +1,6 @@
 ﻿---
 name: dotgram-query-language
-description: Let users or clients query a .NET application's data with untrusted query text, safely, through DotGram.QueryLanguage — QlModelBuilder declares the entities and fields a text may name and where, QlModel.QueryData, QueryJsonRow, ToJsonAsync and Describe turn a text into an IQueryable the host's LINQ provider (linq2db) runs. Use when a project references the DotGram.QueryLanguage package, or when asked to expose filtering, sorting and paging over a database to API clients or end users without letting them write SQL or C#. Not a SQL dialect, not a general expression language, and not an executor: the host runs the query.
+description: Let users or clients query a .NET application's data with untrusted query text, safely, through DotGram.QueryLanguage — QueryModelBuilder declares the entities and fields a text may name and where, QueryModel.QueryData, QueryJsonRow, ToJsonAsync and Describe turn a text into an IQueryable the host's LINQ provider (linq2db) runs. Use when a project references the DotGram.QueryLanguage package, or when asked to expose filtering, sorting and paging over a database to API clients or end users without letting them write SQL or C#. Not a SQL dialect, not a general expression language, and not an executor: the host runs the query.
 ---
 
 # DotGram.QueryLanguage
@@ -21,16 +21,16 @@ the order to decide things in, and the mistakes that are easy to make.
 ```csharp
 using DotGram.QueryLanguage;
 
-var builder = new QlModelBuilder<AppDb>();
+var builder = new QueryModelBuilder<AppDb>();
 
 builder.Entity("orders", db => db.Orders.Where(o => o.TenantId == db.TenantId))
     .Column("id",      o => o.Id)
     .Column("status",  o => o.Status)
     .Column("total",   o => o.Total)
     .Column("created", o => o.Created)
-    .Column("margin",  o => o.Margin, QlUse.Filter);
+    .Column("margin",  o => o.Margin, QueryUse.Filter);
 
-QlModel<AppDb> model = builder.Build();
+QueryModel<AppDb> model = builder.Build();
 ```
 
 - **Build once, at startup**, and keep the model: it is immutable and thread-safe, and it caches
@@ -42,16 +42,16 @@ QlModel<AppDb> model = builder.Build();
   of the context; anything else needs a name: `Entity("orders", db => …)`.
 - **`Column` exposes one mapped member** of a value type, `string` or `byte[]`; a navigation or a
   collection is refused — expose the members of it the text may name. `use` null means `Select | Filter | Sort` and never
-  more. Narrow it where a value must not be returned (`QlUse.Filter`) — but `Filter` and `Sort`
+  more. Narrow it where a value must not be returned (`QueryUse.Filter`) — but `Filter` and `Sort`
   still disclose a value by comparison and order. A field nobody may learn is simply not declared.
-- A field used where its `QlUse` does not allow it is reported exactly as an unknown name: same
+- A field used where its `QueryUse` does not allow it is reported exactly as an unknown name: same
   code, message and position. Do not "improve" that error on the host side.
 - Names are matched ignoring case, and must be `[A-Za-z_][A-Za-z0-9_]*`; `null`, `true` and `false`
   are not names. Conflicts and bad members throw `ArgumentException` from `Build` or the call.
 - `builder.Like((s, p) => Sql.Like(s, p, '\\'))` (linq2db; EF Core `EF.Functions.Like(s, p, "\\")`)
   says what `x like p` means: that body with the two strings in place of `s` and `p`. Without it
   the model refuses `like`. Pattern, wildcards, escape, case and collation are the database's.
-- `QlOptions` (passed to `Build`) bounds texts. Leave the defaults unless there is a reason; set
+- `QueryOptions` (passed to `Build`) bounds texts. Leave the defaults unless there is a reason; set
   `MaxRows` to what one response may carry.
 
 ## 2. Pick the method
@@ -60,14 +60,14 @@ QlModel<AppDb> model = builder.Build();
 IQueryable<object?[]> data = model.QueryData(db, text, values);          // values in column order
 IQueryable<string>    rows = model.QueryJsonRow(db, text, values);       // one JSON text a row
 string                doc  = await model.ToJsonAsync(db, text, values, cancellationToken: ct);
-QlQueryInfo           info = model.Describe(text);                       // columns, parameters, warnings
+QueryInfo           info = model.Describe(text);                       // columns, parameters, warnings
 ```
 
 - **Nothing runs until the host enumerates.** `QueryData` and `QueryJsonRow` return the provider's
   `IQueryable`: use `ToList()`, linq2db's `ToListAsync()`, or `await foreach`.
 - `ToJsonAsync` gives
   `{"status":"started","columns":[…],"rows":[[…],…],"count":N,"truncated":false,"result":"completed"}`,
-  the rows as arrays (`QlJsonFormat.Array`, the default) or objects (`QlJsonFormat.Object`), and holds
+  the rows as arrays (`QueryJsonFormat.Array`, the default) or objects (`QueryJsonFormat.Object`), and holds
   the whole document in memory. For large results stream `QueryJsonRow`.
 - Read the status from the document, not from its shape: `status` first, `result` last (a document
   without it was cut off), `truncated: true` where `MaxRows` left rows out. An empty `rows` is just
@@ -91,7 +91,7 @@ var rows = model.QueryData(db, "from orders where total > @min && status in @sta
   integer for an `int`, any integer for a `long` (but a `ulong`), a `decimal` or any integer for a
   `decimal`, a `double`, a `float` or any integer for a `double`; an ISO 8601 string for a `DateTime`,
   a `"D"` string for a `Guid`. Never a `double` for a `decimal` or back, never a `long` for an `int`.
-  Anything else is `QlErrorCode.Parameter`.
+  Anything else is `QueryErrorCode.Parameter`.
 - From JSON, read each number as its parameter's type, from `Describe(text).Parameters` (the README's
   `Read`): a JSON number has no type of its own, and the library converts only as C# does implicitly.
 - A list for `in @list` is any enumerable except a string or a `byte[]`, at most `MaxInList` long.
@@ -105,13 +105,13 @@ try
 {
     return Results.Text(await model.ToJsonAsync(db, text, values, cancellationToken: ct), "application/json");
 }
-catch (QlException e)          // the text or a value: the client's error
+catch (QueryException e)          // the text or a value: the client's error
 {
     return Results.Text(e.Error.ToJson(), "application/json", statusCode: 400);
 }
 ```
 
-- `QlException` carries `Error.Code` (`Syntax`, `UnknownName`, `Type`, `Limit`, `Parameter`,
+- `QueryException` carries `Error.Code` (`Syntax`, `UnknownName`, `Type`, `Limit`, `Parameter`,
   `DivisionByZero`, `Overflow`), a message meant for whoever wrote the text, and the position in it.
   `Error.ToJson()` is `{"status":"error","error":{"code":"…","message":"…","position":N}}`.
 - Everything else — a timeout, a database error, a value the provider cannot read, a host format
@@ -157,7 +157,7 @@ catch (QlException e)          // the text or a value: the client's error
 - Putting the tenant filter in the text, or in a `where` the host appends to the result.
 - Building a model per request.
 - Exposing a field with `Filter` "to hide it": it is disclosed by comparisons.
-- Catching `Exception` and returning it to the client: only `QlException` is the client's.
+- Catching `Exception` and returning it to the client: only `QueryException` is the client's.
 - Expecting `ToJsonAsync` to bound memory: `MaxRows` bounds rows, not their size.
 - Passing raw user text as a `like` pattern: its `%` and `_` are wildcards. Search for what a user
   typed with `x.Contains(@q)`, which the provider escapes; `like` is for patterns.

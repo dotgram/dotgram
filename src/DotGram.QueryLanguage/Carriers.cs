@@ -633,19 +633,19 @@ static class Slots
 	{
 		var kind = type.Type switch
 		{
-			QlType.Bool        => "Bool",
-			QlType.Int         => "Int",
-			QlType.Long        => "Long",
-			QlType.Decimal     => "Decimal",
-			QlType.Double      => "Double",
-			QlType.String      => "String",
-			QlType.Timestamp   => "Timestamp",
-			QlType.TimestampTz => "TimestampTz",
-			QlType.Guid        => "Guid",
+			QueryValueType.Bool        => "Bool",
+			QueryValueType.Int         => "Int",
+			QueryValueType.Long        => "Long",
+			QueryValueType.Decimal     => "Decimal",
+			QueryValueType.Double      => "Double",
+			QueryValueType.String      => "String",
+			QueryValueType.Timestamp   => "Timestamp",
+			QueryValueType.TimestampTz => "TimestampTz",
+			QueryValueType.Guid        => "Guid",
 			_                  => "Other",
 		};
 
-		return type.Nullable && type.Type is not (QlType.String or QlType.Other) ? kind + "N" : kind;
+		return type.Nullable && type.Type is not (QueryValueType.String or QueryValueType.Other) ? kind + "N" : kind;
 	}
 
 	/// <summary>The slot <paramref name="index"/> of the kind <paramref name="type"/> takes.</summary>

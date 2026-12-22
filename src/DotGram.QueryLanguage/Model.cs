@@ -27,7 +27,7 @@ sealed class ModelEntity(string name, Type type, Delegate source, ModelField[] f
 /// <summary>One exposed member of an entity, under one name.</summary>
 sealed class ModelField
 {
-	public ModelField(string name, MemberInfo member, QlUse use, int order)
+	public ModelField(string name, MemberInfo member, QueryUse use, int order)
 	{
 		Name   = name;
 		Member = member;
@@ -44,25 +44,25 @@ sealed class ModelField
 
 	public string     Name   { get; }
 	public MemberInfo Member { get; }
-	public QlUse      Use    { get; }
+	public QueryUse      Use    { get; }
 	public int        Order  { get; }
 	public ScalarType Value  { get; }
 }
 
 /// <summary>
-/// The type of a value as the language sees it: one of its types, or <see cref="QlType.Other"/> with the CLR
+/// The type of a value as the language sees it: one of its types, or <see cref="QueryValueType.Other"/> with the CLR
 /// type; whether it may be null; and the CLR type an expression of it has.
 /// </summary>
-readonly struct ScalarType(QlType type, Type core, bool nullable)
+readonly struct ScalarType(QueryValueType type, Type core, bool nullable)
 {
-	public QlType Type     { get; } = type;
+	public QueryValueType Type     { get; } = type;
 	public Type   Core     { get; } = core;
 	public bool   Nullable { get; } = nullable;
 
 	/// <summary>The CLR type of an expression of this value: <c>int?</c> for a nullable int, <c>string</c> for any string.</summary>
 	public Type Clr => Nullable && Core.IsValueType ? typeof(System.Nullable<>).MakeGenericType(Core) : Core;
 
-	public bool IsNumeric => Type is QlType.Int or QlType.Long or QlType.Decimal or QlType.Double;
+	public bool IsNumeric => Type is QueryValueType.Int or QueryValueType.Long or QueryValueType.Decimal or QueryValueType.Double;
 
 	public ScalarType WithNullable(bool nullable)
 	{
@@ -78,39 +78,39 @@ readonly struct ScalarType(QlType type, Type core, bool nullable)
 		return new ScalarType(TypeOf(core), core, nullable);
 	}
 
-	public static ScalarType Of(QlType type, bool nullable)
+	public static ScalarType Of(QueryValueType type, bool nullable)
 	{
 		return new ScalarType(type, ClrOf(type), nullable);
 	}
 
-	static QlType TypeOf(Type core)
+	static QueryValueType TypeOf(Type core)
 	{
-		if (core == typeof(bool))           return QlType.Bool;
-		if (core == typeof(int))            return QlType.Int;
-		if (core == typeof(long))           return QlType.Long;
-		if (core == typeof(decimal))        return QlType.Decimal;
-		if (core == typeof(double))         return QlType.Double;
-		if (core == typeof(string))         return QlType.String;
-		if (core == typeof(DateTime))       return QlType.Timestamp;
-		if (core == typeof(DateTimeOffset)) return QlType.TimestampTz;
-		if (core == typeof(Guid))           return QlType.Guid;
+		if (core == typeof(bool))           return QueryValueType.Bool;
+		if (core == typeof(int))            return QueryValueType.Int;
+		if (core == typeof(long))           return QueryValueType.Long;
+		if (core == typeof(decimal))        return QueryValueType.Decimal;
+		if (core == typeof(double))         return QueryValueType.Double;
+		if (core == typeof(string))         return QueryValueType.String;
+		if (core == typeof(DateTime))       return QueryValueType.Timestamp;
+		if (core == typeof(DateTimeOffset)) return QueryValueType.TimestampTz;
+		if (core == typeof(Guid))           return QueryValueType.Guid;
 
-		return QlType.Other;
+		return QueryValueType.Other;
 	}
 
-	static Type ClrOf(QlType type)
+	static Type ClrOf(QueryValueType type)
 	{
 		return type switch
 		{
-			QlType.Bool        => typeof(bool),
-			QlType.Int         => typeof(int),
-			QlType.Long        => typeof(long),
-			QlType.Decimal     => typeof(decimal),
-			QlType.Double      => typeof(double),
-			QlType.String      => typeof(string),
-			QlType.Timestamp   => typeof(DateTime),
-			QlType.TimestampTz => typeof(DateTimeOffset),
-			QlType.Guid        => typeof(Guid),
+			QueryValueType.Bool        => typeof(bool),
+			QueryValueType.Int         => typeof(int),
+			QueryValueType.Long        => typeof(long),
+			QueryValueType.Decimal     => typeof(decimal),
+			QueryValueType.Double      => typeof(double),
+			QueryValueType.String      => typeof(string),
+			QueryValueType.Timestamp   => typeof(DateTime),
+			QueryValueType.TimestampTz => typeof(DateTimeOffset),
+			QueryValueType.Guid        => typeof(Guid),
 			_                  => throw new ArgumentOutOfRangeException(nameof(type)),
 		};
 	}
@@ -118,15 +118,15 @@ readonly struct ScalarType(QlType type, Type core, bool nullable)
 	/// <summary>The type's name in a message: the language's word, or the CLR type's short name.</summary>
 	public string Name => Type switch
 	{
-		QlType.Bool        => "bool",
-		QlType.Int         => "int",
-		QlType.Long        => "long",
-		QlType.Decimal     => "decimal",
-		QlType.Double      => "double",
-		QlType.String      => "string",
-		QlType.Timestamp   => "timestamp",
-		QlType.TimestampTz => "timestamptz",
-		QlType.Guid        => "guid",
+		QueryValueType.Bool        => "bool",
+		QueryValueType.Int         => "int",
+		QueryValueType.Long        => "long",
+		QueryValueType.Decimal     => "decimal",
+		QueryValueType.Double      => "double",
+		QueryValueType.String      => "string",
+		QueryValueType.Timestamp   => "timestamp",
+		QueryValueType.TimestampTz => "timestamptz",
+		QueryValueType.Guid        => "guid",
 		_                  => ShortName(Core),
 	};
 

@@ -22,14 +22,14 @@ select id, total, created
 Declare what may be queried, once:
 
 ```csharp
-var builder = new QlModelBuilder<AppDb>();
+var builder = new QueryModelBuilder<AppDb>();
 
 builder.Entity("orders", db => db.Orders.Where(o => o.TenantId == db.TenantId))   // the policy lives here
     .Column("id",      o => o.Id)
     .Column("status",  o => o.Status)
     .Column("total",   o => o.Total)
     .Column("created", o => o.Created)
-    .Column("margin",  o => o.Margin, QlUse.Filter);   // may be tested in `where`, never returned
+    .Column("margin",  o => o.Margin, QueryUse.Filter);   // may be tested in `where`, never returned
 
 var model = builder.Build();   // immutable, thread-safe: keep one
 ```
@@ -64,7 +64,7 @@ app.MapPost("/query", async (QueryRequest request, AppDb db, CancellationToken c
 
         return Results.Text(await model.ToJsonAsync(db, request.Text, values, cancellationToken: cancellationToken), "application/json");
     }
-    catch (QlException e)
+    catch (QueryException e)
     {
         // {"status":"error","error":{"code":"UnknownName","message":"Unknown name `price`.","position":18}}
         return Results.Text(e.Error.ToJson(), "application/json", statusCode: 400);
@@ -76,21 +76,21 @@ record QueryRequest(string Text, Dictionary<string, JsonElement>? Values);
 // The values as the text's parameters take them. A JSON number has no type of its own, and the
 // library converts a value only as C# does implicitly (an int to a long, never a long to an int), so
 // each number is read as its parameter's type; one that is not a value of it is refused by the call.
-static Dictionary<string, object?>? Values(QlQueryInfo info, Dictionary<string, JsonElement>? given)
+static Dictionary<string, object?>? Values(QueryInfo info, Dictionary<string, JsonElement>? given)
 {
     return given?.ToDictionary(v => v.Key, v => Read(v.Value, info.Parameters.FirstOrDefault(p => string.Equals(p.Name, v.Key, StringComparison.OrdinalIgnoreCase))?.Type));
 }
 
-static object? Read(JsonElement value, QlType? type)
+static object? Read(JsonElement value, QueryValueType? type)
 {
     switch (value.ValueKind)
     {
         case JsonValueKind.Number:
             return type switch
             {
-                QlType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
-                QlType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
-                QlType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
+                QueryValueType.Int     => value.TryGetInt32(out var small)   ? small : (object)value.GetDouble(),
+                QueryValueType.Long    => value.TryGetInt64(out var large)   ? large : (object)value.GetDouble(),
+                QueryValueType.Decimal => value.TryGetDecimal(out var exact) ? exact : (object)value.GetDouble(),
                 _              => value.GetDouble(),
             };
 
@@ -126,16 +126,16 @@ The library decides what a text may *name*; everything about *running* it stays 
 
 1. **Whose rows.** The entity's source is the policy: `db => db.Orders.Where(o => o.TenantId == db.TenantId)`.
    It is called with the context on every query, and a text cannot get around it.
-2. **What each field discloses.** `QlUse.Filter` and `QlUse.Sort` disclose a value as surely as
+2. **What each field discloses.** `QueryUse.Filter` and `QueryUse.Sort` disclose a value as surely as
    `Select` does, by comparison and by order. A field nobody may learn is not exposed at all. A field
    used where it is not allowed is reported exactly as one the model does not have.
 3. **Time.** The command timeout, cancellation, and how often a client may ask are the host's.
-   `QlOptions` bounds the size of a text and of the tree it becomes, not the time the database takes.
+   `QueryOptions` bounds the size of a text and of the tree it becomes, not the time the database takes.
 4. **Size.** `MaxRows` (1000) bounds the rows; nothing bounds the size of the values in them.
    `ToJsonAsync` holds the whole document in memory — stream `QueryJsonRow` for large results. Paging
    belongs in the text (`skip`, `take`).
 5. **The provider's errors.** A database error, a timeout or a value the provider cannot read comes
-   out as the provider's own exception. Only `QlException` is the text's fault.
+   out as the provider's own exception. Only `QueryException` is the text's fault.
 
 ## Types and formats
 
@@ -148,7 +148,7 @@ for `byte[]` is `"System.Byte[]"` and for `DateOnly` `"01/02/2026"`, not ISO 860
 and override a built-in one the same way:
 
 ```csharp
-var builder = new QlModelBuilder<AppDb>()
+var builder = new QueryModelBuilder<AppDb>()
     .Format<Instant>(i => InstantPattern.ExtendedIso.Format(i))   // NodaTime
     .Format<byte[]>(b => Convert.ToBase64String(b))
     .Format<DateTime>(d => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
