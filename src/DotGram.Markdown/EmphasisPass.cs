@@ -97,6 +97,8 @@ static class EmphasisPass
 			InlineKind.Code      => NodeKind.Code,
 			InlineKind.SoftBreak => NodeKind.SoftBreak,
 			InlineKind.LineBreak => NodeKind.LineBreak,
+			InlineKind.Autolink  => NodeKind.Link,
+			InlineKind.Html      => NodeKind.HtmlInline,
 			_                    => NodeKind.Text,
 		};
 	}
@@ -339,6 +341,18 @@ static class EmphasisPass
 
 				case NodeKind.LineBreak:
 					into.Add(new LineBreak(item.Start, item.Length));
+					break;
+
+				// An autolink's text is what stands between its angle brackets, as written.
+				case NodeKind.Link:
+					var link = new Link(item.Start, item.Length, item.Literal!);
+
+					link.Content.Add(new Text(item.Start + 1, item.Length - 2, text.Substring(item.Start + 1, item.Length - 2)));
+					into.Add(link);
+					break;
+
+				case NodeKind.HtmlInline:
+					into.Add(new HtmlInline(item.Start, item.Length, text.Substring(item.Start, item.Length)));
 					break;
 
 				default:

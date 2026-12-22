@@ -41,6 +41,24 @@ static partial class Entities
 		return null;
 	}
 
+	/// <summary>
+	/// What a reference stands for, given what follows its <c>&amp;</c> through its <c>;</c> — a
+	/// name, <c>#</c> and decimal digits, or <c>#x</c> and hexadecimal ones — or <c>null</c> where
+	/// it is empty or names no character of the table.
+	/// </summary>
+	public static string? Reference(string body)
+	{
+		if (body.Length < 2)
+			return null;
+
+		if (body[0] != '#')
+			return Find(body.Substring(0, body.Length - 1));
+
+		return body[1] is 'x' or 'X'
+			? Numeric(body.Substring(2, body.Length - 3), 16)
+			: Numeric(body.Substring(1, body.Length - 2), 10);
+	}
+
 	/// <summary>How many names the table holds.</summary>
 	public static int Count => Table.Length / 2;
 
