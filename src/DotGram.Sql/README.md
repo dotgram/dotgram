@@ -30,8 +30,8 @@ var from = (TableSource.Named)query.From!.Sources[0];   // from.Name.Last.Text i
 `SqlParser` is the one door. It hands out a parser of a dialect at a version, and every parser has the
 same entries, so code written against `ISqlParser` reads any dialect. Each dialect is a directory, a
 namespace and a grammar of its own, and all of them build one tree, the standard's own, in
-`DotGram.Sql.Ast`: the records, and `SqlWriter`, `TransactSqlWriter` and `PostgreSqlWriter`, which print them back;
-[`SqlWalker`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/SqlWalker.cs), in `DotGram.Sql`, visits them.
+`DotGram.Sql.Ast`. In `DotGram.Sql` beside the parsers, `SqlWriter`, `TransactSqlWriter` and `PostgreSqlWriter` print them back,
+and [`SqlWalker`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/SqlWalker.cs) visits them.
 
 | Parser | Versions | Grammar | What it reads |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ out in `TransactSql.gram` beside T-SQL's own.
 All four grammars (SQL:2023, SQL-92, T-SQL, PostgreSQL) build one tree, the standard's, laid out in
 [`SqlAst.cs`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlAst.cs) in `DotGram.Sql.Ast`, with T-SQL's own
 and PostgreSQL's constructs in the standard's families and beside them, and printed back by
-[`SqlWriter`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/Ast/SqlWriter.cs), by `TransactSqlWriter` as T-SQL
+[`SqlWriter`](https://github.com/dotgram/dotgram/blob/main/src/DotGram.Sql/SqlWriter.cs), by `TransactSqlWriter` as T-SQL
 reads it, or by `PostgreSqlWriter` as PostgreSQL reads it. Its records are named for the standard's
 constructs. The writers print key words and date parts in capitals, whatever case they were read
 in: the tree holds what a key word means, not how it was spelled. A text two parsers read is the

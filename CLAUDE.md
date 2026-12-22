@@ -92,8 +92,9 @@ src/
 	                      tree the SQL grammars meet in, its writer and walker, and SqlParser,
 	                      the one public door to the parsers, in the DotGram.Sql namespace, and
 	                      a directory and namespace per dialect; the parser classes are internal
-		Ast/              the one tree every SQL parser builds, in DotGram.Sql.Ast:
-		                  its records (SqlAst*.cs) and SqlWriter
+		Ast/              the one tree every SQL parser builds, in DotGram.Sql.Ast: its records
+		                  (SqlAst*.cs); the writers that print it back are beside SqlWalker, in
+		                  DotGram.Sql
 		Standard/         ISO SQL: SqlStandardParser (SQL:2023) and Sql92Parser (SQL-92), internal;
 		                  Specification/ holds the ISO BNF
 		TransactSql/      T-SQL, TransactSqlParser (internal); Specification/ holds Microsoft's

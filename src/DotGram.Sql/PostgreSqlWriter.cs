@@ -1,6 +1,8 @@
 ﻿using System;
 
-namespace DotGram.Sql.Ast;
+using DotGram.Sql.Ast;
+
+namespace DotGram.Sql;
 
 /// <summary>PostgreSQL's text of the common tree.</summary>
 /// <remarks>

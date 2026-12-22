@@ -14,6 +14,7 @@ BREAKING CHANGES, and what to write instead
 - SqlSpan's constructors and its Deconstruct take at, length and gapStart where they took At, Length and GapStart, so new SqlSpan(At: 1, Length: 2) is new SqlSpan(at: 1, length: 2); and SqlSpan.Known is SqlSpan.IsKnown, as IsStale is.
 - ScriptOptions.MaximumIncludes is ScriptOptions.MaxIncludes, as the other limits of the packages are named.
 - SqlList<T>.Length is gone: it was Count under the name an array gives it, and a list has one name for one number. list.Length is list.Count; a list pattern (list is [var first, ..]) reads Count as it read Length.
+- SqlWriter, TransactSqlWriter, PostgreSqlWriter and StatementCategories are in DotGram.Sql, beside SqlWalker and SqlComparer, and no longer in DotGram.Sql.Ast, which holds the nodes of the tree alone: DotGram.Sql.Ast.SqlWriter.Write(node) is DotGram.Sql.SqlWriter.Write(node). A file that has using DotGram.Sql.Ast and not using DotGram.Sql adds the second; statement.Category() is written as it was.
 
 NEW
 

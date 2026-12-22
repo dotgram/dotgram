@@ -45,8 +45,8 @@ static partial class Stand
 					var read = SqlStandardParser.TryParseStatement(one);
 					var said = standard.TryParseStatement(one);
 
-					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? Ast.SqlWriter.Write(read.Value) : null,
-						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? Ast.SqlWriter.Write(said.Value) : null);
+					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? SqlWriter.Write(read.Value) : null,
+						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? SqlWriter.Write(said.Value) : null);
 				});
 
 			yield return Facade(
@@ -58,8 +58,8 @@ static partial class Stand
 					var read = TransactSqlParser.TryParseStatement(one);
 					var said = transactSql.TryParseStatement(one);
 
-					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? Ast.TransactSqlWriter.Write(read.Value) : null,
-						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? Ast.TransactSqlWriter.Write(said.Value) : null);
+					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? TransactSqlWriter.Write(read.Value) : null,
+						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? TransactSqlWriter.Write(said.Value) : null);
 				});
 
 			yield return Facade(
@@ -71,8 +71,8 @@ static partial class Stand
 					var read = PostgreSqlParser.TryParseStatement(one);
 					var said = postgreSql.TryParseStatement(one);
 
-					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? Ast.PostgreSqlWriter.Write(read.Value) : null,
-						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? Ast.PostgreSqlWriter.Write(said.Value) : null);
+					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? PostgreSqlWriter.Write(read.Value) : null,
+						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? PostgreSqlWriter.Write(said.Value) : null);
 				});
 		}
 
@@ -87,8 +87,8 @@ static partial class Stand
 					var read = Sql92Parser.TryParseSelect(one);
 					var said = sql92.TryParseStatement(one);
 
-					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? Ast.SqlWriter.Write(read.Value) : null,
-						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? Ast.SqlWriter.Write(said.Value) : null);
+					return FacadeAgreement(read.IsSuccess, read.Position, read.Error, read.IsSuccess ? SqlWriter.Write(read.Value) : null,
+						said.IsSuccess, said.Position, said.Error, said.IsSuccess ? SqlWriter.Write(said.Value) : null);
 				});
 		}
 	}

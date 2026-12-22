@@ -1,4 +1,5 @@
 #nullable enable
+*REMOVED*DotGram.Sql.Ast.PostgreSqlWriter
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Located
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>
@@ -13,6 +14,7 @@
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.NoMatch = 0 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Starved = 2 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome.Success = 1 -> DotGram.Sql.PostgreSql.PostgreSqlParser.Outcome
+*REMOVED*static DotGram.Sql.Ast.PostgreSqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseSql(string! input) -> DotGram.Sql.Ast.Statement![]!
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Located.ParseStatement(string! input) -> DotGram.Sql.Ast.Statement!

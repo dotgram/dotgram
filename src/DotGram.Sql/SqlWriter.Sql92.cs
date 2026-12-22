@@ -1,6 +1,8 @@
 ﻿using System;
 
-namespace DotGram.Sql.Ast;
+using DotGram.Sql.Ast;
+
+namespace DotGram.Sql;
 
 public static partial class SqlWriter
 {

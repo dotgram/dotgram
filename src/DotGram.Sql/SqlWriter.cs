@@ -6,9 +6,11 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DotGram.Sql.Ast;
+
 using Towers = DotGram.Sql.Standard.Towers;
 
-namespace DotGram.Sql.Ast;
+namespace DotGram.Sql;
 
 /// <summary>The SQL:2023 tree back as SQL.</summary>
 /// <remarks>
@@ -2212,7 +2214,7 @@ public static partial class SqlWriter
 						Word("UNIQUE");
 
 					if (match.Type is { } type)
-						Word(type switch { MatchType.Simple => "SIMPLE", MatchType.Partial => "PARTIAL", MatchType.Full => "FULL", _ => throw NoText(type) });
+						Word(type switch { Ast.MatchType.Simple => "SIMPLE", Ast.MatchType.Partial => "PARTIAL", Ast.MatchType.Full => "FULL", _ => throw NoText(type) });
 
 					PutSubquery(match.Query);
 					break;

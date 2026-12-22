@@ -71,7 +71,7 @@ What each entry reads, in each dialect, is the table in the README, and in the X
   element; make one with `[a, b]`, `[.. items]` or `SqlList.From(items)` — an array does not
   convert. A list a record may leave out is a `SqlList<T>?`. Equality and the hash throw
   `InsufficientExecutionStackException` on a tree deeper than the stack. `SqlWriter.Write`
-  (in `DotGram.Sql.Ast`) prints a tree back as text; `TransactSqlWriter.Write` prints the same
+  (in `DotGram.Sql`, as the parsers are) prints a tree back as text; `TransactSqlWriter.Write` prints the same
   text and refuses a tree T-SQL would read as another one.
 - **`SqlWalker.Walk(root, visit)`** hands every node under `root` to `visit`, parent first,
   until `visit` answers false. A check is a pattern match in the lambda.
@@ -207,13 +207,13 @@ using Ast = DotGram.Sql.Ast;
 var standard = SqlParser.StandardSql();
 
 Ast.Expression e = standard.ParseExpression("a + b * 2");
-string again     = Ast.SqlWriter.Write(e);     // a + b * 2
+string again     = SqlWriter.Write(e);     // a + b * 2
 
 bool readsTop = standard.TryParseStatement("SELECT TOP 1 a FROM t").IsSuccess;  // false
 
 // A statement's kind is the type of its node.
 if (standard.ParseStatement("SELECT a FROM t;") is Ast.Statement.Select { Query.Locking.Count: 0 } query)
-	again = Ast.SqlWriter.Write(query);         // SELECT a FROM t
+	again = SqlWriter.Write(query);         // SELECT a FROM t
 
 Ast.Statement[] all = standard.ParseSql("INSERT INTO t VALUES (1); DELETE FROM t");  // two
 ```
