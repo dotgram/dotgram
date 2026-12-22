@@ -145,9 +145,9 @@ sealed class LinkReferenceDefinition(int start, int length, string label, string
 	/// The case is folded a character at a time, through upper case and back to lower, which
 	/// leaves out the few foldings that change a character's length (<c>ß</c> and <c>SS</c>).
 	/// </remarks>
-	public string Key { get; } = Common(label);
+	public string Key { get; } = NormalizedLabel(label);
 
-	static string Common(string label)
+	static string NormalizedLabel(string label)
 	{
 		var key   = new StringBuilder(label.Length);
 		var space = false;

@@ -27,7 +27,7 @@
 17 | Backslash escapes | pass
 18 | Backslash escapes | pass
 19 | Backslash escapes | pass
-20 | Backslash escapes | open autolinks
+20 | Backslash escapes | pass
 21 | Backslash escapes | pass
 22 | Backslash escapes | open links
 23 | Backslash escapes | open links
@@ -155,7 +155,7 @@
 145 | Fenced code blocks | pass
 146 | Fenced code blocks | pass
 147 | Fenced code blocks | pass
-148 | HTML blocks | open raw HTML
+148 | HTML blocks | pass
 149 | HTML blocks | pass
 150 | HTML blocks | pass
 151 | HTML blocks | pass
@@ -175,7 +175,7 @@
 165 | HTML blocks | pass
 166 | HTML blocks | pass
 167 | HTML blocks | pass
-168 | HTML blocks | open raw HTML
+168 | HTML blocks | pass
 169 | HTML blocks | pass
 170 | HTML blocks | pass
 171 | HTML blocks | pass
@@ -194,7 +194,7 @@
 184 | HTML blocks | pass
 185 | HTML blocks | pass
 186 | HTML blocks | pass
-187 | HTML blocks | open raw HTML
+187 | HTML blocks | pass
 188 | HTML blocks | pass
 189 | HTML blocks | pass
 190 | HTML blocks | pass
@@ -208,7 +208,7 @@
 198 | Link reference definitions | open links
 199 | Link reference definitions | pass
 200 | Link reference definitions | open links
-201 | Link reference definitions | open raw HTML
+201 | Link reference definitions | pass
 202 | Link reference definitions | open links
 203 | Link reference definitions | open links
 204 | Link reference definitions | open links
@@ -543,9 +543,9 @@
 533 | Links | open links
 534 | Links | open links
 535 | Links | open links
-536 | Links | open links
+536 | Links | pass
 537 | Links | pass
-538 | Links | open links
+538 | Links | pass
 539 | Links | open links
 540 | Links | open links
 541 | Links | open links
