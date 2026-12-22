@@ -577,7 +577,7 @@ static partial class Nodes
 
 				var query = new Query.Parenthesized(subquery.Query);
 
-				return new Expression.Subquery(Combined(query, operations));
+				return new Expression.Subquery(SqlNodes.Combined(query, operations));
 
 			default:
 				throw new ArgumentOutOfRangeException(nameof(tail));
@@ -719,14 +719,6 @@ static partial class Nodes
 
 	/// <summary>A select item's label: the name, and whether AS stood before it.</summary>
 	public sealed record Label(Identifier Name, bool AsKeyword);
-
-	public static SortItem Sorted(Expression key, string? direction, string? nulls)
-	{
-		return new SortItem(
-			key,
-			direction is null ? null : (direction[0] | 0x20) == 'a' ? SortDirection.Asc : SortDirection.Desc,
-			nulls is null ? null : (nulls[0] | 0x20) == 'f' ? NullOrdering.First : NullOrdering.Last);
-	}
 
 	/// <summary>The key-word values, <c>CURRENT_DATE</c> and the rest, and a precision where one was written.</summary>
 	public static Expression Current(string word, string? precision)
@@ -1011,12 +1003,6 @@ static partial class Nodes
 		return new Query.Select { Columns = [new SelectColumn.All()], From = new FromClause([relation]), Table = true };
 	}
 
-	/// <summary>ALL or DISTINCT by its word; null where none was written.</summary>
-	public static SetQuantifier? QuantifierOf(string? word)
-	{
-		return word is null ? null : (word[0] | 0x20) == 'a' ? SetQuantifier.All : SetQuantifier.Distinct;
-	}
-
 	// ── The clauses of the whole result ────────────────────────────────────────
 
 	/// <summary>What followed ORDER BY: the limit and the locking clauses, in either order.</summary>
@@ -1272,17 +1258,6 @@ static partial class Nodes
 		}
 	}
 
-	public static WindowFrameExclusion Exclusion(string words)
-	{
-		return (words[0] | 0x20) switch
-		{
-			'c' => WindowFrameExclusion.CurrentRow,
-			'g' => WindowFrameExclusion.Group,
-			't' => WindowFrameExclusion.Ties,
-			_   => WindowFrameExclusion.NoOthers,
-		};
-	}
-
 	// ── The sources of a FROM ──────────────────────────────────────────────────
 
 	/// <summary>A relation with its alias and its TABLESAMPLE.</summary>
@@ -1437,7 +1412,7 @@ static partial class Nodes
 			Query query = bracketed;
 
 			if (operations is { Length: > 0 })
-				query = Combined(query, operations);
+				query = SqlNodes.Combined(query, operations);
 
 			query = Finished(null, query, order, tail);
 
@@ -2221,38 +2196,6 @@ static partial class Nodes
 	public static MergeInsertAction MergeInserted(Identifier? c1, Identifier[]? cn, OverrideKind? overriding, Expression first, Expression[]? rest)
 	{
 		return new MergeInsertAction(List(c1, cn), overriding, List(first, rest));
-	}
-
-	/// <summary>One UNION, EXCEPT or INTERSECT, its quantifier, and the operand after it.</summary>
-	public static SetOperation Operation(string word, string? quantifier, Query operand)
-	{
-		var all  = quantifier is not null && (quantifier[0] | 0x20) == 'a';
-		var kind = (word[0] | 0x20) switch
-		{
-			'u' => all ? SetOperator.UnionAll : SetOperator.Union,
-			'e' => all ? SetOperator.ExceptAll : SetOperator.Except,
-			_   => all ? SetOperator.IntersectAll : SetOperator.Intersect,
-		};
-
-		return new SetOperation(kind, operand) { Distinct = quantifier is not null && !all };
-	}
-
-	/// <summary>The first operand with the operations after it, as the standard's reading folds them.</summary>
-	public static Query Combined(Query first, SetOperation[]? rest)
-	{
-		if (rest is not { Length: > 0 })
-			return first;
-
-		if (first.SetOperations.Count == 0)
-			return first with { SetOperations = SqlList.Own(rest) };
-
-		var operations = first.SetOperations;
-
-		// Appended, not copied: the fold hands every step the list of the one before (SqlList.Appended).
-		foreach (var operation in rest)
-			operations = operations.Appended(operation);
-
-		return first with { SetOperations = operations };
 	}
 
 	/// <summary>A table by name, with ONLY, the inheritance star and its alias.</summary>

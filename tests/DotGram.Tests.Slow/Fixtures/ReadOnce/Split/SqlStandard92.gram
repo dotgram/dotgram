@@ -1,6 +1,7 @@
 @using System;
 @using DotGram.Sql.Ast;
 @using DotGram.Sql.Standard;
+@using SqlNodes = DotGram.Sql.SqlNodes;
 
 using Lexical;
 
@@ -312,7 +313,7 @@ SetFunctionSpecification : @Expression
     = name: "COUNT"i & '(' & '*' & ')'
         => @(Nodes.Call(name, new Expression.Asterisk()))
     | name: SetFunctionType & '(' & quantifier: SetQuantifier? & v: ValueExpression & ')'
-        => @(Nodes.Call(name, v) with { Quantifier = Nodes.Quantifier(quantifier) })
+        => @(Nodes.Call(name, v) with { Quantifier = SqlNodes.SetQuantifierOf(quantifier) })
 
 SetFunctionType = "AVG"i | "MAX"i | "MIN"i | "SUM"i | "COUNT"i
 SetQuantifier   = "DISTINCT"i | "ALL"i
@@ -500,10 +501,10 @@ Subquery : @Query = '(' & q: QueryExpression & ')' => @(q)
 QueryExpression : @Query
     = left: QueryExpression & op: ("UNION"i | "EXCEPT"i) & all: "ALL"i? & how: Corresponding?
       & right: QueryExpression                                                     << 1
-        => @(Nodes.Combined(left, [Nodes.Operation(op, all, how, right)]))
+        => @(SqlNodes.Combined(left, [SqlNodes.Operation(op, all, how, right)]))
     | left: QueryExpression & op: "INTERSECT"i & all: "ALL"i? & how: Corresponding?
       & right: QueryExpression                                                     << 2
-        => @(Nodes.Combined(left, [Nodes.Operation(op, all, how, right)]))
+        => @(SqlNodes.Combined(left, [SqlNodes.Operation(op, all, how, right)]))
     | q: QueryPrimary => @(q)
 
 Corresponding : @CorrespondingClause = "CORRESPONDING"i & ("BY"i & '(' & columns: ColumnList & ')')? => @(new CorrespondingClause(columns is not null, columns ?? []))
@@ -612,7 +613,7 @@ OrderByClause : @OrderByClause
 
 SortSpecification : @SortItem
     = v: SortKey & how: Collate? & order: ("ASC"i | "DESC"i)?
-        => @(Nodes.Sorted(how is null ? v : new Expression.Collate(v, how), order, null))
+        => @(SqlNodes.Sorted(how is null ? v : new Expression.Collate(v, how), order, null))
 
 // §13.1 sorts by a column or by its position in the select list.
 SortKey : @Expression

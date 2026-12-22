@@ -21,6 +21,7 @@
 @using System.Collections.Generic;
 @using DotGram.Sql.Ast;
 @using DotGram.Sql.Standard;
+@using SqlNodes = DotGram.Sql.SqlNodes;
 
 using Lexical;
 
@@ -636,7 +637,7 @@ CommonValueExpression      : @Towers.Typed = e: CommonValueExpressionOrRow & whe
 Operated : @Towers.Operated = o: Operator & e: Operand => @(new Towers.Operated(o, e))
 Operator : @Towers.Op
 	= "||" => @(new Towers.Op(Towers.Concatenate))
-	| "MULTISET"i & m: ("UNION"i | "EXCEPT"i | "INTERSECT"i) & q: ("ALL"i | "DISTINCT"i)? => @(new Towers.Op(Towers.MultisetOperator, Nodes.Multiset(m), Nodes.Quantifier(q)))
+	| "MULTISET"i & m: ("UNION"i | "EXCEPT"i | "INTERSECT"i) & q: ("ALL"i | "DISTINCT"i)? => @(new Towers.Op(Towers.MultisetOperator, Nodes.Multiset(m), SqlNodes.SetQuantifierOf(q)))
 	| '*' => @(new Towers.Op(Towers.Times))
 	| '/' => @(new Towers.Op(Towers.Divided))
 	| '+' => @(new Towers.Op(Towers.Plus))
@@ -986,12 +987,12 @@ FilterClause      : @FilterClause = "FILTER"i & '(' & "WHERE"i & c: SearchCondit
 AggregateCall : @Expression
 	= w: "COUNT"i & '(' & '*' & ')' => @(Nodes.Call(w, new Expression.Asterisk()))
 	| json: JSONAggregateFunction => @(json)
-	| w: ComputationalOperation & '(' & q: SetQuantifier? & v: ValueNode & ')' => @(Nodes.Call(w, v) with { Quantifier = Nodes.Quantifier(q) })
+	| w: ComputationalOperation & '(' & q: SetQuantifier? & v: ValueNode & ')' => @(Nodes.Call(w, v) with { Quantifier = SqlNodes.SetQuantifierOf(q) })
 	| w: BinarySetFunctionType & '(' & x: NumericValueExpression & ',' & y: NumericValueExpression & ')' => @(Nodes.Call(w, x.Node, y.Node))
 	| w: ("RANK"i | "DENSE_RANK"i | "PERCENT_RANK"i | "CUME_DIST"i) & '(' & first: ValueNode & (',' & rest: ValueNode)* & ')' & g: WithinGroupSpecification => @(Nodes.Invoked(w, first, rest) with { WithinGroup = g })
 	| w: ("PERCENTILE_CONT"i | "PERCENTILE_DISC"i) & '(' & x: NumericValueExpression & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, x.Node) with { WithinGroup = g })
 	| w: "ARRAY_AGG"i & '(' & v: ValueNode & ("ORDER"i & "BY"i & o: SortSpecificationList)? & ')' => @(Nodes.Call(w, v) with { OrderBy = o })
-	| w: "LISTAGG"i & '(' & q: SetQuantifier? & listed: CharacterValueExpression & ',' & separator: CharacterStringLiteral & l: ListaggOverflowClause? & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, listed.Node, Nodes.StringLiteral(separator)) with { Quantifier = Nodes.Quantifier(q), Overflow = l, WithinGroup = g })
+	| w: "LISTAGG"i & '(' & q: SetQuantifier? & listed: CharacterValueExpression & ',' & separator: CharacterStringLiteral & l: ListaggOverflowClause? & ')' & g: WithinGroupSpecification => @(Nodes.Call(w, listed.Node, Nodes.StringLiteral(separator)) with { Quantifier = SqlNodes.SetQuantifierOf(q), Overflow = l, WithinGroup = g })
 
 ComputationalOperation
 	= "AVG"i | "MAX"i | "MIN"i | "SUM"i | "EVERY"i | "ANY_VALUE"i | "ANY"i | "SOME"i | "COUNT"i
@@ -1368,7 +1369,7 @@ QueryName       : @Identifier = i: Identifier => @(i)
 WhereClause  : @Expression = "WHERE"i & c: SearchCondition => @(c.Node)
 HavingClause : @Expression = "HAVING"i & c: SearchCondition => @(c.Node)
 
-GroupByClause : @GroupByClause = "GROUP"i & "BY"i & q: SetQuantifier? & { first: GroupingElement & (',' & rest: GroupingElement)* } => @(new GroupByClause(Nodes.Quantifier(q), Nodes.List(first, rest)))
+GroupByClause : @GroupByClause = "GROUP"i & "BY"i & q: SetQuantifier? & { first: GroupingElement & (',' & rest: GroupingElement)* } => @(new GroupByClause(SqlNodes.SetQuantifierOf(q), Nodes.List(first, rest)))
 
 // <grouping element>, <grouping set>: the two are the same five. `()` is an empty grouping set, and
 // asked before an ordinary one, which would take its bracket.
@@ -1417,7 +1418,7 @@ WindowFrameBound : @WindowFrameBound
 	| "UNBOUNDED"i & "FOLLOWING"i => @(new WindowFrameBound(WindowBoundKind.UnboundedFollowing))
 	| v: UnsignedValueSpecification & "FOLLOWING"i => @(new WindowFrameBound(WindowBoundKind.Following, v))
 
-WindowFrameExclusion : @WindowFrameExclusion = "EXCLUDE"i & w: ("CURRENT"i & "ROW"i | "GROUP"i | "TIES"i | "NO"i & "OTHERS"i) => @(Nodes.Exclusion(w))
+WindowFrameExclusion : @WindowFrameExclusion = "EXCLUDE"i & w: ("CURRENT"i & "ROW"i | "GROUP"i | "TIES"i | "NO"i & "OTHERS"i) => @(SqlNodes.Exclusion(w))
 
 // <unsigned value specification>, <simple value specification>: an SQL parameter reference is an
 // identifier chain, and a host's embedded variable is written as a host parameter is.
@@ -1470,11 +1471,11 @@ WithListElement : @CommonTableExpression = n: QueryName & ('(' & columns: Column
 // in one list, read as a left fold: a term's `INTERSECT`s are the start of it, and the `UNION`s and
 // `EXCEPT`s after the term continue it. A term on the right of `UNION` or `EXCEPT` is an operand with a
 // list of its own, so the tree keeps what binds tighter.
-QueryExpressionBody : @Query = { first: QueryTerm & (trivia & rest: UnionOrExcept)* } => @(Nodes.Combined(first, rest))
-QueryTerm           : @Query = { first: QueryPrimary & (trivia & rest: Intersected)* } => @(Nodes.Combined(first, rest))
+QueryExpressionBody : @Query = { first: QueryTerm & (trivia & rest: UnionOrExcept)* } => @(SqlNodes.Combined(first, rest))
+QueryTerm           : @Query = { first: QueryPrimary & (trivia & rest: Intersected)* } => @(SqlNodes.Combined(first, rest))
 
-UnionOrExcept : @SetOperation = o: ("UNION"i | "EXCEPT"i) & q: ("ALL"i | "DISTINCT"i)? & c: CorrespondingSpec? & t: QueryTerm => @(Nodes.Operation(o, q, c, t))
-Intersected   : @SetOperation = o: "INTERSECT"i & q: ("ALL"i | "DISTINCT"i)? & c: CorrespondingSpec? & t: QueryPrimary => @(Nodes.Operation(o, q, c, t))
+UnionOrExcept : @SetOperation = o: ("UNION"i | "EXCEPT"i) & q: ("ALL"i | "DISTINCT"i)? & c: CorrespondingSpec? & t: QueryTerm => @(SqlNodes.Operation(o, q, c, t))
+Intersected   : @SetOperation = o: "INTERSECT"i & q: ("ALL"i | "DISTINCT"i)? & c: CorrespondingSpec? & t: QueryPrimary => @(SqlNodes.Operation(o, q, c, t))
 
 QueryPrimary : @Query
 	= s: SimpleTable => @(s)
@@ -1515,7 +1516,7 @@ Subquery       : @Query = '(' & q: QueryExpression & ')' => @(q)
 // ── §10.10 Sort specification list ──────────────────────────────────────────
 
 SortSpecificationList : @OrderByClause = { first: SortSpecification & (',' & rest: SortSpecification)* } => @(new OrderByClause(Nodes.List(first, rest)))
-SortSpecification     : @SortItem = k: ValueNode & d: ("ASC"i | "DESC"i)? & ("NULLS"i & n: ("FIRST"i | "LAST"i))? => @(Nodes.Sorted(k, d, n))
+SortSpecification     : @SortItem = k: ValueNode & d: ("ASC"i | "DESC"i)? & ("NULLS"i & n: ("FIRST"i | "LAST"i))? => @(SqlNodes.Sorted(k, d, n))
 // ── §14.8 Delete statement, §14.9 Truncate table statement ──────────────────
 
 // <delete statement: searched>, <delete statement: positioned>.

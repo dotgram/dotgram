@@ -273,11 +273,6 @@ static class Nodes
 		};
 	}
 
-	public static SetQuantifier? Quantifier(string? word)
-	{
-		return word is null ? null : (word[0] | 0x20) == 'a' ? SetQuantifier.All : SetQuantifier.Distinct;
-	}
-
 	// ── §8 Predicates ──────────────────────────────────────────────────────────
 
 	/// <summary>What `IS [NOT] TRUE` said: whether it was written, and what it tests.</summary>
@@ -968,24 +963,6 @@ static class Nodes
 		return new WindowFrame(unit, extent, exclusion, pattern);
 	}
 
-	public static WindowFrameExclusion Exclusion(string words)
-	{
-		return (words.TrimStart()[0] | 0x20) switch
-		{
-			'c' => WindowFrameExclusion.CurrentRow,
-			'g' => WindowFrameExclusion.Group,
-			't' => WindowFrameExclusion.Ties,
-			_ => WindowFrameExclusion.NoOthers,
-		};
-	}
-
-	public static SortItem Sorted(Expression key, string? direction, string? nulls)
-	{
-		return new(key,
-			direction is null ? null : (direction[0] | 0x20) == 'a' ? SortDirection.Asc : SortDirection.Desc,
-			nulls is null ? null : (nulls[0] | 0x20) == 'f' ? NullOrdering.First : NullOrdering.Last);
-	}
-
 	// ── §11 Triggers and SQL-invoked routines ──────────────────────────────────
 
 	/// <summary>A triggered SQL statement: the statements, and whether they were a `BEGIN ATOMIC` block.</summary>
@@ -1240,7 +1217,7 @@ static class Nodes
 	{
 		return new()
 		{
-			Quantifier = Quantifier(quantifier),
+			Quantifier = SqlNodes.SetQuantifierOf(quantifier),
 			Columns = columns,
 			From = table.From,
 			Where = table.Where,
@@ -1343,42 +1320,6 @@ static class Nodes
 	public static Query InBrackets(Query query)
 	{
 		return new Query.Parenthesized(query);
-	}
-
-	/// <summary>
-	/// An operand and the operations after it, appended to the operations it has: the list is a left
-	/// fold, so `A INTERSECT B UNION C` is one list. An operand in brackets has none outside them, so
-	/// what is inside is never added to.
-	/// </summary>
-	public static Query Combined(Query first, SetOperation[]? rest)
-	{
-		if (rest is not { Length: > 0 })
-			return first;
-
-		if (first.SetOperations.Count == 0)
-			return first with { SetOperations = SqlList.Own(rest) };
-
-		var operations = first.SetOperations;
-
-		// Appended, not copied: the fold hands every step the list of the one before (SqlList.Appended).
-		foreach (var operation in rest)
-			operations = operations.Appended(operation);
-
-		return first with { SetOperations = operations };
-	}
-
-	/// <summary>One `UNION`, `EXCEPT` or `INTERSECT`, its quantifier and correspondence, and the operand after it.</summary>
-	public static SetOperation Operation(string word, string? quantifier, CorrespondingClause? corresponding, Query operand)
-	{
-		var all = Quantifier(quantifier) == SetQuantifier.All;
-		var kind = (word[0] | 0x20) switch
-		{
-			'u' => all ? SetOperator.UnionAll : SetOperator.Union,
-			'e' => all ? SetOperator.ExceptAll : SetOperator.Except,
-			_   => all ? SetOperator.IntersectAll : SetOperator.Intersect,
-		};
-
-		return new SetOperation(kind, operand) { Distinct = quantifier is not null && !all, Corresponding = corresponding };
 	}
 
 	/// <summary>A cursor specification: a query as a statement, and the updatability written after it.</summary>

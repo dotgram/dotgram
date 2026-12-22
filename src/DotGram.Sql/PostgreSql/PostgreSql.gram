@@ -494,7 +494,7 @@ WindowSpecification : @WindowSpecification
 
 // gram.y sort_clause, sortby.
 SortClause : @OrderByClause = "ORDER"i & "BY"i & first: SortBy & (',' & rest: SortBy)* => @(new OrderByClause(Nodes.List(first, rest)))
-SortBy     : @SortItem = key: AExpr & direction: ("ASC"i | "DESC"i)? & ("NULLS"i & nulls: ("FIRST"i | "LAST"i))? => @(Nodes.Sorted(key, direction, nulls))
+SortBy     : @SortItem = key: AExpr & direction: ("ASC"i | "DESC"i)? & ("NULLS"i & nulls: ("FIRST"i | "LAST"i))? => @(SqlNodes.Sorted(key, direction, nulls))
 
 FuncExprCommonSubexpr : @Expression
 	= "COLLATION"i & "FOR"i & '(' & v: AExpr & ')' => @(new Expression.CollationFor(v))
@@ -697,11 +697,11 @@ PreparableStmt : @Query = s: Stmt & when @(s is not Statement.TruncateTable) => 
 SearchClause : @SearchClause = "SEARCH"i & order: ("DEPTH"i | "BREADTH"i) & "FIRST"i & "BY"i & c1: ColId & (',' & cn: ColId)* & "SET"i & set: ColId => @(Nodes.Searched(order, c1, cn, set))
 CycleClause  : @CycleClause  = "CYCLE"i & c1: ColId & (',' & cn: ColId)* & "SET"i & mark: ColId & ("TO"i & to: AexprConst & "DEFAULT"i & dflt: AexprConst)? & "USING"i & path: ColId => @(new CycleClause(Nodes.List(c1, cn), mark, to, dflt, path))
 
-SelectClause : @Query = first: SelectTerm & rest: UnionOrExcept* => @(Nodes.Combined(first, rest))
-UnionOrExcept : @SetOperation = op: ("UNION"i | "EXCEPT"i) & quantifier: ("ALL"i | "DISTINCT"i)? & q: SelectTerm => @(Nodes.Operation(op, quantifier, q))
+SelectClause : @Query = first: SelectTerm & rest: UnionOrExcept* => @(SqlNodes.Combined(first, rest))
+UnionOrExcept : @SetOperation = op: ("UNION"i | "EXCEPT"i) & quantifier: ("ALL"i | "DISTINCT"i)? & q: SelectTerm => @(SqlNodes.Operation(op, quantifier, null, q))
 
-SelectTerm : @Query = first: SelectPrimary & rest: Intersect* => @(Nodes.Combined(first, rest))
-Intersect  : @SetOperation = op: "INTERSECT"i & quantifier: ("ALL"i | "DISTINCT"i)? & q: SelectPrimary => @(Nodes.Operation(op, quantifier, q))
+SelectTerm : @Query = first: SelectPrimary & rest: Intersect* => @(SqlNodes.Combined(first, rest))
+Intersect  : @SetOperation = op: "INTERSECT"i & quantifier: ("ALL"i | "DISTINCT"i)? & q: SelectPrimary => @(SqlNodes.Operation(op, quantifier, null, q))
 
 SelectPrimary : @Query
 	= q: SimpleSelect => @(q)
@@ -744,7 +744,7 @@ TargetLabel : @Nodes.Label
 // set, so that a text both read is one tree. ROLLUP and CUBE before a parenthesis are the clauses
 // and never a call, as gram.y has it — `ROLLUP()`, `ROLLUP(a ORDER BY b)` and `rollup(DISTINCT a)`
 // are refused, and a nest of them is read once; inside their lists `rollup(a)` is a call again.
-GroupClause : @GroupByClause = "GROUP"i & "BY"i & quantifier: ("ALL"i | "DISTINCT"i)? & first: GroupItem & (',' & rest: GroupItem)* => @(new GroupByClause(Nodes.QuantifierOf(quantifier), Nodes.List(first, rest)))
+GroupClause : @GroupByClause = "GROUP"i & "BY"i & quantifier: ("ALL"i | "DISTINCT"i)? & first: GroupItem & (',' & rest: GroupItem)* => @(new GroupByClause(SqlNodes.SetQuantifierOf(quantifier), Nodes.List(first, rest)))
 
 GroupItem : @GroupingElement
 	= '(' & ')' => @(new GroupingElement.Empty())
@@ -771,7 +771,7 @@ FrameBound : @WindowFrameBound
 	| "CURRENT"i & "ROW"i => @(new WindowFrameBound(WindowBoundKind.CurrentRow))
 	| v: AExpr & direction: ("PRECEDING"i | "FOLLOWING"i) => @(Nodes.Bound(direction, v))
 
-FrameExclusion : @WindowFrameExclusion = "EXCLUDE"i & words: ("CURRENT"i & "ROW"i | "GROUP"i | "TIES"i | "NO"i & "OTHERS"i) => @(Nodes.Exclusion(words))
+FrameExclusion : @WindowFrameExclusion = "EXCLUDE"i & words: ("CURRENT"i & "ROW"i | "GROUP"i | "TIES"i | "NO"i & "OTHERS"i) => @(SqlNodes.Exclusion(words))
 
 // gram.y from_clause, from_list, table_ref and joined_table, in the standard's shape: a source and
 // its joins, folded from the left. A join is NATURAL or has its ON or USING; OUTER follows LEFT,
