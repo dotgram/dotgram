@@ -3216,12 +3216,17 @@ public static ParserLimits Limits { get; set; }      // ParserLimits.Default unt
 public sealed class ParserLimits
 {
 	public static ParserLimits Default { get; }      // the values [Gram] wrote
-	public int MaxBufferedInputLength { get; }       // int.MaxValue is no limit
+	public int MaxBufferedInputLength { get; }       // int.MaxValue is no limit; buffered readings only
 	public int MaxExtraStacks { get; }               // 0 is no limit
-	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException
+	public ParserLimits WithMaxBufferedInputLength(int value);   // zero or less: ArgumentOutOfRangeException; buffered readings only
 	public ParserLimits WithMaxExtraStacks(int value);           // negative: ArgumentOutOfRangeException
 }
 ```
+
+`MaxBufferedInputLength` and `WithMaxBufferedInputLength` are declared only where a reading that
+shares the limits holds its input in a buffer — a `TextReader`, a `Stream` or a reader over
+segments. A class that reads only whole strings and arrays has nothing for that limit to bound, and
+its `ParserLimits` has `MaxExtraStacks` alone.
 
 ```csharp
 MyParser.Limits = MyParser.Limits.WithMaxExtraStacks(4);

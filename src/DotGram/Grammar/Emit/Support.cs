@@ -715,15 +715,28 @@ static partial class CSharpEmitter
 	/// added later is a member added, not a signature changed. A field nobody set is <c>null</c> and
 	/// reads as the default, so that the class costs no static initializer.
 	/// </para>
+	/// <para>
+	/// <c>MaxBufferedInputLength</c> only where a reading holds its input in a buffer
+	/// (<paramref name="buffered"/>): a reading of a whole string or array has nothing for it to limit,
+	/// and a member that does nothing is one a caller sets and trusts in vain.
+	/// </para>
 	/// </remarks>
-	internal static string LimitsSupport(int maxRetained, int stacks)
+	internal static string LimitsSupport(int maxRetained, int stacks, bool buffered)
 	{
-		return LimitsTemplate
+		var text = buffered
+			? LimitsTemplate.Replace("{{b}}", "").Replace("{{/b}}", "").Replace("{{pad}}", "        ")
+			: System.Text.RegularExpressions.Regex.Replace(LimitsTemplate, @"\{\{b\}\}.*?\{\{/b\}\}", "", System.Text.RegularExpressions.RegexOptions.Singleline).Replace("{{pad}}", "");
+
+		return text
 			.Replace("{{maxRetained}}", maxRetained.ToString(System.Globalization.CultureInfo.InvariantCulture))
 			.Replace("{{stacks}}", stacks.ToString(System.Globalization.CultureInfo.InvariantCulture));
 	}
 
-	/// <summary>What <see cref="LimitsSupport"/> fills in.</summary>
+	/// <summary>
+	/// What <see cref="LimitsSupport"/> fills in: what stands between <c>{{b}}</c> and <c>{{/b}}</c> is
+	/// written only for a buffered reading, and <c>{{pad}}</c> aligns what follows it with the member
+	/// only that one has.
+	/// </summary>
 	const string LimitsTemplate = """
 		/// <summary>
 		/// The limits every parse of this grammar holds its input to; <see cref="ParserLimits.Default"/>
@@ -731,8 +744,8 @@ static partial class CSharpEmitter
 		/// </summary>
 		/// <remarks>
 		/// Read once, as a parse begins: setting it swaps the whole value at once, so a parse already
-		/// running keeps the limits it began with and one begun later reads the new ones. A call's own
-		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.
+		/// running keeps the limits it began with and one begun later reads the new ones.{{b}} A call's own
+		/// <c>maxBufferedInputLength</c> overrides <see cref="ParserLimits.MaxBufferedInputLength"/> for that call.{{/b}}
 		/// </remarks>
 		/// <exception cref="global::System.ArgumentNullException">Set to <c>null</c>.</exception>
 		public static ParserLimits Limits
@@ -756,26 +769,26 @@ static partial class CSharpEmitter
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits({{maxRetained}}, {{stacks}});
+			public static ParserLimits Default { get; } = new ParserLimits({{b}}{{maxRetained}}, {{/b}}{{stacks}});
 
-			ParserLimits(int maxBufferedInputLength, int maxExtraStacks)
+			ParserLimits({{b}}int maxBufferedInputLength, {{/b}}int maxExtraStacks)
 			{
-				MaxBufferedInputLength = maxBufferedInputLength;
-				MaxExtraStacks         = maxExtraStacks;
+				{{b}}MaxBufferedInputLength = maxBufferedInputLength;
+				{{/b}}MaxExtraStacks{{pad}} = maxExtraStacks;
 			}
 
-			/// <summary>
+			{{b}}/// <summary>
 			/// The most input a buffered parse may hold at once, in characters or bytes, where the call
 			/// passes no <c>maxBufferedInputLength</c>; past it the parse throws <c>IOException</c>.
 			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxBufferedInputLength { get; }
 
-			/// <summary>
+			{{/b}}/// <summary>
 			/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
 			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
 			/// </summary>
-			public int MaxExtraStacks { get; }
+			public int MaxExtraStacks { get; }{{b}}
 
 			/// <summary>These limits with <see cref="MaxBufferedInputLength"/> changed.</summary>
 			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is zero or negative.</exception>
@@ -785,7 +798,7 @@ static partial class CSharpEmitter
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
 				return new ParserLimits(value, MaxExtraStacks);
-			}
+			}{{/b}}
 
 			/// <summary>These limits with <see cref="MaxExtraStacks"/> changed.</summary>
 			/// <exception cref="global::System.ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
@@ -794,7 +807,7 @@ static partial class CSharpEmitter
 				if (value < 0)
 					throw new global::System.ArgumentOutOfRangeException(nameof(value));
 
-				return new ParserLimits(MaxBufferedInputLength, value);
+				return new ParserLimits({{b}}MaxBufferedInputLength, {{/b}}value);
 			}
 		}
 		""";

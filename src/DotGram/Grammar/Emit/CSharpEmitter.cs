@@ -1358,8 +1358,9 @@ static partial class CSharpEmitter
 		// parse begins, defaulting to the [Gram] values written below. One set for every reading of a host that
 		// agrees with the first on those values, in the host, which the classes of the others read by its simple
 		// name; a reading that says other values declares its own.
-		var limitsNeeded = graph.Publications.Count > 0 || machines.Count > 0;
-		var limitsShared = options.SharedTypes && options.SharesLimits;
+		var limitsNeeded   = graph.Publications.Count > 0 || machines.Count > 0;
+		var limitsShared   = options.SharedTypes && options.SharesLimits;
+		var limitsBuffered = machines.Exists(static compiled => compiled.Machine.BufferedInput);
 
 		// What this reading reads from the host, where the host writes it for all of its readings.
 		if (options.SharedTypes && context is not null)
@@ -1371,15 +1372,16 @@ static partial class CSharpEmitter
 				(inputNeeded ? SharedNeeds.Input : 0) |
 				(inputViewed ? SharedNeeds.InputView : 0) |
 				(options.Inherits ? SharedNeeds.Hides : 0) |
-				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0);
+				(limitsNeeded && limitsShared ? SharedNeeds.Limits : 0) |
+				(limitsNeeded && limitsShared && limitsBuffered ? SharedNeeds.BufferedLimits : 0);
 
 		if (limitsNeeded && !limitsShared)
 		{
-			file.Write(LimitsSupport(options.MaxRetained, options.Stacks));
+			file.Write(LimitsSupport(options.MaxRetained, options.Stacks, limitsBuffered));
 			file.Line();
 		}
 
-		if (machines.Exists(static compiled => compiled.Machine.BufferedInput))
+		if (limitsBuffered)
 		{
 			// What a streaming overload takes where its caller passes null: the grammar's own
 			// [Gram(MaxBufferedInputLength, InitialBufferSize)], read-only here, overridden per call.
@@ -6346,7 +6348,7 @@ file.Line("return spare;");
 
 		if ((needs & SharedNeeds.Limits) != 0)
 		{
-			file.Write(LimitsSupport(maxRetained, stacks));
+			file.Write(LimitsSupport(maxRetained, stacks, (needs & SharedNeeds.BufferedLimits) != 0));
 			file.Line();
 		}
 

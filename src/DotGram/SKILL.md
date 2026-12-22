@@ -589,14 +589,15 @@ public static partial class Brackets
 {
 	public static void Harden()
 	{
-		Limits = Limits.WithMaxExtraStacks(4).WithMaxBufferedInputLength(1 << 20);
+		Limits = Limits.WithMaxExtraStacks(4);
 	}
 }
 ```
 
 A parse reads it once, as it begins, so setting it while other threads parse is safe: a parse
-already running keeps what it began with. A buffered call's own `maxBufferedInputLength` still wins over
-`Limits.MaxBufferedInputLength`. It is the process's setting, one per grammar class: a test that
+already running keeps what it began with. Only a class with a buffered reading (a `TextReader`, a
+`Stream`) has `Limits.MaxBufferedInputLength` and `WithMaxBufferedInputLength`; a buffered call's own
+`maxBufferedInputLength` still wins over it. It is the process's setting, one per grammar class: a test that
 changes it must not run beside tests that parse with that class. Do not name a publication, a
 rule's type or the class `Limits` or `ParserLimits`, nor declare either in it yourself
 (`GRAM5018`).

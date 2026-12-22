@@ -104,6 +104,12 @@ enum SharedNeeds
 
 	/// <summary><c>ParserInput&lt;T&gt;</c>, which a recognizer of the host takes.</summary>
 	InputView = 128,
+
+	/// <summary>
+	/// <c>ParserLimits.MaxBufferedInputLength</c>, which only a reading that holds its input in a buffer
+	/// reads: one of the readings that share the limits does.
+	/// </summary>
+	BufferedLimits = 256,
 }
 
 /// <summary>

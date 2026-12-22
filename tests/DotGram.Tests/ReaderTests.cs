@@ -290,7 +290,7 @@ public sealed class ReaderTests
 
 		var written = Assert.Single(result.Sources).Text;
 
-		Assert.Contains("new ParserLimits(2147483647, 2)", written, StringComparison.Ordinal);
+		Assert.Contains("new ParserLimits(2)", written, StringComparison.Ordinal);
 		Assert.Contains("if (this.stacksLeft == 0)", written, StringComparison.Ordinal);
 	}
 
