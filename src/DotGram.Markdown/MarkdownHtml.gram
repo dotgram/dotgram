@@ -1,0 +1,36 @@
+// HTML tags as CommonMark 0.31.2 reads them ("Raw HTML"): an open tag with its attributes, and a
+// closing tag. The inline phase reads them inside a leaf's text (MarkdownInlines.gram), the block
+// phase on the first line of an HTML block of the seventh kind (MarkdownBlocks.gram).
+//
+// The two readings differ in one thing: whether a line ending may stand inside a tag. Inline, one
+// may stand among the spaces between attributes and any number inside a quoted value; a block's
+// tag is read on its line alone. That is TagLineEnd, which the block phase rebinds to a rule that
+// never matches.
+
+trivia = none
+
+// A tag's attributes are kept once read: one given back leaves a name character where the end of
+// the tag wants '/' or '>', so giving back finds nothing, and one at a time costs the square of
+// their number.
+OpenTag        = '<' & TagName & { Attribute* } & HtmlSpace? & '/'? & '>'
+ClosingTag     = "</" & TagName & HtmlSpace? & '>'
+TagName        = AsciiLetter & ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']*
+Attribute      = HtmlSpace & AttributeName & (HtmlSpace? & '=' & HtmlSpace? & AttributeValue)?
+AttributeName  = ['a'..'z' | 'A'..'Z' | '_' | ':'] & ['a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '.' | ':' | '-']*
+AttributeValue = [^ ' ' | '\t' | '\n' | '\r' | '"' | '\'' | '=' | '<' | '>' | '`']+
+               | '\'' & { ([^ '\'' | '\r' | '\n'] | TagLineEnd)* } & '\''
+               | '"'  & { ([^ '"' | '\r' | '\n'] | TagLineEnd)* } & '"'
+
+// Spaces and tabs, and at most one line ending among them.
+HtmlSpace = Std.Blank & (TagLineEnd & Std.Space*)? | TagLineEnd & Std.Space*
+
+// A line ending inside a tag: the inline phase's text ends every line with a line feed alone.
+TagLineEnd = '\n'
+
+AsciiLetter = ['a'..'z' | 'A'..'Z']
+
+// Published only so that the grammar publishes something: the grammars that include it read the
+// rules themselves. One that publishes nothing is not yet generated into code that compiles, and
+// every rule must be reached from a publication.
+positional parse OpenTag
+positional parse ClosingTag

@@ -96,6 +96,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
+	[InlineData("a line that is an open tag of many attributes")]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
 		var shorter = Counted(what, Shape(what, Size));
@@ -138,6 +139,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
+	[InlineData("a line that is an open tag of many attributes")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -176,6 +178,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a label never closed")]
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
+	[InlineData("a line that is an open tag of many attributes")]
 	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
 	{
 		var control = Control.Value;
@@ -244,6 +247,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "a label never closed":              return "[" + Repeated("abc def\n", count);
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
+			case "a line that is an open tag of many attributes": return "<x" + Repeated(" k='v'", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
