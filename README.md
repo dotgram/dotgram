@@ -45,7 +45,7 @@ the notation for people: the [language guide](https://dotgram.github.io/dotgram/
 `<AdditionalFiles Include="Name.gram" />`. Then [start here](https://dotgram.github.io/dotgram/#start-here): five
 runnable examples, from a pattern instead of a regular expression to a stream of records.
 
-*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0.*
+*The API is not stable yet: we are still shaping it, and any 0.x release may contain breaking changes. They are listed under BREAKING in the release notes. Compatibility is promised from 1.0. In 0.5.0 a plain `parse` stops getting the `TextReader` and line-sequence overloads it gets today: a reading form is generated only where the grammar asks for it (`stream`, `BufferedText`).*
 
 ## From a regex to the SQL standard
 
