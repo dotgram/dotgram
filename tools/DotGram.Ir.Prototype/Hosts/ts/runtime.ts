@@ -15,6 +15,12 @@ export class Runtime
 	quiet = 0;
 	unbuilt = 0;
 
+	// The strength a function with binding powers is called at: put here by its call, taken at its entry.
+	strength = 0;
+
+	// Which reading the publication being read is: the parts other readings keep fail here.
+	reading = 0;
+
 	// The furthest refusal, as the generated C# parser keeps it (Refuse_DotGram and the rest), sets told
 	// apart by their number as the C# parser tells its arrays apart by reference: the position; the sets
 	// recorded there, once each (what the head line prints); and the sets as said, the first and then
@@ -23,6 +29,11 @@ export class Runtime
 	refusedAt = -1;
 	refused: number[] = [];
 	said: number[] = [];
+
+	// One past where the input ran out, as the C# parser marks it (Failure.OutOfInput): a refusal inside a look at
+	// the end of the input, and a positive look refused where anything in it ran out, where it began. A refusal at
+	// the place after the mark is starved: more input was wanted there.
+	outOfInput = 0;
 
 	// The reading that records only how far it got, as a published C# parse reads a refused input first.
 	silent = false;
@@ -115,6 +126,7 @@ export class Runtime
 		this.quiet = 0;
 		this.unbuilt = 0;
 		this.refusedAt = -1;
+		this.outOfInput = 0;
 		this.refused.length = 0;
 		this.untieAll();
 		this.count = 0;
@@ -195,6 +207,13 @@ export class Runtime
 
 		if (at === this.refusedAt && expected >= 0 && !this.refused.includes(expected))
 			this.refused.push(expected);
+	}
+
+	// A refusal inside a look, at the end of the input: the look it is in ran out, if it is refused.
+	ranOut(at: number): void
+	{
+		if (at + 1 > this.outOfInput)
+			this.outOfInput = at + 1;
 	}
 
 	// A set that tied (Tie_DotGram): kept while fewer than the cap tied, then the mark of the cut once, then
@@ -402,8 +421,10 @@ export class Runtime
 
 	// What such a call recorded, given back where it matched (Refuse_DotGram_Gave): where the furthest refusal moved on,
 	// it goes back to where it stood with nothing named there; where it stood still, the later ties are taken back.
-	gave(at: number, tied: number): void
+	gave(at: number, outOfInput: number, tied: number): void
 	{
+		this.outOfInput = outOfInput;
+
 		if (this.refusedAt !== at || tied < 0)
 		{
 			this.refusedAt = at;
@@ -824,6 +845,25 @@ export class Runtime
 		return agreed;
 	}
 
+	// How far the input agrees with a text that ignores case: at each place one of the three characters the
+	// text reads there, as the generator said them. The whole of it where it is matched.
+	agreeFolded(at: number, one: string, two: string, three: string): number
+	{
+		let agreed = 0;
+
+		while (agreed < one.length && at + agreed < this.len)
+		{
+			const unit = this.text.charCodeAt(at + agreed);
+
+			if (unit !== one.charCodeAt(agreed) && unit !== two.charCodeAt(agreed) && unit !== three.charCodeAt(agreed))
+				break;
+
+			agreed++;
+		}
+
+		return agreed;
+	}
+
 	same(from: number, at: number, length: number): boolean
 	{
 		for (let i = 0; i < length; i++)
@@ -832,4 +872,75 @@ export class Runtime
 
 		return true;
 	}
+}
+
+// The words a refusal is said in, as the generated C# parser's Match<T>.Error says them over the sets it
+// kept: the sets as said, by number (the mark of a cut list as -3), each as the items the C# parser keeps
+// of it — a rule's own words marked with U+0000, a guard with U+0002 (its own words after a second U+0000).
+// Where they name nothing, what is said otherwise: that more input was wanted, or that the rule did not match.
+export function message(said: number[], items: string[][], otherwise: string): string
+{
+	const CUT = "\u0001";
+
+	let expected: string[] = [];
+
+	for (const one of said)
+		if (one === -3)
+			expected.push(CUT);
+		else if (one >= 0)
+			expected.push(...items[one]);
+
+	expected = unguarded(expected, CUT);
+
+	if (expected.length === 0)
+		return otherwise;
+
+	// A rule's own words are the whole answer.
+	for (const item of expected)
+		if (item.length > 0 && item.charCodeAt(0) === 0)
+			return item.substring(1);
+
+	const cut = expected.includes(CUT);
+	const named: string[] = [];
+
+	for (const item of expected)
+		if (item !== CUT && !named.includes(item))
+			named.push(item);
+
+	if (named.length === 0)
+		return "Expected many alternatives, among others.";
+
+	const among = cut ? ", among others." : ".";
+
+	return named.length === 1
+		? "Expected " + named[0] + among
+		: "Expected " + named.slice(0, named.length - 1).join(", ") + " or " + named[named.length - 1] + among;
+}
+
+// What is wanted without the guards that said no, where anything else is; where only guards are, the words
+// of the first that has its own, or that they said no.
+function unguarded(expected: string[], cut: string): string[]
+{
+	const isGuard = (item: string) => item.length > 0 && item.charCodeAt(0) === 2;
+
+	const guards = expected.filter(isGuard).length;
+	const others = expected.filter(item => !isGuard(item) && item !== cut).length;
+
+	if (guards === 0)
+		return expected;
+
+	if (others > 0)
+		return expected.filter(item => !isGuard(item));
+
+	for (const item of expected)
+		if (item.length > 1 && isGuard(item) && item.charCodeAt(1) === 0)
+			return [item.substring(1)];
+
+	const seen: string[] = [];
+
+	for (const item of expected)
+		if (isGuard(item) && !seen.includes(item))
+			seen.push(item);
+
+	return ["\u0000" + seen.map(item => item.substring(1)).join(" or ") + " said no."];
 }

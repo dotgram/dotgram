@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
+using DotGram.Grammar.Ir;
+
 using Xunit;
 
 namespace DotGram.Ir.Prototype;
@@ -158,9 +160,10 @@ public sealed class ResumptionTests(ITestOutputHelper output)
 	/// any owner instead (the check off, on purpose) answers otherwise or does not end.
 	/// </summary>
 	/// <remarks>
-	/// The calculator's own grammar reads with binding powers, which the tree does not lower; its
-	/// twin here reads the same language with a repetition per level and the literal input that
-	/// hung the C# repro, <c>(1^0^4)^1/</c>, is one of its inputs.
+	/// The calculator's own grammar reads with binding powers (held by
+	/// <see cref="TheCalculatorItself_ReadsItsReproAsTheGeneratedParser"/>); its twin here reads the same
+	/// language with a repetition per level and the literal input that hung the C# repro,
+	/// <c>(1^0^4)^1/</c>, is one of its inputs.
 	/// </remarks>
 	[Fact]
 	public void NestedRepetitionsEndingAtOneCursor_EachSentinelTakesItsOwnRecords()
@@ -427,9 +430,24 @@ public sealed class ResumptionTests(ITestOutputHelper output)
 		Assert.True(wrong > 0, "leaving the record's slots out changed nothing");
 	}
 
-	[Fact(Skip = "The calculator reads with binding powers, which the tree does not lower yet; its fold-free twin carries the case.")]
+	/// <summary>
+	/// The calculator itself, binding powers and all, reads the inputs that hung the C# repro as the generated
+	/// parser does, by every lowering: the value built, or where it is refused.
+	/// </summary>
+	[Fact]
 	public void TheCalculatorItself_ReadsItsReproAsTheGeneratedParser()
 	{
+		foreach (var input in new[] { "(1^0^4)^1/", "((1^0^4)^1/2)^1/", "1*(2+3^4^5)*6/", "(1 ^ 0 ^ 4) ^ 1 /", "-2^-2^2" })
+		{
+			var (theirs, _, _) = Reading.Generated(typeof(CalculatorParser), "ParseWhole", input);
+
+			foreach (var options in Lowerings)
+			{
+				var program = Reading.Program(Grammars.Calculator, options);
+
+				Assert.Equal(theirs.Line, new IrEvaluator(program, new RecordingHost()) { Resumes = true }.Parse("ParseWhole", input).Line);
+			}
+		}
 	}
 
 	/// <summary>
@@ -1186,25 +1204,29 @@ public sealed class ResumptionTests(ITestOutputHelper output)
 	}
 
 	/// <summary>
-	/// A kept statement entered again, with nothing read, while its earlier entry is still being
-	/// read: the analysis says so of the call that does it, the generated parser reads it so, and
-	/// the IR, which does not lower a recognizer of the host, has no such reading to run.
+	/// A rule that comes back to itself past a recognizer of the host, which may succeed without
+	/// moving: the generator tells the author of it and reads the rule as the left recursion it is
+	/// where the recognizer stands, and as it is written where the recognizer moves. So no kept
+	/// statement is entered again with nothing read; the two readings are folds over the recognizer,
+	/// which the tree does not lower; and the generated parser asks the recognizer once.
 	/// </summary>
 	[Fact]
-	public void ARuleEnteredAgainWithNothingRead_IsSaidOfTheStatementThatDoesIt()
+	public void ARuleThatComesBackPastARecognizer_IsReadAsTheLeftRecursionItIs()
 	{
 		var program = Reading.Program(Grammars.ReentersAtOnce, null);
 		var sites   = ResumptionSites.Of(program, ResumptionCriterion.Decided);
 
-		Assert.Equal(["External"], program.UnsupportedKinds.Keys);
-		Assert.Single(sites.ReentersEmpty);
+		Assert.Equal(
+			["External", "a rule with a lift or an external"],
+			program.UnsupportedKinds.Keys.Order(StringComparer.Ordinal));
+		Assert.Empty(sites.ReentersEmpty);
 
 		ReentersAtOnceParser.Asked = 0;
 
 		var (outcome, log, _) = Reading.Generated(typeof(ReentersAtOnceParser), "ParseStart", "xb");
 
 		Assert.True(outcome.Accepted);
-		Assert.Equal(2, ReentersAtOnceParser.Asked);
+		Assert.Equal(1, ReentersAtOnceParser.Asked);
 		Assert.Equal(["c2(\"x\")", "c1(c2(\"x\"))", "c0(c1(c2(\"x\")))"], log);
 	}
 

@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
+using DotGram.Grammar.Ir;
+
 using Xunit;
 
 namespace DotGram.Ir.Prototype;
@@ -34,6 +36,12 @@ sealed record SliceAnswer(string Head, List<string> Log)
 	/// said, in order, by number, the first and then those that tied, a cut list's mark as -3.
 	/// </summary>
 	public string? Said { get; init; }
+
+	/// <summary>Where the parser was asked for it (<see cref="Slices.TypeScript"/>'s <c>messageOf</c>) and refused: the message it said.</summary>
+	public string? Message { get; init; }
+
+	/// <summary>Where the sets were asked for and the parser refused: whether it was starved rather than unmatched (<see cref="IrOutcome.Starved"/>).</summary>
+	public bool? Starved { get; init; }
 
 	/// <summary>
 	/// Whether a printed parser's host calls are the evaluator's: the same, or where both restarted,
@@ -247,25 +255,33 @@ static class Slices
 	{
 		var answers = new List<SliceAnswer>();
 
-		string?      head   = null;
-		List<string> log    = [];
-		long[]?      counts = null;
-		long?        after  = null;
-		string?      said   = null;
+		string?      head    = null;
+		List<string> log     = [];
+		long[]?      counts  = null;
+		long?        after   = null;
+		string?      said    = null;
+		string?      words   = null;
+		bool?        starved = null;
 
 		foreach (var line in output.Split('\n'))
 		{
 			if (line == ".")
 			{
-				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said });
-				head   = null;
-				log    = [];
-				counts = null;
-				after  = null;
-				said   = null;
+				answers.Add(new SliceAnswer(head ?? "", log) { Counts = counts, Restart = after, Said = said, Message = words, Starved = starved });
+				head    = null;
+				log     = [];
+				counts  = null;
+				after   = null;
+				said    = null;
+				words   = null;
+				starved = null;
 			}
 			else if (line.StartsWith("S ", StringComparison.Ordinal))
 				said = line[2..];
+			else if (line.StartsWith("O ", StringComparison.Ordinal))
+				starved = line[2..] == "1";
+			else if (line.StartsWith("M ", StringComparison.Ordinal))
+				words = string.Concat(line[2..].Chunk(4).Select(static unit => (char)int.Parse(unit, NumberStyles.HexNumber, CultureInfo.InvariantCulture)));
 			else if (line.StartsWith("C ", StringComparison.Ordinal))
 				after = long.Parse(line[2..], CultureInfo.InvariantCulture);
 			else if (line.StartsWith("L ", StringComparison.Ordinal))
@@ -284,19 +300,24 @@ static class Slices
 	/// <param name="guardAnswers">What each guard answers, a line a call, for the recording host.</param>
 	/// <param name="stackKilobytes">The stack V8 may use, where not its default (about a megabyte).</param>
 	/// <param name="systemStackKilobytes">The stack the process is given, where not the system's default.</param>
+	/// <param name="messageOf">The rule a refusal that names nothing is said not to match, where the refusal's message is asked for.</param>
 	public static List<SliceAnswer> TypeScript(
 		string name, IrProgram program, string entry, IReadOnlyList<string> inputs,
 		string host = "recording.ts", IEnumerable<string>? guardAnswers = null, string? throwOn = null,
 		int? stackKilobytes = null, int? systemStackKilobytes = null, SliceFrames frames = SliceFrames.Recursive, bool counted = false, bool anyOwner = false,
-		bool noCutCheck = false, bool said = false, SliceReading reading = SliceReading.QuietFirst)
+		bool noCutCheck = false, bool said = false, SliceReading reading = SliceReading.QuietFirst, string? messageOf = null)
 	{
 		var (node, environment) = Node;
 
 		var directory = Workspace(name, "ts");
 
-		if (counted || anyOwner || noCutCheck || said)
+		if (counted || anyOwner || noCutCheck || said || messageOf is not null)
 		{
 			var more = new Dictionary<string, string>(environment);
+
+			// Say a refusal's message too, naming this rule where the refusal names nothing.
+			if (messageOf is not null)
+				more["IR_MESSAGE"] = messageOf;
 
 			// Say the sets in order, read as asked.
 			if (said)

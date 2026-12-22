@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 namespace DotGram.Ir.Prototype;
@@ -580,7 +581,7 @@ sealed class SlicePrinter
 			{
 				var read = Name(function) + (_entersTwins && Twinned(function) ? "_r(P, 0, 0)" : "(P, 0)");
 
-				Line($"\tif (strcmp(entry, \"{entry}\") == 0) return {(_budget ? $"rt_first(P, {read}, entry)" : read)};");
+				Line($"\tif (strcmp(entry, \"{entry}\") == 0) {{ P->reading = {function.Reading.ToString(CultureInfo.InvariantCulture)}; return {(_budget ? $"rt_first(P, {read}, entry)" : read)}; }}");
 			}
 
 			Line("\treturn -2;");
@@ -596,13 +597,14 @@ sealed class SlicePrinter
 			Line("\t{");
 
 			foreach (var (entry, function) in _program.Entries)
-				Line($"\t\tcase \"{entry}\": return {Name(function)}(P, 0);");
+				Line($"\t\tcase \"{entry}\": P.reading = {function.Reading.ToString(CultureInfo.InvariantCulture)}; return {Name(function)}(P, 0);");
 
 			Line("\t\tdefault: throw new Error(\"No entry \" + entry);");
 			Line("\t}");
 			Line("}");
 			Line();
 			Line("export const expected: string[] = " + "[" + string.Join(", ", _program.Expected.Select(Quote)) + "];");
+			Line("export const items: string[][] = " + "[" + string.Join(", ", _program.ExpectedItems.Select(static items => "[" + string.Join(", ", items.Select(Quote)) + "]")) + "];");
 			Line("const setGuarding: boolean[] = [" + guarding.Replace("1", "true").Replace("0", "false") + "];");
 			Line("const setSpoken: boolean[] = [" + spoken.Replace("1", "true").Replace("0", "false") + "];");
 		}
@@ -775,7 +777,7 @@ sealed class SlicePrinter
 				Line(slots[i].Kind switch
 				{
 					IrSlotKind.List  => $"P->kv[{b} + {at}] = (Val){{ V_LIST, {slot} == NULL ? 0 : {slot}->count, 0, {slot} }};",
-					IrSlotKind.Value => $"P->kv[{b} + {at}] = {slot};",
+					IrSlotKind.Value or IrSlotKind.Folded => $"P->kv[{b} + {at}] = {slot};",
 					_                => $"P->kv[{b} + {at}] = (Val){{ V_NONE, {slot}, 0, NULL }};",
 				});
 			}
@@ -809,7 +811,7 @@ sealed class SlicePrinter
 				Line(slots[i].Kind switch
 				{
 					IrSlotKind.List  => $"{slot} = (List *)P->kv[{b} + {at}].ptr; if ({slot} != NULL) rt_shorten(P, {slot}, P->kv[{b} + {at}].from);",
-					IrSlotKind.Value => $"{slot} = P->kv[{b} + {at}];",
+					IrSlotKind.Value or IrSlotKind.Folded => $"{slot} = P->kv[{b} + {at}];",
 					_                => $"{slot} = P->kv[{b} + {at}].from;",
 				});
 			}
@@ -1091,6 +1093,11 @@ sealed class SlicePrinter
 
 		Line(C ? "const int32_t len = P->len;" : "const len = P.len;");
 		Line(C ? "uint16_t c = 0;" : "let c = 0;");
+
+		// A function with binding powers takes the strength its call put in the register, before it calls anything.
+		if (function.Strength is { } strength)
+			Line(C ? $"const int32_t {Slot(strength)} = P->strength;" : $"const {Slot(strength)} = P.strength;");
+
 		Step();
 
 		foreach (var slot in Slots(function.Body).Distinct().OrderBy(static slot => slot.Index))
@@ -1144,7 +1151,9 @@ sealed class SlicePrinter
 		if (_budget && !_noLookClause && (_unboundedLooks > 0 || _looks!.Reached.Contains(_function!)))
 			return $"RT_REFUSE_FAR(P, {at}, {expected});";
 
-		return $"if ({Member("quiet")} == 0 && {at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected)};";
+		// Inside a look nothing is recorded but a refusal at the end of the input, which a positive look reads.
+		return $"if ({Member("quiet")} == 0) {{ if ({at} >= {Member("refusedAt")}) {Runtime("refuse", at + ", " + expected)}; }} " +
+			$"else if ({at} >= {Member("len")}) {Runtime("ranOut", at)};";
 	}
 
 	/// <summary>
@@ -1179,6 +1188,34 @@ sealed class SlicePrinter
 	string Spelled(string text)
 	{
 		return C ? Literal(text) + ", " + text.Length.ToString(CultureInfo.InvariantCulture) : Quote(text);
+	}
+
+	/// <summary>
+	/// A text that ignores case as the three texts an input is read against a character at a time: at each
+	/// place the characters the generator says the text's own reads there (<see cref="CaseFold.Of"/>), which
+	/// are at most three, the first said again where there are fewer.
+	/// </summary>
+	string Folded(string text)
+	{
+		var each = new char[3][];
+
+		for (var i = 0; i < 3; i++)
+			each[i] = new char[text.Length];
+
+		for (var at = 0; at < text.Length; at++)
+		{
+			var reads = CaseFold.Of(text[at]);
+
+			if (reads.Count > 3)
+				throw new NotSupportedException("The slice reads a character that ignores case against three at most.");
+
+			for (var i = 0; i < 3; i++)
+				each[i][at] = reads[i < reads.Count ? i : 0];
+		}
+
+		var spelled = string.Join(", ", each.Select(one => C ? Literal(new string(one)) : Quote(new string(one))));
+
+		return C ? spelled + ", " + text.Length.ToString(CultureInfo.InvariantCulture) : spelled;
 	}
 
 	/// <summary>
@@ -1239,7 +1276,7 @@ sealed class SlicePrinter
 
 			if (inFrame)
 			{
-				kept[i] = slot.Kind == IrSlotKind.Value ? FrameValue() : FrameNumber();
+				kept[i] = slot.Kind is IrSlotKind.Value or IrSlotKind.Folded ? FrameValue() : FrameNumber();
 
 				Line(slot.Kind == IrSlotKind.List
 					? $"{kept[i]} = {Slot(slot)} === undefined ? -1 : {Slot(slot)}.length;"
@@ -1253,7 +1290,7 @@ sealed class SlicePrinter
 			Line(slot.Kind switch
 			{
 				IrSlotKind.List  => C ? $"int32_t {kept[i]} = {Slot(slot)} == NULL ? -1 : {Slot(slot)}->count;" : $"const {kept[i]} = {Slot(slot)} === undefined ? -1 : {Slot(slot)}.length;",
-				IrSlotKind.Value => C ? $"Val {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
+				IrSlotKind.Value or IrSlotKind.Folded => C ? $"Val {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
 				_                => C ? $"int32_t {kept[i]} = {Slot(slot)};" : $"const {kept[i]} = {Slot(slot)};",
 			});
 		}
@@ -1342,7 +1379,7 @@ sealed class SlicePrinter
 		{
 			var over = call.Over.ToString(CultureInfo.InvariantCulture);
 
-			Line($"if ({with} != {over}) {{ if ({Member("quiet")} == 0) {Runtime("refuseOver", $"p, {with}, {over}, {stood}")}; }}");
+			Line($"if ({with} != {over}) {{ if ({Member("quiet")} == 0) {Runtime("refuseOver", $"p, {with}, {over}, {stood}")}; else if (p >= {Member("len")}) {Runtime("ranOut", "p")}; }}");
 			Line($"else {{ {Refuse("p", with)} }}");
 		}
 		else
@@ -1373,6 +1410,10 @@ sealed class SlicePrinter
 
 		if (repeat.DoorShort >= 0)
 			Line($"\tif ({turns} < {least}{(repeat.DoorShortFurthest ? "" : $" && !{Member("silent")}")}) {{ {Refuse("p", repeat.DoorShort)} }}");
+
+		// A fold's loop notes what could have gone on where its door shuts.
+		if (repeat.Tails >= 0)
+			Line($"\t{(repeat.TailsFurthest ? "" : $"if (!{Member("silent")}) ")}{{ {Refuse("p", repeat.Tails)} }}");
 
 		Line("\t" + stop);
 		Line("}");
@@ -1468,12 +1509,13 @@ sealed class SlicePrinter
 
 			case IrStmt.MatchText literal:
 			{
-				if (literal.IgnoreCase)
-					throw new NotSupportedException("The slice prints no text that ignores case.");
-
 				var length = literal.Text.Length.ToString(CultureInfo.InvariantCulture);
 
 				var spelled = C ? Literal(literal.Text) + ", " + length : Quote(literal.Text);
+
+				// A text that ignores case is read against the characters the generator says each of its own reads
+				// (CaseFold), never against what the target's own casing makes of the input.
+				var folded = literal.IgnoreCase ? Folded(literal.Text) : null;
 
 				if (literal.Run is { } run)
 				{
@@ -1481,7 +1523,7 @@ sealed class SlicePrinter
 					// furthest, the literals that agree there; on the reading that records only how far, where it began.
 					var agreed = Temp("d");
 
-					Line($"if (!{Runtime("starts", "p, " + spelled)})");
+					Line(folded is null ? $"if (!{Runtime("starts", "p, " + spelled)})" : $"if ({Runtime("agreeFolded", "p, " + folded)} != {length})");
 					Line("{");
 					_indent++;
 
@@ -1490,6 +1532,25 @@ sealed class SlicePrinter
 					Line(Refuse($"({Member("silent")} ? p : p + {agreed})", said));
 					Line(fail);
 					_indent--;
+					Line("}");
+					Line($"p += {length};");
+
+					break;
+				}
+
+				if (folded is not null)
+				{
+					var read  = Temp("d");
+					var where = Temp("a");
+
+					Line("{");
+					Line("\t" + Int(read, Runtime("agreeFolded", "p, " + folded)));
+					Line($"\tif ({read} != {length})");
+					Line("\t{");
+					Line("\t\t" + Int(where, "p + " + read));
+					Line($"\t\t{Refuse(where, literal.Expected)}");
+					Line($"\t\t{fail}");
+					Line("\t}");
 					Line("}");
 					Line($"p += {length};");
 
@@ -1559,22 +1620,40 @@ sealed class SlicePrinter
 				// And what a rule the engine scans first gives back where it matched: where the furthest refusal
 				// stood, and how many sets tied there.
 				var gaveAt   = Temp("ga");
+				var gaveOut  = Temp("go");
 				var gaveTied = Temp("gc");
 
 				if (call.GivesBack)
 				{
 					Line(Int(gaveAt, Member("refusedAt")));
+					Line(Int(gaveOut, Member("outOfInput")));
 					Line(Int(gaveTied, Runtime("gaveTied", "")));
 				}
 
+				// A value a guard is handed is built whatever the reading around it builds.
+				var builds  = _sites.BuildsForGuard(call);
+				var unbuilt = builds ? Temp("ub") : "";
+
+				if (builds)
+				{
+					Line(Int(unbuilt, Member("unbuilt")));
+					Line($"{Member("unbuilt")} = 0;");
+				}
+
+				if (call.Strength >= 0)
+					Line($"{Member("strength")} = {call.Strength.ToString(CultureInfo.InvariantCulture)};");
+
 				Line(Int(end, _twin ? $"{Name(call.Target)}_r(P, p, 0)" : $"{Name(call.Target)}(P, p)"));
+
+				if (builds)
+					Line($"{Member("unbuilt")} = {unbuilt};");
 
 				// A machine further down may have outgrown the array of numbers and left another in its place.
 				if (_machine is not null && (_machines.Contains(call.Target) || _reach[call.Target].Overlaps(_machines)))
 					Line("I = P.I;");
 
 				if (call.GivesBack)
-					Line($"if ({end} >= 0 && {Member("refusedAt")} <= {end} && {Member("refusedAt")} >= p) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
+					Line($"if ({end} >= 0 && {Member("refusedAt")} <= {end} && {Member("refusedAt")} >= p) {Runtime("gave", $"{gaveAt}, {gaveOut}, {gaveTied}")};");
 
 				if (call.Says >= 0 || call.Names >= 0 || call.RefusesWith >= 0)
 				{
@@ -1592,9 +1671,11 @@ sealed class SlicePrinter
 
 				if (call.Into is { } into)
 				{
+					var when = builds ? "" : $"if ({Member("unbuilt")} == 0) ";
+
 					Line(call.Appends
-						? C ? $"if (P->unbuilt == 0) {Slot(into)} = list_add(P, {Slot(into)}, P->rv);" : $"if (P.unbuilt == 0) ({Slot(into)} ??= []).push(P.rv);"
-						: $"if ({Member("unbuilt")} == 0) {Slot(into)} = {Member("rv")};");
+						? C ? $"{when}{Slot(into)} = list_add(P, {Slot(into)}, P->rv);" : $"{when}({Slot(into)} ??= []).push(P.rv);"
+						: $"{when}{Slot(into)} = {Member("rv")};");
 				}
 
 				_indent--;
@@ -1646,6 +1727,10 @@ sealed class SlicePrinter
 				Line(Flag(read));
 				Line(Int(chosen, "-1"));
 
+				// Past the seam: read it to look; the alternative chosen reads it again from where the choice began.
+				if (dispatch.Past is { } seam)
+					Statement(seam, fail);
+
 				// The group the next item begins; what none of the others begins is the widest's, whose call tests the item itself.
 				var first = true;
 
@@ -1665,8 +1750,15 @@ sealed class SlicePrinter
 				Line("{");
 				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
 				Line($"\t{Refuse("p", otherwise)}");
+
+				if (dispatch.Past is not null)
+					Line($"\tp = {start};");
+
 				Line("\t" + fail);
 				Line("}");
+
+				if (dispatch.Past is not null)
+					Line($"p = {start};");
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
 				{
@@ -1913,6 +2005,9 @@ sealed class SlicePrinter
 					Line("{");
 					_indent++;
 					Line($"if (!({Member("cursor")} > {segment} && {Runtime("retry", segment)}{Charged(start)})) {fail}");
+					if (_function!.Strength is { } strength)
+						Line($"{Member("strength")} = {Slot(strength)};");
+
 					Line($"return {Name(_function!)}_r(P, {start}, {(replay.Defers ? Runtime("retried", u) : "0")});");
 					_indent--;
 					Line("}");
@@ -1973,6 +2068,26 @@ sealed class SlicePrinter
 
 				break;
 
+			// A part kept by other publications than the one being read: it fails, naming nothing.
+			case IrStmt.Reading reading:
+			{
+				var kept = Enumerable.Range(0, 64).Where(index => (reading.Readings >> index & 1UL) != 0).Select(index => $"{Member("reading")} == {index.ToString(CultureInfo.InvariantCulture)}").ToList();
+
+				Line($"if (!({(kept.Count == 0 ? "false" : string.Join(" || ", kept))})) {{ {Refuse("p", IrStmt.Nothing)} {fail} }}");
+
+				break;
+			}
+
+			// An operator tried only at a level the reading may take here; where it may not, nothing is said.
+			case IrStmt.Climb climb:
+			{
+				var level = climb.Level.ToString(CultureInfo.InvariantCulture);
+
+				Line($"if ({level} < {Slot(climb.Strength)}{(climb.Ceiling is { } ceiling ? $" || {level} >= {Slot(ceiling)}" : "")}) {fail}");
+
+				break;
+			}
+
 			case IrStmt.Guard guard:
 			{
 				var arguments = string.Join(", ", guard.Arguments.Select(Expression));
@@ -2012,6 +2127,7 @@ sealed class SlicePrinter
 		var count  = Temp("ln");
 		var read   = Temp("ok");
 		var u      = Temp("u");
+		var ran    = Temp("ro");
 
 		Line("{");
 		_indent++;
@@ -2019,6 +2135,9 @@ sealed class SlicePrinter
 		Line(Int(cursor, Member("cursor")));
 		Line(Int(count, Member("count")));
 		Line(Flag(read));
+
+		if (look is not null)
+			Line(Int(ran, Member("outOfInput")));
 
 		if (defers)
 			Line(Int(u, "0"));
@@ -2094,6 +2213,12 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			// A positive look refused is starved where it began where anything in it ran out; whatever else its body
+			// marked, a look that holds and a negative look keep to themselves.
+			if (look.IsPositive)
+				Line($"if (!{read} && {Member("outOfInput")} > {start} && {start} + 1 > {ran}) {ran} = {start} + 1;");
+
+			Line($"{Member("outOfInput")} = {ran};");
 			Line($"p = {start};");
 			PutBack(resets, kept);
 			Line($"if ({read} != {(look.IsPositive ? "true" : "false")}) {{ {Refuse("p", look.Expected)} {fail} }}");
@@ -2184,6 +2309,9 @@ sealed class SlicePrinter
 		foreach (var slot in Slots(function.Body).Distinct().OrderBy(static slot => slot.Index))
 			_places.Add(slot, slot.Kind is IrSlotKind.Position or IrSlotKind.Rebound ? FrameNumber() : FrameValue());
 
+		if (function.Strength is { } strength)
+			_places.Add(strength, FrameNumber());
+
 		var index = function.Index.ToString(CultureInfo.InvariantCulture);
 
 		Line($"function {Name(function)}_m(P: Runtime, p: number): number");
@@ -2212,6 +2340,11 @@ sealed class SlicePrinter
 		Line("{");
 		_indent += 2;
 		Place(0);
+
+		// A function with binding powers keeps the strength its call put in the register, before it calls anything.
+		if (function.Strength is { } given)
+			Line($"{Slot(given)} = P.strength;");
+
 		Flat(function.Body, -1);
 
 		if (function.Result is { } result)
@@ -2300,7 +2433,10 @@ sealed class SlicePrinter
 				var named    = call.Names >= 0 ? FrameNumber() : "";
 				var gaveFrom = call.GivesBack ? recorded ? at : FrameNumber() : "";
 				var gaveAt   = call.GivesBack ? FrameNumber() : "";
+				var gaveOut  = call.GivesBack ? FrameNumber() : "";
 				var gaveTied = call.GivesBack ? FrameNumber() : "";
+				var builds   = _sites.BuildsForGuard(call);
+				var unbuilt  = builds ? FrameNumber() : "";
 
 				// Where the call refused records something of its own, the position it was made at and how many
 				// sets tied there before it are kept; otherwise not, as whatever takes a failure puts its own back.
@@ -2321,13 +2457,28 @@ sealed class SlicePrinter
 						Line($"{gaveFrom} = p;");
 
 					Line($"{gaveAt} = {Member("refusedAt")};");
+					Line($"{gaveOut} = {Member("outOfInput")};");
 					Line($"{gaveTied} = {Runtime("gaveTied", "")};");
 				}
 
+				// A value a guard is handed is built whatever the reading around it builds.
+				if (builds)
+				{
+					Line($"{unbuilt} = P.unbuilt;");
+					Line("P.unbuilt = 0;");
+				}
+
 				Line($"I[b] = {back.ToString(CultureInfo.InvariantCulture)};");
+
+				if (call.Strength >= 0)
+					Line($"P.strength = {call.Strength.ToString(CultureInfo.InvariantCulture)};");
+
 				Line($"P.call({call.Target.Index.ToString(CultureInfo.InvariantCulture)}, {Sizes(call.Target)});");
 				Line("return p;");
 				Place(back);
+
+				if (builds)
+					Line($"P.unbuilt = {unbuilt};");
 
 				if (recorded)
 				{
@@ -2344,13 +2495,15 @@ sealed class SlicePrinter
 					Line($"if (p < 0) {FailTo(fail)}");
 
 				if (call.GivesBack)
-					Line($"if ({Member("refusedAt")} <= p && {Member("refusedAt")} >= {gaveFrom}) {Runtime("gave", $"{gaveAt}, {gaveTied}")};");
+					Line($"if ({Member("refusedAt")} <= p && {Member("refusedAt")} >= {gaveFrom}) {Runtime("gave", $"{gaveAt}, {gaveOut}, {gaveTied}")};");
 
 				if (call.Into is { } into)
 				{
+					var when = builds ? "" : "if (P.unbuilt == 0) ";
+
 					Line(call.Appends
-						? $"if (P.unbuilt == 0) ({Slot(into)} ??= []).push(P.rv);"
-						: $"if (P.unbuilt == 0) {Slot(into)} = P.rv;");
+						? $"{when}({Slot(into)} ??= []).push(P.rv);"
+						: $"{when}{Slot(into)} = P.rv;");
 				}
 
 				break;
@@ -2383,6 +2536,10 @@ sealed class SlicePrinter
 				Line($"{start} = p;");
 				Line($"{chosen} = -1;");
 
+				// Past the seam: read it to look; the alternative chosen reads it again from where the choice began.
+				if (dispatch.Past is { } seam)
+					Flat(seam, fail);
+
 				var first = true;
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
@@ -2401,8 +2558,15 @@ sealed class SlicePrinter
 				Line("{");
 				Line("\t" + Int(otherwise, Unless(dispatch.Unless, dispatch.Otherwise)));
 				Line($"\t{Refuse("p", otherwise)}");
+
+				if (dispatch.Past is not null)
+					Line($"\tp = {start};");
+
 				Line("\t" + FailTo(fail));
 				Line("}");
+
+				if (dispatch.Past is not null)
+					Line($"p = {start};");
 
 				for (var i = 0; i < choice.Alternatives.Count; i++)
 				{
@@ -2707,6 +2871,7 @@ sealed class SlicePrinter
 		var count  = FrameNumber();
 		var read   = FrameNumber();
 		var u      = defers ? FrameNumber() : "";
+		var ran    = look is not null ? FrameNumber() : "";
 		var again  = State();
 		var failed = State();
 		var done   = State();
@@ -2724,6 +2889,7 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			Line($"{ran} = P.outOfInput;");
 			Line("P.quiet++;");
 			Line("P.unbuilt++;");
 		}
@@ -2779,6 +2945,10 @@ sealed class SlicePrinter
 
 		if (look is not null)
 		{
+			if (look.IsPositive)
+				Line($"if ({read} == 0 && P.outOfInput > {start} && {start} + 1 > {ran}) {ran} = {start} + 1;");
+
+			Line($"P.outOfInput = {ran};");
 			Line($"p = {start};");
 			PutBack(resets, kept);
 			Line($"if ({read} != {(look.IsPositive ? "1" : "0")}) {{ {Refuse("p", look.Expected)} {FailTo(fail)} }}");
