@@ -4,7 +4,8 @@ namespace DotGram.Markdown;
 
 /// <summary>
 /// A CommonMark text read into its tree: the block phase over the whole text, then the inline
-/// phase over each paragraph and heading.
+/// phase over each paragraph and heading. The link reference definitions stay in the tree where
+/// they were written, and are gathered by their labels into the document's table.
 /// </summary>
 static class MarkdownParser
 {
@@ -25,6 +26,10 @@ static class MarkdownParser
 
 			if (block is LeafBlock leaf && leaf.Segments.Length > 0)
 				leaf.Content.AddRange(InlinePhase.Read(text, leaf.Segments, counters));
+
+			// A label defined twice is the first definition's.
+			if (block is LinkReferenceDefinition definition && !document.Definitions.ContainsKey(definition.Key))
+				document.Definitions.Add(definition.Key, definition);
 
 			document.Content.Add(block);
 		}
