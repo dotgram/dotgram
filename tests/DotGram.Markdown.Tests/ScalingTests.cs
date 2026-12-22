@@ -30,6 +30,13 @@ public sealed class Alone;
 /// is quadratic on: each run would look to the end of the leaf for a closer of its own length. At the
 /// sizes here (128 and 256 KB) that once took 5 and 28 seconds.
 /// </para>
+/// <para>
+/// HTML comments, processing instructions, CDATA sections and declarations left open are the same
+/// shape for raw HTML: each closes on a string that may stand anywhere after it. So is a bare link
+/// destination with a parenthesis it never closes, read from every link that begins inside it. The
+/// autolinks, the tags and their quoted values left open are rows to show that they are not: none
+/// of them reads past the next opener of its own kind.
+/// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
 public sealed class ScalingTests(ITestOutputHelper output)
@@ -46,6 +53,13 @@ public sealed class ScalingTests(ITestOutputHelper output)
 
 	const string ControlWhat = "plain words";
 
+	/// <summary>
+	/// The row that also reads a link destination from every <c>](</c>, as the pass that finds a
+	/// link's brackets will: each destination has a parenthesis it never closes, so each, read
+	/// through, would read to the end of the leaf.
+	/// </summary>
+	const string Destinations = "link destinations with open parentheses";
+
 	[Theory]
 	[InlineData("nested emphasis")]
 	[InlineData("many openers without closers")]
@@ -54,16 +68,29 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
 	[InlineData("backtick runs of many lengths")]
+	[InlineData("runs of <")]
+	[InlineData("unclosed autolinks")]
+	[InlineData("unclosed email autolinks")]
+	[InlineData("unclosed HTML comments")]
+	[InlineData("unclosed processing instructions")]
+	[InlineData("unclosed CDATA sections")]
+	[InlineData("unclosed declarations")]
+	[InlineData("unclosed quoted attribute values")]
+	[InlineData("backslashes")]
+	[InlineData(Destinations)]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
-		var shorter = Counted(Shape(what, Size));
-		var longer  = Counted(Shape(what, 2 * Size));
+		var shorter = Counted(what, Shape(what, Size));
+		var longer  = Counted(what, Shape(what, 2 * Size));
 
-		output.WriteLine($"{what}: emphasis {shorter.EmphasisSteps} -> {longer.EmphasisSteps}, mapping {shorter.MappingSteps} -> {longer.MappingSteps}, rendering {shorter.RenderSteps} -> {longer.RenderSteps}");
+		output.WriteLine(
+			$"{what}: emphasis {shorter.EmphasisSteps} -> {longer.EmphasisSteps}, mapping {shorter.MappingSteps} -> {longer.MappingSteps}, " +
+			$"rendering {shorter.RenderSteps} -> {longer.RenderSteps}, searching {shorter.SearchSteps} -> {longer.SearchSteps}");
 
 		Within(what, "the emphasis pass's steps", shorter.EmphasisSteps, longer.EmphasisSteps);
 		Within(what, "the span mapping's steps", shorter.MappingSteps, longer.MappingSteps);
 		Within(what, "the renderer's steps", shorter.RenderSteps, longer.RenderSteps);
+		Within(what, "the searches' steps", shorter.SearchSteps, longer.SearchSteps);
 	}
 
 	[Theory]
@@ -74,10 +101,20 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
 	[InlineData("backtick runs of many lengths")]
+	[InlineData("runs of <")]
+	[InlineData("unclosed autolinks")]
+	[InlineData("unclosed email autolinks")]
+	[InlineData("unclosed HTML comments")]
+	[InlineData("unclosed processing instructions")]
+	[InlineData("unclosed CDATA sections")]
+	[InlineData("unclosed declarations")]
+	[InlineData("unclosed quoted attribute values")]
+	[InlineData("backslashes")]
+	[InlineData(Destinations)]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
-		var shorter = Allocated(Shape(what, Size));
-		var longer  = Allocated(Shape(what, 2 * Size));
+		var shorter = Allocated(what, Shape(what, Size));
+		var longer  = Allocated(what, Shape(what, 2 * Size));
 
 		output.WriteLine($"{what}: {shorter} -> {longer} bytes, {(double)longer / shorter:F2} times");
 
@@ -93,6 +130,16 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a long paragraph")]
 	[InlineData("many spaces inside an ATX heading")]
 	[InlineData("backtick runs of many lengths")]
+	[InlineData("runs of <")]
+	[InlineData("unclosed autolinks")]
+	[InlineData("unclosed email autolinks")]
+	[InlineData("unclosed HTML comments")]
+	[InlineData("unclosed processing instructions")]
+	[InlineData("unclosed CDATA sections")]
+	[InlineData("unclosed declarations")]
+	[InlineData("unclosed quoted attribute values")]
+	[InlineData("backslashes")]
+	[InlineData(Destinations)]
 	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
 	{
 		var control = Control.Value;
@@ -126,7 +173,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		var shorter = Shape(what, Size);
 		var longer  = Shape(what, 2 * Size);
 
-		return ScalingClock.Settle(() => Read(shorter, null), () => Read(longer, null), Math.Pow(2.0, TimeExponent));
+		return ScalingClock.Settle(() => Read(what, shorter, null), () => Read(what, longer, null), Math.Pow(2.0, TimeExponent));
 	}
 
 	/// <summary>The text of a row, its piece written <paramref name="count"/> times.</summary>
@@ -142,6 +189,16 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "a long paragraph":                  return Repeated("abc def ghi\n", count);
 			case "many spaces inside an ATX heading": return "# a" + new string(' ', 8 * count) + "b\n";
 			case "backtick runs of many lengths":     return BacktickRuns(count);
+			case "runs of <":                         return new string('<', 8 * count);
+			case "unclosed autolinks":                return Repeated("<ab:cd", count);
+			case "unclosed email autolinks":          return Repeated("<a.b@c-d", count);
+			case "unclosed HTML comments":            return Repeated("<!-- a ", count);
+			case "unclosed processing instructions":  return Repeated("<? a ", count);
+			case "unclosed CDATA sections":           return Repeated("<![CDATA[ a ", count);
+			case "unclosed declarations":             return Repeated("<!A a ", count);
+			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", count);
+			case "backslashes":                       return new string('\\', 8 * count);
+			case Destinations:                        return Repeated("[a](b(", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}
@@ -167,24 +224,37 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		return text.ToString();
 	}
 
-	static void Read(string text, ParseCounters? counters)
+	static void Read(string what, string text, ParseCounters? counters)
 	{
 		HtmlRenderer.Render(MarkdownParser.Parse(text, counters), counters);
+
+		if (what != Destinations)
+			return;
+
+		var context = new InlineContext(text, counters);
+
+		for (var at = text.IndexOf("](", StringComparison.Ordinal); at >= 0; at = text.IndexOf("](", at + 2, StringComparison.Ordinal))
+		{
+			var position = at + 2;
+
+			if (MarkdownInlines.TryParseLinkDestination(text, ref position, context, out _))
+				throw new InvalidOperationException($"A destination was read at {at + 2}, and none balances.");
+		}
 	}
 
-	static ParseCounters Counted(string text)
+	static ParseCounters Counted(string what, string text)
 	{
 		var counters = new ParseCounters();
 
-		Read(text, counters);
+		Read(what, text, counters);
 
 		return counters;
 	}
 
 	/// <summary>The least the whole of a read allocates over three, every thread counted: a deep reading may go on on another.</summary>
-	static long Allocated(string text)
+	static long Allocated(string what, string text)
 	{
-		Read(text, null);
+		Read(what, text, null);
 
 		var least = long.MaxValue;
 
@@ -192,7 +262,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 		{
 			var before = GC.GetTotalAllocatedBytes(precise: true);
 
-			Read(text, null);
+			Read(what, text, null);
 
 			least = Math.Min(least, GC.GetTotalAllocatedBytes(precise: true) - before);
 		}
