@@ -247,7 +247,7 @@ static partial class Build
 
 		static Ast.Statement Table(Statement.TableDefinition old, SqlList<Ast.TableElement> elements)
 		{
-			if (old.Kind is not null || old.Placements.Length > 0)
+			if (old.Kind is not null || old.Placements.Count > 0)
 				throw BuildGap.Open(old, "inventory Statement.TableDefinition (CREATE EXTERNAL TABLE with a kind or a placement, which the grammar does not read)");
 
 			return new Ast.Statement.CreateExternalTable(Values.Name(old, old.Name), new Ast.TableContents.Elements(elements))

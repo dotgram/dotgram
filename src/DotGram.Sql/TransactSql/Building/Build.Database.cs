@@ -270,7 +270,7 @@ static partial class Build
 			if (Spelled(old) is { } text && Words(text) is var words && (words.Contains("ROLLBACK") || words.Contains("NO_WAIT")))
 				throw BuildGap.Lost(old, "Statement.AlterDatabaseModify (a termination after MODIFY)");
 
-			var action = new Ast.AlterDatabaseAction.Modify(Each(options ?? [], one => one is Clause.Option option ? Tables.Option(option) : throw BuildGap.Open(one, $"inventory {NameOf(one)}")), with is { Length: > 0 });
+			var action = new Ast.AlterDatabaseAction.Modify(Each(options ?? [], one => one is Clause.Option option ? Tables.Option(option) : throw BuildGap.Open(one, $"inventory {NameOf(one)}")), with is { Count: > 0 });
 
 			return Target(old, old.Name, action);
 		}
@@ -290,7 +290,7 @@ static partial class Build
 			var upper = Words(name);
 			Ast.Expression? made;
 
-			if (value is null && options.Length == 0 && words.Count >= 2 && upper is not ["QUERY_STORE", "CLEAR", ..])
+			if (value is null && options.Count == 0 && words.Count >= 2 && upper is not ["QUERY_STORE", "CLEAR", ..])
 			{
 				made  = new Ast.Expression.Reference(new Ast.QualifiedName([Values.Part(old, words[^1])]));
 				words = words[..^1];

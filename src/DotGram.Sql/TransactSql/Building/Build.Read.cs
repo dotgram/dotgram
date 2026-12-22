@@ -746,16 +746,16 @@ static partial class Build
 		{
 			return word switch
 			{
-				"PRINT" => new Print(values is { Length: > 0 } some ? some[0] : null!),
-				"RETURN" => new Return(values is { Length: > 0 } some ? some[0] : null),
+				"PRINT" => new Print(values is { Count: > 0 } some ? some[0] : null!),
+				"RETURN" => new Return(values is { Count: > 0 } some ? some[0] : null),
 				"THROW" => new Throw(values ?? []),
-				"GOTO" => new GoTo(values is { Length: > 0 } some ? some[0] : null!),
+				"GOTO" => new GoTo(values is { Count: > 0 } some ? some[0] : null!),
 				"BREAK" => new Break(),
 				"CONTINUE" => new Continue(),
-				"CHECKPOINT" => new Checkpoint(values is { Length: > 0 } some ? some[0] : null),
-				"USE" => new Use(values is { Length: > 0 } some ? some[0] : null!),
+				"CHECKPOINT" => new Checkpoint(values is { Count: > 0 } some ? some[0] : null),
+				"USE" => new Use(values is { Count: > 0 } some ? some[0] : null!),
 				"RAISERROR" => new RaiseError(values ?? []),
-				"WAITFOR" => new WaitFor(values is { Length: > 0 } some ? some[0] : null!),
+				"WAITFOR" => new WaitFor(values is { Count: > 0 } some ? some[0] : null!),
 				_ => throw Syntax.Unknown(word),
 			};
 		}

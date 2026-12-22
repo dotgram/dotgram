@@ -61,11 +61,11 @@ static partial class Build
 				IntoTable  = parts.into is null ? null : IntoTable(parts.into),
 				Quantifier = Quantifier(SpecificationName, parts.quantifier),
 				Columns    = Columns(parts.columns),
-				From       = parts.from.Length > 0 ? new Ast.FromClause(Each(parts.from, Source)) : null,
+				From       = parts.from.Count > 0 ? new Ast.FromClause(Each(parts.from, Source)) : null,
 				Where      = parts.where is null ? null : Values.Of(parts.where),
 				GroupBy    = parts.group is null ? null : Group(parts.group),
 				Having     = parts.having is null ? null : Values.Of(parts.having),
-				Window     = parts.windows is { Length: > 0 } list ? new Ast.WindowClause(Each(list, Window)) : null,
+				Window     = parts.windows is { Count: > 0 } list ? new Ast.WindowClause(Each(list, Window)) : null,
 			}, out var made, out var gap);
 
 			return new Query.Built(made, gap, SpecificationName.Record, facts) { Columns = columns, Where = where };
@@ -210,7 +210,7 @@ static partial class Build
 			if (old.Shape is { } shape)
 				query = query with { For = For(shape) };
 
-			if (old.With.Length > 0)
+			if (old.With.Count > 0)
 				query = query with { With = With(old.With) };
 
 			return new Ast.Statement.Select { Query = query, Hints = Each(old.Options, QueryHint) };
@@ -542,9 +542,9 @@ static partial class Build
 			var upper = kind.ToUpperInvariant();
 
 			if (upper == "BROWSE")
-				return options.Length == 0 ? new Ast.ForClause.Browse() : throw BuildGap.Open(old, "inventory Clause.For (BROWSE with options)");
+				return options.Count == 0 ? new Ast.ForClause.Browse() : throw BuildGap.Open(old, "inventory Clause.For (BROWSE with options)");
 
-			if (upper is not ("XML" or "JSON") || options.Length == 0)
+			if (upper is not ("XML" or "JSON") || options.Count == 0)
 				throw BuildGap.Open(old, $"inventory Clause.For (FOR {kind})");
 
 			// The mode, and RAW's or PATH's element name in brackets after it.
@@ -1017,7 +1017,7 @@ static partial class Build
 			else if (by.Fetch is not null)
 				throw BuildGap.Open(old, "inventory Clause.OrderBy (FETCH without OFFSET)");
 
-			return query with { OrderBy = by.By.Length > 0 ? Order(by) : null, Limit = limit };
+			return query with { OrderBy = by.By.Count > 0 ? Order(by) : null, Limit = limit };
 		}
 
 		// ── GROUP BY ──────────────────────────────────────────────────────────────
@@ -1064,7 +1064,7 @@ static partial class Build
 		{
 			return old switch
 			{
-				Ast.Expression.Row { Items.Length: 0 } => new Ast.GroupingElement.Empty(),
+				Ast.Expression.Row { Items.Count: 0 } => new Ast.GroupingElement.Empty(),
 				Ast.Expression.Row(var items, _)           => new Ast.GroupingElement.Ordinary(Each(items, Values.Of), true),
 
 				// TSqlGroupingColumn's WITH (DISTRIBUTED_AGG), which the old tree keeps as words after the column.

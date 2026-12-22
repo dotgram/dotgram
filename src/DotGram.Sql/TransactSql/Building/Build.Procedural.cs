@@ -454,7 +454,7 @@ static partial class Build
 		/// </summary>
 		static (Ast.CursorProperties Properties, bool Extended) CursorProperties(Statement old, Clause.CursorDefinition cursor)
 		{
-			if (cursor.Before.Length > 0)
+			if (cursor.Before.Count > 0)
 			{
 				var iso = new Ast.CursorProperties(
 					cursor.Before.Contains("INSENSITIVE") ? Ast.CursorSensitivity.Insensitive : null,
@@ -491,7 +491,7 @@ static partial class Build
 				ForwardOnly = words.Contains("FORWARD_ONLY"),
 			};
 
-			return (properties, words.Length > 0);
+			return (properties, words.Count > 0);
 		}
 
 		/// <summary>The query a cursor is over, as a SELECT statement with its hints, and FOR READ ONLY or FOR UPDATE.</summary>
@@ -721,7 +721,7 @@ static partial class Build
 
 		static Ast.AtomicOption AtomicOption(Statement old, Clause option)
 		{
-			if (option is not Clause.Option { Name: var name, Value: { } value, Options.Length: 0, Partitions: null, Bare: false })
+			if (option is not Clause.Option { Name: var name, Value: { } value, Options.Count: 0, Partitions: null, Bare: false })
 				throw BuildGap.Open(old, "inventory Statement.Compound (an atomic option that is not a name and a value)");
 
 			var words = Words(name);

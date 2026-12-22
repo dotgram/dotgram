@@ -14737,7 +14737,7 @@ public sealed class TransactSqlTests
 
 		Assert.True(match.IsSuccess, input + "  ||  stopped at: " + input.Substring((int)match.Position));
 		Assert.Equal(batches, match.Value.Length);
-		Assert.Equal(statements, match.Value.Sum(static batch => batch.Statements.Length));
+		Assert.Equal(statements, match.Value.Sum(static batch => batch.Statements.Count));
 
 		if (batches > 0)
 			Assert.Equal(first, match.Value[0].Go);
@@ -14920,7 +14920,7 @@ public sealed class TransactSqlTests
 				continue;
 
 			read++;
-			Assert.Equal(match.Value.Select(static batch => batch.Statements.Length), batches.Select(static batch => batch.Statements.Length));
+			Assert.Equal(match.Value.Select(static batch => batch.Statements.Count), batches.Select(static batch => batch.Statements.Count));
 		}
 
 		Assert.True(read > 750, $"{read} files read");

@@ -427,7 +427,7 @@ public sealed class TreeEqualityTests
 		source[0] = "z";
 
 		Assert.Equal(new[] { "a", "b", "c" }, list);
-		Assert.Equal(3, list.Length);
+		Assert.Equal(3, list.Count);
 		Assert.Equal("b", list[1]);
 		Assert.Equal("[a, b, c]", list.ToString());
 		Assert.Equal(new[] { "b", "c" }, list.AsSpan()[1..].ToArray());

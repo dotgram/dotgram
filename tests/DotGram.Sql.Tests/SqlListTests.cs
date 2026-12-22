@@ -128,7 +128,7 @@ public sealed class SqlListTests
 				var owned = SqlList.Own(new[] { new string('a', 1) });
 				var from  = SqlList.From(new List<string> { "a" });
 
-				Check(one.Count == 1 && one.Length == 1 && !one.IsEmpty, "a list of one counts one");
+				Check(one.Count == 1 && !one.IsEmpty, "a list of one counts one");
 				Check(one[0] == "a", "a list of one holds its element");
 				Check(one.AsSpan().Length == 1 && one.AsSpan()[0] == "a", "a list of one spans its element");
 				Check(one.ToArray() is ["a"], "a list of one copies to an array of one");
