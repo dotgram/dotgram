@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 namespace DotGram.Ir.Prototype;
@@ -251,7 +252,7 @@ sealed class ResumptionSites
 			case IrStmt.MatchText { IgnoreCase: false, Text.Length: > 0 } text:
 				return ([new CharRange(text.Text[0], text.Text[0])], false);
 
-			case IrStmt.MatchEnd or IrStmt.Assign or IrStmt.Append or IrStmt.Construct or IrStmt.Guard:
+			case IrStmt.MatchEnd or IrStmt.Assign or IrStmt.Append or IrStmt.Construct or IrStmt.Guard or IrStmt.Climb or IrStmt.Reading:
 				return ([], true);
 
 			case IrStmt.Call call:
@@ -348,6 +349,16 @@ sealed class ResumptionSites
 
 	/// <summary>The slots some guard is handed: a reading that builds nothing still fills them.</summary>
 	public HashSet<IrSlot> ReadByGuards { get; } = [];
+
+	/// <summary>
+	/// Whether a call's value is one a guard is handed: the call builds, whatever the reading around it
+	/// builds, for the guard decides over what was built — as the generated C# parser clears its count of
+	/// what is not built around such a call and puts it back after.
+	/// </summary>
+	public bool BuildsForGuard(IrStmt.Call call)
+	{
+		return call.Into is { } into && ReadByGuards.Contains(into);
+	}
 
 	/// <summary>What is kept of a program under a criterion, worked out once.</summary>
 	public static ResumptionSites Of(IrProgram program, ResumptionCriterion criterion = ResumptionCriterion.FailsBack)

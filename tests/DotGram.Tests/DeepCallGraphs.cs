@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -32,7 +31,7 @@ internal static class DeepCallGraphs
 
 		var steps = 0;
 		var bytes = 0L;
-		var watch = Stopwatch.StartNew();
+		var mark  = OwnClock.Start();
 
 		OnThread(
 			() =>
@@ -43,8 +42,10 @@ internal static class DeepCallGraphs
 			},
 			1 << 20);
 
+		var spent = OwnClock.Since(mark);
+
 		TestContext.Current.SendDiagnosticMessage(
-			$"{shape}, {chain}: {result!.Loops} loops, {result.Skipped} skipped, {result.Found.Count} told, {steps} steps, {bytes} bytes, {watch.Elapsed.TotalMilliseconds:F1} ms");
+			$"{shape}, {chain}: {result!.Loops} loops, {result.Skipped} skipped, {result.Found.Count} told, {steps} steps, {bytes} bytes, {spent}");
 
 		Assert.Equal(loops, result.Loops);
 		Assert.Equal(told, result.Found.Count);
@@ -52,7 +53,7 @@ internal static class DeepCallGraphs
 		Assert.True(steps > 0, "No work was counted.");
 		Assert.True(steps <= 1 << 20, $"{steps} steps");
 		Assert.True(bytes < 32 << 20, $"{bytes} bytes allocated");
-		Assert.True(watch.Elapsed.TotalSeconds < 5, $"{watch.Elapsed.TotalMilliseconds:F0} ms");
+		Assert.True(spent.Own.TotalSeconds < 5, spent.ToString());
 	}
 
 	/// <summary>The grammars of <see cref="Ask"/>, the chains <paramref name="chain"/> calls long.</summary>

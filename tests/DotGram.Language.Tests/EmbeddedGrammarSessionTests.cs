@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using DotGram.Tests;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -96,7 +98,7 @@ public sealed class EmbeddedGrammarSessionTests
 
 		// After the pause, the colours from C# syntax alone; nothing that needs Roslyn's model yet.
 		host.Scheduler.Advance(EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 
 		var provisional = session.View(host.Current);
 
@@ -107,7 +109,7 @@ public sealed class EmbeddedGrammarSessionTests
 		// After the semantic pause, everything.
 		Assert.True(host.Scheduler.WaitForTimer(TimeSpan.FromSeconds(30)));
 		host.Scheduler.Advance(EmbeddedGrammarSession.SemanticAnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 
 		var full = session.View(host.Current);
 
@@ -151,10 +153,10 @@ public sealed class EmbeddedGrammarSessionTests
 		};
 
 		host.Scheduler.Advance(EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 		Assert.True(host.Scheduler.WaitForTimer(TimeSpan.FromSeconds(30)));
 		host.Scheduler.Advance(EmbeddedGrammarSession.SemanticAnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 
 		lock (threads)
 			Assert.Equal([main.ManagedThreadId, main.ManagedThreadId], threads);
@@ -182,7 +184,7 @@ public sealed class EmbeddedGrammarSessionTests
 		session.Edited(two, last);
 
 		host.Scheduler.Advance(EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 
 		Assert.Equal([last], host.Analysed);
 		Assert.True(session.View(last).Current);
@@ -211,7 +213,7 @@ public sealed class EmbeddedGrammarSessionTests
 		Assert.False(session.View(first).Current);
 
 		host.Scheduler.Advance(EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 		Assert.Equal([next], host.Analysed);
 		Assert.True(session.View(next).Current);
 	}
@@ -243,7 +245,7 @@ public sealed class EmbeddedGrammarSessionTests
 		host.During = null;
 		session.Edited(stale, newer!);
 		host.Scheduler.Advance(EmbeddedGrammarSession.AnalysisDelayMilliseconds);
-		Assert.True(changed.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => changed.Wait(left, TestContext.Current.CancellationToken)));
 		Assert.True(session.View(newer!).Current);
 	}
 

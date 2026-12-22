@@ -624,6 +624,9 @@ sealed partial class Machine
 					if (!tape && !checks && Deepens(rule))
 						Probe(file, rule);
 
+					if (slot >= 0)
+						KeptBegun(file, rule, body!);
+
 					// After the probe: a reading carried onto a stack of its own enters the rule
 					// again there, and that is the one entry.
 					if (CountsRules)
@@ -2054,6 +2057,9 @@ sealed partial class Machine
 			if (!_readerWays && (file.Names("ways") || header.Names("ways")))
 				header.InsertLine(waysAt, $"const {WaysType}? ways = null;");
 		}
+
+		// After the readers whose calls asked for them.
+		RenderGiven(file);
 
 		file.Prepend(header);
 		file.Line("}");
@@ -4040,20 +4046,34 @@ sealed partial class Machine
 			if (kept is not null)
 				Site(call, 0, static () => new GaveSite());
 
-			if (kept is not null)
-				code.Line(
-					$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
-					$"var {kept}c = TiedHere_DotGram(ref failure);");
+			// The quiet reading gives nothing back. It is the reading every input pays for, and what it would give
+			// back moves only how far it got, which only a refused input's recording reading reads (Failure.Doors);
+			// that reading is read once more as a guard, where the quiet one did get further (CSharpEmitter, Again). The
+			// recording reading calls the rule through the one method of it that gives back (GivenOf).
+			var given = kept is not null && machine.Quiets && strength.Length == 0;
 
-			code.Line(
-				$"{(scan is null ? "var " : "")}{result} = {machine.ReaderOf(called)}(p{strength});");
-
-			// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
-			// nothing.
-			if (kept is not null)
+			if (given)
+			{
 				code.Line(
-					$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
-					$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
+					$"{(scan is null ? "var " : "")}{result} = failure.Quiet ? {machine.ReaderOf(called)}(p) : {machine.GivenOf(called)}(p);");
+			}
+			else
+			{
+				if (kept is not null)
+					code.Line(
+						$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
+						$"var {kept}c = TiedHere_DotGram(ref failure);");
+
+				code.Line(
+					$"{(scan is null ? "var " : "")}{result} = {machine.ReaderOf(called)}(p{strength});");
+
+				// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
+				// nothing.
+				if (kept is not null)
+					code.Line(
+						$"if ({result} >= 0 && failure.Position <= {result} && failure.Position >= p) " +
+						$"{Refusing}_Gave(ref failure, {kept}p, {kept}o, {kept}c);");
+			}
 
 			lexeme?.After();
 
@@ -8070,6 +8090,12 @@ sealed partial class Machine
 			machine._looks = true;
 			machine.ReadsPositiveLooks |= past;
 
+			// The earlier reading of a flagged look's pair: a success of the rule kept for it is worth storing (Machine.Memo.cs).
+			var (raised, restored) = Pending(inside);
+
+			foreach (var line in raised)
+				code.Line(line);
+
 			if (sealing)
 			{
 				// A loop that asks again, noted with the others and never deferring: what a look reads is built by nothing.
@@ -8122,6 +8148,9 @@ sealed partial class Machine
 			{
 				code.Line($"var {seen} = {call};");
 			}
+
+			foreach (var line in restored)
+				code.Line(line);
 
 			code.Line("failure.Looking--;");
 			if (positive)

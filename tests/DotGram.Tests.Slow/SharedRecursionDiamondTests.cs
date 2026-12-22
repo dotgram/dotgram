@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -125,11 +124,9 @@ public sealed class SharedRecursionDiamondTests(ITestOutputHelper output)
 
 		for (var run = 0; run < 3; run++)
 		{
-			var watch = Stopwatch.StartNew();
+			var took = OwnClock.Time(() => Check(grammar));
 
-			Check(grammar);
-
-			least = Math.Min(least, watch.Elapsed.TotalMilliseconds);
+			least = Math.Min(least, took.TotalMilliseconds);
 		}
 
 		output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {shape}, {Levels[^1]} levels: {least:F0} ms"));

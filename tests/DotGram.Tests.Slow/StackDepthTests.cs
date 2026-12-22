@@ -351,11 +351,13 @@ public sealed class StackDepthTests
 		var reached  = (ManualResetEventSlim)probe.GetField("Reached")!.GetValue(null)!;
 		var release  = (ManualResetEventSlim)probe.GetField("Release")!.GetValue(null)!;
 		var left     = (ManualResetEventSlim)probe.GetField("Left")!.GetValue(null)!;
+		var leaf     = (Thread[])probe.GetField("Leaf")!.GetValue(null)!;
 		var first    = default(Exception);
 		var next     = default((bool IsSuccess, object? Value, string? Error, long Position));
 		var other    = default(Exception);
 		var ended    = false;
 		var answered = false;
+		var read     = default(Thread);
 
 		hold.SetValue(null, true);
 
@@ -375,6 +377,7 @@ public sealed class StackDepthTests
 				}
 
 				first ??= Pending(left, ref ended);
+				read    = leaf[0];
 
 				hold.SetValue(null, false);
 				pause.SetValue(null, 50);
@@ -395,7 +398,7 @@ public sealed class StackDepthTests
 		InterruptWhileWaiting(thread, reached, release);
 
 		Assert.IsType<ThreadInterruptedException>(first);
-		Assert.True(ended, "the interrupt came back before the reading it interrupted had ended");
+		Assert.True(ended, "the interrupt came back before the reading it interrupted had ended" + Told(read, thread, first));
 		Assert.Null(other);
 		Assert.True(next.IsSuccess, next.Error);
 		Assert.Equal("/", next.Value);
@@ -519,6 +522,17 @@ public sealed class StackDepthTests
 	}
 
 	/// <summary>
+	/// For a failure that came back before the reading ended: which thread read the leaf, and where the
+	/// interrupt was thrown, which tell a hand-off that let go early from a reading that never went.
+	/// </summary>
+	static string Told(Thread? leaf, Thread caller, Exception? thrown)
+	{
+		var where = leaf is null ? "nobody" : ReferenceEquals(leaf, caller) ? "the interrupted thread itself" : "another thread";
+
+		return $"; the leaf was read by {where}; thrown: {thrown}";
+	}
+
+	/// <summary>
 	/// The interrupt still pending on this thread, after a hand-off that returned as though it had not
 	/// been interrupted: thrown by the next wait, which a sleep of no time is.
 	/// </summary>
@@ -560,16 +574,20 @@ public sealed class StackDepthTests
 		var deep      = probe.GetNestedTypes(BindingFlags.NonPublic).Single(type => type.GetField("deepLingering", BindingFlags.NonPublic | BindingFlags.Static) != null);
 		var lingering = deep.GetField("deepLingering", BindingFlags.NonPublic | BindingFlags.Static)!;
 		var retired   = deep.GetField("deepRetired", BindingFlags.NonPublic | BindingFlags.Instance)!;
+		var leaf      = (Thread[])probe.GetField("Leaf")!.GetValue(null)!;
 		var first     = default(Exception);
 		var ended     = false;
 		var went      = default(object);
 		var next      = default((bool IsSuccess, object? Value, string? Error, long Position));
 		var nextWent  = default(object);
+		var self      = default(Thread);
+		var firstLeaf = default(Thread);
 
 		OnThread(
 			() =>
 			{
-				caller[0] = Thread.CurrentThread;
+				self      = Thread.CurrentThread;
+				caller[0] = self;
 				Thread.CurrentThread.Interrupt();
 
 				try
@@ -582,6 +600,8 @@ public sealed class StackDepthTests
 					ended = left.IsSet;
 				}
 
+				firstLeaf = leaf[0];
+
 				went      = lingering.GetValue(null);
 				caller[0] = null!;
 				next      = EmittedCode.Match(host, "Carried.Probe", "TryParseStart", new string('(', 1_500) + "x" + new string(')', 1_500));
@@ -590,7 +610,7 @@ public sealed class StackDepthTests
 			128 * 1024);
 
 		Assert.IsType<ThreadInterruptedException>(first);
-		Assert.True(ended, "the interrupt came back before the reading it interrupted had ended");
+		Assert.True(ended, "the interrupt came back before the reading it interrupted had ended" + Told(firstLeaf, self!, first));
 		Assert.NotNull(went);
 		Assert.True((bool)retired.GetValue(went)!, "the thread the interrupted hand-off went to was not retired");
 		Assert.True(next.IsSuccess, next.Error);
@@ -891,8 +911,11 @@ public sealed class StackDepthTests
 		public static readonly global::System.Threading.ManualResetEventSlim Release = new global::System.Threading.ManualResetEventSlim();
 		public static readonly global::System.Threading.ManualResetEventSlim Left    = new global::System.Threading.ManualResetEventSlim();
 		public static readonly global::System.Threading.Thread[] Caller = new global::System.Threading.Thread[1];
+		public static readonly global::System.Threading.Thread[] Leaf   = new global::System.Threading.Thread[1];
 		static string Seen()
 		{
+			Leaf[0] = global::System.Threading.Thread.CurrentThread;
+
 			var caller = Caller[0];
 
 			if (caller != null)

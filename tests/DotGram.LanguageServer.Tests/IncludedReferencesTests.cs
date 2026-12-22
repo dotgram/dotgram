@@ -1,11 +1,11 @@
 ﻿using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
 using DotGram.Language;
+using DotGram.Tests;
 
 using Xunit;
 
@@ -79,7 +79,7 @@ public sealed class IncludedReferencesTests : IDisposable
 
 		await client.SettleAsync();
 
-		var clock = Stopwatch.StartNew();
+		var mark  = OwnClock.Start();
 		var read  = work.LineReads;
 
 		asked = store.Asked;
@@ -87,7 +87,7 @@ public sealed class IncludedReferencesTests : IDisposable
 		for (var repeat = 0; repeat < 5; repeat++)
 			await client.RequestAsync("textDocument/references", request);
 
-		var each = clock.Elapsed.TotalMilliseconds / 5;
+		var each = OwnClock.Since(mark).Own.TotalMilliseconds / 5;
 
 		// The work, counted rather than timed: each request asks the store where the included grammar
 		// opens once, and reads it into its lines once, for all of its references. A version that did

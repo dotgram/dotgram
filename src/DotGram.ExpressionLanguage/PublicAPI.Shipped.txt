@@ -9,9 +9,14 @@ DotGram.ExpressionLanguage.ExpressionParser.Match<T>.Outcome.get -> DotGram.Expr
 DotGram.ExpressionLanguage.ExpressionParser.Match<T>.Position.get -> long
 DotGram.ExpressionLanguage.ExpressionParser.Match<T>.Value.get -> T
 DotGram.ExpressionLanguage.ExpressionParser.Outcome
-DotGram.ExpressionLanguage.ExpressionParser.Outcome.NoMatch = 1 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+DotGram.ExpressionLanguage.ExpressionParser.Outcome.NoMatch = 0 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
 DotGram.ExpressionLanguage.ExpressionParser.Outcome.Starved = 2 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
-DotGram.ExpressionLanguage.ExpressionParser.Outcome.Success = 0 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+DotGram.ExpressionLanguage.ExpressionParser.Outcome.Success = 1 -> DotGram.ExpressionLanguage.ExpressionParser.Outcome
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.MaxBufferedInputLength.get -> int
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.MaxExtraStacks.get -> int
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.WithMaxBufferedInputLength(int value) -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
+DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 DotGram.ExpressionLanguage.ResolutionScope
 DotGram.ExpressionLanguage.ResolutionScope.Assemblies.get -> System.Collections.Generic.IReadOnlyList<System.Reflection.Assembly!>!
 DotGram.ExpressionLanguage.ResolutionScope.Caller.get -> System.Reflection.Assembly!
@@ -20,12 +25,16 @@ DotGram.ExpressionLanguage.ResolutionScope.SeesInternals.get -> bool
 DotGram.ExpressionLanguage.ResolutionScope.With(params System.Reflection.Assembly![]! more) -> DotGram.ExpressionLanguage.ResolutionScope!
 DotGram.ExpressionLanguage.ResolutionScope.WithoutDefaultImports() -> DotGram.ExpressionLanguage.ResolutionScope!
 DotGram.ExpressionLanguage.ResolutionScope.WithoutInternals() -> DotGram.ExpressionLanguage.ResolutionScope!
+override DotGram.ExpressionLanguage.ExpressionParser.Match<T>.ToString() -> string!
 static DotGram.ExpressionLanguage.ExpressionParser.Compile<TDelegate>(string! text) -> TDelegate!
 static DotGram.ExpressionLanguage.ExpressionParser.Compile<TDelegate>(string! text, DotGram.ExpressionLanguage.ResolutionScope! scope) -> TDelegate!
 static DotGram.ExpressionLanguage.ExpressionParser.Compile<TDelegate>(string! text, System.Reflection.Assembly! caller) -> TDelegate!
+static DotGram.ExpressionLanguage.ExpressionParser.Limits.get -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
+static DotGram.ExpressionLanguage.ExpressionParser.Limits.set -> void
 static DotGram.ExpressionLanguage.ExpressionParser.Parse(string! text) -> System.Linq.Expressions.LambdaExpression!
 static DotGram.ExpressionLanguage.ExpressionParser.Parse(string! text, DotGram.ExpressionLanguage.ResolutionScope! scope) -> System.Linq.Expressions.LambdaExpression!
 static DotGram.ExpressionLanguage.ExpressionParser.Parse(string! text, System.Reflection.Assembly! caller) -> System.Linq.Expressions.LambdaExpression!
+static DotGram.ExpressionLanguage.ExpressionParser.ParserLimits.Default.get -> DotGram.ExpressionLanguage.ExpressionParser.ParserLimits!
 static DotGram.ExpressionLanguage.ExpressionParser.TryParse(string! text) -> DotGram.ExpressionLanguage.ExpressionParser.Match<System.Linq.Expressions.LambdaExpression!>
 static DotGram.ExpressionLanguage.ExpressionParser.TryParse(string! text, DotGram.ExpressionLanguage.ResolutionScope! scope) -> DotGram.ExpressionLanguage.ExpressionParser.Match<System.Linq.Expressions.LambdaExpression!>
 static DotGram.ExpressionLanguage.ExpressionParser.TryParse(string! text, System.Reflection.Assembly! caller) -> DotGram.ExpressionLanguage.ExpressionParser.Match<System.Linq.Expressions.LambdaExpression!>

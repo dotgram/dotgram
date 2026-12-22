@@ -6,7 +6,7 @@ namespace DotGram.Sql;
 /// A dialect of SQL this package reads: which <see cref="ISqlParser"/> <see cref="SqlParser.Get(SqlDialect, SqlParserOptions?)"/>
 /// hands out.
 /// </summary>
-public enum SqlDialect
+internal enum SqlDialect
 {
 	/// <summary>No dialect; <see cref="SqlParser.Get(SqlDialect, SqlParserOptions?)"/> refuses it.</summary>
 	Unknown = 0,
@@ -28,7 +28,7 @@ public enum SqlDialect
 /// Each value is the level's number. <see cref="Latest"/> is the newest level this package knows; a parser asked for it
 /// answers with that level, never with <see cref="Latest"/>.
 /// </remarks>
-public enum TransactSqlVersion
+internal enum TransactSqlVersion
 {
 	/// <summary>The newest level this package knows: <see cref="Sql2025"/> in this version of it.</summary>
 	Latest = 0,
@@ -65,7 +65,7 @@ public enum TransactSqlVersion
 /// Each value is the edition's year. <see cref="Latest"/> is the newest edition this package reads; a parser asked for
 /// it answers with that edition, never with <see cref="Latest"/>.
 /// </remarks>
-public enum StandardSqlVersion
+internal enum StandardSqlVersion
 {
 	/// <summary>The newest edition this package reads: <see cref="Sql2023"/> in this version of it.</summary>
 	Latest = 0,
@@ -84,7 +84,7 @@ public enum StandardSqlVersion
 /// The parser reads one language, PostgreSQL's as of its latest release, and tells no versions apart yet: a member is
 /// added when it does.
 /// </remarks>
-public enum PostgreSqlVersion
+internal enum PostgreSqlVersion
 {
 	/// <summary>The language as of PostgreSQL's latest release this package reads.</summary>
 	Latest = 0,

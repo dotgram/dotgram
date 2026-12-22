@@ -3298,7 +3298,7 @@ namespace DotGram.Snapshots
                                (inner >= 0);
 #line default
 
-			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+			/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 			/// <remarks>
 			/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 			/// never set — is not a success.
@@ -3343,7 +3343,7 @@ namespace DotGram.Snapshots
 
 				/// <summary>
 				/// Which kind of answer this is: the value, input that did not fit, or input
-				/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+				/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 				/// </summary>
 				public Outcome Outcome { get; }
 
@@ -3481,7 +3481,7 @@ namespace DotGram.Snapshots
 				/// <summary>
 				/// Where the match began, or how far the input could be followed before it
 				/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-				/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+				/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 				/// </summary>
 				public long Position { get; }
 

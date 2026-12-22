@@ -30,6 +30,9 @@
 		<Compile Include="..\..\src\DotGram.LanguageServer\**\*.cs"
 		         Exclude="..\..\src\DotGram.LanguageServer\Program.cs"
 		         Link="Server\%(RecursiveDir)%(Filename)%(Extension)" />
+
+		<!-- How the timed guards here read a time that a loaded machine cannot decide. -->
+		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="Shared\OwnClock.cs" />
 	</ItemGroup>
 
 </Project>

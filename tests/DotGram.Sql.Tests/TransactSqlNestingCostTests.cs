@@ -6,6 +6,8 @@ using System.Threading;
 using DotGram.Sql.Standard;
 using DotGram.Sql.TransactSql;
 
+using DotGram.Tests;
+
 using Xunit;
 
 namespace DotGram.Sql.Tests;
@@ -167,7 +169,7 @@ public sealed class TransactSqlNestingCostTests
 
 		thread.Start();
 
-		return thread.Join(Watchdog) ? (true, read, allocated) : (false, false, 0);
+		return OwnClock.Within(Watchdog, thread.Join) ? (true, read, allocated) : (false, false, 0);
 	}
 
 	static string Text(string head, string opener, string core, string closer, int depth)

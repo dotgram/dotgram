@@ -183,7 +183,7 @@ public sealed class StandingRecursionGrowthTests
 		thread.Start();
 
 		Assert.True(
-			thread.Join(Deadline),
+			OwnClock.Within(Deadline, thread.Join),
 			$"One refusal of the {what} input took more than {Deadline.TotalSeconds:F0} s at {units} units, which is a time no ladder can be climbed in.");
 
 		return result;

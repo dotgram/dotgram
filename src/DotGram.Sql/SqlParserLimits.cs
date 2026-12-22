@@ -10,7 +10,7 @@ namespace DotGram.Sql;
 /// A parser's limits are its own and go into each of its readings: no setting shared by the process is read, so two
 /// parsers with different limits may read side by side.
 /// </remarks>
-public sealed class SqlParserLimits
+internal sealed class SqlParserLimits
 {
 	/// <summary>
 	/// The limits a parser has unless it is given others: any number of extra stacks.

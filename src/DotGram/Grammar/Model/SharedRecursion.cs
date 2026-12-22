@@ -1326,6 +1326,22 @@ static class SharedRecursion
 		/// </remarks>
 		void Expand(object? head, Rest? tail, Entry? entered, bool guarded, FirstSets.First? excluded, Forbid forbidden, List<Step> into, int nested)
 		{
+			// At most Nested nodes deep, which bounds the work and not the stack: a node is a few frames, and that many
+			// outgrow a small stack (DeepStack).
+			if (DeepStack.Low)
+			{
+				DeepStack.Run(
+					static state =>
+					{
+						state.Self.Expand(state.Head, state.Tail, state.Entered, state.Guarded, state.Excluded, state.Forbidden, state.Into, state.Nested);
+
+						return true;
+					},
+					(Self: this, Head: head, Tail: tail, Entered: entered, Guarded: guarded, Excluded: excluded, Forbidden: forbidden, Into: into, Nested: nested));
+
+				return;
+			}
+
 			_work++;
 
 			// Counted at every node, so that an expansion reaches the end of its budget once.

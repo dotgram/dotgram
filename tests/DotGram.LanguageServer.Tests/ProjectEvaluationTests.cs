@@ -1,6 +1,7 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Threading;
+
+using DotGram.Tests;
 
 using Xunit;
 
@@ -20,11 +21,13 @@ public sealed class ProjectEvaluationTests
 
 		using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
 
-		var clock = Stopwatch.StartNew();
+		var mark = OwnClock.Start();
 
 		Assert.Throws<OperationCanceledException>(() =>
 			ProjectEvaluation.Run("sh", Environment.CurrentDirectory, ["-c", "sleep 60 & echo started"], cancellation.Token));
 
-		Assert.True(clock.Elapsed < TimeSpan.FromSeconds(20), $"The wait took {clock.Elapsed.TotalSeconds:0} s.");
+		var spent = OwnClock.Since(mark);
+
+		Assert.True(spent.Own < TimeSpan.FromSeconds(20), $"The wait took {spent}.");
 	}
 }

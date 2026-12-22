@@ -1,18 +1,41 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package runs under trimming and Native AOT, in part, and a text with many terms whose construction fails is refused after one exception, not one for every term.
+﻿0.4.0
+
+Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
+
+SECURITY
+
+- Reading a text could take time exponential in its nesting depth, valid and invalid texts alike. An if where a value is wanted, the last expression of a block with no ';' and a declaration whose type is inferred were read once for every way they could be read, and a lambda whose parameters say no types once for every type the calls around it could give them, the readings multiplying with every level. The first are now read once; lambdas read again are held to a limit that grows with the length of the text, past which the text is refused (BREAKING CHANGES, below), and many such lambdas, side by side or nested, no longer cost the square of their number (FASTER, below). Lambdas whose parameters say their types are read once, as before. 0.3.0 and earlier are affected, and there is no 0.3.x release with this fix. The package is still not a sandbox: read text you do not control in a process of its own.
 
 BREAKING CHANGES, and what to do
 
+- A text whose lambdas that say no types would be read again too often is refused, by a limit on lambdas read again that counts both the readings and the text they read - TryParse answers with a failed match, Parse throws FormatException, as for any other refusal, and the message says to write the parameter types: such a lambda is read once for each type a call could give its parameters, and a lambda inside it once for each reading of the one around it, so calls that each give their lambdas two or more types, nested a few levels deep, reach it, and so does a nest of them far deeper than anything written by hand. A lambda in calls that give it one type is read once, and LINQ nested as deep as people write it stays well under the limit. What to do: write the lambdas' parameter types, (int x) => … rather than x => …, which are read once whatever the overloads.
 - Parse, TryParse and Compile carry [RequiresUnreferencedCode] and [RequiresDynamicCode] (the package finds what a text names by reflection and builds generic instantiations at run time), so a project that runs the trim or AOT analyzers - PublishTrimmed, PublishAot, IsAotCompatible - is warned IL2026 and IL3050 where it calls them, which fails its build under warnings as errors. What to do: put the same attributes on the calling method, so its own callers are told; or, where the application keeps what its texts name, suppress the warning there with UnconditionalSuppressMessage.
+- ExpressionParser.Outcome's values change: NoMatch is 0 and Success 1, where Success was 0 and NoMatch 1 (Starved stays 2), so that a Match nobody made - a default one, a field never set - is no longer a success. The names are unchanged and source compiles as before, but an enum value is compiled into the caller: an assembly built against 0.3.0 that compares an Outcome reads a refusal as a success until it is built again. Rebuild everything that references the package, and do not store an Outcome as its number.
 
 NEW
 
 - ExpressionParser.Limits sets how many extra stacks a parse may take on deep nesting (ParserLimits.MaxExtraStacks; zero, the default, is no limit).
 - Native AOT and trimming, in part: the package is marked AOT-compatible on net10.0, and under Native AOT a text over what the application kept reads and runs, its tree interpreted. The entry points that take no assembly throw there (pass the assembly or a ResolutionScope), and so does a generic instantiation nothing compiled ahead of time; members the trimmer removed are names the text cannot find. The README's "Native AOT and trimming" has the list.
 
+FASTER
+
+- A text of many lambdas that say no types, side by side, nested or in a block, is read in time that grows with the lambdas in it, where every such lambda looked again at all the ones read before it and the time grew with their square, and faster where they nest. Lambdas whose parameters say their types were never affected.
+- A name declared again in many blocks or lambdas side by side is looked up, at each use, in steps that do not grow with them, and so is a variable declared after many blocks: each lookup went back over all of them, so the time grew with their square, untyped lambdas or not.
+
 FIXED
 
 - A text with many terms whose construction fails - members a type does not have, literals out of range - caught an exception for every such term before it was refused, where it now catches one: 100,000 literals too large for long took 0.6 s and 110 MB, now 10 ms and 2 KB; 100,000 unknown members 0.44 s and 92 MB, now 53 ms and 13 MB.
 - Under Native AOT the first type name a text read threw PlatformNotSupportedException, since an assembly's references cannot be listed there; a scope there reaches every assembly the application has, all of which are loaded from its start.
+
+CHANGED
+
+- Some refusals of texts inside an if where a value is wanted, a block's last expression and a declaration whose type is inferred say something else, or name another place: an expected list may be worded or ordered differently ("Expected an expression." where a list of tokens was given), and a declaration that was read a second time in a form that could not stand - in the body of a lambda whose parameters say no types, or where the scope has a type named var - is refused where the text goes wrong rather than with the type error that second reading threw. A text that names a variable var and declares a variable as the else branch of an if in value position is refused there as a declaration where a value is wanted.
+- Where the scope has a type named var, var x = …; and foreach (var x in …) are read only as declarations of a variable of that type, as in C#; a declaration refused as that is no longer read again as one whose type is inferred.
+
+KNOWN ISSUES
+
+- Interpolated strings nested in one another's holes, $"{$"{$"{x}"}"}", are read in time that grows with the square of the depth. The memory is linear. Bound the size of untrusted input.
+- A chain of comparisons written as generics, a < a < a < … > b, is read in time that grows with the square of its length, because every a is tried as the start of a generic type's arguments first: 4,000 operands (about 16 KB) take about 0.4 s, 8,000 about 1.6 s. Bound the size of untrusted input.
 
 0.3.0
 

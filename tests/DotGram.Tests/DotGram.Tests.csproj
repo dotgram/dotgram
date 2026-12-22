@@ -39,6 +39,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- How a ratio of two timings is read so that a loaded machine cannot decide it: written for the scaling classes. -->
+		<Compile Include="..\DotGram.Tests.Slow\ScalingClock.cs" Link="Shared\ScalingClock.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<!-- Twice, deliberately: once as an analyzer so the generator actually runs over
 		     this project, once as an ordinary reference so tests can call into it
 		     directly. Without the second, only end-to-end effects are observable. -->

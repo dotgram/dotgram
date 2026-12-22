@@ -120,6 +120,12 @@ public sealed class NestedPairTests
 		return EmittedCode.Compile(Assert.Single(result.Sources).Text);
 	}
 
+	static void ReadBoth(Assembly cut, int size)
+	{
+		EmittedCode.Match(cut, "Grammar", "TryParseStart", "x " + new string('(', size) + new string(')', size) + " y");
+		EmittedCode.Match(cut, "Grammar", "TryParseStart", "x " + new string('(', size) + " #( y");
+	}
+
 	static string Source(string grammar, bool lexical = false, bool direct = true)
 	{
 		var result = GramCompiler.Compile(grammar, new GramCompilerOptions
@@ -356,16 +362,17 @@ public sealed class NestedPairTests
 		Assert.True(EmittedCode.Match(cut, "Grammar", "TryParseStart", many).IsSuccess);
 		Assert.False(EmittedCode.Match(cut, "Grammar", "TryParseStart", open).IsSuccess);
 
-		// The fewest of repeated readings, so that a stall beside other tests does not fail it.
-		var took = Fewest.Of(
-			() =>
-			{
-				EmittedCode.Match(cut, "Grammar", "TryParseStart", many);
-				EmittedCode.Match(cut, "Grammar", "TryParseStart", open);
-			},
-			TimeSpan.FromSeconds(1));
+		// Linear cost, held as a ratio and not as a time: a size and four times it, timed in alternating rounds
+		// on the clock of the reading itself (ScalingClock). A reader that came back over the text for each
+		// bracket would take sixteen times as long, and one that does not takes about four. Timed one size after
+		// the other on the wall clock, a stretch of collections beside the large size alone read 13 ms against
+		// 1,365 ms in a full run. (The scanner's loop has no entry counter to count instead.)
+		var reading = ScalingClock.Settle(() => ReadBoth(cut, 50_000), () => ReadBoth(cut, 200_000), 8);
 
-		Assert.True(took < TimeSpan.FromSeconds(1), $"took {took.TotalMilliseconds:F0} ms");
+		Assert.True(
+			reading.Within,
+			$"{reading.Shorter / 1000:F1} ms at 50,000 brackets, {reading.Longer / 1000:F1} ms at 200,000: {reading.Ratio:F1} times, " +
+			$"against a bound of 8, on every one of {ScalingClock.Attempts} measurements ({reading.Readings}).");
 	}
 
 	/// <summary>

@@ -141,30 +141,44 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 			_ = parser.TryParseSql(text).Error;
 		}
 
-		var before = GC.GetAllocatedBytesForCurrentThread();
+		// Each reading is counted on its own, the three side by side, and the medians of the differences are held to the
+		// bounds. The current thread's count is not exact across a collection another thread starts: in a process where
+		// other tests allocate, a reading that allocates the same every time now and then counts up to 1.2 KB less or
+		// 1.3 KB more, and three loops summed one after another took that in unevenly - 57 bytes a reading once in the
+		// whole suite, where alone it is 40 every time. A promotion by the JIT that lands inside the readings moves the
+		// three together here, where loops one after another read it in one loop and not in the next.
+		var heldOver  = new long[times];
+		var askedOver = new long[times];
 
 		for (var i = 0; i < times; i++)
+		{
+			var start = GC.GetAllocatedBytesForCurrentThread();
+
 			_ = TransactSqlParser.TryParseSql170(text);
 
-		var old = GC.GetAllocatedBytesForCurrentThread() - before;
+			var afterOld = GC.GetAllocatedBytesForCurrentThread();
 
-		before = GC.GetAllocatedBytesForCurrentThread();
-
-		for (var i = 0; i < times; i++)
 			_ = parser.TryParseSql(text);
 
-		var held = GC.GetAllocatedBytesForCurrentThread() - before;
+			var afterHeld = GC.GetAllocatedBytesForCurrentThread();
 
-		before = GC.GetAllocatedBytesForCurrentThread();
-
-		for (var i = 0; i < times; i++)
 			_ = parser.TryParseSql(text).Error;
 
-		var asked = GC.GetAllocatedBytesForCurrentThread() - before;
+			var afterAsked = GC.GetAllocatedBytesForCurrentThread();
+
+			heldOver[i]  = (afterHeld  - afterOld)  - (afterOld  - start);
+			askedOver[i] = (afterAsked - afterHeld) - (afterHeld - afterOld);
+		}
+
+		Array.Sort(heldOver);
+		Array.Sort(askedOver);
+
+		var held  = heldOver[times / 2];
+		var asked = askedOver[times / 2];
 		var error = parser.TryParseSql(text).Error!;
 
-		Assert.InRange((held - old) / times, 0, 48);
-		Assert.True((asked - held) / times >= 2 * error.Length, $"asking allocated {(asked - held) / times} bytes a reading for '{error}'");
+		Assert.InRange(held, 0, 48);
+		Assert.True(asked >= 2 * error.Length, $"asking allocated {asked} bytes a reading for '{error}'");
 	}
 
 	/// <summary>
@@ -424,11 +438,11 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	[InlineData(StandardSqlVersion.Sql92,   SqlDialect.StandardSql, StandardSqlVersion.Sql92)]
 	[InlineData(StandardSqlVersion.Latest,  SqlDialect.StandardSql, StandardSqlVersion.Sql2023)]
 	[InlineData(PostgreSqlVersion.Latest,   SqlDialect.PostgreSql,  PostgreSqlVersion.Latest)]
-	public void Get_by_version_names_the_dialect_and_the_version(object version, SqlDialect dialect, object answered)
+	public void Get_by_version_names_the_dialect_and_the_version(object version, object dialect, object answered)
 	{
 		var parser = SqlParser.Get((Enum)version);
 
-		Assert.Equal(dialect, parser.Dialect);
+		Assert.Equal((SqlDialect)dialect, parser.Dialect);
 		Assert.Equal(answered, parser.Version);
 	}
 
@@ -450,12 +464,12 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	[InlineData(typeof(TransactSqlVersion), "sql2025", SqlDialect.TransactSql)]
 	[InlineData(typeof(StandardSqlVersion), "Sql92",   SqlDialect.StandardSql)]
 	[InlineData(typeof(PostgreSqlVersion),  "Latest",  SqlDialect.PostgreSql)]
-	public void A_configured_version_round_trips(Type type, string configured, SqlDialect dialect)
+	public void A_configured_version_round_trips(Type type, string configured, object dialect)
 	{
 		var version = (Enum)Enum.Parse(type, configured, ignoreCase: true);
 		var parser  = SqlParser.Get(version);
 
-		Assert.Equal(dialect, parser.Dialect);
+		Assert.Equal((SqlDialect)dialect, parser.Dialect);
 		Assert.Equal(version, parser.Version);
 		Assert.Equal(parser.Version, Enum.Parse(type, parser.Version.ToString()));
 		Assert.True(parser.ParseStatement("SELECT a FROM t WHERE b = 1") is Ast.Statement.Select);

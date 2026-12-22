@@ -963,20 +963,53 @@ namespace DotGram.ExpressionLanguage;
 	// The guard at the end records the extent, which is what a name written inside it
 	// resolves against. It runs while the text is read (§8.1); a `=>` would be too late,
 	// because a use inside the block is built before the block is.
+	//
+	// The lines are read one way whether or not a `;` ends them. Written as statements and then
+	// an optional expression, the last expression was read twice whenever no `;` followed it —
+	// once as a statement that found no `;`, and again as the block's value — and so was every
+	// block inside it: a lambda whose body ends with a value, nested in another one, cost twice
+	// what the one inside it did. An expression line is read once, and a `;` or the closing brace
+	// after it is what lets it stand.
 	Block : @Expression
-		= '{' & statements: Statement* & value: Expression? & '}'
+		= '{' & lines: Line* & '}'
 		& when @(context.Scoped(parserSpan))
-		=> @(context.Block(statements, parserSpan, value))
+		=> @(context.Block(lines, parserSpan, null))
+
+	// One line of a block: a statement, or the expression the block is worth, which nothing but
+	// the closing brace may follow. Either is one of the block's lines to `Expression.Block`, which
+	// is worth its last whatever that is, so nothing more is said of it.
+	//
+	// The last of the three ways after an expression never matches, since the one before it would
+	// have: it is there so that a refusal at that place names the closing brace, as it did when
+	// the block read its value apart. A lookahead refuses without a word.
+	Line : @Expression
+		= s: Unexpressed                      => @(s)
+		| e: Expression & (';' | ?='}' | '}') => @(e)
 
 	Statement : @Expression
+		= s: Unexpressed       => @(s)
+		| s: Expression & ';'  => @(s)
+
+	// Every statement but an expression and its `;`, which `Line` reads apart.
+	//
+	// An `if` here is a statement, and a `;` after one whose last branch is a bare expression
+	// is that branch's own: `if (c) x = 1; else x = 2;`. `If` hands that `;` back rather than
+	// reading it, because where a value is wanted it belongs to what follows; the guard asks
+	// whether the `if` just read ended so (`If`, below).
+	Unexpressed : @Expression
+		= s: Simple                                          => @(s)
+		| s: Block                                           => @(s)
+		| s: If & (when @(context.Bare(parserSpan)) & ';')?  => @(s)
+		| s: Control                                         => @(s)
+
+	// The statements that are no expression and hold no other statement: a declaration, a
+	// `return`, a jump. Each ends with its own `;`.
+	Simple : @Expression
 		= s: Local             => @(s)
 		| s: InferredUnsettled => @(s)
 		| s: Inferred          => @(s)
 		| s: Return            => @(s)
-		| s: Block             => @(s)
-		| s: Control           => @(s)
 		| s: Jump & ';'        => @(s)
-		| s: Expression & ';'  => @(s)
 
 	Local : @Expression
 		= type: Type & name: Identifier & when @(context.Declare(type, name, parserSpan)) on fail "Expected a name not declared before."
@@ -1003,8 +1036,14 @@ namespace DotGram.ExpressionLanguage;
 	// first, so a real type named `var` still wins; a text may still call a variable `var`;
 	// and what tells the two apart is a guard over the word, which is all a contextual
 	// keyword has ever been.
+	//
+	// The guard asks everything that tells this declaration from the two others that begin with
+	// the same words, before the initializer is read: where `var` is a type, `Local` reads it, as
+	// C# does; where the body is read before its lambda has types, `InferredUnsettled` does. Asked
+	// only after the initializer, as they were, a declaration the other refused at its end — a
+	// missing `;` — was read again here, and every declaration nested in its initializer with it.
 	Inferred : @Expression
-		= inferred: Word & when @(inferred == "var") on fail "Expected a type."
+		= inferred: Word & when @(inferred == "var" && !context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & '=' & value: Value & ';'
 		& when @(ExpressionParser.Inferable(value) && context.Declare(value.Type, name, parserSpan)) on fail "Expected a new name with a value of a known type."
 		=> @(ExpressionParser.Implied(context.Named(name, parserSpan), value))
@@ -1018,7 +1057,7 @@ namespace DotGram.ExpressionLanguage;
 	// first guard and `Inferred` reads the declaration. A rule of its own for the reason
 	// `Inferred` is one.
 	InferredUnsettled : @Expression
-		= inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan)) on fail "Expected a type."
+		= inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & '=' & Value & ';'
 		& when @(context.Declare(typeof(object), name, parserSpan)) on fail "Expected a name not declared before."
 		=> @(Expression.Empty())
@@ -1050,12 +1089,20 @@ namespace DotGram.ExpressionLanguage;
 	Value : @Expression on fail "Expected an expression."
 		= b: Block => @(b) | c: IfValue => @(c) | c: Control => @(c) | e: Expression => @(e)
 
+	// An `if` where a value is wanted: the one rule an `if` is read by in both places, and the
+	// guards asking what it is here (`If`, below) — whether it is a value at all, and whether
+	// the `;` after it is its own. A rule of its own so that `Value` only hands on what its ways
+	// built, as it did before the two were one.
+	IfValue : @Expression
+		= c: If & when @(context.Valued(parserSpan)) on fail "Expected a value after 'else', not a declaration."
+		& (when @(context.Owns(parserSpan)) & ';')?
+		=> @(c)
+
 	// A loop and a switch stand under a mark of their own (§7.8), and so does everything read
 	// inside them: that is how a `break` finds what it leaves, and the construct finds the same
 	// label, since it is built under the same mark. `for` places its own, after its initializer.
 	Control : @Expression
 		= c: Try                                           => @(c)
-		| c: If                                            => @(c)
 		| c: While            with state @(Reading.Loop)   => @(c)
 		| c: DoWhile          with state @(Reading.Loop)   => @(c)
 		| c: For                                           => @(c)
@@ -1064,30 +1111,88 @@ namespace DotGram.ExpressionLanguage;
 		| c: ForeachInferred  with state @(Reading.Loop)   => @(c)
 		| c: Switch           with state @(Reading.Switch) => @(c)
 
-	// The branch is read once. Written as two alternatives — one with an `else`, one without —
-	// the test and the branch were read again whenever the `else` was not there, and every
-	// declaration in the branch was written down twice. What tells the two apart is whether an
-	// `else` follows, and a branch that is an expression has to have one: without it the `if`
-	// stands alone, which it can only as a statement.
+	// An `if`, in either of the two places it may stand, read once.
+	//
+	// The two places read it differently. As a statement its branches are statements:
+	// `if (c) x = 1; else x = 2;`. Where a value is wanted the branches are values first, so that
+	// the `;` after `else 0` in `int n = if (c) 1 else 0;` is the declaration's, and the
+	// statement's reading is taken only where the value's finds no `else`, or no value after one.
+	// Written as two rules, one per place, an `if` in a value position read its branch once as a
+	// value and, where that failed, again as a statement: an `if` as that branch, an expression,
+	// and everything nested in either, so a nest of them cost two or three times a level.
+	//
+	// Of a text both readings take, they take the same branches, and differ only at the end: a
+	// `;` right after a last branch that is a bare expression is the branch's own in a statement,
+	// and in a value only where the statement's reading was the one taken. So this rule reads the
+	// text once, leaves that `;` unread, and says how it ended; the place takes the `;` where it
+	// is the `if`'s (`Unexpressed`, `IfValue`), and a value position asks whether the text is a
+	// value at all (`Valued`). A guard at the end of each way records that (`Trails`, `Closes`,
+	// `Stands`, and the branch's own in `Otherwise`), and the guards after an inner `if` ask it
+	// before anything else is read.
+	//
+	// The ways are told apart by the first token of the branch: a block or a loop, an `if`, or
+	// neither. Where it is neither, one of the `Simple` statements is tried first and then an
+	// expression, which only a `;` or an `else` after it lets stand: a text both read — `var x =
+	// 1;` where `var` is also a variable — is the statement's, and the expression's reading of it
+	// is followed by neither. An `else` after the branch is followed by a value where the value's
+	// reading is taken (a branch without `;`, an inner `if` that is a value), and by a statement's
+	// branch otherwise (`Stands`).
 	If : @Expression
 		= "if" & '(' & test: Expression & ')'
-		& ( then: Statement & ("else" & otherwise: Branch)?
-		  | then: Expression & "else" & otherwise: Branch)
+		& ( then: Simple & (otherwise: Standing | Closed)
+		  | (then: Block | then: Control) & (otherwise: Valuing | Closed)
+		  | then: If
+		    & ( when @(context.Valued(parserSpan) && context.Owns(parserSpan)) & ';'
+		        & (otherwise: Valuing | Closed)
+		      | when @(context.Valued(parserSpan)) & otherwise: Valuing
+		      | when @(!context.Valued(parserSpan)) & otherwise: Standing
+		      | when @(context.Bare(parserSpan)) & ';' & (otherwise: Standing | Closed)
+		      | Closed)
+		  | then: Expression
+		    & ( ';' & (otherwise: Standing | Closed)
+		      | otherwise: Valuing))
 		=> @(otherwise is null ? Expression.IfThen(test, then) : ExpressionParser.Branched(test, then, otherwise))
 
-	// The same `if` where a value is wanted: its branches are values, so the `;` after
-	// `else 0` is the declaration's and not the branch's. Over kinds a rule's answer stands
-	// (§4), and a branch read as the statement `0;` would not hand the `;` back; statement
-	// position keeps the rule above, whose branches are statements first.
-	IfValue : @Expression
-		= "if" & '(' & test: Expression & ')' & then: Value & "else" & otherwise: Value
-		  => @(ExpressionParser.Branched(test, then, otherwise))
+	// An `else` and its branch, where the value's reading of the `if` is taken (`Valuing`), and
+	// where the statement's is (`Standing`, whose `;` after a bare expression is the `if`'s own
+	// wherever it stands).
+	Valuing : @Expression = "else" & o: Otherwise => @(o)
 
-	// A branch is a statement where one was written and an expression where one was: C#
-	// only has the first, and the second is what `int n = if (c) 1 else 2;` needs. The
-	// statement is tried first, so `if (c) x = 1; else x = 2;` reads its semicolons the
-	// way it looks like it should, and the bare form is what the parse falls back to.
-	Branch : @Expression = s: Statement => @(s) | s: Expression => @(s)
+	// An `if` that ends with no `else`, or with a branch that is no bare expression: a rule of its own
+	// so that the guard saying so is written once. It reads nothing, so where it is asked is where
+	// the `if` ends.
+	Closed = when @(context.Closes(parserSpan, false))
+
+	Standing : @Expression = "else" & o: Otherwise & when @(context.Stands(parserSpan)) => @(o)
+
+	// The branch after an `else`, which is a statement where one was written and an expression
+	// where one was: C# only has the first, and the second is what `int n = if (c) 1 else 2;`
+	// needs. A `Simple` statement is tried first, as a statement's branch tries it; a value's
+	// branch tries the expression first, and the two differ only on a text both read, where the
+	// expression's reading is followed by what no value position takes. `Shadowed` says whether
+	// this was such a text, and an `if` ending so is a statement only.
+	Otherwise : @Expression
+		= shadowed: Shadowed & s: Simple & when @(context.Closes(parserSpan, shadowed)) => @(s)
+		| b: Block & Closed                                                             => @(b)
+		| c: If                                                                         => @(c)
+		| c: Control & Closed                                                           => @(c)
+		| e: Expression & when @(context.Trails(parserSpan))                           => @(e)
+
+	// Whether an expression reads the beginning of the statement that follows: a name a
+	// variable has, a member of a type, or a static member a `using static` brought in. It is
+	// what an expression begins with where a declaration does, and builds nothing. Both ways
+	// read nothing, and the second only where the first refused: an optional that matched
+	// nothing would have handed on no value at all.
+	Shadowed : @bool = ?=Heads => @(true) | ?!Heads => @(false)
+
+	// The three beginnings `Shadowed` asks about, each the beginning an expression reads with the
+	// same question: `Name`'s, `Primary`'s type before a member, and a static member's. A recognizer
+	// that builds nothing, so what its guards ask about is the text it read.
+	Heads
+		= ?!Keyword & Word
+		& ( when @(context.Binds(parserText, parserSpan))
+		  | ('.' & NameOnly & when @(context.Nests(parserSpan)))* & when @(context.TypeAhead(parserText, parserSpan)) & '.' & NameOnly
+		  | when @(context.Statics() && context.Reads(parserText, parserSpan)))
 
 	// Which loop a `break` belongs to is the same question a name asks — which block is it
 	// written in — and it is answered the same way: the guard records the extent while the
@@ -1147,6 +1252,10 @@ namespace DotGram.ExpressionLanguage;
 	// written, and `var` is not known until the source is a tree with an element type to ask
 	// for. Two rules rather than two alternatives of one, because a capture only some
 	// alternatives make is nullable in every guard of the rule (§4.2).
+	//
+	// The two forms with `var` ask in their first guard what `Inferred` asks, for the reason it
+	// does: the source and the body were otherwise read again by the next of the three whenever
+	// one refused the text past them.
 	Foreach : @Expression
 		= "foreach" & '(' & type: Type & name: Identifier
 		& when @(context.Declare(type, name, parserSpan)) on fail "Expected a name not declared before."
@@ -1159,7 +1268,7 @@ namespace DotGram.ExpressionLanguage;
 				context.Exit(parserState, parserMarks), context.Again(parserState, parserMarks))))
 
 	ForeachInferred : @Expression
-		= "foreach" & '(' & inferred: Word & when @(inferred == "var") on fail "Expected a type."
+		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && !context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & "in" & source: Expression & ')'
 		& when @(ExpressionParser.Yielded(source) is { } item && context.Declare(item, name, parserSpan)) on fail "Expected a new name over a sequence of a known item type."
 		& body: Statement
@@ -1175,7 +1284,7 @@ namespace DotGram.ExpressionLanguage;
 	// the name stands as an `object` until the body is read again. The loop still records its
 	// scope, since what is declared inside it is looked up by it.
 	ForeachUnsettled : @Expression
-		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan)) on fail "Expected a type."
+		= "foreach" & '(' & inferred: Word & when @(inferred == "var" && context.Unsettled(parserSpan) && !context.Typed(inferred, parserSpan)) on fail "Expected a type."
 		& name: Identifier & "in" & Expression & ')'
 		& when @(context.Declare(typeof(object), name, parserSpan)) on fail "Expected a name not declared before."
 		& Statement
@@ -1784,9 +1893,20 @@ public static partial class ExpressionParser
 	static LambdaExpression Parse(string text, ResolutionScope scope, Type? target, Type? delegated = null)
 	{
 		var state = new State(scope) { Text = text, Target = target, Delegated = delegated };
-		var match = TryParseLambda(text, state);
+		Match<LambdaExpression> match;
 
-		if (match.IsSuccess)
+		try
+		{
+			match = TryParseLambda(text, state);
+		}
+		catch (Exception thrown) when (IsRefusal(thrown) && state.Overread is { } overread)
+		{
+			// What refused after the limit was passed is the limit's doing, whichever
+			// construction it reached first.
+			throw new FormatException(overread, thrown);
+		}
+
+		if (match.IsSuccess && state.Overread is null)
 			return match.Value!;
 
 		// A name nothing declares is refused by `Name`'s guard like anything else, and what
@@ -1850,10 +1970,20 @@ public static partial class ExpressionParser
 		catch (Exception thrown) when (IsRefusal(thrown))
 		{
 			// Where the construction that refused was written, and 0 where nothing recorded one
-			// — which is what this said of every refusal before anything did.
-			return Match<LambdaExpression>.Failed(
-				Outcome.NoMatch, thrown.Message, state.Where < 0 ? 0 : state.Where, null, null);
+			// — which is what this said of every refusal before anything did. A reading whose
+			// lambdas went past what they may be read again is refused for that, below.
+			if (state.Overread is null)
+				return Match<LambdaExpression>.Failed(
+					Outcome.NoMatch, thrown.Message, state.Where < 0 ? 0 : state.Where, null, null);
+
+			// Never returned: the limit's own refusal below takes its place.
+			match = Match<LambdaExpression>.Failed(Outcome.NoMatch, thrown.Message, 0, null, null);
 		}
+
+		// Refused where the reading that went past the limit begins, whatever the parse made of
+		// the rest of the text after it.
+		if (state.Overread is { } overread)
+			return Match<LambdaExpression>.Failed(Outcome.NoMatch, overread, state.RefusedAt, null, null);
 
 		return match.IsSuccess || state.Refused() is not { } refused
 			? match
@@ -2230,6 +2360,7 @@ public static partial class ExpressionParser
 
 		var format    = new StringBuilder();
 		var arguments = new List<Expression>();
+		var counted   = false;
 
 		foreach (var part in parts)
 		{
@@ -2239,7 +2370,33 @@ public static partial class ExpressionParser
 				continue;
 			}
 
-			var match = read(input, part.At, part.Length, context);
+			// A string built again reads its holes again, and a string in one of its holes is
+			// built once for every reading of that hole: each build of a string with holes is
+			// one reading for State.Reread, however many holes it has. Its characters are not
+			// counted: strings nested in holes are read again a level at a time, as deep as they
+			// are written, which costs the square of the depth and no more.
+			if (!counted)
+			{
+				context.Reread(part.At, 0, input.Length);
+				counted = true;
+			}
+
+			// What a hole is read with is the reading's own state, so what that says of the last
+			// `if` read is put back after it (State.Ended).
+			var ended = context.Ended;
+			Match<Expression> match;
+
+			try
+			{
+				match = read(input, part.At, part.Length, context);
+			}
+			finally
+			{
+				context.Ended = ended;
+			}
+
+			if (!match.IsSuccess && context.Overread is { } overread)
+				throw new FormatException(overread);
 
 			if (!match.IsSuccess)
 			{
@@ -3887,7 +4044,11 @@ public static partial class ExpressionParser
 		readonly record struct Scope(int From, int To);
 
 		/// <summary>A variable, the name the text calls it, and where that name was written.</summary>
-		readonly record struct Declaration(int At, string Name, ParameterExpression Variable);
+		/// <remarks>
+		/// <c>Made</c> counts the declarations made before it, the ones taken back included, so
+		/// that a type given to a parameter later is known to be given to this one (<see cref="Bound"/>).
+		/// </remarks>
+		readonly record struct Declaration(int At, string Name, ParameterExpression Variable, int Made);
 
 		/// <summary>Every block read, by where it stood.</summary>
 		/// <remarks>
@@ -3968,6 +4129,16 @@ public static partial class ExpressionParser
 				}
 
 				ordered.Insert(low, scope);
+
+				// The blocks after it move, and what was passed over from them may now pass over
+				// this one: forgotten, which costs no more than the move.
+				if (_passing is { } passing && low < passing.Count)
+				{
+					passing.Insert(low, default);
+
+					for (var after = low + 1; after < passing.Count; after++)
+						passing[after] = default;
+				}
 			}
 
 			return true;
@@ -4016,38 +4187,132 @@ public static partial class ExpressionParser
 			foreach (var one in parameters ?? throw new ArgumentNullException(nameof(parameters)))
 				Holds(Expression.Parameter(typeof(object), one.Name), one.Name, new SourceSpan(one.At, one.Name.Length));
 
-			(_unsettled ??= []).Add(new Pending(at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At)));
+			var unsettled = _unsettled ??= [];
+			var pending   = new Pending(unsettled.Count, at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At));
+
+			unsettled.Add(pending);
+			(_open ??= []).Add(pending.Key);
+
+			var waiting = _waiting ??= [];
+
+			foreach (var place in pending.Parameters)
+			{
+				if (!waiting.TryGetValue(place, out var those))
+					waiting[place] = those = [];
+
+				those.Add(pending);
+			}
+
+			Cover(pending.From, 1);
 
 			return true;
 		}
 
 		/// <summary>The extent a body read by <see cref="Awaits"/> turned out to have.</summary>
+		/// <remarks>
+		/// Every body still open that begins inside the span ends where the span does: the
+		/// lambda's own, and any a reading given up inside it left open. They are found by where
+		/// they begin among the open ones (<see cref="_open"/>) and leave it once they end, so a
+		/// body is settled once and a text of many lambdas does not walk the finished ones again
+		/// at every lambda after them.
+		/// </remarks>
 		internal bool Settles(SourceSpan span)
 		{
-			if (_unsettled is not null)
-				foreach (var one in _unsettled)
-					if (one.To == int.MaxValue && one.From >= span.Start && one.From <= span.Start + span.Length)
-						one.To = span.Start + span.Length;
+			var end = span.Start + span.Length;
+
+			var low  = (long)span.Start << 32;
+			var high = ((long)end << 32) | uint.MaxValue;
+
+			if (_open is not { } open)
+				return true;
+
+			// The body that ends here began last of the open ones, nearly always, and so did any
+			// a reading given up inside it left open: they are taken off the top, which asks for
+			// nothing to be made. Only where a body begins past this one's end is the range looked
+			// for among the rest.
+			while (open.Count > 0 && open.Max >= low && open.Max <= high)
+			{
+				var key = open.Max;
+
+				open.Remove(key);
+
+				Settle(key, end);
+			}
+
+			if (open.Count > 0 && open.Max > high)
+			{
+				var settling = _settling ??= [];
+
+				foreach (var key in open.GetViewBetween(low, high))
+					settling.Add(key);
+
+				foreach (var key in settling)
+				{
+					open.Remove(key);
+
+					Settle(key, end);
+				}
+
+				settling.Clear();
+			}
 
 			return true;
 		}
 
+		/// <summary>A body that was open, ended where the lambda holding it does.</summary>
+		void Settle(long key, int end)
+		{
+			Visited++;
+
+			var one = _unsettled![Pending.Index(key)];
+
+			one.To = end;
+
+			if (!one.Known)
+				Cover(end, -1);
+		}
+
 		/// <summary>Whether a position is in a body read before the lambda holding it has types.</summary>
 		/// <remarks>
+		/// <para>
 		/// What the forms that ask what a value is worth — `var`, `foreach (var …)` — ask first:
 		/// there nothing over the parameters can be built, and the body is read again once it can.
 		/// Known by position, as every extent here is, and marked settled by <see cref="Rebind"/>
 		/// once the parameters have types — which is what tells the first reading of a body from
 		/// the one a call makes, and a lambda nested in a body read again from the one around it,
 		/// whose own parameters are declared afresh there and wait for types of their own.
+		/// </para>
+		/// <para>
+		/// Answered by counting the bodies still waiting that hold the position (<see cref="_covered"/>),
+		/// and not by walking every body written down: a text of many lambdas with a <c>var</c> in
+		/// each walked all the lambdas before it at every one.
+		/// </para>
 		/// </remarks>
 		internal bool Unsettled(SourceSpan at)
 		{
-			return _unsettled is not null && _unsettled.Exists(one => !one.Known && one.From <= at.Start && at.Start < one.To);
+			if (_unsettled is null)
+				return false;
+
+			var covered = _covered ?? Coverage();
+			var count   = 0;
+
+			for (var index = Math.Min(at.Start + 1, covered.Length - 1); index > 0; index -= index & -index)
+			{
+				Visited++;
+
+				count += covered[index];
+			}
+
+			return count > 0;
 		}
 
 		/// <summary>A body read before its lambda has types: where it begins, where it ends, and whose parameters wait.</summary>
-		sealed class Pending(int from, int[] parameters)
+		/// <remarks>
+		/// <paramref name="index"/> is where it stands in <see cref="_unsettled"/>, which is what
+		/// <see cref="Rollback"/> takes back by and what tells two bodies that begin at one place
+		/// apart in <see cref="_open"/>.
+		/// </remarks>
+		sealed class Pending(int index, int from, int[] parameters)
 		{
 			public int From { get; } = from;
 
@@ -4056,36 +4321,181 @@ public static partial class ExpressionParser
 			public int[] Parameters { get; } = parameters;
 
 			public bool Known { get; set; }
+
+			/// <summary>Where it begins and then where it stands: the order of <see cref="_open"/>.</summary>
+			public long Key { get; } = ((long)from << 32) | (uint)index;
+
+			public static int Index(long key)
+			{
+				return (int)(key & uint.MaxValue);
+			}
 		}
 
+		/// <summary>Every body read before its lambda had types, in the order they were read.</summary>
 		List<Pending>? _unsettled;
+
+		/// <summary>The bodies whose end is not known yet, by where they begin (<see cref="Pending.Key"/>).</summary>
+		SortedSet<long>? _open;
+
+		/// <summary>What <see cref="Settles"/> ends, gathered before they leave <see cref="_open"/>.</summary>
+		List<long>? _settling;
+
+		/// <summary>The bodies waiting for types, by the place of each parameter that waits, in the order they were read.</summary>
+		/// <remarks>
+		/// What <see cref="Rebind"/> marks known and then forgets: a body marked known stays known,
+		/// so each is marked once, however often its parameter is given a type again.
+		/// </remarks>
+		Dictionary<int, List<Pending>>? _waiting;
+
+		/// <summary>
+		/// How many bodies still waiting for types hold each position of the text, as a tree of
+		/// sums over the positions (a Fenwick tree): each body adds one where it begins and takes
+		/// it away where it ends.
+		/// </summary>
+		/// <remarks>
+		/// Made the first time <see cref="Unsettled"/> asks, from <see cref="_unsettled"/>, and
+		/// kept up to date after that; where a position falls past its end it is dropped and made
+		/// again, at the size the bodies then need, the next time it is asked.
+		/// </remarks>
+		int[]? _covered;
+
+		/// <summary>The tree <see cref="_covered"/>, made from every body still waiting.</summary>
+		int[] Coverage()
+		{
+			var last = Text?.Length ?? 0;
+
+			foreach (var one in _unsettled!)
+			{
+				Visited++;
+
+				last = Math.Max(last, one.To == int.MaxValue ? one.From : one.To);
+			}
+
+			_covered = new int[last + 2];
+
+			foreach (var one in _unsettled)
+			{
+				if (one.Known)
+					continue;
+
+				Cover(one.From, 1);
+
+				if (one.To != int.MaxValue)
+					Cover(one.To, -1);
+			}
+
+			return _covered!;
+		}
+
+		/// <summary>One more or one fewer body waiting from a position on.</summary>
+		void Cover(int at, int by)
+		{
+			if (_covered is not { } covered)
+				return;
+
+			if (at + 1 >= covered.Length)
+			{
+				_covered = null;
+
+				return;
+			}
+
+			for (var index = at + 1; index < covered.Length; index += index & -index)
+				covered[index] += by;
+		}
+
+		/// <summary>A body that waited for types is no longer counted as waiting.</summary>
+		void Uncover(Pending one)
+		{
+			Cover(one.From, -1);
+
+			if (one.To != int.MaxValue)
+				Cover(one.To, 1);
+		}
+
+		/// <summary>
+		/// How many entries a reading has looked at to answer for the lambdas read before their
+		/// types: what is settled, what is given its types, and what is still read without them.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// The same instrument as <see cref="Places"/>, for the same reason: what a text of many
+		/// lambdas costs is ASSERTED as a count, which is the same on every machine, and not timed
+		/// on a quiet one. A text of n lambdas that say no types looks at a number of entries
+		/// proportional to n; walking every entry written so far at every lambda made it n².
+		/// </para>
+		/// <para>
+		/// Eight bytes on every reading, and an increment on paths that already read an entry.
+		/// </para>
+		/// </remarks>
+		internal long Visited;
 
 		/// <summary>A parameter declared by <see cref="Awaits"/>, given the type it turned out to have.</summary>
 		/// <remarks>
+		/// <para>
 		/// Every declaration of it, since reading the body again reads any lambda nested in it
 		/// again too, and that declares its own parameters a second time at the same place.
+		/// </para>
+		/// <para>
+		/// Not by writing the type into each of them, which walked every declaration in the text
+		/// for every parameter given a type: the latest type given at a place is kept here
+		/// (<see cref="_rebound"/>) with the number of declarations made by then, and a
+		/// declaration at that place made before it reads that type (<see cref="Bound"/>). Every
+		/// type given at the place was written over every declaration there that existed, so
+		/// the latest is what each of them held; one made after it holds its own.
+		/// </para>
 		/// </remarks>
 		void Rebind(Awaited parameter, ParameterExpression typed)
 		{
-			if (_unsettled is not null)
-				foreach (var one in _unsettled)
-					if (Array.IndexOf(one.Parameters, parameter.At) >= 0)
-						one.Known = true;
-
-			if (_declared is null)
-				return;
-
-			for (var at = 0; at < _declared.Count; at++)
-				if (_declared[at].At == parameter.At &&
-					string.Equals(_declared[at].Name, parameter.Name, StringComparison.Ordinal))
+			if (_waiting is not null && _waiting.TryGetValue(parameter.At, out var those))
+			{
+				foreach (var one in those)
 				{
-					_declared[at] = _declared[at] with { Variable = typed };
+					Visited++;
+
+					if (one.Known)
+						continue;
+
+					one.Known = true;
+
+					Uncover(one);
 				}
+
+				those.Clear();
+			}
+
+			(_rebound ??= [])[parameter.At] = new Rebound(parameter.Name, typed, _made);
+		}
+
+		/// <summary>The latest type a parameter was given at a place, and how many declarations had been made by then.</summary>
+		/// <remarks>
+		/// By the place alone: a parameter's place is where its name is written, so every type
+		/// given there is given to the same name.
+		/// </remarks>
+		readonly record struct Rebound(string Name, ParameterExpression Variable, int Made);
+
+		Dictionary<int, Rebound>? _rebound;
+
+		/// <summary>How many declarations this reading has made, the ones taken back included.</summary>
+		int _made;
+
+		/// <summary>The variable a declaration stands for now: its own, or the type its parameter was given since.</summary>
+		ParameterExpression Bound(Declaration declaration)
+		{
+			if (_rebound is not null &&
+				_rebound.TryGetValue(declaration.At, out var rebound) &&
+				declaration.Made < rebound.Made &&
+				string.Equals(declaration.Name, rebound.Name, StringComparison.Ordinal))
+			{
+				return rebound.Variable;
+			}
+
+			return declaration.Variable;
 		}
 
 		bool Holds(ParameterExpression variable, string name, SourceSpan at)
 		{
-			(_declared ??= []).Add(new Declaration(at.Start, name, variable));
+			(_declared ??= []).Add(new Declaration(at.Start, name, variable, _made++));
 
 			if (_byPlace is not null)
 				Index(_declared.Count - 1, name, at.Start);
@@ -4130,6 +4540,7 @@ public static partial class ExpressionParser
 		{
 			_named   = new Dictionary<string, List<int>>(StringComparer.Ordinal);
 			_byPlace = [];
+			_jumps   = null;
 
 			for (var index = 0; index < _declared!.Count; index++)
 				Index(index, _declared[index].Name, _declared[index].At);
@@ -4141,8 +4552,20 @@ public static partial class ExpressionParser
 			if (!_named!.TryGetValue(name, out var places))
 				_named[name] = places = [];
 
-			Place(places, index, at);
-			Place(_byPlace!, index, at);
+			// A place put in between moves every place after it, and what was passed over from
+			// those places may now pass over this one as well: it is all forgotten, which costs no
+			// more than the move. A place written over is the same position, so what was passed
+			// over stays as it was (Find).
+			if (Place(places, index, at, out var low) &&
+				_jumps is not null && _jumps.TryGetValue(name, out var jumps) && low < jumps.Count)
+			{
+				jumps.Insert(low, default);
+
+				for (var after = low + 1; after < jumps.Count; after++)
+					jumps[after] = default;
+			}
+
+			Place(_byPlace!, index, at, out _);
 		}
 
 		/// <summary>A declaration written into an index of places, in the order the text has them.</summary>
@@ -4160,14 +4583,21 @@ public static partial class ExpressionParser
 		/// third readings in between, moving the tail each time.
 		/// </para>
 		/// </remarks>
-		void Place(List<int> places, int index, int at)
+		/// <returns>Whether the place was put in rather than written over, at <paramref name="low"/>.</returns>
+		bool Place(List<int> places, int index, int at, out int low)
 		{
-			var low = From(places, at);
+			low = From(places, at);
 
 			if (low < places.Count && Written(places[low]) == at)
+			{
 				places[low] = index;
-			else
-				places.Insert(low, index);
+
+				return false;
+			}
+
+			places.Insert(low, index);
+
+			return true;
 		}
 
 		/// <summary>Where a place's declaration is written, or past the end for one that is gone.</summary>
@@ -4382,6 +4812,10 @@ public static partial class ExpressionParser
 				_ordered = null;
 			}
 
+			// What a lookup passed over was worked out from those blocks and declarations too.
+			if (_scopes is not null && _scopes.Count > at.Scopes || _declared is not null && _declared.Count > at.Declared)
+				_passed++;
+
 			// The places of declarations that are going come off the tail of the index of them: a
 			// reading given up takes the last of the text back, and those are the last places.
 			// What a rollback leaves behind is read where it is read, never rebuilt here.
@@ -4389,6 +4823,30 @@ public static partial class ExpressionParser
 			{
 				while (_byPlace.Count > 0 && _byPlace[_byPlace.Count - 1] >= at.Declared)
 					_byPlace.RemoveAt(_byPlace.Count - 1);
+			}
+
+			// The bodies that are going leave what finds them as well: the open ones by their key,
+			// the waiting ones off the tail of each parameter's list, where the latest stand, and
+			// the count of the ones that held a position. Bodies that stay are left as they are,
+			// ended and known as a reading given up made them, as they always were.
+			if (_unsettled is not null)
+			{
+				for (var index = _unsettled.Count - 1; index >= at.Unsettled; index--)
+				{
+					var one = _unsettled[index];
+
+					if (one.To == int.MaxValue)
+						_open!.Remove(one.Key);
+
+					foreach (var place in one.Parameters)
+					{
+						if (_waiting!.TryGetValue(place, out var those) && those.Count > 0 && those[those.Count - 1] == one)
+							those.RemoveAt(those.Count - 1);
+					}
+
+					if (!one.Known)
+						Uncover(one);
+				}
 			}
 
 			Truncate(_scopes,    at.Scopes);
@@ -4418,15 +4876,17 @@ public static partial class ExpressionParser
 		/// refused name leaves the reading with nowhere to go, and where it stops after that
 		/// is a fact about the rest of the text rather than about the mistake. `x + y` with
 		/// no `y` gives up at the end of the input, four characters past the word that is
-		/// the reason.
+		/// the reason. A reading refused for reading its lambdas again too often says that
+		/// instead, whatever else it refused: past that point, what the parse refused is the
+		/// limit's doing.
 		/// </remarks>
 		internal string? Refused()
 		{
-			return _refusal;
+			return Overread ?? _refusal;
 		}
 
 		/// <summary>Where what <see cref="Refused"/> speaks of was written.</summary>
-		internal int RefusedAt => _refusedAt;
+		internal int RefusedAt => _overreadAt >= 0 ? _overreadAt : _refusedAt;
 
 		// ── What a name written as a type means ─────────────────────────────────────
 
@@ -4497,6 +4957,91 @@ public static partial class ExpressionParser
 		/// delegate called as `f(x)` is called even where a `using static` offers an `f` that would
 		/// fit. So this guard runs only where the reading would otherwise have refused outright.
 		/// </remarks>
+		/// <summary>An `if` just read ended with a bare expression, whose `;` a statement takes.</summary>
+		/// <remarks>
+		/// <para>
+		/// The grammar reads an `if` once whether it stands as a statement or as a value, and the
+		/// two readings differ only in how it ends (`If`). What the place it stands in has to know
+		/// is said here by the guard at the end of the way the `if` took, and asked by the guard
+		/// right after it, before anything else is read: <see cref="Bare"/>, <see cref="Owns"/> and
+		/// <see cref="Valued"/>. It is a fact about the text that ends at that position, kept with
+		/// the position, so a record for another place answers nothing.
+		/// </para>
+		/// <para>
+		/// Not a value of the rule, which would say the same thing: a guard that asks for a value
+		/// has it built while the text is read, and on the tape that would build every `if` before
+		/// the parse has accepted.
+		/// </para>
+		/// </remarks>
+		internal bool Trails(SourceSpan span)
+		{
+			_ending = new Ending(span.End, Bare: true, Owned: false, Statement: false);
+
+			return true;
+		}
+
+		/// <summary>An `if` just read ended otherwise: with a block, a loop, a statement's own `;`.</summary>
+		/// <remarks>
+		/// <paramref name="shadowed"/> is true where the last branch is a statement that an
+		/// expression reads the beginning of (`Shadowed`): where a value is wanted, the expression
+		/// would have been read there and the text would not go on, so the `if` is a statement only.
+		/// </remarks>
+		internal bool Closes(SourceSpan span, bool shadowed)
+		{
+			_ending = new Ending(span.End, Bare: false, Owned: false, Statement: shadowed);
+
+			return true;
+		}
+
+		/// <summary>An `if` just read took the statement's way, which a value position takes as it is.</summary>
+		/// <remarks>
+		/// Its last branch was read as a statement's, so the `;` after a bare expression there is
+		/// the `if`'s own wherever it stands.
+		/// </remarks>
+		internal bool Stands(SourceSpan span)
+		{
+			_ending = new Ending(span.End, _ending.Bare, Owned: _ending.Bare, Statement: false);
+
+			return true;
+		}
+
+		/// <summary>Whether the `if` that ends here, standing as a statement, owns the `;` after it.</summary>
+		internal bool Bare(SourceSpan span)
+		{
+			return _ending.At == span.End && _ending.Bare;
+		}
+
+		/// <summary>Whether the `if` that ends here, standing where a value is wanted, owns the `;` after it.</summary>
+		internal bool Owns(SourceSpan span)
+		{
+			return _ending.At == span.End && _ending.Owned;
+		}
+
+		/// <summary>Whether the `if` that ends here is a value where one is wanted.</summary>
+		internal bool Valued(SourceSpan span)
+		{
+			return _ending.At != span.End || !_ending.Statement;
+		}
+
+		/// <summary>How the last `if` read ended: where, and the three things said of it.</summary>
+		internal readonly record struct Ending(int At, bool Bare, bool Owned, bool Statement);
+
+		/// <summary>The record above, kept across a reading of another part of the text.</summary>
+		/// <remarks>
+		/// A construction may read text again — a lambda's body once its types are known, a hole of an
+		/// interpolated string — and on the immediate carrier it runs between the guard that ends an
+		/// `if` and the guard after it that asks: an `if` whose last branch is a lambda is built, and
+		/// the body read, before the statement around it asks whether the `;` is the `if`'s. An `if`
+		/// in that body may end where the outer one does, so the reading puts back what it found.
+		/// </remarks>
+		internal Ending Ended
+		{
+			get { return _ending; }
+			set { _ending = value; }
+		}
+
+		Ending _ending = new(-1, Bare: false, Owned: false, Statement: false);
+
 		/// <summary>Whether a `using static` stands at all, asked before anything is read.</summary>
 		/// <remarks>
 		/// A guard that reads nothing may stand first in a way, and this one is here so that a text
@@ -4694,6 +5239,36 @@ public static partial class ExpressionParser
 			}
 
 			return true;
+		}
+
+		/// <summary>Whether a declaration beginning with this word declares a variable of the type it names.</summary>
+		/// <remarks>
+		/// What a type read where a declaration begins asks of its word (`NamedType`): that it names a
+		/// type, and that no variable of that name is in reach. Asked by the forms with `var`, which
+		/// stand aside where a type named `var` is what the text means, as in C#.
+		/// </remarks>
+		internal bool Typed(string name, SourceSpan at)
+		{
+			return !Binds(name, at) && Resolves(name);
+		}
+
+		/// <summary>Whether a dotted name read so far names a type a member may be read of.</summary>
+		/// <remarks>
+		/// What `NamedType` asks of a name with no type arguments where `Primary` reads a type before a
+		/// member — that its head is no variable, and that it is a type — asked of the text the name was
+		/// read as, whose parts may have spaces about their dots.
+		/// </remarks>
+		internal bool TypeAhead(string text, SourceSpan at)
+		{
+			if (text is null)
+				throw new ArgumentNullException(nameof(text));
+
+			var parts = text.Split('.');
+
+			for (var index = 0; index < parts.Length; index++)
+				parts[index] = parts[index].Trim();
+
+			return !Binds(parts[0], at) && Resolves(string.Join(".", parts));
 		}
 
 		/// <summary>Whether this name is a type here, asked while the text is read (§8.1).</summary>
@@ -5157,31 +5732,108 @@ public static partial class ExpressionParser
 			while (places.Count > 0 && places[places.Count - 1] >= (_declared?.Count ?? 0))
 				places.RemoveAt(places.Count - 1);
 
+			List<Jump>? jumps = null;
+
+			if (_jumps is not null && _jumps.TryGetValue(name, out jumps) && jumps.Count > places.Count)
+				jumps.RemoveRange(places.Count, jumps.Count - places.Count);
+
 			// From the use backwards, and not from the end of the text backwards. The places are in
 			// the order the text writes them, so everything declared after the use lies past this
 			// point and none of it has to be read: over 200 blocks each declaring the same name it
 			// was 199,400 places passed over of the 204,230 read, which is the text squared.
-			for (var index = From(places, use + 1) - 1; index >= 0; index--)
+			var top   = From(places, use + 1) - 1;
+			var index = top;
+			var ends  = int.MinValue;
+			var found = default(ParameterExpression);
+
+			while (index >= 0)
 			{
+				// Passed over before, by a lookup from here, and every place it passed over ends
+				// before this use: none of them is in scope here either.
+				if (jumps is not null && index < jumps.Count && jumps[index].Passed == _passed && jumps[index].Ends <= use)
+				{
+					var jump = jumps[index];
+
+					ends  = Math.Max(ends, jump.Ends);
+					index = jump.To;
+
+					continue;
+				}
+
 				Places++;
 
 				var declaration = _declared![places[index]];
 
 				if (declaration.At > use ||
 					!string.Equals(declaration.Name, name, StringComparison.Ordinal))
+				{
+					ends = int.MaxValue;
+					index--;
+
 					continue;
+				}
 
 				// Declared in a block this use is not inside: the other branch of the same
 				// choice, the block before this one. Not a shadow and not an error — simply
 				// not a name that is in scope here.
 				if (Holding(declaration.At) is { } held && (held.From > use || held.To <= use))
-					continue;
+				{
+					ends = Math.Max(ends, held.From > use ? int.MaxValue : held.To);
+					index--;
 
-				return declaration.Variable;
+					continue;
+				}
+
+				found = Bound(declaration);
+
+				break;
 			}
 
-			return null;
+			// What this lookup passed over, kept at the place it began from, so that the next one
+			// from there or after goes past all of it in one step: a name declared in each of n
+			// lambdas side by side was otherwise looked back over n times n.
+			if (index < top && ends < int.MaxValue)
+			{
+				if (jumps is null)
+					(_jumps ??= new Dictionary<string, List<Jump>>(StringComparer.Ordinal))[name] = jumps = [];
+
+				while (jumps.Count <= top)
+					jumps.Add(default);
+
+				jumps[top] = new Jump(index, ends, _passed);
+			}
+
+			return found;
 		}
+
+		/// <summary>
+		/// Places a lookup passed over: from the place it began at down to <paramref name="To"/>,
+		/// not including it, every declaration stood in a block ending at <paramref name="Ends"/> or before.
+		/// <see cref="Holding"/> keeps the same of the blocks it walks over, each ending there or before.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A place passed over is one whose innermost block ends at or before the use, and that stays
+		/// so for any later use: a block that is found holding a place is kept (<see cref="_holding"/>),
+		/// and a block recorded later holds it only from outside the one found. A place written over
+		/// is the same position and so the same block. What does change it is a reading given up,
+		/// which takes blocks and declarations back, and that is what <paramref name="Passed"/> is
+		/// for: a jump from before the last such reading is not read (<see cref="_passed"/>). A place
+		/// put in between moves the places after it, and their jumps are forgotten where it is put.
+		/// </para>
+		/// <para>
+		/// A place whose declaration is not of this name, or written after the use, is passed over
+		/// as the walk always did, but a jump over it ends nowhere, so it is never taken: such a place
+		/// is one a reading given up left behind, and what it will hold next is not known.
+		/// </para>
+		/// </remarks>
+		readonly record struct Jump(int To, int Ends, int Passed);
+
+		/// <summary>The jumps of each name, beside its places in <see cref="_named"/>.</summary>
+		Dictionary<string, List<Jump>>? _jumps;
+
+		/// <summary>How many readings given up have taken blocks or declarations back; a jump is good only within one.</summary>
+		int _passed = 1;
 
 		/// <summary>The nearest declaration of a name before a use, by reading what is written down.</summary>
 		/// <remarks>
@@ -5213,7 +5865,7 @@ public static partial class ExpressionParser
 				if (Holding(declaration.At) is { } held && (held.From > use || held.To <= use))
 					continue;
 
-				found = declaration.Variable;
+				found = Bound(declaration);
 				wrote = declaration.At;
 			}
 
@@ -5282,7 +5934,11 @@ public static partial class ExpressionParser
 			// position cost the blocks, and a text of n blocks with n names cost n².
 
 			if (_ordered is null)
+			{
 				Places += scopes.Count;
+
+				_passing = null;
+			}
 
 			var ordered = _ordered ??= Ordered(scopes);
 
@@ -5305,20 +5961,55 @@ public static partial class ExpressionParser
 				}
 			}
 
-			for (var at = last; at >= 0; at--)
+			// Walked back over the blocks that end before the position, and what was walked over is
+			// kept where the walk began (Jump, as Find keeps it), so that a position no block holds,
+			// asked about again, or one past it, does not walk the same blocks again: a declaration
+			// after many blocks and before one more was otherwise walked back from at every use.
+			var passing = _passing;
+			var at      = last;
+			var ends    = int.MinValue;
+			var found   = default(Scope?);
+
+			while (at >= 0)
 			{
+				if (passing is not null && at < passing.Count && passing[at].Passed == _passed && passing[at].Ends <= position)
+				{
+					ends = Math.Max(ends, passing[at].Ends);
+					at   = passing[at].To;
+
+					continue;
+				}
+
 				Places++;
 
 				if (position < ordered[at].To)
 				{
+					found = ordered[at];
+
 					(_holding ??= [])[position] = ordered[at];
 
-					return ordered[at];
+					break;
 				}
+
+				ends = Math.Max(ends, ordered[at].To);
+				at--;
 			}
 
-			return null;
+			if (at < last)
+			{
+				passing = _passing ??= [];
+
+				while (passing.Count <= last)
+					passing.Add(default);
+
+				passing[last] = new Jump(at, ends, _passed);
+			}
+
+			return found;
 		}
+
+		/// <summary>What <see cref="Holding"/> walked over, beside the blocks in <see cref="_ordered"/>.</summary>
+		List<Jump>? _passing;
 
 		/// <summary>The innermost of these extents holding a position, or none.</summary>
 		Scope? Innermost(List<Scope>? among, int position)
@@ -5504,10 +6195,24 @@ public static partial class ExpressionParser
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
-				var match = read(text, body.At, body.Length, this);
+				Reread(body.At, body.Length, text.Length);
 
+				var ended = Ended;
+				Match<Expression> match;
+
+				try
+				{
+					match = read(text, body.At, body.Length, this);
+				}
+				finally
+				{
+					Ended = ended;
+				}
+
+				// A body refused because a lambda inside it went past the limit says so, and not
+				// what the parse saw after the build that refused.
 				if (!match.IsSuccess)
-					throw new FormatException(match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));
+					throw new FormatException(Overread ?? match.Error + " at " + match.Position.ToString(CultureInfo.InvariantCulture));
 
 				if (match.Length != body.Length)
 					throw new FormatException(
@@ -5517,6 +6222,74 @@ public static partial class ExpressionParser
 				return Expression.Lambda(Returned(match.Value!, own), taken);
 			});
 		}
+
+		/// <summary>
+		/// One more reading of <paramref name="read"/> characters of the text that have been read
+		/// before, refused once there are more of them than a text of <paramref name="length"/>
+		/// characters allows.
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// A lambda whose parameters say no types is read again for every type a call could give
+		/// them, and a lambda inside its body is read again for every reading of the body around
+		/// it. Where each call has one type to give, that is one reading a lambda; where calls
+		/// have two and the lambdas nest, it is two readings of the innermost for every level
+		/// above it, which C# itself pays as well. The readings are counted here and the text
+		/// is refused past a quarter of its length and 32 more, which nothing written by hand
+		/// comes near: every reading is a lambda's, and a lambda with the call that takes it
+		/// is longer than four characters.
+		/// </para>
+		/// <para>
+		/// An interpolated string reads its holes where it is built, and a string inside a hole
+		/// is built again for every reading of the hole, so a build of a string with holes is
+		/// counted as one reading as well — one for the whole string, however many holes it has.
+		/// </para>
+		/// <para>
+		/// A reading costs what it reads, so the characters of the bodies read again are counted
+		/// as well, and refused past 128 times the text's length: a few readings of a long body
+		/// cost as much as many of a short one. A lambda read once is read again only by the lambdas around
+		/// it, so a nest of such lambdas reads about half the text again for every level of it,
+		/// and one of 64 levels, two lambdas a level, stays at half of that.
+		/// </para>
+		/// <para>
+		/// Counted over the whole reading, nested ones included, and never taken back by
+		/// <see cref="Rollback"/>: it counts work done, which a reading given up has done all
+		/// the same. Once refused, every reading after it is refused before it begins, so what
+		/// is left of the parse costs what a parse with no lambdas would.
+		/// </para>
+		/// </remarks>
+		internal void Reread(int at, int read, int length)
+		{
+			if (_overreadAt < 0)
+			{
+				_rereads++;
+				_reread += read;
+
+				if (_rereads <= length / 4 + 32 && _reread <= 128L * length)
+					return;
+
+				_overreadAt = at;
+			}
+
+			throw new FormatException(TooManyRereads);
+		}
+
+		/// <summary>What to say of a reading refused by <see cref="Reread"/>, or null where none was.</summary>
+		internal string? Overread => _overreadAt < 0 ? null : TooManyRereads;
+
+		const string TooManyRereads =
+			"A lambda whose parameters say no types is read again for each type a call could give them and for each " +
+			"reading of a lambda around it, and the lambdas in this text would be read again more often than a text this " +
+			"long allows. Give their parameters their types: '(int x) => ...' rather than 'x => ...'.";
+
+		/// <summary>How many times a piece of the text was read again, nested readings included.</summary>
+		int _rereads;
+
+		/// <summary>How many characters those readings read, nested readings included.</summary>
+		long _reread;
+
+		/// <summary>Where the reading that went past the limit would have begun, or -1 while none has.</summary>
+		int _overreadAt = -1;
 
 		/// <summary>Whether this reading made a lambda that waits for its types.</summary>
 		bool _deferred;
@@ -5831,7 +6604,7 @@ public static partial class ExpressionParser
 						continue;
 
 					if (Holding(where) is { From: var holds } && holds == from && !Redeclared(declared, index))
-						variables.Add(declared[index].Variable);
+						variables.Add(Bound(declared[index]));
 				}
 			}
 			else if (_byPlace is { } places)
@@ -5854,7 +6627,7 @@ public static partial class ExpressionParser
 					if (Holding(where) is { From: var holder } && holder == from &&
 						!Redeclared(declared, index))
 					{
-						variables.Add(declared[index].Variable);
+						variables.Add(Bound(declared[index]));
 					}
 				}
 			}
@@ -5876,10 +6649,10 @@ public static partial class ExpressionParser
 
 		/// <summary>Whether the same declaration is written down again after this one.</summary>
 		/// <remarks>
-		/// A declaration is read more than once where the text is: an `if` with no `else` reads
-		/// its branch as each of its two forms, and a body whose lambda had no types is read
-		/// before it has them and again after. That is one variable, not one per reading — the
-		/// one written last, which is the one <see cref="Find"/> hands every use of the name.
+		/// A declaration is read more than once where the text is: a body whose lambda had no
+		/// types is read before it has them and again after. That is one variable, not one per
+		/// reading — the one written last, which is the one <see cref="Find"/> hands every use of
+		/// the name.
 		/// </remarks>
 		bool Redeclared(List<Declaration> declared, int index)
 		{

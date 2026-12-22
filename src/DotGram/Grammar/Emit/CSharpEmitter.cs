@@ -86,9 +86,6 @@ static partial class CSharpEmitter
 				? ""
 				: string.Join(", ", kept.Select(rule => "'" + graph.Origin(rule).Name + "'").Distinct());
 
-			if (pair.Shape == "?=")
-				why ??= "a reading inside a lookahead is not remembered, and the look reads the nest again outside it";
-
 			var shape = pair.Shape switch
 			{
 				"?"  => $"reads its optional (alternative {pair.First}) and what follows it (alternative {pair.Second})",
@@ -109,7 +106,7 @@ static partial class CSharpEmitter
 				? $"'{pair.Rule.Name}' {shape}, and after {pair.Witness} both read the same text through the recursion " +
 				  "the rule stands in before the first can be refused: a nest of that text would be read once per " +
 				  $"alternative at every level, doubling with the depth. The parser remembers where {names} {(kept.Count > 1 ? "succeed" : "succeeds")}, " +
-				  "which both alternatives enter at the same token, and reads every level once, at a store at each success of " +
+				  $"which both alternatives enter at the same token, and reads every level {(pair.Shape == "?=" ? "once inside the look and once after it" : "once")}, at a store at each success of " +
 				  $"{(kept.Count > 1 ? "those rules" : "that rule")} inside the earlier alternative and 8 bytes a token for {(kept.Count > 1 ? "each" : "it")}. " +
 				  "Written to read the shared text once it would need no memo: " + remedy + guarded
 				: $"'{pair.Rule.Name}' {shape}, and after {pair.Witness} both read the same text through the recursion " +
@@ -3493,6 +3490,30 @@ static partial class CSharpEmitter
 							$"{reader}(text, {begins}" +
 							$"{hands.Replace("out var recognized", "out recognized")})",
 							declare: false);
+
+						// A guard, written only where a call gives back (Machine.EmitCall): the quiet reading gives
+						// back nothing a call of a rule the engine scans first recorded where it matched, so in theory
+						// it could get further than the recording reading and shut doors that reading never got to.
+						// In practice it does not: what a call gave back lies inside its span and the reading goes on
+						// from the end of it, where the recording reading refuses too. Were it to, the recording
+						// reading is made once more, its doors no further than where the quiet one got: a turn tried
+						// below that refuses where it stands, so it says what a reading with every door open says.
+						if (direct && tracing is null && compiled.Machine.Gives)
+						{
+							file.Line();
+
+							using (file.Block("if (end < 0 && failure.Position < failure.Doors)"))
+							{
+								if (rewinds)
+									file.Line("context.Rollback(mark);");
+
+								file.Line($"failure = {Again(unasked)};");
+								Reads(
+									$"{reader}(text, {begins}" +
+									$"{hands.Replace("out var recognized", "out recognized")})",
+									declare: false);
+							}
+						}
 					}
 
 					file.Line();

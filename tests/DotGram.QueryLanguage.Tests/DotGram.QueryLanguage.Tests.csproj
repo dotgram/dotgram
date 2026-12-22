@@ -36,4 +36,9 @@
 		<ProjectReference Include="..\..\src\DotGram.QueryLanguage\DotGram.QueryLanguage.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+		<!-- How the one timed guard here reads a time that a loaded machine cannot decide. -->
+		<Compile Include="..\DotGram.Tests\OwnClock.cs" Link="Shared\OwnClock.cs" />
+	</ItemGroup>
+
 </Project>

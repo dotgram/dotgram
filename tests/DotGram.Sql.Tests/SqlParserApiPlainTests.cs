@@ -51,8 +51,10 @@ public abstract class SqlParserApiPlainTests(ITestOutputHelper output, int part)
 	[Theory]
 	[InlineData(StandardSqlVersion.Sql2023)]
 	[InlineData(StandardSqlVersion.Sql92)]
-	public void Standard_entries_answer_as_the_static_entries_do(StandardSqlVersion version)
+	public void Standard_entries_answer_as_the_static_entries_do(object asked)
 	{
+		var version = (StandardSqlVersion)asked;
+
 		var all   = TestStrings(typeof(SqlStandardParserTests), typeof(SqlStandardTreeTests), typeof(SqlStandardEntryTests), typeof(Sql92ParserTests), typeof(Sql92TreeTests))
 			.Concat(CorpusBatches().SelectMany(static batch => batch.Split(';')).Select(static piece => piece.Trim()).Where(static piece => piece.Length > 0))
 			.Distinct(StringComparer.Ordinal)

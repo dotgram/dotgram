@@ -34,7 +34,7 @@ namespace DotGram.Sql;
 /// in a minor release before 1.0, and a member added breaks every such type until it implements it.
 /// </para>
 /// </remarks>
-public interface ISqlParser
+internal interface ISqlParser
 {
 	/// <summary>
 	/// The dialect this parser reads.
@@ -260,7 +260,7 @@ public interface ISqlParser
 /// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
 /// it.
 /// </remarks>
-public interface ITransactSqlParser : ISqlParser
+internal interface ITransactSqlParser : ISqlParser
 {
 	/// <summary>
 	/// The level this parser reads; the newest one where it was asked for <see cref="TransactSqlVersion.Latest"/>.
@@ -276,7 +276,7 @@ public interface ITransactSqlParser : ISqlParser
 /// it. Its trees carry no span: the
 /// standard's grammars have no located reading yet, so <see cref="SqlParserOptions.Locations"/> changes nothing here.
 /// </remarks>
-public interface IStandardSqlParser : ISqlParser
+internal interface IStandardSqlParser : ISqlParser
 {
 	/// <summary>
 	/// The edition this parser reads; the newest one where it was asked for <see cref="StandardSqlVersion.Latest"/>.
@@ -291,7 +291,7 @@ public interface IStandardSqlParser : ISqlParser
 /// Members may be added in a minor release before 1.0, which breaks a type written outside DotGram.Sql that implements
 /// it.
 /// </remarks>
-public interface IPostgreSqlParser : ISqlParser
+internal interface IPostgreSqlParser : ISqlParser
 {
 	/// <summary>
 	/// The version this parser reads.

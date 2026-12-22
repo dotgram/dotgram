@@ -1426,7 +1426,10 @@ written.
 
 **The two are not written the same way, and the difference is the point.** `Sum`
 recurses on the left, and §4.3 rewrites a left-recursive rule into a loop over its tails
-— so the operand at the head is read once however many alternatives there are. `Power`
+— so the operand at the head is read once however many alternatives there are. Where
+alternatives share a leading operand the generator may likewise read it once for all of them,
+so a hook reached from it may run fewer times than the grammar as written suggests; how many
+times a hook runs is not promised. `Power`
 recurses on the right, where there is no such rewrite, and the obvious form
 
 ```dotgram
@@ -2046,12 +2049,12 @@ entry at the same token is answered without reading, and every level is read onc
 costs is a store at each success of that rule of four tokens or more while the reader is
 inside the earlier alternative of the choice — it counts them, so a success is stored while
 an earlier alternative is being read, whether or not it wins, and not otherwise — and 8 bytes
-a token for it; where some flagged alternative
+a token for it. A positive lookahead is one of the readings the choice may stand on: where it reads a rule of the recursion whole, `?=A`, followed by the same recursion read again, the rule's success read inside the lookahead is stored too, so the reading after the lookahead reads each level once more and the nest costs its depth, and the message says so. Where some flagged alternative
 is read in place rather than called, or stands in a clone of its rule the reader could not
 match to the choice the analysis named, every success is stored, and the carriers report says
 so. Over characters, carried deferred, in a trace build, where a
-construction may throw, inside a lookahead and for a rule that reaches its context nothing is
-remembered, and the message says so: there the shape costs its depth's power until the grammar
+construction may throw, and for a rule that reaches its
+context nothing is remembered, and the message says so: there the shape costs its depth's power until the grammar
 is rewritten.
 
 The rewrite needs no memo and is what the message shows. Factor the prefix the alternatives
@@ -4231,9 +4234,11 @@ ordinary C# rules.
   and the text. A reader over tokens remembers where a recursive rule failed — and, for the
   rules §4.7 names, where it succeeded and what it built — and answers the next entry there
   without reading it again (§6.5), which holds only if asking again could not have answered
-  otherwise. A hook may still read `context` by that name, which the generator
-  can see: a rule that reaches one is read again every time. So is what a rule that only
-  forwards others (§4.3) comes to twice — written twice among its alternatives, or through two
+  otherwise. For the remembered failure above and for a rule that only forwards
+  others (§4.3) — and only for those, not for alternatives that share a leading operand — a
+  hook may still read `context` by that name, which the generator can see: a rule that
+  reaches one is read again every time. So is what a rule that only forwards others comes to
+  twice — written twice among its alternatives, or through two
   rules it forwards to: where any `when`, `switch`, `=>` or recognizer of the grammar is handed
   `context`, it is read once for every way to it, in the order written; where none is, a second
   reading from the same place could only fail as the first did, and may be left out. State

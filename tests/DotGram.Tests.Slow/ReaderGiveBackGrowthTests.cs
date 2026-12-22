@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 
@@ -182,19 +181,21 @@ public sealed class ReaderGiveBackGrowthTests
 		return (long)calls.GetValue(null)!;
 	}
 
-	/// <summary>Milliseconds a refusal, read again until <paramref name="least"/> milliseconds have passed.</summary>
+	/// <summary>Milliseconds a refusal, read again until <paramref name="least"/> milliseconds of its own have passed (<see cref="OwnClock"/>).</summary>
 	static double Clock(Type parser, string text, double least)
 	{
-		var watch = Stopwatch.StartNew();
+		var mark  = OwnClock.Start();
 		var calls = 0;
+		var spent = 0.0;
 
 		do
 		{
 			Accepts(parser, text);
 			calls++;
+			spent = OwnClock.Since(mark).Own.TotalMilliseconds;
 		}
-		while (watch.Elapsed.TotalMilliseconds < least);
+		while (spent < least);
 
-		return watch.Elapsed.TotalMilliseconds / calls;
+		return spent / calls;
 	}
 }

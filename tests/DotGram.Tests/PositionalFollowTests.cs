@@ -421,6 +421,9 @@ public sealed class PositionalFollowTests
 				if (text == "View")
 					found.Add($"{name}:{Line(identifier)}: names Continuation.View");
 
+				if (text == "Reordering" && !Reorders(identifier))
+					found.Add($"{name}:{Line(identifier)}: `{identifier.Parent}` reads the view for a proof that reorders outside Determinism.Of");
+
 				if (text != "Taught")
 					continue;
 
@@ -437,6 +440,25 @@ public sealed class PositionalFollowTests
 		static int Line(Microsoft.CodeAnalysis.SyntaxNode node)
 		{
 			return node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+		}
+
+		// Whether a read of the view for a proof that reorders (`Continuation.Reordering`) is handed to
+		// the one such proof there is: whether a shared operand has one reading, `Determinism.Of`.
+		static bool Reorders(Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax reordering)
+		{
+			return reordering.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax access &&
+				access.Name == reordering &&
+				access.Parent is Microsoft.CodeAnalysis.CSharp.Syntax.ArgumentSyntax
+				{
+					Parent.Parent: Microsoft.CodeAnalysis.CSharp.Syntax.InvocationExpressionSyntax
+					{
+						Expression: Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax
+						{
+							Name.Identifier.ValueText: "Of",
+							Expression: Microsoft.CodeAnalysis.CSharp.Syntax.IdentifierNameSyntax { Identifier.ValueText: "Determinism" },
+						},
+					},
+				};
 		}
 
 		// The method a read of the view is handed to, where it is one: `x.Taught` or `x.Taught.Plain`

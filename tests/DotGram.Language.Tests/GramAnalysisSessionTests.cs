@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using DotGram.Tests;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -91,7 +93,7 @@ public sealed class GramAnalysisSessionTests
 
 		session.Document(host.Current);
 
-		Assert.True(raised.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), left => raised.Wait(left, TestContext.Current.CancellationToken)));
 		Assert.Equal(main.ManagedThreadId, thread);
 	}
 

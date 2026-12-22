@@ -12,6 +12,10 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageTags>parser;parser-generator;grammar;source-generator;roslyn;analyzer;codegen;dsl;csharp</PackageTags>
 
+		<!-- This version's section of RELEASE-NOTES.md is longer than the 35,000 characters
+		     nuget.org takes, so the package points at the file as it stands at the version's tag. -->
+		<PackageReleaseNotes>The release notes of DotGram $(Version): https://github.com/dotgram/dotgram/blob/v$(Version)/src/DotGram/RELEASE-NOTES.md</PackageReleaseNotes>
+
 		<!-- The symbols inside the assembly rather than beside it. When the generator fails
 		     in somebody else's build — GRAM0001, with the exception in the message — the
 		     stack trace has line numbers without a symbol server to fetch them from. -->

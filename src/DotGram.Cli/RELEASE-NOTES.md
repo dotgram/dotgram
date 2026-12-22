@@ -1,8 +1,15 @@
-﻿0.4.0 (unreleased). Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
+﻿0.4.0
+
+Since 0.3.0. A native executable of the tool, for a .gram, beside the .NET tool.
 
 NEW
 
 - The native executable: dotgram (dotgram.exe on Windows), one file per platform (linux-x64, linux-arm64, win-x64, win-arm64, osx-x64, osx-arm64), compiled ahead of time and attached, as an archive per platform, to the GitHub release of the version. It needs no .NET and no SDK (on Linux, the system's ICU library, as .NET itself does), and generates a .gram as the .NET tool does: the same options, output, messages and exit codes, in a fraction of the time (a small grammar in about 0.2 s against 2.4 s, measured on Linux x64 on a busy machine: directions, not benchmarks). It reads a .gram and not a project: a project is answered with exit 3, pointing at the .NET tool, since a project brings its other source generators and an executable compiled ahead of time cannot load them. Its Unicode tables (GRAM0007) are those of .NET 10, which it is built with, where the .NET tool uses the newest runtime installed: generate a grammar whose names use a letter that a later Unicode version added with the .NET tool. The .NET tool (dotnet tool install DotGram.Cli) is as it was. docs/cli.md, "Two distributions".
+
+FIXED
+
+- dotnet dotgram generate shows its progress lines and summary whatever DotGramReportGeneration the project sets, and where the project's value is not one the property takes, reports GRAM0013 itself, at the severity the build gives it; before, it handed the value on, said GRAM0013 and had no summary to show.
+- Stopping the tool (Ctrl+C) while it reads a project no longer lets it start the next MSBuild process it had to ask: a stop that came between two of them found nothing to end, and the next one ran on.
 
 0.3.0
 

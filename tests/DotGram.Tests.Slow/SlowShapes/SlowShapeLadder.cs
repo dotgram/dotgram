@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime;
 using System.Threading;
 
 using Xunit;
@@ -106,20 +106,63 @@ static class SlowShapeLadder
 	/// milliseconds of rounds, until three rounds in a row bring nothing more than 5% lower.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// One reading a size let one spike decide the exponent: a collection or another process landing on
 	/// the largest reading made a linear row read 2.0, and on a middle one made it read below zero. A
 	/// quadratic term is in every round, so the fewest of enough rounds is the reading's cost and a row
 	/// that grows is still seen growing. The entries are the same in every round.
+	/// </para>
+	/// <para>
+	/// Every round after the first is read with the collector held off, for twice what the first round
+	/// allocated. A collection that lands in a deep reading walks the whole stack, so it costs in
+	/// proportion to the depth: in a nest 18,700 elements deep a collection of the youngest generation
+	/// took 14 to 70 ms against a reading of 20 ms, and twice as deep 12 to 120 ms against 42. The thread
+	/// that reaches the allocation budget does that work itself, so it is in the time the thread ran,
+	/// which the clock never reads below. Where the budget is small enough for a collection to land in
+	/// every round, as on CI runners, the largest sizes read their depth twice over and a linear row read
+	/// 1.32. That cost is the collector's and the machine's, not the reading's; what the reading allocates
+	/// is paid for in the reading either way.
+	/// </para>
+	/// <para>
+	/// Should a reading outgrow the region, the runtime collects and ends it, and that round is timed as
+	/// before: the fewest of the rounds is still the reading's cost.
+	/// </para>
 	/// </remarks>
 	static (long Entries, double Milliseconds) Settled(Type parser, string entry, string text, bool accepted)
 	{
+		var before = GC.GetTotalAllocatedBytes(precise: true);
+
 		var (count, best, _) = Count(parser, entry, text, accepted);
 
+		var region = (GC.GetTotalAllocatedBytes(precise: true) - before) * 2 + RegionMargin;
 		var steady = 0;
 
 		for (var round = 1; round < MaxRounds && steady < 3 && best <= GiveUpMilliseconds; round++)
 		{
-			var (again, milliseconds, _) = Count(parser, entry, text, accepted);
+			bool held;
+
+			try
+			{
+				held = GC.TryStartNoGCRegion(region);
+			}
+			catch (ArgumentOutOfRangeException)
+			{
+				// More than the runtime can set aside: the round is timed with the collector free to run.
+				held = false;
+			}
+
+			long   again;
+			double milliseconds;
+
+			try
+			{
+				(again, milliseconds, _) = Count(parser, entry, text, accepted);
+			}
+			finally
+			{
+				if (held && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion)
+					GC.EndNoGCRegion();
+			}
 
 			Assert.Equal(count, again);
 
@@ -136,6 +179,9 @@ static class SlowShapeLadder
 
 	/// <summary>The most readings a size of a row held by its time is read for.</summary>
 	const int MaxRounds = 15;
+
+	/// <summary>What a round's region of no collections sets aside beyond twice the first round's allocations, for what the hand-off to a thread allocates around it.</summary>
+	const long RegionMargin = 16 * 1024 * 1024;
 
 	/// <summary>Checks a ladder against what is held of its input, and says what it found.</summary>
 	public static void Hold(SlowShape shape, SlowInput input, SlowLadder ladder, Action<string> write)
@@ -204,10 +250,10 @@ static class SlowShapeLadder
 		{
 			try
 			{
-				var watch = Stopwatch.StartNew();
+				var mark = OwnClock.Start();
 
 				match   = read.Invoke(null, [text]);
-				elapsed = watch.Elapsed;
+				elapsed = OwnClock.Since(mark).Own;
 			}
 			catch (Exception e)
 			{

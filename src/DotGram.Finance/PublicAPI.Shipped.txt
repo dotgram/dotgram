@@ -36579,19 +36579,19 @@ DotGram.Finance.Fix.Fix50.IYieldData.YieldRedemptionPrice.get -> DotGram.Finance
 DotGram.Finance.Fix.Fix50.IYieldData.YieldRedemptionPriceType.get -> DotGram.Finance.Fix.FixField.Integer?
 DotGram.Finance.Fix.Fix50.IYieldData.YieldType.get -> DotGram.Finance.Fix.FixField.Text?
 DotGram.Finance.Fix.FixContext
-DotGram.Finance.Fix.FixContext.BufferSize.get -> int
-DotGram.Finance.Fix.FixContext.BufferSize.init -> void
 DotGram.Finance.Fix.FixContext.CheckSourceDirectory.get -> string?
 DotGram.Finance.Fix.FixContext.CheckSourceDirectory.init -> void
 DotGram.Finance.Fix.FixContext.FixContext(DotGram.Finance.Fix.FixContext! original) -> void
 DotGram.Finance.Fix.FixContext.Framing.get -> DotGram.Finance.Fix.FixFraming
 DotGram.Finance.Fix.FixContext.Framing.init -> void
+DotGram.Finance.Fix.FixContext.InitialBufferSize.get -> int
+DotGram.Finance.Fix.FixContext.InitialBufferSize.init -> void
 DotGram.Finance.Fix.FixContext.LengthDataPairs.get -> System.Collections.Generic.IReadOnlyDictionary<int, int>!
 DotGram.Finance.Fix.FixContext.LengthDataPairs.init -> void
+DotGram.Finance.Fix.FixContext.MaxFieldLength.get -> int
+DotGram.Finance.Fix.FixContext.MaxFieldLength.init -> void
 DotGram.Finance.Fix.FixContext.MaxMessageLength.get -> int
 DotGram.Finance.Fix.FixContext.MaxMessageLength.init -> void
-DotGram.Finance.Fix.FixContext.MaxRetained.get -> int
-DotGram.Finance.Fix.FixContext.MaxRetained.init -> void
 DotGram.Finance.Fix.FixDictionary
 DotGram.Finance.Fix.FixDictionary.Components.get -> System.Collections.ObjectModel.KeyedCollection<string!, DotGram.Finance.Fix.FixDictionaryComponent!>!
 DotGram.Finance.Fix.FixDictionary.Fields.get -> System.Collections.Generic.Dictionary<int, DotGram.Finance.Fix.FixDictionaryField!>!

@@ -16,7 +16,10 @@ namespace DotGram.Tests;
 /// repeated inside the clock), the two sizes are timed in alternating rounds so that a slow stretch
 /// of the machine falls on both, the least of the rounds is kept for each, and a ratio over its bound
 /// is measured again, up to <see cref="Attempts"/> times, the least ratio counting: a defect that
-/// makes a read quadratic shows in every attempt, a pause in one at most.
+/// makes a read quadratic shows in every attempt, a pause in one at most. Every timing is on
+/// <see cref="OwnClock"/>, without the collections and the wait for a processor that fell in it: in a
+/// full run beside other test classes those took seconds out of single readings, longer than all the
+/// rounds of an attempt.
 /// </remarks>
 static class ScalingClock
 {
@@ -131,12 +134,12 @@ static class ScalingClock
 
 		while (true)
 		{
-			var watch = Stopwatch.StartNew();
+			var mark = OwnClock.Start();
 
 			for (var one = 0; one < runs; one++)
 				run();
 
-			var spent = watch.Elapsed.TotalMilliseconds;
+			var spent = OwnClock.Since(mark).Own.TotalMilliseconds;
 
 			if (spent >= FloorMilliseconds || runs >= Most)
 				return runs;
@@ -151,11 +154,11 @@ static class ScalingClock
 	/// <summary>One run's time in microseconds, from <paramref name="runs"/> back to back.</summary>
 	static double Time(Action run, int runs)
 	{
-		var watch = Stopwatch.StartNew();
+		var mark = OwnClock.Start();
 
 		for (var one = 0; one < runs; one++)
 			run();
 
-		return watch.Elapsed.TotalMilliseconds * 1000 / runs;
+		return OwnClock.Since(mark).Own.TotalMilliseconds * 1000 / runs;
 	}
 }

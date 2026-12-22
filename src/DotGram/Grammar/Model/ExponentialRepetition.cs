@@ -1008,6 +1008,12 @@ static partial class ExponentialRepetition
 
 		public Fragment Of(Node node)
 		{
+			// Every walk of the automaton that follows a call comes back through here. It follows them at most Deepest
+			// levels, but a level is several frames, some of them wide, and that many levels outgrow a small stack: the
+			// count bounds the work, not the stack (DeepStack).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Self.Of(state.Node), (Self: this, Node: node));
+
 			if (context.Followed && Followed(node) is { } followed)
 				return followed;
 
@@ -1725,6 +1731,10 @@ static partial class ExponentialRepetition
 		/// <summary>The characters a look asks about, where it is one class: a class, a character, or a choice of them, at most <c>any</c> after it.</summary>
 		FirstSets.First? OneClass(Node body)
 		{
+			// At most Deepest levels of calls, which bound the work and not the stack (Of).
+			if (DeepStack.Low)
+				return DeepStack.Run(static state => state.Self.OneClass(state.Body), (Self: this, Body: body));
+
 			Charge(1);
 
 			switch (body)

@@ -96,10 +96,10 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// <summary>
 	/// The places of the fixtures that record a refusal, those the plan has no answer for or the lowering does not
 	/// read, and of these the kinds: none. A call of a rule that reads one lexeme is counted where the plan names
-	/// it there (<c>LexemeSite</c>, 134 of them), as a call of a rule that says its own words is, and a call of a rule
+	/// it there (<c>LexemeSite</c>, 146 of them), as a call of a rule that says its own words is, and a call of a rule
 	/// the engine scans first, where the plan says what it gives back (<c>GaveSite</c>).
 	/// </summary>
-	const int    SitesAsked  = 788;
+	const int    SitesAsked  = 845;
 	const int    SitesMissed = 0;
 	const string SitesUnread = "";
 
@@ -108,8 +108,8 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// the C# parser by the parity of the refusals (<see cref="RecordSiteParityTests"/>) — but two, pinned here
 	/// as not reached, by kind:
 	/// <list type="bullet">
-	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: the lowering reads no fold, a rule
-	/// that recurses on its left (it is unsupported there), so no lowered grammar has the place.</item>
+	/// <item><c>TailsSite</c>, what a fold's loop could have gone on with: no fixture here recurses on its left;
+	/// the folds and the calculator are read, and the place held, by <see cref="FoldTests"/>.</item>
 	/// <item><c>OptionalSite</c>, a choice ending in an empty alternative read behind a door: the reader prints
 	/// it only for a choice the normalizer leaves ending in nothing, and no grammar tried here gives one — an
 	/// optional (<c>X?</c>) is a repetition of at most one turn, behind a repetition's door, and an empty
@@ -139,6 +139,6 @@ public sealed class PlanTests(ITestOutputHelper output)
 	/// The choices and repetitions of the fixtures, and those the plan has no reader's answer for: a
 	/// grammar the C# generator reads by its flat machine has no readers, and so no such decisions.
 	/// </summary>
-	const int Asked  = 214;
+	const int Asked  = 220;
 	const int Missed = 2;
 }
