@@ -41,7 +41,7 @@ public sealed class StatusTests(ITestOutputHelper output)
 	/// <summary>The constructs an example may wait for, each to come with a reading of its own.</summary>
 	static readonly string[] Constructs =
 	[
-		"links", "images", "fenced code", "HTML blocks", "reference definitions", "entities", "tabs",
+		"links", "images", "entities", "tabs",
 	];
 
 	/// <summary>
@@ -212,21 +212,10 @@ public sealed class StatusTests(ITestOutputHelper output)
 
 		switch (example.Section)
 		{
-			case "Fenced code blocks":         return "fenced code";
-			case "HTML blocks":                return "HTML blocks";
-			case "Link reference definitions": return "reference definitions";
+			case "Link reference definitions": return "links";
 			case "Links":                      return "links";
 			case "Images":                     return "images";
 		}
-
-		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}(```|~~~)"))
-			return "fenced code";
-
-		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}\[[^\]]+\]:"))
-			return "reference definitions";
-
-		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}<") && Regex.IsMatch(example.Html, @"(?m)^<(?!p>|h[1-6]>|pre>|hr />)"))
-			return "HTML blocks";
 
 		if (example.Html.Contains("<img", StringComparison.Ordinal))
 			return "images";
