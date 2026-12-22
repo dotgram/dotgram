@@ -189,6 +189,7 @@ static class DiagnosticCatalog
 		["GRAM5021"] = new("A rule can come back to itself without reading anything, through a recognizer of the host that may succeed without moving", GramSeverity.Info, GramSeverity.Error),
 		["GRAM5022"] = new("A rule is read without its settled copy because a publication is not read by methods over a string, so a refusal inside a long run of it takes time quadratic in its length", GramSeverity.Warning),
 		["GRAM5023"] = new("A rule is read without its settled copy because the grammar reads segments, so a refusal inside a long run of it takes time quadratic in its length", GramSeverity.Info),
+		["GRAM5024"] = new("A grammar left to the generator is carried deferred, not as Immediate, in some of its machines", GramSeverity.Info),
 		["GRAM6001"] = new("A classification target is neither Rule nor Rule.capture", GramSeverity.Warning),
 		["GRAM6002"] = new("The grammar rule a classification target names was not found", GramSeverity.Warning),
 		["GRAM6003"] = new("The grammar rule a classification target names is ambiguous", GramSeverity.Warning),
