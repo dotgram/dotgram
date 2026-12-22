@@ -114,7 +114,7 @@ public sealed class QualifiedNameTests
 		Assert.Equal(0, none.Count);
 		Assert.Null(none.First);
 		Assert.True(none.Parts.IsEmpty);
-		Assert.False(none.Span.Known);
+		Assert.False(none.Span.IsKnown);
 
 		var reference = new Expression.Reference(none);
 

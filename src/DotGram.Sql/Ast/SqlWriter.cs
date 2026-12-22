@@ -40,7 +40,7 @@ public static partial class SqlWriter
 	/// <summary>The tree's text, as the standard reads it. For text T-SQL reads, use <see cref="TransactSqlWriter.Write"/>.</summary>
 	public static string Write(ISqlNode node)
 	{
-		return Write(node, SqlDialect.Standard);
+		return Write(node, SqlDialect.StandardSql);
 	}
 
 	/// <summary>The one writer, for the standard's reading or for a dialect's (<see cref="TransactSqlWriter"/>).</summary>
@@ -68,7 +68,7 @@ public static partial class SqlWriter
 		bool transactSql => dialect == SqlDialect.TransactSql;
 
 		/// <summary>Whether the text is for the standard's reading, whose towers type the operands (<see cref="Typing"/>).</summary>
-		bool standard => dialect == SqlDialect.Standard;
+		bool standard => dialect == SqlDialect.StandardSql;
 
 		public Text(SqlDialect dialect)
 		{

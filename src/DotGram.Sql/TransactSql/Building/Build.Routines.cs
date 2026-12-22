@@ -270,7 +270,7 @@ static partial class Build
 				return at <= 0 || all[at - 1] == "AS";
 			}
 
-			if (old.Body is not [var first, ..] || !first.Span.Known || !old.Span.Known)
+			if (old.Body is not [var first, ..] || !first.Span.IsKnown || !old.Span.IsKnown)
 				return true;
 
 			return Words(text[..(first.Span.At - old.Span.At)]) is not [.., var last] || last == "AS";

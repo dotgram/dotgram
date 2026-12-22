@@ -89,13 +89,14 @@ src/
 			              FixParser, the messages, the checks, its context. Generated from the
 			              FIX repository, not edited by hand
 	DotGram.Sql/          SQL, a package of its own, with room for other databases: the one
-	                      tree the SQL grammars meet in, its writer and walker, in the
-	                      DotGram.Sql namespace, and a directory and namespace per dialect
+	                      tree the SQL grammars meet in, its writer and walker, and SqlParser,
+	                      the one public door to the parsers, in the DotGram.Sql namespace, and
+	                      a directory and namespace per dialect; the parser classes are internal
 		Ast/              the one tree every SQL parser builds, in DotGram.Sql.Ast:
 		                  its records (SqlAst*.cs) and SqlWriter
-		Standard/         ISO SQL: SqlStandardParser (SQL:2023) and Sql92Parser (SQL-92);
+		Standard/         ISO SQL: SqlStandardParser (SQL:2023) and Sql92Parser (SQL-92), internal;
 		                  Specification/ holds the ISO BNF
-		TransactSql/      T-SQL, TransactSqlParser; Specification/ holds Microsoft's
+		TransactSql/      T-SQL, TransactSqlParser (internal); Specification/ holds Microsoft's
 		                  published syntax. Each dialect is its own grammar, meeting the
 		                  others only in the tree (docs/internal/design/sql-parsers.md)
 	DotGram.Grammar.Guard/ Grammar/ compiled alone, with no Roslyn in reach; referenced

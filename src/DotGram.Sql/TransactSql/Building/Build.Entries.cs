@@ -39,7 +39,7 @@ static partial class Build
 		{
 			var made = new Ast.Expression.Extension(Dialect, gap.Message, []);
 
-			if (locate && read.Read is { Known: true } span)
+			if (locate && read.Read is { IsKnown: true } span)
 				made.Locate(span.At, span.Length);
 
 			return made;
@@ -72,7 +72,7 @@ static partial class Build
 	/// <summary>A node made in place of a record, given the record's span where the reading publishes it.</summary>
 	static T Placed<T>(T made, ISqlSpan read, bool locate) where T : class
 	{
-		if (locate && read.Span is { Known: true, IsStale: false } span)
+		if (locate && read.Span is { IsKnown: true, IsStale: false } span)
 			Place(made, span);
 
 		return made;

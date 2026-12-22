@@ -53,7 +53,7 @@ namespace DotGram.Sql.TransactSql;
 // row of the stand — for more bytes allocated on a reading that is abandoned part-way.
 [Gram("TransactSql.gram", Lexical = true, Carrier = GramCarrier.Immediate)]
 [GramParserVariant("Located", LocationType = typeof(ISqlLocatable), UsePerCallLocations = true)]
-public abstract partial class TransactSqlParser
+internal abstract partial class TransactSqlParser
 {
 	// Every entry is static and nothing is made of the class, so nothing outside derives from it either.
 	TransactSqlParser()

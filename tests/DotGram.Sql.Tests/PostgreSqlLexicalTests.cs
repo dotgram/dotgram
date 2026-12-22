@@ -233,8 +233,8 @@ public sealed class PostgreSqlLexicalTests
 		var located = PostgreSqlParser.Located.ParseExpression(input);
 
 		Assert.Equal(plain, located);
-		Assert.False(plain.Span.Known);
-		Assert.True(located.Span.Known);
+		Assert.False(plain.Span.IsKnown);
+		Assert.True(located.Span.IsKnown);
 		Assert.Equal(input.Trim(), input.Substring(located.Span.At, located.Span.Length));
 	}
 }

@@ -88,7 +88,7 @@ public sealed class DeepTreeTests
 		Assert.Equal(large, small);
 
 		if (open == "(" && middle == "1")
-			Assert.All(small, static span => Assert.True(span.Known));
+			Assert.All(small, static span => Assert.True(span.IsKnown));
 
 		static List<SqlSpan> Spans(Ast.Expression root)
 		{
@@ -146,7 +146,7 @@ public sealed class DeepTreeTests
 
 			SqlWalker.Walk(root, node =>
 			{
-				if (node.Span.Known)
+				if (node.Span.IsKnown)
 					known++;
 
 				return true;

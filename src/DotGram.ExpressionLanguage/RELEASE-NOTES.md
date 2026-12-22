@@ -1,4 +1,14 @@
-﻿0.4.0
+﻿0.5.0 (unreleased)
+
+LEFT OUT OF THE 0.4.0 NOTES
+
+0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.
+
+- BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
+- NEW. Match<T>.ToString(): Success at 0: value, NoMatch at 7: Expected ..., in the invariant culture.
+- CHANGED. A text that ends in with after an operand ("a" with, x with ) is Starved, where it was NoMatch: the look for with { ... } asks for the brace through a negative look, and only with itself at the end asks in the open. The place and the messages are as they were (Expected 'with'. at wih { included); nothing else moves.
+
+0.4.0
 
 Since 0.3.0. The package runs under trimming and Native AOT, in part, a text with many terms whose construction fails is refused after one exception, not one for every term, and a text whose untyped lambdas would be read again too often is refused.
 

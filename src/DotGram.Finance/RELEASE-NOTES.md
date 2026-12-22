@@ -1,4 +1,13 @@
-﻿0.4.0
+﻿0.5.0 (unreleased)
+
+LEFT OUT OF THE 0.4.0 NOTES
+
+0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.
+
+- BREAKING. FixContext.BufferSize is now InitialBufferSize, and FixContext.MaxRetained is now MaxFieldLength (it bounds one field, as MaxMessageLength bounds a message).
+- BREAKING. TryParseX(..., out value) is annotated [MaybeNullWhen(false)] in the netstandard2.0 build as in net10.0: nullable analysis may warn where value is used after a failed parse.
+
+0.4.0
 
 Since 0.3.0. The package is AOT-compatible on net10.0; applying a dictionary at run time is the part that warns.
 

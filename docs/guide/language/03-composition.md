@@ -412,8 +412,9 @@ ParseCommitted("aab") → "aab"
 
 Write the repetition so every text has one reading — this keeps the language — or brace it, which
 commits the first reading and so may change the language where a later operand needed a turn given
-back. The warning is exact for what it sees and blind past a call to a recursive or braced rule; a
-lookahead or a guard that removes one reading is not seen, so it may warn where there is no second
-reading ([`syntax.md` §3.3](../../syntax.md#33-quantifiers--postfix-as-in-regular-expressions)).
+back. The warning is exact for what it sees. It reads braces as what they hold where they read one
+way inside — literals, classes and calls of such rules, ending in at most one run, read to its end; past
+other braces it is blind, so silence is no proof. A lookahead or a guard that removes one reading is not
+seen, so it may warn where there is no second reading ([`syntax.md` §3.3](../../syntax.md#33-quantifiers--postfix-as-in-regular-expressions)).
 It is the one warning that can be raised to an error alone:
 `<WarningsAsErrors>GRAM4052</WarningsAsErrors>`.

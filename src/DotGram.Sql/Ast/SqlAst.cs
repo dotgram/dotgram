@@ -67,6 +67,38 @@ public sealed record Identifier(string Text, IdentifierStyle Style = IdentifierS
 // whose text is the string's content with its doubled quotes undone.
 public enum IdentifierStyle { Regular, Delimited, UnicodeDelimited, Bracketed, String, NationalString }
 
+// T-SQL: SQL Server Utilities Statements - GO. `GO` is the client tool's and not the language's, so the batch holds the line
+// that ended it as written rather than as a statement.
+/// <summary>
+/// What a client sends the server in one call: the statements of one batch of a script, and
+/// the <c>GO</c> line that ended it — <c>GO</c>, or <c>GO 5</c> for a batch sent five times —
+/// or null where nothing did, which is the last batch of a file.
+/// </summary>
+/// <remarks>
+/// Not a statement and not a node: a script is a client's idea, and the server never sees the
+/// line a batch ends at. So it is a record of its own, holding the
+/// statements, and it is what <c>TryParseScript</c> hands back a list of. Only T-SQL has the
+/// <c>GO</c> line: a script of another dialect is one batch with no <c>GO</c>.
+/// <para>
+/// Two batches are equal when their statements and their <c>GO</c> lines are: <see cref="Source"/>
+/// says where a batch was read from, as a node's span does, and takes no part in equality either,
+/// so two readings of one script give equal batches.
+/// </para>
+/// </remarks>
+/// <param name="Statements">The batch's statements, in order.</param>
+/// <param name="Go">The <c>GO</c> line that ended the batch, as written; null where nothing did.</param>
+public sealed record Batch(SqlList<Statement> Statements, string? Go = null)
+{
+	/// <summary>Where the batch was read from, held where the record's equality does not look.</summary>
+	SqlUncompared<ScriptBatch> _source;
+
+	/// <summary>
+	/// The batch as the script was cut: its text, how many times it is sent, and the way back from
+	/// a position in it to where that was written. Null for a batch made by hand.
+	/// </summary>
+	public ScriptBatch? Source { get => _source.Value; init => _source = new(value); }
+}
+
 /// <summary>
 /// A statement: one of the records nested in this one, such as <see cref="Select"/>, <see cref="Insert"/>,
 /// <see cref="Update"/>, <see cref="Delete"/>, <see cref="Merge"/> or <see cref="CreateTable"/>. What
@@ -2646,12 +2678,12 @@ public readonly record struct QualifiedName : ISqlNode
 
 			var first = _first.Span;
 
-			if (_rest is null || !first.Known)
+			if (_rest is null || !first.IsKnown)
 				return first;
 
 			var last = _rest[_rest.Length - 1].Span;
 
-			if (!last.Known || last.End < first.At)
+			if (!last.IsKnown || last.End < first.At)
 				return default;
 
 			return new SqlSpan(first.At, last.End - first.At);

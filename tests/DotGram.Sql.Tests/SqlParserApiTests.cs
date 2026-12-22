@@ -350,7 +350,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 
 	static List<SqlSpan> Moved(List<SqlSpan> spans, int by)
 	{
-		return spans.Select(span => span.Known ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
+		return spans.Select(span => span.IsKnown ? span with { At = span.At + by, GapStart = span.GapStart + by } : span).ToList();
 	}
 
 	/// <summary>
@@ -438,11 +438,11 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	[InlineData(StandardSqlVersion.Sql92,   SqlDialect.StandardSql, StandardSqlVersion.Sql92)]
 	[InlineData(StandardSqlVersion.Latest,  SqlDialect.StandardSql, StandardSqlVersion.Sql2023)]
 	[InlineData(PostgreSqlVersion.Latest,   SqlDialect.PostgreSql,  PostgreSqlVersion.Latest)]
-	public void Get_by_version_names_the_dialect_and_the_version(object version, object dialect, object answered)
+	public void Get_by_version_names_the_dialect_and_the_version(object version, SqlDialect dialect, object answered)
 	{
 		var parser = SqlParser.Get((Enum)version);
 
-		Assert.Equal((SqlDialect)dialect, parser.Dialect);
+		Assert.Equal(dialect, parser.Dialect);
 		Assert.Equal(answered, parser.Version);
 	}
 
@@ -464,12 +464,12 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 	[InlineData(typeof(TransactSqlVersion), "sql2025", SqlDialect.TransactSql)]
 	[InlineData(typeof(StandardSqlVersion), "Sql92",   SqlDialect.StandardSql)]
 	[InlineData(typeof(PostgreSqlVersion),  "Latest",  SqlDialect.PostgreSql)]
-	public void A_configured_version_round_trips(Type type, string configured, object dialect)
+	public void A_configured_version_round_trips(Type type, string configured, SqlDialect dialect)
 	{
 		var version = (Enum)Enum.Parse(type, configured, ignoreCase: true);
 		var parser  = SqlParser.Get(version);
 
-		Assert.Equal((SqlDialect)dialect, parser.Dialect);
+		Assert.Equal(dialect, parser.Dialect);
 		Assert.Equal(version, parser.Version);
 		Assert.Equal(parser.Version, Enum.Parse(type, parser.Version.ToString()));
 		Assert.True(parser.ParseStatement("SELECT a FROM t WHERE b = 1") is Ast.Statement.Select);
@@ -542,7 +542,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Equal(Spans(old.Value!), spans);
 
 		if (!locate)
-			Assert.DoesNotContain(spans, static span => span.Known);
+			Assert.DoesNotContain(spans, static span => span.IsKnown);
 
 		return true;
 	}
@@ -762,7 +762,7 @@ public abstract class SqlParserApiCorpusTests(ITestOutputHelper output, int part
 			{
 				SqlWalker.Walk(statement, node =>
 				{
-					if (node.Span is { Known: true } span)
+					if (node.Span is { IsKnown: true } span)
 					{
 						var written = text.Substring(span.At, span.Length);
 

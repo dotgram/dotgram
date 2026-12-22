@@ -34,3 +34,5 @@
   href: 16-host-options.md
 - name: Quick reference
   href: 17-reference.md
+- name: Writing grammars that stay fast
+  href: 18-fast-grammars.md

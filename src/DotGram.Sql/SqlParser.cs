@@ -24,7 +24,7 @@ namespace DotGram.Sql;
 /// var query   = parser.ParseStatement("SELECT a FROM t WHERE b = 1");
 /// </code>
 /// </example>
-internal static class SqlParser
+public static class SqlParser
 {
 	/// <summary>
 	/// A parser of SQL Server's T-SQL at a compatibility level.

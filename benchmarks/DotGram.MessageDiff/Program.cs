@@ -2,8 +2,6 @@
 
 using DotGram.Sql;
 using DotGram.Sql.Ast;
-using DotGram.Sql.Standard;
-using DotGram.Sql.TransactSql;
 
 // Usage: DotGram.MessageDiff <corpus-directory> <output-file>
 //
@@ -11,7 +9,8 @@ using DotGram.Sql.TransactSql;
 // stopped, the whole refusal message or the tree written back. Statements are cut as the corpus
 // benchmark cuts them (batches at GO, statements at ';'), because splitting T-SQL properly needs
 // the parser being measured. Each text is read whole and as its first 60%; the refusals of a
-// prefix are where the messages are most varied.
+// prefix are where the messages are most varied. T-SQL is read at the newest level, 170, as SqlParser.TransactSql()
+// reads it; before it read every level at once, so a diff across that change shows level-gated rows as changed.
 if (args.Length != 2)
 	throw new ArgumentException("Usage: DotGram.MessageDiff <corpus-directory> <output-file>");
 
@@ -80,7 +79,7 @@ void Report(string file, string what, string text, Func<string, string> read)
 
 static string Script(string text)
 {
-	var read = TransactSqlParser.TryParseScript(text);
+	var read = SqlParser.TransactSql().TryParseScript(text);
 
 	if (!read.IsSuccess)
 		return Refused(read.Position, read.Error);
@@ -100,14 +99,14 @@ static string Script(string text)
 
 static string TSql(string text)
 {
-	var read = TransactSqlParser.TryParseStatement(text);
+	var read = SqlParser.TransactSql().TryParseStatement(text);
 
 	return read.IsSuccess ? "ok " + TransactSqlWriter.Write(read.Value!) : Refused(read.Position, read.Error);
 }
 
 static string Standard(string text)
 {
-	var read = SqlStandardParser.TryParseStatement(text);
+	var read = SqlParser.StandardSql().TryParseStatement(text);
 
 	return read.IsSuccess ? "ok " + SqlWriter.Write(read.Value!) : Refused(read.Position, read.Error);
 }
