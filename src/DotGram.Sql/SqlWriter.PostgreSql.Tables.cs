@@ -1,6 +1,8 @@
 ﻿using System;
 
-namespace DotGram.Sql.Ast;
+using DotGram.Sql.Ast;
+
+namespace DotGram.Sql;
 
 public static partial class SqlWriter
 {
@@ -848,7 +850,7 @@ public static partial class SqlWriter
 			}
 
 			if (references.Match is { } match)
-				Word(match switch { MatchType.Full => "MATCH FULL", MatchType.Partial => "MATCH PARTIAL", MatchType.Simple => "MATCH SIMPLE", _ => throw NoText(match) });
+				Word(match switch { Ast.MatchType.Full => "MATCH FULL", Ast.MatchType.Partial => "MATCH PARTIAL", Ast.MatchType.Simple => "MATCH SIMPLE", _ => throw NoText(match) });
 
 			if (references.DeleteRuleFirst)
 			{

@@ -144,7 +144,7 @@ public sealed class NothingThrownTests
 		Assert.Equal(expected, TransactSqlParser.Located.ParseStatement(text));
 		Assert.Contains(
 			"'a  b'",
-			Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(text)),
+			TransactSqlWriter.Write(TransactSqlParser.ParseStatement(text)),
 			StringComparison.Ordinal);
 	}
 

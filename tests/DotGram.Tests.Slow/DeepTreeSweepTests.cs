@@ -80,7 +80,7 @@ public sealed class DeepTreeSweepTests
 			Assert.True(TransactSqlParser.Located.TryParseStatement(text).IsSuccess, $"{shape}: the located reading refused it");
 			Assert.True(TransactSqlParser.TryParseScript(text).IsSuccess, $"{shape}: the script reading refused it");
 
-			return RoundTrip(text, TransactSqlParser.ParseStatement, DotGram.Sql.Ast.TransactSqlWriter.Write);
+			return RoundTrip(text, TransactSqlParser.ParseStatement, DotGram.Sql.TransactSqlWriter.Write);
 		});
 
 		Assert.Null(thrown);
@@ -103,7 +103,7 @@ public sealed class DeepTreeSweepTests
 	{
 		var text = Nested(prefix, open, middle, close, suffix, Depth);
 
-		var (written, thrown) = OnStack(() => RoundTrip(text, Sql92Parser.ParseSelect, DotGram.Sql.Ast.SqlWriter.Write));
+		var (written, thrown) = OnStack(() => RoundTrip(text, Sql92Parser.ParseSelect, DotGram.Sql.SqlWriter.Write));
 
 		Assert.True(thrown is null, $"{shape}: {thrown}");
 		Assert.NotEmpty(written);
@@ -133,7 +133,7 @@ public sealed class DeepTreeSweepTests
 	{
 		var text = Nested(prefix, open, middle, close, suffix, Depth);
 
-		var (written, thrown) = OnStack(() => RoundTrip(text, SqlStandardParser.ParseStatement, DotGram.Sql.Ast.SqlWriter.Write));
+		var (written, thrown) = OnStack(() => RoundTrip(text, SqlStandardParser.ParseStatement, DotGram.Sql.SqlWriter.Write));
 
 		Assert.True(thrown is null, $"{shape}: {thrown}");
 		Assert.NotEmpty(written);

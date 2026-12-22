@@ -1,4 +1,7 @@
 #nullable enable
+*REMOVED*DotGram.Sql.Ast.SqlWriter
+*REMOVED*DotGram.Sql.Ast.StatementCategories
+*REMOVED*DotGram.Sql.Ast.TransactSqlWriter
 DotGram.Sql.IPostgreSqlParser
 DotGram.Sql.IPostgreSqlParser.Version.get -> DotGram.Sql.PostgreSqlVersion
 DotGram.Sql.ISqlParser
@@ -30,6 +33,7 @@ DotGram.Sql.ITransactSqlParser.Version.get -> DotGram.Sql.TransactSqlVersion
 *REMOVED*DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.WithMaxExtraStacks(int value) -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 DotGram.Sql.PostgreSqlVersion
 DotGram.Sql.PostgreSqlVersion.Latest = 0 -> DotGram.Sql.PostgreSqlVersion
+DotGram.Sql.PostgreSqlWriter
 DotGram.Sql.ScriptOptions.MaxIncludes.get -> int
 DotGram.Sql.ScriptOptions.MaxIncludes.init -> void
 *REMOVED*DotGram.Sql.ScriptOptions.MaximumIncludes.get -> int
@@ -73,6 +77,7 @@ DotGram.Sql.SqlSpan.IsKnown.get -> bool
 *REMOVED*DotGram.Sql.SqlSpan.SqlSpan(int At, int Length, int GapStart) -> void
 DotGram.Sql.SqlSpan.SqlSpan(int at, int length) -> void
 DotGram.Sql.SqlSpan.SqlSpan(int at, int length, int gapStart) -> void
+DotGram.Sql.SqlWriter
 *REMOVED*DotGram.Sql.Standard.Sql92Parser
 *REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>
 *REMOVED*DotGram.Sql.Standard.Sql92Parser.Match<T>.Error.get -> string?
@@ -113,6 +118,7 @@ DotGram.Sql.StandardSqlVersion
 DotGram.Sql.StandardSqlVersion.Latest = 0 -> DotGram.Sql.StandardSqlVersion
 DotGram.Sql.StandardSqlVersion.Sql2023 = 2023 -> DotGram.Sql.StandardSqlVersion
 DotGram.Sql.StandardSqlVersion.Sql92 = 1992 -> DotGram.Sql.StandardSqlVersion
+DotGram.Sql.StatementCategories
 *REMOVED*DotGram.Sql.TransactSql.TransactSqlParser
 *REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Located
 *REMOVED*DotGram.Sql.TransactSql.TransactSqlParser.Match<T>
@@ -143,14 +149,19 @@ DotGram.Sql.TransactSqlVersion.Sql2017 = 140 -> DotGram.Sql.TransactSqlVersion
 DotGram.Sql.TransactSqlVersion.Sql2019 = 150 -> DotGram.Sql.TransactSqlVersion
 DotGram.Sql.TransactSqlVersion.Sql2022 = 160 -> DotGram.Sql.TransactSqlVersion
 DotGram.Sql.TransactSqlVersion.Sql2025 = 170 -> DotGram.Sql.TransactSqlVersion
+DotGram.Sql.TransactSqlWriter
 *REMOVED*override DotGram.Sql.PostgreSql.PostgreSqlParser.Match<T>.ToString() -> string!
 override DotGram.Sql.SqlMatch<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.Standard.Sql92Parser.Match<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.Standard.SqlStandardParser.Match<T>.ToString() -> string!
 *REMOVED*override DotGram.Sql.TransactSql.TransactSqlParser.Match<T>.ToString() -> string!
+*REMOVED*static DotGram.Sql.Ast.SqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!
+*REMOVED*static DotGram.Sql.Ast.StatementCategories.Category(this DotGram.Sql.Ast.Statement! statement) -> DotGram.Sql.StatementCategory
+*REMOVED*static DotGram.Sql.Ast.TransactSqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.Limits.set -> void
 *REMOVED*static DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits.Default.get -> DotGram.Sql.PostgreSql.PostgreSqlParser.ParserLimits!
+static DotGram.Sql.PostgreSqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!
 static DotGram.Sql.SqlParser.Get(DotGram.Sql.SqlDialect dialect, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
 static DotGram.Sql.SqlParser.Get(System.Enum! version, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.ISqlParser!
 static DotGram.Sql.SqlParser.PostgreSql(DotGram.Sql.PostgreSqlVersion version = DotGram.Sql.PostgreSqlVersion.Latest, DotGram.Sql.SqlParserOptions? options = null) -> DotGram.Sql.IPostgreSqlParser!
@@ -181,6 +192,7 @@ static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser
 static DotGram.Sql.SqlParserExtensions.TryParseValue(this DotGram.Sql.ISqlParser! parser, string! text, out DotGram.Sql.Ast.LiteralValue! value) -> bool
 static DotGram.Sql.SqlParserLimits.Default.get -> DotGram.Sql.SqlParserLimits!
 static DotGram.Sql.SqlParserOptions.Default.get -> DotGram.Sql.SqlParserOptions!
+static DotGram.Sql.SqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!
 *REMOVED*static DotGram.Sql.Standard.Sql92Parser.Limits.get -> DotGram.Sql.Standard.Sql92Parser.ParserLimits!
 *REMOVED*static DotGram.Sql.Standard.Sql92Parser.Limits.set -> void
 *REMOVED*static DotGram.Sql.Standard.Sql92Parser.ParseQuery(string! input) -> DotGram.Sql.Ast.Query!
@@ -257,6 +269,7 @@ static DotGram.Sql.SqlParserOptions.Default.get -> DotGram.Sql.SqlParserOptions!
 *REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, out DotGram.Sql.Ast.LiteralValue! value) -> bool
 *REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, int length, out DotGram.Sql.Ast.LiteralValue! value) -> bool
 *REMOVED*static DotGram.Sql.Standard.SqlStandardParser.TryParseValue(string! input, ref int at, out DotGram.Sql.Ast.LiteralValue! value) -> bool
+static DotGram.Sql.StatementCategories.Category(this DotGram.Sql.Ast.Statement! statement) -> DotGram.Sql.StatementCategory
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Limits.get -> DotGram.Sql.TransactSql.TransactSqlParser.ParserLimits!
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Limits.set -> void
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.Located.ParseExpression(string! input) -> DotGram.Sql.Ast.Expression!
@@ -662,3 +675,4 @@ static DotGram.Sql.SqlParserOptions.Default.get -> DotGram.Sql.SqlParserOptions!
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, out DotGram.Sql.Ast.Statement! value) -> bool
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, ref int at, int length, out DotGram.Sql.Ast.Statement! value) -> bool
 *REMOVED*static DotGram.Sql.TransactSql.TransactSqlParser.TryParseStatement170(string! input, ref int at, out DotGram.Sql.Ast.Statement! value) -> bool
+static DotGram.Sql.TransactSqlWriter.Write(DotGram.Sql.Ast.ISqlNode! node) -> string!

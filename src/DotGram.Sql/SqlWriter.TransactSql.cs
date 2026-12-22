@@ -1,6 +1,8 @@
 ﻿using System;
 
-namespace DotGram.Sql.Ast;
+using DotGram.Sql.Ast;
+
+namespace DotGram.Sql;
 
 // T-SQL's nodes are written by one file a family, as the rules build them (TransactSql/Building):
 // SqlWriter.TransactSql.<Family>.cs, each with a TryPut<Family> that writes the nodes it owns and says no

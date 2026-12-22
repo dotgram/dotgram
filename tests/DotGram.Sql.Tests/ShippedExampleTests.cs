@@ -83,7 +83,7 @@ public sealed class ShippedExampleTests
 		Assert.True(match.IsSuccess);                       // the page returns here instead
 
 		var select = (Ast.Statement.Select)match.Value;
-		string text = Ast.TransactSqlWriter.Write(select);  // SELECT name FROM Users WHERE id > @id
+		string text = TransactSqlWriter.Write(select);  // SELECT name FROM Users WHERE id > @id
 
 		var tables = new List<string>();
 		SqlWalker.Walk(select, node =>
@@ -158,8 +158,8 @@ public sealed class ShippedExampleTests
 	}
 
 	public static TheoryData<string, int> Pages => ShippedPages.Every(
-		ShippedPages.PageOf(typeof(Ast.SqlWriter), "README.md"),
-		ShippedPages.PageOf(typeof(Ast.SqlWriter), "SKILL.md"));
+		ShippedPages.PageOf(typeof(SqlWriter), "README.md"),
+		ShippedPages.PageOf(typeof(SqlWriter), "SKILL.md"));
 
 	/// <summary>The SKILL's second example: the standard's own parser, its writer, and what it refuses.</summary>
 	[Fact]
@@ -168,7 +168,7 @@ public sealed class ShippedExampleTests
 		var standard = SqlParser.StandardSql();
 
 		Ast.Expression e = standard.ParseExpression("a + b * 2");
-		string again     = Ast.SqlWriter.Write(e);     // a + b * 2
+		string again     = SqlWriter.Write(e);     // a + b * 2
 
 		Assert.Equal("a + b * 2", again);
 
@@ -178,7 +178,7 @@ public sealed class ShippedExampleTests
 
 		// A statement's kind is the type of its node.
 		if (standard.ParseStatement("SELECT a FROM t;") is Ast.Statement.Select { Query.Locking.Count: 0 } query)
-			again = Ast.SqlWriter.Write(query);         // SELECT a FROM t
+			again = SqlWriter.Write(query);         // SELECT a FROM t
 
 		Ast.Statement[] all = standard.ParseSql("INSERT INTO t VALUES (1); DELETE FROM t");  // two
 

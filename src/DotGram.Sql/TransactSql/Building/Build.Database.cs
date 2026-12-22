@@ -415,7 +415,7 @@ static partial class Build
 
 			try
 			{
-				text = Ast.TransactSqlWriter.Write(made);
+				text = TransactSqlWriter.Write(made);
 			}
 			catch (Exception refused) when (refused is ArgumentException or NotSupportedException)
 			{
@@ -951,7 +951,7 @@ static partial class Build
 
 			try
 			{
-				text = Ast.TransactSqlWriter.Write(made);
+				text = TransactSqlWriter.Write(made);
 			}
 			catch (Exception refused) when (refused is ArgumentException or NotSupportedException)
 			{

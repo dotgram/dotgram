@@ -556,7 +556,7 @@ public sealed class SqlWriterCoverageTests
 		// EVERY file of the writer, not the one named after it. `SqlWriter` is three partial files,
 		// and reading only the first said "no catch-alls left" while 25 stood in the other two.
 		var written = Directory.GetFiles(
-			Path.Combine(Repository(), "src", "DotGram.Sql", "Ast"), "SqlWriter*.cs");
+			Path.Combine(Repository(), "src", "DotGram.Sql"), "SqlWriter*.cs");
 
 		Assert.True(written.Length >= 3, "the writer is in " + written.Length + " files; this check expects all of them");
 

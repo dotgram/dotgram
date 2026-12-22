@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using DotGram.Sql;
 using DotGram.Sql.Ast;
 using DotGram.Sql.PostgreSql;
 

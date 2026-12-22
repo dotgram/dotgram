@@ -800,7 +800,7 @@ static partial class Stand
 	{
 		return value switch
 		{
-			DotGram.Sql.Ast.ISqlNode node => DotGram.Sql.Ast.SqlWriter.Write(node),
+			DotGram.Sql.Ast.ISqlNode node => DotGram.Sql.SqlWriter.Write(node),
 			_                             => value?.ToString() ?? "null",
 		};
 	}

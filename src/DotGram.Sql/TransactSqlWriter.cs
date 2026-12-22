@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace DotGram.Sql.Ast;
+using DotGram.Sql.Ast;
+
+namespace DotGram.Sql;
 
 /// <summary>T-SQL's text of the common tree.</summary>
 /// <remarks>

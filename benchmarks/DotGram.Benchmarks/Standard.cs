@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 
 using DotGram.Handwritten;
+using DotGram.Sql;
 using DotGram.Sql.Ast;
 using DotGram.Sql.Productions;
 using DotGram.Sql.Standard;

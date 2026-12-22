@@ -491,7 +491,7 @@ static partial class Build
 	{
 		try
 		{
-			return Ast.TransactSqlWriter.Write(node);
+			return TransactSqlWriter.Write(node);
 		}
 		catch (Exception refused) when (refused is ArgumentException or NotSupportedException)
 		{

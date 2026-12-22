@@ -183,7 +183,7 @@ public sealed class TransactSqlEntryTests(ITestOutputHelper output)
 		Assert.Equal("T-SQL", extension.Dialect);
 		Assert.Equal(extension, TransactSqlParser.Located.ParseStatement(text));
 		Assert.IsType<Ast.Statement.Extension>(Assert.Single(TransactSqlParser.ParseSql(text)));
-		Assert.ThrowsAny<NotSupportedException>(() => Ast.TransactSqlWriter.Write(extension));
+		Assert.ThrowsAny<NotSupportedException>(() => TransactSqlWriter.Write(extension));
 	}
 
 	/// <summary>

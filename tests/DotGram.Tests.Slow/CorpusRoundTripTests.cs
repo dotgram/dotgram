@@ -238,7 +238,7 @@ public sealed class CorpusRoundTripTests(ITestOutputHelper output)
 
 		Assert.True(read.IsSuccess, $"this grammar refused `{statement}`, which ScriptDom {version} reads.");
 
-		var printed = DotGram.Sql.Ast.TransactSqlWriter.Write(read.Value!);
+		var printed = DotGram.Sql.TransactSqlWriter.Write(read.Value!);
 
 		Assert.Equal(Theirs(version, statement), Theirs(version, printed));
 	}
@@ -258,7 +258,7 @@ public sealed class CorpusRoundTripTests(ITestOutputHelper output)
 	[InlineData("UPDATE [All] SET Wk = trim WHERE [Privileges] = 1")]
 	public void A_name_spelled_like_a_key_word_comes_back_as_written(string statement)
 	{
-		var printed = DotGram.Sql.Ast.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(statement));
+		var printed = DotGram.Sql.TransactSqlWriter.Write(TransactSqlParser.ParseStatement(statement));
 
 		Assert.Equal(Theirs("180", statement), Theirs("180", printed));
 	}

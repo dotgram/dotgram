@@ -185,13 +185,13 @@ public sealed class ConcurrentStoreReturnTests
 	{
 		var match = TransactSqlParser.TryParseStatement(text);
 
-		return match.IsSuccess ? "OK:" + Ast.TransactSqlWriter.Write(match.Value) : Refused(match.Position, match.Error);
+		return match.IsSuccess ? "OK:" + TransactSqlWriter.Write(match.Value) : Refused(match.Position, match.Error);
 	}
 
 	static string Sql<T>(SqlStandardParser.Match<T> match)
 		where T : Ast.ISqlNode
 	{
-		return match.IsSuccess ? "OK:" + Ast.SqlWriter.Write(match.Value) : Refused(match.Position, match.Error);
+		return match.IsSuccess ? "OK:" + SqlWriter.Write(match.Value) : Refused(match.Position, match.Error);
 	}
 
 	static string El(ExpressionParser.Match<System.Linq.Expressions.LambdaExpression> match)

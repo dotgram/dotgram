@@ -2,9 +2,10 @@
 using System.Collections.Generic;
 using System.Linq;
 
+using DotGram.Sql.Ast;
 using DotGram.Sql.TransactSql;
 
-namespace DotGram.Sql.Ast;
+namespace DotGram.Sql;
 
 public static partial class SqlWriter
 {
