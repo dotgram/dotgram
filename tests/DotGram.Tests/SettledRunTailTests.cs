@@ -329,10 +329,13 @@ public sealed class SettledRunTailTests
 	[MemberData(nameof(Grammars))]
 	public void Every_input_is_answered_as_without_the_copies(string name)
 	{
+		// Every drawn input, or at push depth 500 of them from a seed drawn for the commit (TestDepth).
+		var test     = $"{nameof(SettledRunTailTests)}.{nameof(Every_input_is_answered_as_without_the_copies)}/{name}";
 		var subject  = Of(name);
-		var random   = new Random(20261126);
+		var random   = new Random(TestDepth.SeedOf(test, 20261126));
+		var drawn    = TestDepth.Count(test, subject.Drawn, push: 500, "drawn inputs");
 		var all      = subject.Inputs
-			.Concat(Enumerable.Range(0, subject.Drawn).Select(_ => Random(random, subject.Alphabet, subject.Longest)))
+			.Concat(Enumerable.Range(0, drawn).Select(_ => Random(random, subject.Alphabet, subject.Longest)))
 			.Distinct()
 			.ToList();
 		var compared = 0;

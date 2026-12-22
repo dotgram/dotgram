@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 using DotGram.Generation;
@@ -193,11 +194,17 @@ public sealed class ReentryTailTests
 
 		var said = new List<string>();
 
+		// The bound is a count a character, so one length tells linear from quadratic work: at push depth only the
+		// shortest is read (TestDepth), the longer two at full depth.
+		int[] lengths = [4096, 16384, 65536];
+
+		var read = lengths.Take(TestDepth.Count($"{nameof(ReentryTailTests)}.{nameof(A_cut_at_once_reads_long_input_in_linear_time)}", lengths.Length, push: 1, "lengths")).ToArray();
+
 		foreach (var over in new[] { typeof(string), typeof(TextReader), typeof(Stream) })
 		{
 			var parser = over == typeof(string) ? span : view;
 
-			foreach (var length in new[] { 4096, 16384, 65536 })
+			foreach (var length in read)
 			{
 				var valid   = new string('a', length) + end;
 				var invalid = new string('a', length) + wrong;
@@ -508,13 +515,18 @@ public sealed class ReentryTailTests
 			: $"no@{Read("Position")} {Read("Outcome")} {Read("Error")}";
 	}
 
-	static IEnumerable<string> Inputs(string alphabet, int longest)
+	/// <summary>
+	/// Every string over <paramref name="alphabet"/> no longer than <paramref name="longest"/>; at push depth one character
+	/// shorter, where that leaves three or more (<see cref="TestDepth"/>).
+	/// </summary>
+	static IEnumerable<string> Inputs(string alphabet, int longest, [CallerMemberName] string test = "")
 	{
-		var level = new List<string> { "" };
+		var level   = new List<string> { "" };
+		var reached = TestDepth.Count($"{nameof(ReentryTailTests)}.{test}/{alphabet}", longest, longest >= 4 ? longest - 1 : longest, "characters at most");
 
 		yield return "";
 
-		for (var length = 1; length <= longest; length++)
+		for (var length = 1; length <= reached; length++)
 		{
 			level = [.. level.SelectMany(prefix => alphabet.Select(c => prefix + c))];
 

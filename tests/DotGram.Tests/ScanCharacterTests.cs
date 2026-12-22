@@ -44,6 +44,12 @@ namespace DotGram.Tests;
 /// </remarks>
 public sealed class ScanCharacterTests
 {
+	/// <summary>The seeds of <see cref="A_family_of_choices_agrees_with_the_semantics"/>: four, or at push depth one, drawn for the commit (<see cref="TestDepth"/>).</summary>
+	public static TheoryData<int> Seeds()
+	{
+		return [.. TestDepth.Some(nameof(ScanCharacterTests) + "." + nameof(A_family_of_choices_agrees_with_the_semantics), [1, 2, 3, 4], push: 1, "seeds")];
+	}
+
 	public static TheoryData<string, string[]> Rows => new()
 	{
 		{
@@ -162,10 +168,7 @@ public sealed class ScanCharacterTests
 	/// repeated, followed by a literal, read by itself, repeated or under a look either way.
 	/// </summary>
 	[Theory]
-	[InlineData(1)]
-	[InlineData(2)]
-	[InlineData(3)]
-	[InlineData(4)]
+	[MemberData(nameof(Seeds))]
 	public void A_family_of_choices_agrees_with_the_semantics(int seed)
 	{
 		var random = new Random(seed * 7919);

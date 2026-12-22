@@ -53,6 +53,7 @@ namespace DotGram.Tests;
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
+[Trait("Stack", "small")]
 public sealed class StackDepthTests
 {
 	/// <summary>

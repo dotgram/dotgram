@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 using DotGram.Generation;
 using DotGram.Grammar;
@@ -741,12 +742,16 @@ public sealed class PositionalFollowTests
 		return (answer.Read, answer.At);
 	}
 
-	/// <summary>Every string over <paramref name="letters"/> no longer than <paramref name="longest"/>.</summary>
-	static IEnumerable<string> Inputs(char[] letters, int longest)
+	/// <summary>
+	/// Every string over <paramref name="letters"/> no longer than <paramref name="longest"/>; at push depth one character
+	/// shorter, where that leaves three or more (<see cref="TestDepth"/>).
+	/// </summary>
+	static IEnumerable<string> Inputs(char[] letters, int longest, [CallerMemberName] string test = "")
 	{
-		var level = new List<string> { "" };
+		var level   = new List<string> { "" };
+		var reached = TestDepth.Count($"{nameof(PositionalFollowTests)}.{test}/{new string(letters)}", longest, longest >= 4 ? longest - 1 : longest, "characters at most");
 
-		for (var length = 0; length <= longest; length++)
+		for (var length = 0; length <= reached; length++)
 		{
 			foreach (var text in level)
 				yield return text;
