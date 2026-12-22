@@ -26,6 +26,12 @@ public sealed class Alone;
 /// inconclusive rather than failed.
 /// </para>
 /// <para>
+/// The blocks that look for where they end are held to the same: a fence whose every line is almost
+/// its closer, the end of an HTML block that never comes, a definition's label or title that never
+/// closes. Each line is asked once whether it ends the block, so none of them may cost more than the
+/// lines it reads.
+/// </para>
+/// <para>
 /// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
 /// is quadratic on: each run would look to the end of the leaf for a closer of its own length. At the
 /// sizes here (128 and 256 KB) that once took 5 and 28 seconds.
@@ -82,6 +88,14 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
+	[InlineData("a fence closed by no line")]
+	[InlineData("lines that open no fence")]
+	[InlineData("an HTML comment never closed")]
+	[InlineData("a script with no end tag")]
+	[InlineData("open tags never closed")]
+	[InlineData("a label never closed")]
+	[InlineData("a title never closed")]
+	[InlineData("many definitions")]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
 	{
 		var shorter = Counted(what, Shape(what, Size));
@@ -116,6 +130,14 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
+	[InlineData("a fence closed by no line")]
+	[InlineData("lines that open no fence")]
+	[InlineData("an HTML comment never closed")]
+	[InlineData("a script with no end tag")]
+	[InlineData("open tags never closed")]
+	[InlineData("a label never closed")]
+	[InlineData("a title never closed")]
+	[InlineData("many definitions")]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
 	{
 		var shorter = Allocated(what, Shape(what, Size));
@@ -146,6 +168,14 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
+	[InlineData("a fence closed by no line")]
+	[InlineData("lines that open no fence")]
+	[InlineData("an HTML comment never closed")]
+	[InlineData("a script with no end tag")]
+	[InlineData("open tags never closed")]
+	[InlineData("a label never closed")]
+	[InlineData("a title never closed")]
+	[InlineData("many definitions")]
 	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
 	{
 		var control = Control.Value;
@@ -206,6 +236,14 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "an open tag of many attributes":    return "x <x" + Repeated(" k", count);
 			case "backslashes":                       return new string('\\', 8 * count);
 			case Destinations:                        return Repeated("[a](b(", count);
+			case "a fence closed by no line":         return "````````\n" + Repeated("```````\n", count);
+			case "lines that open no fence":          return Repeated("``` a `\n", count);
+			case "an HTML comment never closed":      return "<!--\n" + Repeated("a -- b-\n", count);
+			case "a script with no end tag":          return "<script>\n" + Repeated("</scrip\n", count);
+			case "open tags never closed":            return Repeated("<a b=c\n\n", count);
+			case "a label never closed":              return "[" + Repeated("abc def\n", count);
+			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
+			case "many definitions":                  return Repeated("[a]: /u\n", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
 		}
 	}

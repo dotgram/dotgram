@@ -26,22 +26,22 @@
 16 | Backslash escapes | pass
 17 | Backslash escapes | pass
 18 | Backslash escapes | pass
-19 | Backslash escapes | open fenced code
-20 | Backslash escapes | pass
-21 | Backslash escapes | open HTML blocks
+19 | Backslash escapes | pass
+20 | Backslash escapes | open autolinks
+21 | Backslash escapes | pass
 22 | Backslash escapes | open links
-23 | Backslash escapes | open reference definitions
-24 | Backslash escapes | open fenced code
+23 | Backslash escapes | open links
+24 | Backslash escapes | pass
 25 | Entity and numeric character references | pass
 26 | Entity and numeric character references | pass
 27 | Entity and numeric character references | pass
 28 | Entity and numeric character references | pass
 29 | Entity and numeric character references | pass
 30 | Entity and numeric character references | pass
-31 | Entity and numeric character references | open HTML blocks
+31 | Entity and numeric character references | pass
 32 | Entity and numeric character references | open links
-33 | Entity and numeric character references | open reference definitions
-34 | Entity and numeric character references | open fenced code
+33 | Entity and numeric character references | open links
+34 | Entity and numeric character references | pass
 35 | Entity and numeric character references | pass
 36 | Entity and numeric character references | pass
 37 | Entity and numeric character references | pass
@@ -126,105 +126,105 @@
 116 | Indented code blocks | pass
 117 | Indented code blocks | pass
 118 | Indented code blocks | pass
-119 | Fenced code blocks | open fenced code
-120 | Fenced code blocks | open fenced code
+119 | Fenced code blocks | pass (no container rules yet)
+120 | Fenced code blocks | pass (no container rules yet)
 121 | Fenced code blocks | pass
-122 | Fenced code blocks | open fenced code
-123 | Fenced code blocks | open fenced code
-124 | Fenced code blocks | open fenced code
-125 | Fenced code blocks | open fenced code
-126 | Fenced code blocks | open fenced code
-127 | Fenced code blocks | open fenced code
+122 | Fenced code blocks | pass
+123 | Fenced code blocks | pass
+124 | Fenced code blocks | pass
+125 | Fenced code blocks | pass
+126 | Fenced code blocks | pass
+127 | Fenced code blocks | pass
 128 | Fenced code blocks | containers
-129 | Fenced code blocks | open fenced code
-130 | Fenced code blocks | open fenced code
-131 | Fenced code blocks | open fenced code
-132 | Fenced code blocks | open fenced code
-133 | Fenced code blocks | open fenced code
+129 | Fenced code blocks | pass
+130 | Fenced code blocks | pass
+131 | Fenced code blocks | pass
+132 | Fenced code blocks | pass
+133 | Fenced code blocks | pass
 134 | Fenced code blocks | pass
-135 | Fenced code blocks | open fenced code
-136 | Fenced code blocks | open fenced code
-137 | Fenced code blocks | open fenced code
+135 | Fenced code blocks | pass
+136 | Fenced code blocks | pass
+137 | Fenced code blocks | pass
 138 | Fenced code blocks | pass
-139 | Fenced code blocks | open fenced code
-140 | Fenced code blocks | open fenced code
-141 | Fenced code blocks | open fenced code
-142 | Fenced code blocks | open fenced code
-143 | Fenced code blocks | open fenced code
-144 | Fenced code blocks | open fenced code
+139 | Fenced code blocks | pass
+140 | Fenced code blocks | pass
+141 | Fenced code blocks | pass
+142 | Fenced code blocks | pass
+143 | Fenced code blocks | pass
+144 | Fenced code blocks | pass
 145 | Fenced code blocks | pass
-146 | Fenced code blocks | open fenced code
-147 | Fenced code blocks | open fenced code
-148 | HTML blocks | open HTML blocks
-149 | HTML blocks | open HTML blocks
-150 | HTML blocks | open HTML blocks
-151 | HTML blocks | open HTML blocks
-152 | HTML blocks | open HTML blocks
-153 | HTML blocks | open HTML blocks
-154 | HTML blocks | open HTML blocks
-155 | HTML blocks | open HTML blocks
-156 | HTML blocks | open HTML blocks
-157 | HTML blocks | open HTML blocks
-158 | HTML blocks | open HTML blocks
-159 | HTML blocks | open HTML blocks
-160 | HTML blocks | open HTML blocks
-161 | HTML blocks | open HTML blocks
-162 | HTML blocks | open HTML blocks
-163 | HTML blocks | open HTML blocks
-164 | HTML blocks | open HTML blocks
-165 | HTML blocks | open HTML blocks
-166 | HTML blocks | open HTML blocks
-167 | HTML blocks | open HTML blocks
-168 | HTML blocks | pass
-169 | HTML blocks | open HTML blocks
-170 | HTML blocks | open HTML blocks
-171 | HTML blocks | open HTML blocks
-172 | HTML blocks | open HTML blocks
-173 | HTML blocks | open HTML blocks
+146 | Fenced code blocks | pass
+147 | Fenced code blocks | pass
+148 | HTML blocks | open raw HTML
+149 | HTML blocks | pass
+150 | HTML blocks | pass
+151 | HTML blocks | pass
+152 | HTML blocks | pass
+153 | HTML blocks | pass
+154 | HTML blocks | pass
+155 | HTML blocks | pass
+156 | HTML blocks | pass
+157 | HTML blocks | pass
+158 | HTML blocks | pass
+159 | HTML blocks | pass
+160 | HTML blocks | pass
+161 | HTML blocks | pass
+162 | HTML blocks | pass
+163 | HTML blocks | pass
+164 | HTML blocks | pass
+165 | HTML blocks | pass
+166 | HTML blocks | pass
+167 | HTML blocks | pass
+168 | HTML blocks | open raw HTML
+169 | HTML blocks | pass
+170 | HTML blocks | pass
+171 | HTML blocks | pass
+172 | HTML blocks | pass
+173 | HTML blocks | pass
 174 | HTML blocks | containers
 175 | HTML blocks | containers
-176 | HTML blocks | open HTML blocks
-177 | HTML blocks | open HTML blocks
-178 | HTML blocks | open HTML blocks
-179 | HTML blocks | open HTML blocks
-180 | HTML blocks | open HTML blocks
-181 | HTML blocks | open HTML blocks
-182 | HTML blocks | open HTML blocks
-183 | HTML blocks | open HTML blocks
-184 | HTML blocks | open HTML blocks
-185 | HTML blocks | open HTML blocks
-186 | HTML blocks | open HTML blocks
-187 | HTML blocks | pass
-188 | HTML blocks | open HTML blocks
-189 | HTML blocks | open HTML blocks
-190 | HTML blocks | open HTML blocks
-191 | HTML blocks | open HTML blocks
-192 | Link reference definitions | open reference definitions
-193 | Link reference definitions | open reference definitions
-194 | Link reference definitions | open reference definitions
-195 | Link reference definitions | open reference definitions
-196 | Link reference definitions | open reference definitions
+176 | HTML blocks | pass
+177 | HTML blocks | pass
+178 | HTML blocks | pass
+179 | HTML blocks | pass
+180 | HTML blocks | pass
+181 | HTML blocks | pass
+182 | HTML blocks | pass
+183 | HTML blocks | pass
+184 | HTML blocks | pass
+185 | HTML blocks | pass
+186 | HTML blocks | pass
+187 | HTML blocks | open raw HTML
+188 | HTML blocks | pass
+189 | HTML blocks | pass
+190 | HTML blocks | pass
+191 | HTML blocks | pass
+192 | Link reference definitions | open links
+193 | Link reference definitions | open links
+194 | Link reference definitions | open links
+195 | Link reference definitions | open links
+196 | Link reference definitions | open links
 197 | Link reference definitions | pass
-198 | Link reference definitions | open reference definitions
+198 | Link reference definitions | open links
 199 | Link reference definitions | pass
-200 | Link reference definitions | open reference definitions
-201 | Link reference definitions | pass
-202 | Link reference definitions | open reference definitions
-203 | Link reference definitions | open reference definitions
-204 | Link reference definitions | open reference definitions
-205 | Link reference definitions | open reference definitions
-206 | Link reference definitions | open reference definitions
-207 | Link reference definitions | open reference definitions
-208 | Link reference definitions | open reference definitions
+200 | Link reference definitions | open links
+201 | Link reference definitions | open raw HTML
+202 | Link reference definitions | open links
+203 | Link reference definitions | open links
+204 | Link reference definitions | open links
+205 | Link reference definitions | open links
+206 | Link reference definitions | open links
+207 | Link reference definitions | pass
+208 | Link reference definitions | pass
 209 | Link reference definitions | pass
-210 | Link reference definitions | open reference definitions
+210 | Link reference definitions | pass
 211 | Link reference definitions | pass
-212 | Link reference definitions | open reference definitions
+212 | Link reference definitions | pass
 213 | Link reference definitions | pass
 214 | Link reference definitions | containers
-215 | Link reference definitions | open reference definitions
-216 | Link reference definitions | open reference definitions
-217 | Link reference definitions | open reference definitions
+215 | Link reference definitions | open links
+216 | Link reference definitions | open links
+217 | Link reference definitions | open links
 218 | Link reference definitions | containers
 219 | Paragraphs | pass
 220 | Paragraphs | pass
@@ -544,7 +544,7 @@
 534 | Links | open links
 535 | Links | open links
 536 | Links | open links
-537 | Links | open links
+537 | Links | pass
 538 | Links | open links
 539 | Links | open links
 540 | Links | open links
@@ -552,7 +552,7 @@
 542 | Links | open links
 543 | Links | open links
 544 | Links | open links
-545 | Links | open links
+545 | Links | pass
 546 | Links | pass
 547 | Links | pass
 548 | Links | pass
@@ -570,7 +570,7 @@
 560 | Links | open links
 561 | Links | open links
 562 | Links | open links
-563 | Links | open links
+563 | Links | pass
 564 | Links | open links
 565 | Links | open links
 566 | Links | open links
@@ -599,7 +599,7 @@
 589 | Images | open images
 590 | Images | pass
 591 | Images | open images
-592 | Images | open images
+592 | Images | pass
 593 | Images | open images
 594 | Autolinks | pass
 595 | Autolinks | pass
