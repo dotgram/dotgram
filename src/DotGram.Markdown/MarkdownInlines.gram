@@ -48,8 +48,10 @@ Delimiters : @InlineToken = { '*'+ } => @(InlineToken.Of(InlineKind.Delimiters, 
 Reference : @InlineToken = c: CharacterReference => @(InlineToken.Text(parserSpan.Start, parserSpan.Length, c))
 
 // Named references are those of the HTML specification that end in ';' (Entities.cs); a numeric
-// one has at most seven decimal or six hexadecimal digits.
-CharacterReference : @string = '&' & body: { ReferenceBody } & when @(Entities.Reference(body) is not null) => @(Entities.Reference(body) ?? "&" + body)
+// one has at most seven decimal or six hexadecimal digits. The table is asked once: what a name
+// that is none stands for is empty, which no reference stands for.
+CharacterReference : @string = '&' & c: ReferenceValue & when @(c.Length > 0) => c
+ReferenceValue     : @string = body: { ReferenceBody } => @(Entities.Reference(body) ?? "")
 
 ReferenceBody = AsciiAlphanumeric+ & ';' | '#' & Std.Digit{1,7} & ';' | '#' & ['x' | 'X'] & Std.HexDigit{1,6} & ';'
 
@@ -82,11 +84,14 @@ AsciiAlphanumeric = ['a'..'z' | 'A'..'Z' | '0'..'9']
 // the string that closes it, so read by a rule, every one left open would read the rest of the
 // leaf. A tag is read here, and a '<' that opens none is read past no further than its first
 // quoted value, which ends at the next quote of its kind.
+// A tag's attributes are kept once read: one given back leaves a name character where the end of
+// the tag wants '/' or '>', so giving back finds nothing, and one at a time costs the square of
+// their number.
 RawHtml : @InlineToken = HtmlTag => @(InlineToken.Of(InlineKind.Html, parserSpan.Start, parserSpan.Length))
 
 HtmlTag = OpenTag | ClosingTag | HtmlComment | Instruction | Cdata | Declaration
 
-OpenTag        = '<' & TagName & Attribute* & HtmlSpace? & '/'? & '>'
+OpenTag        = '<' & TagName & { Attribute* } & HtmlSpace? & '/'? & '>'
 ClosingTag     = "</" & TagName & HtmlSpace? & '>'
 TagName        = AsciiLetter & ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']*
 Attribute      = HtmlSpace & AttributeName & (HtmlSpace? & '=' & HtmlSpace? & AttributeValue)?
@@ -113,7 +118,10 @@ Declaration = "<!" & AsciiLetter & @DeclarationEnd
 // Between angle brackets, on one line; or bare, without spaces or control characters, holding
 // parentheses only escaped or in balanced pairs. Where a bare destination ends is looked up
 // (BareDestination, MarkdownInlines.cs): read by a rule, a destination with an open parenthesis
-// would read to the end of the leaf, once for every link that begins inside it.
+// would read to the end of the leaf, once for every link that begins inside it. The lookup holds
+// only where the caller gives the leaf's whole text and begins at a position no backslash stands
+// before; anywhere else the destination is read through to its end, which, done once a link,
+// would be quadratic again.
 LinkDestination : @string = '<' & parts: LiteralPiece([^ '<' | '>' | '\n' | '\\' | '&'])* & '>' => @(string.Concat(parts))
                           | @BareDestination                                                    => @(Resolved(parserInput, parserSpan))
 

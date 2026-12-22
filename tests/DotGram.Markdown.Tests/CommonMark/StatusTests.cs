@@ -41,7 +41,7 @@ public sealed class StatusTests(ITestOutputHelper output)
 	/// <summary>The constructs an example may wait for, each to come with a reading of its own.</summary>
 	static readonly string[] Constructs =
 	[
-		"autolinks", "raw HTML", "links", "images", "fenced code", "HTML blocks", "reference definitions", "entities", "tabs",
+		"links", "images", "fenced code", "HTML blocks", "reference definitions", "entities", "tabs",
 	];
 
 	/// <summary>
@@ -217,8 +217,6 @@ public sealed class StatusTests(ITestOutputHelper output)
 			case "Link reference definitions": return "reference definitions";
 			case "Links":                      return "links";
 			case "Images":                     return "images";
-			case "Autolinks":                  return "autolinks";
-			case "Raw HTML":                   return "raw HTML";
 		}
 
 		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}(```|~~~)"))
@@ -227,14 +225,8 @@ public sealed class StatusTests(ITestOutputHelper output)
 		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}\[[^\]]+\]:"))
 			return "reference definitions";
 
-		if (Regex.IsMatch(markdown, @"<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^ <>]*>|<[^ <>@]+@[^ <>]+>"))
-			return "autolinks";
-
 		if (Regex.IsMatch(markdown, @"(?m)^ {0,3}<") && Regex.IsMatch(example.Html, @"(?m)^<(?!p>|h[1-6]>|pre>|hr />)"))
 			return "HTML blocks";
-
-		if (Regex.IsMatch(markdown, @"<[A-Za-z/!?]"))
-			return "raw HTML";
 
 		if (example.Html.Contains("<img", StringComparison.Ordinal))
 			return "images";

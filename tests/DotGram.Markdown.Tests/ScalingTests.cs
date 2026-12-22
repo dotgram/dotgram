@@ -36,6 +36,9 @@ public sealed class Alone;
 /// destination with a parenthesis it never closes, read from every link that begins inside it. The
 /// autolinks, the tags and their quoted values left open are rows to show that they are not: none
 /// of them reads past the next opener of its own kind.
+/// An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
+/// attribute loop that gave its attributes back one at a time failed it in time quadratic in their
+/// number, which only the clock sees.
 /// </para>
 /// </remarks>
 [Collection(typeof(Alone))]
@@ -76,6 +79,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("unclosed CDATA sections")]
 	[InlineData("unclosed declarations")]
 	[InlineData("unclosed quoted attribute values")]
+	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
 	public void The_passes_take_steps_in_proportion_to_the_input(string what)
@@ -109,6 +113,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("unclosed CDATA sections")]
 	[InlineData("unclosed declarations")]
 	[InlineData("unclosed quoted attribute values")]
+	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
 	public void The_parse_allocates_in_proportion_to_the_input(string what)
@@ -138,6 +143,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("unclosed CDATA sections")]
 	[InlineData("unclosed declarations")]
 	[InlineData("unclosed quoted attribute values")]
+	[InlineData("an open tag of many attributes")]
 	[InlineData("backslashes")]
 	[InlineData(Destinations)]
 	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
@@ -197,6 +203,7 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "unclosed CDATA sections":           return Repeated("<![CDATA[ a ", count);
 			case "unclosed declarations":             return Repeated("<!A a ", count);
 			case "unclosed quoted attribute values":  return Repeated("<a b=\"c <a d='e ", count);
+			case "an open tag of many attributes":    return "x <x" + Repeated(" k", count);
 			case "backslashes":                       return new string('\\', 8 * count);
 			case Destinations:                        return Repeated("[a](b(", count);
 			default:                                  throw new ArgumentOutOfRangeException(nameof(what), what, null);
