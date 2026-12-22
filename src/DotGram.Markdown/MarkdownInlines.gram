@@ -7,20 +7,24 @@
 // Nothing here nests. A run of '*' or '_' is one token, and whether it opens or closes emphasis is
 // decided afterwards over all of them (EmphasisPass.cs), from the characters on either side of it;
 // a grammar that paired them itself would read the nesting the wrong way round, outer first.
-// Autolinks, raw HTML, links and images are not read yet: their characters are text.
+// Links and images are not read yet: their brackets are text. What their brackets enclose — a
+// destination, a title, a label — is read from where the caller says it begins, by the entries at
+// the end.
 
 trivia = none
 
-// The leaf's backtick runs, indexed once before it is read (InlineContext, MarkdownInlines.cs).
+// The leaf's backtick runs, indexed once before it is read, and where the constructs that close on
+// a string of their own close, indexed when first asked (InlineContext, MarkdownInlines.cs).
 context : @InlineContext
 
 Inlines : @InlineToken[] = { Inline* } & eof
 
-Inline : @InlineToken = Escape | CodeSpan | Break | Spaces | Delimiters | Reference | Plain | Other
+Inline : @InlineToken = Escape | CodeSpan | Break | Spaces | Delimiters | Reference | Autolink | RawHtml | Plain | Other
 
 // A backslash before ASCII punctuation makes the punctuation literal; before anything else it is
 // literal itself.
-Escape : @InlineToken = '\\' & AsciiPunctuation => @(InlineToken.Text(parserSpan.Start, parserSpan.Length, parserText.Substring(1)))
+Escape           : @InlineToken = c: EscapedCharacter => @(InlineToken.Text(parserSpan.Start, parserSpan.Length, c))
+EscapedCharacter : @string      = '\\' & c: { AsciiPunctuation } => c
 
 AsciiPunctuation = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
 
@@ -41,17 +45,106 @@ Spaces : @InlineToken = { ' '+ } => @(InlineToken.Raw(parserSpan.Start, parserSp
 Delimiters : @InlineToken = { '*'+ } => @(InlineToken.Of(InlineKind.Delimiters, parserSpan.Start, parserSpan.Length))
                           | { '_'+ } => @(InlineToken.Of(InlineKind.Delimiters, parserSpan.Start, parserSpan.Length))
 
+Reference : @InlineToken = c: CharacterReference => @(InlineToken.Text(parserSpan.Start, parserSpan.Length, c))
+
 // Named references are those of the HTML specification that end in ';' (Entities.cs); a numeric
 // one has at most seven decimal or six hexadecimal digits.
-Reference : @InlineToken = '&' & name: { ['a'..'z' | 'A'..'Z' | '0'..'9']+ } & ';' & when @(Entities.Find(name) is not null)
-	=> @(InlineToken.Named(parserSpan.Start, parserSpan.Length, name))
-                         | "&#" & digits: Std.Digit{1,7} & ';'
-	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Numeric(digits, 10)))
-                         | "&#" & ['x' | 'X'] & digits: Std.HexDigit{1,6} & ';'
-	=> @(InlineToken.Text(parserSpan.Start, parserSpan.Length, Entities.Numeric(digits, 16)))
+CharacterReference : @string = '&' & body: { ReferenceBody } & when @(Entities.Reference(body) is not null) => @(Entities.Reference(body)!)
 
-Plain : @InlineToken = { [^ '\\' | '`' | '*' | '_' | '&' | ' ' | '\n']+ } => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))
+ReferenceBody = AsciiAlphanumeric+ & ';' | '#' & Std.Digit{1,7} & ';' | '#' & ['x' | 'X'] & Std.HexDigit{1,6} & ';'
+
+Plain : @InlineToken = { [^ '\\' | '`' | '*' | '_' | '&' | '<' | ' ' | '\n']+ } => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))
 
 Other : @InlineToken = any => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))
 
+// ---- Autolinks --------------------------------------------------------------------------------
+
+// An absolute URI or an email address between angle brackets, read as written: an escape or a
+// reference means nothing inside one. Neither may hold a '<', so a '<' that opens none is read
+// past only as far as the next one.
+Autolink : @InlineToken = '<' & uri: { Scheme & ':' & UriCharacter* } & '>'                         => @(InlineToken.Autolink(parserSpan.Start, parserSpan.Length, uri))
+                        | '<' & address: { EmailLocal & '@' & EmailLabel & ('.' & EmailLabel)* } & '>' => @(InlineToken.Autolink(parserSpan.Start, parserSpan.Length, "mailto:" + address))
+
+Scheme       = AsciiLetter & ['a'..'z' | 'A'..'Z' | '0'..'9' | '+' | '.' | '-']{1,31}
+UriCharacter = [^ '\u0000'..' ' | '<' | '>' | '\u007F']
+EmailLocal   = ['a'..'z' | 'A'..'Z' | '0'..'9' | '.' | '!' | '#' | '$' | '%' | '&' | '\'' | '*' | '+' | '/' | '=' | '?' | '^' | '_' | '`' | '{' | '|' | '}' | '~' | '-']+
+
+// A label of a domain is letters and digits, with hyphens only between them, at most 63 in all.
+EmailLabel = label: { AsciiAlphanumeric+ & ('-'+ & AsciiAlphanumeric+)* } & when @(label.Length <= 63)
+
+AsciiLetter       = ['a'..'z' | 'A'..'Z']
+AsciiAlphanumeric = ['a'..'z' | 'A'..'Z' | '0'..'9']
+
+// ---- Raw HTML ---------------------------------------------------------------------------------
+
+// An HTML tag, comment, processing instruction, declaration or CDATA section, passed through as
+// written. Where the last four end is looked up (MarkdownInlines.cs): each may hold anything up to
+// the string that closes it, so read by a rule, every one left open would read the rest of the
+// leaf. A tag is read here, and a '<' that opens none is read past no further than its first
+// quoted value, which ends at the next quote of its kind.
+RawHtml : @InlineToken = HtmlTag => @(InlineToken.Of(InlineKind.Html, parserSpan.Start, parserSpan.Length))
+
+HtmlTag = OpenTag | ClosingTag | HtmlComment | Instruction | Cdata | Declaration
+
+OpenTag        = '<' & TagName & Attribute* & HtmlSpace? & '/'? & '>'
+ClosingTag     = "</" & TagName & HtmlSpace? & '>'
+TagName        = AsciiLetter & ['a'..'z' | 'A'..'Z' | '0'..'9' | '-']*
+Attribute      = HtmlSpace & AttributeName & (HtmlSpace? & '=' & HtmlSpace? & AttributeValue)?
+AttributeName  = ['a'..'z' | 'A'..'Z' | '_' | ':'] & ['a'..'z' | 'A'..'Z' | '0'..'9' | '_' | '.' | ':' | '-']*
+AttributeValue = [^ ' ' | '\t' | '\n' | '\r' | '"' | '\'' | '=' | '<' | '>' | '`']+
+               | '\'' & [^ '\'']* & '\''
+               | '"' & [^ '"']* & '"'
+
+// Spaces and tabs, and at most one line ending among them.
+HtmlSpace = Std.Blank & ('\n' & Std.Space*)? | '\n' & Std.Space*
+
+// A comment is "<!-->", "<!--->", or "<!--" and anything up to the first "-->".
+HtmlComment = "<!-->" | "<!--->" | "<!--" & @CommentEnd
+Instruction = "<?" & @InstructionEnd
+Cdata       = "<![CDATA[" & @CdataEnd
+Declaration = "<!" & AsciiLetter & @DeclarationEnd
+
+// ---- Link destinations, titles and labels -----------------------------------------------------
+
+// Each is read from where the caller says it begins, by the pass that finds a link's brackets or a
+// definition's parts, and none is an inline of its own. A destination and a title are given with
+// their escapes and references resolved; a label as written, which is what labels are matched by.
+
+// Between angle brackets, on one line; or bare, without spaces or control characters, holding
+// parentheses only escaped or in balanced pairs. Where a bare destination ends is looked up
+// (BareDestination, MarkdownInlines.cs): read by a rule, a destination with an open parenthesis
+// would read to the end of the leaf, once for every link that begins inside it.
+LinkDestination : @string = '<' & parts: LiteralPiece([^ '<' | '>' | '\n' | '\\' | '&'])* & '>' => @(string.Concat(parts))
+                          | @BareDestination                                                    => @(Resolved(parserInput, parserSpan))
+
+// In double quotes, in single quotes, or in parentheses, which it may hold only escaped.
+LinkTitle : @string = '"'  & parts: LiteralPiece([^ '"' | '\\' | '&'])* & '"'        => @(string.Concat(parts))
+                    | '\'' & parts: LiteralPiece([^ '\'' | '\\' | '&'])* & '\''      => @(string.Concat(parts))
+                    | '('  & parts: LiteralPiece([^ '(' | ')' | '\\' | '&'])* & ')'  => @(string.Concat(parts))
+
+// At most 999 characters between the brackets, a bracket among them only escaped, and at least
+// one of them neither a space, a tab nor a line ending.
+LinkLabel  : @string = '[' & label: { LabelPiece{0,999} } & ']' & when @(IsLabel(label)) => label
+LabelPiece           = '\\' & AsciiPunctuation | [^ '[' | ']' | '\\'] | '\\'
+
+// A text with its escapes and references resolved, as a bare destination and an info string are.
+Literal : @string = parts: LiteralPiece([^ '\\' | '&'])* & eof => @(string.Concat(parts))
+
+// A run of the characters `plain` allows, or a backslash or an ampersand and what it begins.
+LiteralPiece(plain) : @string = b: Backslash => b | a: Ampersand => a | t: { plain+ } => t
+
+// A backslash and the ASCII punctuation it makes literal, or, before anything else, the backslash
+// itself. The punctuation, where there is some, is always the backslash's.
+Backslash : @string = '\\' & c: { AsciiPunctuation? } => @(c.Length == 0 ? "\\" : c)
+
+// An ampersand and the reference it begins, or the ampersand and what looks like a reference and
+// names nothing, as written, or the ampersand alone. What looks like a reference is always the
+// ampersand's.
+Ampersand : @string = '&' & body: { ReferenceBody? } => @(Entities.Reference(body) ?? "&" + body)
+
 parse Inlines
+
+positional parse LinkDestination
+positional parse LinkTitle
+positional parse LinkLabel
+positional parse Literal

@@ -47,4 +47,11 @@ sealed class ParseCounters
 
 	/// <summary>The nodes the renderer wrote.</summary>
 	public long RenderSteps;
+
+	/// <summary>
+	/// The characters the inline phase indexed and the lookups it made in its indexes, to find where
+	/// a code span, an HTML comment, instruction, CDATA section or declaration, and a bare link
+	/// destination end.
+	/// </summary>
+	public long SearchSteps;
 }
