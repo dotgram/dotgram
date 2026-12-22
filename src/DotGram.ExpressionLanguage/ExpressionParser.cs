@@ -4010,7 +4010,7 @@ public static partial class ExpressionParser
 			//
 			// They are not looked for either: one the scope does not hold is simply absent, and
 			// looking would walk the closure for a text that may name no type at all (42c6d5b0).
-			_defaults = Reach.ImportsDefault ? ResolutionScope.DefaultImports : null;
+			_defaults = Reach.UsesDefaultImports ? ResolutionScope.DefaultImports : null;
 
 			Members = new MemberResolver(Reach, _imports, _statics, _defaults);
 		}

@@ -51,7 +51,7 @@ public sealed class ResolutionScope
 	{
 		Caller         = caller;
 		SeesInternals  = internals;
-		ImportsDefault = defaults;
+		UsesDefaultImports = defaults;
 		_assemblies    = assemblies;
 		_root          = root ?? this;
 	}
@@ -92,7 +92,7 @@ public sealed class ResolutionScope
 	];
 
 	/// <summary>Whether <see cref="DefaultImports"/> stand in a text read through this scope.</summary>
-	public bool ImportsDefault { get; }
+	public bool UsesDefaultImports { get; }
 
 	/// <summary>The scope this one was shaped from, which holds the shapes of it.</summary>
 	/// <remarks>
@@ -109,7 +109,7 @@ public sealed class ResolutionScope
 	/// <summary>This scope shaped that way, made once and kept.</summary>
 	ResolutionScope Shaped(bool internals, bool defaults)
 	{
-		if (internals == SeesInternals && defaults == ImportsDefault)
+		if (internals == SeesInternals && defaults == UsesDefaultImports)
 			return this;
 
 		var root = _root;
@@ -117,7 +117,7 @@ public sealed class ResolutionScope
 
 		lock (root._shapes)
 		{
-			return root._shapes[at] ??= internals == root.SeesInternals && defaults == root.ImportsDefault
+			return root._shapes[at] ??= internals == root.SeesInternals && defaults == root.UsesDefaultImports
 				? root
 				: new ResolutionScope(root.Caller, root._assemblies, internals, defaults, root);
 		}
@@ -271,7 +271,7 @@ public sealed class ResolutionScope
 	{
 		// The same closure, so the same Lazy: two scopes that differ in what they may SEE of the
 		// caller do not differ in where they look, and sharing it walks the graph once for both.
-		return Shaped(false, ImportsDefault);
+		return Shaped(false, UsesDefaultImports);
 	}
 
 	/// <summary>Whether that assembly's internal types and members answer in this scope.</summary>
