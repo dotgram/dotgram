@@ -126,16 +126,22 @@ static partial class MarkdownInlines
 			if (character == '(')
 				depth++;
 
-			if (character == ')' && depth-- == 0)
-				break;
+			if (character == ')')
+			{
+				// At depth zero this parenthesis is not the destination's: it closes the link.
+				if (depth == 0)
+					break;
+
+				depth--;
+			}
 
 			index++;
 		}
 
 		context.Count(index - from);
 
-		// Below zero, the parenthesis that closes the link was found; above, one is left open.
-		return depth <= 0 ? index : -1;
+		// Above zero, a parenthesis is left open.
+		return depth == 0 ? index : -1;
 	}
 
 	/// <summary>The text of <paramref name="span"/> with its escapes and references resolved.</summary>
