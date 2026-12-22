@@ -814,6 +814,10 @@ sealed partial class GrammarNormalizer
 	/// </summary>
 	static FirstSets.First? OneCharacter(Node node, RecognitionGraph graph, HashSet<RuleSymbol> seen)
 	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => OneCharacter(node, graph, seen));
+
 		return Unwrapped(node) switch
 		{
 			Node.Element element                    => FirstSets.OfElement(element) is { Anything: false } one ? one : null,

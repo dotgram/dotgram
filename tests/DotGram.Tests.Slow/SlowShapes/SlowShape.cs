@@ -100,9 +100,9 @@ static class SlowShapes
 		// The calculator before its publication was put in braces (the parent of the commit that added `Whole`).
 		new("Calculator", "Calculator", "TryEvaluateInt", GeneratorItem.ClassA,
 		[
-			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 2.0),
-			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 2.0),
-			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 2.0),
+			new("a sum, then a stray ')'", n => Repeated("1 + ", n) + "1 )", false, 1.0, Linear: true),
+			new("a sum, then an operator with no operand", n => Repeated("1 + ", n) + "1 +", false, 1.0, Linear: true),
+			new("a sum in parentheses, never closed", n => "(" + Repeated("1 + ", n) + "1", false, 1.0, Linear: true),
 		]),
 
 		// YAML before its runs and its lines were made atomic (the parent of the first rewrite). A run of one unit, then something no unit can be.
