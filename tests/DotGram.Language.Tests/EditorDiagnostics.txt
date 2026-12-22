@@ -648,3 +648,7 @@ parse Start
 T = A & 'c'
 A = 'a' & when @(true) | @Still & A & 'b' | @Still & A & 'x'
 parse T
+=== GRAM5024
+X : @string = t: ['a'..'z'] => @(t)
+S : @string = a: X* & ';' & b: X* & eof => @(string.Concat(a) + string.Concat(b))
+parse S
