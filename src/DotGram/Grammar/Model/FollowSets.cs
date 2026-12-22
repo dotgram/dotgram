@@ -122,6 +122,30 @@ static class FollowSets
 		/// <summary>The view where there is one, and this where there is not (<see cref="View"/>).</summary>
 		internal Continuation Taught => View?.Value ?? this;
 
+		/// <summary>
+		/// The view as a proof that changes which reading comes first reads it: a stop in it is
+		/// anything (<see cref="Taught"/>).
+		/// </summary>
+		/// <remarks>
+		/// A stop says that nothing after it can fail and ask for another reading, which is all a
+		/// proof that keeps the first reading needs. Sharing an operand two alternatives begin with
+		/// changes which reading is first: the alternatives try every tail at the operand's first
+		/// reading before the next, the shared form takes the operand's own reading and then
+		/// chooses. Where a stop is — the end of an atomic group — whichever reading comes first is
+		/// kept, so the operand needs one reading whatever stands there. Past a refusal the stop is
+		/// already what the refusal lets through (<see cref="FirstSets.Past"/>), which holds every
+		/// reading the refusal itself does not refuse.
+		/// </remarks>
+		internal Continuation Reordering
+		{
+			get
+			{
+				var taught = Taught;
+
+				return taught.Plain.Stops || taught.AfterSeam.Stops ? All : taught;
+			}
+		}
+
 		/// <summary>The three halves alone, without a view.</summary>
 		internal Continuation Surface => View is null ? this : this with { View = null };
 

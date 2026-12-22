@@ -20,7 +20,7 @@ has no dependencies.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="DotGram" Version="0.3.0" PrivateAssets="all" />
+  <PackageReference Include="DotGram" Version="0.4.0" PrivateAssets="all" />
 </ItemGroup>
 ```
 
@@ -99,7 +99,7 @@ the project references itself:
   <LangVersion>latest</LangVersion>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="DotGram" Version="0.3.0" PrivateAssets="all" />
+  <PackageReference Include="DotGram" Version="0.4.0" PrivateAssets="all" />
   <PackageReference Include="System.Memory" Version="4.6.3" />
 </ItemGroup>
 ```

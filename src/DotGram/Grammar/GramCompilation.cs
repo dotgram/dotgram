@@ -263,6 +263,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.MeasureUnitWork"/>
 	public bool MeasureUnitWork { get => Author.MeasureUnitWork; set => Author.MeasureUnitWork = value; }
 
+	/// <inheritdoc cref="AuthorOptions.MemoiseWhileLooking"/>
+	public bool MemoiseWhileLooking { get => Author.MemoiseWhileLooking; set => Author.MemoiseWhileLooking = value; }
+
 	/// <inheritdoc cref="GrammarOptions.AnalyseSharedRecursion"/>
 	public bool AnalyseSharedRecursion { get => Grammar.AnalyseSharedRecursion; set => Grammar.AnalyseSharedRecursion = value; }
 
@@ -661,6 +664,18 @@ sealed class AuthorOptions
 	/// a test that sets the budget of <see cref="MemoUnitBudget"/> against honest inputs. Off by default.
 	/// </summary>
 	public bool MeasureUnitWork { get; set; }
+
+	/// <summary>
+	/// Whether a reader over tokens remembers what its rules read inside a look apart from what they read outside
+	/// one: where a rule a look can read failed inside a look, and where it succeeded there and what it left, each
+	/// answering only a reading inside a look. Off by default, and a reader is written as it was; on is for the tests
+	/// that hold the parser with it to the parser without (<c>Machine.Memo.cs</c>, the class "while looking").
+	/// </summary>
+	/// <remarks>
+	/// Not a setting a build has: no attribute, property or symbol sets it, and the tests that measure it set it here
+	/// or on the generator they make.
+	/// </remarks>
+	public bool MemoiseWhileLooking { get; set; }
 
 	/// <summary>
 	/// Whether the consumer's C# is 11 or later, so that the code may hold UTF-8 string

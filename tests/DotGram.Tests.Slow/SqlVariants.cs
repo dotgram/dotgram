@@ -84,20 +84,21 @@ static class SqlVariants
 	/// <param name="located">Whether a located reading is compiled beside the plain one, as a nested type <c>Located</c>.</param>
 	/// <param name="units">The budget of the memo of units, where the variant remembers where its units failed (GramCompilerOptions.MemoUnitBudget); null for none.</param>
 	/// <param name="measured">Whether the variant tells a hook how much work each reading made (GramCompilerOptions.MeasureUnitWork).</param>
-	public static Type Parser(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps = true, bool located = false, int? units = null, bool measured = false)
+	/// <param name="looking">Whether the variant remembers what its rules read inside a look apart (GramCompilerOptions.MemoiseWhileLooking).</param>
+	public static Type Parser(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps = true, bool located = false, int? units = null, bool measured = false, bool looking = false)
 	{
 		// Lazy, so that two classes asking for one variant at once compile it once: a factory handed to GetOrAdd may run twice.
 		return Compiled.GetOrAdd(
-			(grammar, follow, memo, counts, immediate, keeps, located, units, measured),
-			static key => new Lazy<Type>(() => Compile(key.Grammar, key.Follow, key.Memo, key.Counts, key.Immediate, key.Keeps, key.Located, key.Units, key.Measured), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
+			(grammar, follow, memo, counts, immediate, keeps, located, units, measured, looking),
+			static key => new Lazy<Type>(() => Compile(key.Grammar, key.Follow, key.Memo, key.Counts, key.Immediate, key.Keeps, key.Located, key.Units, key.Measured, key.Looking), LazyThreadSafetyMode.ExecutionAndPublication)).Value;
 	}
 
 	/// <summary>The size of what a variant compiled to: the generated C# in characters and the assembly in bytes.</summary>
 	public static readonly ConcurrentDictionary<Type, (long SourceChars, long AssemblyBytes)> Sizes = new();
 
-	static readonly ConcurrentDictionary<(string Grammar, string Follow, bool Memo, bool Counts, bool Immediate, bool Keeps, bool Located, int? Units, bool Measured), Lazy<Type>> Compiled = new();
+	static readonly ConcurrentDictionary<(string Grammar, string Follow, bool Memo, bool Counts, bool Immediate, bool Keeps, bool Located, int? Units, bool Measured, bool Looking), Lazy<Type>> Compiled = new();
 
-	static Type Compile(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps, bool located, int? units, bool measured)
+	static Type Compile(string grammar, string follow, bool memo, bool counts, bool immediate, bool keeps, bool located, int? units, bool measured, bool looking)
 	{
 		var (directory, file, className, helpers) = grammar switch
 		{
@@ -112,7 +113,7 @@ static class SqlVariants
 
 		// A namespace of its own for every way of compiling, so that two variants loaded into one
 		// process never share a name.
-		var ns   = "DotGram.Sql." + (immediate ? "Immediate" : "Tape") + (keeps ? "" : "Unkept") + (located ? "Located" : "") + (units is { } budget ? "Units" + budget : "") + (measured ? "Measured" : "") + "." + grammar;
+		var ns   = "DotGram.Sql." + (immediate ? "Immediate" : "Tape") + (keeps ? "" : "Unkept") + (located ? "Located" : "") + (units is { } budget ? "Units" + budget : "") + (measured ? "Measured" : "") + (looking ? "Looking" : "") + "." + grammar;
 		var name = ns + "." + className;
 		var host = Host
 			.Replace("NAMESPACE", ns)
@@ -122,10 +123,10 @@ static class SqlVariants
 			.Replace("LOCATED", located ? "\t[GramParserVariant(\"Located\", LocationType = typeof(global::DotGram.Sql.ISqlLocatable))]\n" : "")
 			.Replace("HELPERS", helpers);
 
-		return Compile(host, directory, file, name, follow, memo, counts, keeps, units, measured);
+		return Compile(host, directory, file, name, follow, memo, counts, keeps, units, measured, looking);
 	}
 
-	static Type Compile(string host, string directory, string file, string name, string follow, bool memo, bool counts, bool keeps, int? units, bool measured)
+	static Type Compile(string host, string directory, string file, string name, string follow, bool memo, bool counts, bool keeps, int? units, bool measured, bool looking)
 	{
 		string[] symbols = [.. counts ? ["DOTGRAM_COUNTS"] : Array.Empty<string>(), .. memo ? Array.Empty<string>() : ["DOTGRAM_NO_MEMO"], .. keeps ? Array.Empty<string>() : ["DOTGRAM_NO_SUCCESS_MEMO"]];
 
@@ -150,7 +151,7 @@ static class SqlVariants
 
 		CSharpGeneratorDriver
 			.Create(
-				[new GramGenerator { MemoUnitBudget = units, MeasureUnitWork = measured }.AsSourceGenerator()],
+				[new GramGenerator { MemoUnitBudget = units, MeasureUnitWork = measured, MemoiseWhileLooking = looking }.AsSourceGenerator()],
 				additionalTexts: [new InMemoryFile(path, File.ReadAllText(path))],
 				parseOptions: parse,
 				optionsProvider: new Options(follow))

@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Globalization;
+using System.Reflection;
+
+using DotGram.Grammar.Ir;
 
 using Xunit;
 
@@ -47,6 +50,10 @@ namespace DotGram.Ir.Prototype;
 /// reading that records, and says what it wanted without that group where the guard says no.</item>
 /// <item>A run of literals is refused as one: past the deepest character any agrees with, naming those
 /// still agreeing there.</item>
+/// <item>A refusal is starved, not unmatched, where it stands at the end of the input, or where a positive look
+/// began that was refused and something in it ran out: a refusal inside it stood at the end, or a positive look
+/// inside it was so refused. A look that holds, and a negative look, keep what ran out inside them to themselves
+/// (<see cref="EveryTargetSaysARefusalAsTheGeneratedParser"/>).</item>
 /// <item>What is kept of a refusal across an attempt that stood and is read once more (a deferral) is put
 /// back whole: the position, the sets and their order. Only a reading that records and builds at once defers, which
 /// a published C# parse never is (its recording reading builds nothing), and only one that does not resume says
@@ -63,7 +70,7 @@ public sealed class RecorderContractTests
 	}
 
 	/// <summary>One set as compared: a guard's as <c>&lt;guard&gt;</c>, as the targets spell guards apart.</summary>
-	static string Set(IrProgram program, int index)
+	internal static string Set(IrProgram program, int index)
 	{
 		return index == IrEvaluator.Truncated ? "<cut>" : program.Guarding.Contains(index) ? "<guard>" : program.Expected[index];
 	}
@@ -76,25 +83,25 @@ public sealed class RecorderContractTests
 		return items.Length == 1 && items[0].Length > 0 && items[0][0] == '\u0002' ? "<guard>" : string.Join(" | ", items);
 	}
 
-	/// <summary>What the evaluator says of a refused input, read quietly first (or once, recording): where, and the sets in order.</summary>
-	static (string Head, List<string> Log) Evaluated(IrProgram program, Cases.Fixture fixture, string input, Func<IrFragment, object?[], bool>? guards, bool once = false)
+	/// <summary>What the evaluator says of a refused input, read quietly first (or once, recording): where, the sets in order, and whether it starved.</summary>
+	static (string Head, List<string> Log, bool Starved) Evaluated(IrProgram program, Cases.Fixture fixture, string input, Func<IrFragment, object?[], bool>? guards, bool once = false)
 	{
 		var host = new RecordingHost(guards);
 		var said = once ? new IrEvaluator(program, host).Parse(fixture.Entry, input) : new IrEvaluator(program, host).ParseQuietlyFirst(fixture.Entry, input).Outcome;
 
 		if (said.Accepted)
-			return ("A", host.Log);
+			return ("A", host.Log, false);
 
-		return ("R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => Set(program, index))), host.Log);
+		return ("R " + said.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", said.SaidSets.Select(index => Set(program, index))), host.Log, said.Starved);
 	}
 
-	/// <summary>What the generated C# parser says of it, in the same words.</summary>
-	static string Generated(Cases.Fixture fixture, string input)
+	/// <summary>What the generated C# parser says of it, in the same words, and whether it starved.</summary>
+	static (string Head, bool Starved) Generated(Cases.Fixture fixture, string input)
 	{
 		var (outcome, _, _) = Reading.Generated(fixture.Parser, fixture.Entry, input);
 
 		if (outcome.Accepted)
-			return "A";
+			return ("A", false);
 
 		var (first, tied, _) = RecordSiteParityTests.Theirs(fixture.Parser, fixture.Entry, input);
 		var sets             = new List<string>();
@@ -105,11 +112,11 @@ public sealed class RecorderContractTests
 		foreach (var one in tied ?? [])
 			sets.Add(Set(one));
 
-		return "R " + outcome.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", sets);
+		return ("R " + outcome.Position.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ¦ ", sets), outcome.Starved);
 	}
 
 	/// <summary>What a printed parser says of it, in the same words.</summary>
-	static string Printed(IrProgram program, SliceAnswer answer)
+	internal static string Printed(IrProgram program, SliceAnswer answer)
 	{
 		if (answer.Head.StartsWith('A'))
 			return "A";
@@ -152,7 +159,7 @@ public sealed class RecorderContractTests
 	/// <summary>
 	/// Every refused input of every fixture, said alike by the evaluator, TypeScript, C and the generated C#
 	/// parser — but where the C# parser reads it by its flat machine, whose two answers otherwise are pinned
-	/// (<see cref="FlatMachineSaysOtherwise"/>).
+	/// (<see cref="FlatMachineSaysOtherwise"/>) — and starved alike by all of them.
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Fixtures))]
@@ -172,14 +179,16 @@ public sealed class RecorderContractTests
 			("C", Slices.InC("Recorder-" + name, program, fixture.Entry, inputs, guardAnswers: answers, said: true)),
 		};
 
-		var faults  = new List<string>();
-		var refused = 0;
+		var faults       = new List<string>();
+		var refused      = 0;
+		var starvedCount = 0;
 
 		for (var i = 0; i < inputs.Count; i++)
 		{
 			var expected = evaluated[i].Head;
+			var starved  = evaluated[i].Starved;
 
-			var theirs = Generated(fixture, inputs[i]);
+			var (theirs, theirsStarved) = Generated(fixture, inputs[i]);
 
 			if (FlatMachineSaysOtherwise.TryGetValue((name, inputs[i]), out var otherwise))
 			{
@@ -195,10 +204,90 @@ public sealed class RecorderContractTests
 				if (Printed(program, read[i]) is var printed && printed != expected)
 					faults.Add($"{Twin.Quoted(inputs[i])}: {target} {printed}, evaluator {expected}");
 
-			refused += expected.StartsWith('R') ? 1 : 0;
+			if (expected.StartsWith('R'))
+			{
+				refused++;
+				starvedCount += starved ? 1 : 0;
+
+				if (theirsStarved != starved)
+					faults.Add($"{Twin.Quoted(inputs[i])}: C# {Kind(theirsStarved)}, evaluator {Kind(starved)}");
+
+				foreach (var (target, read) in targets)
+					if (read[i].Starved != starved)
+						faults.Add($"{Twin.Quoted(inputs[i])}: {target} {(read[i].Starved is { } kind ? Kind(kind) : "says neither")}, evaluator {Kind(starved)}");
+			}
 		}
 
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } report)
+			lock (Shapes)
+				File.AppendAllText(Path.Combine(report, "fixture-starved.tsv"), string.Create(CultureInfo.InvariantCulture, $"{name}\t{refused}\t{starvedCount}\n"));
+
 		Assert.True(refused > 0, "no input of " + name + " is refused");
+		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));
+
+		static string Kind(bool starved)
+		{
+			return starved ? "Starved" : "NoMatch";
+		}
+	}
+
+	/// <summary>
+	/// Every refusal the printed TypeScript parser lists as the generated C# parser does, it says in the C# parser's
+	/// words: the message its runtime renders over the sets, in the items the C# parser keeps of each, is that parser's
+	/// <c>Error</c> — the rule's and the guard's own words, a guard that said no, a cut list, a refusal that names nothing.
+	/// </summary>
+	static readonly object Shapes = new();
+
+	[Theory]
+	[MemberData(nameof(Fixtures))]
+	public void EveryRefusalListedAlikeIsSaidInTheGeneratedParsersWords(string name)
+	{
+		var fixture = Cases.Fixtures[name];
+		var program = Lowered(fixture.Grammar);
+		var inputs  = InputsOf(name);
+		var rule    = Graphs.Of(fixture.Grammar).Publications.First(one => one.MethodName == fixture.Entry).Rule.Name;
+		var method  = fixture.Parser.GetMethod("Try" + fixture.Entry, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(string)])!;
+
+		var evaluated = inputs.Select(input => Evaluated(program, fixture, input, fixture.Guards)).ToList();
+		var answers   = evaluated.SelectMany(static one => one.Log).Where(static call => call.StartsWith('g')).Distinct().ToList();
+		var printed   = Slices.TypeScript("Words-" + name, program, fixture.Entry, inputs, guardAnswers: answers, frames: SliceFrames.None, said: true, messageOf: rule);
+
+		var faults = new List<string>();
+		var said   = 0;
+		var shapes = new int[4];
+
+		for (var i = 0; i < inputs.Count; i++)
+		{
+			if (!printed[i].Head.StartsWith('R') || Printed(program, printed[i]) != Generated(fixture, inputs[i]).Head)
+				continue;
+
+			object? match = null;
+
+			Twin.Record(() => match = method.Invoke(null, [inputs[i]]));
+
+			var error = (string?)match!.GetType().GetProperty("Error")!.GetValue(match);
+
+			said++;
+
+			// Which of the rarer ways of saying a refusal the fixture reaches: naming nothing, a cut list, guards that said no, an author's own words.
+			var shape = error is "Expected more input." || error!.StartsWith("Input does not match", StringComparison.Ordinal) ? 0
+				: error.EndsWith(", among others.", StringComparison.Ordinal) ? 1
+				: error.EndsWith(" said no.", StringComparison.Ordinal) ? 2
+				: error.StartsWith("Expected ", StringComparison.Ordinal) ? -1
+				: 3;
+
+			if (shape >= 0)
+				shapes[shape]++;
+
+			if (printed[i].Message != error)
+				faults.Add($"{Twin.Quoted(inputs[i])}: TypeScript says {Twin.Quoted(printed[i].Message ?? "null")}, C# {Twin.Quoted(error ?? "null")}");
+		}
+
+		if (Environment.GetEnvironmentVariable("IR_REPORT") is { } report)
+			lock (Shapes)
+				File.AppendAllText(Path.Combine(report, "fixture-messages.tsv"), string.Create(CultureInfo.InvariantCulture, $"{name}\t{said}\t{shapes[0]}\t{shapes[1]}\t{shapes[2]}\t{shapes[3]}\n"));
+
+		Assert.True(said > 0, "no refusal of " + name + " is listed alike");
 		Assert.True(faults.Count == 0, string.Join("\n", faults.Take(20)));
 	}
 
@@ -302,15 +391,15 @@ public sealed class RecorderContractTests
 		var program = Lowered(grammar);
 		var input   = new string('b', length) + after;
 
-		var (expected, log) = Evaluated(program, fixture, input, fixture.Guards);
-		var answers         = log.Where(static call => call.StartsWith('g')).Distinct().ToList();
+		var (expected, log, _) = Evaluated(program, fixture, input, fixture.Guards);
+		var answers            = log.Where(static call => call.StartsWith('g')).Distinct().ToList();
 
 		Assert.Contains("<cut>", expected, StringComparison.Ordinal);
 		// The first set, the ties the cap keeps, and the mark of the cut.
 		Assert.Equal(1 + IrEvaluator.TieCap + 1, expected.Split(" ¦ ").Length);
 
 		Assert.Equal("reader", RecordSiteParityTests.Strategy(fixture));
-		Assert.True(Generated(fixture, input) == expected, "C# and the evaluator differ");
+		Assert.True(Generated(fixture, input).Head == expected, "C# and the evaluator differ");
 
 		Assert.True(Printed(program, Slices.TypeScript("Cap-" + name, program, fixture.Entry, [input], guardAnswers: answers, frames: SliceFrames.None, said: true)[0]) == expected,
 			"TypeScript and the evaluator differ");

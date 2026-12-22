@@ -538,9 +538,13 @@ sealed partial class GrammarNormalizer
 				return ReferenceEquals(inner, body) ? node : Instead(node, new Node.Construct(inner, how));
 			}
 
+			// The contents are told what FollowSets tells a rule called inside the group: what
+			// follows may begin as it did, and none of it can ask the contents back for another
+			// reading (Continuation.Committed). The proof in Sharing reads that view; the commit
+			// decision reads the halves, which are what they were.
 			case Node.Atomic(var body):
 			{
-				var inner = Folded(body, following, graph, owner);
+				var inner = Folded(body, following.Committed(), graph, owner);
 
 				return ReferenceEquals(inner, body) ? node : Instead(node, new Node.Atomic(inner));
 			}
@@ -834,7 +838,15 @@ sealed partial class GrammarNormalizer
 
 		// The whole condition. Reading it once instead of once per alternative is the same
 		// reading only where there was one reading to begin with.
-		if (!Determinism.Of(head, after, graph, FollowSets.SeamOf(owner, graph)))
+		//
+		// Asked of the view, read for a proof that reorders (Continuation.Reordering): inside
+		// braces, and in a rule whose reading can end a braced group, the group keeps the first
+		// reading of its contents whatever follows it, so "one reading what follows the group can
+		// use" is not enough there, and the operand needs one reading whatever stands after the
+		// group. The view says where that is (Continuation.Committed, composed through the
+		// tails). The commit below keeps reading the halves: a commit keeps the first reading,
+		// which is what the group keeps as well.
+		if (!Determinism.Of(head, after.Reordering, graph, FollowSets.SeamOf(owner, graph)))
 			return null;
 
 		return new Node.Sequence(

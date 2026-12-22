@@ -395,11 +395,12 @@ static partial class CSharpEmitter
 			Valuing          = ValuingAsksOf(lexical),
 
 			// Over tokens only, which the machine asks itself (Machine.Memo.cs).
-			MemoisesFailures  = options.MemoiseFailures,
-			MemoisesSuccesses = options.MemoiseSuccesses,
-			UnitBudget        = options.MemoUnitBudget,
-			MeasuresUnitWork  = options.MeasureUnitWork,
-			SharedChoices     = sharedChoices,
+			MemoisesFailures     = options.MemoiseFailures,
+			MemoisesSuccesses    = options.MemoiseSuccesses,
+			UnitBudget           = options.MemoUnitBudget,
+			MeasuresUnitWork     = options.MeasureUnitWork,
+			MemoisesWhileLooking = options.MemoiseWhileLooking,
+			SharedChoices        = sharedChoices,
 		};
 
 		foreach (var group in groups)
@@ -3490,6 +3491,30 @@ static partial class CSharpEmitter
 							$"{reader}(text, {begins}" +
 							$"{hands.Replace("out var recognized", "out recognized")})",
 							declare: false);
+
+						// A guard, written only where a call gives back (Machine.EmitCall): the quiet reading gives
+						// back nothing a call of a rule the engine scans first recorded where it matched, so in theory
+						// it could get further than the recording reading and shut doors that reading never got to.
+						// In practice it does not: what a call gave back lies inside its span and the reading goes on
+						// from the end of it, where the recording reading refuses too. Were it to, the recording
+						// reading is made once more, its doors no further than where the quiet one got: a turn tried
+						// below that refuses where it stands, so it says what a reading with every door open says.
+						if (direct && tracing is null && compiled.Machine.Gives)
+						{
+							file.Line();
+
+							using (file.Block("if (end < 0 && failure.Position < failure.Doors)"))
+							{
+								if (rewinds)
+									file.Line("context.Rollback(mark);");
+
+								file.Line($"failure = {Again(unasked)};");
+								Reads(
+									$"{reader}(text, {begins}" +
+									$"{hands.Replace("out var recognized", "out recognized")})",
+									declare: false);
+							}
+						}
 					}
 
 					file.Line();

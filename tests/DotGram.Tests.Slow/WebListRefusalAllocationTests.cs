@@ -210,11 +210,9 @@ public sealed class WebListRefusalAllocationTests
 
 			for (var run = 0; run < 3; run++)
 			{
-				var clock = System.Diagnostics.Stopwatch.StartNew();
+				var took = OwnClock.Time(() => parse(text));
 
-				parse(text);
-
-				fewest = Math.Min(fewest, clock.Elapsed.TotalMilliseconds);
+				fewest = Math.Min(fewest, took.TotalMilliseconds);
 			}
 
 			return fewest;

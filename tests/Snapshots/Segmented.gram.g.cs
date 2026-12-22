@@ -36,6 +36,12 @@ namespace DotGram.Snapshots
 			{
 				failure = new Failure { Unasked = true, Doors = failure.Position };
 				end     = RecWhole_DotGram_Args(text, 0, ref failure, out recognized);
+
+				if (end < 0 && failure.Position < failure.Doors)
+				{
+					failure = new Failure { Unasked = true, Doors = failure.Position };
+					end     = RecWhole_DotGram_Args(text, 0, ref failure, out recognized);
+				}
 			}
 
 			if (end < 0)
@@ -522,9 +528,7 @@ namespace DotGram.Snapshots
 				p = q0;
 				a1 = p;
 				var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-				var kq1p = failure.Position; var kq1o = failure.OutOfInput; var kq1c = TiedHere_DotGram(ref failure);
-				var q1 = Read_Comment(p);
-				if (q1 >= 0 && failure.Position <= q1 && failure.Position >= p) Refuse_DotGram_Gave(ref failure, kq1p, kq1o, kq1c);
+				var q1 = failure.Quiet ? Read_Comment(p) : ReadGiven_Comment(p);
 				if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
 				if (q1 < 0) return -1;
 				p = q1;
@@ -1030,6 +1034,18 @@ namespace DotGram.Snapshots
 				return p;
 			}
 
+			public int ReadGiven_Comment(int pos)
+			{
+				var kept   = failure.Position;
+				var ranOut = failure.OutOfInput;
+				var tied   = TiedHere_DotGram(ref failure);
+				var q      = Read_Comment(pos);
+
+				if (q >= 0 && failure.Position <= q && failure.Position >= pos)
+					Refuse_DotGram_Gave(ref failure, kept, ranOut, tied);
+
+				return q;
+			}
 		}
 
 		static int RecWhole_DotGram_Args(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, out global::DotGram.Snapshots.Segmented.Args value)
@@ -1232,7 +1248,7 @@ namespace DotGram.Snapshots
 			return p;
 		}
 
-		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
+		/// <summary>What kind of answer a publication gave (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).</summary>
 		/// <remarks>
 		/// <c>NoMatch</c> is zero, so that a <c>Match</c> nobody made — a <c>default</c> one, a field
 		/// never set — is not a success.
@@ -1277,7 +1293,7 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// Which kind of answer this is: the value, input that did not fit, or input
-			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
+			/// that ran out (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#75-recognition-outcomes">docs/syntax.md §7.5</see>).
 			/// </summary>
 			public Outcome Outcome { get; }
 
@@ -1415,7 +1431,7 @@ namespace DotGram.Snapshots
 			/// <summary>
 			/// Where the match began, or how far the input could be followed before it
 			/// failed. An offset into the whole input, so a <c>long</c>: an input may be a
-			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.3.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
+			/// file larger than an <c>int</c> can index (<see href="https://github.com/dotgram/dotgram/blob/v0.4.0/docs/syntax.md#63-the-input-type-picks-the-execution-mode">docs/syntax.md §6.3</see>).
 			/// </summary>
 			public long Position { get; }
 

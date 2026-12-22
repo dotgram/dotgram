@@ -493,7 +493,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 		return result.Sources[0].Text;
 	}
 
-	internal static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported, bool counts = false, bool traced = false)
+	internal static GramCompilation Compile(string grammar, string carrier, int? units, bool memo, bool reported, bool counts = false, bool traced = false, bool looking = false)
 	{
 		var host = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
 			"Host",
@@ -511,6 +511,7 @@ public sealed class MemoUnitEqualityTests(ITestOutputHelper output)
 			MemoiseFailures       = memo,
 			MemoiseSuccesses      = memo,
 			MemoUnitBudget        = units,
+			MemoiseWhileLooking   = looking,
 			Trace                 = traced,
 			CountRules            = counts,
 			ReportCarriers        = reported,

@@ -292,7 +292,7 @@ public sealed class JsonQueryTests(Databases databases)
 
 	// ── Formats ──
 
-	static QlModel<Shop> Formatted(string tag)
+	internal static QlModel<Shop> Formatted(string tag)
 	{
 		var builder = new QlModelBuilder<Shop>();
 
@@ -313,7 +313,7 @@ public sealed class JsonQueryTests(Databases databases)
 		return builder.Build();
 	}
 
-	static string ExpectedFormatted(Order o, string tag, bool asObject)
+	internal static string ExpectedFormatted(Order o, string tag, bool asObject)
 	{
 		var values = new[]
 		{
@@ -343,50 +343,6 @@ public sealed class JsonQueryTests(Databases databases)
 
 		Assert.Equal(mine.Select(o => ExpectedFormatted(o, "A:", false)), Run(provider, "from orders order by id", model: model));
 		Assert.Equal(mine.Select(o => ExpectedFormatted(o, "A:", true)),  Run(provider, "from orders order by id", format: QlJsonFormat.Object, model: model));
-	}
-
-	/// <summary>
-	/// Two models, one text: the provider caches one query for both, and each prints with its own formats and names,
-	/// whether their calls take turns or run at once.
-	/// </summary>
-	[Theory]
-	[MemberData(nameof(Databases.Providers), MemberType = typeof(Databases))]
-	public void TwoModelsUnderOneCachedQueryPrintTheirOwn(string provider)
-	{
-		var a    = Formatted("A:");
-		var b    = Formatted("B:");
-		var mine = Shop.Rows().Where(o => o.TenantId == 1).OrderBy(o => o.Id).ToArray();
-
-		const string text = "from orders order by id";
-
-		void Check(QlModel<Shop> model, string tag, bool asObject, LinqToDB.Data.DataConnection db)
-		{
-			var rows = model.QueryJsonRow(Shop.Of(db, 1), text, format: asObject ? QlJsonFormat.Object : QlJsonFormat.Array).ToList();
-
-			Assert.Equal(mine.Select(o => ExpectedFormatted(o, tag, asObject)), rows);
-		}
-
-		var shared = databases.Get(provider);
-
-		Check(a, "A:", false, shared);
-		Check(a, "A:", true, shared);
-
-		var misses = Query<string>.CacheMissCount;
-
-		for (var i = 0; i < 6; i++)
-		{
-			Check(i % 2 == 0 ? b : a, i % 2 == 0 ? "B:" : "A:", i % 3 == 0, shared);
-		}
-
-		Assert.Equal(misses, Query<string>.CacheMissCount);
-
-		Parallel.For(0, 8, i =>
-		{
-			using var db = databases.Open(provider);
-
-			for (var j = 0; j < 4; j++)
-				Check((i + j) % 2 == 0 ? a : b, (i + j) % 2 == 0 ? "A:" : "B:", j % 2 == 0, db);
-		});
 	}
 
 	[Theory]

@@ -728,7 +728,7 @@ public abstract class SqlSuccessMemoTests(ITestOutputHelper output)
 			thread.Start();
 
 			// A reading that outlives this wait goes on adding to the counters, and nothing read from them afterwards means anything.
-			if (!thread.Join(TimeSpan.FromSeconds(30)))
+			if (!OwnClock.Within(TimeSpan.FromSeconds(30), thread.Join))
 			{
 				// The reading without the memo only informs: it is marked and its type given up. The one the guard is about fails.
 				if (informative)
@@ -974,5 +974,55 @@ public sealed class SqlSuccessMemoSql2023Tests(ITestOutputHelper output) : SqlSu
 		var differences = Differential("SQL:2023 shipped: no memo vs memo", unkept, kept, texts, holds: true);
 
 		Assert.True(differences == 0, $"{differences} answers differ between the shipped SQL:2023 parser with the memo of successes and without; see the output.");
+	}
+
+	/// <summary>
+	/// Every prefix of a few looked searches nested in one another, cut at every character: a text that stops inside
+	/// a level or its tail is where a look around a remembered level is refused at the end of the input, and the
+	/// parser with the memo has to say starved where the one without it does.
+	/// </summary>
+	[Fact]
+	public void Sql2023_every_prefix_of_a_looked_search_reads_the_same_with_the_memo()
+	{
+		var unkept = Immediate(SqlVariants.Standard, keeps: false);
+		var kept   = Immediate(SqlVariants.Standard);
+
+		string[] levels =
+		[
+			"POSITION_REGEX(AFTER 'a' IN 'b' FROM {0})",
+			"POSITION_REGEX(START 'a' IN 'b' FROM {0} USING CHARACTERS)",
+			"POSITION_REGEX(AFTER 'a' FLAG 'i' IN 'b' FROM {0} USING OCTETS OCCURRENCE 1 GROUP 2)",
+			"POSITION_REGEX(START 'a' IN CAST({0} AS VARCHAR(9)) FROM 1 USING CHARACTERS)",
+			"POSITION_REGEX(AFTER CAST({0} AS VARCHAR(9)) IN 'b' USING OCTETS)",
+			"SUBSTRING_REGEX('a' IN 'b' FROM {0} USING CHARACTERS OCCURRENCE 1)",
+			"POSITION_REGEX(AFTER 'a' IN POSITION_REGEX(START 'a' IN 'b' FROM {0}) FROM 1)",
+		];
+
+		string[] statements = ["SELECT {0} FROM t", "SELECT a FROM t WHERE {0} = 1"];
+
+		var texts = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var level in levels)
+		{
+			foreach (var statement in statements)
+			{
+				var whole = string.Format(System.Globalization.CultureInfo.InvariantCulture, statement, Nest(level, "1", 3));
+
+				for (var cut = 1; cut <= whole.Length; cut++)
+					texts.Add(whole[..cut]);
+			}
+		}
+
+		var differing = texts
+			.Select(text => (Text: text, Without: Answer(unkept, "TryParseStatement", [text]).Text, With: Answer(kept, "TryParseStatement", [text]).Text))
+			.Where(static one => one.Without != one.With)
+			.ToList();
+
+		Log($"SQL:2023 every prefix of a looked search: {texts.Count:N0} texts, {differing.Count:N0} answers differ");
+
+		foreach (var one in differing.Take(4))
+			Log($"  '{one.Text}':\n    without {one.Without}\n    with    {one.With}");
+
+		Assert.True(differing.Count == 0, $"{differing.Count} of {texts.Count} prefixes read differently with the memo of successes; see the output.");
 	}
 }

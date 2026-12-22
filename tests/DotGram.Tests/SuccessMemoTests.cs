@@ -193,7 +193,7 @@ public sealed class SuccessMemoTests
 			Assert.Equal(value, with.Value);
 	}
 
-	/// <summary>A nest read inside a look first is not remembered there, and the reading outside the look answers as the reader without the memo does.</summary>
+	/// <summary>A nest read inside a look first is read again outside it, and the reading outside the look answers as the reader without the memo does.</summary>
 	[Theory]
 	[InlineData("((a)-)-")]
 	[InlineData("((a)-)+")]
@@ -263,12 +263,8 @@ public sealed class SuccessMemoTests
 				remembered.Count == 4 && remembered[3] <= 2.2 * remembered[2],
 				$"With the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", remembered)} rule entries at 4, 8, 16 and 32 levels.");
 
-			// An unclosed nest fails inside its looks, and the memo of failures remembers that there by itself
-			// (Machine.Memo.cs, the class "while looking"): without the successes it costs its depth too.
 			Assert.True(
-				closed
-					? forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1]
-					: forgotten[1] <= 2.2 * forgotten[0] && forgotten[2] <= 2.2 * forgotten[1],
+				forgotten[1] > 8 * forgotten[0] && forgotten[2] > 8 * forgotten[1],
 				$"Without the memo{(closed ? "" : ", unclosed")}: {string.Join(", ", forgotten)} rule entries at 4, 8 and 12 levels.");
 		}
 	}
@@ -321,6 +317,127 @@ public sealed class SuccessMemoTests
 		"parse Start\n";
 
 	/// <summary>
+	/// The look's pair again, where something read before the nest marks the input past it: the first
+	/// alternative of <c>S</c> reads everything after the slash and wants three dots there, which a
+	/// text ending in two dots refuses at the end, in a look, before the second alternative reads the
+	/// nested level. Every level after that finds the input marked past where it begins, by what its
+	/// own first alternative marks again.
+	/// </summary>
+	const string LookedPastTheNest =
+		Lexical +
+		"Start : @string = v: V & eof => @(v)\n" +
+		"V : @string = '[' & ('!' & ?=S)? & s: S & ']' => @(\"[\" + s + \"]\") | n: Lexical.Name => @(n)\n" +
+		"S : @string = n: Lexical.Name & '/' & Rest => @(n + \"/...\") | n: Lexical.Name & '/' & v: V => @(n + \"/\" + v) | n: Lexical.Name & '=' => @(n + \"=\")\n" +
+		"Rest = ('[' | '!' | Lexical.Name | '/' | ']' | '=')* & ?=('.' & '.' & '.') & '.'\n" +
+		"parse Start\n";
+
+	static string MarkedNest(int depth, string tail)
+	{
+		return string.Concat(Enumerable.Repeat("[! a / ", depth)) + "[! a =]" + string.Concat(Enumerable.Repeat("]", depth)) + tail;
+	}
+
+	/// <summary>
+	/// A level that finds the input already marked past where it begins, by a mark it leaves itself, cannot
+	/// tell its own from what it found; its success is still remembered, for the readings that find the
+	/// mark as far, which are all the ones that read it again here.
+	/// </summary>
+	[Fact]
+	public void What_a_look_read_is_remembered_where_the_input_was_marked_past_it()
+	{
+		var with = Compiled(LookedPastTheNest, keeps: true, counts: true);
+
+		foreach (var tail in new[] { "", " . .", " ." })
+		{
+			long[] remembered = [.. new[] { 4, 8, 16 }.Select(n => Entries(with, MarkedNest(n, tail), accepted: tail.Length == 0))];
+
+			Assert.True(
+				remembered[2] <= 2.2 * remembered[1] && remembered[1] <= 2.2 * remembered[0],
+				$"With the memo, tail '{tail}': {string.Join(", ", remembered)} rule entries at 4, 8 and 16 levels.");
+		}
+	}
+
+	/// <summary>
+	/// The look's pair read in many looks, each of which first marks the input past the nest at a
+	/// place one short of the look before: <c>C</c> reads the brackets around the nest in pairs, and
+	/// the look after it is refused at the end of the input as far past the nest as the brackets
+	/// still open. Every level of the nest reads everything after it once (<c>Rest</c>).
+	/// </summary>
+	const string LookedFallingMarks =
+		Lexical +
+		"Start = Item* & V & ')'* & '.' & '.' & '!' & eof\n" +
+		"Item = ?=(Ctx) & '('\n" +
+		"Ctx = C & ?=(')'* & '.' & '.' & '.') | '('* & V\n" +
+		"C = '(' & C & ')' | Skip\n" +
+		"Skip = ('[' | '!' | Lexical.Name | '/' | '=' | ']')*\n" +
+		"V = '[' & ('!' & ?=S)? & S & ']' | Lexical.Name\n" +
+		"S = Lexical.Name & '/' & Rest | Lexical.Name & '/' & V | Lexical.Name & '='\n" +
+		"Rest = ('[' | '!' | Lexical.Name | '/' | ']' | '=') & Rest | '#'\n" +
+		"parse Start\n";
+
+	static string FallingMarks(int looks, int depth)
+	{
+		return string.Concat(Enumerable.Repeat("( ", looks)) + MarkedNest(depth, "") + string.Concat(Enumerable.Repeat(" )", looks)) + " . .";
+	}
+
+	/// <summary>
+	/// A reading inside a look begins from no marks, so what a level leaves is its own whatever the
+	/// look around it marked before: a look that finds the input marked short of where an earlier
+	/// one did is answered from the cell, and the nest is read once, not once for every look.
+	/// </summary>
+	[Fact]
+	public void What_a_look_read_is_remembered_whatever_the_looks_around_it_marked()
+	{
+		var with = Compiled(LookedFallingMarks, keeps: true, counts: true);
+
+		long[] remembered = [.. new[] { 16, 32, 64 }.Select(n => Entries(with, FallingMarks(n, 64), accepted: false))];
+
+		Assert.True(
+			remembered[2] <= 1.5 * remembered[0],
+			$"With the memo: {string.Join(", ", remembered)} rule entries under 16, 32 and 64 looks, 64 levels.");
+	}
+
+	/// <summary>The same grammar, every prefix of a few such texts, each token in turn replaced by every other: the reader with the memo answers as the one without.</summary>
+	[Fact]
+	public void Every_prefix_reads_alike_under_looks_that_marked_the_input()
+	{
+		var with    = Compiled(LookedFallingMarks, keeps: true);
+		var without = Compiled(LookedFallingMarks, keeps: false);
+
+		string[] tokens = ["(", ")", "[", "!", "a", "/", "=", ".", "]", "#"];
+
+		var texts = new HashSet<string>(StringComparer.Ordinal);
+
+		foreach (var deep in new[] { FallingMarks(2, 2), FallingMarks(3, 1), FallingMarks(1, 3) + " !" })
+		{
+			var words = deep.Replace("[!", "[ !", StringComparison.Ordinal).Replace("]", " ]", StringComparison.Ordinal).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+			for (var cut = 1; cut <= words.Length; cut++)
+			{
+				texts.Add(string.Join(" ", words.Take(cut)));
+
+				for (var at = 0; at < cut; at++)
+				{
+					foreach (var token in tokens)
+					{
+						var changed = words.Take(cut).ToArray();
+
+						changed[at] = token;
+						texts.Add(string.Join(" ", changed));
+					}
+				}
+			}
+		}
+
+		var differing = texts
+			.Select(text => (Text: text, With: EmittedCode.Match(with, "Grammar", "TryParseStart", text), Without: EmittedCode.Match(without, "Grammar", "TryParseStart", text)))
+			.Where(static one => !Equals(one.With, one.Without))
+			.Take(10)
+			.ToList();
+
+		Assert.True(differing.Count == 0, $"{texts.Count} texts; first that differ:\n" + string.Join("\n", differing.Select(static one => $"'{one.Text}': with {one.With}, without {one.Without}")));
+	}
+
+	/// <summary>
 	/// Every short text over the shape's own tokens, and every prefix of a few deep nests
 	/// with each token in turn replaced by every other: the reader with what a look remembered
 	/// answers as the one without it, the outcome and its place included. A success answered from
@@ -331,20 +448,22 @@ public sealed class SuccessMemoTests
 	[InlineData(nameof(LookedPair))]
 	[InlineData(nameof(LookedRefusable))]
 	[InlineData(nameof(LookedStarved))]
+	[InlineData(nameof(LookedPastTheNest))]
 	public void Every_short_text_reads_alike_with_what_a_look_remembered(string name)
 	{
 		var grammar = name switch
 		{
 			nameof(LookedPair)      => LookedPair,
 			nameof(LookedRefusable) => LookedRefusable,
-			_                       => LookedStarved,
+			nameof(LookedStarved)   => LookedStarved,
+			_                       => LookedPastTheNest,
 		};
 		var with    = Compiled(grammar, keeps: true);
 		var without = Compiled(grammar, keeps: false);
 
 		Assert.Contains("Kept(pos", Compile(grammar, keeps: true).Source, StringComparison.Ordinal);
 
-		string[] tokens = grammar == LookedStarved ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
+		string[] tokens = grammar == LookedStarved || grammar == LookedPastTheNest ? ["[", "!", "a", "/", "=", ".", "]"] : ["[", "!", "a", "/", ";", "]"];
 
 		var texts = new HashSet<string>(StringComparer.Ordinal) { "" };
 		var level = new List<string> { "" };
@@ -355,7 +474,9 @@ public sealed class SuccessMemoTests
 			texts.UnionWith(level);
 		}
 
-		string[] nests = grammar == LookedStarved
+		string[] nests = grammar == LookedPastTheNest
+			? ["[ ! a / [ ! a / [ ! a = ] ] ] . .", "[ ! a / [ ! a / [ ! a / [ ! a = ] ] ] ] .", "[ ! a / [ a / [ ! a = ] ] ] . . ."]
+			: grammar == LookedStarved
 			? ["[ ! a / [ ! a / [ ! a = ] . . . ] . . . ]", "[ ! a / [ ! a / [ ! a / [ ! a = ] ] . . . ] ]", "[ ! a / [ a / [ ! a = ] . . . ] . . . ]"]
 			: ["[ ! a / [ ! a / [ ! a / a ; ] ] ]", "[ ! a / [ ! a / [ ! a ; ] ] ]", "[ ! a / [ ! a / [ ! a / a ] ] ]", "[ ! a / [ a / [ ! a / a ; ] ] ]"];
 
@@ -493,6 +614,53 @@ public sealed class SuccessMemoTests
 		Assert.DoesNotContain(diagnostics, static one => one.Id == GramCompiler.SharedRecursions);
 		Assert.DoesNotContain("Kept(pos", source, StringComparison.Ordinal);
 		Assert.Equal(Compile(plain, keeps: false).Source, source);
+	}
+
+	/// <summary>
+	/// The look's pair again, where the rule the look reads is also the one the recursion's stack probe stands in:
+	/// a level that finds the stack low is carried onto a stack of its own from there.
+	/// </summary>
+	const string LookedDeepening =
+		Lexical +
+		"Start = V & eof\n" +
+		"S = Lexical.Name & '/' & '[' & ('!' & ?=S)? & S & ']' & ('.' & '.' & '.')? | Lexical.Name & '/' & Lexical.Name | Lexical.Name & '='\n" +
+		"V = '[' & ('!' & ?=S)? & S & ']' | Lexical.Name\n" +
+		"parse Start\n";
+
+	/// <summary>
+	/// A nest deep enough for the reading to be carried onto other stacks answers as it does on one stack that holds
+	/// it: a level of the rule a look reads, carried off where it begins, still leaves the marks it found, and a look
+	/// refused around it is starved.
+	/// </summary>
+	[Theory]
+	[InlineData(" [! a =] . .")]
+	[InlineData(" [! a =] .")]
+	[InlineData(" [! a =] . . . ] .")]
+	public void A_level_carried_onto_another_stack_reads_as_on_one(string tail)
+	{
+		var with = Compiled(LookedDeepening, keeps: true);
+		var text = string.Concat(Enumerable.Repeat("[! a / ", 2000)) + tail;
+
+		Assert.Equal(OnStack(with, text, 512 << 20), OnStack(with, text, 256 << 10));
+		Assert.StartsWith("Starved", OnStack(with, text, 256 << 10), StringComparison.Ordinal);
+
+		static string OnStack(Assembly assembly, string input, int size)
+		{
+			var answer = "";
+			var thread = new System.Threading.Thread(
+				() =>
+				{
+					var match = EmittedCode.Match(assembly, "Grammar", "TryParseStart", input);
+
+					answer = EmittedCode.Outcome(assembly, "Grammar", "TryParseStart", input) + "@" + match.Position + ": " + match.Error;
+				},
+				size);
+
+			thread.Start();
+			thread.Join();
+
+			return answer;
+		}
 	}
 
 	/// <summary>Rule entries of one reading, from a fresh zero.</summary>

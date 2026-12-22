@@ -360,13 +360,14 @@ public sealed class FirstSetsSettleTests
 	[Fact]
 	public void The_ring_is_stopped_where_it_comes_back()
 	{
-		var watch = System.Diagnostics.Stopwatch.StartNew();
+		var mark  = OwnClock.Start();
 		var graph = Within(static () => Normalize("R0 = R1\nR1 = R3 | 'b'\nR3 = R0 & 'a'\nStart = R0 & eof\nparse Start\n"));
+		var spent = OwnClock.Since(mark);
 
 		Assert.True(graph is not null, $"the normalizer did not finish in {Limit.TotalSeconds} s");
 		Assert.NotNull(FirstSets.Unsettled(graph));
 		Assert.Contains(graph.Diagnostics, static one => one.Id == "GRAM4002");
-		Assert.True(watch.Elapsed.TotalSeconds < 120, $"{watch.Elapsed.TotalSeconds:F1} s");
+		Assert.True(spent.Own.TotalSeconds < 120, spent.ToString());
 	}
 
 	/// <summary>

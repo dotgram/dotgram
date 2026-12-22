@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Threading;
 
+using DotGram.Grammar.Ir;
 using DotGram.Grammar.Model;
 
 namespace DotGram.Ir.Prototype;
@@ -155,6 +156,12 @@ sealed record IrOutcome(bool Accepted, int Position, object? Value, IReadOnlyLis
 	/// <summary><see cref="Said"/> by number: each set's index among the program's, the mark of a cut list as <see cref="IrEvaluator.Truncated"/>.</summary>
 	public IReadOnlyList<int> SaidSets { get; init; } = [];
 
+	/// <summary>
+	/// Whether a refusal is starved rather than unmatched, as the generated C# parser tells them apart: it stood at
+	/// the end of the input, or where a positive look began that was refused and something in it ran out.
+	/// </summary>
+	public bool Starved { get; init; }
+
 	/// <summary>The verdict, the position and the value in one line, the way every reading is compared.</summary>
 	public string Line => (Accepted ? "A " : "R ") + Position.ToString(CultureInfo.InvariantCulture) + (Accepted ? " " + Twin.Canon(Value) : "");
 }
@@ -171,7 +178,15 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	int    _p;
 	int    _quiet;
 	int    _unbuilt;
+
+	// Which reading the publication being read is (IrFunction.Reading).
+	int    _reading;
 	int    _refusedAt;
+
+	// One past where the input ran out, as the generated C# parser marks it (Failure.OutOfInput): inside a
+	// look, a refusal at the end of the input marks it; a positive look refused where anything in it ran out
+	// marks where it began; every look puts the mark back as it found it but for that.
+	int    _outOfInput;
 
 	readonly SortedSet<int> _refused = [];
 
@@ -857,6 +872,8 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	{
 		var function = program.Entries[entry];
 
+		_reading = function.Reading;
+
 		_resumes = _configured || _startResuming;
 		_budget  = _second && SecondReadingBudget is { } second ? second : RestartBudget;
 		_reread  = 0;
@@ -910,16 +927,18 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			{
 				Said     = [.. _said.Where(static index => index >= 0 || index == Truncated).Select(index => index == Truncated ? TruncatedItem : program.Expected[index])],
 				SaidSets = [.. _said.Where(static index => index >= 0 || index == Truncated)],
+				Starved  = _outOfInput == _refusedAt + 1 || _refusedAt >= _text.Length,
 			};
 	}
 
 	void Begin(string input)
 	{
-		_text      = input;
-		_p         = 0;
-		_quiet     = 0;
-		_unbuilt   = _unasked;
-		_refusedAt = -1;
+		_text       = input;
+		_p          = 0;
+		_quiet      = 0;
+		_unbuilt    = _unasked;
+		_refusedAt  = -1;
+		_outOfInput = 0;
 		_refused.Clear();
 		_said.Clear();
 		_kept.Clear();
@@ -931,7 +950,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		_measured = Measured is { } measured ? ResumptionSites.Of(program, measured) : null;
 	}
 
-	bool Run(IrFunction function, out object? value)
+	bool Run(IrFunction function, out object? value, int strength = -1)
 	{
 		var frame = new object?[function.SlotCount];
 		var outer = _current;
@@ -947,6 +966,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 		Array.Fill(frame, Unset);
 
+		// A function with binding powers is read at the strength its call hands it.
+		if (function.Strength is { } given)
+			frame[given.Index] = strength;
+
 		var read = Exec(function.Body, frame);
 
 		_current = outer;
@@ -961,8 +984,18 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		if (_quiet > 0 && at > _far && _budget > 0 && !_resumes && !NoLookClause && (_unboundedLooks > 0 || _reach!.Reached.Contains(_current!)))
 			_far = at;
 
-		if (_quiet > 0 || expected == Unrecorded)
+		if (expected == Unrecorded)
 			return;
+
+		// Inside a look nothing is recorded, but that a refusal stood at the end of the input: the look it is
+		// in ran out, if it is refused.
+		if (_quiet > 0)
+		{
+			if (at >= _text.Length && at + 1 > _outOfInput)
+				_outOfInput = at + 1;
+
+			return;
+		}
 
 		if (_silent)
 		{
@@ -1053,10 +1086,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	public const string TruncatedItem = "\u0001";
 
 	/// <summary>An expected set no refusal records (<see cref="IrStmt.MatchSet.Expected"/> and the rest).</summary>
-	public const int Unrecorded = -1;
+	public const int Unrecorded = IrStmt.Unrecorded;
 
 	/// <summary>A refusal recorded where it stands that names nothing, as a look the generated reader refuses with says nothing.</summary>
-	public const int Nothing = -2;
+	public const int Nothing = IrStmt.Nothing;
 
 	/// <summary>
 	/// A choice's set recorded where the call that begins its widest part refused at the same place, as the
@@ -1148,8 +1181,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 	/// Refuse_DotGram_Gave gives it back from three numbers: where the furthest refusal moved on, it goes back to where it
 	/// stood with nothing named there; where it stood still, the sets that tied there after the call began are taken back.
 	/// </summary>
-	void Gave(int at, int tied)
+	void Gave(int at, int outOfInput, int tied)
 	{
+		_outOfInput = outOfInput;
+
 		if (_refusedAt != at || tied < 0)
 		{
 			_refusedAt = at;
@@ -1311,9 +1346,27 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				var stood = call.Over >= 0 ? Stood() : 0;
 				var named = call.Names >= 0 ? Named() : 0;
 				var gaveAt = _refusedAt;
+				var gaveOut  = _outOfInput;
 				var gaveTied = _said.Count == 0 || _said[0] < 0 ? -1 : _said.Count - 1;
+				var builds   = _sites.BuildsForGuard(call);
+				var unbuilt  = _unbuilt;
 
-				if (!Run(call.Target, out var value))
+				if (builds)
+					_unbuilt = 0;
+
+				bool read;
+				object? value;
+
+				try
+				{
+					read = Run(call.Target, out value, call.Strength);
+				}
+				finally
+				{
+					_unbuilt = unbuilt;
+				}
+
+				if (!read)
 				{
 					_p = at;
 
@@ -1337,10 +1390,10 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 
 				// A rule the engine scans first, matched: what it recorded no further than where it ended is given back.
 				if (call.GivesBack && _refusedAt <= _p && _refusedAt >= at)
-					Gave(gaveAt, gaveTied);
+					Gave(gaveAt, gaveOut, gaveTied);
 
-				// Inside a look nothing is built, so there is nothing to take.
-				if (call.Into is { } into && _unbuilt == 0)
+				// Inside a look nothing is built, so there is nothing to take — but what a guard is handed.
+				if (call.Into is { } into && (_unbuilt == 0 || builds))
 				{
 					if (call.Appends)
 						Add(frame, into, value);
@@ -1367,6 +1420,14 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				{
 					var chosen = -1;
 
+					// Past the seam: read it to look, then go back to where the choice began.
+					if (dispatch.Past is { } seam && !Exec(seam, frame))
+					{
+						_p = start;
+
+						return false;
+					}
+
 					for (var i = 0; i <= last && chosen < 0; i++)
 						if (i != dispatch.Called && _p < _text.Length && Within(dispatch.Begins[i], _text[_p]))
 							chosen = i;
@@ -1378,9 +1439,12 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 					if (chosen < 0)
 					{
 						Refuse(_p, Unless(dispatch.Unless, dispatch.Otherwise, frame));
+						_p = start;
 
 						return false;
 					}
+
+					_p = start;
 
 					var held = Keep(frame, choice.Resets[chosen]);
 
@@ -1514,6 +1578,9 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 						if (turns < min && repeat.DoorShort >= 0 && (repeat.DoorShortFurthest || !_silent))
 							Refuse(_p, repeat.DoorShort);
 
+						if (repeat.Tails >= 0 && (repeat.TailsFurthest || !_silent))
+							Refuse(_p, repeat.Tails);
+
 						break;
 					}
 
@@ -1631,6 +1698,7 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			{
 				var start = _p;
 				var kept  = Keep(frame, look.Resets);
+				var ran   = _outOfInput;
 
 				var unbounded = _reach!.Unbounded.Contains(look);
 
@@ -1659,7 +1727,13 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				if (_budget > 0 && !_resumes && !NoLookClause && !unbounded && _reach.Of(look.Body) is { } reach && start + reach > _far)
 					_far = start + reach;
 
-				_p = start;
+				// A positive look refused is starved where it began where anything in it ran out; whatever else its
+				// body marked, a look that holds and a negative look keep to themselves (§7.5).
+				if (look.IsPositive && !read && _outOfInput > start && start + 1 > ran)
+					ran = start + 1;
+
+				_outOfInput = ran;
+				_p          = start;
 				PutBack(frame, look.Resets, kept);
 
 				if (read == look.IsPositive)
@@ -1738,6 +1812,20 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 				Add(frame, append.List, Eval(append.Value, frame));
 
 				return true;
+
+			// A part kept by other publications than the one being read: it fails, naming nothing.
+			case IrStmt.Reading reading:
+				if (_reading < 64 && (reading.Readings >> _reading & 1UL) != 0)
+					return true;
+
+				Refuse(_p, IrStmt.Nothing);
+
+				return false;
+
+			// An operator at a level the reading may not take here: not read, and nothing said.
+			case IrStmt.Climb climb:
+				return climb.Level >= (int)frame[climb.Strength.Index]! &&
+					(climb.Ceiling is not { } ceiling || climb.Level < (int)frame[ceiling.Index]!);
 
 			case IrStmt.Guard guard:
 				if (host.Guard(guard.Fragment, [.. guard.Arguments.Select(argument => Eval(argument, frame))]))
@@ -1914,15 +2002,20 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 		return false;
 	}
 
-	static bool Same(char one, char other, bool ignoreCase)
+	/// <summary>
+	/// Whether an input item is the one a text asks for: itself, or, where the text ignores case, one of the
+	/// characters the generator says that character of the text reads (<see cref="CaseFold"/>) — never what a
+	/// runtime's own casing would make of it.
+	/// </summary>
+	static bool Same(char read, char asked, bool ignoreCase)
 	{
-		return one == other || ignoreCase && char.ToUpperInvariant(one) == char.ToUpperInvariant(other);
+		return read == asked || ignoreCase && CaseFold.Of(asked).Contains(read);
 	}
 
 	static void Set(object?[] frame, IrSlot slot, object? value)
 	{
 		// The promise of a slot that is not rebound: one assignment in one lifetime.
-		if (slot.Kind != IrSlotKind.Rebound && frame[slot.Index] != Unset)
+		if (slot.Kind is not (IrSlotKind.Rebound or IrSlotKind.Folded) && frame[slot.Index] != Unset)
 			throw new IrContractViolation(slot + " is assigned a second time in one lifetime.");
 
 		frame[slot.Index] = value;
@@ -1990,5 +2083,40 @@ sealed class IrEvaluator(IrProgram program, IIrHost host)
 			default:
 				throw new ArgumentOutOfRangeException(nameof(expr));
 		}
+	}
+}
+
+/// <summary>How a run of literals a choice ends with reads an input (<see cref="IrRun"/>).</summary>
+static class IrRunReading
+{
+	/// <summary>How far the input agrees with the run at a place: the most any literal agrees with it.</summary>
+	public static int Agreed(this IrRun run, string text, int at)
+	{
+		var most = 0;
+
+		foreach (var one in run.Texts)
+		{
+			var agreed = 0;
+
+			while (agreed < one.Length && at + agreed < text.Length && text[at + agreed] == one[agreed])
+				agreed++;
+
+			most = Math.Max(most, agreed);
+		}
+
+		return most;
+	}
+
+	/// <summary>The set said where the input agrees with the run this far.</summary>
+	public static int Said(this IrRun run, string text, int at, int agreed)
+	{
+		if (agreed == 0)
+			return run.All;
+
+		foreach (var (prefix, expected) in run.Narrowed)
+			if (prefix.Length == agreed && string.CompareOrdinal(text, at, prefix, 0, agreed) == 0)
+				return expected;
+
+		throw new InvalidOperationException("A run agreed with a prefix none of its literals begins with.");
 	}
 }

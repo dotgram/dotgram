@@ -123,7 +123,10 @@ public sealed class LookMemoMarkTests
 		Assert.Contains("NoMatch", outcomes);
 	}
 
-	/// <summary>The memo of the shape is written with the class it is tested for: a bit for a failure inside a look, and the marks beside it.</summary>
+	/// <summary>
+	/// The memo of the shape is written with the class it is tested for where it is asked for, and only there: a bit
+	/// for a failure inside a look, the marks beside it, and a reading inside a look that begins from none.
+	/// </summary>
 	[Fact]
 	public void The_shape_remembers_inside_a_look_with_its_marks()
 	{
@@ -131,8 +134,9 @@ public sealed class LookMemoMarkTests
 
 		Assert.Contains("LookFailed(pos", source, StringComparison.Ordinal);
 		Assert.Contains("int outOfInput, int looked)", source, StringComparison.Ordinal);
-		Assert.Contains("failure.Looked = 0;", source, StringComparison.Ordinal);
+		Assert.Contains("failure.OutOfInput = 0;", source, StringComparison.Ordinal);
 		Assert.DoesNotContain("LookFailed(pos", Source(Thrice, "immediate", memo: false), StringComparison.Ordinal);
+		Assert.DoesNotContain("LookFailed(pos", Source(Thrice, "immediate", memo: true, looking: false), StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -203,7 +207,8 @@ public sealed class LookMemoMarkTests
 		}
 	}
 
-	static string Source(string grammar, string carrier, bool memo, bool traced = false)
+	/// <param name="looking">Whether the class "while looking" is asked for; with the memo, where not said.</param>
+	static string Source(string grammar, string carrier, bool memo, bool traced = false, bool? looking = null)
 	{
 		var host = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
 			"Host",
@@ -220,6 +225,7 @@ public sealed class LookMemoMarkTests
 			ConstructionsMayThrow = carrier.EndsWith("may throw", StringComparison.Ordinal),
 			MemoiseFailures       = memo,
 			MemoiseSuccesses      = memo,
+			MemoiseWhileLooking   = looking ?? memo,
 			Trace                 = traced,
 		});
 

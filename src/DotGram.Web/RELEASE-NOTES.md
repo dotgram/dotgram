@@ -1,4 +1,6 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
+﻿0.4.0
+
+Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
 
 NEW
 
@@ -7,6 +9,10 @@ NEW
 CHANGED
 
 - The package is marked AOT-compatible on net10.0: an application that publishes with PublishAot or trims gets no warning from it.
+
+FASTER
+
+- The URL, date-time and URI-template readers no longer pay, on every input, for the bookkeeping that only explaining a refusal needs: about a tenth of their parse. Values, refusals and messages are as before.
 
 0.3.0
 

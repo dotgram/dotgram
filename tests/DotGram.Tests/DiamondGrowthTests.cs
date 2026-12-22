@@ -31,7 +31,16 @@ namespace DotGram.Tests;
 /// Each ladder is climbed only while it holds: a rung past the bound is the last one read, so a regression fails here in
 /// seconds rather than running the machine out of memory.
 /// </para>
+/// <para>
+/// Run alone. The bytes are counted on this thread, but what this thread allocates is not the same with the whole
+/// suite beside it: the normalizer reads through Roslyn, whose pools and caches are the process's, and a reading that
+/// finds the pooled one taken by another thread builds its own. With threads parsing C# beside it, the normalizer's
+/// bytes for one diamond went from 541 thousand, the same in every quiet run, to as much as three million, and a
+/// ladder read an increment exponent of 2.72 at sixteen levels on a full run where alone it is 1.14. A minimum of three
+/// readings a rung did not hold either: the pools stay taken for as long as the neighbours run.
+/// </para>
 /// </remarks>
+[Collection(typeof(GeneratorCostTests.Alone))]
 public sealed class DiamondGrowthTests
 {
 	/// <summary>The degree the counts are held to in the depth.</summary>
@@ -200,7 +209,8 @@ public sealed class DiamondGrowthTests
 	[MemberData(nameof(Forwarders))]
 	public void The_normalizer_resolves_a_diamond_of_forwarders_once_a_rule(string family, bool topDown)
 	{
-		// Once before, so that what the first call allocates of its own is not read as the work of the smallest.
+		// Once before, so that what the first call allocates of its own is not read as the work of the smallest: cold,
+		// the first rung reads three times what it does after.
 		NormalizerBytes(family, 4, topDown);
 
 		Assert.Null(Climb([4, 8, 16, 32, 64], depth => NormalizerBytes(family, depth, topDown)));

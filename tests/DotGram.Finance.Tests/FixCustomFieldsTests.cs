@@ -6,6 +6,7 @@ using System.Threading;
 
 using DotGram.Finance.Fix;
 using DotGram.Finance.Fix.Fix44;
+using DotGram.Tests;
 
 using Xunit;
 
@@ -323,7 +324,7 @@ public sealed class FixCustomFieldsTests
 
 		var first = race.Validate(context);
 
-		Assert.True(other.Join(TimeSpan.FromSeconds(30)));
+		Assert.True(OwnClock.Within(TimeSpan.FromSeconds(30), other.Join));
 		Assert.True(race.Met);
 		Assert.Equal(25011, Assert.Single(first).Tag);
 		Assert.Equal(25011, Assert.Single(second!).Tag);
@@ -383,7 +384,7 @@ public sealed class FixCustomFieldsTests
 
 			Assert.True(both.SignalAndWait(Limit));
 			Assert.True(both.SignalAndWait(Limit));
-			Assert.True(other.Join(Limit));
+			Assert.True(OwnClock.Within(Limit, other.Join));
 		}
 
 		public void Report(FixFinding finding)

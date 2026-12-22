@@ -193,6 +193,9 @@ sealed record MachineSettings
 	/// <summary>Whether the reader tells a hook how many entries of its recursion a reading made (<see cref="GramCompilerOptions.MeasureUnitWork"/>).</summary>
 	public bool MeasuresUnitWork { get; init; }
 
+	/// <summary>Whether the reader remembers what its rules read inside a look apart (<see cref="GramCompilerOptions.MemoiseWhileLooking"/>).</summary>
+	public bool MemoisesWhileLooking { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

@@ -42,9 +42,6 @@ public sealed class WalkGuardTests
 	/// <summary>The recursions that meet a call and do not check the stack, by their members, and why each is bounded.</summary>
 	static readonly Dictionary<string, string> Bounded = new(StringComparer.Ordinal)
 	{
-		["Automaton.Called | Automaton.Entered | Automaton.Exact | Automaton.Followed | Automaton.Kept | Automaton.Of | Automaton.Repeated | Automaton.Sequence | Automaton.Turn"] =
-			"follows calls at most ExponentialRepetition.Deepest levels, every step charged to its budget: a call is entered only by Called and Entered, which both count it",
-		["Automaton.OneClass"] = "follows calls at most ExponentialRepetition.Deepest levels",
 		["ExponentialRepetition.Collect"] = "one rule's tree; a call is a place, not followed",
 		["GramCompiler.Back"] = "one operand under its labels, bindings and marks (GramParser.MaxNesting); a call is a leaf",
 		["GramCompiler.Hosted"] = "one operand under its labels (GramParser.MaxNesting); a call is a leaf",
@@ -65,8 +62,6 @@ public sealed class WalkGuardTests
 		["Retention.IsTerminator"] = "at most sixteen levels",
 		["SeamSplits.Walk"] = "one rule's tree; a call ends the walk",
 		["Dump.Write"] = "prints one tree, for a reader",
-		["Search.Expand | Search.Read | Search.Refused | Search.Then | Search.Walk"] =
-			"SharedRecursion's expansion of one continuation to its next letters: at most SharedRecursion.Nested nodes deep, SharedRecursion.Spread nodes an expansion and SharedRecursion.Stack calls deep, a look listed once (Refused), a place being read not read again inside itself, and a place read before not read again",
 		["FirstSets.Following | FirstSets.Inner | FirstSets.Of"] =
 			"one node's tree; a call is read off the rules' settled first sets, not entered",
 		["GrammarNormalizer.BoundaryFor | GrammarNormalizer.CallTo"] =

@@ -55,9 +55,72 @@ public sealed class CompileOracleTests
 		}
 	}
 
-	/// <summary>How long one grammar may take to be compiled and its C# read, on a loaded machine.</summary>
+	/// <summary>
+	/// How long one grammar may take to be compiled and its C# read, on a loaded machine, counted on
+	/// <see cref="Clock"/>: from when the compile began, less what the process stood stopped for the
+	/// collector. Alone the longest of the 360 takes about two seconds.
+	/// </summary>
 	static readonly TimeSpan Budget = TimeSpan.FromSeconds(
 		Environment.GetEnvironmentVariable("DOTGRAM_ORACLE_MODES") == "all" ? 600 : 120);
+
+	/// <summary>
+	/// How long a compile may take on the wall clock, whatever stopped it: what the budget does not count
+	/// still ends, or a process that never stops collecting would keep the run waiting for ever.
+	/// </summary>
+	static readonly TimeSpan Backstop = Budget * 10;
+
+	/// <summary>
+	/// The time a compile had the process: from when it began, not from when it was queued, and less what
+	/// every thread stood stopped while the collector ran.
+	/// </summary>
+	/// <remarks>
+	/// This shares its process with the rest of the slow tests, which start together and allocate
+	/// gigabytes in their first minutes, while every thread of the process stands stopped for each
+	/// collection. Measured with the whole assembly started at once on a loaded machine: the 360
+	/// grammars took 2,345 s on the wall, 1,947 s of it stopped for collections; the longest took
+	/// 119.6 s, 103.2 s of it stopped and 16.3 s its own, where alone it takes 1.1 to 1.4 s. A compile
+	/// also waited up to 10 s in the thread pool's queue before it began. The wall clock read that as
+	/// a hang. A generator that goes round for ever, or a compile that waits on itself, still runs this
+	/// clock past any budget.
+	/// </remarks>
+	sealed class Clock
+	{
+		long _began;
+
+		TimeSpan _pausedBefore;
+
+		public void Begin()
+		{
+			_pausedBefore = GC.GetTotalPauseDuration();
+
+			Volatile.Write(ref _began, System.Diagnostics.Stopwatch.GetTimestamp());
+		}
+
+		public TimeSpan Elapsed
+		{
+			get
+			{
+				var began = Volatile.Read(ref _began);
+
+				if (began == 0)
+					return TimeSpan.Zero;
+
+				return System.Diagnostics.Stopwatch.GetElapsedTime(began) - (GC.GetTotalPauseDuration() - _pausedBefore);
+			}
+		}
+	}
+
+	/// <summary>Whether the compile came back before its own time ran past the budget, or the wall clock past the backstop.</summary>
+	static bool Answered(System.Threading.Tasks.Task work, Clock clock, CancellationToken cancellation)
+	{
+		var wall = System.Diagnostics.Stopwatch.StartNew();
+
+		while (!work.Wait(TimeSpan.FromSeconds(1), cancellation))
+			if (clock.Elapsed > Budget || wall.Elapsed > Backstop)
+				return false;
+
+		return true;
+	}
 
 	[Theory]
 	[InlineData(1)]
@@ -119,14 +182,20 @@ public sealed class CompileOracleTests
 			{
 				// A generator that does not come back is a failure of its own, said with the grammar:
 				// the compile is left running, since nothing can stop it, and the run goes on.
-				var work = System.Threading.Tasks.Task.Run(() => Compile(one, cancellation), cancellation);
+				var clock = new Clock();
+				var work  = System.Threading.Tasks.Task.Run(() =>
+				{
+					clock.Begin();
 
-				if (!work.Wait(Budget, cancellation))
+					return Compile(one, cancellation);
+				}, cancellation);
+
+				if (!Answered(work, clock, cancellation))
 				{
 					lock (lockObj)
 					{
 						outcome.Errors["hang"] = outcome.Errors.TryGetValue("hang", out var hung) ? hung + 1 : 1;
-						results[index] = one.Describe() + $"\nno answer in {Budget.TotalSeconds} s";
+						results[index] = one.Describe() + $"\nno answer in {clock.Elapsed.TotalSeconds:F0} s of its own (budget {Budget.TotalSeconds} s, backstop {Backstop.TotalSeconds} s on the wall)";
 					}
 
 					return;

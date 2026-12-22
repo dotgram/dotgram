@@ -69,6 +69,9 @@ public sealed class DeepStackTests
 
 			// A rule that reaches itself.
 			"E = '(' & E & ')' | 'x' & [\\p{Ll}]?\nparse E",
+
+			// A repetition over a chain of calls deeper than the analysis of repetitions follows them.
+			Chain(Calls),
 		})
 		{
 			data.Add(grammar, true, false);
@@ -117,6 +120,63 @@ public sealed class DeepStackTests
 		{
 			always.Value = false;
 		}
+	}
+
+	/// <summary>
+	/// The analysis of a repetition follows the calls under it into an automaton, a bounded number of
+	/// levels deep, and moves to a fresh stack where the one it is on runs low, as every other walk
+	/// that follows calls does.
+	/// </summary>
+	/// <remarks>
+	/// The bound counts levels, and a level is several frames, some of them wide: on a stack of a
+	/// quarter of a megabyte the walk overflowed it before it learned to move, and took the process
+	/// down with it.
+	/// </remarks>
+	[Fact]
+	public void The_analysis_of_a_repetition_over_a_chain_of_calls_compiles_on_a_small_stack()
+	{
+		var grammar  = Chain(Calls);
+		var compiled = default(GramCompilation?);
+		var thrown   = default(Exception);
+
+		var thread = new Thread(
+			() =>
+			{
+				try
+				{
+					compiled = GramCompiler.Compile(grammar, new GramCompilerOptions
+					{
+						CSharpScanner = RoslynCSharpScanner.Instance,
+					});
+				}
+				catch (Exception caught)
+				{
+					thrown = caught;
+				}
+			},
+			256 * 1024);
+
+		thread.Start();
+		thread.Join();
+
+		Assert.Null(thrown);
+		Assert.False(
+			compiled!.HasErrors,
+			string.Join("\n", compiled.Diagnostics.Where(static one => one.Severity == GramSeverity.Error)));
+	}
+
+	/// <summary>How many calls long the chain under the repetition is: past the depth the analysis follows calls to.</summary>
+	const int Calls = 100;
+
+	/// <summary>A repetition over a chain of <paramref name="calls"/> rules, each reading a character and calling the next.</summary>
+	static string Chain(int calls)
+	{
+		var text = new System.Text.StringBuilder("A0 = 'x'\n");
+
+		for (var i = 1; i <= calls; i++)
+			text.Append($"A{i} = 'x' & A{i - 1}\n");
+
+		return text.Append($"R = (A{calls} & 'q')* & 'z'\nparse R\n").ToString();
 	}
 
 	/// <summary>

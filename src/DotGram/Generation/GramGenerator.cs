@@ -47,6 +47,13 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <summary>Whether the parsers of this generator tell a hook how much work a reading made (GramCompilerOptions.MeasureUnitWork).</summary>
 	internal bool MeasureUnitWork { get; init; }
 
+	/// <summary>
+	/// Whether the parsers of this generator remember what their rules read inside a look apart
+	/// (GramCompilerOptions.MemoiseWhileLooking); off, as every build has it. Set by the tests that hold a parser
+	/// with it to the parser without, on the generator they make: nothing of a build reaches it.
+	/// </summary>
+	internal bool MemoiseWhileLooking { get; init; }
+
 	const string GramFileExtension = ".gram";
 
 	/// <summary>What the name of a class of this compilation begins with as an include names it.</summary>
@@ -297,6 +304,7 @@ sealed class GramGenerator : IIncrementalGenerator
 				StringSyntax  =  seen.StringSyntax,
 				UnitBudget    =  MemoUnitBudget,
 				MeasuresUnits =  MeasureUnitWork,
+				WhileLooking  =  MemoiseWhileLooking,
 			};
 		});
 
@@ -692,6 +700,9 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether a reading's work is told to a hook (GramCompilerOptions.MeasureUnitWork).</summary>
 		public bool MeasuresUnits { get; init; }
+
+		/// <summary>Whether what a rule read inside a look is remembered apart (GramCompilerOptions.MemoiseWhileLooking).</summary>
+		public bool WhileLooking { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -1757,6 +1768,7 @@ sealed class GramGenerator : IIncrementalGenerator
 			MemoiseSuccesses   = counting.Keeps,
 			MemoUnitBudget     = counting.UnitBudget,
 			MeasureUnitWork    = counting.MeasuresUnits,
+			MemoiseWhileLooking = counting.WhileLooking,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,

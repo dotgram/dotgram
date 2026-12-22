@@ -1,8 +1,8 @@
 ﻿using System;
-using System.Diagnostics;
 using System.Linq;
 
 using DotGram.QueryLanguage.Syntax;
+using DotGram.Tests;
 
 using Xunit;
 
@@ -465,11 +465,11 @@ public sealed class ParseTests
 
 			for (var i = 0; i < 3; i++)
 			{
-				var watch = Stopwatch.StartNew();
+				var mark = OwnClock.Start();
 
 				Assert.Equal(QlErrorCode.Limit, Refused(text, options).Code);
 
-				best = Math.Min(best, watch.ElapsedMilliseconds);
+				best = Math.Min(best, (long)OwnClock.Since(mark).Own.TotalMilliseconds);
 			}
 
 			return best;

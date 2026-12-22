@@ -1,4 +1,6 @@
-﻿0.4.0 (unreleased). Since 0.3.0. The package is AOT-compatible on net10.0; applying a dictionary at run time is the part that warns.
+﻿0.4.0
+
+Since 0.3.0. The package is AOT-compatible on net10.0; applying a dictionary at run time is the part that warns.
 
 BREAKING CHANGES, and what to write instead
 

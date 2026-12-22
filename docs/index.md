@@ -29,7 +29,7 @@ The [Language guide](guide/language/README.md) then takes the notation a topic a
 ## Getting started
 
 ```xml
-<PackageReference Include="DotGram" Version="0.3.0"
+<PackageReference Include="DotGram" Version="0.4.0"
                   PrivateAssets="all" ExcludeAssets="runtime" />
 ```
 

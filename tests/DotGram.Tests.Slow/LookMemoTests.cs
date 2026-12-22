@@ -227,7 +227,7 @@ public sealed class LookMemoTests(ITestOutputHelper output)
 	[InlineData(SqlVariants.TransactSql)]
 	public void A_shipped_parser_reads_its_corpus_as_with_no_memo_on_the_immediate_carrier(string grammar)
 	{
-		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate: true);
+		var with    = SqlVariants.Parser(grammar, "off", memo: true, counts: false, immediate: true, looking: true);
 		var without = SqlVariants.Parser(grammar, "off", memo: false, counts: false, immediate: true);
 		var plan    = MemoUnitEqualityTests.Planned(grammar, FailureMemoEqualityTests.Publications(with), new Random(grammar.Length * 104729));
 
@@ -297,7 +297,7 @@ public sealed class LookMemoTests(ITestOutputHelper output)
 			(grammar, carrier, memo, counts),
 			static key => new Lazy<Type>(() =>
 			{
-				var source = MemoUnitEqualityTests.Compile(key.Grammar, key.Carrier, units: null, key.Memo, reported: false, key.Counts).Sources[0].Text;
+				var source = MemoUnitEqualityTests.Compile(key.Grammar, key.Carrier, units: null, key.Memo, reported: false, key.Counts, looking: key.Memo).Sources[0].Text;
 
 				// The parsers as written, for a reading of them: LOOKMEMO_DUMP names the directory.
 				if (Environment.GetEnvironmentVariable("LOOKMEMO_DUMP") is { Length: > 0 } dump)
