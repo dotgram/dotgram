@@ -3467,8 +3467,8 @@ attribute, and a `[GramParserVariant]` takes what it does not say from the `[Gra
 A reader holds what it has read until the constructions (§3.7) run, and the carrier is how:
 
 - **`Auto`** — the default: `Immediate` wherever that carrier can carry a machine, `Deferred`
-  for a machine it refuses (in silence; the carriers report says which). Where `Deferred` would
-  hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
+  for a machine it refuses (told as information, `GRAM5024`; the carriers report says which).
+  Where `Deferred` would hold back constructions the immediate carrier runs, the generator says so: `GRAM5016`, a
   warning, where it would be safer — constructions share `context` with a guard, a `switch`
   selector or a recognizer, so what is accepted and what is built can differ, or a refused
   input can rebuild a list on every turn given back, in memory quadratic in its length; and

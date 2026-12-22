@@ -787,6 +787,12 @@ static partial class GramCompiler
 	/// <summary>The immediate carrier, asked for by name, could not carry a machine of the grammar.</summary>
 	public const string CarrierRefused = "GRAM5007";
 
+	/// <summary>
+	/// A grammar left to choose has a machine the immediate carrier could not carry, which is on the
+	/// tape: information, naming what put it there.
+	/// </summary>
+	public const string CarrierFallback = "GRAM5024";
+
 	/// <summary>An explicitly requested buffered input form is not supported.</summary>
 	public const string BufferedUnsupported = "GRAM4026";
 

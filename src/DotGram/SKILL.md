@@ -562,7 +562,7 @@ call came from — write nothing in them that assumes it is.
 
 `Carrier` left unset (`GramCarrier.Auto`) is `Immediate`: every construction runs where its
 alternative is read, also for readings the parse then gives up and for the prefix of a refused
-input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred. Where `Deferred`
+input, and no number of runs or identity of the built values is promised. A part of the grammar that carrier cannot carry is compiled deferred, which is slower, and the build says so, `GRAM5024`, information naming what stands in the way — most often a recognizer that keeps a value (`out T value`); one that only moves the position keeps `Immediate`. Where `Deferred`
 would be safer the build warns, `GRAM5016`: constructions share `context` with a `when`, a
 `switch` selector or a recognizer (what is accepted and what is built can differ), or a refused
 input can rebuild a list on every turn given back. `GRAM5012`, information, names the other
@@ -1009,6 +1009,7 @@ runs each shape, refused and rewritten, and this grammar.
 | `GRAM5004` | `Lexical = true` asked for and the grammar cannot be cut in two: it is read over characters, correct and slower; the message names what stood in the way |
 | `GRAM5016` | constructions that share `context` with guards, on the default carrier: `Carrier = GramCarrier.Deferred` |
 | `GRAM5021` | a rule comes back to itself past a hook that may not move: information where it is read safely, an error with the fixes where its cycle is no chain |
+| `GRAM5024` | the default carrier fell back to the slower `Deferred`, and why — often a recognizer with an `out` value: drop the value, or name `Carrier = GramCarrier.Deferred` |
 
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.
