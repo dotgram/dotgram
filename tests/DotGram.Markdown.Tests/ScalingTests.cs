@@ -37,10 +37,12 @@ public sealed class Alone;
 /// 1.7 KB allocated a leaf. At the common size the smaller text allocates about 27 MB, as much as
 /// a desktop processor's last-level cache holds, and the larger twice that, so the doubling also
 /// moves the work out of the cache: a step of constant factor, not of growth, which read as an
-/// exponent sat on the bound (1.3 to 1.4, the same with no tag at all). The two rows of many
-/// paragraphs are timed at four times the pieces, both texts past that step. Many short paragraphs,
-/// the same leaves without a tag, are the row beside it: where both fail, the cost is the leaves',
-/// not the tags'.
+/// exponent sat on the bound (1.3 to 1.4, the same with no tag at all). Past the step the time a
+/// leaf is flat (from 64 thousand leaves to a million, within a tenth), but where the step falls
+/// is the machine's: four times the pieces cleared it on a 64 MB cache and sat on it on a 128 MB
+/// one. The two rows of many paragraphs are timed at eight times the pieces, some 220 MB and twice
+/// that, both texts past the largest desktop cache. Many short paragraphs, the same leaves without
+/// a tag, are the row beside it: where both fail, the cost is the leaves', not the tags'.
 /// </para>
 /// <para>
 /// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
@@ -257,8 +259,8 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "lines that open no fence":          return Repeated("``` a `\n", count);
 			case "an HTML comment never closed":      return "<!--\n" + Repeated("a -- b-\n", count);
 			case "a script with no end tag":          return "<script>\n" + Repeated("</scrip\n", count);
-			case "many short paragraphs":             return Repeated("a b=c\n\n", 4 * count);
-			case "open tags never closed":            return Repeated("<a b=c\n\n", 4 * count);
+			case "many short paragraphs":             return Repeated("a b=c\n\n", 8 * count);
+			case "open tags never closed":            return Repeated("<a b=c\n\n", 8 * count);
 			case "a label never closed":              return "[" + Repeated("abc def\n", count);
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
