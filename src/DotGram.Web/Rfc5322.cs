@@ -219,7 +219,7 @@ public abstract record EmailAddress
 	/// unquoted.
 	/// </param>
 	/// <param name="Members">The mailboxes between the colon and the semicolon, in their order; empty for <c>name:;</c>.</param>
-	public sealed record Group(string DisplayName, IReadOnlyList<Mailbox> Members) : EmailAddress
+	public sealed record Group(string DisplayName, Mailbox[] Members) : EmailAddress
 	{
 		/// <summary>
 		/// Whether the other group has the same display name and the same members in the same
@@ -253,7 +253,7 @@ public abstract record EmailAddress
 				Rfc5322.Phrase(output, group.DisplayName);
 				output.Append(':');
 
-				for (var index = 0; index < group.Members.Count; index++)
+				for (var index = 0; index < group.Members.Length; index++)
 				{
 					output.Append(index == 0 ? " " : ", ");
 					Write(output, group.Members[index]);

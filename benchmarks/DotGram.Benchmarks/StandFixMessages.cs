@@ -155,8 +155,8 @@ static partial class Stand
 			"fixmsg",
 			"Order44.strict",
 			[
-				new Reading("generated", () => FixParser.TryParseMessage(agreed, out var message, out _, null) && message!.Validate(Fix44Context.Default).Count == 0 ? 1 : 0),
-				new Reading("generated-loaded", () => FixParser.TryParseMessage(agreed, out var message, out _, null) && message!.Validate(LoadedContext.Value).Count == 0 ? 1 : 0),
+				new Reading("generated", () => FixParser.TryParseMessage(agreed, out var message, out _, null) && message!.Validate(Fix44Context.Default).Length == 0 ? 1 : 0),
+				new Reading("generated-loaded", () => FixParser.TryParseMessage(agreed, out var message, out _, null) && message!.Validate(LoadedContext.Value).Length == 0 ? 1 : 0),
 				new Reading("reference-QuickFIXn", () => QuickFixAccepts(agreed) ? 1 : 0),
 			],
 			() => FixParser.TryParseMessage(agreed, out _, out var error, null)
@@ -266,19 +266,19 @@ static partial class Stand
 		yield return new Workload(
 			"fixmsg",
 			"Order42.strict-string",
-			[new Reading("generated", () => Fix42.FixParser.TryParseMessage(order42, out var message, out _, null) && message!.Validate(Fix42.Fix42Context.Default).Count == 0 ? 1 : 0)],
+			[new Reading("generated", () => Fix42.FixParser.TryParseMessage(order42, out var message, out _, null) && message!.Validate(Fix42.Fix42Context.Default).Length == 0 ? 1 : 0)],
 			() => Refused(Fix42.FixParser.ParseMessage(order42), static one => one.Validate(Fix42.Fix42Context.Default)));
 
 		yield return new Workload(
 			"fixmsg",
 			"Order50.strict-string",
-			[new Reading("generated", () => Fix50.FixParser.TryParseMessage(order50, out var message, out _, null) && message!.Validate(Fix50.Fix50Context.Default).Count == 0 ? 1 : 0)],
+			[new Reading("generated", () => Fix50.FixParser.TryParseMessage(order50, out var message, out _, null) && message!.Validate(Fix50.Fix50Context.Default).Length == 0 ? 1 : 0)],
 			() => Refused(Fix50.FixParser.ParseMessage(order50), static one => one.Validate(Fix50.Fix50Context.Default)));
 
 		yield return new Workload(
 			"fixmsg",
 			"Report50.strict-string",
-			[new Reading("generated", () => Fix50.FixParser.TryParseMessage(report50, out var message, out _, null) && message!.Validate(Fix50.Fix50Context.Default).Count == 0 ? 1 : 0)],
+			[new Reading("generated", () => Fix50.FixParser.TryParseMessage(report50, out var message, out _, null) && message!.Validate(Fix50.Fix50Context.Default).Length == 0 ? 1 : 0)],
 			() => Refused(Fix50.FixParser.ParseMessage(report50), static one => one.Validate(Fix50.Fix50Context.Default)));
 
 		// Build over the fields a reader has already found, the form 4.4 has as `Order.build`: the message

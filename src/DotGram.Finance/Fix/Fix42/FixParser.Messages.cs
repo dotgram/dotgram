@@ -138,6 +138,8 @@ public static partial class FixParser
 		message = CreateMessage();
 		error   = null;
 
+		message.ReadingEnded();
+
 		return true;
 
 		FixMessage CreateMessage()

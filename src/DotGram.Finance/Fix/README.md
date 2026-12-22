@@ -235,14 +235,14 @@ everything that is wrong, at once — empty when nothing is:
 var message  = FixParser.ParseMessage("8=FIX.4.4|9=5|35=0|10=000|".Replace('|', '\u0001'));
 var findings = message.Validate(Fix44Context.Default);
 
-if (findings.Count > 0)
-    Console.WriteLine(string.Join(Environment.NewLine, findings));
+foreach (var finding in findings)
+    Console.WriteLine(finding);
 ```
 
 What reading itself found — a tag twice, a tag the type has no place for — is `message.Findings`,
 which `Validate` answers first. `Validate` keeps nothing on the message: every call asks again, of
 the context it is given, and one message can be validated from several threads at once. A valid
-message is validated without allocating; an invalid one costs a finding apiece and the list that
+message is validated without allocating; an invalid one costs a finding apiece and the array that
 holds them. A caller who validates a stream of messages, or adds rules of its own, gives
 `Validate` a collection to add to, and is answered how many it added:
 

@@ -576,7 +576,7 @@ static partial class Stand
 
 		var length = type.Type.Length + type.Subtype.Length;
 
-		for (var i = 0; i < type.Parameters.Count; i++)
+		for (var i = 0; i < type.Parameters.Length; i++)
 			length += type.Parameters[i].Name.Length + type.Parameters[i].Value.Length;
 
 		return length;
@@ -619,8 +619,8 @@ static partial class Stand
 		var names  = match.Groups["name"].Captures;
 		var values = match.Groups["value"].Captures;
 
-		if (names.Count != type!.Parameters.Count)
-			return $"  '{text}': the parser read {type.Parameters.Count} parameters, the pattern {names.Count}";
+		if (names.Count != type!.Parameters.Length)
+			return $"  '{text}': the parser read {type.Parameters.Length} parameters, the pattern {names.Count}";
 
 		var difference = Parts(text, ("type", type.Type, match.Groups["type"].Value), ("subtype", type.Subtype, match.Groups["subtype"].Value));
 

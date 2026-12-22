@@ -1,5 +1,16 @@
 ﻿0.5.0 (unreleased)
 
+BREAKING CHANGES, and what to write instead
+
+- The lists the values hold are arrays, where they were IReadOnlyList<T>: MediaType.Parameters, WebLink.Parameters, ContentDisposition.Parameters, SetCookie.Attributes, ForwardedElement.Pairs, EmailAddress.Group.Members, LanguageTag.ExtendedLanguages, Variants, Extensions and PrivateUse, LanguageTag.Extension.Subtags, JsonValue.Array.Items, JsonValue.Object.Members, JsonPointer.Tokens, JsonPatch.Operations, UriTemplate.Parts, UriTemplate.Expression.Variables and InnerList.Items, in the property, the constructor and Deconstruct alike. The array is the one the parse made, not a copy: a foreach over it allocates nothing. x.Count is x.Length; a value built by hand passes an array, which [a, b] makes.
+- JsonPatch.Apply and TryApply put in a copy of what they add, replace, copy or move, where they put in the patch's own value or the node at the source: now that the arrays of a value can be written, a write into one result no longer changes the patch or another result. What the patch does not touch is still shared with the document it was applied to, so writing into it there changes that document; patch.Apply(document).DeepClone() is a result that shares nothing. A patch read from a document holds that document's own values, and its ToJson answers them, as before; the arrays being writable, both are said in their docs, and DeepClone on either side separates them.
+- string.Join(", ", x) over an array of a class (MediaType.Parameters, StructuredField.ParseList(...), JsonValue.Array.Items and the like) does not compile on net8.0, netstandard2.0 or C# 13 and earlier (CS0121: string.Join(string, params object[]) and Join<T>(string, IEnumerable<T>) both apply); write string.Join(", ", (IEnumerable<T>)x) or x.AsEnumerable(). Arrays of strings are not affected.
+- StructuredField.ParseList and TryParseList answer Member[], as every other list entry of the package answers an array, where they answered IReadOnlyList<Member>. WebLink.Relations is string[] and WebLink.HrefLangs is List<string>, the collections each makes, where both were IReadOnlyList<string>.
+
+NEW
+
+- JsonValue.DeepClone(), named as System.Text.Json's JsonNode.DeepClone(): a copy of a value that shares no object or array with it, of any depth; a string, number or literal answers itself.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.

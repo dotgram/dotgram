@@ -224,14 +224,26 @@ public sealed class SqlScriptTests
 		Assert.Equal(new SqlSpan(21, 0), batch.Locate(21, 0).Span);
 	}
 
+	/// <summary>
+	/// A reading answers the lists it filled, not copies of them: every read of one is the same list,
+	/// and a second reading of the same text fills lists of its own.
+	/// </summary>
 	[Fact]
-	public void What_a_reading_answers_cannot_be_changed_through_it()
+	public void What_a_reading_answers_is_the_lists_it_filled()
 	{
-		var script = SqlScript.Read("SELECT 1\nGO\n:on error exit\n$(x\n");
+		const string text = "SELECT 1\nGO\n:on error exit\n$(x\n";
 
-		Assert.IsNotType<List<ScriptBatch>>(script.Batches);
-		Assert.IsNotType<List<ScriptDirective>>(script.Directives);
-		Assert.IsNotType<List<ScriptDiagnostic>>(script.Diagnostics);
+		var script = SqlScript.Read(text);
+		var again  = SqlScript.Read(text);
+
+		Assert.Same(script.Batches, script.Batches);
+		Assert.Same(script.Directives, script.Directives);
+		Assert.Same(script.Diagnostics, script.Diagnostics);
+
+		Assert.NotSame(script.Batches, again.Batches);
+		Assert.Equal(again.Batches.Count, script.Batches.Count);
+		Assert.NotEmpty(script.Directives);
+		Assert.NotEmpty(script.Diagnostics);
 	}
 
 	[Fact]

@@ -17,7 +17,7 @@ namespace DotGram.Web;
 /// </para>
 /// </remarks>
 /// <param name="Tokens">The reference tokens in order, with <c>~1</c> and <c>~0</c> turned back into <c>/</c> and <c>~</c>.</param>
-public sealed record JsonPointer(IReadOnlyList<string> Tokens)
+public sealed record JsonPointer(string[] Tokens)
 {
 	/// <summary>The pointer with no tokens, which refers to the whole document.</summary>
 	public static JsonPointer Root { get; } = new([]);
@@ -192,7 +192,7 @@ public sealed record JsonPointer(IReadOnlyList<string> Tokens)
 				}
 
 				case JsonValue.Array items:
-					if (ArrayIndex(token) is not { } index || index >= items.Items.Count)
+					if (ArrayIndex(token) is not { } index || index >= items.Items.Length)
 						return null;
 
 					value = items.Items[index];

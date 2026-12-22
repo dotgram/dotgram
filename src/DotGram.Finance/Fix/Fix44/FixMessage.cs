@@ -43,16 +43,28 @@ public abstract partial class FixMessage : IFixCarrier
 	public List<FixField> Fields      { get; private protected set; }
 
 
-	/// <summary>Everything found wrong with this message, or null while nothing has been.</summary>
-	// What reading found, or null while it has found nothing.
-	FixReadFindings? _findings;
+	// What reading found, or null while it has found nothing: while reading, the first _findingCount of it,
+	// and once read, exactly that many.
+	FixFinding[]? _findings;
+	int           _findingCount;
 
 	/// <summary>What reading this message found wrong with it, in the order it was found; empty when nothing.</summary>
 	/// <remarks>
-	/// A message is read once and these do not change after: <see cref="Validate(Fix44Context)"/> answers them
-	/// first, with what holding the message to a schema finds.
+	/// The message's own array, not a copy, and the one empty array where reading found nothing, so asking a
+	/// clean message costs nothing. <see cref="Validate(Fix44Context)"/> answers what it holds first, each finding
+	/// copied, with what holding the message to a schema finds: a write into what Validate answers does not
+	/// reach the message.
 	/// </remarks>
-	public IReadOnlyList<FixFinding> Findings => (IReadOnlyList<FixFinding>?)_findings ?? Array.Empty<FixFinding>();
+	public FixFinding[] Findings
+	{
+		get
+		{
+			// Already trimmed once the message is read; asked from inside a custom message's Place, it is trimmed here.
+			ReadingEnded();
+
+			return _findings ?? [];
+		}
+	}
 
 	// What the reading measured of the octets this message was read from, which it does not keep: the
 	// octets of the body and their sum before CheckSum, for Validate to hold BodyLength and CheckSum to;
@@ -64,13 +76,13 @@ public abstract partial class FixMessage : IFixCarrier
 	/// <param name="context">The schema to hold it to.</param>
 	/// <returns>
 	/// What reading found, <see cref="Findings"/>, and then what the schema finds; empty when nothing is
-	/// wrong. A new list each call, the caller's to keep.
+	/// wrong. A new array each call, the caller's to keep, or the one empty array.
 	/// </returns>
 	/// <remarks>
 	/// Nothing is kept on the message: every call asks again, of the context it is given, and calls from
 	/// several threads on one message do not meet. A valid message is validated without allocating.
 	/// </remarks>
-	public IReadOnlyList<FixFinding> Validate(Fix44Context context)
+	public FixFinding[] Validate(Fix44Context context)
 	{
 		if (context == null) throw new ArgumentNullException(nameof(context));
 
@@ -120,9 +132,10 @@ public abstract partial class FixMessage : IFixCarrier
 	// type itself.
 	void Run(Fix44Context context, FixCheck check)
 	{
-		if (_findings is not null)
-			foreach (var finding in _findings)
-				check.Findings.Add(finding);
+		// A copy of each, so that a caller who writes into what it is answered changes neither the message
+		// nor what a later Validate answers.
+		for (var i = 0; i < _findingCount; i++)
+			check.Findings.Add(_findings![i].Copy());
 
 		context.Validators.StandardHeader(context, check, this);
 		Check(context, check);
@@ -135,7 +148,21 @@ public abstract partial class FixMessage : IFixCarrier
 	// which says when it may.
 	internal void AddFinding(FixFinding finding)
 	{
-		(_findings ??= new FixReadFindings()).Add(finding);
+		// Doubled as it fills, and trimmed once when reading ends: the peer decides how many there are, each
+		// repeated tag one, so growing by one would make reading a hostile message quadratic in its length.
+		if (_findings is null)
+			_findings = new FixFinding[1];
+		else if (_findingCount == _findings.Length)
+			Array.Resize(ref _findings, _findingCount * 2);
+
+		_findings[_findingCount++] = finding;
+	}
+
+	// Ends the reading: the findings trimmed to exactly what was found, so that Findings is the array itself.
+	internal void ReadingEnded()
+	{
+		if (_findings is not null && _findings.Length != _findingCount)
+			Array.Resize(ref _findings, _findingCount);
 	}
 
 	// The reader's findings, one helper a kind, so that each of the many places a message type reads a

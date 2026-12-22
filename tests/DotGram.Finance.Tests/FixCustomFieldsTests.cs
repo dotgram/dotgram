@@ -215,7 +215,7 @@ public sealed class FixCustomFieldsTests
 		Assert.Single(ticket.Findings);
 
 		// Validating does not open it either: a finding of the validation goes to what OnValidate is given.
-		Assert.Same(found, Assert.Single(ticket.Validate(context)));
+		Assert.Equal(found.ToString(), Assert.Single(ticket.Validate(context)).ToString());
 		Assert.Throws<InvalidOperationException>(() => ticket.Report(FixFinding.Missing(25006)));
 	}
 

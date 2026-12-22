@@ -34,8 +34,8 @@ namespace DotGram.Sql;
 public sealed class SqlScript
 {
 	SqlScript(
-		IReadOnlyList<ScriptBatch> batches, IReadOnlyList<ScriptDirective> directives,
-		IReadOnlyList<ScriptDiagnostic> diagnostics, bool hasClientSyntax)
+		List<ScriptBatch> batches, List<ScriptDirective> directives,
+		List<ScriptDiagnostic> diagnostics, bool hasClientSyntax)
 	{
 		Batches         = batches;
 		Directives      = directives;
@@ -51,19 +51,19 @@ public sealed class SqlScript
 	/// comment is sent, and is. A batch ended by <c>GO 0</c> is here with a
 	/// <see cref="ScriptBatch.Count"/> of 0, though no tool sends it.
 	/// </remarks>
-	public IReadOnlyList<ScriptBatch> Batches { get; }
+	public List<ScriptBatch> Batches { get; }
 
 	/// <summary>
 	/// The commands written in the script, in reading order — <c>:setvar</c>, <c>:r</c>,
 	/// <c>:on error</c>, <c>exit</c> and the rest — each as written and none of them run.
 	/// </summary>
-	public IReadOnlyList<ScriptDirective> Directives { get; }
+	public List<ScriptDirective> Directives { get; }
 
 	/// <summary>
 	/// What the tool would have said while reading: an undefined variable, a file it could not
 	/// include, a line it cannot read.
 	/// </summary>
-	public IReadOnlyList<ScriptDiagnostic> Diagnostics { get; }
+	public List<ScriptDiagnostic> Diagnostics { get; }
 
 	/// <summary>
 	/// Whether anything in the text was the tool's rather than the server's: a separator line, a
@@ -105,9 +105,7 @@ public sealed class SqlScript
 
 		reader.Read(text);
 
-		return new SqlScript(
-			reader.Batches.AsReadOnly(), reader.Directives.AsReadOnly(), reader.Diagnostics.AsReadOnly(),
-			reader.SawClientSyntax);
+		return new SqlScript(reader.Batches, reader.Directives, reader.Diagnostics, reader.SawClientSyntax);
 	}
 }
 
