@@ -153,11 +153,11 @@ public sealed class FixInputRoadsTests
 	{
 		Assert.False(Fix44.FixParser.TryReadMessage(new StringReader(wire), out var message, out var error));
 		Assert.Null(message);
-		Assert.NotEmpty(error.Reason);
+		Assert.NotEmpty(error.Message);
 
 		Assert.False(Fix44.FixParser.TryReadMessage(new MemoryStream(Encoding.Latin1.GetBytes(wire)), out message, out error));
 		Assert.Null(message);
-		Assert.NotEmpty(error.Reason);
+		Assert.NotEmpty(error.Message);
 	}
 
 	[Fact]
@@ -182,8 +182,8 @@ public sealed class FixInputRoadsTests
 		var wire = "8=" + new string('A', 5000);
 
 		Assert.False(Fix44.FixParser.TryReadMessage(new StringReader(wire), out _, out var error, Fix44.Fix44Context.Default with { MaxMessageLength = 64 }));
-		Assert.Contains("MaxMessageLength", error.Reason, StringComparison.Ordinal);
+		Assert.Contains("MaxMessageLength", error.Message, StringComparison.Ordinal);
 		Assert.False(Fix44.FixParser.TryReadMessage(new MemoryStream(Encoding.Latin1.GetBytes(wire)), out _, out error, Fix44.Fix44Context.Default with { MaxMessageLength = 64 }));
-		Assert.Contains("MaxMessageLength", error.Reason, StringComparison.Ordinal);
+		Assert.Contains("MaxMessageLength", error.Message, StringComparison.Ordinal);
 	}
 }

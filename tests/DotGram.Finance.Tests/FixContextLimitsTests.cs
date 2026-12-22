@@ -45,9 +45,9 @@ public sealed class FixContextLimitsTests
 		var exact = Limited(Heartbeat.Length);
 
 		Assert.False(FixParser.TryReadMessage(new StringReader(Heartbeat), out _, out var error, tight));
-		Assert.Contains("MaxMessageLength", error.Reason, StringComparison.Ordinal);
+		Assert.Contains("MaxMessageLength", error.Message, StringComparison.Ordinal);
 		Assert.False(FixParser.TryReadMessage(new MemoryStream(bytes), out _, out error, tight));
-		Assert.Contains("MaxMessageLength", error.Reason, StringComparison.Ordinal);
+		Assert.Contains("MaxMessageLength", error.Message, StringComparison.Ordinal);
 
 		Assert.Throws<FormatException>(() => FixParser.ReadMessage(new StringReader(Heartbeat), tight));
 		Assert.Throws<FormatException>(() => FixParser.ReadMessage(new MemoryStream(bytes), tight));

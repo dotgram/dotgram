@@ -123,7 +123,7 @@ if (FixParser.TryParseMessage(wire, out var message, out var error))
 else
 {
     Console.WriteLine($"{error.Position}: tag {error.Tag}, " +
-                      $"MsgType {error.MessageType}: {error.Reason}");
+                      $"MsgType {error.MessageType}: {error.Message}");
 }
 ```
 

@@ -104,7 +104,7 @@ public sealed class QuickFixScenarioTests
 			// are listed so that a change on either side, a fourth refusal or one of these read, fails
 			// here.
 			Assert.Contains((scenario, exchange), RefusedAtTheDoor);
-			Assert.Matches(@"^Expected .+ at 1:[0-9]+\.$", error!.Reason);
+			Assert.Matches(@"^Expected .+ at 1:[0-9]+\.$", error!.Message);
 
 			return;
 		}
