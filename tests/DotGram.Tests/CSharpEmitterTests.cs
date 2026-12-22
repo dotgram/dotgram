@@ -1910,9 +1910,10 @@ public sealed class CSharpEmitterTests
 				CSharpScanner = RoslynCSharpScanner.Instance,
 			});
 
-		// The one this asks about, and the only one: what the tape defers is offered only
-		// to a grammar a carrier could carry, and a `find` is read on the engine.
-		var told = Assert.Single(result.Diagnostics);
+		// The one this asks about, and the only one beside the carrier's own refusal of the
+		// recovering rule (GRAM5024): what the tape defers is offered only to a grammar a carrier
+		// could carry, and a `find` is read on the engine.
+		var told = Assert.Single(result.Diagnostics, static one => one.Id != GramCompiler.CarrierFallback);
 
 		Assert.Equal(Retention.NotStreamable, told.Id);
 		Assert.Equal(GramSeverity.Info,       told.Severity);
