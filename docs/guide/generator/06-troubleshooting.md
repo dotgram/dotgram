@@ -103,11 +103,9 @@ Read the message first — most point at something worth changing in the grammar
 right as it stands, silence that one number at the narrowest place, with the reason beside it
 ([diagnostics](07-diagnostics.md)).
 
-0.4.0 sees more of the shapes that make a refused input cost exponential time, and says so:
-
-- **`GRAM4052`** reads braces as what they hold where they read one way, so `T+` over
-  `T = { ['a'..'z']+ } | any` is told. Such a grammar took seconds on a refused input before; rewrite the
-  repetition so that each text has one reading.
+0.4.0 also sees a shape that makes a refused input cost exponential time, and says so: `GRAM4052` reads
+braces as what they hold where they read one way, so `T+` over `T = { ['a'..'z']+ } | any` is told. Such a
+grammar could take seconds on a refused input; rewrite the repetition so that each text has one reading.
 
 These shapes are explained, each with its rewrite run, in
 [Writing grammars that stay fast](../language/18-fast-grammars.md).

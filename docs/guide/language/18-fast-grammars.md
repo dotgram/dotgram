@@ -193,7 +193,7 @@ ParseLet("let in in x") → refused
 
 The trivia has to be braced for that. Unbraced trivia gives back what it read, and a seam that may read
 nothing lets the next one read the space: `?!Keyword` at the start of `Ident` then looks at the space
-rather than the word, and a keyword passes as a name.
+rather than the word, and a keyword passes as a name. The grammar below shows that wrong form.
 
 ```dotgram
 trivia       = Std.Spacing?
@@ -317,7 +317,7 @@ ParseWhole("f(1,, 2)") → refused
 | two alternatives that read a nested instance of their recursion before either is refused | `GRAM4054`, information | factor the shared prefix, or read it once and decide after |
 | a rule coming back to itself past a hook, no chain | `GRAM5021`, error | the hook after the call back, braced `trivia`, or `@Op:+` |
 
-`GRAM4054`'s own analysis is held to a budget; a grammar that reaches it is told so (`GRAM4068`,
+The analysis behind `GRAM4054` has a budget; a grammar that reaches it is told so (`GRAM4068`,
 a warning), and the parser is correct either way. A refusal that is still slow on a grammar the build
 says nothing about is worth a trace build: `GramProfile` counts each rule
 ([`syntax.md` §6.9](../../syntax.md#69-tracing-a-grammar)).
