@@ -3,6 +3,8 @@
 BREAKING CHANGES, and what to write instead
 
 - The ParserLimits of a generated class declares MaxBufferedInputLength and WithMaxBufferedInputLength only where a reading that shares those limits holds its input in a buffer — a TextReader, a Stream, a reader over segments. A class that reads only whole strings and arrays had them, and they bounded nothing; there they are gone, and a call to either does not compile. Drop it: MaxExtraStacks and WithMaxExtraStacks are where they were, and a class with a buffered reading has all four.
+- A grammar that a referenced assembly's grammar includes is reached only inside that grammar: where the host includes B from a referenced assembly and B includes C, C's rules are B.C.Rule, no longer also C.Rule. A class of a referenced assembly carries its grammar with what it includes already spliced on; the walk of the includes went on into those and spliced them a second time beside it, so the same rules stood twice and the copy nothing reached was told unreached (a false GRAM4018). Only an include across an assembly reference changes; within one compilation a grammar's includes are reached as before.
+  With [GramInclude(typeof(Pairs))] on the host and Pairs in a referenced assembly including Lexemes as L: Start = L.Number was accepted (with GRAM4018 on one of the two copies of Number), now it is GRAM3002; write Start = Pairs.L.Number.
 
 LEFT OUT OF THE 0.4.0 NOTES
 
