@@ -11,8 +11,8 @@
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
-| Markdown | 25 | 25 (100.0 %) | 6 | 0 |
-| All | 4694 | 3952 (84.2 %) | 1069 | 742 |
+| Markdown | 33 | 33 (100.0 %) | 7 | 0 |
+| All | 4702 | 3960 (84.2 %) | 1070 | 742 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -47,4 +47,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: a14e7fa5edc06aa9
+Verdicts: 5fa87b18229002fa
