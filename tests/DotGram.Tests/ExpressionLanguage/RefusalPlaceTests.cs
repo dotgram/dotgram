@@ -86,4 +86,50 @@ public sealed class RefusalPlaceTests
 		Assert.False(match.IsSuccess);
 		Assert.Equal(0, match.Position);
 	}
+
+	/// <summary>
+	/// A text refused after a lambda that says no types began is refused for what is wrong with
+	/// it, and not for the lambda's parameter.
+	/// </summary>
+	/// <remarks>
+	/// The word such a lambda begins with is asked about as a name before the lambda is read —
+	/// what an assignment is made to is tried first — and nothing declares it yet, so it was
+	/// written down as a name nothing declares. The furthest such name is what a refused text is
+	/// answered with, so a mistake anywhere after such a lambda, in its body or well past it, was
+	/// told as "nothing named 'a' is declared here", of a parameter declared right there.
+	/// </remarks>
+	[Theory]
+	[InlineData("(int[] xs) => xs.Select(a => a +)", ")")]
+	[InlineData("(int[] xs) => xs.Select(a => xs.Where(b => a + b >).Count())", ").Count()")]
+	[InlineData("(int[] xs) => xs.Sum(a => xs.Sum(b => xs.Sum(c => a + b + c +)))", ")))")]
+	[InlineData("(int[] xs) => { xs.Select(a => { return a + }); return 1; }", "}); return")]
+	[InlineData("(int[] xs) => xs.Select(a => a + 1).Count() + ;", ";")]
+	public void A_mistake_after_a_lambda_is_told_where_it_is_and_not_as_its_parameter(string body, string part)
+	{
+		var text  = "using System.Linq; " + body;
+		var match = Both.TryParse(text);
+
+		Assert.False(match.IsSuccess, text);
+		Assert.DoesNotContain("nothing named", match.Error, StringComparison.Ordinal);
+		Assert.Equal(text.LastIndexOf(part, StringComparison.Ordinal), match.Position);
+	}
+
+	/// <summary>
+	/// A name nothing declares is still told as one: in a lambda's body, before a lambda that
+	/// declares it, and where the arrow after it is that of a switch's arm, whose constant it is.
+	/// </summary>
+	[Theory]
+	[InlineData("(int[] xs) => xs.Select(a => a + q)", "q)", "nothing named 'q'")]
+	[InlineData("(int[] xs) => a + xs.Select(a => a).Count()", "a + xs", "nothing named 'a'")]
+	[InlineData("(int n) => n switch { 1 => 10, lim => 20, _ => 0 }", "lim =>", "nothing named 'lim'")]
+	[InlineData("(int n) => n switch { 1 or lim => 10, _ => 0 }", "lim =>", "nothing named 'lim'")]
+	public void A_name_nothing_declares_is_still_told_as_one(string body, string part, string message)
+	{
+		var text  = "using System.Linq; " + body;
+		var match = Both.TryParse(text);
+
+		Assert.False(match.IsSuccess, text);
+		Assert.Contains(message, match.Error, StringComparison.Ordinal);
+		Assert.Equal(text.IndexOf(part, StringComparison.Ordinal), match.Position);
+	}
 }
