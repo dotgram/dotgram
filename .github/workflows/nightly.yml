@@ -1,0 +1,482 @@
+name: nightly
+
+# The full tier: everything build.yml leaves out on a push, every night on the head of main, and on
+# request on any commit (a tag is published only from a commit a run of this workflow passed on;
+# publish.yml checks). Every matrix is read in full (DOTGRAM_TEST_DEPTH=full).
+#
+# A red here is not tomorrow's news: a watcher on this machine turns it into a task the same morning,
+# and the next tag waits for it. What changed is the commits since the last green night.
+
+on:
+  schedule:
+    # 08:00 UTC, the small hours where the work is done; a run takes about four hours.
+    - cron: '0 8 * * *'
+  workflow_dispatch:
+
+# One run of the full tier per ref at a time, and none cancelled: a night's verdict is the record.
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTGRAM_TEST_DEPTH: full
+  DOTGRAM_TEST_SEED: ${{ github.sha }}
+
+jobs:
+  # A scheduled run on a commit a night already passed on adds nothing: it is skipped. A manual run
+  # always goes.
+  changed:
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+
+    outputs:
+      run: ${{ steps.last.outputs.run }}
+
+    steps:
+      - id: last
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$passed" -gt 0 ]; then
+            echo "A night already passed on $GITHUB_SHA."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Every suite but DotGram.Tests.Slow, at full depth: what the push tier reads in part.
+  linux:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json's SDK, and the .NET 8 runtime the determinism tests run on.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+
+      - run: dotnet restore DotGram.slnx
+
+      - name: Build
+        run: dotnet build DotGram.slnx --no-restore --configuration Linux -warnaserror
+
+      # DotGram.Tests.Slow is `linux-slow`'s, left out by its assembly.
+      - name: Test
+        run: dotnet test DotGram.slnx --no-build --configuration Linux --filter-query "/!DotGram.Tests.Slow/*/*/*" --ignore-exit-code 8 --long-running 600
+
+  # DotGram.Tests.Slow, alone on its runner: two thirds of the CPU of all the suites.
+  linux-slow:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: dotnet restore tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj
+
+      - name: Build
+        run: dotnet build tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-restore --configuration Release -warnaserror
+
+      - name: Test
+        env:
+          SLOWSHAPES_REPORT: ${{ runner.temp }}/slow-shapes
+        run: dotnet test --project tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-build --configuration Release --long-running 600
+
+      # A slow shape that got cheaper passes and says so (SlowShapeGrowthTests): said here, where it is seen.
+      - name: Show the slow shapes that improved
+        if: always()
+        shell: bash
+        run: grep -h "IMPROVED" "$RUNNER_TEMP"/slow-shapes/*.txt | sed 's/^/::notice::/' || echo "no slow shape improved"
+
+      # The refusal guard reports and never fails, and a report nobody sees on a green run is
+      # how a figure comes to circulate without its source. This prints every series' exponent
+      # with the commit and machine it was measured on, and keeps the table.
+      - name: Show the refusal exponents
+        if: always()
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt || echo "no RefusalExponents.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: refusal-exponents-linux
+          path: .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt
+          if-no-files-found: warn
+
+      # How long a block comment takes at every depth it is measured at, passing or not: the test holds
+      # one pair of depths to a ratio, and the whole ladder is what says where a slow runner bends.
+      - name: Show the comment depth times
+        if: always()
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/CommentTimes.txt || echo "no CommentTimes.txt"
+
+  # The walk's own invariant, compiled in and run over every suite. A reference to a record must
+  # name a record the parse HAS, and a reader that followed one it did not have was invisible for
+  # the eleven days from v0.1.0: the array it indexes is thread-static and only grows, so a thread
+  # that had read something larger absorbed the bad reference and marked an unrelated record as
+  # reached, while a cold thread threw. Every suite warms its thread before reaching it, so a green
+  # suite said nothing (bd09c013).
+  checked:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # global.json's SDK, and the .NET 8 runtime the determinism tests run on.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+
+      - run: dotnet restore DotGram.slnx
+
+      # And with the generator's cache verified (docs/internal/development.md): a parser taken from what an
+      # earlier compilation in the compiler server kept is compiled again and held to the kept one, and
+      # a difference, which would be an input of the compile the cache's key does not hold, fails the
+      # build with GRAM0001.
+      - name: Build with the invariant compiled in
+        run: dotnet build DotGram.slnx --no-restore --configuration Linux -p:DotGramChecks=true -p:DotGramVerifyCache=true -warnaserror
+
+      # The build above takes from the cache only where two of its compilations happen to share every
+      # input, which proves little. What a user's rebuild after an edit to C# alone does is this, on the
+      # largest grammars there are. The first rebuild compiles again whatever the rest of the solution
+      # pushed out of the cache's small budget. Then each target framework is rebuilt on its own, so
+      # that the report lines it prints are its own, and every one of the three parsers must say it was
+      # taken from the cache and verified: a check that verified nothing must not pass.
+      - name: The generator's cache, verified on a C#-only rebuild
+        shell: bash
+        run: |
+          build() {
+            touch src/DotGram.Sql/SqlWalker.cs
+            dotnet build src/DotGram.Sql/DotGram.Sql.csproj --no-restore --configuration Release -p:DotGramChecks=true -p:DotGramVerifyCache=true -warnaserror "$@"
+          }
+          build
+          for framework in net10.0 netstandard2.0; do
+            log="$RUNNER_TEMP/verify-cache-$framework.log"
+            build --framework "$framework" | tee "$log"
+            for host in DotGram.Sql.Standard.Sql92Parser DotGram.Sql.Standard.SqlStandardParser DotGram.Sql.TransactSql.TransactSqlParser DotGram.Sql.PostgreSql.PostgreSqlParser DotGram.Sql.PostgreSql.PostgreSqlParser.Located; do
+              grep -qE "DotGram: $host, .*, cached and verified\$" "$log" || { echo "::error::$host ($framework) was not taken from the cache and verified"; exit 1; }
+            done
+            reported=$(grep -oE "DotGram: DotGram\.Sql\.[^,]+," "$log" | sort -u | wc -l)
+            [ "$reported" -eq 5 ] || { echo "::error::DotGram.Sql ($framework) reported $reported parsers, not 5"; exit 1; }
+          done
+
+      # Every suite, snapshots included. The generator writes the check lines only into a compilation
+      # that defines the symbol, as this build does; the snapshots are compiled by the test itself
+      # with options of their own, so they match here as anywhere — one of them, Tower.Checked, is
+      # rendered with the checks on and compiled with the symbol.
+      #
+      # A line of memory every minute beside the tests: the runner has 16 GB, and the suites beside each other come
+      # near it. A run the runner itself ends (a shutdown signal, no test failed) then shows whether memory was at
+      # the ceiling when it stopped.
+      - name: Test with the invariant compiled in
+        shell: bash
+        run: |
+          (
+            while sleep 60; do
+              echo "memory $(date -u +%H:%M:%S): $(free -m | awk '/^Mem:/ { print "used " $3 " MB, available " $7 " MB of " $2 } /^Swap:/ { print "; swap used " $3 " MB" }' | tr -d '\n');" \
+                "largest: $(ps -eo rss=,comm= --sort=-rss | head -4 | awk '{ printf "%s %d MB, ", $2, $1 / 1024 }')"
+            done
+          ) &
+          monitor=$!
+          status=0
+          dotnet test DotGram.slnx --no-build --configuration Linux || status=$?
+          kill "$monitor" || true
+          exit "$status"
+
+  # DotGram.Tests.Slow on Windows, in two halves, each with six hours of its own. As one job the suites
+  # shared four cores until the slowest of them ended, and a green run came within minutes of the
+  # six-hour cut-off.
+  windows-slow:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: windows-latest
+
+    # A hung test assembly is dumped (below) before the job is cut off.
+    timeout-minutes: 360
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The four classes that run longest by far, more than half the suite's time between them: a class's tests
+          # run one after another, so these four on four cores are the shortest this half can be.
+          - part: long
+            filter: >-
+              --filter-class DotGram.Tests.DeepChainMatrixTests --filter-class DotGram.Tests.TSqlMemoEqualityTests
+              --filter-class DotGram.Tests.SqlSuccessMemoTSqlTests --filter-class DotGram.Tests.DeepChainTests
+          # Every other class: the same four, not, so that no class falls between the halves.
+          - part: other
+            filter: >-
+              --filter-not-class DotGram.Tests.DeepChainMatrixTests --filter-not-class DotGram.Tests.TSqlMemoEqualityTests
+              --filter-not-class DotGram.Tests.SqlSuccessMemoTSqlTests --filter-not-class DotGram.Tests.DeepChainTests
+
+    name: windows-slow (${{ matrix.part }})
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+
+      - run: dotnet restore tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj
+
+      - name: Build
+        run: dotnet build tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-restore --configuration Release -warnaserror
+
+      # --long-running names every test still running after ten minutes, again every ten minutes, so a slow
+      # run says where its time went; a passing test's time is printed nowhere else.
+      - name: Test
+        run: dotnet test --project tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-build --configuration Release ${{ matrix.filter }} --long-running 600 --hangdump --hangdump-timeout 90m
+
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: hangdumps-windows-slow-${{ matrix.part }}
+          path: |
+            TestResults
+            .build/bin/**/TestResults
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # The tests that write these two are in the other half.
+      - name: Show the refusal exponents
+        if: always() && matrix.part == 'other'
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt || echo "no RefusalExponents.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.part == 'other'
+        with:
+          name: refusal-exponents-windows
+          path: .build/bin/DotGram.Tests.Slow/release/RefusalExponents.txt
+          if-no-files-found: warn
+
+      - name: Show the comment depth times
+        if: always() && matrix.part == 'other'
+        shell: bash
+        run: cat .build/bin/DotGram.Tests.Slow/release/CommentTimes.txt || echo "no CommentTimes.txt"
+
+  # Every other suite on Windows, DotGram.Tests at full depth among them.
+  windows-rest:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: windows-latest
+
+    # A hung test assembly is dumped (below) before the job is cut off.
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          dotnet-version: '8.0.x'
+
+      - run: dotnet restore DotGram.slnx
+
+      - name: Build
+        run: dotnet build DotGram.slnx --no-restore --configuration Release -warnaserror
+
+      # DotGram.Tests.Slow is windows-slow's, and filtered out here by its assembly: its namespaces are
+      # DotGram.Tests's. The cost of a trace build is a ratio of two timings, and a hosted Windows runner has too
+      # few cores to time it while other test assemblies run beside it: dotnet test starts the assemblies in
+      # parallel, and the longer, profiled reading suffers the more. So that assembly is left out of the first run
+      # by its namespace and run alone, after the rest, in the second. The two assemblies left with no test then
+      # report none, exit code 8, which is ignored. --long-running names every test still running after ten
+      # minutes, again every ten minutes.
+      - name: Test
+        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-query "/!DotGram.Tests.Slow/!DotGram.Trace.Tests/*/*" --ignore-exit-code 8 --long-running 600 --hangdump --hangdump-timeout 90m
+
+      - name: Test the trace cost alone
+        run: dotnet test --project tests/DotGram.Trace.Tests --no-build --configuration Release --hangdump --hangdump-timeout 30m
+
+      - uses: actions/upload-artifact@v4
+        if: failure() || cancelled()
+        with:
+          name: hangdumps-windows
+          path: |
+            TestResults
+            .build/bin/**/TestResults
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The native executable of DotGram.Cli (docs/cli.md, "Two distributions"), on each platform it ships
+  # for: compiled ahead of time on a runner of that platform, because the native linker is the
+  # platform's own and does not cross to another system, then held to the CLI's tests by running every
+  # test that runs the tool against the executable itself (DOTGRAM_CLI_NATIVE) rather than in the test's
+  # process. The tests of a project skip there: a project is the .NET tool's. The archive a release
+  # attaches is packed and kept as an artifact; publish.yml packs its own for the release of a tag.
+  native:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest,    rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: windows-latest,   rid: win-x64 }
+          - { runner: windows-11-arm,   rid: win-arm64 }
+          - { runner: macos-15-intel,   rid: osx-x64 }
+          - { runner: macos-latest,     rid: osx-arm64 }
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish the native executable
+        run: dotnet publish src/DotGram.Cli/DotGram.Cli.csproj --configuration Release --runtime ${{ matrix.rid }} -p:DotGramCliNative=true -warnaserror
+
+      - name: The CLI's tests, against the executable
+        shell: bash
+        run: |
+          executable=".build/native/publish/DotGram.Cli/release_${{ matrix.rid }}/dotgram"
+          [[ "${{ matrix.rid }}" == win-* ]] && executable="$executable.exe"
+          "$executable" --version
+          DOTGRAM_CLI_NATIVE="$executable" dotnet test --project tests/DotGram.Cli.Tests/DotGram.Cli.Tests.csproj --configuration Release
+
+      - name: Pack the archive
+        shell: bash
+        run: .github/scripts/pack-native.sh ${{ matrix.rid }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotgram-${{ matrix.rid }}
+          path: artifacts/dotgram-*
+          if-no-files-found: error
+
+  # The jobs a push runs only when their part changed (build.yml), run every night regardless: the
+  # prototype of the execution tree, the analysis of the generator's own output and the VS Code
+  # extension. Their comments are build.yml's.
+  ir-prototype:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - run: dotnet restore tools/DotGram.Ir.Prototype/DotGram.Ir.Prototype.csproj
+
+      - name: Build
+        run: dotnet build tools/DotGram.Ir.Prototype/DotGram.Ir.Prototype.csproj --no-restore --configuration Release -warnaserror
+
+      - name: The tree's contracts
+        run: >-
+          dotnet .build/bin/DotGram.Ir.Prototype/release/DotGram.Ir.Prototype.dll
+          -class DotGram.Ir.Prototype.PlanTests -class DotGram.Ir.Prototype.ContractTests
+          -class DotGram.Ir.Prototype.VerifierTests -class DotGram.Ir.Prototype.RecordSiteParityTests
+          -class DotGram.Ir.Prototype.RefusalSpikeTests -class DotGram.Ir.Prototype.HostTests
+          -class DotGram.Ir.Prototype.SliceTests -class DotGram.Ir.Prototype.RecorderContractTests
+          -class DotGram.Ir.Prototype.ShippedParityTests -class DotGram.Ir.Prototype.FoldTests
+          -class DotGram.Ir.Prototype.GiveBackTests -class DotGram.Ir.Prototype.SlowShapeStepsTests
+          -failSkips
+
+      - name: The recorder's contract with the C parser under a budget
+        env:
+          IR_C_ABLATION: RestartByBudget
+        run: >-
+          dotnet .build/bin/DotGram.Ir.Prototype/release/DotGram.Ir.Prototype.dll
+          -method DotGram.Ir.Prototype.RecorderContractTests.EveryTargetSaysARefusalAsTheGeneratedParser
+          -failSkips
+
+  generated-analysis:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+
+      - run: dotnet restore DotGram.slnx
+
+      - name: Emit the generated files and analyse each package's own output under the stock rules
+        run: tools/generated-analysis/run-all.sh . /tmp/generated-analysis
+
+      - name: The pragma inventory -- fails on a new #pragma the generator did not have before
+        run: tools/generated-analysis/pragma-inventory.sh check /tmp/generated-analysis/emit tools/generated-analysis/pragma-inventory.txt
+
+      - name: The count ratchet -- fails if any (package, rule) total differs from the checked-in ceiling
+        run: |
+          dotnet build tools/generated-analysis/SarifGate/SarifGate.csproj --configuration Release -nodeReuse:false
+          dotnet .build/bin/SarifGate/release/SarifGate.dll \
+            check tools/generated-analysis/counts.txt \
+            /tmp/generated-analysis/sarif/Sql.sarif /tmp/generated-analysis/sarif/Web.sarif \
+            /tmp/generated-analysis/sarif/Finance.sarif /tmp/generated-analysis/sarif/ExpressionLanguage.sarif \
+            /tmp/generated-analysis/sarif/QueryLanguage.sarif /tmp/generated-analysis/sarif/Examples.sarif
+
+  vscode:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+
+      - name: Package the extension
+        run: editors/vscode/build.sh
+
+      - name: Smoke-test the extension
+        working-directory: editors/vscode
+        run: xvfb-run -a npm test

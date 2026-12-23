@@ -27,6 +27,32 @@ permissions:
   contents: read
 
 jobs:
+  # A tag is published only from a commit the full tier passed on: nightly.yml, whose run on the
+  # tagged commit has to have concluded green. The push tier (build.yml) reads the costly matrices
+  # in part and leaves DotGram.Tests.Slow, the walk's invariant, Windows' whole suite and the native
+  # executables to the night; a release is not the place to find out what they say. Where no night
+  # has passed on the commit, run it first: `gh workflow run nightly.yml --ref <tag>`, then push the
+  # tag again (or re-run this workflow) once it is green. A manual run is a dry run and is not held.
+  nightly:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+
+    steps:
+      - name: The full tier passed on this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No run of nightly.yml passed on $GITHUB_SHA. Run it on the tag (gh workflow run nightly.yml --ref $GITHUB_REF_NAME) and publish once it is green."
+            exit 1
+          fi
+          echo "nightly.yml passed on $GITHUB_SHA ($passed run(s))."
+
   # Everything that can be checked without leaving the machine. It runs for a manual dispatch as
   # well as for a tag, and it is the whole of a dry run.
   pack:
@@ -164,7 +190,7 @@ jobs:
   # where the tag has none yet, a draft is made to hold the archives, which is published by hand with
   # its notes. A re-run replaces the archives (--clobber), which are the same commit's.
   release-native:
-    needs: [pack, native]
+    needs: [nightly, pack, native]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     environment: release
@@ -203,7 +229,7 @@ jobs:
   # argument as packing in this workflow rather than trusting another one's pack: what leaves is
   # what was checked, and there is no second build in between for them to differ across.
   publish:
-    needs: pack
+    needs: [nightly, pack]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     environment: release
