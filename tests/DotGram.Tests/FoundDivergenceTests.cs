@@ -49,6 +49,14 @@ namespace DotGram.Tests;
 /// Over kinds the end of every alternative of a choice keeps what reached it, and so does the end of a
 /// rule marked <c>?</c>: the same there without braces (<see cref="TokenRows"/>).
 /// </para>
+/// <para>
+/// A repetition whose turn leads with a trivia without braces was told from what follows it by what
+/// each reads past the seam, as if the seam read the same run for both. It gives back, so a side that
+/// begins with a character of the trivia may begin inside the run: the loop was read as one that
+/// never gives a turn back, and a left recursion took a turn the continuation needed.
+/// <c>S = S &amp; 'c' | 'b'?</c> before <c>' ' &amp; 'c'</c> refused <c>a c</c>. Only over characters:
+/// over kinds the trivia is in braces, whose run is not split.
+/// </para>
 /// </remarks>
 public sealed class FoundDivergenceTests
 {
@@ -223,6 +231,39 @@ public sealed class FoundDivergenceTests
 			R2    = { ({ ([^ 'b'] | ('b' & R3)?) } | (['a'..'b'] | 'c'*)) } & [^ 'b'] & R3
 			R3    = Start? & (?! 'a'?) & (?= (?! [^ 'a']))
 			""", "abc", 4, "ccbc", false),
+
+		// A turn that leads with a seam, compared with what follows past it where the seam gives back.
+		new("a left recursion after a seam, before what begins with a space", """
+			trivia = [' ']*
+			Start  = Start & "cc" | R1?
+			R1     = { ({ R3 } | [^ 'c']?) } & ("ca" & Start & [^ 'c'])
+			R2     = 'a' & { "bc"? } & ('a'? & R3 & 'a')
+			R3     = R3 & "cc" | c5: ['a'..'b']+
+			""", "ac ", 5, "ca cc"),
+
+		new("a left recursion that may read nothing, before a space, the shortest", """
+			trivia = [' ']*
+			Start  = 'a' & S & ' ' & 'c'
+			S      = S & 'c' | 'b'?
+			""", "abc ", 5, "a c"),
+
+		new("a left recursion whose turn reads a space past the seam", """
+			trivia = [' ']*
+			Start  = 'a' & S & 'c'
+			S      = S & ' ' & 'c' | 'b'
+			""", "abc ", 5, "ab c"),
+
+		new("a left recursion whose turn reads a space past the seam and gives back", """
+			trivia = [' ']*
+			Start  = 'a' & S & 'c'
+			S      = S & ' ' & ('c' | "cd") | 'b'
+			""", "abcd ", 5, "ab c"),
+
+		new("a left recursion seeded by a space", """
+			trivia = [' ']*
+			Start  = (R1 & ("cc" & R1)?) & R1 & (' ' | 'c')
+			R1     = R1 & 'b' | ' '
+			""", "abc ", 5, "  bc"),
 	];
 
 	public static TheoryData<string, bool> Cases

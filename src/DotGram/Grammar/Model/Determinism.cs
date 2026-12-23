@@ -90,9 +90,10 @@ static class Determinism
 	/// A body that leads with the seam is compared past it. Both the turn and the
 	/// continuation begin by reading the same trivia, so the characters that decide are
 	/// the ones after it — <see cref="FollowSets.Continuation.AfterSeam"/>'s half. Two
-	/// more things must then hold: the continuation must not be able to start <em>inside</em>
-	/// what the seam consumed, which <see cref="Contained"/> bounds, and the rest of the
-	/// turn must consume — a turn that is all trivia decides nothing.
+	/// more things must then hold: neither the continuation nor the rest of the turn may be
+	/// able to start <em>inside</em> what the seam consumed, which <see cref="Contained"/>
+	/// bounds, and the rest of the turn must consume — a turn that is all trivia decides
+	/// nothing.
 	/// </para>
 	/// <para>
 	/// Where the plain sets overlap only on a word literal's characters, what stands before the
@@ -163,7 +164,8 @@ static class Determinism
 
 			return !FirstSets.Nullable(rest, graph) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained);
+				!following.AfterSeam.Overlaps(contained) &&
+				!decides.Overlaps(contained);
 		}
 
 		// A turn that is a choice whose every alternative leads with the seam — an operator
@@ -175,7 +177,8 @@ static class Determinism
 
 			return !rests.Exists(rest => FirstSets.Nullable(rest, graph)) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained);
+				!following.AfterSeam.Overlaps(contained) &&
+				!decides.Overlaps(contained);
 		}
 
 		var first = FirstSets.Of(body, graph);
@@ -740,9 +743,22 @@ static class Determinism
 
 		if (!following.Plain.IsKnown ||
 			FirstSets.Nullable(body, graph) ||
-			FirstSets.LedByRecovery(body, graph) ||
-			Decides(body, graph, seam).Overlaps(Against(body, following, seam)))
+			FirstSets.LedByRecovery(body, graph))
 			return false;
+
+		var decides = Decides(body, graph, seam);
+
+		if (decides.Overlaps(Against(body, following, seam)))
+			return false;
+
+		// Past the seam, either side may begin inside the run where the seam gives back.
+		if (Past(body, seam) is not null)
+		{
+			var contained = Contained(seam!, graph);
+
+			if (decides.Overlaps(contained) || following.AfterSeam.Overlaps(contained))
+				return false;
+		}
 
 		within = following.Or(new FollowSets.Continuation(FirstSets.Of(body, graph), FirstSets.Of(body, graph)));
 
@@ -754,12 +770,22 @@ static class Determinism
 	/// it reads after the trivia where it leads with the trivia.
 	/// </summary>
 	/// <remarks>
+	/// <para>
 	/// §4.5 weaves <c>trivia</c> between every pair of operands, so a turn and the
-	/// continuation behind it both open by reading the same run of it. `trivia` is an atomic
-	/// group — it commits its first reading and never gives it back — so that run is the same
-	/// either way, and what decides between them is what each reads next. Compared plainly
-	/// the two overlap on the trivia itself and the comparison says nothing, which on a
-	/// grammar written the way §4.5 recommends is nearly every loop there is.
+	/// continuation behind it both open by reading the same run of it, and what decides
+	/// between them is what each reads next. Compared plainly the two overlap on the trivia
+	/// itself and the comparison says nothing, which on a grammar written the way §4.5
+	/// recommends is nearly every loop there is.
+	/// </para>
+	/// <para>
+	/// What each reads next begins where the run ends only where it cannot begin inside it.
+	/// Trivia without braces gives back, and a side that begins with what the run is made of
+	/// may begin at any split of it (<see cref="Contained"/>), so <see cref="Turns"/> asks that
+	/// of both. Under <c>trivia = [' ']*</c>, <c>S = S &amp; 'c' | 'b'</c> before
+	/// <c>' ' &amp; 'c'</c> read <c>b c</c> as a turn of the seam and <c>c</c> and never gave
+	/// it back to the continuation, which reads it as the space and <c>c</c>; the same with
+	/// the turn <c>' ' &amp; 'c'</c> before <c>'c'</c>.
+	/// </para>
 	/// </remarks>
 	static FirstSets.First Decides(Node body, RecognitionGraph graph, RuleSymbol? seam)
 	{
