@@ -1151,7 +1151,9 @@ namespace DotGram.ExpressionLanguage;
 		  | then: Expression
 		    & ( ';' & (otherwise: Standing | Closed)
 		      | otherwise: Valuing))
-		=> @(otherwise is null ? Expression.IfThen(test, then) : ExpressionParser.Branched(test, then, otherwise))
+		=> @(otherwise is null
+		       ? Expression.IfThen(test, ExpressionParser.Unchained(then))
+		       : ExpressionParser.Branched(test, then, otherwise))
 
 	// An `else` and its branch, where the value's reading of the `if` is taken (`Valuing`), and
 	// where the statement's is (`Standing`, whose `;` after a bare expression is the `if`'s own
@@ -2586,7 +2588,7 @@ public static partial class ExpressionParser
 			[held],
 			Expression.Assign(held, value),
 			type == typeof(void)
-				? Expression.IfThen(Expression.Not(IsNull(held)), inner)
+				? Expression.IfThen(Expression.Not(IsNull(held)), Unchained(inner))
 				: Expression.Condition(IsNull(held), Expression.Default(type), Converted(inner, type), type));
 	}
 
@@ -3080,8 +3082,54 @@ public static partial class ExpressionParser
 	internal static Expression Branched(Expression test, Expression then, Expression otherwise)
 	{
 		return Common(then, otherwise) is { } type
-			? Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!, type)
-			: Expression.Condition(test, then, otherwise, typeof(void));
+			? Expression.Condition(test, Unchained(Implicitly(then, type)!), Implicitly(otherwise, type)!, type)
+			: Expression.Condition(test, Unchained(then), otherwise, typeof(void));
+	}
+
+	/// <summary>How many conditionals and blocks, one inside another, may each take its type from the one inside it.</summary>
+	const int Borrowed = 32;
+
+	/// <summary>A branch given a type of its own, where too many inside it have none.</summary>
+	/// <remarks>
+	/// <para>
+	/// A conditional whose branches are both of its type keeps no type: asked for it, it asks its
+	/// first branch (<c>ConditionalExpression.Type</c>), and a block asks the last thing in it. So
+	/// a conditional written in the first branch of another, n deep, answers in n steps, and it is
+	/// asked at every level it is built into: by <c>Expression.Condition</c> more than once, and by
+	/// whatever here weighs one branch against the other. A `?:` nested in its own first branch
+	/// was read in the square of its depth for that, and an `if` in an `if` likewise.
+	/// </para>
+	/// <para>
+	/// Nothing in the API gives such a node a type to keep, so the chain is cut instead: a branch
+	/// that already has this many links under it is wrapped in a conversion to the type it has,
+	/// which keeps that type, changes nothing a compiled lambda does and is what C# itself writes
+	/// for an identity conversion. A tree gets one only where it nests that deep, and a type is
+	/// then never more than this many steps away, however deep the text goes.
+	/// </para>
+	/// <para>
+	/// Not where the branch gives nothing: an `if` in an `if`, or a chain of `?.` that ends in a
+	/// call giving nothing. C# has no conversion to <c>void</c>, and a <c>Convert</c> to it is a node
+	/// no compiler writes, so such a branch is cut by a block that ends in an empty expression
+	/// instead, which keeps its type in that last expression, one step down.
+	/// </para>
+	/// </remarks>
+	internal static Expression Unchained(Expression branch)
+	{
+		var link = branch ?? throw new ArgumentNullException(nameof(branch));
+
+		for (var links = 0; links < Borrowed; links++)
+		{
+			if (link is ConditionalExpression chosen)
+				link = chosen.IfTrue;
+			else if (link is BlockExpression block)
+				link = block.Result;
+			else
+				return branch;
+		}
+
+		return branch.Type == typeof(void)
+			? Expression.Block(branch, Expression.Empty())
+			: Expression.Convert(branch, branch.Type);
 	}
 
 	/// <summary>A <c>try</c> of whichever shape was written: handlers, a finally, or both.</summary>
@@ -3125,7 +3173,7 @@ public static partial class ExpressionParser
 			return new Unchosen(test, then, otherwise);
 		}
 
-		return Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!);
+		return Expression.Condition(test, Unchained(Implicitly(then, type)!), Implicitly(otherwise, type)!);
 	}
 
 	/// <summary>The one type two branches meet in, or null where they meet in none.</summary>

@@ -8,6 +8,11 @@ BREAKING CHANGES, and what to write instead
 FASTER
 
 - Blocks, loops and try blocks one inside another are read in time that grows with their number. Each block was put among the blocks read so far by moving every block inside it, and what it declares was looked for among everything declared inside it, so the time grew with the square of the depth: 65,536 blocks one inside another, each declaring a variable (1.3 MB of text), took 27 s and take 0.2 s, and as many try blocks with a handler each (2.5 MB) took 25 s and take 0.2 s. Lambdas that say no types, nested in one another, wrote the same blocks down again at every reading, and a nest too deep for the limit on lambdas read again is refused in time that grows with the text: 4,000 of them (105 KB) took 14 s to refuse and take 2.4 s, with braces around each body 37 s and 1.6 s. What is left is the reading the limit allows.
+- A conditional in the first branch of another, b ? b ? b ? 1 : 2 : 2 : 2, an if in an if, and a chain of ?. that ends in a call giving nothing are built in time that grows with the nesting, where building each level asked its type across every level inside it: 16,384 levels of ?: (128 KB) took 1.3 s and take 20 ms, 65,536 levels took 20 s and take 50 ms, and 65,536 levels of an if with a block (0.7 MB) took 15 s and take 60 ms.
+
+CHANGED
+
+- The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a node of its own type at every 32nd level, so that no node's type is asked across more than 32 others: a Convert to that type where it gives a value, and where it gives nothing, which has no conversion, a block that ends in an empty expression. It compiles to the same code and answers the same; code that walks the tree meets the node.
 
 LEFT OUT OF THE 0.4.0 NOTES
 
