@@ -83,6 +83,16 @@ namespace DotGram.Examples.Languages;
 		Space        = [' ' | '\t' | '\r' | '\n']
 		LineComment  = "//" & [^ '\n' | '\r']*
 		BlockComment = "/*" & (?!"*/" & any)* & "*/"
+
+		// A `#pragma warning` line (§1.1): `disable` or `restore`, `once` after `disable`, and the
+		// identifiers, if any, with commas between. Trivia, as a comment is, but only where a line begins
+		// with it: the first line of the file, or after a line break. Nothing but a comment follows it on
+		// its line.
+		Blank        = [' ' | '\t']
+		Pragma       = "#pragma" & Blank+ & "warning" & Blank+ & ("disable" & (Blank+ & "once")? | "restore" & ?!(Blank+ & "once"))
+			& (Blank+ & Identifier & (Blank* & ',' & Blank* & Identifier)*)? & Blank*
+			& ?=(['\r' | '\n'] | "//" | "/*" | eof)
+		PragmaLine   = ['\r' | '\n'] & Blank* & Pragma
 	}
 
 	// So that `parse` does not match the start of a rule called `parseHeader` (§4.6). Every
@@ -95,15 +105,16 @@ namespace DotGram.Examples.Languages;
 	// Mechanically that same commitment is what lets every spaced list below keep a single
 	// way back instead of one per element, which is the difference between failing in
 	// milliseconds and failing in minutes.
-	trivia = { (Space | LineComment | BlockComment)* }
+	trivia = { (PragmaLine | Space | LineComment | BlockComment)* }
 
 	// Out here rather than in Lexical, deliberately: a qualified name is syntax made of
 	// identifier tokens, so `A . B` reads the way the hand-written parser has always read
 	// it — dots are punctuation, spaces around them are legal.
 	Name = Identifier & ('.' & Identifier)*
 
+	// A `#pragma` on the first line has no line break before it for the trivia to begin with.
 	File : @GramFile
-		= usings: Using* & declarations: Declaration*
+		= (Blank* & Pragma)? & usings: Using* & declarations: Declaration*
 		=> @(new GramFile(usings, declarations))
 
 	// `@using` and `using` mean the same thing: one is C#'s vocabulary, the other this

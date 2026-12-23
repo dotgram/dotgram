@@ -71,6 +71,37 @@ public sealed class AnalysisTests
 	}
 
 	/// <summary>
+	/// What a grammar's <c>#pragma warning</c> covers is not published, as the build shows it nowhere; the
+	/// rest is, and the line's own warning with it where it names what the generator does not report.
+	/// </summary>
+	[Fact]
+	public async Task What_a_pragma_covers_is_not_published()
+	{
+		const string uri  = "untitled:Pragma.gram";
+		const string text =
+			"R = 'a'\nparse R\n" +
+			"A = 'x'\n" +
+			"#pragma warning disable GRAM4018, GRAM9999 // kept for the next version\n" +
+			"B = 'y'\n" +
+			"#pragma warning restore GRAM4018\n" +
+			"C = 'z'\n";
+
+		await using var client = await LspClient.StartAsync();
+
+		await client.OpenAsync(uri, text);
+
+		var published = Rendered(await client.DiagnosticsAsync(uri, 1));
+
+		var unreached = published.Where(static one => one.StartsWith("GRAM4018 ", StringComparison.Ordinal)).ToList();
+
+		Assert.Equal(3, published.Count);
+		Assert.Single(published, static one => one.StartsWith("GRAM4076 ", StringComparison.Ordinal) && one.Contains("'GRAM9999'", StringComparison.Ordinal));
+		Assert.Equal(2, unreached.Count);
+		Assert.Single(unreached, static one => one.Contains("'A'", StringComparison.Ordinal));
+		Assert.Single(unreached, static one => one.Contains("'C'", StringComparison.Ordinal));
+	}
+
+	/// <summary>
 	/// An edit to the T-SQL grammar is told about after the session's analysis and its pause after
 	/// typing, and nothing else: the only wait between the edit and its diagnostics is that pause.
 	/// </summary>

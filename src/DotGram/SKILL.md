@@ -1015,6 +1015,19 @@ runs each shape, refused and rewritten, and this grammar.
 The message names the section of `docs/syntax.md` that settles the question. Read it
 rather than guessing at the notation.
 
+A warning that is wrong about a grammar that is right is silenced at the rule, in the grammar, with
+the reason beside it — never with a project-wide `NoWarn`, which silences it for the next grammar too:
+
+```dotgram
+#pragma warning disable once GRAM4052   // fixed-width records: a run of 'x' is never long
+Runs = ('x'+)* & 'b'
+```
+
+`disable once` covers the rule after it; `#pragma warning disable GRAMnnnn` … `#pragma warning restore
+GRAMnnnn` covers the lines between (`docs/syntax.md` §1.1). Read the warning first: most are right, and
+the cure is in their message. An error is not silenced (`GRAM4076`), and a malformed line is
+`GRAM2030`.
+
 ## Generating outside the build
 
 For a grammar of hundreds of rules whose generation shows in cold builds, `DotGram.Cli` writes the

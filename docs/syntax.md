@@ -20,6 +20,7 @@ that thing is what the notation already means in C# or in .NET regular expressio
 ## Contents
 
 - [1. The file and the host class](#1-the-file-and-the-host-class)
+  - [1.1 `#pragma warning` — silencing a warning where it stands](#11-pragma-warning--silencing-a-warning-where-it-stands)
 - [2. Two vocabularies: `@` and its absence](#2-two-vocabularies--and-its-absence)
 - [3. Recognition expressions](#3-recognition-expressions)
   - [3.1 Elementary](#31-elementary)
@@ -140,6 +141,64 @@ target is a plain type: a nullable (`Ns.Item?`), a `global::` name or a tuple is
 through by the grammar's analysis, so name the type itself. An alias of a
 grammar namespace (`using R = X;`) is not a thing, and the alias directive stands among
 the imports (`GRAM2019` after the first declaration).
+
+### 1.1 `#pragma warning` — silencing a warning where it stands
+
+A warning or an information the generator tells a grammar is silenced in the grammar, with C#'s
+directive, where it applies and nowhere else:
+
+```dotgram
+#pragma warning disable GRAM4052          // fixed-width records: no run is longer than a field
+Runs  = ('x'+)* & 'b'
+Marks = ('-' | '-' & '-')+ & '|'
+#pragma warning restore GRAM4052
+
+#pragma warning disable once GRAM4052     // a header line, read once and short
+Head  = ('h'+)* & eol
+```
+
+- **Where it is read.** At the start of a line, with nothing but blanks before `#pragma`, between
+  the tokens of the grammar: not inside `@( … )`, a string, a class or a block comment, which have
+  read the line already. A comment may follow the identifiers, and that is where the reason goes;
+  nothing checks that one is there.
+- **What it covers.** As in C#: the last line before a diagnostic that names its identifier, or
+  names none, decides — after a `disable` it is silenced, after a `restore` it is reported again at
+  the severity the project gives it. A `disable` with no `restore` covers the rest of the text. The
+  identifiers are separated by commas; a line with none is about every identifier. A line above
+  the first declaration covers the text from its start, where what is said of the grammar as a
+  whole is placed.
+- **`disable once`**, which C# does not have, covers the rule after it — every alternative — and
+  nothing past that rule's end. Before anything but a rule (a `parse`, a `namespace` block, nothing)
+  it covers nothing, and says so (`GRAM4076`); `disable` and `restore` cover those.
+- **Where a diagnostic is placed decides.** A diagnostic about a rule is placed at the rule's name,
+  one about a part of it at that part (a repetition, a terminal). A `disable` written between
+  two alternatives of a rule covers what is placed after it, and not what is placed at the rule's
+  name above it: for a rule as a whole, write `disable once` above it.
+- **Whose text.** A line covers its own text: the grammar it is written in. A grammar included with
+  `[GramInclude]` or inherited (§6.7) silences its own diagnostics for every grammar that includes
+  it, and nothing of theirs; what is placed in the standard library is placed at the call in the
+  author's grammar, and is silenced there.
+- **Errors are not silenced.** A grammar's error leaves it uncompiled, and a silenced one would
+  leave no parser and no word of why. That is the line C# draws for its own compiler's errors; a C#
+  `#pragma` does silence an analyzer's error, and a grammar's is not one of those. A line that names
+  an identifier reported only as an error, one the generator does not report, or a `GRAM0xxx`,
+  which is reported on the `[Gram]` attribute rather than in the grammar, is warned of (`GRAM4076`).
+  Whether a diagnostic can be silenced is its own severity, not what the project makes of it: a
+  warning `<WarningsAsErrors>`, `TreatWarningsAsErrors` or a configured `error` raises is silenced,
+  as in C#, and `<NoWarn>` or a configured `none` silences what no line names.
+- **Raising is not.** A line lowers nothing below what the project says and raises nothing above it;
+  a severity is raised for the project (`<WarningsAsErrors>`, a global analyzer configuration), as
+  in C#.
+- **A malformed line is an error** (`GRAM2030`), where C# warns of one (`CS1634`) and goes on without
+  it: a misspelt `disbale` would otherwise leave the warning it was written for in place without a
+  word.
+
+What is silenced is still reported by the build, as suppressed: nothing shows it and no build fails
+over it, and a SARIF log (`<ErrorLog>`) lists it as suppressed in source, as it does a C# warning
+under a `#pragma`. `dotnet dotgram generate` and the editors leave it out of what they show. A
+grammar written in a `[Gram("…")]` string takes the same lines inside the string; a C# `#pragma`
+around the attribute still reaches what is placed in the C# file, but it covers the whole
+grammar.
 
 ---
 
