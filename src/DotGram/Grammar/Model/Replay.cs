@@ -249,9 +249,7 @@ static class Replay
 				// A turn that begins with the seam begins where the continuation does, on the same
 				// trivia, which says nothing; what either reads past it is what tells them apart,
 				// as FollowSets' AfterSeam has it.
-				var stops = Seamed(body, seam, out var past)
-					? Begins(past, after.AfterSeam, graph) is not { } beyond || !after.AfterSeam.IsKnown || beyond.Overlaps(after.AfterSeam)
-					: Begins(body, after.Plain, graph) is not { } begins || !after.Plain.IsKnown || begins.Overlaps(after.Plain);
+				var stops = TurnReplaced(body, after, seam, graph);
 
 				Walk(
 					body, taken, elsewhere || stops, after, seam, graph, found,
@@ -296,9 +294,7 @@ static class Replay
 			// failed turn is replaced.
 			case Node.Counted(var body, _, _):
 			{
-				var stops = Seamed(body, seam, out var past)
-					? Begins(past, after.AfterSeam, graph) is not { } beyond || !after.AfterSeam.IsKnown || beyond.Overlaps(after.AfterSeam)
-					: Begins(body, after.Plain, graph) is not { } begins || !after.Plain.IsKnown || begins.Overlaps(after.Plain);
+				var stops = TurnReplaced(body, after, seam, graph);
 
 				Walk(
 					body, taken, elsewhere || stops, after, seam, graph, found,
@@ -398,6 +394,23 @@ static class Replay
 				return rest;
 
 		return rest.Or(after);
+	}
+
+	/// <summary>
+	/// Whether what follows a repetition can begin where a turn of it began, so that a failed turn
+	/// is replaced rather than failing what holds the repetition. A turn that leads with the seam is
+	/// told from what follows by what each reads past it, where neither may begin inside the run
+	/// (<see cref="Determinism.BeginsInsideSeam"/>).
+	/// </summary>
+	internal static bool TurnReplaced(Node body, FollowSets.Continuation after, RuleSymbol? seam, RecognitionGraph graph)
+	{
+		if (!Seamed(body, seam, out var past))
+			return Begins(body, after.Plain, graph) is not { } begins || !after.Plain.IsKnown || begins.Overlaps(after.Plain);
+
+		return Begins(past, after.AfterSeam, graph) is not { } beyond ||
+			!after.AfterSeam.IsKnown ||
+			beyond.Overlaps(after.AfterSeam) ||
+			Determinism.BeginsInsideSeam(beyond, after.AfterSeam, seam!, graph);
 	}
 
 	/// <summary>

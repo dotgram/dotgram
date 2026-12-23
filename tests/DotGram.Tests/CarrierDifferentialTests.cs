@@ -258,6 +258,25 @@ public sealed class CarrierDifferentialTests
 			""",
 			MayThrow: true),
 
+		// Under trivia without braces a turn that begins with a space may fail where what follows
+		// reads that space as trivia: the turn's construction, which throws, is never on the
+		// derivation that stands, and no carrier may run it.
+		new("a failed turn after a seam that gives back, whose construction throws",
+			"""
+			trivia = ' '*
+			File : @int = (' ' & s: S & ';')* & t: T & 'q' => @(t)
+			S    : @int = d: ['0'..'9']+ => @(Over(d))
+			T    : @int = d: ['0'..'9']+ => @(d.Length)
+			parse File
+			""",
+			["1q", " 1; 2q", " 99999999999q", "  99999999999q"],
+			[" 99999999999; 1q"],
+			Members:
+			"""
+			static int Over(string text) { return int.Parse(text); }
+			""",
+			MayThrow: true),
+
 		new("the calculator example",
 			"",
 			["1 + 2 * 3", "(1 + 2) * 3 - 4 / 2", "2 ^ 3 ^ 2", "-(1 + 2) * -3"],

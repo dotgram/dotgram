@@ -339,9 +339,7 @@ static class Commit
 
 				case Node.Repeat(var body, _, _) repeat:
 				{
-					var stops = Replay.Seamed(body, _seam, out var past)
-						? Replay.Begins(past, after.AfterSeam, graph) is not { } beyond || !after.AfterSeam.IsKnown || beyond.Overlaps(after.AfterSeam)
-						: Replay.Begins(body, after.Plain, graph) is not { } begins || !after.Plain.IsKnown || begins.Overlaps(after.Plain);
+					var stops = Replay.TurnReplaced(body, after, _seam, graph);
 
 					// A failed turn of a recovering repetition is replaced by its recovery.
 					var recovers = Recovering(graph, _rule, node, called.Contains(_rule)) is not null;
@@ -399,9 +397,7 @@ static class Commit
 				// No point of its own, then, and every turn is read as one that may be.
 				case Node.Counted(var body, _, _):
 				{
-					var stops = Replay.Seamed(body, _seam, out var past)
-						? Replay.Begins(past, after.AfterSeam, graph) is not { } beyond || !after.AfterSeam.IsKnown || beyond.Overlaps(after.AfterSeam)
-						: Replay.Begins(body, after.Plain, graph) is not { } begins || !after.Plain.IsKnown || begins.Overlaps(after.Plain);
+					var stops = Replay.TurnReplaced(body, after, _seam, graph);
 
 					var within = taken;
 
