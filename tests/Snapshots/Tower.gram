@@ -1,28 +1,28 @@
-﻿// A guarded tower, which is the one shape that reaches the materializer's fast path — and
-// until this grammar existed, nothing in tests/Snapshots did.
+﻿// A guarded tower on the tape, undivided: the walk that builds values for a guard, written for
+// one part, with its arms in methods of their own.
 //
 // Where a guard names a value, the reader builds while the text is still being read, and the
-// walk that materializes at the end has to know what it already built. For the usual case — a
-// guard at every level of a tower, each asking for the record it has just captured — the walk
-// is skipped altogether and the record is built where it stands. That path is emitted only
-// where a guard builds, the walk is divided into arms of their own, nothing is marked and
-// nothing is recovered; SqlStandardParser and TransactSqlParser reach it and no snapshot did,
-// so the whole of it could be rewritten without appearing in any diff a person reads.
+// walk that materializes at the end has to know what it already built. A guard at every level
+// of a tower asks for the record it has just captured, whose subtree the guards inside have
+// built: the walk follows references down from that record and stops at what is built, over an
+// index of the log kept from one walk to the next. It used to be written only where the walk
+// is divided; an undivided walk listed the log from the guard's mark, which on a tower is the
+// whole tower below, at every level. Nothing else in tests/Snapshots shows that walk with its
+// arms as methods, so it could be rewritten without appearing in any diff a person reads.
+//
+// The walk at the end of the parse is a method of its own beside it, MaterializeDirectWhole:
+// it reaches nearly every record, and listing the log once is the cheaper way to read them.
 //
 // Three things here are load-bearing and none of them is decoration:
 //
-//   The tower is EIGHTEEN levels deep because the arms have to be methods of their own before
-//   the fast path is emitted at all, and that asks for sixteen of them. A shorter tower reads
-//   the same language and emits the ordinary walk, which is the defect this file exists to
-//   stop: a snapshot that looks like it covers a path and does not.
+//   The tower is EIGHTEEN levels deep because the arms are methods of their own only from
+//   sixteen of them. A shorter tower reads the same language and writes its arms inline.
 //
 //   The guard sits BETWEEN the inner value and the closing bracket, not after it, so that the
-//   record it asks for is the newest one written. That is the condition the fast path turns
-//   on.
+//   record it asks for is the newest one written.
 //
 //   A tail is read AFTER the bracket closes, so the bracket's record is not the last thing in
-//   the log when the level above asks. That is what puts records below a later guard's mark
-//   that the walk never proves built, and it is the case the watermark must not claim.
+//   the log when the level above asks: the record a guard reaches from is not the last one.
 //
 // The language is arithmetic and uninteresting on purpose: `((1)#2)#3` and nothing else. What
 // is worth reading is the file beside it.

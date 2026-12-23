@@ -39,9 +39,9 @@ public sealed class GuardMaterializationTests
 		});
 		EmittedCode.Quiet(compilation.Diagnostics);
 		var source = Assert.Single(compilation.Sources).Text;
-		// The large grammar divides its walk, and a divided walk follows references over an index of
-		// the log kept between walks — which a give-back has to cut, and this is where it is tested.
-		Assert.Equal(large, source.Contains("values.Indexed", StringComparison.Ordinal));
+		// Where a guard builds, the walk follows references over an index of the log kept between
+		// walks, divided or not — which a give-back has to cut, and this is where it is tested.
+		Assert.Contains("values.Indexed", source, StringComparison.Ordinal);
 		var assembly = EmittedCode.Compile(source, declarationMembers: """
 			public static int Calls;
 			static int Next() => ++Calls;
@@ -165,7 +165,8 @@ public sealed class GuardMaterializationTests
 	/// only threw on a thread whose tables were still short. The recursion keeps the rules out of
 	/// the flat rendering and in methods, as the SQL grammar's are, and the sixteen letters give the
 	/// walk enough arms to put each in a method of its own, which is where the one-record path that
-	/// read <c>ways.Opened</c> is written.
+	/// read <c>ways.Opened</c> was written. That path is gone — every walk where a guard builds now
+	/// follows references from its root — and the shape stays, for the walk that replaced it.
 	/// </para>
 	/// </remarks>
 	[Fact]
