@@ -4766,6 +4766,9 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal long Places;
 
+		/// <summary>How many blocks are written down, for a test to count: each once, however often its text was read.</summary>
+		internal int Extents => _scopes?.Count ?? 0;
+
 		/// <summary>Every declaration by where it is written, as places in the list of them.</summary>
 		/// <remarks>
 		/// What a block reads to find its own, and the reason it does not read them all. Kept in

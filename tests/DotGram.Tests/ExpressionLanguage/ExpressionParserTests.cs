@@ -810,6 +810,67 @@ public sealed class ExpressionParserTests
 		Assert.False(Both.TryParse("(int x) => { var f = n => n; return x; }").IsSuccess);
 	}
 
+	/// <summary>
+	/// A lambda that says no types takes them from the delegate type of the variable it is put
+	/// in, as from a parameter it is handed to.
+	/// </summary>
+	/// <remarks>
+	/// A declaration or an assignment names the delegate as plainly as a parameter does. Such a
+	/// lambda was never built for the type it was converted to, and the text was refused in the
+	/// API's words, "Expression of type 'System.Delegate' cannot be used for assignment to type
+	/// 'System.Func`2[…]'". Held against C# itself: each text is also written below as the C# it is.
+	/// </remarks>
+	[Fact]
+	public void A_lambda_takes_its_parameter_types_from_the_variable_it_is_put_in()
+	{
+		var x = 5;
+
+		(string Text, int Expected)[] cases =
+		[
+			("{ Func<int, int> f = y => y + x; return f(x); }",
+				Run(() => { Func<int, int> f = y => y + x; return f(x); })),
+			("{ Func<int, int> f = y => y; f = y => y * x; return f(x); }",
+				Run(() => { Func<int, int> f = y => y; f = y => y * x; return f(x); })),
+			("{ Func<int, int> f = y => y; if (x > 0) f = y => y + x; else f = y => y - x; return f(1); }",
+				Run(() => { Func<int, int> f = y => y; if (x > 0) f = y => y + x; else f = y => y - x; return f(1); })),
+			// The body is worth an `int` and the delegate gives a `long`: widened where it is built.
+			("{ Func<int, long> f = y => y + x; return (int)f(x); }",
+				Run(() => { Func<int, long> f = y => y + x; return (int)f(x); })),
+			("{ Func<int, int, int> f = (a, b) => a * b + x; return f(2, 3); }",
+				Run(() => { Func<int, int, int> f = (a, b) => a * b + x; return f(2, 3); })),
+			("{ int z = 0; Action<int> f = y => z = y + x; f(7); return z; }",
+				Run(() => { int z = 0; Action<int> f = y => z = y + x; f(7); return z; })),
+			// A body read before its parameters have types, and read again once they do.
+			("{ Func<int, int> f = y => { var z = y * 2; return z + x; }; return f(x); }",
+				Run(() => { Func<int, int> f = y => { var z = y * 2; return z + x; }; return f(x); })),
+			("{ Func<int> f = () => { Func<int, int> g = y => y + x; return g(1); }; return f(); }",
+				Run(() => { Func<int> f = () => { Func<int, int> g = y => y + x; return g(1); }; return f(); })),
+		];
+
+		var wrong = cases
+			.Select(one => (one.Text, one.Expected, Actual: Both.Compile<Func<int, int>>("using System; (int x) => " + one.Text)(x)))
+			.Where(one => one.Actual != one.Expected)
+			.ToArray();
+
+		Assert.Empty(wrong);
+
+		static int Run(Func<int> body)
+		{
+			return body();
+		}
+	}
+
+	/// <summary>A lambda put in a variable it does not fit, or one that names no parameters, is refused as C# refuses it.</summary>
+	[Theory]
+	[InlineData("(int x) => { Func<string, int> f = y => y + x; return 1; }")]
+	[InlineData("(int x) => { Func<int, int> f = (a, b) => a + b; return 1; }")]
+	[InlineData("(int x) => { Delegate f = y => y + x; return 1; }")]
+	[InlineData("(int x) => { object f = y => y + x; return 1; }")]
+	public void A_lambda_put_in_a_variable_it_does_not_fit_is_refused(string text)
+	{
+		Assert.False(Both.TryParse("using System; " + text).IsSuccess);
+	}
+
 	[Fact]
 	public void And_from_what_the_lambda_gives_back_as_well()
 	{

@@ -80,10 +80,10 @@ public static partial class ExpressionParser
 	/// Counted here as each is kept, and not by asking the dictionary how many it holds.
 	/// <c>ConcurrentDictionary.Count</c> takes every lock the dictionary has, and one that has
 	/// ever grown to the bound has a thousand of them, which it keeps when it is emptied. Asked
-	/// before each answer kept, that made a name nothing declares cost twenty microseconds in
-	/// every table it was looked for in, several times what looking for it had cost, and it cost
-	/// that in every reading after the first text rich enough to fill a table: where 256 lambdas
-	/// each naming its own parameter were refused in 3 ms, 1,024 took 830.
+	/// before each answer kept, that made a name nothing declares cost about twenty microseconds
+	/// in every table it was looked for in, and it cost that in every reading after the first
+	/// text rich enough to fill a table: 1,024 lambdas each naming its own parameter, a text of
+	/// 25 KB, were refused in 830 ms, and are in 180.
 	/// </para>
 	/// <para>
 	/// The count is near rather than exact where two threads keep an answer at once, which is all
