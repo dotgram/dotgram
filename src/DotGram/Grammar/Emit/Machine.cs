@@ -593,6 +593,12 @@ sealed partial class Machine
 	readonly HashSet<int> _namedOutside = [];
 
 	/// <summary>
+	/// The states a captured call returns to, where its value is recorded: a call that returns to
+	/// one is never answered from a remembered end, which has no value to record (<see cref="Remembered"/>).
+	/// </summary>
+	readonly HashSet<int> _capturing = [];
+
+	/// <summary>
 	/// Whether any flat method of this machine can reach the same failure position twice —
 	/// which is what decides whether the emitted <c>Failure</c> struct needs
 	/// <c>ExpectedMore</c> and whether the wrapper hands it over.
@@ -809,6 +815,11 @@ sealed partial class Machine
 
 		if (settings.Valuing.Reading)
 			UsesReading = true;
+
+		// What is remembered of where a measured token ends is remembered of one source, which is
+		// the input the reading is handed (MeasuredEnds).
+		if (RemembersEnds)
+			UsesInput = true;
 
 		CollectValueTypes();
 
@@ -1808,6 +1819,25 @@ sealed partial class Machine
 	/// </remarks>
 	public bool UsesInput { get; private set; }
 
+	/// <summary>
+	/// Whether this machine remembers, for the source it reads, where the tokens it measures end
+	/// (<see cref="MachineSettings.Remembers"/>).
+	/// </summary>
+	internal bool RemembersEnds => _settings.Remembers is { Count: > 0 };
+
+	/// <summary>Whether a call of <paramref name="rule"/> may be answered from what is remembered of its end.</summary>
+	internal bool Remembered(RuleSymbol rule)
+	{
+		return _settings.Remembers is { } remembered && remembered.Contains(rule) && ValueRule(rule) >= 0 &&
+			!_graph.Climbing.ContainsKey(rule);
+	}
+
+	/// <summary>The number the engine knows <paramref name="rule"/> by, which is what a remembered end is kept under.</summary>
+	internal int RememberedId(RuleSymbol rule)
+	{
+		return ValueRule(rule);
+	}
+
 	string InputParameter => UsesInput ? ", string parserInput" : "";
 
 	string InputArgument  => UsesInput ? ", parserInput" : "";
@@ -2740,9 +2770,59 @@ sealed partial class Machine
 				}
 			}
 
+			// Measuring a rule whose ends are remembered: asked first, and what it reads kept where
+			// that is sound (MeasuredEnds).
+			var remembers = RemembersEnds && !whole && !materialize && lead is null && Remembered(root);
+
+			if (remembers)
+			{
+				using (file.Block("if (failure.Quiet)"))
+				{
+					file.Line($"var known = Ends_DotGram.Find(parserInput, {ValueRule(root)}, pos, text.Length);");
+					file.Line();
+
+					using (file.Block("if (known >= 0)"))
+					{
+						if (type is not null)
+							file.Line("value = default!;");
+
+						file.Line("return known;");
+					}
+				}
+
+				file.Line();
+				file.Line("var starvedBefore = failure.Starved;");
+				file.Line();
+				file.Line("failure.Starved = false;");
+				file.Line();
+			}
+
 			file.Line(
 				$"var end = {engine}(text, {(lead is null ? "pos" : "began")}, {entry}, {ValueRule(root)}{enginePower}, " +
 				$"{(whole ? "true" : "false")}, {(materialize ? "true" : "false")}{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, ref failure, out {recognized});");
+
+			// What the reading answered is kept for a text of exactly this length, and for any longer
+			// one where it never asked past this one's end. Where it ended short of that end, it is
+			// read again over the text up to its end and one past it (Remember_DotGram), which is
+			// what a window round the token is.
+			if (remembers)
+			{
+				file.Line();
+				file.Line("var starved = failure.Starved;");
+				file.Line();
+				file.Line("failure.Starved |= starvedBefore;");
+				file.Line();
+
+				using (file.Block("if (end >= 0 && failure.Quiet)"))
+				{
+					file.Line($"Ends_DotGram.Keep(parserInput, {ValueRule(root)}, pos, text.Length, end, !starved);");
+					file.Line();
+					file.Line("if (end < text.Length)");
+					file.Then($"Remember_DotGram({ValueRule(root)}, text, pos, end, parserInput);");
+				}
+
+				file.Line();
+			}
 
 			// An extent root needs nothing that came back: the wrapper handed the position in
 			// and was told the position reached, which is the whole of the answer.
@@ -3080,6 +3160,17 @@ sealed partial class Machine
 
 				if (Tracing is not null)
 					file.Line("failure.Trace?.Returned(call, p);");
+
+				// The first return of a call of a measured rule is its first reading from where it
+				// began, which is what measuring it from there would answer: kept where a reading
+				// over the text up to that end alone says the same (MeasuredEnds). Not the root's,
+				// whose wrapper keeps it.
+				if (RemembersEnds && _settings.Remembers!.Where(Remembered).Select(ValueRule).OrderBy(static id => id).ToList() is { Count: > 0 } ids)
+					file.Line(
+						"if (returned.Kind == ParserEntry.Call && call > 0 && failure.Quiet && " +
+						$"returned.RuleIndex is {string.Join(" or ", ids)}) " +
+						"Remember_DotGram(returned.RuleIndex, text, returned.Position, p, parserInput);");
+
 				file.Line("state = returned.State;");
 
 				if (_graph.Climbing.Count > 0)
@@ -4307,6 +4398,9 @@ sealed partial class Machine
 					return CompileNegativeLookaheadCapture(slot, rejected, next);
 
 				var close = Reserve(out var atClose);
+
+				_capturing.Add(close);
+
 				var inner = Compile(body, close, following);
 				var state = Reserve(out var writer);
 
@@ -4646,12 +4740,47 @@ sealed partial class Machine
 					$"Step_DotGram(\"call {Escape(Spoken(rule).Name)}\", {Mark(Lands, _entries[rule])}, p, entries.Count{Traced});");
 				writer.Line($"goto {Label(writer, _entries[rule])};");
 
+				// A call of a measured rule whose value nothing records, in a rule that builds none, is
+				// answered from where the rule is remembered to end from here (MeasuredEnds): the reading
+				// goes on from that end, and a way back is left to the call as written, so that a failure
+				// further on still finds every other reading of the rule, in the order it always did.
+				if (RemembersEnds && Remembered(rule) && Tracing is null && !_capturing.Contains(next) &&
+					_owners.TryGetValue(node, out var caller) && ValueRule(_graph.ValueOwner(caller)) < 0)
+				{
+					var remembered = Reserve(out var atRemembered);
+
+					using (atRemembered.Block("if (failure.Quiet)"))
+					{
+						atRemembered.Line($"var known = Ends_DotGram.Find(parserInput, {ValueRule(rule)}, p, text.Length);");
+						atRemembered.Line();
+
+						using (atRemembered.Block("if (known >= 0)"))
+						{
+							atRemembered.Line(
+								$"entries.Add(new ParserEntry(ParserEntry.Choice, {Resuming(atRemembered, state)}, p, call, atomic, " +
+								$"repeat, lookahead, 0{KeptPower}));");
+							atRemembered.Line("p = known;");
+							atRemembered.Line($"goto {Label(atRemembered, next)};");
+						}
+					}
+
+					atRemembered.Line();
+					atRemembered.Line($"goto {Label(atRemembered, state)};");
+
+					return remembered;
+				}
+
 				return state;
 			}
 
 			case Node.External external:
 			{
 				var state = Reserve(out var writer);
+
+				// What the host reads of the text is not known here, so a reading that asked it may have
+				// read to the end: it says so, and nothing it measured is remembered (MeasuredEnds).
+				if (RemembersEnds)
+					writer.Line("failure.Starved = true;");
 
 				// Recognition only ever needs the bool and the moved position — the value,
 				// where there is one, is recovered later by re-invoking the method against

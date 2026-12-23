@@ -70,6 +70,21 @@ sealed record MachineSettings
 	public IReadOnlyCollection<RuleSymbol>? Reread { get; init; }
 
 	/// <summary>
+	/// The rules that measure a token the lexer only begins, whose ends this machine remembers for the
+	/// source it reads, or null for none: the machine that reads tokens again over characters, where
+	/// nothing it reads depends on more than the text (MeasuredEnds).
+	/// </summary>
+	/// <remarks>
+	/// A measured token can hold another, which is measured again by every reading over a window
+	/// inside it — a hole of an interpolated string read by a positional publication — and once more
+	/// by the reading that builds its value: each level read again by every level round it. What is
+	/// remembered is a rule's first reading from a position, kept only where a reading over the text up
+	/// to its end alone, which never asked past that end, gives the same end; it then ends there in any
+	/// longer text, so a window that holds the end is answered at once.
+	/// </remarks>
+	public IReadOnlyCollection<RuleSymbol>? Remembers { get; init; }
+
+	/// <summary>
 	/// Which carrier the machine was asked for — the immediate one where the host left it to the
 	/// generator — and what it gets is <see cref="Machine.Carrier"/>.
 	/// </summary>

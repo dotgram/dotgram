@@ -609,6 +609,13 @@ static partial class CSharpEmitter
 		// Built here rather than beside the lexer because it has to join the file's value
 		// tables: it writes into the same parser, and a machine numbers a type by where it
 		// sits in one list they all agree on.
+		// Where the ends of measured tokens are remembered (MeasuredEnds): a grammar whose lexer measures
+		// tokens by rules, read where nothing the measuring reads depends on more than the text. That
+		// machine then says where a reading ran into the end of what it was handed, as a streaming one does.
+		var remembers = lexical is not null && tracing is null && ValuingAsksOf(lexical) == default && Measuring(lexical).Count > 0
+			? Measuring(lexical)
+			: null;
+
 		var valuing = lexical is not null && (lexical.Valued.Count > 0 || Measuring(lexical).Count > 0)
 			? new Machine(
 				lexical.Source,
@@ -619,6 +626,8 @@ static partial class CSharpEmitter
 					Only         = Rereads(lexical),
 					Tag          = MachineTag.Value,
 					Quiets       = true,
+					Remembers    = remembers,
+					Starves      = remembers is not null,
 					ExpectedSets = expectedSets,
 					// The failure of a trace build has no place for how far a quiet reading got.
 					KeepsDoors   = tracing is null,
@@ -1291,7 +1300,7 @@ static partial class CSharpEmitter
 				// What stood where a turn of a recovering repetition began, where its element is told
 				// what would have fit (Expecting_DotGram).
 				(machines.Exists(static compiled => compiled.Direct && compiled.Machine.ReadsExplainedRecovery) ? FailureFields.Stood : 0) |
-				(Streaming(graph, overKinds) ? FailureFields.Starved : 0) |
+				(Streaming(graph, overKinds) || valuing is { RemembersEnds: true } ? FailureFields.Starved : 0) |
 				FailureFields.Expected |
 				// The machine that reads a terminal again is an engine too, and an engine
 				// writes the ties it meets. It is not among `machines`, so a grammar whose
@@ -8244,7 +8253,129 @@ file.Line("return spare;");
 			file.Line();
 		}
 
+		if (valuing.RemembersEnds)
+			RenderMeasuredEnds(file, lexical, valuing);
+
 		return file.ToString();
+	}
+
+	/// <summary>
+	/// Where the tokens a rule measures end, remembered for one source (MeasuredEnds): the table, and
+	/// what keeps a call's first reading in it.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A token the lexer only begins is measured by its rule, and a token of that kind may hold
+	/// another: a hole of an interpolated string holds a string, whose holes hold strings. Measuring
+	/// the outer one reads every one inside it; a positional publication reading a hole tokenizes the
+	/// hole's window and measures the string in it again, and the value of each is read again by the
+	/// rule that builds it. Each level was read once by every level round it, the square of the depth.
+	/// </para>
+	/// <para>
+	/// What is kept is a rule's first reading from a position, which is what measuring it there
+	/// answers, and only where a reading over the text up to that end alone gives the same end
+	/// without asking past it (a streaming machine's starvation, and every call of the host): then
+	/// what it read is all there is to read, so a text holding that end, of any length, is read the
+	/// same way. Kept per source, by reference, for the thread: the tokens depend on the text alone,
+	/// which is what the machine is told when nothing it measures reads the context or the reading.
+	/// </para>
+	/// </remarks>
+	static void RenderMeasuredEnds(Writer file, LexicalSplit lexical, Machine valuing)
+	{
+		file.Line("/// <summary>Where the tokens a rule measures end in one source, for a text of the length each reading had or longer.</summary>");
+
+		using (file.Block("sealed class Ends_DotGram"))
+		{
+			file.Line("[global::System.ThreadStatic]");
+			file.Line("static Ends_DotGram? _current;");
+			file.Line();
+			file.Line("readonly global::System.WeakReference<string> _source;");
+			file.Line();
+			file.Line("// A reading that never asked past the end of its text: (the shortest such text, where it ends).");
+			file.Line("readonly global::System.Collections.Generic.Dictionary<long, (int Length, int End)> _longer = new global::System.Collections.Generic.Dictionary<long, (int Length, int End)>();");
+			file.Line();
+			file.Line("// Any reading, for a text of exactly its length.");
+			file.Line("readonly global::System.Collections.Generic.Dictionary<(long, int), int> _exact = new global::System.Collections.Generic.Dictionary<(long, int), int>();");
+			file.Line();
+
+			using (file.Block("Ends_DotGram(string source)"))
+				file.Line("_source = new global::System.WeakReference<string>(source);");
+
+			file.Line();
+			file.Line("/// <summary>Where <paramref name=\"rule\"/> read from <paramref name=\"pos\"/> ends in the first <paramref name=\"length\"/> characters of the source, or -1 where that is not known.</summary>");
+
+			using (file.Block("internal static int Find(string source, int rule, int pos, int length)"))
+			{
+				file.Line("var current = _current;");
+				file.Line();
+				file.Line("if (current is null || !current._source.TryGetTarget(out var held) || !object.ReferenceEquals(held, source))");
+				file.Then("return -1;");
+				file.Line();
+				file.Line("var key = ((long)rule << 32) | (uint)pos;");
+				file.Line();
+				file.Line("if (current._longer.TryGetValue(key, out var longer) && longer.Length <= length)");
+				file.Then("return longer.End;");
+				file.Line();
+				file.Line("return current._exact.TryGetValue((key, length), out var end) ? end : -1;");
+			}
+
+			file.Line();
+			file.Line("/// <summary>That <paramref name=\"rule\"/> read from <paramref name=\"pos\"/> over the first <paramref name=\"length\"/> characters ends at <paramref name=\"end\"/>, and whether it never asked past them.</summary>");
+
+			using (file.Block("internal static void Keep(string source, int rule, int pos, int length, int end, bool within)"))
+			{
+				file.Line("var current = _current;");
+				file.Line();
+				file.Line("if (current is null || !current._source.TryGetTarget(out var held) || !object.ReferenceEquals(held, source))");
+				file.Then("_current = current = new Ends_DotGram(source);");
+				file.Line();
+				file.Line("var key = ((long)rule << 32) | (uint)pos;");
+				file.Line();
+				file.Line("current._exact[(key, length)] = end;");
+				file.Line();
+				file.Line("if (within && (!current._longer.TryGetValue(key, out var longer) || length < longer.Length))");
+				file.Then("current._longer[key] = (length, end);");
+			}
+		}
+
+		file.Line();
+		file.Line("/// <summary>");
+		file.Line("/// A measured rule's first reading from a position, read again over the text up to its end and up to one");
+		file.Line("/// past it, the windows a reading inside a token holds it in: each kept by the measuring itself.");
+		file.Line("/// </summary>");
+
+		using (file.Block("static void Remember_DotGram(int rule, global::System.ReadOnlySpan<char> text, int pos, int end, string parserInput)"))
+		{
+			file.Line("if (Ends_DotGram.Find(parserInput, rule, pos, end) >= 0)");
+			file.Then("return;");
+			file.Line();
+			file.Line($"var again = new {FailureType} {{ Quiet = true }};");
+			file.Line();
+			file.Line("Measure_DotGram(rule, text.Slice(0, end), pos, ref again, parserInput);");
+			file.Line();
+			file.Line("if (end < text.Length && Ends_DotGram.Find(parserInput, rule, pos, end + 1) < 0)");
+			file.Then("Measure_DotGram(rule, text.Slice(0, end + 1), pos, ref again, parserInput);");
+		}
+
+		file.Line();
+		file.Line("/// <summary>Measures a token by the rule numbered <paramref name=\"rule\"/>.</summary>");
+
+		using (file.Block($"static void Measure_DotGram(int rule, global::System.ReadOnlySpan<char> text, int pos, ref {FailureType} failure, string parserInput)"))
+		{
+			using (file.Block("switch (rule)"))
+			{
+				foreach (var rule in Measuring(lexical).Where(valuing.Remembered))
+				{
+					var output = valuing.Results.QualifiedOf(rule) is null ? "" : ", out _";
+
+					file.Line(
+						$"case {valuing.RememberedId(rule)}: {Named("Measure", IdentifierOf(rule))}(text, pos, ref failure{output}, parserInput); " +
+						"break;");
+				}
+			}
+		}
+
+		file.Line();
 	}
 
 	/// <summary>
