@@ -67,7 +67,7 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
 Plainly, as of this version:
 
 - **No default limit on anything.** `MaxBufferedInputLength` is `int.MaxValue` and `MaxExtraStacks`
-  is `0`, no limit, unless the grammar or the program says otherwise; the packages ship with no
+  is `int.MaxValue`, no limit, unless the grammar or the program says otherwise; the packages ship with no
   limit set, apart from the expression language's limit on lambdas read again, above. A string input is in memory before the parse
   begins, and a parse into memory builds the whole result.
 - **The `TextReader` overload of a plain `parse` has no bound on a record.** Its window doubles until

@@ -113,7 +113,7 @@ public sealed class GeneratedAttributeSurfaceTests
 		    bool UseSpanCaptures { get; set; }
 		    int MaxBufferedInputLength { get; set; } = int.MaxValue
 		    int InitialBufferSize { get; set; } = 4096
-		    int MaxExtraStacks { get; set; }
+		    int MaxExtraStacks { get; set; } = int.MaxValue
 		    System.Type LocationType { get; set; }
 		    bool ExportGrammar { get; set; }
 		    bool Trace { get; set; }

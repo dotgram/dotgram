@@ -38,14 +38,14 @@ public sealed class CallLimitsTests
 
 		// The class allows any number; the call too few: half of what the nest takes, so that a frame a little smaller
 		// than the one counted does not let it through.
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal("deep", Run(host, form, taken / 2));
 		Assert.Equal(Depth, Run(host, form, null));
 
 		// The class too few; the call any number, and then enough: twice what it took, the headroom the half above
 		// gives the other way.
 		Call(host, "SetStacks", taken / 2);
-		Assert.Equal(Depth, Run(host, form, 0));
+		Assert.Equal(Depth, Run(host, form, int.MaxValue));
 		Assert.Equal(Depth, Run(host, form, taken * 2));
 		Assert.Equal("deep", Run(host, form, null));
 	}
@@ -204,7 +204,7 @@ public sealed class CallLimitsTests
 	{
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 
 		for (var warm = 0; warm < 3; warm++)
 			Assert.Equal(Depth, Run(host, form, null));

@@ -69,9 +69,9 @@ sealed record GramHostOptions
 
 	/// <summary>
 	/// How many stacks a parse may take past the one it began on. Nought is as many as there is
-	/// memory for, which is the default.
+	/// memory for, which is the default; nought is none at all.
 	/// </summary>
-	public int MaxExtraStacks { get; init; }
+	public int MaxExtraStacks { get; init; } = int.MaxValue;
 
 	/// <summary>
 	/// Which nested class this compilation goes into, where the host has more than one grammar.
@@ -124,7 +124,7 @@ sealed record GramHostOptions
 			ExportGrammarWritten   = Named(attribute, nameof(ExportGrammar)) as bool? ?? first?.ExportGrammarWritten,
 			LocationType           = (Named(attribute, nameof(LocationType)) as INamedTypeSymbol)?.ToDisplayString() ?? first?.LocationType,
 			Carrier                = Named(attribute, nameof(Carrier)) as int? ?? first?.Carrier ?? 0,
-			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks)) as int? ?? first?.MaxExtraStacks ?? 0,
+			MaxExtraStacks         = Named(attribute, nameof(MaxExtraStacks)) as int? ?? first?.MaxExtraStacks ?? int.MaxValue,
 			Name                   = attribute.AttributeClass?.Name == "GramParserVariantAttribute"
 				? attribute.ConstructorArguments.FirstOrDefault().Value as string
 				: Named(attribute, nameof(Name)) as string,

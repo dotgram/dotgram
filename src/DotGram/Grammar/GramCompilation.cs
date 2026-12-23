@@ -755,15 +755,15 @@ sealed class AuthorOptions
 	public int BufferSize { get; set; } = 4096;
 
 	/// <summary>
-	/// How many stacks one parse may take beyond the one it began on, or nought for as
-	/// many as there is memory for.
+	/// How many stacks one parse may take beyond the one it began on; nought is none,
+	/// and <c>int.MaxValue</c>, the default, is as many as there is memory for.
 	/// </summary>
 	/// <remarks>
 	/// A reading that runs its stack low carries on over a stack of its own; this is
 	/// where that stops and the parse fails with <c>InsufficientExecutionStackException</c>
 	/// instead, which is what it did before it could carry on at all.
 	/// </remarks>
-	public int Stacks { get; set; }
+	public int Stacks { get; set; } = int.MaxValue;
 }
 
 /// <summary>

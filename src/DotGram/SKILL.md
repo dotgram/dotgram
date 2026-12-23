@@ -553,7 +553,7 @@ call came from — write nothing in them that assumes it is.
 	LocationType          = typeof(ISqlSpan),     // offer every rule the range it matched
 	Carrier               = GramCarrier.Deferred, // run no construction for a parse that fails (§3.7)
 	ConstructionsMayThrow = true,                 // on Immediate, throw only what Deferred would; ignored by Deferred (§7.5)
-	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; 0 is no limit
+	MaxExtraStacks        = 4,                    // how many stacks a deep reading may take; int.MaxValue (the default) is no limit, 0 is none
 	TargetMethodPartSize  = 120,                  // target size of a divided recognizer's parts, in estimated basic blocks; 0 is the measured default
 	DefaultAlias          = "Lex",                // the name an including grammar gets without `Alias`
 	ExportGrammar         = false,                // do not carry the grammar text in the assembly

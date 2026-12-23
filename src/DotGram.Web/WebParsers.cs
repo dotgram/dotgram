@@ -80,11 +80,11 @@ public sealed class WebParserLimits
 	/// <summary>
 	/// No limit: a reading takes as many stacks as its nesting needs and there is memory for.
 	/// </summary>
-	public static WebParserLimits Default { get; } = new(0);
+	public static WebParserLimits Default { get; } = new(int.MaxValue);
 
 	/// <summary>
 	/// How many stacks one parse may take beyond the one it began on; past that many it throws
-	/// <see cref="InsufficientExecutionStackException"/>. Zero is no limit.
+	/// <see cref="InsufficientExecutionStackException"/>. Zero is none at all; <see cref="int.MaxValue"/> is no limit.
 	/// </summary>
 	/// <remarks>
 	/// A stack holds some thousands of levels of nesting, a number that depends on the grammar and

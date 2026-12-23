@@ -3333,7 +3333,7 @@ namespace DotGram.Snapshots
 		public sealed class ParserLimits
 		{
 			/// <summary>The limits the grammar was generated with, which <c>[Gram]</c> wrote.</summary>
-			public static ParserLimits Default { get; } = new ParserLimits(0);
+			public static ParserLimits Default { get; } = new ParserLimits(2147483647);
 
 			ParserLimits(int maxExtraStacks)
 			{
@@ -3342,7 +3342,8 @@ namespace DotGram.Snapshots
 
 			/// <summary>
 			/// How many stacks one parse may take beyond the one it began on, on deep nesting; past that
-			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is no limit.
+			/// many it throws <c>InsufficientExecutionStackException</c>. Zero is none at all;
+			/// <c>int.MaxValue</c> is no limit.
 			/// </summary>
 			public int MaxExtraStacks { get; }
 

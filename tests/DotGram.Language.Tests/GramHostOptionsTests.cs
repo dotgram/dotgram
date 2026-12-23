@@ -34,7 +34,7 @@ public sealed class GramHostOptionsTests
 				ExportGrammar          = true,
 				LocationType           = null,
 				Carrier                = 0,
-				MaxExtraStacks         = 0,
+				MaxExtraStacks         = int.MaxValue,
 				Name                   = null,
 				ConstructionsMayThrow  = false,
 				UseSpanCaptures        = false,
@@ -137,7 +137,7 @@ public sealed class GramHostOptionsTests
 		Assert.Null(first.DefaultAlias);
 		Assert.Equal(0, first.TargetMethodPartSize);
 		Assert.True(first.ExportGrammar);
-		Assert.Equal(0, first.MaxExtraStacks);
+		Assert.Equal(int.MaxValue, first.MaxExtraStacks);
 		Assert.Null(first.Name);
 		Assert.False(first.UseSpanCaptures);
 		Assert.False(first.BufferedText);

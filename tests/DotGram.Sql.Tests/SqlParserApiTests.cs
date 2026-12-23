@@ -490,7 +490,7 @@ public sealed class SqlParserApiTests(ITestOutputHelper output)
 		Assert.Throws<ArgumentNullException>(() => new SqlParserOptions { Limits = null! });
 		Assert.Throws<ArgumentOutOfRangeException>(() => SqlParserLimits.Default.WithMaxExtraStacks(-1));
 		Assert.Equal(3, SqlParserLimits.Default.WithMaxExtraStacks(3).MaxExtraStacks);
-		Assert.Equal(0, SqlParserLimits.Default.MaxExtraStacks);
+		Assert.Equal(int.MaxValue, SqlParserLimits.Default.MaxExtraStacks);
 	}
 
 	/// <summary>PostgreSQL's value is read as its grammar's Value reads one, and a call is refused.</summary>

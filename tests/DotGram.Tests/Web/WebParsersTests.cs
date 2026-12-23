@@ -32,7 +32,7 @@ public sealed class WebParsersTests
 	public void The_limits_start_as_none()
 	{
 		Assert.Same(WebParserLimits.Default, WebParsers.Limits);
-		Assert.Equal(0, WebParsers.Limits.MaxExtraStacks);
+		Assert.Equal(int.MaxValue, WebParsers.Limits.MaxExtraStacks);
 	}
 
 	/// <summary>
@@ -64,7 +64,7 @@ public sealed class WebParsersTests
 		}
 
 		foreach (var grammar in grammars)
-			Assert.True(0 == Stacks(grammar), grammar.Name);
+			Assert.True(int.MaxValue == Stacks(grammar), grammar.Name);
 	}
 
 	/// <summary>

@@ -29,7 +29,7 @@ public sealed class LimitsTests
 		var host = Compiled(new GramCompilerOptions { BufferedInput = true });
 
 		Assert.Equal(int.MaxValue, Get(host, "MaxBufferedInputLength"));
-		Assert.Equal(0,            Get(host, "MaxExtraStacks"));
+		Assert.Equal(int.MaxValue, Get(host, "MaxExtraStacks"));
 		Assert.True((bool)Call(host, "IsDefault")!);
 	}
 
@@ -267,6 +267,12 @@ public sealed class LimitsTests
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 		Assert.Equal(Depth, Run(host, Nest));
 
+		// None at all: the reading that needs a stack is refused before it takes one, as at any other limit.
+		Call(host, "SetStacks", 0);
+		handed.SetValue(null, 0);
+		Assert.Equal("deep", Run(host, Nest));
+		Assert.Equal(0, (int)handed.GetValue(null)!);
+
 		// Refused once it has taken the one it may, and not before.
 		Call(host, "SetStacks", 1);
 		handed.SetValue(null, 0);
@@ -277,7 +283,7 @@ public sealed class LimitsTests
 		Call(host, "SetStacks", 4 * taken);
 		Assert.Equal(Depth, Run(host, Nest));
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
@@ -355,7 +361,7 @@ public sealed class LimitsTests
 			while (Volatile.Read(ref stop) == 0)
 			{
 				Call(host, "SetStacks", 1);
-				Call(host, "SetStacks", 0);
+				Call(host, "SetStacks", int.MaxValue);
 			}
 		});
 
@@ -396,7 +402,7 @@ public sealed class LimitsTests
 		Assert.Empty(odd);
 		Assert.Equal(32, seen.Values.Sum());
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, Nest));
 	}
 
@@ -509,7 +515,7 @@ public sealed class LimitsTests
 	{
 		var field = host.GetField("Handed")!;
 
-		Call(host, "SetStacks", 0);
+		Call(host, "SetStacks", int.MaxValue);
 		Assert.Equal(Depth, Run(host, text));
 		field.SetValue(null, 0);
 		Assert.Equal(Depth, Run(host, text));
