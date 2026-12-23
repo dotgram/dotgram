@@ -797,7 +797,10 @@ static class Determinism
 	/// A rule is asked once a continuation in a walk (<see cref="Asked"/>), not once a path to
 	/// it. What a rule's question goes on to ask depends on the rule and its continuation alone,
 	/// so a second asking of it asks nothing the first did not, and the walk's one answer is
-	/// the same either way. Asked once a path, a tower of left-recursive rules — each a loop
+	/// the same either way. Of a continuation the walk reads only its two character halves,
+	/// <see cref="FollowSets.Continuation.Plain"/> and <see cref="FollowSets.Continuation.AfterSeam"/>,
+	/// which are what <see cref="Asked"/> tells two continuations apart by. A walk that came to
+	/// read anything else of one would have to tell them apart by that too. Asked once a path, a tower of left-recursive rules — each a loop
 	/// that reads the rule below once in front of the loop and once inside it — had the cycle
 	/// below every level walked again from each of its callers, four times the questions at
 	/// each level: the generator took minutes at twelve levels and did not finish at sixteen.

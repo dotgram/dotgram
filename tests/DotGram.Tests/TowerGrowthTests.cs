@@ -77,8 +77,9 @@ public sealed class TowerGrowthTests
 	/// <summary>
 	/// The generator's work on a tower grows with its depth within the degree, from four levels to twenty-four. Where a
 	/// rule was asked again once a path, the tower that builds no values was past it at the second rung: eight levels
-	/// allocated seven times what four did, and every level after four times the one before. The valued tower did not
-	/// grow so, and is held beside it.
+	/// allocated seven times what four did, and every level after four times the one before. The valued tower was never
+	/// slow, not before the fix either: its row only guards that spelling against a future regression, and it is not a
+	/// test of this fix.
 	/// </summary>
 	[Theory]
 	[InlineData(false)]
