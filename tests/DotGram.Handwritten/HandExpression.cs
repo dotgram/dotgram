@@ -2578,10 +2578,15 @@ public static class HandExpression
 				// a type.
 				if (Kind(after) == Less)
 				{
-					var closed = TypeArguments(after, out var arguments, build);
+					// Begun from a name once, as the grammar begins them (`Opens`, `Matched`).
+					var named     = Span(i, after + 1);
+					var arguments = default(Type[]);
+					var closed    = _context.Opens(named) ? TypeArguments(after, out arguments, build) : -1;
 
 					if (closed >= 0)
 					{
+						_context.Matched(named);
+
 						if (build)
 							type = _context.Generic(name, arguments!);
 
