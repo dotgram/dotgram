@@ -1009,24 +1009,7 @@ static partial class CSharpEmitter
 					// change what every later failure says.
 					if (expected.Length > 1)
 					{
-						var unique = new string[expected.Length];
-						var kept   = 0;
-
-						for (var i = 0; i < expected.Length; i++)
-						{
-							var seen = false;
-
-							for (var j = 0; j < kept; j++)
-								if (string.Equals(
-										unique[j], expected[i], global::System.StringComparison.Ordinal))
-								{
-									seen = true;
-									break;
-								}
-
-							if (!seen)
-								unique[kept++] = expected[i];
-						}
+						var unique = Distinct_DotGram(expected, out var kept);
 
 						if (kept < expected.Length)
 						{
@@ -1167,6 +1150,79 @@ static partial class CSharpEmitter
 				return Error;
 			}
 		}
+
+		/// <summary>The items of <paramref name="expected"/> each once, in the order they stand, and how many there are.</summary>
+		/// <remarks>
+		/// The mark of a cut list is not an item. Short lists are compared item by item; a list of
+		/// thousands (a refusal where every keyword of a language was tied) goes through a set kept
+		/// per thread, so that the cost grows with the list and not with its square.
+		/// </remarks>
+		static string[] Distinct_DotGram(string[] expected, out int kept)
+		{
+			var unique = new string[expected.Length];
+
+			kept = 0;
+
+			if (expected.Length <= 16)
+			{
+				for (var i = 0; i < expected.Length; i++)
+				{
+					if (expected[i] == "\u0001")
+						continue;
+
+					var seen = false;
+
+					for (var j = 0; j < kept; j++)
+					{
+						#if DOTGRAM_COUNTS
+						DistinctSteps_DotGram++;
+						#endif
+
+						if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
+						{
+							seen = true;
+							break;
+						}
+					}
+
+					if (!seen)
+						unique[kept++] = expected[i];
+				}
+
+				return unique;
+			}
+
+			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
+
+			for (var i = 0; i < expected.Length; i++)
+			{
+				#if DOTGRAM_COUNTS
+				DistinctSteps_DotGram++;
+				#endif
+
+				if (expected[i] != "\u0001" && known.Add(expected[i]))
+					unique[kept++] = expected[i];
+			}
+
+			// Emptied so that the set keeps none of the strings; the room it grew to is kept for the next refusal.
+			known.Clear();
+
+			return unique;
+		}
+
+		[global::System.ThreadStatic]
+		static global::System.Collections.Generic.HashSet<string>? Known_DotGram;
+
+		#if DOTGRAM_COUNTS
+
+		/// <summary>
+		/// The items looked at, or compared with one kept, in leaving repeats out of a refusal's list, for a test
+		/// that gates the work by counting. <b>Compiled only under <c>DOTGRAM_COUNTS</c>, which no project defines;
+		/// it is not a supported setting.</b>
+		/// </summary>
+		internal static long DistinctSteps_DotGram = 0;
+
+		#endif
 
 		/// <summary>
 		/// What was recorded, with the guards that said no where they belong: left out where
@@ -3393,26 +3449,7 @@ text.Append("\tinternal static void Return(DirectValues_DotGram values)\n\t{\n")
 			if (expected.Length == 1 && !cut)
 				return expected[0];
 
-			var unique = new string[expected.Length];
-			var kept   = 0;
-
-			for (var i = 0; i < expected.Length; i++)
-			{
-				if (expected[i] == "\u0001")
-					continue;
-
-				var seen = false;
-
-				for (var j = 0; j < kept; j++)
-					if (string.Equals(unique[j], expected[i], global::System.StringComparison.Ordinal))
-					{
-						seen = true;
-						break;
-					}
-
-				if (!seen)
-					unique[kept++] = expected[i];
-			}
+			var unique = Distinct_DotGram(expected, out var kept);
 
 			if (kept == 0)
 				return "many alternatives, among others";

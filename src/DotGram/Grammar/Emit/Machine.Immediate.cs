@@ -45,8 +45,25 @@ sealed partial class Machine
 	{
 		var text = new StringBuilder();
 
+		// Past CSharpEmitter.ListedTables stacks, a list of the stacks this parse pushed onto, so
+		// that Return empties those alone and reads no mark of the rest, as the direct store does; and the room of every
+		// stack kept as one sum, raised where a stack grows, so that Return reads no length of the rest either.
+		var ordered = stacks.OrderBy(stack => stack, StringComparer.Ordinal).ToList();
+		var listed  = ordered.Count >= CSharpEmitter.ListedTables;
+		var ids     = ordered.Select((stack, i) => (stack, i)).ToDictionary(one => one.stack, one => one.i, StringComparer.Ordinal);
+
 		text.Append("/// <summary>The stacks used by immediate readers in this class (Machine.Immediate.cs).</summary>\n");
 		text.Append("sealed class ImmediateValues_DotGram\n{\n");
+
+		if (listed)
+		{
+			text.Append("\t/// <summary>The stacks this parse has pushed onto, each once.</summary>\n");
+			text.Append("\tinternal int[] Written = new int[").Append(ordered.Count).Append("];\n");
+			text.Append("\tinternal int WrittenCount;\n");
+			text.Append("\t/// <summary>The lengths of every stack, summed.</summary>\n");
+			text.Append("\tinternal long Room = ").Append(ordered.Count * 8).Append(";\n\n");
+		}
+
 		Stack(text, "string", "Text");
 
 		// Where each piece of a gathered run of text began and ended, as one number: the
@@ -82,22 +99,44 @@ sealed partial class Machine
 				.OrderBy(stack => stack, StringComparer.Ordinal)
 				.Select(stack => "values.High" + stack).ToList();
 
-			if (high.Count != 0)
-				text.Append("\t\tvar used = 0L + ").Append(string.Join(" + ", high)).Append(";\n\n");
+			if (listed)
+			{
+				text.Append("\t\tvar used = 0L;\n\n");
+				text.Append("\t\tfor (var k = 0; k < values.WrittenCount; k++)\n\t\t\tswitch (values.Written[k])\n\t\t\t{\n");
 
-			Emptied(text, "Text");
-			Emptied(text, "Spans");
+				foreach (var stack in ordered)
+				{
+					text.Append("\t\t\t\tcase ").Append(ids[stack]).Append(":\n");
+					text.Append("\t\t\t\t\tused += values.High").Append(stack).Append(";\n");
+					text.Append("\t\t\t\t\tglobal::System.Array.Clear(values.Stack").Append(stack).Append(", 0, values.High").Append(stack).Append(");\n");
+					text.Append("\t\t\t\t\tvalues.Count").Append(stack).Append(" = values.High").Append(stack).Append(" = 0;\n");
+					text.Append("\t\t\t\t\tbreak;\n");
+				}
 
-			for (var i = 0; i < valueTypes.Count; i++)
-				Emptied(text, TableName(valueTypes[i]));
+				text.Append("\t\t\t}\n\n");
+				text.Append("\t\tvalues.WrittenCount = 0;\n\n");
+			}
+			else
+			{
+				if (high.Count != 0)
+					text.Append("\t\tvar used = 0L + ").Append(string.Join(" + ", high)).Append(";\n\n");
+
+				Emptied(text, "Text");
+				Emptied(text, "Spans");
+
+				for (var i = 0; i < valueTypes.Count; i++)
+					Emptied(text, TableName(valueTypes[i]));
+			}
 
 			// The bound comes after the clearing above, because the branch it opens returns:
 			// a store kept past the bound reaches no line below it, and one parked with its
 			// stacks still full kept every value of the last parse alive for as long as the
 			// thread kept the store - which is the sentence above this method, unmet.
-			var capacities = stacks
-				.OrderBy(stack => stack, StringComparer.Ordinal)
-				.Select(stack => "values.Stack" + stack + ".Length").ToList();
+			var capacities = listed
+				? new List<string> { "values.Room" }
+				: stacks
+					.OrderBy(stack => stack, StringComparer.Ordinal)
+					.Select(stack => "values.Stack" + stack + ".Length").ToList();
 
 			if (stateType is not null)
 				capacities.Add("values.MarkState.Length");
@@ -163,7 +202,14 @@ sealed partial class Machine
 			text.Append("\tinternal int High").Append(tag).Append(";\n\n");
 			text.Append("\tinternal void Push").Append(tag).Append('(').Append(type).Append(" item)\n\t{\n");
 			text.Append("\t\tif (Count").Append(tag).Append(" == Stack").Append(tag).Append(".Length)\n");
-			text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n\n");
+
+			if (listed)
+			{
+				text.Append("\t\t{\n\t\t\tRoom += Stack").Append(tag).Append(".Length;\n");
+				text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n\t\t}\n\n");
+			}
+			else
+				text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n\n");
 
 			// A store into an array of a class type is checked on every write against the
 			// array's runtime element type - an array of a derived type may stand behind a
@@ -184,7 +230,15 @@ sealed partial class Machine
 				text.Append("\t\tStack").Append(tag).Append("[Count").Append(tag).Append("++] = item;\n\n");
 			}
 
-			text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(") High").Append(tag).Append(" = Count").Append(tag).Append(";\n\t}\n\n");
+			if (listed)
+			{
+				text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(")\n\t\t{\n");
+				text.Append("\t\t\tif (High").Append(tag).Append(" == 0)\n\t\t\t\tWritten[WrittenCount++] = ").Append(ids[tag]).Append(";\n\n");
+				text.Append("\t\t\tHigh").Append(tag).Append(" = Count").Append(tag).Append(";\n\t\t}\n\t}\n\n");
+			}
+			else
+				text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(") High").Append(tag).Append(" = Count").Append(tag).Append(";\n\t}\n\n");
+
 			text.Append("\t/// <summary>What was pushed since the mark, as one array, and the stack back at the mark.</summary>\n");
 			text.Append("\tinternal ").Append(type).Append("[] Take").Append(tag).Append("(int from)\n\t{\n");
 			text.Append("\t\tvar taken = Peek").Append(tag).Append("(from);\n\n");
