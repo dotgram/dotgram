@@ -2310,7 +2310,7 @@ namespace DotGram.Snapshots
 							if (q0 < 0)
 							{
 								var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-								q0 = Read_Word(p);
+								q0 = failure.Quiet ? -1 : Read_Word(p);
 								if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 								if (q0 < 0) return -1;
 							}
@@ -2331,7 +2331,7 @@ namespace DotGram.Snapshots
 							if (q1 < 0)
 							{
 								var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-								q1 = Read_Word(p);
+								q1 = failure.Quiet ? -1 : Read_Word(p);
 								if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq1, false);
 								if (q1 < 0) return -1;
 							}
@@ -2487,7 +2487,7 @@ namespace DotGram.Snapshots
 				if (q0 < 0)
 				{
 					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-					q0 = Read_Title(p);
+					q0 = failure.Quiet ? -1 : Read_Title(p);
 					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(22), nq0, false);
 					if (q0 < 0) return -1;
 				}
@@ -3066,7 +3066,7 @@ namespace DotGram.Snapshots
 				if (q0 < 0)
 				{
 					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-					q0 = Read_Word(p);
+					q0 = failure.Quiet ? -1 : Read_Word(p);
 					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 					if (q0 < 0) return -1;
 				}
@@ -3187,7 +3187,7 @@ namespace DotGram.Snapshots
 					var q1 = failure.Quiet ? Scan_DotGram_Text_DotGram_Element(text, p) : -1;
 					if (q1 < 0)
 					{
-						q1 = Read_Text(p);
+						q1 = failure.Quiet ? -1 : Read_Text(p);
 						if (q1 < 0)
 						{
 							RefusedSet_DotGram(ref failure, p, 32);
@@ -3668,7 +3668,7 @@ namespace DotGram.Snapshots
 				if (q0 < 0)
 				{
 					var nq0 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-					q0 = Read_Word(p);
+					q0 = failure.Quiet ? -1 : Read_Word(p);
 					if (q0 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(15), nq0, false);
 					if (q0 < 0) return -1;
 				}

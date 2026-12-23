@@ -27,13 +27,16 @@ namespace DotGram.Tests;
 /// matched (an optional fraction the input ends inside), a call that matches past where a refusal was recorded
 /// before it, a rule the engine reads as one scan (scanned in the quiet reading alone), a rule that says its own
 /// refusal, a choice that names its set over the call, a spaced grammar, RFC 3986's path, a repetition of a choice
-/// that is more than one character on <c>%</c>, and a repetition that recovers, which has no quiet reading. Each is
-/// read by the reader and by the engine over both carriers, and the reader is also held to the reference semantics
-/// where they read the grammar.
+/// that is more than one character on <c>%</c>, four repetitions whose class turns a scanner passes over, and a
+/// repetition that recovers, which has no quiet reading. Each is read by the reader and by the engine over both
+/// carriers, and the reader is also held to the reference semantics where they read the grammar.
 /// </remarks>
 public sealed class ScanFirstTests
 {
-	/// <param name="Quiet">Whether the call is scanned in the quiet reading alone, the engine reading the rule as one scan.</param>
+	/// <param name="Quiet">
+	/// Whether the call is scanned in the quiet reading alone, the engine reading the rule as one scan; null where the
+	/// row's calls are scanned both ways.
+	/// </param>
 	/// <param name="Engine">
 	/// Whether the engine's words are the reader's: a rule's own refusal is said where the reader calls the rule, and
 	/// the engine names the rule there, scanned first or not.
@@ -41,7 +44,7 @@ public sealed class ScanFirstTests
 	/// <param name="Members">What the host declares beside the grammar, where it calls any.</param>
 	/// <param name="Reference">Whether the reference semantics read the grammar: they do not recover, nor ask the host.</param>
 	sealed record Row(
-		string Name, string Grammar, string Alphabet, string[] Inputs, bool Quiet = false, bool Engine = true, string? Members = null,
+		string Name, string Grammar, string Alphabet, string[] Inputs, bool? Quiet = false, bool Engine = true, string? Members = null,
 		bool Reference = true);
 
 	static readonly Row[] Rows =
@@ -119,6 +122,66 @@ public sealed class ScanFirstTests
 			""",
 			"/ab:%0fG;()",
 			["/;", "/ab/c;", "/a%0f;", "/a%0g;", "/a%0", "/a%", "/a", "a;", "(/a;)", "//;"]),
+
+		// A lexeme tried in order that refuses after reading: the quiet reading takes the scan's refusal and goes on to
+		// the next alternative without reading the text again with the method.
+		new("refused after reading",
+			"""
+			Float = ['0'..'9']+ & '.' & ['0'..'9']+
+			Int   = ['0'..'9']+
+			Item  : @int = Float & ',' => @(1)
+			      | Int & ',' => @(2)
+			      | '(' & inner: Item & ')' => @(inner)
+			Start : @int = Item* & ';' => @(1)
+			""",
+			"12.,;()",
+			["1,;", "1.5,;", "12,3.25,7,;", "1.,;", "1.,2,;", "1;", ".5,;", "(1.5,)2,;", "12.5,", "1"],
+			Quiet: null),
+
+		// A scanner passes over the class turns of a repetition as the readers do: a literal tried before the class,
+		// one whose case partner the class holds, a look before it with a counted minimum, a literal past the BMP.
+		new("ignoring case before the class",
+			"""
+			Seg   = ("%2F"i | ['a'..'c'] | 'x' & 'y')*
+			Start : @int = Seg & ';' => @(1)
+			      | Seg & ',' => @(2)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"%2Ffabcxy;,()",
+			["abc;", "%2f;", "%2Fab,", "xy;", "x;", "%2;", "a%2Fb,", "(ab;)", ";", "abx"]),
+
+		new("a case partner in the class",
+			"""
+			Seg   = { ("ab"i | ['c'..'e' | 'B'] | '%' & ['0'..'9'])* }
+			Start : @int = Seg & ';' => @(1)
+			      | Seg & ',' => @(2)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"aAbBcde%09;,()",
+			["ab;", "AB;", "aB,", "Bc;", "%0;", "%x;", "a;", "cdeab,", "(%9;)", "Ab"]),
+
+		new("a look before the class",
+			"""
+			Seg   = (?!"ab" & ['a'..'c'] | 'x' & 'y'){2,}
+			Start : @int = Seg & ';' => @(1)
+			      | Seg & ',' => @(2)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcxy;,()",
+			["ca;", "bb;", "ab;", "xyc,", "a;", "cab;", "(cc;)", "bab,", "xy"],
+			// Where Seg refuses at the start, the engine names it alone and the reader names the '(' beside it, as both
+			// did before a reader scanned first: the words of the two machines are another line's to bring together.
+			Engine: false),
+
+		new("past the BMP after the class",
+			"""
+			Seg   = (['a'..'c'] | "x😀")+ & 'z'?
+			Start : @int = Seg & ';' => @(1)
+			      | Seg & ',' => @(2)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"abcx😀z;,()",
+			["a;", "x😀;", "abx😀z,", "x;", "az;", "z;", "(a😀;)", "ax\uD83D;"]),
 
 		// A repetition that recovers, which has no quiet reading: the elements it could not read come back in order,
 		// each with where it was and what it wanted there, as the engine hands them back.
@@ -206,6 +269,28 @@ public sealed class ScanFirstTests
 	}
 
 	/// <summary>
+	/// The quiet reading asks no method after a scan that refused: the method would refuse where the scan did, having
+	/// read the same text again.
+	/// </summary>
+	[Fact]
+	public void A_quiet_reading_asks_no_method_after_a_scan_that_refused()
+	{
+		var grammar = Rows.Single(one => one.Name == "refused after reading").Grammar + "\nparse Start\n";
+		var result  = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			ClassName = "Grammar", Direct = true, CSharpScanner = RoslynCSharpScanner.Instance,
+		});
+
+		EmittedCode.Quiet(result.Diagnostics);
+
+		var source = Assert.Single(result.Sources).Text;
+
+		Assert.Contains("Scan_DotGram_Float(text, p", source, StringComparison.Ordinal);
+		Assert.Matches(@"q\d+ = failure\.Quiet \? -1 : Read(Given)?_Float\(p\);", source);
+		Assert.DoesNotMatch(@"failure\.Quiet \? Read_Float\(p\)", source);
+	}
+
+	/// <summary>
 	/// What a parse answers: whether, how far, what a refusal says, its outcome, and the value where it is a string
 	/// (what a recovering row's elements were read and handed back as).
 	/// </summary>
@@ -216,7 +301,10 @@ public sealed class ScanFirstTests
 		return (match.IsSuccess, match.Error, match.Position, EmittedCode.Outcome(assembly, "Grammar", "TryParseStart", input), match.Value as string);
 	}
 
-	/// <param name="quiet">Whether the call is scanned in the quiet reading alone; null for the engine, which is not asked.</param>
+	/// <param name="quiet">
+	/// Whether the reader's calls are scanned in the quiet reading alone; null where they may be either. Not asked of the
+	/// engine.
+	/// </param>
 	/// <param name="members">What the host declares beside the grammar, or null.</param>
 	static Assembly Build(string grammar, CarrierKind carrier, bool direct, bool? quiet, string? members = null)
 	{
@@ -229,13 +317,14 @@ public sealed class ScanFirstTests
 
 		var source = Assert.Single(result.Sources).Text;
 
-		if (quiet is { } alone)
+		if (direct)
 		{
 			var scans = ScannedFirst.Matches(source).Select(static one => one.Groups["quiet"].Success).ToList();
+			var form  = quiet switch { true => " in the quiet reading alone", false => " in both readings", _ => "" };
 
 			Assert.True(
-				scans.Count > 0 && scans.TrueForAll(one => one == alone),
-				$"Expected a call scanned first{(alone ? " in the quiet reading alone" : " in both readings")}, in:\n{grammar}");
+				scans.Count > 0 && (quiet is not { } alone || scans.TrueForAll(one => one == alone)),
+				$"Expected a call scanned first{form}, in:\n{grammar}");
 		}
 
 		return EmittedCode.Compile(source, declarationMembers: members);

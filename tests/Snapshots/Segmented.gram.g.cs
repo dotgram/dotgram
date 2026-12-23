@@ -488,12 +488,8 @@ namespace DotGram.Snapshots
 				if (q2 < 0) return -1;
 				p = q2;
 				a0 = p;
-				var q3 = failure.Quiet ? Scan_DotGram_Value(text, p) : -1;
-				if (q3 < 0)
-				{
-					q3 = Read_Value(p);
-					if (q3 < 0) return -1;
-				}
+				var q3 = Read_Value(p);
+				if (q3 < 0) return -1;
 				p = q3;
 				b0 = p;
 				var q4 = Read_eos(p);
@@ -541,7 +537,7 @@ namespace DotGram.Snapshots
 				if (q1 < 0 || rq1 > q1 && !failure.Quiet)
 				{
 					var nq1 = failure.Quiet || failure.Position < p ? -1 : TiedHere_DotGram(ref failure);
-					q1 = failure.Quiet ? Read_Comment(p) : ReadGiven_Comment(p);
+					q1 = failure.Quiet ? -1 : ReadGiven_Comment(p);
 					if (q1 < 0 && failure.Position == p && !failure.Quiet) Refuse_DotGram_Named(ref failure, p, ExpectedSet_DotGram(8), nq1, false);
 					if (q1 < 0) return -1;
 				}
@@ -591,12 +587,8 @@ namespace DotGram.Snapshots
 			{
 				var p = pos;
 				a3 = p;
-				var q0 = failure.Quiet ? Scan_DotGram_Value(text, p) : -1;
-				if (q0 < 0)
-				{
-					q0 = Read_Value(p);
-					if (q0 < 0) return -1;
-				}
+				var q0 = Read_Value(p);
+				if (q0 < 0) return -1;
 				p = q0;
 				b3 = p;
 				var q1 = Read_eos(p);
@@ -1129,23 +1121,6 @@ namespace DotGram.Snapshots
 		}
 
 
-
-		static int Scan_DotGram_Value(global::System.ReadOnlySpan<char> text, int pos)
-		{
-			var p = pos;
-			char c;
-
-			L0_turn:
-			if ((uint)p >= (uint)text.Length) goto L1_done;
-			c = text[p];
-			if (!(!(c == '\0'))) goto L1_done;
-			p++;
-			goto L0_turn;
-			L1_done:
-			;
-
-			return p;
-		}
 
 		static int Scan_DotGram_Comment(global::System.ReadOnlySpan<char> text, int pos, ref Failure failure, bool marks, out int reachedAt)
 		{

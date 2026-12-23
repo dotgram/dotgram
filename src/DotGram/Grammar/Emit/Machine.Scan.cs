@@ -429,9 +429,11 @@ sealed partial class Machine
 	/// <para>
 	/// In the quiet reading, of every such rule. That reading writes down one thing, how far it got, which the reading
 	/// that records after it takes as the place below which it tries no turn behind a shut door
-	/// (<c>Failure.Doors</c>). A scan that matched writes nothing, and the method that matched leaves that place where
-	/// it was or further on, never nearer: so the reading that records begins its doors no later than it did, and says
-	/// what it said.
+	/// (<c>Failure.Doors</c>). A scan writes nothing, matched or refused, and the method that matched or refused there
+	/// leaves that place where it was or further on, never nearer: so the reading that records begins its doors no
+	/// later than it did, and says what it said. Nor does that reading ask the method where the scan refused: the
+	/// method would refuse too, having read the text again, and a lexeme tried in order that refuses after reading (a
+	/// float before an integer) would cost every accepted input that text twice.
 	/// </para>
 	/// <para>
 	/// In the reading that records, of a rule the engine scans first (<see cref="ScansFirst"/>), where the scan matched
@@ -439,14 +441,18 @@ sealed partial class Machine
 	/// (Refuse_DotGram_Gave), so the method's records are not wanted either, and the engine does the same.
 	/// </para>
 	/// <para>
-	/// Where the scan refused, or matched short of where it read to, the method is asked as it always was, and writes
-	/// what it always wrote. Not in a trace build, whose sink is told every rule entered, nor in a counted one, which
+	/// In the reading that records, where the scan refused, or matched short of where it read to, the method is asked
+	/// as it always was, and writes what it always wrote.
+	/// </para>
+	/// <para>
+	/// Not in a trace build, whose sink is told every rule entered, nor in a counted one, which
 	/// counts every entry of a rule; not over kinds, where no rule is scanned; not where a window feeds the reading,
 	/// which asks every scanner whether the input ran out; not a rule the trivia reaches, which is read under the
 	/// trivia's own rule of what is recorded; not a rule that is a token or a few (<see cref="Trivial"/>), whose method
 	/// is written where it is called, so that a scan of it would be a call where there was none, nor one that reads no
 	/// character at all, a look (<c>eof</c>) or nothing (<c>none</c>), which costs a call either way; and not a rule
-	/// that holds what a scanner must not meet (<see cref="HoldsWhatNeverReads"/>).
+	/// that holds what a scanner must not meet (<see cref="HoldsWhatNeverReads"/>); nor a rule that is a run of one
+	/// class from none up (<c>Value = any*</c>), whose method is the scanner's loop already and cannot refuse.
 	/// </para>
 	/// <para>
 	/// And not for a target without jumps (<see cref="TargetCapabilities.UnstructuredJumps"/>): a scanner is written
@@ -466,6 +472,12 @@ sealed partial class Machine
 
 		if (SeamReached.Contains(rule) || Trivial(rule) || !_graph.Bodies.TryGetValue(rule, out var body) || body is Node.Lookahead or Node.Empty ||
 			ScannerOf(rule) is not { } scanner || ScannerRunsOut(rule) || HoldsWhatNeverReads(rule))
+			return null;
+
+		// A run of one class from none up, the class written in place or a call of a rule that is one (`any`).
+		if (body is Node.Repeat(var turn, 0, null) &&
+			(turn is Node.Element ||
+				turn is Node.Call(var one, { Count: 0 }) && _graph.Bodies.TryGetValue(one, out var single) && single is Node.Element))
 			return null;
 
 		_scanned.Add(rule);

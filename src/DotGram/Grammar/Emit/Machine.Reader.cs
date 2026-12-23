@@ -4079,10 +4079,18 @@ sealed partial class Machine
 			// recording reading calls the rule through the one method of it that gives back (GivenOf).
 			var given = kept is not null && machine.Quiets && strength.Length == 0;
 
+			// A quiet reading whose scan refused does not ask the method after it: the method would refuse where the scan
+			// did, having read the same text again, and all it would add is how far it got, which only lowers where the
+			// reading that records begins to try its shut doors (Failure.Doors). Begun nearer, those doors say what they
+			// said, as where the scan matched (ScanFirst). Asked again, a lexeme tried in order that refuses after
+			// reading, a float before an integer, cost accepted input its text twice.
+			var skips = scan is not null && machine.Quiets;
+
 			if (given)
 			{
 				code.Line(
-					$"{(scan is null ? "var " : "")}{result} = failure.Quiet ? {machine.ReaderOf(called)}(p) : {machine.GivenOf(called)}(p);");
+					$"{(scan is null ? "var " : "")}{result} = failure.Quiet ? {(skips ? "-1" : $"{machine.ReaderOf(called)}(p)")} : " +
+					$"{machine.GivenOf(called)}(p);");
 			}
 			else
 			{
@@ -4091,8 +4099,10 @@ sealed partial class Machine
 						$"var {kept}p = failure.Position; var {kept}o = failure.OutOfInput; " +
 						$"var {kept}c = TiedHere_DotGram(ref failure);");
 
+				var read = $"{machine.ReaderOf(called)}(p{strength})";
+
 				code.Line(
-					$"{(scan is null ? "var " : "")}{result} = {machine.ReaderOf(called)}(p{strength});");
+					$"{(scan is null ? "var " : "")}{result} = {(skips ? $"failure.Quiet ? -1 : {read}" : read)};");
 
 				// What the call recorded stands at p and after it; where the furthest refusal is short of p, it recorded
 				// nothing.
