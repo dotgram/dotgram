@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 
 using DotGram.Generation;
+using DotGram.Grammar;
+using DotGram.Language;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -303,6 +305,25 @@ public sealed class PublishesNothingTests
 
 		Assert.Contains(run.Diagnostics, static one => one.Id == "GRAM0012");
 		Assert.DoesNotContain(run.Diagnostics, static one => one.Id == "GRAM4059");
+	}
+
+	/// <summary>
+	/// A grammar with no <c>parse</c> is written as a recognizer for each of its rules, and a rule that is one
+	/// character long resolves to <c>Return</c>: the dispatch must not give that state a second <c>case 0</c> (CS0152).
+	/// </summary>
+	[Theory]
+	[InlineData("LineEnd = '\\n'\nTag = '<' & LineEnd")]
+	[InlineData("A = 'a'")]
+	[InlineData("A = 'a'\nB = A & 'b' | 'c'\nC = B*")]
+	public void A_grammar_that_publishes_nothing_is_compiled(string grammar)
+	{
+		foreach (var options in StaticallyDecidedLookTests.Renderings())
+		{
+			var result = GramCompiler.Compile(grammar, options);
+
+			Assert.NotEmpty(result.Sources);
+			EmittedCode.Compile(result.Sources[0].Text);
+		}
 	}
 
 	static GeneratorDriverRunResult Run(params (string Path, string Text)[] files)
