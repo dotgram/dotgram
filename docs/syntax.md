@@ -3512,7 +3512,11 @@ A reader holds what it has read until the constructions (§3.7) run, and the car
 A machine the immediate carrier cannot carry is compiled deferred, the rest of the grammar
 keeping the carrier. Where `Carrier = Immediate` was named, `GRAM5007` says which publications
 moved and why — among the reasons, that no part of the grammar is read by methods, since a
-carrier is what a reader holds; left to the generator, the fallback is silent.
+carrier is what a reader holds; left to the generator, the fallback is silent. Where a machine
+that moved would answer otherwise — a construction that uses `context` runs before a `when`,
+`switch` or recognizer that uses it, which deferred would read the context as it was before the
+construction — the grammar is refused instead, `GRAM5025`: a named carrier says the grammar's
+answers depend on it.
 
 #### `LocationType`
 

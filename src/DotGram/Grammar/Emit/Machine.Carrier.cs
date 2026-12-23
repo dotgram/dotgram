@@ -230,6 +230,253 @@ sealed partial class Machine
 		return (constructing, hooked);
 	}
 
+	/// <summary>
+	/// A rule whose construction names <c>context</c> and can run, in one reading of a publication
+	/// of this machine, before a hook that names it: a <c>when</c>, a <c>switch</c> selector or an
+	/// external recognizer handed the context. Null where no such order can occur.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// That order is what makes a grammar's answers depend on its carrier. The immediate carrier runs
+	/// the construction where it is read, so the hook after it sees what it did; the tape runs every
+	/// construction of a reading once the reading is accepted, after every hook of it, so the same
+	/// hook sees the context as it was before. A length that a construction records and a selector
+	/// after it reads is the shape: carried on the tape, the field it measures is read as text.
+	/// </para>
+	/// <para>
+	/// One reading is what a publication builds at once: the whole input for a <c>parse</c>, one
+	/// element for a step of a <c>yield</c>, one match for a <c>find</c>, each built before the next
+	/// is read. So a construction that ends an element and a hook of the next element are not in one
+	/// reading, and a <c>yield</c> of fields each built before the next is read answers as its parse
+	/// carried immediately does. A <c>find</c> tries again where a match failed, which may follow
+	/// what that try built: it is read as a repetition of its rule.
+	/// </para>
+	/// <para>
+	/// Taken in every order a reading can take: the parts of a sequence in turn, the alternatives of a
+	/// choice in turn (an alternative abandoned has built what it read before the next is tried), a
+	/// turn of a repetition after the turn before it, and a rule's trivia on either side of what the
+	/// rule reads. A <c>switch</c> takes one case, so its cases are not ordered among themselves. What
+	/// is under a lookahead is not built. Only <c>context</c> is followed: state the host keeps
+	/// elsewhere is not something the generator can see.
+	/// </para>
+	/// </remarks>
+	internal RuleSymbol? BuildsBeforeHook(IReadOnlyList<Publication> publications)
+	{
+		if (_graph.Context is null)
+			return null;
+
+		var effects = new Dictionary<RuleSymbol, ContextEffect>();
+		var reached = Reached().ToList();
+		var changed = true;
+
+		// What each rule does, to a fixed point: a rule read inside itself is asked before its answer is
+		// known, and each pass can only add to what a rule is found to do.
+		while (changed)
+		{
+			changed = false;
+
+			foreach (var rule in reached)
+			{
+				var effect = OfRule(rule);
+
+				if (!effects.TryGetValue(rule, out var known) || known != effect)
+				{
+					effects[rule] = effect;
+					changed       = true;
+				}
+			}
+		}
+
+		foreach (var publication in publications)
+		{
+			var effect = effects.TryGetValue(publication.Rule, out var read) ? read : default;
+
+			if (publication.Kind == PublishKind.Find)
+				effect = effect.Repeated();
+
+			if (effect.Ordered is { } ordered)
+				return ordered;
+		}
+
+		return null;
+
+		ContextEffect OfRule(RuleSymbol rule)
+		{
+			if (!_graph.Bodies.TryGetValue(rule, out var body))
+				return default;
+
+			var named  = _graph.ContextOf(rule) is not null;
+			var effect = Of(body, rule, named);
+
+			if (_graph.Trivia.TryGetValue(rule, out var seam))
+				effect = effect.Or(Of(seam, rule, named)).Repeated();
+
+			return effect;
+		}
+
+		ContextEffect Of(Node node, RuleSymbol owner, bool named)
+		{
+			switch (node)
+			{
+				case Node.Sequence(var parts):
+				{
+					var effect = default(ContextEffect);
+
+					foreach (var part in parts)
+						effect = effect.Then(Of(part, owner, named));
+
+					return effect;
+				}
+
+				case Node.Choice { Selection: { } selection } choice:
+				{
+					var cases = default(ContextEffect);
+
+					foreach (var alternative in choice.Nodes)
+						cases = cases.Or(Of(alternative, owner, named));
+
+					return Of(selection.Selector, owner, named).Then(cases);
+				}
+
+				case Node.Choice(var alternatives):
+				{
+					var effect = default(ContextEffect);
+
+					foreach (var alternative in alternatives)
+						effect = effect.Then(Of(alternative, owner, named));
+
+					return effect;
+				}
+
+				case Node.Repeat(var body, _, var max):
+				{
+					var effect = Of(body, owner, named);
+
+					// A turn refused is stepped over by the synchronization, and what it stands for is built there.
+					if (_graph.Recoveries.TryGetValue(node, out var recovery))
+					{
+						effect = effect.Then(Of(recovery.Sync, owner, named));
+
+						if (named && recovery.Factory is { } factory && CSharpEmitter.Uses(_graph, factory, "context"))
+							effect = effect.Then(new ContextEffect(owner, false, null));
+					}
+
+					return max is 0 or 1 ? effect : effect.Repeated();
+				}
+
+				case Node.Counted(var body, _, _):
+					return Of(body, owner, named).Repeated();
+
+				case Node.Lookahead(_, var body):
+					return Of(body, owner, named) with { Builds = null, Ordered = null };
+
+				case Node.Construct(var body, var how):
+				{
+					var effect = Of(body, owner, named);
+
+					if (named && how is Construction.Expression expression && CSharpEmitter.Uses(_graph, expression.Text, "context"))
+						effect = effect.Then(new ContextEffect(owner, false, null));
+
+					return effect;
+				}
+
+				case Node.Guard guard:
+					return named && CSharpEmitter.Uses(_graph, guard.Text, "context") ? new ContextEffect(null, true, null) : default;
+
+				case Node.External { UsesContext: true }:
+					return new ContextEffect(null, true, null);
+
+				case Node.Call(var called, var arguments):
+				{
+					var effect = default(ContextEffect);
+
+					foreach (var argument in arguments)
+						effect = effect.Then(Of(argument, owner, named));
+
+					return effect.Then(effects.TryGetValue(called, out var known) ? known : default);
+				}
+
+				case Node.Capture(_, var body):
+					return Of(body, owner, named);
+
+				case Node.Atomic(var body):
+					return Of(body, owner, named);
+
+				case Node.Marked(var body, _):
+					return Of(body, owner, named);
+
+				case Node.Bind(_, var body, _):
+					return Of(body, owner, named);
+
+				default:
+					return default;
+			}
+		}
+
+		// The rules a reading of these publications can enter: their own, and every rule called from one of
+		// them or from its trivia or a synchronization of its recoveries.
+		IEnumerable<RuleSymbol> Reached()
+		{
+			var seen    = new HashSet<RuleSymbol>();
+			var pending = new Stack<RuleSymbol>();
+
+			foreach (var publication in publications)
+				pending.Push(publication.Rule);
+
+			while (pending.Count > 0)
+			{
+				var rule = pending.Pop();
+
+				if (!seen.Add(rule))
+					continue;
+
+				yield return rule;
+
+				var bodies = new List<Node>();
+
+				if (_graph.Bodies.TryGetValue(rule, out var body))
+					bodies.Add(body);
+
+				if (_graph.Trivia.TryGetValue(rule, out var seam))
+					bodies.Add(seam);
+
+				foreach (var read in bodies)
+					foreach (var node in NodeWalk.Reading(read, _graph))
+						if (node is Node.Call call)
+							pending.Push(call.Rule);
+			}
+		}
+	}
+
+	/// <summary>
+	/// What a part of a grammar does with <c>context</c> as it is read (<see cref="BuildsBeforeHook"/>):
+	/// a rule whose construction names it, whether a hook names it, and a rule whose construction
+	/// names it ahead of such a hook within the part.
+	/// </summary>
+	readonly record struct ContextEffect(RuleSymbol? Builds, bool Hooks, RuleSymbol? Ordered)
+	{
+		/// <summary>This part, and then that one.</summary>
+		public ContextEffect Then(ContextEffect next)
+		{
+			return new ContextEffect(
+				Builds ?? next.Builds,
+				Hooks || next.Hooks,
+				Ordered ?? next.Ordered ?? (next.Hooks ? Builds : null));
+		}
+
+		/// <summary>This part or that one, never both in one reading.</summary>
+		public ContextEffect Or(ContextEffect other)
+		{
+			return new ContextEffect(Builds ?? other.Builds, Hooks || other.Hooks, Ordered ?? other.Ordered);
+		}
+
+		/// <summary>This part read again after itself, as the turns of a repetition are.</summary>
+		public ContextEffect Repeated()
+		{
+			return Then(this);
+		}
+	}
+
 	/// <summary>Why a loop does not defer building on a give-back, or null where it does.</summary>
 	string? Excluded(RuleSymbol owner, RetrySite site)
 	{

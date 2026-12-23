@@ -45,7 +45,9 @@ namespace DotGram.Finance.Fix;
 	// onto the tape and silently misread every RawDataLength/RawData pair
 	// (FixBinaryPairCarrierTests, DotGram.Tests, is this grammar's shape held to both
 	// carriers). Auto already chooses Immediate for it today, so this does not change what
-	// is generated.
+	// is generated. Named, it also has the generator refuse (GRAM5025) a machine it could not
+	// carry immediately whose parse would read the pair late; the lazy forms over a string are
+	// read by the engine a field a step, each field built before the next, and are not refused.
 	Carrier = GramCarrier.Immediate)]
 sealed partial class FixGrammar
 {

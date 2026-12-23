@@ -813,6 +813,12 @@ static partial class GramCompiler
 	public const string CarrierRefused = "GRAM5007";
 
 	/// <summary>
+	/// The immediate carrier, asked for by name, could not carry a machine whose answers depend on it:
+	/// a construction that uses <c>context</c> runs before a hook that uses it. Refused, not printed.
+	/// </summary>
+	public const string CarrierRefusedAnswers = "GRAM5025";
+
+	/// <summary>
 	/// A grammar left to choose has a machine the immediate carrier could not carry, which is on the
 	/// tape: information, naming what put it there.
 	/// </summary>

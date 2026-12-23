@@ -246,8 +246,9 @@ public sealed class CarrierReasonTests
 	/// <summary>
 	/// A machine the immediate carrier refuses, whose constructions and guard share the context and
 	/// whose reading may not stand: under the default it is on the tape, which is information and no
-	/// more — the reasons are for what the immediate carrier carries — and named, it is a warning naming
-	/// what it refused.
+	/// more — the reasons are for what the immediate carrier carries — and named, it is refused
+	/// (GRAM5025), naming what the carrier refused: a construction that uses the context runs before
+	/// the guard that does, which the tape would run the other way round.
 	/// </summary>
 	[Fact]
 	public void A_refused_machine_sharing_the_context_falls_back_with_information_only()
@@ -272,11 +273,21 @@ public sealed class CarrierReasonTests
 		Assert.Contains("To get Immediate, change 'S'", fallback.Message, StringComparison.Ordinal);
 		Assert.Contains("'S' gathers two members onto one stack", fallback.Message, StringComparison.Ordinal);
 
-		var refused = Assert.Single(Told(grammar, CarrierKind.Immediate), static one => one.Id == GramCompiler.CarrierRefused);
+		var named = GramCompiler.Compile(grammar, new GramCompilerOptions
+		{
+			ClassName     = "Grammar",
+			CSharpScanner = RoslynCSharpScanner.Instance,
+			Carrier       = CarrierKind.Immediate,
+		});
 
-		Assert.Equal(GramSeverity.Warning, refused.Severity);
-		Assert.Contains("ParseS [whole] is carried deferred rather than as Immediate", refused.Message, StringComparison.Ordinal);
+		var refused = Assert.Single(named.Diagnostics, static one => one.Id == GramCompiler.CarrierRefusedAnswers);
+
+		Assert.Equal(GramSeverity.Error, refused.Severity);
+		Assert.Contains("ParseS [whole] cannot be carried as Immediate", refused.Message, StringComparison.Ordinal);
 		Assert.Contains("'S' gathers two members onto one stack", refused.Message, StringComparison.Ordinal);
+		Assert.Contains("a construction of 'X' that uses `context`", refused.Message, StringComparison.Ordinal);
+		Assert.DoesNotContain(named.Diagnostics, static one => one.Id == GramCompiler.CarrierRefused);
+		Assert.Empty(named.Sources);
 		Assert.Equal(Source(grammar, CarrierKind.Deferred), Source(grammar, CarrierKind.Auto));
 	}
 

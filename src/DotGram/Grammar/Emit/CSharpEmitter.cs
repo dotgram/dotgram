@@ -707,7 +707,8 @@ static partial class CSharpEmitter
 
 		// The plan: what every machine of the file is, read and carried as, decided once and before
 		// a line is printed. What follows prints it and decides none of it again.
-		var (plan, printed) = Planned(candidates, valuing, lexical is not null, refused, valuingRefused, refusals, requested);
+		var (plan, printed) = Planned(
+			graph, candidates, valuing, lexical is not null, refused, valuingRefused, refusals, requested, diagnostics);
 
 		if (context is not null)
 			context.Plan = plan;
@@ -7628,8 +7629,9 @@ file.Line("return spare;");
 	/// its own, made where the lexer is printed (<see cref="Lexical"/>), and planned here with the rest.
 	/// </param>
 	static (ReadingPlan Plan, List<Compiled> Machines) Planned(
-		List<Candidate> candidates, Machine? valuing, bool seamed, Dictionary<Candidate, string> refused,
-		string? valuingRefused, List<GramDiagnostic> refusals, CarrierKind requested)
+		RecognitionGraph graph, List<Candidate> candidates, Machine? valuing, bool seamed,
+		Dictionary<Candidate, string> refused, string? valuingRefused, List<GramDiagnostic> refusals,
+		CarrierKind requested, ICollection<GramDiagnostic>? diagnostics)
 	{
 		// Not where the plan refuses: nothing is printed for it, and what only printing needs to know
 		// is not worked out.
@@ -7676,6 +7678,51 @@ file.Line("return spare;");
 			entries.Add(entry);
 			printed.Add(new Compiled(machine, entry, candidate.Engine, candidate.Tag));
 		}
+
+		// A carrier named Immediate that a machine is not given, where what the machine answers depends on it
+		// (GRAM5025): refused at each publication of the machine, so that nothing is printed. A machine read by
+		// the engine, and one whose readers the immediate carrier refuses, are carried deferred whatever was
+		// asked (GRAM5007), and their constructions run once the reading is accepted. Where a construction
+		// that uses `context` can run before a hook that uses it (Machine.BuildsBeforeHook), the hook then
+		// reads the context as it was before the construction, and the parser answers otherwise than the
+		// carrier the author named, which says the grammar's answers depend on it. A wrong answer said as a
+		// warning is still a wrong answer. A machine compiled flat builds as it reads, and one that builds
+		// nothing has nothing to run late: neither is asked.
+		if (settled && requested == CarrierKind.Immediate)
+			foreach (var compiled in printed)
+			{
+				var machine = compiled.Machine;
+
+				if (compiled.Flat || compiled.Direct && machine.CarriesImmediately || !machine.BuildsValues)
+					continue;
+
+				if (machine.BuildsBeforeHook(compiled.Publications) is not { } rule)
+					continue;
+
+				var how = compiled.Direct
+					? $"its readers are carried deferred, because {machine.CarrierRefusal ?? "the immediate carrier refuses them"}"
+					: "it is read by the engine" + (machine.Refusal is var (cause, why)
+						? $", since {(cause is null ? "it" : $"'{graph.Origin(cause).Name}'")} cannot be read by methods because {why}"
+						: "");
+
+				foreach (var publication in compiled.Publications)
+				{
+					var said = new GramDiagnostic(
+						GramCompiler.CarrierRefusedAnswers,
+						$"{Read(compiled)} cannot be carried as Immediate, which this grammar names: {how}. The engine and the " +
+							"deferred carrier build what a reading read once it is accepted, and here a construction of " +
+							$"'{graph.Origin(rule).Name}' that uses `context` runs before a `when`, `switch` or recognizer that uses " +
+							"`context` too: carried deferred, that hook would read the context as it was before the construction, and " +
+							"the parser would answer otherwise than the grammar was written for. Change what keeps it from Immediate, " +
+							"or name Carrier = GramCarrier.Deferred where the grammar answers the same on the tape.",
+						publication.At.Position,
+						publication.At.Length,
+						GramSeverity.Error);
+
+					refusals.Add(said);
+					diagnostics?.Add(said);
+				}
+			}
 
 		if (valuing is not null)
 		{

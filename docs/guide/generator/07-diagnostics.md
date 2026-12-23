@@ -292,6 +292,7 @@ reference, and a test fails where the two differ.
 | [`GRAM5022`](../../diagnostics.md#gram5022) | Warning | A rule is read without its settled copy because a publication is not read by methods over a string, so a refusal inside a long run of it takes time quadratic in its length. |
 | [`GRAM5023`](../../diagnostics.md#gram5023) | Info | A rule is read without its settled copy because the grammar reads segments, so a refusal inside a long run of it takes time quadratic in its length. |
 | [`GRAM5024`](../../diagnostics.md#gram5024) | Info | A grammar left to the generator is carried deferred, not as `Immediate`, in some of its machines. |
+| [`GRAM5025`](../../diagnostics.md#gram5025) | Error | The immediate carrier was asked for by name and cannot carry a machine whose answers depend on it. |
 | [`GRAM6001`](../../diagnostics.md#gram6001) | Warning | A classification target is neither `Rule` nor `Rule.capture`. |
 | [`GRAM6002`](../../diagnostics.md#gram6002) | Warning | The grammar rule a classification target names was not found. |
 | [`GRAM6003`](../../diagnostics.md#gram6003) | Warning | The grammar rule a classification target names is ambiguous. |
