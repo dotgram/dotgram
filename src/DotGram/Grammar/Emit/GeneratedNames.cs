@@ -75,7 +75,7 @@ static partial class CSharpEmitter
 		"RecognizeReentries{v}", "RecognizeWord{v}", "Words{v}#",
 		"Materialize{v}", "MaterializePart{v}#", "MaterializeConstruct{v}#Part#", "MaterializeDirect{v}",
 		"MaterializeDirectPart{v}#", "MaterializeDirectReach{v}", "MaterializeDirectReaches{v}#",
-		"MaterializeDirectAsksMarks{v}", "MaterializeDirectArm{v}#",
+		"MaterializeDirectWhole{v}", "MaterializeDirectAsksMarks{v}", "MaterializeDirectArm{v}#",
 		"Reader{v}", "Deep{v}", "Same{v}", "Prefix{v}#", "PrefixNext{v}#", "PrefixDepth{v}#", "PrefixLongest{v}#",
 		"PrefixMembers{v}#", "PrefixExpected{v}#", "PrefixMiss{v}#", "Reach{v}", "Letters{v}", "TokenAt{v}", "Text{v}", "Span{v}",
 		"Offer{v}", "Locate{v}", "Searched{v}", "PassedOver{v}", "TurnWalked{v}", "Scanned{v}", "Stepped{v}",
