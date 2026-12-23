@@ -243,8 +243,12 @@ static partial class ExponentialRepetition
 		var loops   = 0;
 		var skipped = 0;
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var rule in over.Rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			if (rule.IsBuiltIn || !over.Bodies.TryGetValue(rule, out var body))
 				continue;
 

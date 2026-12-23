@@ -752,8 +752,12 @@ static class FollowSets
 		foreach (var (body, after, seam) in entries)
 			Contribute(body, after, seam);
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		while (queue.Count > 0)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var rule = queue.Dequeue();
 
 			queued.Remove(rule);

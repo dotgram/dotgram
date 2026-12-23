@@ -838,7 +838,8 @@ sealed partial class Machine
 			return;
 
 		_rulesCompiled = true;
-		var graph = _graph;
+		var graph        = _graph;
+		var cancellation = Ambient.Current.Cancellation;
 
 		// Site slots are only needed by emitted code, not strategy selection. Wait
 		// until this machine survives publication grouping before assigning them.
@@ -846,6 +847,8 @@ sealed partial class Machine
 
 		foreach (var rule in _rules)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			_seam      = FollowSets.SeamOf(rule, graph);
 			_traceRule = Spoken(rule).Name;
 			_frame     = FrameOf(rule);

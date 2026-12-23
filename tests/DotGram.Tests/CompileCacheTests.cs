@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 
 using DotGram.Generation;
 
@@ -212,6 +213,32 @@ public sealed class CompileCacheTests
 		Assert.Matches(@"ms generation$", Report(Run(source)));
 	}
 
+	/// <summary>
+	/// A compile the driver's token ends throws there, soon after the token says so, and leaves
+	/// nothing in the cache: what it would have made is not known, and a later build compiles it.
+	/// </summary>
+	[Fact]
+	public void A_cancelled_compile_ends_within_the_bound_and_keeps_nothing()
+	{
+		var name    = Unique();
+		var grammar = CompileCancellationTests.Tower(12).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+		var source  = $"[DotGram.Gram(\"{grammar}\")] public partial class {name};";
+
+		using var cancellation = new CancellationTokenSource();
+
+		var stopped = System.Diagnostics.Stopwatch.StartNew();
+
+		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
+
+		using var registration = cancellation.Token.Register(stopped.Restart);
+
+		Assert.ThrowsAny<OperationCanceledException>(() => Run(source, [], cancellation.Token));
+		Assert.True(
+			stopped.Elapsed < CompileCancellationTests.Bound,
+			$"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
+		Assert.DoesNotContain(Kept(), parser => parser.Contains(name, StringComparison.Ordinal));
+	}
+
 	// ── The cache itself ─────────────────────────────────────────────────────────
 
 	[Fact]
@@ -382,6 +409,24 @@ public sealed class CompileCacheTests
 		Assert.Fail($"No kept parser for {name}.");
 	}
 
+	/// <summary>The text of every parser the generator keeps, read through reflection as <see cref="Tamper"/> reads it.</summary>
+	static List<string> Kept()
+	{
+		var cache   = typeof(GramGenerator).GetField("Compiled", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+		var entries = (IEnumerable)cache.GetType().GetField("_entries", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(cache)!;
+		var texts   = new List<string>();
+
+		foreach (var pair in entries)
+		{
+			var entry  = pair.GetType().GetProperty("Value")!.GetValue(pair)!;
+			var parser = entry.GetType().GetField("Value")!.GetValue(entry)!;
+
+			texts.Add((string?)parser.GetType().GetProperty("Text")!.GetValue(parser) ?? "");
+		}
+
+		return texts;
+	}
+
 	/// <summary>A name for a host no other test in the process compiles.</summary>
 	static string Unique()
 	{
@@ -399,6 +444,12 @@ public sealed class CompileCacheTests
 	}
 
 	static GeneratorDriverRunResult Run(string source, string[] symbols, params (string Key, string Value)[] options)
+	{
+		return Run(source, symbols, TestContext.Current.CancellationToken, options);
+	}
+
+	static GeneratorDriverRunResult Run(
+		string source, string[] symbols, CancellationToken cancellationToken, params (string Key, string Value)[] options)
 	{
 		var parseOptions = CSharpParseOptions.Default
 			.WithLanguageVersion(LanguageVersion.Preview)
@@ -423,7 +474,7 @@ public sealed class CompileCacheTests
 				[new GramGenerator().AsSourceGenerator()],
 				parseOptions: parseOptions,
 				optionsProvider: new OptionsProvider(properties))
-			.RunGenerators(compilation, TestContext.Current.CancellationToken)
+			.RunGenerators(compilation, cancellationToken)
 			.GetRunResult();
 	}
 

@@ -18,6 +18,10 @@ FIXED (each takes effect once the parser is generated again)
 - Under trivia written without braces, braces that may read nothing standing between two seams no longer refuse text the grammar accepts where the space has to be read by the later seam: X = 'b' & { 'a'* } before & 'a' refused "b  a", read by methods.
 - An optional whose first character decides whether it is read no longer hands a failure of what it holds to another alternative, where the place it would have read nothing is kept: at the end of braces, and over tokens also at the end of an alternative of a choice and of a rule marked ?. 'a' & { ('b' & 'c' & Start?)? | 'b' } accepted ab, and { 'b' & ('b' & c: ?='b')? | 'b'* } accepted bb, where the optional read as nothing is kept and the input goes on past it; over tokens, with A, B and C rules of one character each, A & ((B & C & Start?)? | B) accepted ab without braces. The engine read them so, and so did the reader where it leaves a rule to the engine.
 
+FIXED
+
+- The generator stops a compile the build or the editor has cancelled: the token Roslyn hands the generator now reaches the compile, which asks it between its stages and in the loops that can be long (the analyses of the graph, the compilation of each rule). A grammar that took tens of seconds to compile, such as a tower of a dozen left-recursive precedence levels, went on to the end after an edit had replaced it, and every edit started another; it now ends within moments of the cancel. A cancelled compile is not kept in the compile cache. The editors (Visual Studio, the language server) cancel the analysis of a grammar they no longer show the same way.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0, except where a line names what 0.4.0 itself brought, such as GRAM5021 and the counted rules, which 0.3.0 did not have. A CORRECTED line says what holds where a published 0.4.0 entry does not.

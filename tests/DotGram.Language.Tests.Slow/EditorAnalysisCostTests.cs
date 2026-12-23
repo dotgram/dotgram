@@ -28,7 +28,7 @@ namespace DotGram.Language.Tests;
 /// analysis is what decides whether the editor needs anything cleverer — a faster tier that leaves out
 /// part of the compiler, or re-analysis of only what an edit touched. That decision is to be made on
 /// numbers, and this is where they are taken, the same way every time: the analysis the editor's
-/// session runs (<see cref="GramAnalysisSession.Analyze(string, StandaloneGrammarContext?, bool, GramAnalysisClock?)"/>),
+/// session runs (<see cref="GramAnalysisSession.Analyze(string, StandaloneGrammarContext?, bool, GramAnalysisClock?, System.Threading.CancellationToken)"/>),
 /// its timing as the session records it (the compiler's part and the editor's after it, and what it
 /// allocates), and the compiler's first stages — reading, binding, normalization — timed apart, so
 /// that the rest of the compiler's part is the checks and emission together.

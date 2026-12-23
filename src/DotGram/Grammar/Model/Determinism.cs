@@ -799,13 +799,16 @@ static class Determinism
 	static bool Of(
 		Node node, Asked asked, FollowSets.Continuation following, RecognitionGraph graph, RuleSymbol? seam)
 	{
-		var open  = new Stack<Question>();
-		var cache = graph.Continuations;
+		var open         = new Stack<Question>();
+		var cache        = graph.Continuations;
+		var cancellation = Ambient.Current.Cancellation;
 
 		open.Push(new Question(QuestionKind.Node, node, following));
 
 		while (open.Count > 0)
 		{
+			cancellation.ThrowIfCancellationRequested();
+
 			var question = open.Pop();
 
 			switch (question.Kind)

@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Threading;
 
 using DotGram.Grammar;
 using DotGram.Grammar.Emit;
@@ -333,8 +334,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			Caching.On);
 
 		var compiled = answered.Combine(reporting).Combine(counting).Combine(positional).Combine(caching)
-			.Select(static (input, _) => CompileCached(
-				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right))
+			.Select(static (input, cancellationToken) => CompileCached(
+				input.Left.Left.Left.Left, input.Left.Left.Left.Right, input.Left.Left.Right, input.Left.Right, input.Right, cancellationToken))
 			.WithTrackingName(CompiledStage);
 
 		// Each parser beside where its host is written. The lookup runs for every parser whenever
@@ -738,11 +739,12 @@ sealed class GramGenerator : IIncrementalGenerator
 		Split,
 	}
 
-	static Parser CompileSafely(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser CompileSafely(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		try
 		{
-			var parser = Compile(grammar, reporting, counting, positional);
+			var parser = Compile(grammar, reporting, counting, positional, cancellationToken);
 
 			// A host whose alias was written with an old name, here or by a grammar it is built on, is told
 			// so (GRAM0012), and not that a name that alias reached does not resolve; every other report
@@ -963,18 +965,23 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <see cref="CompileSafely"/>, or the parser an earlier compilation in this process made of the
 	/// same input.
 	/// </summary>
-	static Parser CompileCached(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching)
+	/// <remarks>
+	/// A compile the token ends throws, and nothing is kept of it: what it would have made is not known.
+	/// </remarks>
+	static Parser CompileCached(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, Caching caching,
+		CancellationToken cancellationToken)
 	{
 		// No text is a grammar that never got as far as the compile, which only hands its reports on.
 		if (caching == Caching.Off || grammar.Text is null)
-			return CompileSafely(grammar, reporting, counting, positional);
+			return CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		var key = new CompileKey(grammar, reporting, counting, positional, GeneratorBuild);
 
 		if (Compiled.TryGet(key, out var kept))
-			return caching == Caching.Verify ? Verified(key, kept) : kept;
+			return caching == Caching.Verify ? Verified(key, kept, cancellationToken) : kept;
 
-		var parser = CompileSafely(grammar, reporting, counting, positional);
+		var parser = CompileSafely(grammar, reporting, counting, positional, cancellationToken);
 
 		// A compile that failed inside is a defect, and is answered again next time rather than
 		// remembered: it may have been the moment and not the input.
@@ -988,9 +995,9 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// A kept parser held to a fresh compile of its own input: where the two differ, something the
 	/// compile reads is missing from <see cref="CompileKey"/>, and the build fails saying so.
 	/// </summary>
-	static Parser Verified(CompileKey key, Parser kept)
+	static Parser Verified(CompileKey key, Parser kept, CancellationToken cancellationToken)
 	{
-		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional);
+		var fresh = CompileSafely(key.Grammar, key.Reporting, key.Counting, key.Positional, cancellationToken);
 
 		if (Recalled(fresh) == kept)
 			return kept with { Summary = Recalled(kept.Summary, "cached and verified") };
@@ -1686,7 +1693,8 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// Stage three: the grammar compiled against what the host answered. No compilation
 	/// reaches here, so it runs only when the grammar or one of the answers changed.
 	/// </summary>
-	static Parser Compile(Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional)
+	static Parser Compile(
+		Grammar grammar, Reporting reporting, BuildSwitches counting, Positional positional, CancellationToken cancellationToken)
 	{
 		if (grammar.Text is not { } text)
 			return new Parser(grammar.Host.Key, null, null, grammar.Reports);
@@ -1780,6 +1788,8 @@ sealed class GramGenerator : IIncrementalGenerator
 			// Experimental and off unless the build asks (DotGramPositionalFollow).
 			PositionalFollow      = positional != Positional.Off,
 			PositionalFollowSplit = positional == Positional.Split,
+
+			CancellationToken = cancellationToken,
 		};
 
 		// What the reading's attribute says, mapped where the editor maps it too, so that it analyses a

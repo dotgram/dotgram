@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Threading;
 
 using DotGram.Grammar.Model;
 using DotGram.Grammar.Plan;
@@ -323,6 +324,13 @@ sealed partial class GramCompilerOptions
 	/// nothing of the model past the compile.
 	/// </summary>
 	internal Action<Binding.GrammarModel>? Bound { get; set; }
+
+	/// <summary>
+	/// Ends the compile with <see cref="OperationCanceledException"/> once it is cancelled: asked between
+	/// the stages and in the loops of them that can be long (<see cref="Ambient.Cancellation"/>). None by
+	/// default.
+	/// </summary>
+	public CancellationToken CancellationToken { get; set; }
 
 	/// <summary>
 	/// Handed what the shared-recursion analysis found and what it cost, for a test that holds the

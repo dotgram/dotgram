@@ -66,7 +66,7 @@ static class OutputFolder
 			return
 			[
 				.. json.RootElement.GetProperty("files").EnumerateArray()
-					.Select(static file => file.GetProperty("name").GetString()!)
+					.Select(static file => file.GetProperty("name").GetString() ?? throw new InvalidOperationException("a file's name is null"))
 					.Where(static name => name.Length > 0 && Path.GetFileName(name) == name),
 			];
 		}
