@@ -221,7 +221,9 @@ public sealed class CompileCacheTests
 	public void A_cancelled_compile_ends_within_the_bound_and_keeps_nothing()
 	{
 		var name    = Unique();
-		var grammar = CompileCancellationTests.Statements(3000).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+		var text    = CompileCancellationTests.Statements(3000);
+		var bound   = CompileCancellationTests.Bound(text);
+		var grammar = text.Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 		var source  = $"[DotGram.Gram(\"{grammar}\")] public partial class {name};";
 
 		using var cancellation = new CancellationTokenSource();
@@ -234,8 +236,8 @@ public sealed class CompileCacheTests
 
 		Assert.ThrowsAny<OperationCanceledException>(() => Run(source, [], cancellation.Token));
 		Assert.True(
-			stopped.Elapsed < CompileCancellationTests.Bound,
-			$"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
+			stopped.Elapsed < bound,
+			$"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop; the bound was {bound.TotalSeconds:F1} s.");
 		Assert.DoesNotContain(name, Kept());
 	}
 

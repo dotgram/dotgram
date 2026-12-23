@@ -18,10 +18,23 @@ namespace DotGram.Tests;
 public sealed class CompileCancellationTests
 {
 	/// <summary>
-	/// How long a compile may go on after it was told to stop. Generous, for a loaded machine: the
-	/// compile it is held to takes several seconds to the end, and a checkpoint is a moment apart.
+	/// How long a compile of the grammar may go on after it was told to stop: a few times what the same
+	/// machine takes, at this moment, to read and bind that grammar and stop there. Not a figure of seconds:
+	/// the checkpoints are a fraction of a second of work apart, and what that is in time depends on how
+	/// loaded the machine is (a compile took five seconds to stop at a load of a hundred and thirty and a
+	/// third of a second on an idle one), so the bound is held to the machine's own pace as the test runs.
 	/// </summary>
-	internal static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
+	internal static TimeSpan Bound(string grammar)
+	{
+		using var cancellation = new CancellationTokenSource();
+
+		var read    = Stopwatch.StartNew();
+		var options = new GramCompilerOptions { CancellationToken = cancellation.Token, Bound = _ => cancellation.Cancel() };
+
+		Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, options));
+
+		return read.Elapsed * 12;
+	}
 
 	/// <summary>
 	/// A statement list of that many statements, each its own keyword, in groups of forty, over values
@@ -66,6 +79,7 @@ public sealed class CompileCancellationTests
 		using var cancellation = new CancellationTokenSource();
 
 		var grammar = Statements(3000);
+		var bound   = Bound(grammar);
 		var stopped = Stopwatch.StartNew();
 
 		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
@@ -76,7 +90,7 @@ public sealed class CompileCancellationTests
 
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
 		Assert.True(cancellation.IsCancellationRequested);
-		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
+		Assert.True(stopped.Elapsed < bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop; the bound was {bound.TotalSeconds:F1} s.");
 
 		// Wherever it stopped, in an analysis or in the emitter, nothing of the file being written or of
 		// the compile's token is left on the thread.
