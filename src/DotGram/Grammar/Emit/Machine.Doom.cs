@@ -26,7 +26,8 @@ namespace DotGram.Grammar.Emit;
 /// <b>What is not.</b> A machine over kinds has none and is not looked at: a rule's answer stands
 /// there, and what it opened is sealed the moment it answers (<see cref="Opens(IReadOnlyList{RuleSymbol}, HashSet{RuleSymbol})"/>).
 /// That is asked first, before any walk, so a grammar read over a lexer pays one test for each
-/// machine over kinds; the lexer's own machine reads characters and is looked at like any other.
+/// machine over kinds. Its lexer is no machine (<see cref="LexerEmitter"/>) and is not looked at
+/// either; a grammar's machines over characters are, every one.
 /// A grammar that a later look can see more of a frame in than its answer has none either: a
 /// <c>context</c> or a state the frame may have changed, a back-reference, the memo of failures, a
 /// trace, a carrier that holds what a construction throws. And within a grammar, a rule is not a
@@ -36,7 +37,9 @@ namespace DotGram.Grammar.Emit;
 /// </para>
 /// <para>
 /// Found once the readers know which rules open a way (<see cref="Settle"/>), and only said: the
-/// carriers report names them (sites). Nothing written depends on them.
+/// carriers report names them (sites). Nothing written depends on them. What is the grammar's and
+/// not the machine's — the bars of the whole grammar, the calls, the barred rules — is found once a
+/// grammar and shared by its machines (<see cref="DoomFacts"/>).
 /// </para>
 /// </remarks>
 sealed partial class Machine
@@ -91,35 +94,61 @@ sealed partial class Machine
 		if (_doomAnalysesTold.Value is { } told)
 			Interlocked.Increment(ref told.Value);
 
-		if (opens.Count == 0 || !DoomGrammar())
+		// What only this machine says first, then what the grammar says, found once for all its machines.
+		if (opens.Count == 0 || Tracing is not null || Memoises || Carrier is ImmediateCarrier { Holds: true })
 			return null;
 
-		var calls  = new Dictionary<RuleSymbol,List<RuleSymbol>>();
-		var places = Recursive(opens, calls);
+		var facts = _doomFacts.GetValue(_graph, static graph => new DoomFacts(graph));
 
-		if (places.Count == 0)
-			return null;
+		lock (facts)
+		{
+			if (facts.Bars)
+				return null;
 
-		places.ExceptWith(DoomBarred(calls));
+			var places = Recursive(opens, facts.Calls);
 
-		return places.Count == 0 ? null : places;
+			if (places.Count == 0)
+				return null;
+
+			places.ExceptWith(facts.Barred ??= DoomBarred(facts.Calls));
+
+			return places.Count == 0 ? null : places;
+		}
 	}
 
+	static readonly ConditionalWeakTable<RecognitionGraph,DoomFacts> _doomFacts = new();
+
 	/// <summary>
-	/// Whether nothing in the grammar can see more of a frame than its answer.
+	/// What a grammar says of its places whichever machine reads it: whether it bars them all, the
+	/// rules each rule's reading calls, and the rules a later look can see into.
 	/// </summary>
-	bool DoomGrammar()
+	sealed class DoomFacts(RecognitionGraph graph)
 	{
-		if (Tracing is not null || _graph.Context is not null || _graph.State is not null || Memoises ||
-			Carrier is ImmediateCarrier { Holds: true })
+		/// <summary>
+		/// Whether something in the grammar can see more of a frame than its answer: a <c>context</c>, a
+		/// state, a back-reference, a recognizer of the host that reads the context.
+		/// </summary>
+		public readonly bool Bars = graph.Context is not null || graph.State is not null || Reads(graph);
+
+		/// <summary>
+		/// The rules a reading of a rule's body calls, found once a rule (<see cref="CallsOf"/>).
+		/// </summary>
+		public readonly Dictionary<RuleSymbol,List<RuleSymbol>> Calls = [];
+
+		/// <summary>
+		/// The rules a later look can see a value of (<see cref="DoomBarred"/>), once asked.
+		/// </summary>
+		public HashSet<RuleSymbol>? Barred;
+
+		static bool Reads(RecognitionGraph graph)
+		{
+			foreach (var body in graph.Bodies.Values)
+				foreach (var node in NodeWalk.Descendants(body))
+					if (node is Node.Bind or Node.Same or Node.External { UsesContext: true })
+						return true;
+
 			return false;
-
-		foreach (var body in _graph.Bodies.Values)
-			foreach (var node in NodeWalk.Descendants(body))
-				if (node is Node.Bind or Node.Same or Node.External { UsesContext: true })
-					return false;
-
-		return true;
+		}
 	}
 
 	/// <summary>

@@ -16,33 +16,12 @@ namespace DotGram.Tests;
 /// that works today.
 /// </summary>
 /// <remarks>
-/// Generated and not compiled, through the same generator a build runs, with the full report.
+/// Generated and not compiled, through the same generator a build runs, with the full report. That
+/// no machine over kinds is looked at is held in DotGram.Tests, beside the generations of the
+/// grammars read over a lexer that it already makes (<c>MemoUnitTableTests</c>).
 /// </remarks>
 public sealed class DoomPlaceTests
 {
-	public static TheoryData<string> OverKinds()
-	{
-		return [.. MemoUnitGrammars.All.Select(static one => one.Name)];
-	}
-
-	/// <summary>
-	/// A grammar read over a lexer: the parser's machines are over kinds, and none of them is looked at
-	/// for places — not walked, not counted, not reported.
-	/// </summary>
-	[Theory]
-	[MemberData(nameof(OverKinds))]
-	public void A_machine_over_kinds_is_not_looked_at(string name)
-	{
-		var told = new StrongBox<int>();
-
-		Machine.DoomAnalysesTold = told;
-
-		var generated = MemoUnitGrammars.Generate(MemoUnitGrammars.Named(name), units: null, reported: true);
-
-		Assert.Equal(0, told.Value);
-		Assert.DoesNotContain(generated.Report, static line => line.StartsWith("sites ", StringComparison.Ordinal));
-	}
-
 	/// <summary>The projects whose grammars are read over characters, each with a host its generation must write.</summary>
 	static readonly MemoUnitGrammars.Shipped[] Projects =
 	[
@@ -99,14 +78,17 @@ public sealed class DoomPlaceTests
 
 		Machine.DoomAnalysesTold = told;
 
-		foreach (var project in Projects)
+		try
 		{
-			var generated = MemoUnitGrammars.Generate(project, units: null, reported: true);
-
-			found.AddRange(Sites(generated));
+			foreach (var project in Projects)
+				found.AddRange(Sites(MemoUnitGrammars.Generate(project, units: null, reported: true)));
+		}
+		finally
+		{
+			Machine.DoomAnalysesTold = null;
 		}
 
-		// The count reaches the generator's work: had nothing been counted here, the test over kinds would say nothing.
+		// The count reaches the generator's work on whatever thread it ran.
 		Assert.True(told.Value > 0, "No machine over characters was looked at for places.");
 
 		var working = found

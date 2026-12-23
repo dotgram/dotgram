@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
+
+using DotGram.Grammar.Emit;
 
 using Xunit;
 
@@ -30,11 +33,32 @@ public sealed class MemoUnitTableTests(ITestOutputHelper output)
 	public void A_shipped_token_grammar_has_its_units_tabled(string name)
 	{
 		var grammar = MemoUnitGrammars.Named(name);
-		var plain   = MemoUnitGrammars.Generate(grammar, units: null);
-		var with    = MemoUnitGrammars.Generate(grammar, units: 0, reported: true);
-		var report  = with.Report.Where(static line => line.StartsWith("unit", StringComparison.Ordinal)).ToList();
-		var units   = report.Where(static line => line.StartsWith("unit ", StringComparison.Ordinal)).Select(Unit.Read).ToList();
-		var text    = new StringBuilder();
+		var told    = new StrongBox<int>();
+
+		Machine.DoomAnalysesTold = told;
+
+		MemoUnitGrammars.Generated plain;
+		MemoUnitGrammars.Generated with;
+
+		try
+		{
+			plain = MemoUnitGrammars.Generate(grammar, units: null);
+			with  = MemoUnitGrammars.Generate(grammar, units: 0, reported: true);
+		}
+		finally
+		{
+			Machine.DoomAnalysesTold = null;
+		}
+
+		// Read over a lexer, every machine of the parser is over kinds: none is looked at for places
+		// (Machine.Doom.cs), not walked and not reported. The_count_of_place_analyses_reaches_the_generator
+		// shows the count is not zero for want of counting.
+		Assert.Equal(0, told.Value);
+		Assert.DoesNotContain(with.Report, static line => line.StartsWith("sites ", StringComparison.Ordinal));
+
+		var report = with.Report.Where(static line => line.StartsWith("unit", StringComparison.Ordinal)).ToList();
+		var units  = report.Where(static line => line.StartsWith("unit ", StringComparison.Ordinal)).Select(Unit.Read).ToList();
+		var text   = new StringBuilder();
 
 		// The parser as it is beside the one with the bits: what the bits cost in text.
 		var bare  = with.Parser;
@@ -88,6 +112,30 @@ public sealed class MemoUnitTableTests(ITestOutputHelper output)
 		// A parser with several readings writes each machine's again, so the count is of the report's machines at least.
 		Assert.True(Occurrences(bare, "ways.UnitFailed(") >= written, $"{written} units written, {Occurrences(bare, "ways.UnitFailed(")} asked.");
 		Assert.Equal(Occurrences(bare, "ways.UnitFailed("), Occurrences(bare, "if (unitCredit < 0) UnitFail("));
+	}
+
+	/// <summary>
+	/// The count the theory above holds at zero counts where there is something to count: a grammar
+	/// read over characters with a way back, through the same generator.
+	/// </summary>
+	[Fact]
+	public void The_count_of_place_analyses_reaches_the_generator()
+	{
+		var told = new StrongBox<int>();
+
+		Machine.DoomAnalysesTold = told;
+
+		try
+		{
+			GeneratorDriverTests.RunGenerator(
+				"[DotGram.Gram(\"Nest = '(' & Nest & ')' | '(' & ')'\\nparse Nest as Read\")] public partial class Parser;");
+		}
+		finally
+		{
+			Machine.DoomAnalysesTold = null;
+		}
+
+		Assert.True(told.Value > 0, "No machine over characters was looked at for places.");
 	}
 
 	static string Counted(IEnumerable<string?> items)
