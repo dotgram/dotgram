@@ -57,6 +57,11 @@ namespace DotGram.Tests;
 /// <c>S = S &amp; 'c' | 'b'?</c> before <c>' ' &amp; 'c'</c> refused <c>a c</c>. Only over characters:
 /// over kinds the trivia is in braces, whose run is not split.
 /// </para>
+/// <para>
+/// And one defect of the semantics, where both parsers were right: a turn of <c>X?</c> that read nothing
+/// was set aside behind the body's other readings, and lost what it bound. It is a reading in its place,
+/// <c>X?</c> is <c>X | ()</c>: <c>{ ('a'? | 'b')? }</c> reads nothing on <c>b</c>, and so refuses it.
+/// </para>
 /// </remarks>
 public sealed class FoundDivergenceTests
 {
@@ -282,6 +287,29 @@ public sealed class FoundDivergenceTests
 			trivia = (' ' | 'C'i)*
 			Start  = 'b' & Start & 'c' | 'a'*
 			""", "abcC ", 5, "bc"),
+
+		// A repetition bounded at one turn over a body that may read nothing: the empty reading is a reading in its
+		// place, `X?` is `X | ()`. The semantics set it aside behind the body's other readings, and so differed from
+		// both parsers wherever braces keep the first reading.
+		new("braces around an optional whose body may read nothing", """
+			Start = { ('a'? | 'b')? }
+			""", "ab", 4, "b", false),
+
+		new("braces around an optional whose body may read nothing, before more", """
+			Start = { ('a'? | 'b')? } & 'b'
+			""", "ab", 4, "bb", false),
+
+		new("braces around a count of at most one whose body may read nothing", """
+			Start = { ('a'? | 'b'){0,1} } & 'b'
+			""", "ab", 4, "b"),
+
+		new("braces around a count of exactly one whose body may read nothing", """
+			Start = { ('a'? | 'b'){1} } & 'b'
+			""", "ab", 4, "b"),
+
+		new("a binding in a count of one whose turn reads nothing", """
+			Start = { ($q: ('a'? | 'b')){1} } & 'c' & $q
+			""", "abc", 4, "c"),
 	];
 
 	public static TheoryData<string, bool> Cases
