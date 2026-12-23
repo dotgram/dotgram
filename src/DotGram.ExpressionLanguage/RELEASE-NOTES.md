@@ -11,6 +11,10 @@ FASTER
 - A conditional in the first branch of another, b ? b ? b ? 1 : 2 : 2 : 2, an if in an if, and a chain of ?. that ends in a call giving nothing are built in time that grows with the nesting, where building each level asked its type across every level inside it: 16,384 levels of ?: (128 KB) took 1.3 s and take 13 ms, 65,536 levels took 22 s and take 40 ms, and 65,536 levels of an if with a block (0.7 MB) took 15 s and take 70 ms.
 - A name that is neither declared nor a type costs the same however many such names the process has been asked, where each of them counted all the ones remembered: 1,000 lambdas nested in one another, each naming its parameter differently, with a mistake after them (25 KB) took 0.5 s to refuse, 0.8 s in a process that had read enough to fill those tables, and take 0.2 s.
 
+FIXED
+
+- A lambda that says no types takes them from the variable of a delegate type it is declared with or assigned to: Func<int, int> f = y => y + x; was refused with "Expression of type 'System.Delegate' cannot be used for assignment to type 'System.Func`2[System.Int32,System.Int32]'".
+
 CHANGED
 
 - The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a Convert to its own type at every 32nd level, so that no node's type is asked across more than 32 others. It compiles to the same code and answers the same; code that walks the tree meets the node.
