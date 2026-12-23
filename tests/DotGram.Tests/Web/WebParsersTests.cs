@@ -110,6 +110,32 @@ public sealed class WebParsersTests
 	}
 
 	/// <summary>
+	/// Nought extra stacks is none: JSON that takes one is refused, and nested no deeper than a stack holds it is read.
+	/// </summary>
+	[Trait("Stack", "small")]
+	[Fact]
+	public void Nought_extra_stacks_refuses_deep_json()
+	{
+		const int depth = 400_000;
+
+		var text = new string('[', depth) + "1" + new string(']', depth);
+
+		try
+		{
+			WebParsers.Limits = WebParsers.Limits.WithMaxExtraStacks(0);
+
+			Assert.IsType<InsufficientExecutionStackException>(Read(text));
+			Assert.Null(Read("[[1]]"));
+		}
+		finally
+		{
+			WebParsers.Limits = WebParserLimits.Default;
+		}
+
+		Assert.Null(Read(text));
+	}
+
+	/// <summary>
 	/// What parsing the text throws, on a thread whose stack runs low early; null where it parses.
 	/// </summary>
 	static Exception? Read(string text)

@@ -68,8 +68,8 @@ sealed record GramHostOptions
 	public int Carrier { get; init; }
 
 	/// <summary>
-	/// How many stacks a parse may take past the one it began on. Nought is as many as there is
-	/// memory for, which is the default; nought is none at all.
+	/// How many stacks a parse may take past the one it began on. <c>int.MaxValue</c>, the
+	/// default, is as many as there is memory for; nought is none at all.
 	/// </summary>
 	public int MaxExtraStacks { get; init; } = int.MaxValue;
 

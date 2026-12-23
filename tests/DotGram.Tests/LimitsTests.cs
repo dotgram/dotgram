@@ -60,6 +60,21 @@ public sealed class LimitsTests
 	}
 
 	/// <summary>
+	/// Nought written on the attribute is no extra stack, not no limit; left out, it is no limit.
+	/// </summary>
+	[Theory]
+	[InlineData(", MaxExtraStacks = 0", "0")]
+	[InlineData("", "2147483647")]
+	public void The_attribute_writes_nought_as_nought(string option, string written)
+	{
+		var run = GeneratorDriverTests.RunGenerator(
+			"[DotGram.Gram(\"Row = 'a'\\nparse Row\"" + option + ")]\npublic partial class Host;");
+		var source = string.Join("\n", run.Results.SelectMany(one => one.GeneratedSources).Select(one => one.SourceText.ToString()));
+
+		Assert.Contains("public static ParserLimits Default { get; } = new ParserLimits(" + written + ");", source, StringComparison.Ordinal);
+	}
+
+	/// <summary>
 	/// A class with no buffered reading has nothing for <c>MaxBufferedInputLength</c> to bound, and its limits do not
 	/// declare it; a buffered one does.
 	/// </summary>
