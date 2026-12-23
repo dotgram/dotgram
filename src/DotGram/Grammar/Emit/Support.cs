@@ -4373,7 +4373,9 @@ static partial class CSharpEmitter
 			/// <summary>
 			/// Where each way's reading stood, two integers a way beside <see cref="Items"/>: for a run,
 			/// where it ended; for a turn, where it began, and for the first turn of a repetition the
-			/// last way the repetition took.
+			/// last way the repetition took — or, where its turns open ways of their own and a replay has
+			/// written them down, the last turn's way (-1 until then), and beside every later turn's place
+			/// the way of the turn before it.
 			/// </summary>
 			/// <remarks>
 			/// <para>
@@ -4407,6 +4409,31 @@ static partial class CSharpEmitter
 
 				return way;
 			}
+			// <placechain>
+
+			/// <summary>
+			/// Opens a turn's way, writing where the turn begins and, beside it, the way of the turn
+			/// before it: what a replay walks back along to the last turn still on the tape.
+			/// </summary>
+			internal int Open(int at, int last, int place, int previous)
+			{
+				var way = Open(at, last, place);
+
+				Places[way * 2 + 1] = previous;
+
+				return way;
+			}
+
+			/// <summary>The same for a turn's way a replay reads: written down as it is read again.</summary>
+			internal void Place(int way, int place, int previous)
+			{
+				if (Places.Length < Items.Length)
+					global::System.Array.Resize(ref Places, Items.Length);
+
+				Places[way * 2]     = place;
+				Places[way * 2 + 1] = previous;
+			}
+			// </placechain>
 			// </places>
 
 			/// <summary>
