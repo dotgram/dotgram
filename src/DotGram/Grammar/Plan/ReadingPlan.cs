@@ -76,6 +76,12 @@ sealed class MachinePlan
 	public bool PositionalOnly { get; init; }
 
 	/// <summary>
+	/// Whether it reads only the forms of publications read a window at a time, from a reader or lines,
+	/// whose forms over a string another machine reads flat or by methods.
+	/// </summary>
+	public bool WindowOnly { get; init; }
+
+	/// <summary>
 	/// Of each publication a flat machine reads, whether it is lowered with its value; empty for any
 	/// other machine.
 	/// </summary>

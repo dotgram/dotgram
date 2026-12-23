@@ -7,6 +7,7 @@ using System.Reflection;
 
 using DotGram.Generation;
 using DotGram.Grammar;
+using DotGram.Grammar.Plan;
 using DotGram.Language;
 
 using Xunit;
@@ -248,6 +249,45 @@ public sealed class StreamedParseTests
 	public void An_exact_count_before_an_overlapping_stage_keeps_the_reader(string grammar, string[] inputs)
 	{
 		Agrees(grammar, inputs);
+	}
+
+	/// <summary>
+	/// A whole parse given a reader beside its string keeps the string's reading: by methods, or flat,
+	/// as it would be with no reader, while the reader is read by the engine, a machine of its own.
+	/// It used to be the engine for both, since the one machine had to stop where a window ran out.
+	/// Where the string's reading is the engine anyway (no methods asked for, or a recovery they do
+	/// not read yet), the one machine reads both, as before.
+	/// </summary>
+	[Theory]
+	[InlineData("Start : @string[] = Line* & Row*", true, "Reader")]
+	[InlineData("Start : @string[] = Line* & Row*", false, "Jump")]
+	[InlineData("Start : @string[] = Line* & Row* recover eol", true, "Jump")]
+	public void A_reader_beside_the_string_leaves_the_string_its_reading(string rule, bool direct, string strategy)
+	{
+		var expected = Enum.Parse<ReadingStrategy>(strategy);
+		var grammar  = Rules(rule);
+		var compiled = Compiled(grammar, CarrierKind.Auto, direct);
+
+		Assert.NotNull(compiled.Plan);
+
+		var machines = compiled.Plan.Machines.Where(static machine => machine.Publications.Any(static one => one.MethodName == "ParseStart")).ToList();
+		var reading  = Assert.Single(machines, static machine => !machine.WindowOnly);
+
+		Assert.Equal(expected, reading.Strategy);
+
+		if (expected == ReadingStrategy.Jump)
+		{
+			// The engine reads the windows as well, and is not made twice.
+			Assert.Single(machines);
+		}
+		else
+		{
+			var windows = Assert.Single(machines, static machine => machine.WindowOnly);
+
+			Assert.Equal(ReadingStrategy.Jump, windows.Strategy);
+		}
+
+		Agrees(grammar, ["a\nb\n[c]\n[d]\n", "a\nb\n[c]\n9\n", "", "a\n[9]\n"]);
 	}
 
 	/// <summary>The grammar gets a reader, and it reads what the string reads.</summary>

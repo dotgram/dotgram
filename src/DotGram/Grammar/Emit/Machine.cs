@@ -177,6 +177,9 @@ sealed partial class Machine
 	/// <summary>Whether a window may feed this machine, so that what it reads ends where the window does.</summary>
 	bool Windowed => _settings.Starves;
 
+	/// <summary>Whether a refusal of this machine tells the window's driver how far a recovering element got.</summary>
+	internal bool WindowReaches => _recoveries.Count > 0 && Windowed;
+
 	/// <summary>
 	/// A test that is true where the text ends — past it, short of room — made to say so where a window
 	/// feeds the machine: the assignment is an expression whose value is true, read only on the side where
@@ -3510,7 +3513,7 @@ sealed partial class Machine
 					}
 				}
 
-				if (_recoveries.Count > 0 && _settings.Starves)
+				if (WindowReaches)
 					file.Line("failure.Reach = reach;");
 
 				file.Line();

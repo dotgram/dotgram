@@ -249,7 +249,8 @@ public class ReadingPlanTests
 		"Lexical.Chained: RecognizeSeam_DotGram: jump (it scans the seam between tokens, which the lexer does by jumps)",
 		"Lexical.Utf8: Recognize_DotGram: reader (a rule it reaches recurses, backtracks or holds a construction back)",
 		"Lexical.Utf8: RecognizeSeam_DotGram: jump (it scans the seam between tokens, which the lexer does by jumps)",
-		"Located: Recognize_DotGram: jump (it is read a window at a time)",
+		"Located: Recognize_DotGram: reader (a rule it reaches recurses, backtracks or holds a construction back)",
+		"Located: RecognizeWindow_DotGram: jump (it reads the forms of publications read flat or by methods that are read a window at a time, from a reader or lines, which the engine does)",
 		"Minimal: Recognize_DotGram_A: flat",
 		"Minimal: Recognize_DotGram_B: flat",
 		"Minimal: Recognize_DotGram_C: flat",
@@ -375,7 +376,7 @@ public class ReadingPlanTests
 	];
 
 	/// <summary>How many places of the snapshot readers each proof settled, and how many write a way (None).</summary>
-	const string ExpectedProofs = "None 29, LiteralRun 3, Exclusive 46, SettledText 1, NullableLast 3, Fixed 4, NeverGivesBack 60, NeverGivesBackPast 1";
+	const string ExpectedProofs = "None 30, LiteralRun 5, Exclusive 46, SettledText 1, NullableLast 3, Fixed 4, NeverGivesBack 63, NeverGivesBackPast 1";
 
 	static readonly CSharpLanguage Language = new(scanner: RoslynCSharpScanner.Instance);
 

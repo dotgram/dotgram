@@ -2556,7 +2556,7 @@ namespace DotGram.Snapshots
 		{
 			var reach = RecognizeAgreeing_DotGram_Feed(text, p, value, fold);
 
-			if (((uint)reach >= (uint)text.Length && (failure.Starved = true)))
+			if ((uint)reach >= (uint)text.Length)
 			{
 				if (marks && p + 1 > failure.OutOfInput) failure.OutOfInput = p + 1;
 			}

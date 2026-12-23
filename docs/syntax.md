@@ -3634,6 +3634,9 @@ the server has loaded, and at most 64 parsers — and a parser the compile faile
 (`GRAM0001`) is not kept. Builds inside an editor keep nothing. A generation report says `cached` where its time would
 be. That report is asked for with the property `DotGramReportGeneration`, which takes `none` (the default), `summary`
 or `full` (`true` and `false` are also accepted, as `full` and `none`); any other value is read as `none` and said once (`GRAM0013`).
+At `full` the report also names every machine of a grammar that the shared engine reads, rather than a method
+compiled flat or the direct-method reader, and why the cheaper readings were not taken (`engine ParseItems [whole]: …`),
+so that a publication read more slowly than it could be is said even where another machine of the grammar is read by methods.
 
 ```xml
 <PropertyGroup>
