@@ -63,7 +63,8 @@ sealed partial class Machine
 	/// <summary>
 	/// The places of this machine: rules it reads that open a way and can reach themselves.
 	/// </summary>
-	internal IReadOnlyCollection<RuleSymbol> DoomPlaces => _doomPlaces ?? (IReadOnlyCollection<RuleSymbol>)Array.Empty<RuleSymbol>();
+	internal IReadOnlyCollection<RuleSymbol> DoomPlaces =>
+		_doomPlaces ?? (IReadOnlyCollection<RuleSymbol>)Array.Empty<RuleSymbol>();
 
 	/// <summary>
 	/// Whether a rule of this machine is a place.
@@ -93,7 +94,7 @@ sealed partial class Machine
 		if (opens.Count == 0 || !DoomGrammar())
 			return null;
 
-		var calls  = new Dictionary<RuleSymbol, List<RuleSymbol>>();
+		var calls  = new Dictionary<RuleSymbol,List<RuleSymbol>>();
 		var places = Recursive(opens, calls);
 
 		if (places.Count == 0)
@@ -124,7 +125,7 @@ sealed partial class Machine
 	/// <summary>
 	/// The rules a reading of a rule's body calls, found once a rule.
 	/// </summary>
-	List<RuleSymbol> CallsOf(RuleSymbol rule, Dictionary<RuleSymbol, List<RuleSymbol>> calls)
+	List<RuleSymbol> CallsOf(RuleSymbol rule, Dictionary<RuleSymbol,List<RuleSymbol>> calls)
 	{
 		if (calls.TryGetValue(rule, out var known))
 			return known;
@@ -155,14 +156,14 @@ sealed partial class Machine
 	/// from them, written with a stack of its own, since a grammar's chain of calls is as deep as the
 	/// grammar makes it.
 	/// </summary>
-	HashSet<RuleSymbol> Recursive(HashSet<RuleSymbol> opens, Dictionary<RuleSymbol, List<RuleSymbol>> calls)
+	HashSet<RuleSymbol> Recursive(HashSet<RuleSymbol> opens, Dictionary<RuleSymbol,List<RuleSymbol>> calls)
 	{
-		var found   = new HashSet<RuleSymbol>();
-		var index   = new Dictionary<RuleSymbol, int>();
-		var low     = new Dictionary<RuleSymbol, int>();
-		var stack   = new Stack<RuleSymbol>();
-		var held    = new HashSet<RuleSymbol>();
-		var frames  = new Stack<(RuleSymbol Rule, int Next)>();
+		var found  = new HashSet<RuleSymbol>();
+		var index  = new Dictionary<RuleSymbol,int>();
+		var low    = new Dictionary<RuleSymbol,int>();
+		var stack  = new Stack<RuleSymbol>();
+		var held   = new HashSet<RuleSymbol>();
+		var frames = new Stack<(RuleSymbol Rule, int Next)>();
 
 		foreach (var root in opens)
 		{
@@ -174,7 +175,8 @@ sealed partial class Machine
 			while (frames.Count > 0)
 			{
 				var (rule, next) = frames.Pop();
-				var called       = CallsOf(rule, calls);
+
+				var called = CallsOf(rule, calls);
 
 				if (next < called.Count)
 				{
@@ -234,7 +236,7 @@ sealed partial class Machine
 	/// The rules some later look can see a value of, or that a recovering element reads: each rule
 	/// called under such a capture or element, and everything it can call in turn.
 	/// </summary>
-	HashSet<RuleSymbol> DoomBarred(Dictionary<RuleSymbol, List<RuleSymbol>> calls)
+	HashSet<RuleSymbol> DoomBarred(Dictionary<RuleSymbol,List<RuleSymbol>> calls)
 	{
 		var barred  = new HashSet<RuleSymbol>();
 		var pending = new Queue<RuleSymbol>();
