@@ -157,7 +157,7 @@ reference, and a test fails where the two differ.
 | [`GRAM0006`](../../diagnostics.md#gram0006) | Error | Two readings of one grammar want the same scope. |
 | [`GRAM0007`](../../diagnostics.md#gram0007) | Error | The name a grammar is compiled under is not an identifier. |
 | [`GRAM0008`](../../diagnostics.md#gram0008) | Error | Two grammars are included under one name. |
-| [`GRAM0009`](../../diagnostics.md#gram0009) | Error | A buffer option is not positive. |
+| [`GRAM0009`](../../diagnostics.md#gram0009) | Error | A buffer or limit option is out of range. |
 | [`GRAM0010`](../../diagnostics.md#gram0010) | Error | The generated parser needs C# 8 or later. |
 | [`GRAM0011`](../../diagnostics.md#gram0011) | Error | The location type declares no `Locate`. |
 | [`GRAM0012`](../../diagnostics.md#gram0012) | Error | A name was renamed in 0.3.0. |

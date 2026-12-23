@@ -48,6 +48,14 @@ public sealed class CallLimitsTests
 		Assert.Equal(Depth, Run(host, form, int.MaxValue));
 		Assert.Equal(Depth, Run(host, form, taken * 2));
 		Assert.Equal("deep", Run(host, form, null));
+
+		// Nought is no extra stack at all, from the call and from the class, in every form.
+		Call(host, "SetStacks", int.MaxValue);
+		Assert.Equal("deep", Run(host, form, 0));
+
+		Call(host, "SetStacks", 0);
+		Assert.Equal("deep", Run(host, form, null));
+		Assert.Equal(Depth, Run(host, form, int.MaxValue));
 	}
 
 	/// <summary>

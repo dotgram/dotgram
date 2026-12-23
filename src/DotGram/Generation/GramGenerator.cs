@@ -1540,13 +1540,23 @@ sealed class GramGenerator : IIncrementalGenerator
 		}
 
 		// A limit or a capacity of nothing is no reading of any input: say so where it is
-		// written, rather than let every call throw ArgumentOutOfRangeException.
+		// written, rather than let every call throw ArgumentOutOfRangeException. A count of
+		// stacks below nought is no count at all; nought itself is a limit.
+		if (host.Options.MaxExtraStacks < 0)
+		{
+			reports.Add(Report.Of(
+				Diagnostics.BufferOptionOutOfRange, Site.Attribute, nameof(GramHostOptions.MaxExtraStacks),
+				host.Options.MaxExtraStacks.ToString(System.Globalization.CultureInfo.InvariantCulture), " is negative; it has to be 0 or more"));
+
+			return new Grammar(host, null, null, default, default, Values(reports));
+		}
+
 		foreach (var (option, value) in new[] { (nameof(GramHostOptions.MaxBufferedInputLength), host.Options.MaxBufferedInputLength), (nameof(GramHostOptions.InitialBufferSize), host.Options.InitialBufferSize) })
 		{
 			if (value > 0)
 				continue;
 
-			reports.Add(Report.Of(Diagnostics.BufferOptionNotPositive, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+			reports.Add(Report.Of(Diagnostics.BufferOptionOutOfRange, Site.Attribute, option, value.ToString(System.Globalization.CultureInfo.InvariantCulture), " reads no input; it has to be at least 1"));
 
 			return new Grammar(host, null, null, default, default, Values(reports));
 		}

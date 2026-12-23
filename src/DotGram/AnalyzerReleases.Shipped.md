@@ -27,7 +27,7 @@ GRAM4059 | DotGram | Warning | A grammar publishes nothing, and nothing includes
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|------
-GRAM0009 | DotGram | Error | A buffer option is not positive
+GRAM0009 | DotGram | Error | A buffer or limit option is out of range
 
 ## Release 0.1.0
 

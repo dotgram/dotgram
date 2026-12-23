@@ -75,6 +75,49 @@ public sealed class SqlParserApiLimitsTests
 		}
 	}
 
+	/// <summary>
+	/// Nought extra stacks refuses the nest as one does, from the options of a parser and from the class's limits, and
+	/// the default reads it.
+	/// </summary>
+	[Theory]
+	[InlineData("PostgreSql")]
+	[InlineData("TransactSql")]
+	[InlineData("StandardSql")]
+	[InlineData("Sql92")]
+	public void Nought_extra_stacks_refuses_the_nest(string dialect)
+	{
+		var none = Parser(dialect, new SqlParserOptions { Limits = SqlParserLimits.Default.WithMaxExtraStacks(0) });
+		var any  = Parser(dialect, new SqlParserOptions());
+
+		Assert.Equal(int.MaxValue, SqlParserLimits.Default.MaxExtraStacks);
+		Assert.Null(Read(() => any.ParseExpression(Nest)));
+		Assert.IsType<InsufficientExecutionStackException>(Read(() => none.ParseExpression(Nest)));
+
+		try
+		{
+			SetClassLimits(dialect, 0);
+
+			Assert.IsType<InsufficientExecutionStackException>(Read(() => ClassParseExpression(dialect)));
+		}
+		finally
+		{
+			SetClassLimits(dialect, int.MaxValue);
+		}
+
+		Assert.Null(Read(() => ClassParseExpression(dialect)));
+	}
+
+	static object? ClassParseExpression(string dialect)
+	{
+		return dialect switch
+		{
+			"PostgreSql"  => PostgreSqlParser.ParseExpression(Nest),
+			"StandardSql" => SqlStandardParser.ParseExpression(Nest),
+			"Sql92"       => Sql92Parser.TryParseSearchCondition(Nest),
+			_             => TransactSqlParser.ParseExpression(Nest),
+		};
+	}
+
 	static ISqlParser Parser(string dialect, SqlParserOptions options)
 	{
 		return dialect switch
