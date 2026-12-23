@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 
 using DotGram.Grammar;
+using DotGram.Language;
 
 using Xunit;
 
@@ -94,6 +95,88 @@ public sealed class CompileCancellationTests
 
 		// Wherever it stopped, in an analysis or in the emitter, nothing of the file being written or of
 		// the compile's token is left on the thread.
+		Assert.Null(Ambient.Current.Emission);
+		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
+	}
+
+	/// <summary>
+	/// Ladders that grow exponentially in the generator's walks over the grammar, each of which stood where
+	/// no walk asked for the token: a lookback under a word boundary, a <c>when A is B</c> listing, and left
+	/// recursion through a diamond of valued forwarders with a context. Each is large enough that its compile
+	/// does not end by itself within the bound.
+	/// </summary>
+	internal static string Ladder(string kind)
+	{
+		var text = new StringBuilder();
+
+		switch (kind)
+		{
+			case "last":
+			{
+				text.Append("wordboundary = ['a'..'z']\n");
+
+				for (var level = 0; level < 30; level++)
+					text.Append($"R{level} = 'q' & R{level + 1} | 'r' & R{level + 1}\n");
+
+				text.Append("R30 = ['a'..'z']+ | '(' & S & ')'\nS = R0 & ['a'..'z']* & \"if\" & ';'\nparse S\n");
+
+				break;
+			}
+
+			case "when-is":
+			{
+				for (var level = 0; level < 30; level++)
+					text.Append($"R{level} = R{level + 1} & R{level + 1}\n");
+
+				text.Append("R30 = 'a'\nStart = \"xq\" & when R0 is R1 | \"zq\"\nparse Start\n");
+
+				break;
+			}
+
+			default:
+			{
+				text.Append("context : @Ctx\nN : @string = 'n' & when @(context.Yes()) => @(\"+n\")\nQ : @string = 'q' => @(\"q\")\n");
+				text.Append("P0 : @string = e: E => @(e) | q: Q => @(q)\n");
+
+				for (var level = 0; level < 16; level++)
+					text.Append($"P{level + 1} : @string = x: P{level} => @(x) | y: P{level} => @(y)\n");
+
+				text.Append("E : @string = l: P16 & '+' & n: N => @(l + n) | 'n' => @(\"n\")\nStart : @string = e: E & eof => @(e)\nparse Start\n");
+
+				break;
+			}
+		}
+
+		return text.ToString();
+	}
+
+	[Theory]
+	[InlineData("last")]
+	[InlineData("when-is")]
+	[InlineData("leftrec-diamond")]
+	public void A_compile_told_to_stop_on_a_ladder_ends_within_the_bound(string kind)
+	{
+		using var cancellation = new CancellationTokenSource();
+
+		var grammar = Ladder(kind);
+		var stopped = Stopwatch.StartNew();
+
+		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
+
+		using var registration = cancellation.Token.Register(stopped.Restart);
+
+		var options = new GramCompilerOptions
+		{
+			ClassName         = "Probe",
+			SymbolResolver    = PermissiveSymbolResolver.Instance,
+			CSharpScanner     = RoslynCSharpScanner.Instance,
+			CancellationToken = cancellation.Token,
+		};
+
+		var thrown = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile(grammar, options));
+
+		Assert.Equal(cancellation.Token, thrown.CancellationToken);
+		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
 		Assert.Null(Ambient.Current.Emission);
 		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
 	}
