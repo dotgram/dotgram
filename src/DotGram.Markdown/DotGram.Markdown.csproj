@@ -16,6 +16,11 @@
 		<!-- Not a package yet: everything here is internal, and the tests are its only caller. -->
 		<IsPackable>false</IsPackable>
 
+		<!-- The generated parsers count their rule entries and scans (DOTGRAM_COUNTS), which the scaling tests read:
+		     a count of work does not move with the load on the machine, as the clock does. Here because nothing
+		     outside this repository compiles this library. -->
+		<DefineConstants>$(DefineConstants);DOTGRAM_COUNTS</DefineConstants>
+
 		<!-- Generated files land on disk so a reader can open what the grammars became. -->
 		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
 		<CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)GeneratedFiles</CompilerGeneratedFilesOutputPath>
