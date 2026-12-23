@@ -937,18 +937,44 @@ static partial class CSharpEmitter
 			.SelectMany(compiled => compiled.Publications.SelectMany(publication => Reaches(graph, publication.Rule))));
 		var locates = false;
 
+		// A list every reading builds without its factory (Machine.TakesListTogether) gets none:
+		// a method nothing calls is a warning in somebody else's build. Asked of the readings over
+		// characters for the factory, and of those over bytes for its bytes twin.
+		var overCharacters = machines.Where(static compiled => !compiled.Machine.BufferedBytes).ToList();
+		var overBytes      = machines.Where(static compiled => compiled.Machine.BufferedBytes).ToList();
+
+		static bool Uncalled(List<Compiled> readings, RuleSymbol rule, int index)
+		{
+			return readings.Count != 0 &&
+				readings.TrueForAll(compiled => compiled.Direct && compiled.Machine.TakesListTogether(rule, index));
+		}
+
 		foreach (var rule in graph.Rules)
 		{
 			if (!graph.Types.ContainsKey(rule))
 				continue;
 
-			foreach (var factory in FactoriesOf(graph, results, rule))
+			var factories = FactoriesOf(graph, results, rule);
+
+			for (var index = 0; index < factories.Count; index++)
 			{
+				var factory = factories[index];
+				var emitted = !Uncalled(overCharacters, rule, index);
+
+				if (emitted)
+					EmitFactory(file, graph, rule, factory, results, options.LineMap, options.SpanCaptures);
+
+				if (byteRules.Contains(rule) && !Uncalled(overBytes, rule, index))
+				{
+					EmitFactory(file, graph, rule, factory with { Method = factory.BytesMethod }, results.ForBytes(), options.LineMap, true, true);
+					emitted = true;
+				}
+
+				if (!emitted)
+					continue;
+
 				locates |= factory.Located && !graph.LocationsPerCall && ((Node.Construct)factory.Of).How is Construction.Expression;
 
-				EmitFactory(file, graph, rule, factory, results, options.LineMap, options.SpanCaptures);
-				if (byteRules.Contains(rule))
-					EmitFactory(file, graph, rule, factory with { Method = factory.BytesMethod }, results.ForBytes(), options.LineMap, true, true);
 				file.Line();
 			}
 		}

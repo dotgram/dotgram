@@ -63,7 +63,7 @@ src/DotGram/Grammar/Emit/BufferedEmitter.cs control 5
 src/DotGram/Grammar/Emit/BufferedEmitter.cs declarations 1
 src/DotGram/Grammar/Emit/CSharpEmitter.cs control 30
 src/DotGram/Grammar/Emit/CSharpEmitter.cs declarations 5
-src/DotGram/Grammar/Emit/CSharpEmitter.cs short-if-group 30
+src/DotGram/Grammar/Emit/CSharpEmitter.cs short-if-group 28
 src/DotGram/Grammar/Emit/ExpectedSets.cs control 2
 src/DotGram/Grammar/Emit/LexerEmitter.cs control 3
 src/DotGram/Grammar/Emit/LexerEmitter.cs short-if-group 1

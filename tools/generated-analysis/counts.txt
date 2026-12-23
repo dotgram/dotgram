@@ -6,7 +6,7 @@
 # or the ratchet only protects against regressing to a number looser than reality.
 # package	rule	count
 Examples	IDE0035	0
-Examples	IDE0059	623
+Examples	IDE0059	616
 Examples	IDE0060	90
 Examples	IDE0051	68
 Examples	IDE0052	20
@@ -24,7 +24,7 @@ Finance	IDE0051	154
 Finance	IDE0052	0
 Finance	IDE0004	10
 QueryLanguage	IDE0035	0
-QueryLanguage	IDE0059	65
+QueryLanguage	IDE0059	59
 QueryLanguage	IDE0060	10
 QueryLanguage	IDE0051	10
 QueryLanguage	IDE0052	2
