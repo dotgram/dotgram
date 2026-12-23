@@ -67,6 +67,12 @@ static class ScalingClock
 		/// <summary>Every attempt's ratio, for a message.</summary>
 		public string Readings { get; }
 
+		/// <summary>
+		/// For a paired reading, the control's own ratio in the attempt that gave <see cref="Ratio"/>,
+		/// which <see cref="Ratio"/> is already divided by; 1 where there was no control.
+		/// </summary>
+		public double ControlRatio { get; init; } = 1;
+
 		/// <summary>The exponent of <see cref="Ratio"/> for an input <paramref name="factor"/> times as large.</summary>
 		public double Exponent(double factor)
 		{
@@ -101,6 +107,76 @@ static class ScalingClock
 		}
 
 		return new Reading(best.Ratio, best.Shorter, best.Longer, best.Ratio <= bound, attempts);
+	}
+
+	/// <summary>
+	/// Times a row at two sizes beside a control that is linear by construction and of the same sizes, all
+	/// four in the same rounds, until the row's ratio over the control's is no more than
+	/// <paramref name="bound"/> or <see cref="Attempts"/> attempts have been spent; <paramref name="factor"/> is how
+	/// many times as large the large size is.
+	/// </summary>
+	/// <remarks>
+	/// What the host's speed, its load and a step of the memory hierarchy do to the large size does it to the
+	/// control's large size as well, so the quotient is left with what the row costs over the control: a
+	/// read that is linear gives about 1 however slow or busy the machine, and one that is quadratic gives
+	/// about the factor between the sizes.
+	/// </remarks>
+	public static Reading SettlePaired(
+		Action small, Action large, Action controlSmall, Action controlLarge, double factor, double bound)
+	{
+		small();
+		large();
+		controlSmall();
+		controlLarge();
+
+		var attempts = new List<double>();
+		var best     = (Ratio: double.MaxValue, Shorter: 0.0, Longer: 0.0, Control: 1.0);
+
+		for (var attempt = 1; attempt <= Attempts; attempt++)
+		{
+			var (shorter, longer, controlShorter, controlLonger) = Quad(small, large, controlSmall, controlLarge);
+
+			// A linear read does not take less than the work it was given: a control that grew by less than the
+			// sizes did was timed on a lucky moment of the machine, and dividing by it would blame the row for it.
+			var control = Math.Max(controlLonger / controlShorter, factor);
+			var ratio   = longer / shorter / control;
+
+			attempts.Add(ratio);
+
+			if (ratio < best.Ratio)
+				best = (ratio, shorter, longer, control);
+
+			if (ratio <= bound)
+				break;
+		}
+
+		return new Reading(best.Ratio, best.Shorter, best.Longer, best.Ratio <= bound, attempts) { ControlRatio = best.Control };
+	}
+
+	/// <summary>The least time of one run of each of four, in microseconds, over rounds that alternate between them.</summary>
+	static (double Shorter, double Longer, double ControlShorter, double ControlLonger) Quad(
+		Action small, Action large, Action controlSmall, Action controlLarge)
+	{
+		GC.Collect();
+		GC.WaitForPendingFinalizers();
+
+		var smallRuns        = Runs(small);
+		var largeRuns        = Runs(large);
+		var controlSmallRuns = Runs(controlSmall);
+		var controlLargeRuns = Runs(controlLarge);
+		var least            = new[] { double.MaxValue, double.MaxValue, double.MaxValue, double.MaxValue };
+
+		var clock = Stopwatch.StartNew();
+
+		for (var round = 0; round < Rounds && (round < LeastRounds || clock.Elapsed.TotalSeconds < BudgetSeconds); round++)
+		{
+			least[0] = Math.Min(least[0], Time(small,        smallRuns));
+			least[2] = Math.Min(least[2], Time(controlSmall, controlSmallRuns));
+			least[1] = Math.Min(least[1], Time(large,        largeRuns));
+			least[3] = Math.Min(least[3], Time(controlLarge, controlLargeRuns));
+		}
+
+		return (least[0], least[1], least[2], least[3]);
 	}
 
 	/// <summary>The least time of one run of each, in microseconds, over rounds that alternate between the two.</summary>

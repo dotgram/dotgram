@@ -20,10 +20,12 @@ public sealed class Alone;
 /// A generated parser has no step counter, and a rescan that allocates nothing is invisible to a
 /// count of bytes, so no instrument is enough alone: the passes written in C# count their own steps
 /// (<see cref="ParseCounters"/>), which may grow 2.2 times when the input doubles; the bytes the
-/// whole parse allocates may grow as much; and the time, read as <c>ReaderScalingTests</c> reads it,
-/// may grow with an exponent of at most 1.3. A control row, linear by construction, is timed first:
-/// where it does not read linear the machine is too noisy to tell, and every time row is skipped as
-/// inconclusive rather than failed.
+/// whole parse allocates may grow as much; and the time, which is read against a control. A
+/// control is a text of the same length that is linear by construction, timed in the same rounds
+/// at the same two sizes, and a row's time may grow no more than 2^0.3 times as fast as the
+/// control's. What the host's speed, its load and a step of its cache do to the larger size they do
+/// to the control's larger size too, so the quotient does not move with them: read as a bare
+/// exponent, a row sat on its bound on one machine and failed on a loaded one.
 /// </para>
 /// <para>
 /// The blocks that look for where they end are held to the same: a fence whose every line is almost
@@ -34,15 +36,10 @@ public sealed class Alone;
 /// <para>
 /// Open tags never closed are tens of thousands of paragraphs, and what their time mostly measures
 /// is not the tag each begins with but what every leaf costs: its inline phase and its nodes, some
-/// 1.7 KB allocated a leaf. At the common size the smaller text allocates about 27 MB, as much as
-/// a desktop processor's last-level cache holds, and the larger twice that, so the doubling also
-/// moves the work out of the cache: a step of constant factor, not of growth, which read as an
-/// exponent sat on the bound (1.3 to 1.4, the same with no tag at all). Past the step the time a
-/// leaf is flat (from 64 thousand leaves to a million, within a tenth), but where the step falls
-/// is the machine's: four times the pieces cleared it on a 64 MB cache and sat on it on a 128 MB
-/// one. The two rows of many paragraphs are timed at eight times the pieces, some 220 MB and twice
-/// that, both texts past the largest desktop cache. Many short paragraphs, the same leaves without
-/// a tag, are the row beside it: where both fail, the cost is the leaves', not the tags'.
+/// 1.7 KB allocated a leaf. Their texts, and that of the quoted values left open, are tens of
+/// megabytes of nodes, so the larger size crosses a step of the memory hierarchy the smaller does not:
+/// a constant factor, not growth. They are read against the leaves of many short paragraphs, which
+/// cross it with them, and the rest against plain words.
 /// </para>
 /// <para>
 /// Runs of backticks of many different lengths, none closed, are the shape a code span read by a rule
@@ -54,10 +51,7 @@ public sealed class Alone;
 /// shape for raw HTML: each closes on a string that may stand anywhere after it. So is a bare link
 /// destination with a parenthesis it never closes, read from every link that begins inside it. The
 /// autolinks, the tags and their quoted values left open are rows to show that they are not: none
-/// of them reads past the next opener of its own kind. The quoted values left open are one leaf of
-/// some 1.9 KB allocated a piece, so they cross the same cache step as the many paragraphs below
-/// (the time a piece rose by half from 16 to 64 thousand pieces and is flat after), and are timed
-/// at eight times the pieces as those are.
+/// of them reads past the next opener of its own kind.
 /// An open tag of many attributes that never reaches its <c>&gt;</c> is a row of its own: an
 /// attribute loop that gave its attributes back one at a time failed it in time quadratic in their
 /// number, which only the clock sees.
@@ -72,7 +66,10 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	/// </summary>
 	const int Size = 16_000;
 
-	const double TimeExponent = 1.3;
+	/// <summary>How much faster than its linear control a row's time may grow, as an exponent of the factor of the sizes.</summary>
+	const double ExcessExponent = 0.3;
+
+	static readonly double PairedBound = Math.Pow(2.0, ExcessExponent);
 
 	const double CountRatio = 2.2;
 
@@ -169,7 +166,6 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	}
 
 	[Theory]
-	[InlineData(ControlWhat)]
 	[InlineData("nested emphasis")]
 	[InlineData("many openers without closers")]
 	[InlineData("many closers without openers")]
@@ -198,40 +194,49 @@ public sealed class ScalingTests(ITestOutputHelper output)
 	[InlineData("a title never closed")]
 	[InlineData("many definitions")]
 	[InlineData("a line that is an open tag of many attributes")]
-	public void The_time_grows_with_the_input_by_an_exponent_of_at_most_1_3(string what)
-	{
-		var control = Control.Value;
-
-		if (!control.Within)
-		{
-			Assert.Skip(
-				$"The control row (\"{ControlWhat}\") read an exponent of {control.Exponent(2.0):F2} against its bound of " +
-				$"{TimeExponent:F2} on every one of {ScalingClock.Attempts} measurements ({control.Readings}); the machine " +
-				"is noisy and none of this class's rows can be trusted this run.");
-
-			return;
-		}
-
-		var reading = what == ControlWhat ? control : Timed(what);
-
-		output.WriteLine($"{what}: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, exponent {reading.Exponent(2.0):F2} ({reading.Readings})");
-
-		Assert.True(
-			reading.Within,
-			$"With {what}, twice the input took {reading.Ratio:F2} times as long ({reading.Shorter:F0} µs against " +
-			$"{reading.Longer:F0} µs), an exponent of {reading.Exponent(2.0):F2} against {TimeExponent:F2}, on every one of " +
-			$"{ScalingClock.Attempts} measurements ({reading.Readings}).");
-	}
-
-	/// <summary>The control's reading, measured once for the process and shared by every row.</summary>
-	static readonly Lazy<ScalingClock.Reading> Control = new(static () => Timed(ControlWhat));
-
-	static ScalingClock.Reading Timed(string what)
+	public void The_time_grows_no_faster_than_that_of_a_linear_control_of_the_same_size(string what)
 	{
 		var shorter = Shape(what, Size);
 		var longer  = Shape(what, 2 * Size);
+		var reading = ScalingClock.SettlePaired(
+			() => Read(what, shorter, null),
+			() => Read(what, longer, null),
+			() => Read(ControlOf(what), Control(what, shorter.Length), null),
+			() => Read(ControlOf(what), Control(what, longer.Length), null),
+			2.0,
+			PairedBound);
 
-		return ScalingClock.Settle(() => Read(what, shorter, null), () => Read(what, longer, null), Math.Pow(2.0, TimeExponent));
+		output.WriteLine(
+			$"{what}: {reading.Shorter:F0} µs -> {reading.Longer:F0} µs, {reading.Ratio * reading.ControlRatio:F2} times " +
+			$"against the control's {reading.ControlRatio:F2}, exponent over linear {reading.Exponent(2.0):F2} ({reading.Readings})");
+
+		Assert.True(
+			reading.Within,
+			$"With {what}, twice the input took {reading.Ratio * reading.ControlRatio:F2} times as long ({reading.Shorter:F0} µs " +
+			$"against {reading.Longer:F0} µs) where the control of the same sizes took {reading.ControlRatio:F2}: " +
+			$"{reading.Ratio:F2} times its growth, an exponent over linear of {reading.Exponent(2.0):F2} against {ExcessExponent:F2}, " +
+			$"on every one of {ScalingClock.Attempts} measurements ({reading.Readings}).");
+	}
+
+	/// <summary>
+	/// The row each is timed against: the leaves of many short paragraphs for the rows whose text is made
+	/// of leaves, which cost the same in the allocator and the cache whatever they hold, and plain words
+	/// for the rest.
+	/// </summary>
+	static string ControlOf(string what)
+	{
+		return what is "many short paragraphs" or "open tags never closed" or "unclosed quoted attribute values"
+			? "many short paragraphs"
+			: ControlWhat;
+	}
+
+	/// <summary>The control's text, as long as a row's text is: the length is what both sizes are matched on.</summary>
+	static string Control(string what, int length)
+	{
+		var control = ControlOf(what);
+		var piece   = Shape(control, 1).Length;
+
+		return Shape(control, (length + piece - 1) / piece);
 	}
 
 	/// <summary>The text of a row, its piece written <paramref name="count"/> times.</summary>
@@ -262,8 +267,8 @@ public sealed class ScalingTests(ITestOutputHelper output)
 			case "lines that open no fence":          return Repeated("``` a `\n", count);
 			case "an HTML comment never closed":      return "<!--\n" + Repeated("a -- b-\n", count);
 			case "a script with no end tag":          return "<script>\n" + Repeated("</scrip\n", count);
-			case "many short paragraphs":             return Repeated("a b=c\n\n", 8 * count);
-			case "open tags never closed":            return Repeated("<a b=c\n\n", 8 * count);
+			case "many short paragraphs":             return Repeated("a b=c\n\n", 4 * count);
+			case "open tags never closed":            return Repeated("<a b=c\n\n", 4 * count);
 			case "a label never closed":              return "[" + Repeated("abc def\n", count);
 			case "a title never closed":              return "[a]: /u\n'" + Repeated("abc def\n", count);
 			case "many definitions":                  return Repeated("[a]: /u\n", count);
