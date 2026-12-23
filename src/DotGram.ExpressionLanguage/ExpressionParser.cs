@@ -3080,7 +3080,8 @@ public static partial class ExpressionParser
 	internal static Expression Branched(Expression test, Expression then, Expression otherwise)
 	{
 		return Common(then, otherwise) is { } type
-			? Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!, type)
+			? Expression.Condition(
+				test, Unchained(Implicitly(then, type)!, type), Implicitly(otherwise, type)!, type)
 			: Expression.Condition(test, then, otherwise, typeof(void));
 	}
 
@@ -3125,8 +3126,50 @@ public static partial class ExpressionParser
 			return new Unchosen(test, then, otherwise);
 		}
 
-		return Expression.Condition(test, Implicitly(then, type)!, Implicitly(otherwise, type)!);
+		return Expression.Condition(
+			test, Unchained(Implicitly(then, type)!, type), Implicitly(otherwise, type)!);
 	}
+
+	/// <summary>
+	/// A conditional's first branch, held where it chains too many conditionals.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// A conditional of System.Linq.Expressions does not keep its type where both branches have
+	/// it: it answers <c>Type</c> by asking its first branch. So a <c>?:</c> written in the first
+	/// branch of another, n deep, asks n nodes for every type asked of the outermost, and every
+	/// level asks its first branch's type several times while it is built — here, where the
+	/// branches are typed, and in the API's own checks. The parse cost the square of the depth in
+	/// time and its length in memory: `b ? b ? … 1 : 2 : 2` 8,192 deep, 65 KB, took a third of a
+	/// second to accept and half a second to refuse, and a compile of the tree the square again.
+	/// The second branch does not chain, as the API takes nothing from it.
+	/// </para>
+	/// <para>
+	/// A branch that chains more than <see cref="LongestChain"/> of them is held in a conversion to the
+	/// type it already has: a node that keeps its type, so no chain is longer than that, and one
+	/// that compiles to nothing. A shorter chain, which is every conditional anybody writes, is
+	/// left as it was. Measured by the steps <c>Type</c> takes over the tree rather than by time.
+	/// </para>
+	/// </remarks>
+	static Expression Unchained(Expression branch, Type type)
+	{
+		var link = branch;
+
+		for (var depth = 0; link is ConditionalExpression conditional; depth++)
+		{
+			if (depth == LongestChain)
+				return Expression.Convert(branch, type);
+
+			link = conditional.IfTrue;
+		}
+
+		return branch;
+	}
+
+	/// <summary>
+	/// The most conditionals a first branch may chain before <see cref="Unchained"/> holds it.
+	/// </summary>
+	const int LongestChain = 32;
 
 	/// <summary>The one type two branches meet in, or null where they meet in none.</summary>
 	/// <remarks>
@@ -4060,6 +4103,19 @@ public static partial class ExpressionParser
 		/// </remarks>
 		List<Scope>? _scopes;
 
+		/// <summary>
+		/// The blocks in <see cref="_scopes"/>, each once, to tell one written down again.
+		/// </summary>
+		/// <remarks>
+		/// A body read again records every block inside it again, at the places it was recorded
+		/// at the first time, and so does every reading of a lambda nested in it. Kept, those
+		/// were most of the list: a nest of a thousand lambdas that say no types recorded some
+		/// 130,000 blocks, a thousand of them different, and each was put in its place in the
+		/// order of them by moving the ones after it — four billion moves, most of the time the
+		/// text took. A block already written down says nothing new, so it is not written again.
+		/// </remarks>
+		HashSet<Scope>? _recorded;
+
 		/// <summary>The variables of the lambda being read, in the order they were declared.</summary>
 		/// <remarks>
 		/// A <c>ParameterExpression</c> is an identity: the one made for <c>(int x)</c> has to
@@ -4099,9 +4155,14 @@ public static partial class ExpressionParser
 		/// <see cref="Rollback"/>.
 		/// </para>
 		/// </remarks>
+		internal long DebugScoped, DebugMoved, DebugMeanings, DebugRebuilt; // DEBUG
 		internal bool Scoped(SourceSpan span)
 		{
+			DebugScoped++; // DEBUG
 			var scope = new Scope(span.Start, span.Start + span.Length);
+
+			if (!(_recorded ??= []).Add(scope))
+				return true;
 
 			if (scope.From < _opened)
 				_opened = scope.From;
@@ -4129,9 +4190,12 @@ public static partial class ExpressionParser
 				}
 
 				ordered.Insert(low, scope);
+				DebugMoved += ordered.Count - low; // DEBUG
 
 				// The blocks after it move, and what was passed over from them may now pass over
-				// this one: forgotten, which costs no more than the move.
+				// this one: forgotten, which costs no more than the move. The move is a walk over
+				// the blocks as much as a lookup's is, and counted with them.
+				Places += ordered.Count - 1 - low;
 				if (_passing is { } passing && low < passing.Count)
 				{
 					passing.Insert(low, default);
@@ -4185,7 +4249,11 @@ public static partial class ExpressionParser
 		internal bool Awaits(Awaited[] parameters, SourceSpan at)
 		{
 			foreach (var one in parameters ?? throw new ArgumentNullException(nameof(parameters)))
+			{
 				Holds(Expression.Parameter(typeof(object), one.Name), one.Name, new SourceSpan(one.At, one.Name.Length));
+
+				(_parameters ??= []).Add(one.At);
+			}
 
 			var unsettled = _unsettled ??= [];
 			var pending   = new Pending(unsettled.Count, at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At));
@@ -4636,11 +4704,11 @@ public static partial class ExpressionParser
 		/// <para>
 		/// Here so that the property these indexes exist for can be ASSERTED, and not only timed:
 		/// a text of n blocks looks at a number of places proportional to n, and every defect
-		/// these indexes were built against made it proportional to n². The four places it is
-		/// counted are the four walks there are — a use looking back for its declaration, a block
+		/// these indexes were built against made it proportional to n². The five places it is
+		/// counted are the five walks there are — a use looking back for its declaration, a block
 		/// reading the declarations inside it, a position looking out for the block that holds it,
-		/// and the order of the blocks when it has to be worked out, which counts as the blocks it
-		/// reads.
+		/// the order of the blocks when it has to be worked out, which counts as the blocks it
+		/// reads, and a block put in its place in that order, which counts the blocks it moves.
 		/// </para>
 		/// <para>
 		/// A count is the instrument a scaling gate wants. A time needs a quiet machine and says
@@ -4652,11 +4720,11 @@ public static partial class ExpressionParser
 		/// <para>
 		/// <b>The cost, chosen and measured.</b> Eight bytes on every reading, which ship: a reading
 		/// is 240 bytes with this and 232 without (2026-09-26, allocated bytes over 100,000 of them),
-		/// and four increments on paths that already do a lookup or an array read. Bought so that the
-		/// scaling of a text of blocks is ASSERTED on any machine rather than timed on a quiet one,
-		/// after a time gate on the same property failed on CI at 1.69 for the runner's reasons. The
-		/// threshold beside it is free by measurement, the same 240 either way, since a fourth-word
-		/// field lands in padding the reading already had.
+		/// and an increment on each of the paths that already do a lookup, an array read or a move.
+		/// Bought so that the scaling of a text of blocks is ASSERTED on any machine rather than
+		/// timed on a quiet one, after a time gate on the same property failed on CI at 1.69 for the
+		/// runner's reasons. The threshold beside it is free by measurement, the same 240 either way,
+		/// since a fourth-word field lands in padding the reading already had.
 		/// </para>
 		/// </remarks>
 		internal long Places;
@@ -4738,10 +4806,27 @@ public static partial class ExpressionParser
 			if (Find(name, at) is not null)
 				return true;
 
-			Refuse(at.Start, NothingNamed(name));
+			if (_parameters is null || !_parameters.Contains(at.Start))
+				Refuse(at.Start, NothingNamed(name));
 
 			return false;
 		}
+
+		/// <summary>Where a lambda whose parameters say no types was read with a parameter, by any reading.</summary>
+		/// <remarks>
+		/// <para>
+		/// A word a reading took for such a parameter is no use of a name, and is not refused as one.
+		/// `xs.Select(a => a +)` reads `a => a +` as a lambda first, which fails at the `)`, and then
+		/// `a` as a name, which nothing declares there: the parse was refused with "nothing named 'a'
+		/// is declared here", pointing at the parameter, where what is wrong is the body.
+		/// </para>
+		/// <para>
+		/// Never taken back by <see cref="Rollback"/>: it is a fact about the text, a word with `=>`
+		/// after it, which no reading of it as a name gets past. A set rather than a list, since a
+		/// body read again declares its lambdas' parameters again.
+		/// </para>
+		/// </remarks>
+		HashSet<int>? _parameters;
 
 		/// <summary>An entry after a member initializer that is not one: refused, saying so.</summary>
 		/// <remarks>
@@ -4810,6 +4895,10 @@ public static partial class ExpressionParser
 			{
 				_holding = null;
 				_ordered = null;
+
+				// A block taken back may be read again, and is then new.
+				for (var index = at.Scopes; index < _scopes.Count; index++)
+					_recorded!.Remove(_scopes[index]);
 			}
 
 			// What a lookup passed over was worked out from those blocks and declarations too.
@@ -5494,6 +5583,7 @@ public static partial class ExpressionParser
 		/// </summary>
 		int Meanings(string name, out Type? first, out Type? second)
 		{
+			DebugMeanings++; // DEBUG
 			// A name longer than any type in reach means none, by any of the ways below
 			// (Loaded.Depth), and is not walked: the walk asks every prefix of it of every assembly,
 			// which for a generic name of n parts, refused only here, was the square of n.
@@ -5935,6 +6025,7 @@ public static partial class ExpressionParser
 
 			if (_ordered is null)
 			{
+				DebugRebuilt += scopes.Count; // DEBUG
 				Places += scopes.Count;
 
 				_passing = null;
