@@ -942,14 +942,36 @@ static partial class CSharpEmitter
 			if (!graph.Types.ContainsKey(rule))
 				continue;
 
-			foreach (var factory in FactoriesOf(graph, results, rule))
+			var factories = FactoriesOf(graph, results, rule);
+
+			for (var index = 0; index < factories.Count; index++)
 			{
+				var factory = factories[index];
+
+				// A list every reading builds without its factory (Machine.TakesListTogether)
+				// gets none: a method nothing calls is a warning in somebody else's build.
+				bool Uncalled(bool bytes)
+				{
+					var reading = machines.Where(compiled => compiled.Machine.BufferedBytes == bytes).ToList();
+
+					return reading.Count != 0 && reading.TrueForAll(compiled => compiled.Direct && compiled.Machine.TakesListTogether(rule, index));
+				}
+
 				locates |= factory.Located && !graph.LocationsPerCall && ((Node.Construct)factory.Of).How is Construction.Expression;
 
-				EmitFactory(file, graph, rule, factory, results, options.LineMap, options.SpanCaptures);
-				if (byteRules.Contains(rule))
+				var emitted = !Uncalled(bytes: false);
+
+				if (emitted)
+					EmitFactory(file, graph, rule, factory, results, options.LineMap, options.SpanCaptures);
+
+				if (byteRules.Contains(rule) && !Uncalled(bytes: true))
+				{
 					EmitFactory(file, graph, rule, factory with { Method = factory.BytesMethod }, results.ForBytes(), options.LineMap, true, true);
-				file.Line();
+					emitted = true;
+				}
+
+				if (emitted)
+					file.Line();
 			}
 		}
 

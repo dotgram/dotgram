@@ -18,9 +18,13 @@ sealed partial class Machine
 			return;
 
 		var stacks = new HashSet<string>(carriers.SelectMany(carrier => carrier.GatheredRequirements), StringComparer.Ordinal);
+		var listed = new HashSet<string>(carriers.SelectMany(carrier => carrier.ListedRequirements), StringComparer.Ordinal);
 
 		foreach (var carrier in carriers)
+		{
 			carrier.SharedRequirements = stacks;
+			carrier.SharedListed       = listed;
+		}
 	}
 
 	/// <summary>The class an immediate parser rents: only the stacks its readers require.</summary>
@@ -41,7 +45,11 @@ sealed partial class Machine
 	/// Whether a value type is a class, which decides how its stack is written to
 	/// (<see cref="Machine.IsReferenceType"/>); null treats every type as a struct.
 	/// </param>
-	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null)
+	/// <param name="listed">
+	/// The stacks a list is taken off together with the element read before its mark
+	/// (<see cref="ImmediateCarrier.ListedRequirements"/>); null where none is.
+	/// </param>
+	internal static string ImmediateValuesClass(IReadOnlyList<string> valueTypes, IReadOnlyCollection<string> stacks, string? stateType = null, bool markPositions = false, Func<string, bool>? isReference = null, IReadOnlyCollection<string>? listed = null)
 	{
 		var text = new StringBuilder();
 
@@ -190,14 +198,86 @@ sealed partial class Machine
 			text.Append("\t\tvar taken = Peek").Append(tag).Append("(from);\n\n");
 			text.Append("\t\tCount").Append(tag).Append(" = from;\n\n");
 			text.Append("\t\treturn taken;\n\t}\n\n");
+
+			// A list written `X & (sep & X)*` with no `=>`: the element read first and the rest
+			// pushed since the mark, in the one array that is the value, rather than the rest
+			// taken into an array of its own and copied once more behind the first.
+			if (listed is not null && listed.Contains(tag))
+			{
+				text.Append("\t/// <summary>The value read before the mark, then what was pushed since the mark, as one array, and the stack back at the mark.</summary>\n");
+				text.Append("\tinternal ").Append(type).Append("[] TakeAfter").Append(tag).Append('(').Append(type).Append(" first, int from)\n\t{\n");
+				text.Append("\t\tvar count = Count").Append(tag).Append(" - from;\n");
+				text.Append("\t\tvar taken = ").Append(Made("count + 1")).Append(";\n\n");
+				text.Append("\t\ttaken[0] = first;\n\n");
+				text.Append("\t\tif (count <= 8)\n\t\t{\n");
+				text.Append("\t\t\tfor (var index = 0; index < count; index++)\n");
+				text.Append("\t\t\t\ttaken[index + 1] = Stack").Append(tag).Append("[from + index];\n\t\t}\n");
+				text.Append("\t\telse\n");
+				text.Append("\t\t\tglobal::System.Array.Copy(Stack").Append(tag).Append(", from, taken, 1, count);\n\n");
+				text.Append("\t\tCount").Append(tag).Append(" = from;\n\n");
+				text.Append("\t\treturn taken;\n\t}\n\n");
+			}
+
 			text.Append("\t/// <summary>What was pushed since the mark, as one array, the stack left as it is.</summary>\n");
 			text.Append("\tinternal ").Append(type).Append("[] Peek").Append(tag).Append("(int from)\n\t{\n");
 			text.Append("\t\tvar count = Count").Append(tag).Append(" - from;\n\n");
 			text.Append("\t\tif (count == 0)\n\t\t\treturn global::System.Array.Empty<").Append(type).Append(">();\n\n");
 			text.Append("\t\tvar taken = ").Append(Made("count")).Append(";\n\n");
+
+			// A short list, which most are, is copied by a loop: below some ten elements the fixed
+			// cost of Array.Copy is more than the copy itself (a percent of the instructions of a
+			// query-language and of a PostgreSQL corpus, measured). TakeAfter does the same.
+			text.Append("\t\tif (count <= 8)\n\t\t{\n");
+			text.Append("\t\t\tfor (var index = 0; index < count; index++)\n");
+			text.Append("\t\t\t\ttaken[index] = Stack").Append(tag).Append("[from + index];\n\n");
+			text.Append("\t\t\treturn taken;\n\t\t}\n\n");
 			text.Append("\t\tglobal::System.Array.Copy(Stack").Append(tag).Append(", from, taken, 0, count);\n\n");
 			text.Append("\t\treturn taken;\n\t}\n\n");
 		}
+	}
+
+	/// <summary>
+	/// Whether the immediate reader builds this list without its factory: a list written
+	/// <c>X &amp; (sep &amp; X)*</c> with no <c>=&gt;</c> (§4.1 case 2), whose value is the first
+	/// element and then every element of the repetition.
+	/// </summary>
+	/// <remarks>
+	/// The factory counts those into an array of its own and copies in the one the repetition was
+	/// taken off the stack into; the reader takes the first and the rest together instead, into the
+	/// one array that is the value, filled once (<c>TakeAfter</c>). Only where that is all the
+	/// factory does: two members, both gathered, of the element's own type - no call spread in
+	/// place, none that may be absent and skipped - the first read once and always, a value or a
+	/// text cut where it was read, the second gathered across turns. Asked again where the
+	/// factories are written: one no reading calls is not written.
+	/// </remarks>
+	internal bool TakesListTogether(RuleSymbol rule, int factory)
+	{
+		if (!CarriesImmediately || factory < 0 || !_factories.TryGetValue(rule, out var factories) ||
+			factory >= factories.Count || IsExtent(rule) || IsStep(rule, factory) ||
+			_settings.Reread is { } reread && reread.Contains(rule))
+		{
+			return false;
+		}
+
+		var made    = factories[factory];
+		var members = DirectMembers(rule, factory);
+
+		if (made.Of is not Node.Construct { How: Construction.Sequence { Taken: var gathered } } ||
+			members is not [var first, var rest] ||
+			first.Shape is not (MemberShape.Record or MemberShape.Text) || rest.Shape != MemberShape.Records ||
+			first.Member is not { IsSequence: false, IsOptional: false, Element: null, Rule: { } single } ||
+			rest.Member is not { IsSequence: true, Element: null, Rule: { } repeated })
+		{
+			return false;
+		}
+
+		var element = _results.ValueOf(repeated);
+
+		return (gathered is null || gathered.Contains(first.Member.Name) && gathered.Contains(rest.Member.Name)) &&
+			single != rule && repeated != rule &&
+			_results.ValueOf(single) == element &&
+			_results.QualifiedOf(rule)?.TrimEnd('?') == element + "[]" &&
+			DirectArguments(rule, made, members, static () => "", static () => "", static () => "", static _ => "").Count == 2;
 	}
 
 	/// <summary>
@@ -252,8 +332,16 @@ sealed partial class Machine
 		// the stacks go back to the rule's marks all the same, or what it pushed is taken by
 		// whichever rule collects next.
 		readonly List<string> _drops = [];
+
+		// What the record takes off a stack, member by member, and from which mark: a list the
+		// reader takes together with its first element is taken from there (TakesListTogether).
+		readonly List<(DirectMember Member, string Stack, string From)> _collected = [];
 		internal readonly HashSet<string> GatheredRequirements = new(StringComparer.Ordinal);
 		internal IReadOnlyCollection<string>? SharedRequirements;
+
+		/// <summary>The stacks a list is taken off together with the element read before its mark.</summary>
+		internal readonly HashSet<string> ListedRequirements = new(StringComparer.Ordinal);
+		internal IReadOnlyCollection<string>? SharedListed;
 
 		// Requirements are collected while writing the rule bodies, before entries and
 		// reader fields. Sharing the generated store must not add needs to this reader.
@@ -850,8 +938,9 @@ sealed partial class Machine
 			_start   = start;
 			_end     = end;
 
-			_puts. Clear();
-			_drops.Clear();
+			_puts.     Clear();
+			_drops.    Clear();
+			_collected.Clear();
 
 			_accumulated = false;
 			_folded      = false;
@@ -1010,6 +1099,9 @@ sealed partial class Machine
 			_puts.Add((member, pairs ? $"{(joins ? "JoinedText_DotGram" : "Joined_DotGram")}({taken}, {(member.Member.IsOptional ? "true" : "false")})" : taken));
 			_drops.Add($"values.Count{stack} = {from}_{stack};");
 
+			if (!pairs)
+				_collected.Add((member, stack, from));
+
 			return "";
 		}
 
@@ -1134,6 +1226,21 @@ sealed partial class Machine
 			var arguments   = machine.DirectArguments(
 				rule, made, machine.DirectMembers(rule, _factory), Text, Span,
 				() => accumulated ? "fold" : "default!", Value);
+
+			// A list written `X & (sep & X)*` with no `=>`: the first element and the rest the
+			// rule pushed, taken off the stack together (TakesListTogether).
+			if (machine.TakesListTogether(rule, _factory))
+			{
+				var members = machine.DirectMembers(rule, _factory);
+				var taken   = _collected.Find(one => one.Member.Index == members[1].Index);
+
+				if (taken.Stack is null)
+					throw new InvalidOperationException($"The elements of '{rule.Name}' were never taken off a stack.");
+
+				ListedRequirements.Add(taken.Stack);
+
+				return $"{into} = values.TakeAfter{taken.Stack}({Value(members[0])}!, {taken.From}_{taken.Stack});";
+			}
 
 			var call = $"{made.Method}({string.Join(", ", arguments)})";
 
@@ -1350,7 +1457,7 @@ sealed partial class Machine
 
 		public override string RenderStore(IReadOnlyList<string> valueTypes, string? stateType)
 		{
-			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType);
+			return ImmediateValuesClass(valueTypes, SharedRequirements ?? GatheredRequirements, stateType, NamesMarks(machine._graph), machine.IsReferenceType, SharedListed ?? ListedRequirements);
 		}
 
 		/// <remarks>
