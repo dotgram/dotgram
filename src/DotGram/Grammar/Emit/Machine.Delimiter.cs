@@ -337,8 +337,9 @@ sealed partial class Machine
 	UntilScan? ThroughTurns(Node body)
 	{
 		// A body that is itself a character, or a lookahead before a character, is a run or an
-		// until scan of its own, read elsewhere.
-		if (OneCharacter(body) is not null || body is not (Node.Choice or Node.Sequence))
+		// until scan of its own, read elsewhere. A call of a rule that only recognizes is read as
+		// its body is (ReadsThrough): `Pchar*`, with `Pchar` a choice of its own.
+		if (OneCharacter(body) is not null || body is not (Node.Choice or Node.Sequence) && !ReadsThrough(body))
 			return null;
 
 		var longest = 1;
@@ -350,8 +351,8 @@ sealed partial class Machine
 
 		// Only where the class is what the loop mostly reads: the other turns begin with a few
 		// characters, an escape. A class of a few characters beside alternatives that begin with
-		// many — `(Pchar | '/' | '?')*` with `Pchar` a rule of its own — would be tested at every
-		// turn and seldom read past one.
+		// many would be tested at every turn and seldom read past one. A rule the turn calls is
+		// asked as its body (`(Pchar | '/' | '?')*`, whose other turns begin with `%` alone).
 		var others = 0;
 
 		if (FirstSets.Of(body, _graph) is not { IsKnown: true } begins)
@@ -388,6 +389,19 @@ sealed partial class Machine
 	/// <param name="quiet">Set where an alternative is tried, and refuses, before the one that reads.</param>
 	IReadOnlyList<CharRange>? Turns(Node node, ref int longest, ref bool quiet)
 	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+		{
+			var deepLongest = longest;
+			var deepQuiet   = quiet;
+			var deep        = DeepStack.Run(() => Turns(node, ref deepLongest, ref deepQuiet));
+
+			longest = deepLongest;
+			quiet   = deepQuiet;
+
+			return deep;
+		}
+
 		if (OneCharacter(node) is { } one)
 			return one;
 
@@ -395,6 +409,11 @@ sealed partial class Machine
 		{
 			case Node.Sequence([var only]):
 				return Turns(only, ref longest, ref quiet);
+
+			// A call of a rule that only recognizes turns as its body does: what the call adds is
+			// the rule's entry, which keeps nothing and says nothing of its own.
+			case Node.Call(var called, _) when ReadsThrough(node):
+				return Turns(_graph.Bodies[called], ref longest, ref quiet);
 
 			// Looks that refuse before a character: a turn the looks admit where none of what they
 			// refuse can begin.
@@ -459,6 +478,27 @@ sealed partial class Machine
 	}
 
 	/// <summary>
+	/// Whether a node is a call that <see cref="Turns"/> reads as the body of the rule it calls:
+	/// <c>Pchar</c> in <c>(Pchar | '/' | '?')*</c>.
+	/// </summary>
+	/// <remarks>
+	/// A turn that calls such a rule and the same turn with the rule's body written in its place
+	/// read the same characters and leave the same behind: the rule has a body and hands no
+	/// arguments, builds no value, says no refusal of its own in its name (§4's <c>on fail</c>),
+	/// does not reach itself, and only recognizes (<see cref="OnlyRecognizes(Node, ref int)"/>).
+	/// What a turn of its body tried and refused before the alternative that read is the body's
+	/// own question, answered as for a choice written in place.
+	/// </remarks>
+	bool ReadsThrough(Node node)
+	{
+		var longest = 1;
+
+		return node is Node.Call(var rule, { Count: 0 }) && _graph.Bodies.ContainsKey(rule) &&
+			!_graph.BuildsValue(rule) && SaysOf(rule) is null && !_graph.Recursive.Contains(rule) &&
+			OnlyRecognizes(node, ref longest);
+	}
+
+	/// <summary>
 	/// The characters trying a node reads first: what it begins with, and what the looks before its
 	/// first item begin with, which they read at a character the node cannot begin with.
 	/// </summary>
@@ -490,6 +530,10 @@ sealed partial class Machine
 
 				return touched;
 			}
+
+			// A call read as its body (Turns) touches what the body does, its looks included.
+			case Node.Call(var called, _) when ReadsThrough(node):
+				return FirstSets.Of(node, _graph).Or(Touches(_graph.Bodies[called]));
 
 			default:
 				return FirstSets.Of(node, _graph);

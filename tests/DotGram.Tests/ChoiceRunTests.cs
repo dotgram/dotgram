@@ -110,6 +110,32 @@ public sealed class ChoiceRunTests
 			"\"ab\\ ()", null,
 			["\"\"", "\"ab\"", "\"a\\\"b\"", "\"a\\", "\"ab", "(\"a\")"]),
 
+		// A turn that calls a rule that only recognizes is read as the rule's body: URI's
+		// `(Pchar | '/' | '?')*`, whose alternatives refuse before the class that reads.
+		new("called choice",
+			"""
+			Pchar = ['a'..'z' | '0'..'9' | '-'] | Pct | ['!' | '$'] | ':' | '@'
+			Pct   = '%' & Hex & Hex
+			Hex   = ['0'..'9' | 'a'..'f']
+			Body  = (Pchar{G} | '/' | '?')*
+			Start : @int = b: Body & '#' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"a-%1f!:@/?#()\u00e9", "class",
+			["#", "a/b?c#", "a%1fb#", "a%1#", "a%#", "a%1g#", "!$:@#", "a\u00e9#", "a b#", "abc", "(a#)"]),
+
+		// A class and an escape of two characters, called by a loop of its own: the stops are few,
+		// and searched for.
+		new("called escape",
+			"""
+			Char  = [^ '\'' | '\\'] | "\\'"
+			Body  = (Char{G})*
+			Start : @int = '\'' & b: Body & '\'' => @(b.Length)
+			      | '(' & inner: Start & ')' => @(inner)
+			""",
+			"'a\\()", "search",
+			["''", "'ab'", "'a\\'b'", "'a\\'", "'\\''", "'ab", "'a\\", "'a\\b'", "('a')"]),
+
 		new("plus",
 			"""
 			Body  = (['a'..'z']{G} | '-' & ['0'..'9'])+
