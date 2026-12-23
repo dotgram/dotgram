@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -25,7 +26,7 @@ public sealed class CompileCancellationTests
 	/// <summary>
 	/// A tower of left-recursive precedence levels, each its own operator, over parentheses, digits
 	/// and a word nobody else spells, so that no compile kept from another test can answer for it. At
-	/// twelve levels it compiles for tens of seconds: what a stop that is not asked for looks like.
+	/// twelve levels it compiles for over a minute: what a stop that is not asked for looks like.
 	/// </summary>
 	internal static string Tower(int levels)
 	{
@@ -58,6 +59,41 @@ public sealed class CompileCancellationTests
 		Assert.Equal(cancellation.Token, thrown.CancellationToken);
 		Assert.True(cancellation.IsCancellationRequested);
 		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
+
+		// Stopped inside the emitter, which leaves nothing of the file it was writing on the thread.
+		Assert.Null(Ambient.Current.Emission);
+		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
+	}
+
+	/// <summary>
+	/// A cancel that comes between two stages is seen at the start of the next, not only in the loops: told
+	/// once the grammar is bound, the compile ends before it is normalized; told once the analyses are done,
+	/// it ends before anything is emitted.
+	/// </summary>
+	[Theory]
+	[InlineData("bound")]
+	[InlineData("analysed")]
+	public void A_cancel_between_stages_ends_the_compile_at_the_next_stage(string when)
+	{
+		using var cancellation = new CancellationTokenSource();
+
+		var options = new GramCompilerOptions { CancellationToken = cancellation.Token };
+
+		if (when == "bound")
+			options.Bound = _ => cancellation.Cancel();
+		else
+			options.SharedRecursionSearched = _ => cancellation.Cancel();
+
+		var thrown = Assert.ThrowsAny<OperationCanceledException>(() => GramCompiler.Compile("Start = 'a' & Start | 'b'\nparse Start", options));
+
+		Assert.Equal(cancellation.Token, thrown.CancellationToken);
+
+		// Thrown by the compiler between its stages, and by none of the loops below it.
+		var thrower = thrown.StackTrace!.Split('\n')
+			.Select(static line => line.Trim())
+			.First(static line => !line.StartsWith("at System.", StringComparison.Ordinal));
+
+		Assert.StartsWith("at DotGram.Grammar.GramCompiler.Compile(", thrower, StringComparison.Ordinal);
 	}
 
 	[Fact]

@@ -42,7 +42,20 @@ static partial class GramCompiler
 		var language = options.Language is CSharpLanguage given ? given.WithHost(options.Host)
 			: options.Language ?? new CSharpLanguage(options.SymbolResolver, options.CSharpScanner, options.Host);
 
-		return Compile(language, grammarText, options);
+		// What the file being emitted gathers is the emitter's until the file is written. A compile the
+		// token ends leaves the emitter in the middle of one, and what it had gathered is not kept on
+		// the thread past the compile.
+		var ambient  = Ambient.Current;
+		var emission = ambient.Emission;
+
+		try
+		{
+			return Compile(language, grammarText, options);
+		}
+		finally
+		{
+			ambient.Emission = emission;
+		}
 	}
 
 	/// <summary>

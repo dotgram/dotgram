@@ -228,10 +228,10 @@ public sealed class ProtocolTests
 		var options = new ServerOptions
 		{
 			CSharp  = false,
-			Analyze = (text, context, quiet, clock) =>
+			Analyze = (text, context, quiet, clock, cancellationToken) =>
 			{
 				release.Wait(LspClient.Timeout);
-				return GramAnalysisSession.Analyze(text, context, quiet, clock);
+				return GramAnalysisSession.Analyze(text, context, quiet, clock, cancellationToken);
 			},
 		};
 
@@ -416,11 +416,11 @@ public sealed class ProtocolTests
 		var options  = new ServerOptions
 		{
 			CSharp  = false,
-			Analyze = (text, context, quiet, clock) =>
+			Analyze = (text, context, quiet, clock, cancellationToken) =>
 			{
 				Interlocked.Increment(ref analyses);
 				hold.Wait(LspClient.Timeout);
-				return GramAnalysisSession.Analyze(text, context, quiet, clock);
+				return GramAnalysisSession.Analyze(text, context, quiet, clock, cancellationToken);
 			},
 		};
 
@@ -468,10 +468,10 @@ public sealed class ProtocolTests
 		var options = new ServerOptions
 		{
 			CSharp  = false,
-			Analyze = (text, context, quiet, clock) =>
+			Analyze = (text, context, quiet, clock, cancellationToken) =>
 			{
 				hold.Wait(LspClient.Timeout);
-				return GramAnalysisSession.Analyze(text, context, quiet, clock);
+				return GramAnalysisSession.Analyze(text, context, quiet, clock, cancellationToken);
 			},
 		};
 
@@ -530,13 +530,13 @@ public sealed class ProtocolTests
 		var options  = new ServerOptions
 		{
 			CSharp  = false,
-			Analyze = (text, context, quiet, clock) =>
+			Analyze = (text, context, quiet, clock, cancellationToken) =>
 			{
 				// The first analysis is the compiler's; the next, of the edited version, is held.
 				if (Interlocked.Increment(ref analyses) > 1)
 					hold.Wait(LspClient.Timeout);
 
-				return GramAnalysisSession.Analyze(text, context, quiet, clock);
+				return GramAnalysisSession.Analyze(text, context, quiet, clock, cancellationToken);
 			},
 		};
 

@@ -36,10 +36,10 @@ public sealed class WaitTests
 		var options = new ServerOptions
 		{
 			CSharp  = false,
-			Analyze = static (text, context, quiet, clock) =>
+			Analyze = static (text, context, quiet, clock, cancellationToken) =>
 			{
 				Thread.Sleep(Patience * 5);
-				return GramAnalysisSession.Analyze(text, context, quiet, clock);
+				return GramAnalysisSession.Analyze(text, context, quiet, clock, cancellationToken);
 			},
 		};
 

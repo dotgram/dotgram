@@ -368,12 +368,10 @@ sealed class GramAnalysisSession<TVersion> where TVersion : class
 	/// <param name="analyze">What analyses a text; <see cref="GramAnalysisSession.Analyze(string, StandaloneGrammarContext?, bool, GramAnalysisClock?, CancellationToken)"/> where null. A test's hook.</param>
 	internal GramAnalysisSession(
 		IGramAnalysisHost<TVersion> host,
-		Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis>? analyze)
+		Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis>? analyze)
 	{
 		_host    = host;
-		_analyze = analyze is null
-			? GramAnalysisSession.Analyze
-			: (text, context, suppressed, clock, _) => analyze(text, context, suppressed, clock);
+		_analyze = analyze ?? GramAnalysisSession.Analyze;
 	}
 
 	/// <summary>A version's analysis is ready, or the version's carried-over one is: ask for it again.</summary>
@@ -681,9 +679,27 @@ sealed class GramAnalysisSession<TVersion> where TVersion : class
 						_host.Scheduler.Now - _followedSince < GramAnalysisSession.SettleMilliseconds;
 				}
 
-				var text     = _host.Text(snapshot);
-				var clock    = GramAnalysisClock.Start();
-				var analysis = _analyze(text, context, suppressContextDiagnostics, clock, cancellationToken);
+				var text  = _host.Text(snapshot);
+				var clock = GramAnalysisClock.Start();
+
+				StandaloneAnalysis analysis;
+
+				try
+				{
+					analysis = _analyze(text, context, suppressContextDiagnostics, clock, cancellationToken);
+				}
+				catch (OperationCanceledException exception) when (GramFailures.Canceled(exception, cancellationToken))
+				{
+					// Cut short by the edit that replaced it: not shown, and still counted as work done.
+					clock.Stop();
+					GramAnalysisSession.Raise(
+						Analyzed,
+						clock.Timing(text.Length + (context?.AnalysisTail.Length ?? 0), published: false),
+						_host.Report,
+						"Grammar analysis timing notification");
+
+					throw;
+				}
 
 				clock.Stop();
 

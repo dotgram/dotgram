@@ -236,7 +236,7 @@ public sealed class CompileCacheTests
 		Assert.True(
 			stopped.Elapsed < CompileCancellationTests.Bound,
 			$"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
-		Assert.DoesNotContain(Kept(), parser => parser.Contains(name, StringComparison.Ordinal));
+		Assert.DoesNotContain(name, Kept());
 	}
 
 	// ── The cache itself ─────────────────────────────────────────────────────────
@@ -409,7 +409,11 @@ public sealed class CompileCacheTests
 		Assert.Fail($"No kept parser for {name}.");
 	}
 
-	/// <summary>The text of every parser the generator keeps, read through reflection as <see cref="Tamper"/> reads it.</summary>
+	/// <summary>
+	/// The host of every entry the generator keeps, by the class name its grammar was read for, read through
+	/// reflection as <see cref="Tamper"/> reads the cache: an entry is found whatever its parser holds,
+	/// a parser with no text among them.
+	/// </summary>
 	static List<string> Kept()
 	{
 		var cache   = typeof(GramGenerator).GetField("Compiled", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -418,10 +422,11 @@ public sealed class CompileCacheTests
 
 		foreach (var pair in entries)
 		{
-			var entry  = pair.GetType().GetProperty("Value")!.GetValue(pair)!;
-			var parser = entry.GetType().GetField("Value")!.GetValue(entry)!;
+			var key     = pair.GetType().GetProperty("Key")!.GetValue(pair)!;
+			var grammar = key.GetType().GetProperty("Grammar")!.GetValue(key)!;
+			var host    = grammar.GetType().GetProperty("Host")!.GetValue(grammar)!;
 
-			texts.Add((string?)parser.GetType().GetProperty("Text")!.GetValue(parser) ?? "");
+			texts.Add((string?)host.GetType().GetProperty("ClassName")!.GetValue(host) ?? "");
 		}
 
 		return texts;

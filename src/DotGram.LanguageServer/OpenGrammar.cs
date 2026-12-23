@@ -571,7 +571,7 @@ interface IGrammarServices
 	IIncludedGrammarStore Store { get; }
 
 	/// <summary>The analysis to run instead of the compiler's; a test's hook, null otherwise.</summary>
-	Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, StandaloneAnalysis>? Analyze { get; }
+	Func<string, StandaloneGrammarContext?, bool, GramAnalysisClock, CancellationToken, StandaloneAnalysis>? Analyze { get; }
 
 	Task<StandaloneGrammarResolution> ResolveAsync(string filePath, CancellationToken cancellationToken);
 

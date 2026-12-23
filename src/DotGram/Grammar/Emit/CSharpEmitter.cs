@@ -1039,10 +1039,16 @@ static partial class CSharpEmitter
 		var streamedParts = new Dictionary<(RuleSymbol Rule, int Stage), (string Name, int Entry)>();
 		var streamedSyncs = new Dictionary<RuleSymbol, (string Name, int Entry)>();
 
+		var cancellation = Ambient.Current.Cancellation;
+
 		foreach (var compiled in machines)
+		{
+			cancellation.ThrowIfCancellationRequested();
+
 			EmitRecognizers(
 				file, graph, results, compiled,
 				continuationProbes, streamedParts, streamedSyncs, overKinds);
+		}
 
 
 		// `parse` demands the input end. Asking the rule and then checking would leave it
