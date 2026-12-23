@@ -2740,6 +2740,9 @@ sealed partial class Machine
 				}
 			}
 
+			if (!materialize && !whole && lead is null)
+				ExtentMeasured(file, root, engine, entry.ToString(System.Globalization.CultureInfo.InvariantCulture), enginePower);
+
 			file.Line(
 				$"var end = {engine}(text, {(lead is null ? "pos" : "began")}, {entry}, {ValueRule(root)}{enginePower}, " +
 				$"{(whole ? "true" : "false")}, {(materialize ? "true" : "false")}{InputArgument}{TokensArgument}{ContextArgument}{ReadingArgument}, ref failure, out {recognized});");
@@ -2952,6 +2955,8 @@ sealed partial class Machine
 				if (_usesCompleted)
 					file.Line("var completedCall = -1;");
 
+				ExtentLocals(file);
+
 				// Declared only where a written state reads or writes it: a rule every
 				// call of which was compiled as a site leaves its own states unreachable,
 				// and an unused local is a warning in somebody else's build.
@@ -3078,6 +3083,8 @@ sealed partial class Machine
 					"global::System.Diagnostics.Debug.Assert(" +
 					"returned.Kind == ParserEntry.Call || returned.Kind == ParserEntry.Completed);");
 
+				ExtentReturned(file);
+
 				if (Tracing is not null)
 					file.Line("failure.Trace?.Returned(call, p);");
 				file.Line("state = returned.State;");
@@ -3186,6 +3193,9 @@ sealed partial class Machine
 				file.Line("Fail:");
 
 				CountStep(file);
+
+				if (RemembersExtents)
+					file.Line("if (p > high) high = p;");
 
 				// The calls open where the failure was (below), read before anything is skipped.
 				if (_saidOnFail.Count > 0)
@@ -3684,7 +3694,13 @@ sealed partial class Machine
 				file.Line($"S{Number(i + First)}:");
 
 			using (file.Block(""))
+			{
+				// How far the reading stood is kept wherever a state begins: what a state reads it reads forward.
+				if (dispatched && RemembersExtents)
+					file.Line("if (p > high) high = p;");
+
 				file.Write(body);
+			}
 		}
 	}
 
@@ -4439,7 +4455,12 @@ sealed partial class Machine
 				var reports = ScannerReports(rule);
 				var state   = Reserve(out var atFirst);
 
+				ExtentScanAhead(atFirst, rule);
 				atFirst.Line($"var scannedFirst = {Scanning(rule, $"{first}(text, p{ScannerArgumentsOf(rule)}{(reports ? ", out var scanReached" : "")})")};");
+
+				if (reports)
+					ExtentScanned(atFirst);
+
 				atFirst.Line($"if (scannedFirst >= 0{(reports ? " && scanReached <= scannedFirst" : "")}) {{ p = scannedFirst; goto {Label(atFirst, next)}; }}");
 				atFirst.Line($"goto {Label(atFirst, inPlace)};");
 
@@ -4472,16 +4493,25 @@ sealed partial class Machine
 							? inside
 							: _graph.Bodies[rule]))
 					{
+						ExtentScanAhead(atScan, rule);
 						atScan.Line($"p = {Scanning(rule, $"{scanner}(text, p{ScannerArgumentsOf(rule)}{reached})")};");
 
 						if (reports)
+						{
+							ExtentScanned(atScan);
 							RecordReached(atScan, node, DeclareExpected([Named(rule)]));
+						}
 					}
 					else
 					{
 						var arrayName = DeclareExpected([Named(rule)]);
 
+						ExtentScanAhead(atScan, rule);
 						atScan.Line($"var scanned = {Scanning(rule, $"{scanner}(text, p{ScannerArgumentsOf(rule)}{reached})")};");
+
+						if (reports)
+							ExtentScanned(atScan);
+
 						atScan.Line("if (scanned < 0)");
 
 						using (atScan.Block(""))
@@ -4593,6 +4623,10 @@ sealed partial class Machine
 					? (_graph.Powers.TryGetValue(node, out var requested) ? requested : 0)
 					: 0;
 
+				// A call nothing reads the value of, of a rule whose ending may be remembered (Machine.Extents.cs).
+				if (ExtentSite(node, rule, saying, CountsSeam && SeamRoots.Contains(rule)))
+					ExtentAsked(writer, node, rule, next);
+
 				if (node is Node.Call(_, { Count: 0 }) && ScalarScanner(rule) is { } scalar)
 				{
 					_usesCompleted = true;
@@ -4657,6 +4691,7 @@ sealed partial class Machine
 				// where there is one, is recovered later by re-invoking the method against
 				// the recorded start position (Machine.Materialization.cs), not trusted from
 				// a call that may run on an abandoned path.
+				ExtentUnknown(writer);
 				writer.Line($"if (!{ExternalCall(external, "p", external.HasValue ? "_" : null)}) {{ {Cleared()} goto {Label(writer, _fail)}; }}");
 				writer.Line($"goto {Label(writer, next)};");
 
@@ -5230,6 +5265,8 @@ sealed partial class Machine
 							atAsk.Line($"if (!({asked}))");
 							using (atAsk.Block(""))
 								EmitLookRefusal(atAsk, node, askedName);
+
+							ExtentLooked(atAsk);
 						}
 						else
 						{
@@ -5237,8 +5274,12 @@ sealed partial class Machine
 							{
 								atAsk.Line($"c = {ReadAt("p")};");
 								atAsk.Line($"if ({asked})");
+
 								using (atAsk.Block(""))
+								{
+									ExtentLooked(atAsk);
 									EmitLookRefusal(atAsk, node, askedName);
+								}
 							}
 
 						}
@@ -11227,6 +11268,8 @@ sealed partial class Machine
 	void EmitTerminalFailure(Writer writer, int fail, string arrayName)
 	{
 		_expectedUsed.Add(arrayName);
+
+		ExtentStood(writer);
 
 		// Inside the trivia, and what it calls, a refusal is recorded only where the input ran out
 		// (§7.5): elsewhere it goes to Fail: with the sentinel, and the parse answers from the rule

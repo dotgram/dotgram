@@ -235,7 +235,7 @@ sealed partial class Machine
 	/// stamp here, so a reader under a version keeps none of them.
 	/// </para>
 	/// </remarks>
-	internal bool Versioned => _settings.MemoisesUnderVersion && OverKinds && _graph.Context is not null && Tracing is null;
+	internal bool Versioned => _settings.MemoisesUnderVersion && OverKinds && _graph.Context is not null && UsesContext && Tracing is null;
 
 	/// <summary>Whether what a version answers is read again and held to the reading (<see cref="GramCompilerOptions.CheckRemembered"/>).</summary>
 	bool ChecksVersioned => Versioned && _settings.ChecksRemembered;

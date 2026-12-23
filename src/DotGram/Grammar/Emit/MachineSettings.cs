@@ -205,6 +205,9 @@ sealed record MachineSettings
 	/// <summary>Whether a lexical machine's engine remembers where its token rules ended (<see cref="GramCompilerOptions.RememberExtents"/>).</summary>
 	public bool RemembersExtents { get; init; }
 
+	/// <summary>The rules whose endings a lexical machine's engine remembers: those the lexer measures the rest of a terminal by.</summary>
+	public IReadOnlyList<RuleSymbol>? ExtentRules { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

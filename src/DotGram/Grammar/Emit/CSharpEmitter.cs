@@ -625,6 +625,12 @@ static partial class CSharpEmitter
 					ExpectedSets = expectedSets,
 					// The failure of a trace build has no place for how far a quiet reading got.
 					KeepsDoors   = tracing is null,
+					CountsRules  = options.CountRules,
+
+					// Where the rules that measure a token ended, remembered for the source (Machine.Extents.cs).
+					RemembersExtents = options.RememberExtents && tracing is null,
+					ChecksRemembered = options.CheckRemembered,
+					ExtentRules      = Measuring(lexical),
 				})
 			: null;
 
@@ -8116,6 +8122,12 @@ file.Line("return spare;");
 		if (scanners.Length > 0)
 		{
 			file.Write(scanners);
+			file.Line();
+		}
+
+		if (valuing.RenderExtents() is { Length: > 0 } extents)
+		{
+			file.Write(extents);
 			file.Line();
 		}
 
