@@ -2245,6 +2245,14 @@ namespace DotGram.Snapshots
 
 				var taken = new int[count];
 
+				if (count <= 8)
+				{
+					for (var index = 0; index < count; index++)
+						taken[index] = Stack0[from + index];
+
+					return taken;
+				}
+
 				global::System.Array.Copy(Stack0, from, taken, 0, count);
 
 				return taken;
