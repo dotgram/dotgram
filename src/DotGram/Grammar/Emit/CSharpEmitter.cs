@@ -400,6 +400,9 @@ static partial class CSharpEmitter
 			UnitBudget           = options.MemoUnitBudget,
 			MeasuresUnitWork     = options.MeasureUnitWork,
 			MemoisesWhileLooking = options.MemoiseWhileLooking,
+			MemoisesUnderVersion = options.MemoiseUnderVersion,
+			ChecksRemembered     = options.CheckRemembered,
+			RemembersExtents     = options.RememberExtents,
 			SharedChoices        = sharedChoices,
 		};
 
@@ -1549,11 +1552,16 @@ static partial class CSharpEmitter
 			var units    = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits);
 			var measured = machines.Exists(static compiled => compiled.Direct && compiled.Machine.MeasuresUnitWork);
 
-			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
+			// The stamps beside the memo, where some reader remembers under its context's version, and the stamp in
+			// the key of a unit. Every reader over tokens of one grammar is under a version or none is.
+			var stamps  = machines.Exists(static compiled => compiled.Direct && compiled.Machine.Memoises && compiled.Machine.Versioned);
+			var stamped = machines.Exists(static compiled => compiled.Direct && compiled.Machine.WritesUnits && compiled.Machine.Versioned);
+
+			file.Write(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(Region(regioned, "units", units), "looked", looked), "nolooked", !looked), "marks", graph.State is not null), "memo", memoises), "stamps", stamps), "kept", keeps), "expectations", expectations), "turn", turns), "noturn", !turns), "furthest", furthest), "places", places), "placechain", chains), "sealskip", seals), "nosealskip", !seals), "named", named), "namedkinds", namedKinds), "gave", gave), "tiedhere", named || gave)
 				.Replace("/*DEEPER*/", DeeperSpares.ToString(System.Globalization.CultureInfo.InvariantCulture))
-				.Replace("\t/*UNITS*/", (MemoUnitsSupport + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
+				.Replace("\t/*UNITS*/", ((stamped ? MemoUnitsStamped : MemoUnitsSupport) + (measured ? MemoUnitsMeasuredEnd : MemoUnitsEnd)).TrimEnd('\r', '\n'))
 				.Replace("/*TIEDHERE*/", Machine.TiedHere)
-				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
+				.Replace("/*MEMOROOM*/", memoises ? " + ways.Memo.Length * 2L" + (stamps ? " + ways.MemoStamps.Length" : "") + (keeps ? " + ways.Kept.Length + ways.KeptValues.Length * 2L" : "") : "")
 				.Replace("/*PLACESROOM*/", places ? " + ways.Places.Length" : "")
 				.Replace("/*SKIPROOM*/", seals ? " + ways.Skip.Length" : "")
 				// Two integers a way on the tape, and two more beside it where the places are kept.

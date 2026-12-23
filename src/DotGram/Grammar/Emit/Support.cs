@@ -3920,6 +3920,21 @@ static partial class CSharpEmitter
 				MemoAt = at;
 			}
 			// </memo>
+			// <stamps>
+			/// <summary>The version of the context each word of <see cref="Memo"/> was written under (Machine.Memo.cs, "Under a version").</summary>
+			internal int[] MemoStamps = new int[0];
+
+			/// <summary>Room for a stamp a word of the memo.</summary>
+			/// <remarks>
+			/// What an earlier reading stamped is left: a word is cleared before a reading reads it, and a stamp over a
+			/// cleared word answers nothing, whichever version it says.
+			/// </remarks>
+			internal void Stamp()
+			{
+				if (MemoStamps.Length < Memo.Length)
+					MemoStamps = new int[Memo.Length];
+			}
+			// </stamps>
 			// <kept>
 			/// <summary>
 			/// Where each rule a reader remembers the successes of ended, and what it left: two integers a

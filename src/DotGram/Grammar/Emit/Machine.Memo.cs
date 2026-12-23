@@ -215,6 +215,81 @@ sealed partial class Machine
 	/// </summary>
 	bool MemoisesWhileLooking => _settings.MemoisesWhileLooking;
 
+	/// <summary>
+	/// Whether this machine's reader remembers under its context's version
+	/// (<see cref="GramCompilerOptions.MemoiseUnderVersion"/>): a reader over tokens of a grammar that declares a
+	/// context, and not a trace build, which says what it entered and left.
+	/// </summary>
+	/// <remarks>
+	/// <para>
+	/// <b>Under a version.</b> A rule that reaches a hook naming the context reads more than its position says, so a
+	/// reader that knows nothing of the context remembers nothing of it. A context that counts its own changes says
+	/// the rest: a rule entered under one version and failing under the same one read a context that did not change
+	/// while it was read, and fails again wherever it is entered at that position while the version is still that
+	/// one. So the failure is written down with the version, a stamp a word of the memo, and answers only a reading
+	/// that finds the stamp it holds; a word written under another version is cleared by the write that finds it.
+	/// </para>
+	/// <para>
+	/// The entries of the recursion, and the units where a build asks for them (Machine.MemoUnits.cs), whose key takes
+	/// the stamp as one more part. A cell holds what a rule left and a look's pair what it marked, and neither has a
+	/// stamp here, so a reader under a version keeps none of them.
+	/// </para>
+	/// </remarks>
+	internal bool Versioned => _settings.MemoisesUnderVersion && OverKinds && _graph.Context is not null && Tracing is null;
+
+	/// <summary>Whether what a version answers is read again and held to the reading (<see cref="GramCompilerOptions.CheckRemembered"/>).</summary>
+	bool ChecksVersioned => Versioned && _settings.ChecksRemembered;
+
+	/// <summary>The context's version, as the C# a rule's method reads it by.</summary>
+	const string VersionNow = "context.Version";
+
+	/// <summary>
+	/// Which of its constructions the reader runs where it stands, as the C# of three bits, or nothing where it runs
+	/// them all wherever it stands.
+	/// </summary>
+	/// <remarks>
+	/// A reader that builds as it reads leaves a construction out while an exception one threw is held, and inside a
+	/// call whose value nothing reads, and runs it all the same inside a call whose value a guard asks for
+	/// (Machine.Immediate.cs). A construction may write what a guard reads, so the same rule entered at the same place
+	/// under the same version may fail where its constructions run and not where they do not, or the other way about.
+	/// The three are therefore part of what a failure is remembered under: it answers only an entry that stands as the
+	/// one that failed stood.
+	/// </remarks>
+	string? Standing
+	{
+		get
+		{
+			if (Carrier is not ImmediateCarrier immediate)
+				return null;
+
+			var standing = new List<string>();
+
+			if (immediate.Holds)
+				standing.Add("(faults != 0 ? 1 : 0)");
+
+			if (immediate.Asks)
+				standing.Add("(asking != 0 ? 2 : 0)");
+
+			if (immediate.Unbuilding)
+				standing.Add("(unbuilt != 0 ? 4 : 0)");
+
+			return standing.Count == 0 ? null : string.Join(" | ", standing);
+		}
+	}
+
+	/// <summary>What a failure under a version is remembered under, as C#: the version, with how the reader stands beside it (<see cref="Standing"/>).</summary>
+	string StampNow => Standing is { } standing ? $"({VersionNow} << 3 | {standing})" : VersionNow;
+
+	/// <summary>Whether the version is still the one something was entered under, as C#: nothing was written while it was read.</summary>
+	/// <param name="entered">The local that holds what it was entered under (<see cref="StampNow"/>).</param>
+	string StampStands(string entered)
+	{
+		return Standing is null ? $"{VersionNow} == {entered}" : $"{VersionNow} == {entered} >> 3";
+	}
+
+	/// <summary>Whether the reach is being asked for the entries a version stands over: a hook that names the context refuses none of them.</summary>
+	bool _underVersion;
+
 	/// <summary>How many runs of marks the reader keeps after its cells: one a rule remembered while looking, or one a look's pair.</summary>
 	int MarkRuns => Marked ? _looked.Count : _lookMarks.Count;
 
@@ -594,7 +669,12 @@ sealed partial class Machine
 			ReadsRecovery ? "recover" :
 			null;
 
+		// Under a version a hook that names the context refuses nothing: the stamp answers for it.
+		_underVersion = Versioned;
+
 		var reach = whole is null ? MemoReach(rules) : null;
+
+		_underVersion = false;
 
 		foreach (var rule in candidates)
 		{
@@ -637,7 +717,7 @@ sealed partial class Machine
 	/// </remarks>
 	void ChooseLooked(IReadOnlyList<RuleSymbol> rules)
 	{
-		if (!MemoisesWhileLooking || _memo.Count == 0 || !_looks || Tracing is not null)
+		if (!MemoisesWhileLooking || _memo.Count == 0 || !_looks || Tracing is not null || Versioned)
 			return;
 
 		var inside = new HashSet<RuleSymbol>();
@@ -718,7 +798,7 @@ sealed partial class Machine
 		_lookCells.Clear();
 		_lookMarks.Clear();
 
-		if (SharedChoices is null || reach is null || !MemoisesSuccesses || Tracing is not null || Carrier is not ImmediateCarrier { Holds: false })
+		if (SharedChoices is null || reach is null || !MemoisesSuccesses || Tracing is not null || Versioned || Carrier is not ImmediateCarrier { Holds: false })
 			return;
 
 		var looked = new HashSet<RuleSymbol>();
@@ -894,7 +974,7 @@ sealed partial class Machine
 			case Node.Construct { How: Construction.Expression expression } when NamesState(rule, expression.Text):
 				return "context";
 
-			case Node.External { UsesContext: true }:
+			case Node.External { UsesContext: true } when !_underVersion:
 				return "context";
 
 			// Over tokens a literal is one kind; one of more is read as characters, and the input
@@ -914,7 +994,7 @@ sealed partial class Machine
 	/// </remarks>
 	bool NamesState(RuleSymbol rule, string text)
 	{
-		return _graph.ContextOf(rule) is not null && CSharpEmitter.Uses(_graph, text, "context") ||
+		return !_underVersion && _graph.ContextOf(rule) is not null && CSharpEmitter.Uses(_graph, text, "context") ||
 			CSharpEmitter.Uses(_graph, text, "parserState") ||
 			CSharpEmitter.Uses(_graph, text, "parserMarks");
 	}
@@ -943,6 +1023,13 @@ sealed partial class Machine
 	{
 		var index = MemoIndex(slot);
 		var power = _graph.Climbing.ContainsKey(rule) ? "power == 0 && " : "";
+
+		if (Versioned)
+		{
+			VersionedAsked(file, rule, $"{power}(uint)({index}) < (uint)memo.Length && (memo[{index}] & {MemoBit(slot)}) != 0 && stamps[{index}] == memoEntered");
+
+			return;
+		}
 
 		if (CellOf(rule, out var cell) && CellWritten(rule) && body.Contains("return p;", StringComparison.Ordinal))
 		{
@@ -999,6 +1086,34 @@ sealed partial class Machine
 		else
 		{
 			file.Then("return -1;");
+		}
+
+		file.Line();
+	}
+
+	/// <summary>
+	/// The memo asked under a version: failed here already while the context was as it is now, fail again. And the
+	/// version the rule is entered under, which its failure is written down with.
+	/// </summary>
+	/// <remarks>
+	/// A build that checks answers nothing: it notes that the memo would have, reads the rule, and counts a rule that
+	/// then succeeds (<see cref="MemoBody"/>).
+	/// </remarks>
+	void VersionedAsked(Writer file, RuleSymbol rule, string asked)
+	{
+		file.Line("// What the rule is entered under: the context's version, and how the reader stands. Its failure is remembered under it.");
+		file.Line($"var memoEntered = {StampNow};");
+		file.Line();
+		file.Line("// Failed here already in this reading while the context was as it is now, and a second reading would fail again (Machine.Memo.cs).");
+
+		if (ChecksVersioned)
+		{
+			file.Line($"var memoHit = {asked};");
+		}
+		else
+		{
+			file.Line($"if ({asked})");
+			MemoAnswered(file, rule);
 		}
 
 		file.Line();
@@ -1123,6 +1238,10 @@ sealed partial class Machine
 		// A success of a rule whose marks are taken leaves through one place as well, cell or none.
 		var kept = celled || marked && body.Contains(Succeeded, StringComparison.Ordinal);
 
+		// A build that checks what a version answers counts a rule the memo would have answered that succeeds.
+		if (ChecksVersioned)
+			body = body.Replace(Succeeded, "{ if (memoHit) MemoBroken_DotGram++; return p; }");
+
 		file.Write(Tracing is null ? (kept ? body.Replace(Refused, "goto Failed;").Replace(Succeeded, "goto Kept;") : body.Replace(Refused, "goto Failed;")) : body);
 		file.Line();
 
@@ -1135,7 +1254,9 @@ sealed partial class Machine
 		if (marked && !looked)
 			KeptFound(file);
 
-		var call   = $"MemoFailed(pos, {slot / 64}, {MemoBit(slot)});";
+		var call   = Versioned
+			? $"if ({StampStands("memoEntered")}) MemoFailed(pos, {slot / 64}, {MemoBit(slot)}, memoEntered);"
+			: $"MemoFailed(pos, {slot / 64}, {MemoBit(slot)});";
 		var climbs = _graph.Climbing.ContainsKey(rule);
 
 		// `power` is the strength the rule was entered at, as at the top of the method: the
@@ -1177,7 +1298,16 @@ sealed partial class Machine
 		else if (climbs)
 		{
 			file.Line("if (power == 0)");
-			file.Then(call);
+
+			if (Versioned)
+			{
+				using (file.Block(""))
+					file.Line(call);
+			}
+			else
+			{
+				file.Then(call);
+			}
 		}
 		else
 		{
@@ -1206,6 +1336,18 @@ sealed partial class Machine
 		header.Line("/// <summary>The token the memo's first word stands for: where the reading began.</summary>");
 		header.Line("readonly int memoAt;");
 
+		if (Versioned)
+		{
+			header.Line("/// <summary>The version of the context each word of the memo was written under, from <c>Ways_DotGram.MemoStamps</c>.</summary>");
+			header.Line("readonly int[] stamps;");
+		}
+
+		if (ChecksVersioned)
+		{
+			header.Line("/// <summary>How many rules the memo would have answered as failed went on to succeed: none, where the context counts its changes.</summary>");
+			header.Line("internal static long MemoBroken_DotGram;");
+		}
+
 		if (Keeps)
 		{
 			header.Line("/// <summary>Where each remembered rule's successes ended and what they left: two integers a token, a run of them a rule, from <c>Ways_DotGram.Kept</c>.</summary>");
@@ -1220,6 +1362,9 @@ sealed partial class Machine
 	{
 		header.Line("this.memo    = ways.Memo;");
 		header.Line("this.memoAt  = ways.MemoAt;");
+
+		if (Versioned)
+			header.Line("this.stamps  = ways.MemoStamps;");
 
 		if (Keeps)
 		{
@@ -1243,7 +1388,10 @@ sealed partial class Machine
 		header.Line();
 		header.Line("/// <summary>Remembers that a rule entered at <paramref name=\"pos\"/> failed there (Machine.Memo.cs).</summary>");
 
-		using (header.Block("void MemoFailed(int pos, int word, ulong bit)"))
+		if (Versioned)
+			header.Line("/// <param name=\"version\">What the rule was entered under and failed under: the version of the context, and how the reader stood.</param>");
+
+		using (header.Block(Versioned ? "void MemoFailed(int pos, int word, ulong bit, int version)" : "void MemoFailed(int pos, int word, ulong bit)"))
 		{
 			if (looks)
 			{
@@ -1259,7 +1407,24 @@ sealed partial class Machine
 
 			using (header.Block("if ((uint)at < (uint)memo.Length)"))
 			{
-				header.Line("memo[at] |= bit;");
+				if (Versioned)
+				{
+					header.Line("// A word written under another version holds nothing of this one.");
+
+					using (header.Block("if (stamps[at] != version)"))
+					{
+						header.Line("stamps[at] = version;");
+						header.Line("memo[at]   = bit;");
+					}
+
+					header.Line("else");
+					header.Then("memo[at] |= bit;");
+				}
+				else
+				{
+					header.Line("memo[at] |= bit;");
+				}
+
 				header.Line();
 				header.Line("if (at >= ways.MemoUsed)");
 				header.Then("ways.MemoUsed = at + 1;");
@@ -1305,6 +1470,9 @@ sealed partial class Machine
 	{
 		file.Line("// What an earlier reading remembered is not this one's: each reading begins with nothing failed.");
 		file.Line($"ways.Memoise(pos, (text.Length - pos + 1) * {MemoWords});");
+
+		if (Versioned)
+			file.Line("ways.Stamp();");
 
 		if (Keeps)
 			file.Line($"ways.KeepRoom({Cells + MarkRuns}, text.Length - pos + 1);");

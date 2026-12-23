@@ -273,6 +273,15 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="AuthorOptions.MemoiseWhileLooking"/>
 	public bool MemoiseWhileLooking { get => Author.MemoiseWhileLooking; set => Author.MemoiseWhileLooking = value; }
 
+	/// <inheritdoc cref="AuthorOptions.MemoiseUnderVersion"/>
+	public bool MemoiseUnderVersion { get => Author.MemoiseUnderVersion; set => Author.MemoiseUnderVersion = value; }
+
+	/// <inheritdoc cref="AuthorOptions.CheckRemembered"/>
+	public bool CheckRemembered { get => Author.CheckRemembered; set => Author.CheckRemembered = value; }
+
+	/// <inheritdoc cref="AuthorOptions.RememberExtents"/>
+	public bool RememberExtents { get => Author.RememberExtents; set => Author.RememberExtents = value; }
+
 	/// <inheritdoc cref="GrammarOptions.AnalyseSharedRecursion"/>
 	public bool AnalyseSharedRecursion { get => Grammar.AnalyseSharedRecursion; set => Grammar.AnalyseSharedRecursion = value; }
 
@@ -690,6 +699,35 @@ sealed class AuthorOptions
 	/// or on the generator they make.
 	/// </remarks>
 	public bool MemoiseWhileLooking { get; set; }
+
+	/// <summary>
+	/// Whether a reader over tokens whose grammar declares a context remembers where its rules failed under the
+	/// context's version: a failure is written down with the version the rule was entered under, only where the
+	/// version is the same when the rule fails, and it answers only while the version is still that one. The
+	/// version is <c>context.Version</c>, an integer the context changes whenever something a guard or a
+	/// construction reads of it is written anew. Off by default, and a reader is written as it was.
+	/// </summary>
+	/// <remarks>
+	/// A prototype's switch: it stands in for a line of the grammar that says how the context changes, and is set by
+	/// the symbol <c>DOTGRAM_VERSIONED_MEMO</c> or by a test (<c>Machine.Memo.cs</c>, "Under a version").
+	/// </remarks>
+	public bool MemoiseUnderVersion { get; set; }
+
+	/// <summary>
+	/// Whether what is remembered is read again where it would have answered, and an answer the reading does not
+	/// give is counted: a failure remembered under a version whose rule then succeeds, an extent remembered whose
+	/// rule ends elsewhere. Off by default; a build with it answers nothing from what it remembered, so it reads
+	/// what a build that remembers nothing reads.
+	/// </summary>
+	public bool CheckRemembered { get; set; }
+
+	/// <summary>
+	/// Whether the engine of a lexical machine remembers where a rule that ends a token ended, for every reading of
+	/// the same input: a window of it read later, and the value of a token that holds another. Off by default, and
+	/// an engine is written as it was (<c>Machine.Extents.cs</c>).
+	/// </summary>
+	/// <remarks>A prototype's switch, set by the symbol <c>DOTGRAM_EXTENT_MEMO</c> or by a test.</remarks>
+	public bool RememberExtents { get; set; }
 
 	/// <summary>
 	/// Whether the consumer's C# is 11 or later, so that the code may hold UTF-8 string

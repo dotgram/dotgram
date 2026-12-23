@@ -196,6 +196,15 @@ sealed record MachineSettings
 	/// <summary>Whether the reader remembers what its rules read inside a look apart (<see cref="GramCompilerOptions.MemoiseWhileLooking"/>).</summary>
 	public bool MemoisesWhileLooking { get; init; }
 
+	/// <summary>Whether the reader remembers under its context's version (<see cref="GramCompilerOptions.MemoiseUnderVersion"/>).</summary>
+	public bool MemoisesUnderVersion { get; init; }
+
+	/// <summary>Whether what is remembered is read again and held to the reading (<see cref="GramCompilerOptions.CheckRemembered"/>).</summary>
+	public bool ChecksRemembered { get; init; }
+
+	/// <summary>Whether a lexical machine's engine remembers where its token rules ended (<see cref="GramCompilerOptions.RememberExtents"/>).</summary>
+	public bool RemembersExtents { get; init; }
+
 	/// <summary>
 	/// The choices the shared-recursion analysis found in the grammar (<see cref="SharedRecursion"/>);
 	/// null where the analysis was not run.

@@ -60,6 +60,17 @@ static partial class CSharpEmitter
 
 		""";
 
+	/// <summary>
+	/// The store where a reader remembers under its context's version (Machine.Memo.cs, "Under a version"): what a
+	/// unit was entered under is a fourth part of its key, so that what failed under one version answers nothing
+	/// under another.
+	/// </summary>
+	internal static string MemoUnitsStamped => MemoUnitsSupport
+		.Replace("(int, int, long)", "(int, int, long, int)")
+		.Replace("long extra)", "long extra, int stamp)")
+		.Replace("(unit, at, extra)", "(unit, at, extra, stamp)")
+		.Replace("the unit, its token, and the second half of its key", "the unit, its token, the second half of its key, and what it was entered under");
+
 	/// <summary>The end of a reading that tells nobody how much work it made.</summary>
 	internal const string MemoUnitsEnd = """
 			/// <summary>The reading ended: what it remembered is let go, so that a pooled tape holds no table of its size.</summary>

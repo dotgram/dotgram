@@ -303,9 +303,12 @@ sealed class GramGenerator : IIncrementalGenerator
 				Steps         =  input.Left.PreprocessorSymbolNames.Contains(StepsSymbol),
 				MaybeNullWhen =  seen.MaybeNullWhen,
 				StringSyntax  =  seen.StringSyntax,
-				UnitBudget    =  MemoUnitBudget,
+				UnitBudget    =  MemoUnitBudget ?? (input.Left.PreprocessorSymbolNames.Contains(UnitMemoSymbol) ? Machine.ProvisionalUnitBudget : null),
 				MeasuresUnits =  MeasureUnitWork,
 				WhileLooking  =  MemoiseWhileLooking,
+				UnderVersion  =  input.Left.PreprocessorSymbolNames.Contains(VersionedMemoSymbol),
+				Extents       =  input.Left.PreprocessorSymbolNames.Contains(ExtentMemoSymbol),
+				Rechecks      =  input.Left.PreprocessorSymbolNames.Contains(CheckRememberedSymbol),
 			};
 		});
 
@@ -644,6 +647,18 @@ sealed class GramGenerator : IIncrementalGenerator
 	/// <summary>The symbol under which a test compiles a parser without the memo of failures.</summary>
 	const string NoMemoSymbol = "DOTGRAM_NO_MEMO";
 
+	/// <summary>The symbol under which a parser remembers under its context's version (GramCompilerOptions.MemoiseUnderVersion).</summary>
+	const string VersionedMemoSymbol = "DOTGRAM_VERSIONED_MEMO";
+
+	/// <summary>The symbol under which a parser remembers where its units failed, past the provisional budget (GramCompilerOptions.MemoUnitBudget).</summary>
+	const string UnitMemoSymbol = "DOTGRAM_UNIT_MEMO";
+
+	/// <summary>The symbol under which a lexical engine remembers where its token rules ended (GramCompilerOptions.RememberExtents).</summary>
+	const string ExtentMemoSymbol = "DOTGRAM_EXTENT_MEMO";
+
+	/// <summary>The symbol under which what is remembered is read again and held to the reading (GramCompilerOptions.CheckRemembered).</summary>
+	const string CheckRememberedSymbol = "DOTGRAM_CHECK_REMEMBERED";
+
 	/// <summary>The symbol under which a test compiles a parser without the memo of successes (GramCompilerOptions.MemoiseSuccesses).</summary>
 	const string NoSuccessMemoSymbol = "DOTGRAM_NO_SUCCESS_MEMO";
 
@@ -704,6 +719,15 @@ sealed class GramGenerator : IIncrementalGenerator
 
 		/// <summary>Whether what a rule read inside a look is remembered apart (GramCompilerOptions.MemoiseWhileLooking).</summary>
 		public bool WhileLooking { get; init; }
+
+		/// <summary>Whether a reader remembers under its context's version (GramCompilerOptions.MemoiseUnderVersion).</summary>
+		public bool UnderVersion { get; init; }
+
+		/// <summary>Whether a lexical engine remembers where its token rules ended (GramCompilerOptions.RememberExtents).</summary>
+		public bool Extents { get; init; }
+
+		/// <summary>Whether what is remembered is read again and held to the reading (GramCompilerOptions.CheckRemembered).</summary>
+		public bool Rechecks { get; init; }
 	}
 
 	const string MaybeNullWhenAttribute = "System.Diagnostics.CodeAnalysis.MaybeNullWhenAttribute";
@@ -1777,6 +1801,9 @@ sealed class GramGenerator : IIncrementalGenerator
 			MemoUnitBudget     = counting.UnitBudget,
 			MeasureUnitWork    = counting.MeasuresUnits,
 			MemoiseWhileLooking = counting.WhileLooking,
+			MemoiseUnderVersion = counting.UnderVersion,
+			RememberExtents     = counting.Extents,
+			CheckRemembered     = counting.Rechecks,
 			CollapseForwarders = counting.Collapses,
 			SettleRunTails     = counting.Settles,
 			Utf8Literals       = counting.Utf8,

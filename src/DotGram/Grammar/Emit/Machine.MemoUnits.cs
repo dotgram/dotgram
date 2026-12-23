@@ -530,6 +530,9 @@ sealed partial class Machine
 			ReadsRecovery ? "recover" :
 			null;
 
+		// Under a version a hook that names the context refuses nothing, of a unit as of an entry: the stamp in the key answers for it.
+		_underVersion = Versioned;
+
 		var reach   = MemoReach(rules);
 		var refused = _memoRefused.ToDictionary(static one => one.Rule, static one => one.Why);
 
@@ -543,6 +546,8 @@ sealed partial class Machine
 			CalledWhy = rule => reach.TryGetValue(rule, out var why) ? why : null,
 			ReadsFold = (rule, guard) => GuardAccumulator(rule, guard) is not null,
 		}));
+
+		_underVersion = false;
 
 		foreach (var unit in _units)
 		{
@@ -696,8 +701,12 @@ sealed partial class Machine
 	}
 
 	/// <summary>The store asked where a unit's method begins: failed here already, fail again.</summary>
-	/// <remarks>After the count of a rule's entries, where a build counts them: an answer is one entry, as a reading would have been.</remarks>
-	static string UnitAsked(MemoUnit unit, string extra)
+	/// <remarks>
+	/// After the count of a rule's entries, where a build counts them: an answer is one entry, as a reading would have been.
+	/// Under a version (Machine.Memo.cs) what the unit is entered under is one more part of its key, taken where the
+	/// method begins.
+	/// </remarks>
+	string UnitAsked(MemoUnit unit, string extra)
 	{
 		var id   = unit.Id.ToString(CultureInfo.InvariantCulture);
 		var text = new System.Text.StringBuilder();
@@ -707,6 +716,15 @@ sealed partial class Machine
 		if (held != extra)
 			text.Append("var unitKey = ").Append(extra).Append(';').Append(Lines.Ending).Append(Lines.Ending);
 
+		if (Versioned)
+		{
+			text.Append("var unitEntered = ").Append(StampNow).Append(';').Append(Lines.Ending).Append(Lines.Ending);
+			text.Append("if (unitCredit < 0 && ways.UnitFailed(").Append(id).Append(", pos, ").Append(held).Append(", unitEntered))").Append(Lines.Ending);
+			text.Append("\treturn -1;").Append(Lines.Ending).Append(Lines.Ending);
+
+			return text.ToString();
+		}
+
 		text.Append("if (unitCredit < 0 && ways.UnitFailed(").Append(id).Append(", pos, ").Append(held).Append("))").Append(Lines.Ending);
 
 		text.Append("\treturn -1;").Append(Lines.Ending).Append(Lines.Ending);
@@ -715,10 +733,16 @@ sealed partial class Machine
 	}
 
 	/// <summary>The one place a unit's method fails through, which remembers it.</summary>
-	static string UnitLeft(MemoUnit unit, string extra)
+	string UnitLeft(MemoUnit unit, string extra)
 	{
 		var id   = unit.Id.ToString(CultureInfo.InvariantCulture);
 		var held = extra == "0L" ? extra : "unitKey";
+
+		if (Versioned)
+			return
+				"UnitFailed:" + Lines.Ending +
+				$"if (unitCredit < 0 && {StampStands("unitEntered")}) UnitFail({id}, pos, {held}, unitEntered);" + Lines.Ending +
+				"return -1;" + Lines.Ending;
 
 		return
 			"UnitFailed:" + Lines.Ending +
@@ -760,7 +784,7 @@ sealed partial class Machine
 		header.Line();
 		header.Line("/// <summary>Remembers that a unit entered at <paramref name=\"pos\"/> failed there (Machine.MemoUnits.cs).</summary>");
 
-		using (header.Block("void UnitFail(int unit, int pos, long key)"))
+		using (header.Block(Versioned ? "void UnitFail(int unit, int pos, long key, int stamp)" : "void UnitFail(int unit, int pos, long key)"))
 		{
 			if (looks)
 			{
@@ -770,7 +794,7 @@ sealed partial class Machine
 				header.Line();
 			}
 
-			header.Line("ways.UnitFail(unit, pos, key);");
+			header.Line(Versioned ? "ways.UnitFail(unit, pos, key, stamp);" : "ways.UnitFail(unit, pos, key);");
 		}
 	}
 
