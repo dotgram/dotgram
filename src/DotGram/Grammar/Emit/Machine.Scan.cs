@@ -448,6 +448,11 @@ sealed partial class Machine
 	/// character at all, a look (<c>eof</c>) or nothing (<c>none</c>), which costs a call either way; and not a rule
 	/// that holds what a scanner must not meet (<see cref="HoldsWhatNeverReads"/>).
 	/// </para>
+	/// <para>
+	/// And not for a target without jumps (<see cref="TargetCapabilities.UnstructuredJumps"/>): a scanner is written
+	/// as labels and jumps between them, which such a target cannot write, so its reader asks the rule's method, as
+	/// every reader did before it scanned first.
+	/// </para>
 	/// </remarks>
 	/// <param name="reached">
 	/// The variable that takes how far the scan read, where its scanner says (<see cref="ScannerReports"/>); null
@@ -455,7 +460,8 @@ sealed partial class Machine
 	/// </param>
 	internal string? ScanFirst(RuleSymbol rule, string? reached)
 	{
-		if (Tracing is not null || CountsRules || BufferedInput || OverKinds || _settings.Starves)
+		if (Tracing is not null || CountsRules || BufferedInput || OverKinds || _settings.Starves ||
+			!_graph.Language.Can.UnstructuredJumps)
 			return null;
 
 		if (SeamReached.Contains(rule) || Trivial(rule) || !_graph.Bodies.TryGetValue(rule, out var body) || body is Node.Lookahead or Node.Empty ||

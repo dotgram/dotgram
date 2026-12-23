@@ -37,7 +37,9 @@ sealed class TargetCapabilities
 	/// What the fork covers is the machines of publications, and no more yet. Still written with
 	/// <c>goto</c> whatever the answer, and so work for the first target without it: the lexer's
 	/// scanners and seams, the standard library's scanners, the one machine of a grammar with
-	/// nothing published, and the reader's own way out of a remembered rule (its memo).
+	/// nothing published, and the reader's own way out of a remembered rule (its memo). The reader
+	/// asks no scanner of a rule before the rule's method where the answer is no: those scanners
+	/// are the engine's, written with jumps, and the reader stays without them.
 	/// <c>TargetCapabilityTests</c> holds where that boundary is, over the snapshots.
 	/// </remarks>
 	public required bool UnstructuredJumps
