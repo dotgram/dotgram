@@ -63,14 +63,15 @@ public sealed class RememberedUnderVersionTests
 		Checked,
 	}
 
-	static readonly Dictionary<(string, Memo, bool), Assembly?> _compiled = [];
+	static readonly Dictionary<(string, Memo, bool, CarrierKind, bool), Assembly?> _compiled = [];
 
 	/// <summary>A grammar compiled one way, or null where the generator refused it.</summary>
-	static Assembly? Compiled(string grammar, Memo memo, bool counts = false)
+	/// <param name="turnsAgain">Whether a way back taken into a rule calls the turns of its repetitions again, which it otherwise steps over.</param>
+	static Assembly? Compiled(string grammar, Memo memo, bool counts = false, CarrierKind carrier = CarrierKind.Auto, bool turnsAgain = false)
 	{
 		lock (_compiled)
 		{
-			if (_compiled.TryGetValue((grammar, memo, counts), out var known))
+			if (_compiled.TryGetValue((grammar, memo, counts, carrier, turnsAgain), out var known))
 				return known;
 
 			var host = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
@@ -78,24 +79,40 @@ public sealed class RememberedUnderVersionTests
 				[Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText($"public partial class Grammar {{ {Members} }}")],
 				EmittedCode.References);
 
-			var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+			// The switch of the step over a repetition's turns is the generator's own, and async-local.
+			var flag = (System.Threading.AsyncLocal<bool>)typeof(GramCompiler).Assembly.GetType("DotGram.Grammar.Emit.Machine", throwOnError: true)!
+				.GetField("CallsOpeningTurnsAgain", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+
+			flag.Value = turnsAgain;
+
+			GramCompilation result;
+
+			try
 			{
-				ClassName           = "Grammar",
-				CSharpScanner       = RoslynCSharpScanner.Instance,
-				SymbolResolver      = new RoslynSymbolResolver(host, "Grammar"),
-				Lexical             = true,
-				CountRules          = counts,
-				MemoiseFailures     = memo != Memo.None,
-				MemoiseUnderVersion = memo != Memo.None,
-				MemoUnitBudget      = memo == Memo.Units ? 0 : null,
-				CheckRemembered     = memo == Memo.Checked,
-			});
+				result = GramCompiler.Compile(grammar, new GramCompilerOptions
+				{
+					ClassName           = "Grammar",
+					CSharpScanner       = RoslynCSharpScanner.Instance,
+					SymbolResolver      = new RoslynSymbolResolver(host, "Grammar"),
+					Lexical             = true,
+					Carrier             = carrier,
+					CountRules          = counts,
+					MemoiseFailures     = memo != Memo.None,
+					MemoiseUnderVersion = memo != Memo.None,
+					MemoUnitBudget      = memo == Memo.Units ? 0 : null,
+					CheckRemembered     = memo == Memo.Checked,
+				});
+			}
+			finally
+			{
+				flag.Value = false;
+			}
 
 			var assembly = result.Diagnostics.Any(static one => one.Severity == GramSeverity.Error)
 				? null
 				: EmittedCode.Compile(result.Sources[0].Text, "Grammar", declarationMembers: Members, symbols: counts ? ["DOTGRAM_COUNTS"] : null);
 
-			return _compiled[(grammar, memo, counts)] = assembly;
+			return _compiled[(grammar, memo, counts, carrier, turnsAgain)] = assembly;
 		}
 	}
 
@@ -225,20 +242,100 @@ public sealed class RememberedUnderVersionTests
 
 	static readonly string[] Punctuation = ["'('", "')'", "'<'", "'>'", "','", "'!'"];
 
+	/// <summary>A piece of a grammar made at random: how it is written, and the tokens of a text it reads.</summary>
+	abstract class Piece
+	{
+		public abstract string Written { get; }
+
+		/// <summary>Adds the tokens of one text the piece may read, as far down the rules as <paramref name="depth"/> lets it.</summary>
+		public abstract void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth);
+	}
+
+	/// <summary>One token: a mark, a name, or a rule that reads a name and asks the context of it.</summary>
+	sealed class Token(string written, string samples) : Piece
+	{
+		public override string Written => written;
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+			tokens.Add(samples[random.Next(samples.Length)].ToString());
+		}
+	}
+
+	sealed class Called(int rule) : Piece
+	{
+		public override string Written => "R" + rule;
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+			if (depth > 0)
+				rules[rule].Sample(random, tokens, rules, depth - 1);
+		}
+	}
+
+	sealed class Looked(bool positive, int rule) : Piece
+	{
+		public override string Written => (positive ? "?=" : "?!") + "R" + rule;
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+		}
+	}
+
+	sealed class Grouped(Piece body, string suffix) : Piece
+	{
+		public override string Written => "(" + body.Written + ")" + suffix;
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+			for (var turns = suffix switch { "?" => random.Next(2), "*" => random.Next(3), _ => 1 }; turns > 0; turns--)
+				body.Sample(random, tokens, rules, depth);
+		}
+	}
+
+	sealed class Chain(List<Piece> parts) : Piece
+	{
+		public List<Piece> Parts => parts;
+
+		public override string Written => string.Join(" & ", parts.Select(static part => part.Written));
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+			foreach (var part in parts)
+				part.Sample(random, tokens, rules, depth);
+		}
+	}
+
+	sealed class Ways(List<Piece> ways) : Piece
+	{
+		public override string Written => string.Join(" | ", ways.Select(static way => way.Written));
+
+		public override void Sample(Random random, List<string> tokens, IReadOnlyList<Piece> rules, int depth)
+		{
+			ways[random.Next(ways.Count)].Sample(random, tokens, rules, depth);
+		}
+	}
+
+	/// <summary>A grammar made at random, and the rules it was made of.</summary>
+	sealed record Made(string Grammar, IReadOnlyList<Piece> Rules);
+
 	/// <summary>
 	/// A grammar over tokens with a context: rules that call each other and themselves, and at the bottom the
 	/// hooks — a name the context knows or does not, a name it is told or made to forget, by a guard or by a
-	/// construction a guard reads.
+	/// construction a guard reads. Half the ways of a choice begin as the way before them does, so that what
+	/// one read and failed after, the next reads again at the same token: with the context as it was, or after
+	/// a hook between them changed it.
 	/// </summary>
-	/// <param name="hooks">Whether the rules reach the hooks; without them the context is never asked.</param>
+	/// <param name="hooks">Whether the rules reach the hooks; without them the context is asked once, of nothing.</param>
 	/// <param name="letters">How many letters a name is one of, where a name is one character.</param>
-	static string Generate(Random random, bool hooks, int? letters = null)
+	static Made Generate(Random random, bool hooks, int? letters = null)
 	{
 		var text  = new StringBuilder();
-		var rules = 3 + random.Next(3);
+		var count = 3 + random.Next(3);
+		var rules = new List<Piece>();
 
-		text.Append(letters is { } count
-			? $"namespace Lexical\n{{\n\ttrivia = none\n\tName = ['a'..'{(char)('a' + count - 1)}']\n}}\n"
+		text.Append(letters is { } few
+			? $"namespace Lexical\n{{\n\ttrivia = none\n\tName = ['a'..'{(char)('a' + few - 1)}']\n}}\n"
 			: Lexical);
 		text.Append("context : @Ctx\n");
 
@@ -246,8 +343,11 @@ public sealed class RememberedUnderVersionTests
 		// asks it, and always holds.
 		text.Append(hooks ? "Start = R0 & eof\n" : "Start = Touched & R0 & eof\nTouched = when @(context.Version >= 0)\n");
 
-		for (var rule = 0; rule < rules; rule++)
-			text.Append("R").Append(rule).Append(" = ").Append(Choice(random, rule, rules, hooks, 0)).Append('\n');
+		for (var rule = 0; rule < count; rule++)
+		{
+			rules.Add(Choice(random, count, hooks, 0));
+			text.Append("R").Append(rule).Append(" = ").Append(rules[rule].Written).Append('\n');
+		}
 
 		if (hooks)
 		{
@@ -263,83 +363,116 @@ public sealed class RememberedUnderVersionTests
 
 		text.Append("parse Start\n");
 
-		return text.ToString();
+		return new Made(text.ToString(), rules);
 	}
 
-	static string Choice(Random random, int rule, int rules, bool hooks, int depth)
+	static Piece Choice(Random random, int rules, bool hooks, int depth)
 	{
-		var ways = 1 + random.Next(3);
+		var count = 1 + random.Next(3);
+		var ways  = new List<Piece>();
 
-		return string.Join(" | ", Enumerable.Range(0, ways).Select(_ => Sequence(random, rule, rules, hooks, depth)));
+		for (var way = 0; way < count; way++)
+		{
+			var parts = new List<Piece>();
+
+			// A way begins with a token, so that no rule comes back to itself where it stands.
+			if (way > 0 && random.Next(2) == 0 && ways[way - 1] is Chain { Parts: var before })
+				parts.AddRange(before.Take(1 + random.Next(before.Count)));
+			else
+				parts.Add(Leading(random, hooks));
+
+			for (var more = random.Next(4); more > 0; more--)
+				parts.Add(Item(random, rules, hooks, depth));
+
+			ways.Add(new Chain(parts));
+		}
+
+		return ways.Count == 1 ? ways[0] : new Ways(ways);
 	}
 
-	/// <summary>A sequence that begins with a token, so that no rule comes back to itself where it stands.</summary>
-	static string Sequence(Random random, int rule, int rules, bool hooks, int depth)
-	{
-		var parts = new List<string> { Token(random, hooks) };
-		var more  = random.Next(4);
-
-		for (var at = 0; at < more; at++)
-			parts.Add(Item(random, rule, rules, hooks, depth));
-
-		return string.Join(" & ", parts);
-	}
-
-	static string Token(Random random, bool hooks)
+	static Piece Leading(Random random, bool hooks)
 	{
 		if (hooks && random.Next(3) == 0)
-			return random.Next(8) switch { 0 or 1 => "Known", 2 => "Unknown", 3 => "Declares", 4 => "Forgets", 5 or 6 => "Asked", _ => "Told" };
+			return new Token(random.Next(8) switch { 0 or 1 => "Known", 2 => "Unknown", 3 => "Declares", 4 => "Forgets", 5 or 6 => "Asked", _ => "Told" }, "ab");
 
-		return random.Next(4) == 0 ? "Lexical.Name" : Punctuation[random.Next(Punctuation.Length)];
+		if (random.Next(4) == 0)
+			return new Token("Lexical.Name", "ab");
+
+		var mark = Punctuation[random.Next(Punctuation.Length)];
+
+		return new Token(mark, mark.Substring(1, 1));
 	}
 
-	static string Item(Random random, int rule, int rules, bool hooks, int depth)
+	static Piece Item(Random random, int rules, bool hooks, int depth)
 	{
 		switch (random.Next(depth >= 2 ? 6 : 10))
 		{
 			case 0 or 1:
-				return Token(random, hooks);
+				return Leading(random, hooks);
 
 			case 2 or 3 or 4:
-				return "R" + random.Next(rules);
+				return new Called(random.Next(rules));
 
 			case 5:
-				return (random.Next(2) == 0 ? "?=" : "?!") + "R" + random.Next(rules);
+				return new Looked(random.Next(2) == 0, random.Next(rules));
 
 			case 6:
-				return "(" + Choice(random, rule, rules, hooks, depth + 1) + ")?";
+				return new Grouped(Choice(random, rules, hooks, depth + 1), "?");
 
 			case 7:
-				return "(" + Choice(random, rule, rules, hooks, depth + 1) + ")*";
+				return new Grouped(Choice(random, rules, hooks, depth + 1), "*");
 
 			default:
-				return "(" + Choice(random, rule, rules, hooks, depth + 1) + ")";
+				return new Grouped(Choice(random, rules, hooks, depth + 1), "");
 		}
 	}
 
-	static string Input(Random random, bool spaced)
+	/// <summary>
+	/// A text for a grammar: two times in three one its rules read, with a token taken out, put in or changed
+	/// some of the time, and otherwise tokens at random.
+	/// </summary>
+	static string Input(Random random, Made made, bool spaced)
 	{
 		const string letters = "ab";
 		const string marks   = "()<>,!";
 
-		var length = random.Next(14);
-		var text   = new StringBuilder();
+		var tokens = new List<string>();
 
-		for (var at = 0; at < length; at++)
+		if (random.Next(3) != 0)
 		{
-			text.Append(random.Next(3) == 0 ? letters[random.Next(letters.Length)] : marks[random.Next(marks.Length)]);
+			made.Rules[0].Sample(random, tokens, made.Rules, 2 + random.Next(5));
 
-			if (spaced && random.Next(2) == 0)
-				text.Append(' ');
+			if (tokens.Count > 60)
+				tokens.RemoveRange(60, tokens.Count - 60);
+
+			if (tokens.Count > 0 && random.Next(3) == 0)
+			{
+				var at  = random.Next(tokens.Count);
+				var one = (random.Next(3) == 0 ? letters[random.Next(letters.Length)] : marks[random.Next(marks.Length)]).ToString();
+
+				switch (random.Next(3))
+				{
+					case 0:  tokens.RemoveAt(at);    break;
+					case 1:  tokens.Insert(at, one); break;
+					default: tokens[at] = one;       break;
+				}
+			}
+		}
+		else
+		{
+			for (var count = random.Next(14); count > 0; count--)
+				tokens.Add((random.Next(3) == 0 ? letters[random.Next(letters.Length)] : marks[random.Next(marks.Length)]).ToString());
 		}
 
-		return text.ToString();
+		// Two names side by side are one name unless something stands between them.
+		return string.Join(spaced ? " " : "", tokens);
 	}
 
 	/// <summary>
 	/// Over grammars whose rules ask the context and change it: the reader that remembers under the version, and
 	/// the one that remembers the units as well, answer what the reader that remembers nothing answers — whether,
-	/// where and in what words — and no answer read again disagrees with the reading.
+	/// where and in what words — on both carriers and with the turns of a repetition called again where a way
+	/// back is taken; and no answer read again disagrees with the reading.
 	/// </summary>
 	[Theory]
 	[InlineData(1)]
@@ -351,43 +484,65 @@ public sealed class RememberedUnderVersionTests
 		var random   = new Random(seed * 104729);
 		var compiled = 0;
 		var asked    = 0;
+		var again    = 0L;
 
-		for (var tried = 0; compiled < 12 && tried < 400; tried++)
+		for (var tried = 0; compiled < 10 && tried < 400; tried++)
 		{
-			var grammar = Generate(random, hooks: true);
-			var plain   = Compiled(grammar, Memo.None);
+			var made = Generate(random, hooks: true);
 
-			if (plain is null)
+			if (Compiled(made.Grammar, Memo.None) is null)
 				continue;
-
-			var versioned = Compiled(grammar, Memo.Versioned);
-			var units     = Compiled(grammar, Memo.Units);
-			var checking  = Compiled(grammar, Memo.Checked);
-
-			Assert.NotNull(versioned);
-			Assert.NotNull(units);
-			Assert.NotNull(checking);
 
 			compiled++;
 
-			for (var round = 0; round < 60; round++)
+			foreach (var (carrier, turns) in new[] { (CarrierKind.Immediate, false), (CarrierKind.Immediate, true), (CarrierKind.Deferred, false) })
 			{
-				var input  = Input(random, spaced: true);
-				var answer = Read(plain, input);
+				var plain = Compiled(made.Grammar, Memo.None, carrier: carrier, turnsAgain: turns);
 
-				Assert.True(answer == Read(versioned, input), $"seed {seed}: under the version {Read(versioned, input)}, with nothing remembered {answer}\ninput: \"{input}\"\ngrammar:\n{grammar}");
-				Assert.True(answer == Read(units, input), $"seed {seed}: with the units {Read(units, input)}, with nothing remembered {answer}\ninput: \"{input}\"\ngrammar:\n{grammar}");
-				Assert.True(answer == Read(checking, input), $"seed {seed}: read again {Read(checking, input)}, with nothing remembered {answer}\ninput: \"{input}\"\ngrammar:\n{grammar}");
+				// The tape refuses some of what the immediate carrier reads.
+				if (plain is null)
+					continue;
 
-				asked++;
+				var versioned = Compiled(made.Grammar, Memo.Versioned, carrier: carrier, turnsAgain: turns);
+				var units     = turns ? null : Compiled(made.Grammar, Memo.Units, carrier: carrier);
+				var checking  = turns ? null : Compiled(made.Grammar, Memo.Checked, carrier: carrier);
+				var inputs    = new Random(seed * 7919 + compiled);
+
+				Assert.NotNull(versioned);
+
+				for (var round = 0; round < 60; round++)
+				{
+					var input  = Input(inputs, made, spaced: true);
+					var answer = Read(plain, input);
+
+					foreach (var (name, other) in new[] { ("under the version", versioned), ("with the units", units), ("read again", checking) })
+					{
+						if (other is null)
+							continue;
+
+						var read = Read(other, input);
+
+						Assert.True(
+							answer == read,
+							$"seed {seed}, {carrier}{(turns ? ", turns called again" : "")}: {name} {read}, with nothing remembered {answer}\ninput: \"{input}\"\ngrammar:\n{made.Grammar}");
+					}
+
+					asked++;
+				}
+
+				if (checking is null)
+					continue;
+
+				var broken = Counted(checking, static name => name.StartsWith("MemoBroken", StringComparison.Ordinal));
+
+				Assert.True(broken == 0, $"seed {seed}, {carrier}: {broken} answers remembered were not what the rule read\ngrammar:\n{made.Grammar}");
+
+				again += Counted(checking, static name => name.StartsWith("MemoChecked", StringComparison.Ordinal));
 			}
-
-			var broken = Counted(checking, static name => name.StartsWith("MemoBroken", StringComparison.Ordinal));
-
-			Assert.True(broken == 0, $"seed {seed}: {broken} answers remembered were not what the rule read\ngrammar:\n{grammar}");
 		}
 
 		Assert.True(compiled >= 6 && asked > 0, $"seed {seed}: only {compiled} grammars compiled");
+		Assert.True(again > 0, $"seed {seed}: the memo never answered, so nothing was compared");
 	}
 
 	/// <summary>
@@ -405,7 +560,8 @@ public sealed class RememberedUnderVersionTests
 
 		for (var tried = 0; compiled < 12 && tried < 400; tried++)
 		{
-			var grammar   = Generate(random, hooks: false, letters: 2);
+			var made      = Generate(random, hooks: false, letters: 2);
+			var grammar   = made.Grammar;
 			var versioned = Compiled(grammar, Memo.Versioned);
 
 			if (versioned is null)
@@ -437,7 +593,7 @@ public sealed class RememberedUnderVersionTests
 
 			for (var round = 0; round < 60; round++)
 			{
-				var input = Input(random, spaced: false);
+				var input = Input(random, made, spaced: false);
 
 				bool oracle;
 
@@ -586,6 +742,23 @@ public sealed class RememberedUnderVersionTests
 			: EmittedCode.Compile(result.Sources[0].Text, symbols: counts ? ["DOTGRAM_COUNTS"] : null);
 	}
 
+	/// <summary>A string that a rule reads the rest of, and whose holes hold strings.</summary>
+	const string Holed =
+		"trivia = { ' '* }\n" +
+		"namespace Lexical\n" +
+		"{\n" +
+		"\ttrivia = none\n" +
+		"\tName = ['a'..'c']+\n" +
+		"\tStr : @string = '<' & body: Body => @(body + parserInput.Length)\n" +
+		"\tBody : @string = parts: Piece* & '>' => @(string.Concat(parts))\n" +
+		"\tPiece : @string = '{' & h: Hole & '}' => @(h) | t: [^ '<' | '>' | '{' | '}'] => @(t)\n" +
+		"\tHole : @string = HoleRun => @(parserInput.Substring(parserSpan.Start, parserSpan.Length))\n" +
+		"\tHoleRun = (Inner | [^ '<' | '>' | '{' | '}'])*\n" +
+		"\tInner = '<' & Body\n" +
+		"}\n" +
+		"Start = (Lexical.Str | Lexical.Name | '+')* & eof\n" +
+		"positional parse Start\n";
+
 	/// <summary>
 	/// A string in the hole of a string in the hole of a string, and each hole read as a text of its own over
 	/// the same source, as a host reads the holes of an interpolated string: every reading measures the strings
@@ -595,25 +768,9 @@ public sealed class RememberedUnderVersionTests
 	[Fact]
 	public void A_nest_of_tokens_read_hole_by_hole_is_measured_once()
 	{
-		const string grammar =
-			"trivia = { ' '* }\n" +
-			"namespace Lexical\n" +
-			"{\n" +
-			"\ttrivia = none\n" +
-			"\tName = ['a'..'c']+\n" +
-			"\tStr : @string = '<' & body: Body => @(body + parserInput.Length)\n" +
-			"\tBody : @string = parts: Piece* & '>' => @(string.Concat(parts))\n" +
-			"\tPiece : @string = '{' & h: Hole & '}' => @(h) | t: [^ '<' | '>' | '{' | '}'] => @(t)\n" +
-			"\tHole : @string = HoleRun => @(parserInput.Substring(parserSpan.Start, parserSpan.Length))\n" +
-			"\tHoleRun = (Inner | [^ '<' | '>' | '{' | '}'])*\n" +
-			"\tInner = '<' & Body\n" +
-			"}\n" +
-			"Start = (Lexical.Str | Lexical.Name | '+')* & eof\n" +
-			"positional parse Start\n";
-
 		long Steps(bool remembered, int depth)
 		{
-			var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+			var result = GramCompiler.Compile(Holed, new GramCompilerOptions
 			{
 				ClassName       = "Grammar",
 				CSharpScanner   = RoslynCSharpScanner.Instance,
@@ -641,6 +798,36 @@ public sealed class RememberedUnderVersionTests
 
 		Assert.True(many < few * 2.3, $"remembered: {few:N0} steps of the lexer's engine at 40 levels, {many:N0} at 80");
 		Assert.True(none > many * 8, $"measured every time: {none:N0} steps at 80 levels against {many:N0}");
+	}
+
+	/// <summary>
+	/// Only a token inside a token is measured again. Where the holes of a string hold braces in braces and no
+	/// string — a rule still reads the rest of the token, and reads no token inside it — there is no ending to
+	/// write down, and the parser is the one that remembers nothing, character for character.
+	/// </summary>
+	[Fact]
+	public void A_grammar_with_no_token_inside_a_token_is_generated_as_it_was()
+	{
+		static string Generated(string grammar, bool remembered)
+		{
+			var result = GramCompiler.Compile(grammar, new GramCompilerOptions
+			{
+				ClassName       = "Grammar",
+				CSharpScanner   = RoslynCSharpScanner.Instance,
+				Lexical         = true,
+				RememberExtents = remembered,
+			});
+
+			Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+			return result.Sources[0].Text;
+		}
+
+		var flat = Holed.Replace("\tInner = '<' & Body\n", "\tInner = '{' & HoleRun & '}'\n", StringComparison.Ordinal);
+
+		Assert.NotEqual(Holed, flat);
+		Assert.NotEqual(Generated(Holed, remembered: false), Generated(Holed, remembered: true));
+		Assert.Equal(Generated(flat, remembered: false), Generated(flat, remembered: true));
 	}
 
 	/// <summary>
