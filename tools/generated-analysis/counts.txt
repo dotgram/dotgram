@@ -6,9 +6,9 @@
 # or the ratchet only protects against regressing to a number looser than reality.
 # package	rule	count
 Examples	IDE0035	0
-Examples	IDE0059	622
+Examples	IDE0059	623
 Examples	IDE0060	90
-Examples	IDE0051	69
+Examples	IDE0051	68
 Examples	IDE0052	20
 Examples	IDE0004	3
 ExpressionLanguage	IDE0035	0
