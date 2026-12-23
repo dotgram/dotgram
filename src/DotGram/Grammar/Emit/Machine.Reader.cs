@@ -2155,14 +2155,12 @@ sealed partial class Machine
 
 				// The limits the parse began with, which its first reading takes from the class and
 				// every reading after it finds on the failure: a reading of the same input made again
-				// — for its message, after a guard set other limits — is held to the same ones. Nought,
-				// no limit, is as many as an int counts.
+				// — for its message, after a guard set other limits — is held to the same ones. Nought is
+				// no extra stack at all; int.MaxValue, no limit.
 				if (Probes)
 				{
 					file.Line("reader.failure.Limits ??= Limits;");
 					file.Line("reader.stacksLeft = reader.failure.Limits.MaxExtraStacks;");
-					file.Line("if (reader.stacksLeft == 0)");
-					file.Then("reader.stacksLeft = int.MaxValue;");
 				}
 
 				if (!ends && OpenEnds)

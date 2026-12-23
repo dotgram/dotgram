@@ -15,7 +15,7 @@ public sealed class SqlParserLimits
 	/// <summary>
 	/// The limits a parser has unless it is given others: any number of extra stacks.
 	/// </summary>
-	public static SqlParserLimits Default { get; } = new SqlParserLimits(0);
+	public static SqlParserLimits Default { get; } = new SqlParserLimits(int.MaxValue);
 
 	SqlParserLimits(int maxExtraStacks)
 	{
@@ -24,7 +24,7 @@ public sealed class SqlParserLimits
 
 	/// <summary>
 	/// How many stacks one reading may take beyond the one it began on, on deep nesting; past that many it throws
-	/// <see cref="InsufficientExecutionStackException"/>. Zero is no limit.
+	/// <see cref="InsufficientExecutionStackException"/>. Zero is none at all; <see cref="int.MaxValue"/> is no limit.
 	/// </summary>
 	public int MaxExtraStacks { get; }
 

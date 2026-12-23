@@ -24,7 +24,7 @@ Since 0.3.0. The package's grammars take a limit on nesting that a program sets.
 
 NEW
 
-- WebParsers.Limits sets how many extra stacks any parser of the package may take on deep nesting (WebParserLimits.MaxExtraStacks; zero, the default, is no limit), so that JSON nested past it is refused with InsufficientExecutionStackException rather than read for as long as there is memory. Set it before parsing: while it changes, the package's grammars may briefly see different values.
+- WebParsers.Limits sets how many extra stacks any parser of the package may take on deep nesting (WebParserLimits.MaxExtraStacks; int.MaxValue, the default, is no limit, and zero is none), so that JSON nested past it is refused with InsufficientExecutionStackException rather than read for as long as there is memory. Set it before parsing: while it changes, the package's grammars may briefly see different values.
 
 CHANGED
 

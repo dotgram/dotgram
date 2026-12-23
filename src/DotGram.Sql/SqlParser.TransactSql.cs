@@ -32,9 +32,7 @@ sealed class TransactSqlDialectParser : SqlParserCore, ITransactSqlParser
 	{
 		_version = version;
 		_locate  = options.Locations;
-		_limits  = options.Limits.MaxExtraStacks == 0
-			? TransactSqlParser.ParserLimits.Default
-			: TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
+		_limits  = TransactSqlParser.ParserLimits.Default.WithMaxExtraStacks(options.Limits.MaxExtraStacks);
 		_window  = CarriedSql;
 		_whole   = CarriedSql;
 		_batch   = CarriedBatch;

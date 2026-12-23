@@ -206,7 +206,7 @@ public sealed class SpentRetryTests
 		finally
 		{
 			foreach (var parser in new[] { methods, engine })
-				parser.GetMethod("SetStacks")!.Invoke(null, [0]);
+				parser.GetMethod("SetStacks")!.Invoke(null, [int.MaxValue]);
 		}
 
 		Assert.StartsWith("no@0 NoMatch ", Worked(methods, input, stack: 1 << 20).Answer, StringComparison.Ordinal);

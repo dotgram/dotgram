@@ -209,14 +209,14 @@ static class SupportEmitter
 				/// one with.
 				///
 				/// Set it to say how many is enough. Past that many the parse fails with
-				/// `InsufficientExecutionStackException`, which is what it always did. Zero,
-				/// the default, is no limit; one is a single extra stack; a reading that never
-				/// goes deep takes none whatever this says.
+				/// `InsufficientExecutionStackException`, which is what it always did. Zero is
+				/// no extra stack at all, so that a reading which needs one fails; one is a single extra stack; a reading that never
+				/// goes deep takes none whatever this says. <c>int.MaxValue</c>, the default, is no limit.
 				///
 				/// It is the default of the generated class's <c>Limits.MaxExtraStacks</c>, which a
 				/// program may change while it runs.
 				/// </remarks>
-				public int MaxExtraStacks { get; set; }
+				public int MaxExtraStacks { get; set; } = int.MaxValue;
 
 				/// <summary>
 				/// An interface whose implementors are told where they were written.
