@@ -1,8 +1,11 @@
 ﻿using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 using DotGram.Examples.Languages;
 using DotGram.Grammar.Parsing;
@@ -231,6 +234,112 @@ public sealed class SelfHostingTests(Xunit.ITestOutputHelper output)
 		Assert.False(
 			GramParser.Parse(GramLexer.Tokenize(text, RoslynCSharpScanner.Instance)).HasErrors,
 			"hand-written");
+	}
+
+	/// <summary>
+	/// Every guard, with a message or without, before everything that may follow it, held against the
+	/// hand-written parser, as is each of them with one character changed.
+	/// </summary>
+	/// <remarks>
+	/// The guard's rule reads the same text for a test and for a guard with a message and tells them apart
+	/// by what follows, so a change that makes its alternatives end in different places can part from the
+	/// hand-written parser only in the places this lists: a message after a comment or a line break, a
+	/// word that merely begins like one of the two, a rule after it with the name of one of them.
+	/// </remarks>
+	[Fact]
+	public void Both_implementations_agree_on_every_shape_of_a_guard()
+	{
+		var texts  = 0;
+		var parted = new List<string>();
+
+		foreach (var text in GuardShapes.Whole().Concat(GuardShapes.OneCharacterAway()))
+		{
+			var handed    = GramParser.Parse(GramLexer.Tokenize(text, RoslynCSharpScanner.Instance));
+			var generated = GramGrammar.TryParseFile(text);
+
+			texts++;
+
+			if (!handed.HasErrors != generated.IsSuccess)
+			{
+				parted.Add($"{text.Replace("\n", "\\n")}: the hand-written parser says {(handed.HasErrors ? "no" : "yes")}.");
+
+				continue;
+			}
+
+			if (generated.IsSuccess && Tests(handed.File) is var handedTests && Tests(generated.Value) is var generatedTests && handedTests != generatedTests)
+				parted.Add($"{text.Replace("\n", "\\n")}: the hand-written parser reads {handedTests}, the generated one {generatedTests}.");
+		}
+
+		Assert.True(texts > 10_000, $"Only {texts} texts were made.");
+		Assert.True(parted.Count == 0, $"{parted.Count} of {texts} texts are read differently:\n" + string.Join("\n", parted.Take(20)));
+	}
+
+	/// <summary>
+	/// What a tree says of its tests and guards, in the order written and in words both parsers' trees have
+	/// in common: a C# guard and the message it carries, a question about two recognizers and whether it is
+	/// negated, and the `and` and `or` that join them.
+	/// </summary>
+	static string Tests(object? tree)
+	{
+		var into = new StringBuilder();
+
+		Tests(tree, into, 0);
+
+		return into.ToString();
+	}
+
+	static void Tests(object? node, StringBuilder into, int depth)
+	{
+		if (node is null or string or Enum || node.GetType().IsPrimitive || depth > 200)
+			return;
+
+		var type = node.GetType();
+
+		switch (type.Name)
+		{
+			case "Guard" or "GramGuard":
+				// The generated tree keeps the quotes of the message, the hand-written one does not.
+				into.Append("G(").Append(((string?)type.GetProperty("OnFail")!.GetValue(node))?.Trim('"')).Append(')');
+
+				return;
+			case "Runs":
+				into.Append("G()");
+
+				return;
+			case "Meets" or "GramCondition":
+				into.Append("M(").Append(type.GetProperty("Negated")!.GetValue(node)).Append(')');
+
+				return;
+			case "All" or "GramAll":
+				into.Append("A[");
+
+				break;
+			case "Any" or "GramAny":
+				into.Append("O[");
+
+				break;
+		}
+
+		foreach (var property in type.GetProperties())
+		{
+			if (property.GetIndexParameters().Length > 0 || property.Name is "EqualityContract" or "At")
+				continue;
+
+			var value = property.GetValue(node);
+
+			if (value is IEnumerable items and not string)
+			{
+				foreach (var item in items)
+					Tests(item, into, depth + 1);
+			}
+			else
+			{
+				Tests(value, into, depth + 1);
+			}
+		}
+
+		if (type.Name is "All" or "GramAll" or "Any" or "GramAny")
+			into.Append(']');
 	}
 
 	/// <summary>The checked-in grammars, the same way the corpus test finds them.</summary>
