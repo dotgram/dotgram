@@ -1275,15 +1275,19 @@ static class DiagnosticModel
 
 				case Node.Repeat(var body, var min, _):
 				{
-					var at   = from;
-					var all  = min == 0 ? from : 0;
+					// The turns it must take, each from where the last left; then, from there, as many more as change
+					// anything: over two kinds of place a run of further turns has nothing new to add after four.
+					var at = from;
 
-					for (var i = 0; i < 4; i++)
-					{
+					for (var i = 0; i < min && at != 0; i++)
 						at = Leaves(body, at, leaves);
 
-						if (i + 1 >= min)
-							all |= at;
+					var all = at;
+
+					for (var i = 0; i < 4 && at != 0; i++)
+					{
+						at   = Leaves(body, at, leaves);
+						all |= at;
 					}
 
 					return all;

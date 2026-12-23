@@ -47,7 +47,19 @@ static class RefusalParityMatrix
 		/// <summary>The graph each host's grammar compiled from, by the host's full name: what its machines read.</summary>
 		public IReadOnlyDictionary<string, RecognitionGraph> Graphs { get; init; } = new Dictionary<string, RecognitionGraph>();
 
-		public string Label => $"{Machine}{(PrefixTables ? "" : " -prefix")}{(WordTables ? "" : " -words")}";
+		/// <summary>
+		/// The hosts whose grammar was asked to be read as tokens: what their machines say names kinds, not characters. A grammar
+		/// that cannot be cut in two is read over characters all the same, and is here too: it is only not held to the model.
+		/// </summary>
+		public IReadOnlySet<string> OverKinds { get; init; } = new HashSet<string>();
+
+		public string Label => LabelOf(Machine, PrefixTables, WordTables);
+	}
+
+	/// <summary>What a report calls a build: the machine, and the tables it was compiled without.</summary>
+	public static string LabelOf(string machine, bool prefixTables, bool wordTables)
+	{
+		return $"{machine}{(prefixTables ? "" : " -prefix")}{(wordTables ? "" : " -words")}";
 	}
 
 	/// <summary>What one form answered: whether it read, how it refused, and the machine the plan says read it.</summary>
@@ -90,24 +102,35 @@ static class RefusalParityMatrix
 	}
 
 	/// <summary>
-	/// A package of the repository compiled whole through the generator, as its build compiles it, with the switches of a
-	/// machine set on every grammar it holds; the plan each host's grammar compiled to is kept by the host's name.
+	/// A package of the repository compiled whole through the generator, as its build compiles it — its grammar files
+	/// beside its sources — with the switches of a machine set on every grammar it holds; the plan each host's grammar
+	/// compiled to is kept by the host's name. Where <paramref name="overCharacters"/> is set, a grammar its host asks to be
+	/// read as tokens is compiled over characters instead.
 	/// </summary>
-	public static Build Package(string directory, string machine, bool prefixTables = true, bool wordTables = true)
+	public static Build Package(string directory, string machine, bool prefixTables = true, bool wordTables = true, bool overCharacters = false)
 	{
-		var parse   = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest);
+		// The newest language the compiler here has: a package's build reads its sources with the newest its SDK has, which
+		// may be newer than what this compiler calls latest.
+		var parse   = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+		var removed = Removed(directory);
 		var sources = Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.cs", SearchOption.AllDirectories)
-			.Where(static one => !one.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
-				!one.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+			.Where(one => !one.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+				!one.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) &&
+				!removed.Contains(Path.GetFullPath(one)))
 			.Order(StringComparer.Ordinal)
 			.ToArray();
 		var trees   = sources
 			.Select(source => CSharpSyntaxTree.ParseText(File.ReadAllText(source), parse, source, cancellationToken: TestContext.Current.CancellationToken))
 			.Append(CSharpSyntaxTree.ParseText(Usings, parse, "Usings.cs", cancellationToken: TestContext.Current.CancellationToken))
 			.ToArray();
+		var files   = Directory.EnumerateFiles(Path.Combine(SourceRoot.Directory, directory), "*.gram", SearchOption.AllDirectories)
+			.Order(StringComparer.Ordinal)
+			.Select(static path => (AdditionalText)new GrammarFile(path))
+			.ToArray();
 		var name    = Path.GetFileName(directory);
 		var plans   = new Dictionary<string, IReadOnlyList<MachinePlan>>(StringComparer.Ordinal);
 		var graphs  = new Dictionary<string, RecognitionGraph>(StringComparer.Ordinal);
+		var kinds   = new HashSet<string>(StringComparer.Ordinal);
 
 		var compilation = CSharpCompilation.Create(
 			$"{name}.Parity.{machine}{(prefixTables ? "" : ".NoPrefix")}{(wordTables ? "" : ".NoWords")}",
@@ -122,6 +145,9 @@ static class RefusalParityMatrix
 				options.Flat         = machine == Flat;
 				options.PrefixTables = prefixTables;
 				options.WordTables   = wordTables;
+
+				if (overCharacters)
+					options.Lexical = false;
 			},
 			(options, compiled) =>
 			{
@@ -134,6 +160,9 @@ static class RefusalParityMatrix
 
 					if (compiled.Graph is { } graph)
 						graphs[host] = graph;
+
+					if (options.Lexical)
+						kinds.Add(host);
 				}
 			});
 
@@ -144,7 +173,7 @@ static class RefusalParityMatrix
 		try
 		{
 			CSharpGeneratorDriver
-				.Create([new GramGenerator().AsSourceGenerator()], parseOptions: parse)
+				.Create([new GramGenerator().AsSourceGenerator()], additionalTexts: files, parseOptions: parse)
 				.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generated, TestContext.Current.CancellationToken);
 
 			Assert.DoesNotContain(generated, static one => one.Severity == DiagnosticSeverity.Error);
@@ -155,11 +184,35 @@ static class RefusalParityMatrix
 
 			Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(static one => one.Severity == DiagnosticSeverity.Error).Take(10)));
 
-			return new Build(machine, prefixTables, wordTables, stream.ToArray(), plans) { Graphs = graphs };
+			return new Build(machine, prefixTables, wordTables, stream.ToArray(), plans) { Graphs = graphs, OverKinds = kinds };
 		}
 		finally
 		{
 			GramGenerator.Probing.Value = before;
+		}
+	}
+
+	/// <summary>The sources a package's project file takes out of its compilation (<c>Compile Remove</c>), by full path.</summary>
+	static HashSet<string> Removed(string directory)
+	{
+		var root    = Path.Combine(SourceRoot.Directory, directory);
+		var project = Directory.EnumerateFiles(root, "*.csproj").Single();
+
+		return
+		[
+			.. System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(project), "<Compile\\s+Remove=\"([^\"]+)\"")
+				.Select(match => Path.GetFullPath(Path.Combine(root, match.Groups[1].Value.Replace('\\', Path.DirectorySeparatorChar)))),
+		];
+	}
+
+	/// <summary>A grammar file of a package, as its build hands it to the generator.</summary>
+	sealed class GrammarFile(string path) : AdditionalText
+	{
+		public override string Path { get; } = path;
+
+		public override Microsoft.CodeAnalysis.Text.SourceText GetText(System.Threading.CancellationToken cancellationToken = default)
+		{
+			return Microsoft.CodeAnalysis.Text.SourceText.From(File.ReadAllText(Path));
 		}
 	}
 
@@ -174,20 +227,40 @@ static class RefusalParityMatrix
 		global using System.Threading.Tasks;
 		""";
 
-	/// <summary>The assemblies the test runs with, those it references loaded first, but the package's own.</summary>
+	/// <summary>
+	/// The framework the test runs on, whole, and the assemblies the test runs with, those it references loaded first, but
+	/// the package's own.
+	/// </summary>
 	static ImmutableArray<MetadataReference> References(string package)
 	{
 		foreach (var referenced in typeof(RefusalParityMatrix).Assembly.GetReferencedAssemblies())
 			Assembly.Load(referenced);
 
-		return
-		[
-			.. AppDomain.CurrentDomain
+		var framework = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+		var paths     = Directory.EnumerateFiles(framework, "*.dll")
+			.Concat(AppDomain.CurrentDomain
 				.GetAssemblies()
-				.Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location) && assembly.GetName().Name != package &&
-					assembly.GetName().Name is not "DotGram.Examples")
-				.Select(static assembly => (MetadataReference)MetadataReference.CreateFromFile(assembly.Location)),
-		];
+				.Where(static assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
+				.Select(static assembly => assembly.Location))
+			.Where(path => Path.GetFileNameWithoutExtension(path) is var name && name != package && name != "DotGram.Examples" && IsManaged(path))
+			.Distinct(StringComparer.Ordinal);
+
+		return [.. paths.Select(static path => (MetadataReference)MetadataReference.CreateFromFile(path))];
+	}
+
+	/// <summary>Whether a file of the framework's directory is an assembly the compiler can reference, not a native library.</summary>
+	static bool IsManaged(string path)
+	{
+		try
+		{
+			System.Reflection.AssemblyName.GetAssemblyName(path);
+
+			return true;
+		}
+		catch (BadImageFormatException)
+		{
+			return false;
+		}
 	}
 
 	/// <summary>Which machine read a publication over a form, by the plan: methods, the engine, or the flat machine.</summary>
@@ -238,13 +311,23 @@ static class RefusalParityMatrix
 	/// <paramref name="publication"/> names it — read with each buffer size where it takes one; null sizes leave the
 	/// default.
 	/// </summary>
-	public static IEnumerable<Cell> Ask(Type host, IReadOnlyList<MachinePlan> plan, string input, IReadOnlyList<int?> bufferSizes, string? publication)
+	/// <remarks>
+	/// A publication named is looked for among the host's internal methods too, as a package's own callers reach it. Where
+	/// <paramref name="context"/> is given, a form that takes the grammar's context after the text is asked as well, each
+	/// call with a context of its own.
+	/// </remarks>
+	public static IEnumerable<Cell> Ask(
+		Type host, IReadOnlyList<MachinePlan> plan, string input, IReadOnlyList<int?> bufferSizes, string? publication, Func<object>? context = null)
 	{
-		foreach (var method in host.GetMethods(BindingFlags.Public | BindingFlags.Static).OrderBy(static one => one.ToString(), StringComparer.Ordinal))
+		var flags = publication is null ? BindingFlags.Public | BindingFlags.Static : BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+
+		foreach (var method in host.GetMethods(flags).OrderBy(static one => one.ToString(), StringComparer.Ordinal))
 		{
 			var parameters = method.GetParameters();
+			var told       = context is not null && parameters.Length > 1 && !parameters[1].IsOptional &&
+				parameters[1].ParameterType.IsInstanceOfType(context());
 
-			if (parameters.Length == 0 || parameters.Skip(1).Any(static one => !one.IsOptional))
+			if (parameters.Length == 0 || parameters.Skip(told ? 2 : 1).Any(static one => !one.IsOptional))
 				continue;
 
 			var over = parameters[0].ParameterType;
@@ -276,6 +359,9 @@ static class RefusalParityMatrix
 
 				for (var i = 1; i < arguments.Length; i++)
 					arguments[i] = i == sized && size is not null ? size : Type.Missing;
+
+				if (told)
+					arguments[1] = context!();
 
 				var form = $"{method.Name}({over.Name}{(size is null ? "" : $", {size}")})";
 
@@ -313,6 +399,11 @@ static class RefusalParityMatrix
 		{
 			// A yielding form throws as it is read, not as it is called.
 			return Thrown(read, form, ran, format.Message);
+		}
+		catch (TargetInvocationException thrown) when (thrown.InnerException is { } escaped)
+		{
+			// What a construction of a grammar that lets them throw threw past the reading: held to be one everywhere too.
+			return new Cell(read, form, ran, false, "escaped", -1, $"{escaped.GetType().Name}: {escaped.Message}", null);
 		}
 	}
 

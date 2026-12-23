@@ -87,6 +87,89 @@ static class RefusalParity
 		new("DotGram.Web.Rfc9651", "ParseDictionary", ["a=1, b=?0, c=\"text\", d=:aGVsbG8=:, e=(1 2);f=3"]),
 	];
 
+	/// <summary>
+	/// A publication of another package of the repository: where its sources are, its host's full name, its method, the
+	/// texts its inputs are made from, and, for a grammar with a context, how a fresh one is made in the package's assembly.
+	/// </summary>
+	/// <param name="Smoke">Read in the main suite too, over a few inputs; the slow suite reads every entry, over more.</param>
+	public sealed record PackageEntry(string Directory, string Host, string Method, string[] Seeds, bool Smoke = false)
+	{
+		public Func<System.Reflection.Assembly, object>? Context { get; init; }
+
+		/// <summary>
+		/// Whether a grammar its host asks to be read as tokens is read again compiled over characters, where the model reads
+		/// it too (<see cref="RefusalParityCorpus.ReadPackages"/>).
+		/// </summary>
+		public bool OverCharacters { get; init; } = true;
+
+		/// <summary>The machines the entry is held to: all of them, but where a grammar cannot be read by one as it is written.</summary>
+		public IReadOnlyList<string> Machines { get; init; } = RefusalParityMatrix.Machines;
+	}
+
+	/// <summary>The SOH a FIX field ends with.</summary>
+	const string Soh = "\u0001";
+
+	/// <summary>
+	/// The publications of the packages beside the web one: SQL in its four dialects, the expression language, the query
+	/// language and FIX. All but FIX ask to be read as tokens: their machines are held to one another, and the model, which
+	/// reads characters, is not asked of them (<see cref="RefusalParityMatrix.Build.OverKinds"/>). The expression and the
+	/// query languages are read again compiled over characters, where it is
+	/// (<see cref="RefusalParityCorpus.ReadPackages"/>); SQL is not: its four grammars over characters take minutes a
+	/// machine to compile, twice what they take as they ship, and what the model would hold there (seams, trivia, the ends
+	/// of lexemes) the other two already put to it. FIX is read over characters, but its fields are steered by its context (a
+	/// <c>switch</c> over what the dictionary says of a tag, and the data of a length-and-data pair read by the host),
+	/// which the model cannot ask: what it holds there is counted as a reading it cannot interpret.
+	/// </summary>
+	public static readonly PackageEntry[] Packages =
+	[
+		new("src/DotGram.Sql", "DotGram.Sql.Standard.Sql92Parser", "ParseSql", [
+			"SELECT a, b AS c FROM t WHERE a = 1 AND b <> 'x''y' ORDER BY c DESC;",
+			"INSERT INTO t (a, b) VALUES (1.5E3, N'z'); DELETE FROM t WHERE a IS NULL"])
+		{
+			OverCharacters = false,
+		},
+		new("src/DotGram.Sql", "DotGram.Sql.Standard.SqlStandardParser", "ParseSql", [
+			"SELECT DISTINCT o.id, SUM(o.total) FROM orders AS o JOIN customers c ON c.id = o.customer WHERE o.total > 10.5 GROUP BY o.id HAVING COUNT(*) > 1",
+			"WITH r (n) AS (SELECT 1 FROM t) SELECT CAST(n AS INTEGER), CASE WHEN n BETWEEN 1 AND 2 THEN 'a' ELSE \"b\" END FROM r"])
+		{
+			OverCharacters = false,
+		},
+		new("src/DotGram.Sql", "DotGram.Sql.TransactSql.TransactSqlParser", "ParseSyntaxSql", [
+			"SELECT TOP (10) [Name], N'x', @id FROM dbo.[Table] WITH (NOLOCK) WHERE Id = @id; -- done",
+			"UPDATE t SET a = a + 1 OUTPUT inserted.a WHERE b LIKE 'x%' /* c */"])
+		{
+			OverCharacters = false,
+		},
+		new("src/DotGram.Sql", "DotGram.Sql.PostgreSql.PostgreSqlParser", "ParseSql", [
+			"SELECT a::int, $1, \"Q\" FROM t WHERE b ILIKE 'x%' ORDER BY 1 LIMIT 5;",
+			"INSERT INTO t VALUES (E'a\\n', ARRAY[1,2]) RETURNING *"])
+		{
+			OverCharacters = false,
+		},
+		new("src/DotGram.ExpressionLanguage", "DotGram.ExpressionLanguage.ExpressionParser", "ParseLambda", [
+			"(int x, int y) => x * y - (x + 1) % 3 >= 2 && !(y == 0)",
+			"(string s) => s.Length > 2 ? s.Substring(1) : \"none\""])
+		{
+			Context = static assembly => Activator.CreateInstance(
+				assembly.GetType("DotGram.ExpressionLanguage.ExpressionParser+State", throwOnError: true)!, [assembly])!,
+		},
+		new("src/DotGram.QueryLanguage", "DotGram.QueryLanguage.QlGrammar", "ParseQuery", [
+			"from orders o where o.total > 100 && o.status not like 'test%' order by total desc take 2 select id, total",
+			"from o in orders where status = @p or x in (1, 2.5e3) -- c"], Smoke: true),
+		new("src/DotGram.Finance", "DotGram.Finance.Fix.FixGrammar", "ParseFields", [
+			$"8=FIX.4.4{Soh}9=65{Soh}35=A{Soh}49=SERVER{Soh}56=CLIENT{Soh}34=177{Soh}98=0{Soh}108=30{Soh}10=062{Soh}",
+			$"35=D{Soh}95=3{Soh}96=a{Soh}b{Soh}55=END{Soh}"])
+		{
+			// The engine builds the values after the parse is accepted, whatever the grammar asks; FIX's switch reads what the
+			// field before it built (the length of a length-and-data pair), so the engine reads the data of a pair as
+			// fields that fail. Its grammar pins the immediate carrier for that reason: held to the machines that keep it.
+			Machines = [RefusalParityMatrix.Methods, RefusalParityMatrix.Flat],
+			Context = static assembly => Activator.CreateInstance(
+				assembly.GetType("DotGram.Finance.Fix.FixGrammar+FixReading", throwOnError: true)!,
+				[assembly.GetType("DotGram.Finance.Fix.Fix44.Fix44Context", throwOnError: true)!.GetProperty("Default")!.GetValue(null)])!,
+		},
+	];
+
 	/// <summary>What the review harness substitutes at every position of a seed.</summary>
 	static readonly string[] Substitutes =
 	[

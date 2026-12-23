@@ -139,6 +139,16 @@ public sealed class RefusalParityRowsTests
 			""",
 			"ParseRow", "b", "no@0 Expected 'a'."),
 
+		// A repetition that must take five turns or more begins something: the model once took it for a rule that can
+		// begin nothing, and refused what it read.
+		["five turns at least"] = new(RefusalParity.NeverNamed,
+			"""
+			Five = ['a'..'z']{5}
+			Row  = Five & ';'
+			parse Row
+			""",
+			"ParseRow", "abcdx", "starved@5 Expected ';'."),
+
 		// ── Trivia and looks ─────────────────────────────────────────────────────
 		["trivia stop on input"] = new("trivia",
 			"""
@@ -247,7 +257,7 @@ public sealed class RefusalParityRowsTests
 			foreach (var machine in RefusalParityMatrix.Machines)
 				yield return new TheoryDataRow<string, string>(name, machine)
 				{
-					Skip = Failing.TryGetValue((name, machine), out var why) ? $"{WebRows[name].Shape}: {why}" : null,
+					Skip = Failing.TryGetValue((name, machine), out var why) ? $"{WebRows[name].Shape}: says {why}" : null,
 				};
 	}
 
@@ -256,87 +266,66 @@ public sealed class RefusalParityRowsTests
 	[MemberData(nameof(WebCases), DisableDiscoveryEnumeration = true)]
 	public void Every_form_of_a_machine_says_the_web_row(string name, string machine)
 	{
-		var row   = WebRows[name];
-		var build = RefusalParityTests.WebBuilds.Value.Single(one => one.Machine == machine);
-		var read  = 0;
-		var wrong = new List<string>();
+		var row = WebRows[name];
 
-		CollectibleContext.Run(nameof(RefusalParityRowsTests), build.Image, assembly =>
-		{
-			var host = assembly.GetType(row.Host.FullName!)!;
-
-			foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[row.Host.FullName!], row.Input, [null, 1, 2, 3], row.Method))
-			{
-				if (cell.Ran != machine)
-					continue;
-
-				read++;
-
-				var said = Said(cell);
-
-				if (cell.Outcome == "thrown" ? said != row.Said[row.Said.IndexOf('@', StringComparison.Ordinal)..] : said != row.Said)
-					wrong.Add($"{cell.Form}: {said}");
-			}
-		});
-
-		Held(name, row.Shape, machine, row.Method, row.Said, read, wrong);
+		Held(name, row.Shape, machine, row.Said, Forms(name, machine));
 	}
 
 	/// <summary>
-	/// What a machine says otherwise today, by row and machine: a skipped case naming the shape, until the machine says the
-	/// row.
+	/// What a machine says otherwise today, by row and machine, word for word (each text its forms say once, in the order
+	/// first said): a skipped case naming the shape, until the machine says the row.
 	/// </summary>
 	static readonly Dictionary<(string Row, string Machine), string> Failing = new()
 	{
-		[("class run", RefusalParityMatrix.Methods)] = "says Expected ';'.",
-		[("class run", RefusalParityMatrix.Engine)] = "says Expected ';'.",
-		[("class run", RefusalParityMatrix.Flat)] = "says Expected ';'.",
-		[("rule run", RefusalParityMatrix.Methods)] = "says Expected ';'.",
-		[("sequence run", RefusalParityMatrix.Methods)] = "says Expected '/' or end of input. / Expected end of input.",
-		[("sequence run", RefusalParityMatrix.Engine)] = "says Expected '/' or end of input. / Expected end of input.",
-		[("sequence run", RefusalParityMatrix.Flat)] = "says Expected end of input.",
-		[("unclosed quote", RefusalParityMatrix.Methods)] = "says Expected '\"'.",
-		[("unclosed quote", RefusalParityMatrix.Engine)] = "says Expected '\"'.",
-		[("unclosed quote", RefusalParityMatrix.Flat)] = "says Expected '\"'.",
-		[("hexdig run before a dot", RefusalParityMatrix.Methods)] = "says Expected '.'.",
-		[("hexdig run before a dot", RefusalParityMatrix.Engine)] = "says Expected '.'.",
-		[("hexdig run before a dot", RefusalParityMatrix.Flat)] = "says Expected '.'.",
-		[("end of a nested lexeme", RefusalParityMatrix.Methods)] = "says Expected '.'.",
-		[("end of a nested lexeme", RefusalParityMatrix.Engine)] = "says Expected '.'.",
-		[("end of a nested lexeme", RefusalParityMatrix.Flat)] = "says Expected '.'.",
-		[("look-only rule", RefusalParityMatrix.Methods)] = "says Expected End.",
-		[("Never", RefusalParityMatrix.Methods)] = "says Expected 'a' or end of input.",
-		[("Never", RefusalParityMatrix.Engine)] = "says Expected 'a' or Never.",
-		[("Never", RefusalParityMatrix.Flat)] = "says Input does not match 'Row'.",
-		[("trivia stop at the end", RefusalParityMatrix.Methods)] = "says Expected 'b'.",
-		[("trivia stop at the end", RefusalParityMatrix.Engine)] = "says Expected 'b'.",
-		[("trivia stop at the end", RefusalParityMatrix.Flat)] = "says Expected 'b'.",
-		[("positive look in a turn", RefusalParityMatrix.Methods)] = "says Expected ';'.",
-		[("positive look in a turn", RefusalParityMatrix.Engine)] = "says Expected ';'.",
-		[("positive look in a turn", RefusalParityMatrix.Flat)] = "says Expected ';'.",
-		[("quote beside a give-back", RefusalParityMatrix.Methods)] = "says Expected Qd, '\\\\' or '\"'.",
-		[("quote beside a give-back", RefusalParityMatrix.Engine)] = "says Expected '\"'.",
-		[("quote beside a give-back", RefusalParityMatrix.Flat)] = "says Expected '\"'.",
-		[("cookie value begun", RefusalParityMatrix.Engine)] = "says Expected CookieOctet or '\"'.",
-		[("port", RefusalParityMatrix.Methods)] = "says Expected '?', '#' or end of input.",
-		[("port", RefusalParityMatrix.Engine)] = "says Expected '?', '#' or end of input.",
-		[("path segment", RefusalParityMatrix.Methods)] = "says Expected '?', '#' or end of input.",
-		[("path segment", RefusalParityMatrix.Engine)] = "says Expected '?', '#' or end of input.",
-		[("optional spacing", RefusalParityMatrix.Methods)] = "says Expected ';' or end of input.",
-		[("optional spacing", RefusalParityMatrix.Engine)] = "says Expected ';' or end of input.",
-		[("future address", RefusalParityMatrix.Methods)] = "says Expected '.'.",
-		[("future address read on", RefusalParityMatrix.Engine)] = "says Expected Unreserved, SubDelims, ':' or ']'.",
-		[("quoted file name", RefusalParityMatrix.Methods)] = "says Expected ['\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\u0080'..'\u00ff'], '\\\\' or '\"'.",
-		[("quoted file name", RefusalParityMatrix.Engine)] = "says Expected '\"'.",
-		[("quoted weight", RefusalParityMatrix.Engine)] = "says Expected '\"'.",
-		[("variant read on", RefusalParityMatrix.Methods)] = "says Expected '-' or end of input.",
-		[("variant read on", RefusalParityMatrix.Engine)] = "says Expected Alphanum, '-' or end of input.",
-		[("integer wanted", RefusalParityMatrix.Engine)] = "says Expected Digit.",
-		[("template literal", RefusalParityMatrix.Methods)] = "says three classes, then LiteralChar, PctEncoded, '{' or end of input",
-		[("template literal", RefusalParityMatrix.Engine)] = "says Expected LiteralChar, PctEncoded, '{' or end of input.",
-		[("comment", RefusalParityMatrix.Methods)] = "says Expected \"\\r\\n\", Wsp, CommentText, '\\\\', ObsQp, '(' or ')'.",
-		[("comment", RefusalParityMatrix.Engine)] = "says Expected \"\\r\\n\", Wsp, CommentText, '\\\\', ObsQp, '(' or ')'.",
-		[("subtag end", RefusalParityMatrix.Methods)] = "says Expected End.",
+		[("class run", RefusalParityMatrix.Methods)] = "no@2 Expected ';'.",
+		[("class run", RefusalParityMatrix.Engine)] = "no@2 Expected ';'.",
+		[("class run", RefusalParityMatrix.Flat)] = "no@2 Expected ';'.",
+		[("rule run", RefusalParityMatrix.Methods)] = "no@2 Expected ';'.",
+		[("sequence run", RefusalParityMatrix.Methods)] = "no@3 Expected '/' or end of input. / no@3 Expected end of input.",
+		[("sequence run", RefusalParityMatrix.Engine)] = "no@3 Expected '/' or end of input. / no@3 Expected end of input.",
+		[("sequence run", RefusalParityMatrix.Flat)] = "no@3 Expected end of input.",
+		[("unclosed quote", RefusalParityMatrix.Methods)] = "starved@3 Expected '\"'.",
+		[("unclosed quote", RefusalParityMatrix.Engine)] = "starved@3 Expected '\"'.",
+		[("unclosed quote", RefusalParityMatrix.Flat)] = "starved@3 Expected '\"'.",
+		[("hexdig run before a dot", RefusalParityMatrix.Methods)] = "starved@3 Expected '.'.",
+		[("hexdig run before a dot", RefusalParityMatrix.Engine)] = "starved@3 Expected '.'.",
+		[("hexdig run before a dot", RefusalParityMatrix.Flat)] = "starved@3 Expected '.'.",
+		[("end of a nested lexeme", RefusalParityMatrix.Methods)] = "no@2 Expected '.'.",
+		[("end of a nested lexeme", RefusalParityMatrix.Engine)] = "no@2 Expected '.'.",
+		[("end of a nested lexeme", RefusalParityMatrix.Flat)] = "no@2 Expected '.'.",
+		[("look-only rule", RefusalParityMatrix.Methods)] = "no@2 Input does not match 'Row'. / no@2 Expected End.",
+		[("Never", RefusalParityMatrix.Methods)] = "no@0 Expected 'a' or end of input.",
+		[("Never", RefusalParityMatrix.Engine)] = "no@0 Expected 'a' or Never.",
+		[("Never", RefusalParityMatrix.Flat)] = "no@0 Input does not match 'Row'.",
+		[("trivia stop at the end", RefusalParityMatrix.Methods)] = "starved@2 Expected 'b'.",
+		[("trivia stop at the end", RefusalParityMatrix.Engine)] = "starved@2 Expected 'b'.",
+		[("trivia stop at the end", RefusalParityMatrix.Flat)] = "starved@2 Expected 'b'.",
+		[("positive look in a turn", RefusalParityMatrix.Methods)] = "no@1 Expected ';'.",
+		[("positive look in a turn", RefusalParityMatrix.Engine)] = "no@1 Expected ';'.",
+		[("positive look in a turn", RefusalParityMatrix.Flat)] = "no@1 Expected ';'.",
+		[("quote beside a give-back", RefusalParityMatrix.Methods)] = "starved@6 Expected Qd, '\\\\\\\\' or '\"'.",
+		[("quote beside a give-back", RefusalParityMatrix.Engine)] = "starved@6 Expected '\"'.",
+		[("quote beside a give-back", RefusalParityMatrix.Flat)] = "starved@6 Expected '\"'.",
+		[("cookie value begun", RefusalParityMatrix.Engine)] = "starved@5 Expected CookieOctet or '\"'.",
+		[("port", RefusalParityMatrix.Methods)] = "no@13 Expected '?', '#' or end of input.",
+		[("port", RefusalParityMatrix.Engine)] = "no@13 Expected '?', '#' or end of input.",
+		[("path segment", RefusalParityMatrix.Methods)] = "no@10 Expected '?', '#' or end of input.",
+		[("path segment", RefusalParityMatrix.Engine)] = "no@10 Expected '?', '#' or end of input.",
+		[("optional spacing", RefusalParityMatrix.Methods)] = "no@9 Expected ';' or end of input.",
+		[("optional spacing", RefusalParityMatrix.Engine)] = "no@9 Expected ';' or end of input.",
+		[("future address", RefusalParityMatrix.Methods)] = "starved@10 Expected '.'.",
+		[("future address read on", RefusalParityMatrix.Engine)] = "starved@12 Expected Unreserved, SubDelims, ':' or ']'.",
+		[("quoted file name", RefusalParityMatrix.Methods)] = "starved@24 Expected ['\\\\t' | ' '..'!' | '#'..'[' | ']'..'~' | '\\u0080'..'\\u00FF'], '\\\\\\\\' or '\"'.",
+		[("quoted file name", RefusalParityMatrix.Engine)] = "starved@24 Expected '\"'.",
+		[("quoted weight", RefusalParityMatrix.Engine)] = "starved@16 Expected '\"'.",
+		[("variant read on", RefusalParityMatrix.Methods)] = "no@16 Expected '-' or end of input.",
+		[("variant read on", RefusalParityMatrix.Engine)] = "no@16 Expected Alphanum, '-' or end of input.",
+		[("integer wanted", RefusalParityMatrix.Engine)] = "starved@3 Expected Digit.",
+		[("template literal", RefusalParityMatrix.Methods)] = "no@1 Expected ['!' | '#'..'$' | '&'..';' | '=' | '?'..'[' | ']' | '_' | 'a'..'z' | '~' | '\\u00A0'..'\\uD7FF' | '\\uE000'..'\\uFDCF' | '\\uFDF0'..'\\uFFEF'], ['\\uD800'..'\\uD83E' | '\\uD840'..'\\uD87E' | '\\uD880'..'\\uD8BE' | '\\uD8C0'..'\\uD8FE' | '\\uD900'..'\\uD93E' | '\\uD940'..'\\uD97E' | '\\uD980'..'\\uD9BE' | '\\uD9C0'..'\\uD9FE' | '\\uDA00'..'\\uDA3E' | '\\uDA40'..'\\uDA7E' | '\\uDA80'..'\\uDABE' | '\\uDAC0'..'\\uDAFE' | '\\uDB00'..'\\uDB3E' | '\\uDB44'..'\\uDB7E' | '\\uDB80'..'\\uDBBE' | '\\uDBC0'..'\\uDBFE'], ['\\uD83F' | '\\uD87F' | '\\uD8BF' | '\\uD8FF' | '\\uD93F' | '\\uD97F' | '\\uD9BF' | '\\uD9FF' | '\\uDA3F' | '\\uDA7F' | '\\uDABF' | '\\uDAFF' | '\\uDB3F' | '\\uDB7F' | '\\uDBBF' | '\\uDBFF'], LiteralChar, PctEncoded, '{' or end of input.",
+		[("template literal", RefusalParityMatrix.Engine)] = "no@1 Expected LiteralChar, PctEncoded, '{' or end of input.",
+		[("comment", RefusalParityMatrix.Methods)] = "starved@16 Expected \"\\\\r\\\\n\", Wsp, CommentText, '\\\\\\\\', ObsQp, '(' or ')'.",
+		[("comment", RefusalParityMatrix.Engine)] = "starved@16 Expected \"\\\\r\\\\n\", Wsp, CommentText, '\\\\\\\\', ObsQp, '(' or ')'.",
+		[("subtag end", RefusalParityMatrix.Methods)] = "no@11 Expected End.",
 	};
 
 	/// <summary>The model's text for each row, as the row pins it.</summary>
@@ -361,7 +350,7 @@ public sealed class RefusalParityRowsTests
 			foreach (var machine in RefusalParityMatrix.Machines)
 				yield return new TheoryDataRow<string, string>(name, machine)
 				{
-					Skip = Failing.TryGetValue((name, machine), out var why) ? $"{Rows[name].Shape}: {why}" : null,
+					Skip = Failing.TryGetValue((name, machine), out var why) ? $"{Rows[name].Shape}: says {why}" : null,
 				};
 	}
 
@@ -370,45 +359,132 @@ public sealed class RefusalParityRowsTests
 	[MemberData(nameof(Cases), DisableDiscoveryEnumeration = true)]
 	public void Every_form_of_a_machine_says_the_row(string name, string machine)
 	{
-		var row   = Rows[name];
-		var build = Built(row.Grammar, machine);
-		var read  = 0;
-		var wrong = new List<string>();
+		var row = Rows[name];
 
-		CollectibleContext.Run(nameof(RefusalParityRowsTests), build.Image, assembly =>
-		{
-			foreach (var cell in RefusalParityMatrix.Ask(assembly, build, row.Input, [null, 1, 2, 3]))
-			{
-				if (cell.Ran != machine || cell.Read != row.Method)
-					continue;
+		Held(name, row.Shape, machine, row.Said, Forms(name, machine));
+	}
 
-				read++;
-
-				var said = Said(cell);
-
-				// A form that throws tells no outcome: it is held to the place and the words.
-				if (cell.Outcome == "thrown" ? said != row.Said[row.Said.IndexOf('@', StringComparison.Ordinal)..] : said != row.Said)
-					wrong.Add($"{cell.Form}: {said}");
-			}
-		});
-
-		Held(name, row.Shape, machine, row.Method, row.Said, read, wrong);
+	public static IEnumerable<TheoryDataRow<string, string>> FailingCases()
+	{
+		foreach (var (name, machine) in Failing.Keys)
+			yield return new TheoryDataRow<string, string>(name, machine);
 	}
 
 	/// <summary>
-	/// A row held: skipped where the machine read no form of it (a grammar the flat machine cannot lower, a publication the
-	/// methods leave to the engine), failed with what each form said otherwise.
+	/// Every case <see cref="Failing"/> skips still says what the table records, through every form its machine reads: a
+	/// machine changed to say the row, or to say it otherwise again, changes the table in the same change.
 	/// </summary>
-	static void Held(string name, string shape, string machine, string method, string said, int read, List<string> wrong)
+	[Theory]
+	[MemberData(nameof(FailingCases), DisableDiscoveryEnumeration = true)]
+	public void A_failing_case_still_says_what_the_table_records(string name, string machine)
 	{
-		TestContext.Current.TestOutputHelper?.WriteLine($"{name} by {machine}: {read} forms");
+		var forms = Forms(name, machine);
+		var told  = Told(forms);
 
-		if (read == 0)
-			Assert.Skip($"{machine} reads no form of {method}: another machine does wherever it is asked for");
+		Assert.True(forms.Count > 0, $"{machine} reads no form of the row: it cannot be failing it");
+		Assert.True(Failing[(name, machine)] == told, $"{name}, {machine}: says {told}, the table records {Failing[(name, machine)]}");
+	}
+
+	/// <summary>
+	/// What the forms of a machine say of a row, in the table's words: each text once, in the order first said, escaped
+	/// as the rows of a report are and every character past ASCII written as its code, so that the table is plain text.
+	/// </summary>
+	static string Told(List<(string Form, string Said)> forms)
+	{
+		var told = new System.Text.StringBuilder();
+
+		foreach (var c in RefusalParity.Escape(string.Join(" / ", forms
+			.Where(static one => !one.Said.StartsWith('@'))
+			.Select(static one => one.Said)
+			.Distinct(StringComparer.Ordinal))))
+			told.Append(c > '~' ? "\\u" + ((int)c).ToString("X4", System.Globalization.CultureInfo.InvariantCulture) : c.ToString());
+
+		return told.ToString();
+	}
+
+	/// <summary>
+	/// Every form the plan says <paramref name="machine"/> read of the row named <paramref name="name"/>, a synthetic row or a
+	/// web one, with what it said.
+	/// </summary>
+	static List<(string Form, string Said)> Forms(string name, string machine)
+	{
+		var forms = new List<(string Form, string Said)>();
+
+		if (Rows.TryGetValue(name, out var row))
+		{
+			var build = Built(row.Grammar, machine);
+
+			CollectibleContext.Run(nameof(RefusalParityRowsTests), build.Image, assembly =>
+			{
+				foreach (var cell in RefusalParityMatrix.Ask(assembly, build, row.Input, [null, 1, 2, 3]))
+					if (cell.Ran == machine && cell.Read == row.Method)
+						forms.Add((cell.Form, Said(cell)));
+			});
+		}
+		else
+		{
+			var web   = WebRows[name];
+			var build = RefusalParityTests.WebBuilds.Value.Single(one => one.Machine == machine);
+
+			CollectibleContext.Run(nameof(RefusalParityRowsTests), build.Image, assembly =>
+			{
+				var host = assembly.GetType(web.Host.FullName!)!;
+
+				foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[web.Host.FullName!], web.Input, [null, 1, 2, 3], web.Method))
+					if (cell.Ran == machine)
+						forms.Add((cell.Form, Said(cell)));
+			});
+		}
+
+		return forms;
+	}
+
+	/// <summary>
+	/// The rows a machine reads no form of — a grammar the flat machine cannot lower, a publication the methods leave to the
+	/// engine — skipped, and pinned: a machine that stops reading a row, or starts, changes this in the same change.
+	/// </summary>
+	static readonly HashSet<(string Row, string Machine)> NotRead =
+	[
+		("comment", RefusalParityMatrix.Flat),
+		("cookie value begun", RefusalParityMatrix.Flat),
+		("cookie value begun", RefusalParityMatrix.Methods),
+		("future address", RefusalParityMatrix.Flat),
+		("future address read on", RefusalParityMatrix.Flat),
+		("integer wanted", RefusalParityMatrix.Flat),
+		("lexeme inside a look that held", RefusalParityMatrix.Flat),
+		("negative look in a turn", RefusalParityMatrix.Flat),
+		("optional spacing", RefusalParityMatrix.Flat),
+		("path segment", RefusalParityMatrix.Flat),
+		("port", RefusalParityMatrix.Flat),
+		("quoted file name", RefusalParityMatrix.Flat),
+		("quoted weight", RefusalParityMatrix.Flat),
+		("quoted weight", RefusalParityMatrix.Methods),
+		("subtag end", RefusalParityMatrix.Flat),
+		("template literal", RefusalParityMatrix.Flat),
+		("variant read on", RefusalParityMatrix.Flat),
+	];
+
+	/// <summary>A row held: skipped where the machine reads no form of it as pinned, failed with what each form said otherwise.</summary>
+	static void Held(string name, string shape, string machine, string said, List<(string Form, string Said)> forms)
+	{
+		TestContext.Current.TestOutputHelper?.WriteLine($"{name} by {machine}: {forms.Count} forms");
+
+		if (forms.Count == 0)
+		{
+			Assert.True(NotRead.Contains((name, machine)), $"{machine} reads no form of {name}, and the row is not pinned as one it does not read");
+			Assert.Skip($"{machine} reads no form of {name}: another machine does wherever it is asked for");
+		}
+
+		Assert.False(NotRead.Contains((name, machine)), $"{machine} reads {forms.Count} forms of {name}, which is pinned as one it does not read");
+
+		// A form that throws tells no outcome: it is held to the place and the words.
+		var wrong = forms
+			.Where(one => one.Said.StartsWith('@') ? one.Said != said[said.IndexOf('@', StringComparison.Ordinal)..] : one.Said != said)
+			.ToList();
 
 		Assert.True(wrong.Count == 0, $"{name} ({shape}), {machine}, the model: {said}\n" + string.Join("\n",
-			wrong.GroupBy(static one => one[(one.IndexOf(": ", StringComparison.Ordinal) + 2)..], StringComparer.Ordinal)
-				.Select(static group => $"  {group.Key} <- {string.Join(", ", group.Select(static one => one[..one.IndexOf(": ", StringComparison.Ordinal)]))}")));
+			wrong.GroupBy(static one => one.Said, StringComparer.Ordinal)
+				.Select(static group => $"  {group.Key} <- {string.Join(", ", group.Select(static one => one.Form))}")));
 	}
 
 	/// <summary>A refusal as a row says it; a form that throws tells no outcome, and says only the place and the words.</summary>

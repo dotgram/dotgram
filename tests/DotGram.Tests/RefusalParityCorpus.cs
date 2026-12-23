@@ -31,8 +31,11 @@ namespace DotGram.Tests;
 /// form words otherwise than the model, by the shape of the difference; how many its forms word otherwise among
 /// themselves; how many the machines word otherwise among themselves; and how many all machines word alike and the model
 /// otherwise. The counts are a ratchet: <c>RefusalParity.ratchet.tsv</c> holds them as they stood, and a count may fall but
-/// never rise. Where <c>CENSUS_REPORT</c> is set the counts as they stand now are written there, to replace the file
-/// with once they have fallen.
+/// never rise, and once fallen is lowered in the file in the same change, or the test fails. What was read is held
+/// exactly, as the floor of the rest: the cells each machine read of each entry, the cells a build asked of one machine and
+/// the plan gave another, the refusals. A machine that stops reading a publication moves those, so it fails the test rather
+/// than reading as fewer messages worded otherwise. Where <c>CENSUS_REPORT</c> is set the counts as they stand now are
+/// written there, to replace the file with.
 /// </para>
 /// </remarks>
 static class RefusalParityCorpus
@@ -42,6 +45,15 @@ static class RefusalParityCorpus
 	{
 		/// <summary>What a report calls the entry, where it is not its host and method.</summary>
 		public string? Label { get; init; }
+
+		/// <summary>
+		/// For a grammar with a context, a fresh one for a call, made in the package's assembly as it was loaded; null where
+		/// the publication takes none.
+		/// </summary>
+		public Func<Assembly, object>? Context { get; init; }
+
+		/// <summary>The machines whose builds are read for the entry; the others' builds are not asked it.</summary>
+		public IReadOnlyList<string> Machines { get; init; } = RefusalParityMatrix.Machines;
 
 		public string Name => Label ?? $"{Host[(Host.LastIndexOf('.') + 1)..]}.{Method}";
 	}
@@ -58,6 +70,49 @@ static class RefusalParityCorpus
 		string scope, IReadOnlyList<RefusalParityMatrix.Build> builds, IReadOnlyList<Entry> entries, int most, IReadOnlyList<int?> bufferSizes)
 	{
 		return Read(scope, builds, entries, entry => Spread(RefusalParity.Inputs(entry.Seeds, 5000), most), bufferSizes, holdToModel: false, Empty());
+	}
+
+	/// <summary>
+	/// The entries given, each package compiled once for every machine and every table switch given, read into one result
+	/// under <paramref name="scope"/>. A package with a grammar read as tokens is compiled a second time with every grammar
+	/// over characters, where its entries ask for it (<see cref="RefusalParity.PackageEntry.OverCharacters"/>), and its
+	/// entries read again there under their name and <c>over characters</c>: a reading nobody ships, but the one the model
+	/// reads, and the one where seams, trivia and the ends of lexemes stand between the characters the machines read.
+	/// </summary>
+	public static Result ReadPackages(
+		string scope, IEnumerable<RefusalParity.PackageEntry> entries, IReadOnlyList<(bool Prefix, bool Words)> tables, int most,
+		IReadOnlyList<int?> bufferSizes)
+	{
+		var result = Empty();
+
+		foreach (var package in entries.GroupBy(static one => one.Directory, StringComparer.Ordinal))
+		{
+			foreach (var overCharacters in new[] { false, true })
+			{
+				var builds = new List<RefusalParityMatrix.Build>();
+
+				foreach (var machine in RefusalParityMatrix.Machines.Where(machine => package.Any(one => one.Machines.Contains(machine))))
+					foreach (var (prefix, words) in tables)
+						builds.Add(RefusalParityMatrix.Package(package.Key, machine, prefix, words, overCharacters));
+
+				var read = package
+					.Select(one => new Entry(one.Host, one.Method, one.Seeds)
+					{
+						Context  = one.Context,
+						Machines = one.Machines,
+						Label    = overCharacters ? $"{one.Host[(one.Host.LastIndexOf('.') + 1)..]}.{one.Method} over characters" : null,
+					})
+					.ToList();
+
+				result = Read(scope, builds, read, entry => Spread(RefusalParity.Inputs(entry.Seeds, 5000), most), bufferSizes, holdToModel: false, result);
+
+				// A package whose every grammar is read over characters as it ships has nothing else to be read as.
+				if (builds.All(static one => one.OverKinds.Count == 0) || !package.Any(static one => one.OverCharacters))
+					break;
+			}
+		}
+
+		return result;
 	}
 
 	/// <summary>
@@ -108,6 +163,10 @@ static class RefusalParityCorpus
 				var rule   = RefusalParity.Published(read, entry.Method);
 				var inputs = inputsOf(entry);
 
+				// A grammar read as tokens refuses a token: where, and what it names, are the kinds the lexer cut, which the
+				// model, reading characters, does not see. Its machines are held to one another alone.
+				var kinds  = graph.OverKinds.Contains(entry.Host);
+
 				foreach (var input in inputs)
 				{
 					var ascii   = input.All(static c => c < 0x80);
@@ -116,13 +175,29 @@ static class RefusalParityCorpus
 
 					foreach (var (build, assembly) in assemblies)
 					{
-						var host = assembly.GetType(entry.Host)!;
+						if (!entry.Machines.Contains(build.Machine))
+							continue;
 
-						foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[entry.Host], input, bufferSizes, entry.Method))
+						var host    = assembly.GetType(entry.Host)!;
+						var context = entry.Context is { } make ? () => make(assembly) : (Func<object>?)null;
+
+						foreach (var cell in RefusalParityMatrix.Ask(host, build.Plans[entry.Host], input, bufferSizes, entry.Method, context))
 						{
-							if (cell.Ran != build.Machine || !ascii && cell.Form.Contains("Byte", StringComparison.Ordinal) ||
-								!ascii && cell.Form.Contains("Stream", StringComparison.Ordinal))
+							// A form over bytes places in bytes: past ASCII, not where a form over characters places.
+							if (!ascii && (cell.Form.Contains("Byte", StringComparison.Ordinal) || cell.Form.Contains("Stream", StringComparison.Ordinal) ||
+								cell.Form.Contains("ReadOnlyMemory", StringComparison.Ordinal)))
 								continue;
+
+							// A form another machine read is not counted for the one asked for, but it is counted as such: a
+							// machine that stops reading a publication moves both counts, and the ratchet holds them exactly.
+							if (cell.Ran != build.Machine)
+							{
+								Count($"{scope}\t{entry.Name}\t{build.Label}\t{ReadByAnother}");
+
+								continue;
+							}
+
+							Count($"{scope}\t{entry.Name}\t{build.Label}\t{ReadCells}");
 
 							cells++;
 							counted.Add((build.Label, cell));
@@ -170,6 +245,9 @@ static class RefusalParityCorpus
 
 					if (!machinesAlike)
 						Count($"{scope}\t{entry.Name}\tmachines\tword otherwise");
+
+					if (kinds)
+						continue;
 
 					// Against the model: what each machine's string form says. Where the reading meets a guard the model cannot
 					// ask, it is read again taking the guard to hold, and counted only where it then refuses where and as the
@@ -268,24 +346,43 @@ static class RefusalParityCorpus
 		return new Result(new SortedDictionary<string, int>(StringComparer.Ordinal), [], [], 0);
 	}
 
-	/// <summary>Where the counts stand against the ratchet: every count that rose, or that the ratchet has no row for.</summary>
-	public static List<string> Risen(SortedDictionary<string, int> counts)
+	/// <summary>The count of the cells a machine read of an entry: held exactly, as the floor of everything else it counts.</summary>
+	public const string ReadCells = "cells read";
+
+	/// <summary>The count of the cells of an entry a build asked for one machine and the plan gave another.</summary>
+	public const string ReadByAnother = "cells read by another machine";
+
+	/// <summary>
+	/// Where the counts stand against the ratchet, for the scopes they are of: every count that rose; every count that fell,
+	/// for the ratchet to be lowered in the change that lowered it; every row the ratchet has and the counts do not, or the
+	/// counts have and the ratchet does not; and every count of what was read (the cells each machine read, the cells read
+	/// by another machine, the refusals) that moved at all, either way, since fewer cells read is a machine that stopped
+	/// reading and not an improvement.
+	/// </summary>
+	public static List<string> Moved(SortedDictionary<string, int> counts)
 	{
-		var held  = Ratchet();
-		var risen = new List<string>();
+		var held   = Ratchet();
+		var moved  = new List<string>();
+		var scopes = counts.Keys.Select(static key => key[..key.IndexOf('\t', StringComparison.Ordinal)]).ToHashSet(StringComparer.Ordinal);
 
 		foreach (var (key, count) in counts)
 		{
-			if (key.EndsWith("\trefused\t", StringComparison.Ordinal))
-				continue;
+			var exact = key.EndsWith($"\t{ReadCells}", StringComparison.Ordinal) || key.EndsWith($"\t{ReadByAnother}", StringComparison.Ordinal) ||
+				key.EndsWith("\trefused\t", StringComparison.Ordinal) || key.EndsWith("\tnot compiled", StringComparison.Ordinal);
 
 			if (!held.TryGetValue(key, out var was))
-				risen.Add($"{key.Replace('\t', ' ')}: {count}, and the ratchet has no row");
+				moved.Add($"{key.Replace('\t', ' ')}: {count}, and the ratchet has no row");
 			else if (count > was)
-				risen.Add($"{key.Replace('\t', ' ')}: {count}, was {was}");
+				moved.Add($"{key.Replace('\t', ' ')}: {count}, was {was}");
+			else if (count < was)
+				moved.Add($"{key.Replace('\t', ' ')}: {count}, was {was}{(exact ? "" : ": lower the ratchet")}");
 		}
 
-		return risen;
+		foreach (var (key, was) in held)
+			if (scopes.Contains(key[..key.IndexOf('\t', StringComparison.Ordinal)]) && !counts.ContainsKey(key))
+				moved.Add($"{key.Replace('\t', ' ')}: none, was {was}");
+
+		return moved;
 	}
 
 	/// <summary>The counts as they stand, in the ratchet's form: a header, then one row a count, sorted.</summary>
@@ -318,7 +415,7 @@ static class RefusalParityCorpus
 	}
 
 	/// <summary>At most <paramref name="most"/> of the inputs, spread evenly over all of them, the first kept.</summary>
-	static IReadOnlyList<string> Spread(IReadOnlyList<string> inputs, int most)
+	public static IReadOnlyList<string> Spread(IReadOnlyList<string> inputs, int most)
 	{
 		if (inputs.Count <= most)
 			return inputs;

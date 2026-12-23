@@ -55,9 +55,9 @@ public sealed class RefusalParityTests
 		Assert.True(result.Cells > 0);
 		Assert.True(result.Broken.Count == 0, string.Join("\n", result.Broken));
 
-		var risen = RefusalParityCorpus.Risen(result.Counts);
+		var moved = RefusalParityCorpus.Moved(result.Counts);
 
-		Assert.True(risen.Count == 0, string.Join("\n", risen));
+		Assert.True(moved.Count == 0, string.Join("\n", moved));
 	}
 
 	/// <summary>
@@ -71,7 +71,7 @@ public sealed class RefusalParityTests
 		var result = RefusalParityCorpus.Empty();
 
 		foreach (var seed in new[] { 1, 2, 3, 4 })
-			result = RefusalParityExhaustive.Sweep("exhaustive", seed, grammars: 4, [(true, true)], [null, 1, 2, 3], longest: 5, result);
+			result = RefusalParityExhaustive.Sweep("exhaustive", seed, draws: 5, [(true, true)], [null, 1, 2, 3], longest: 5, result);
 
 		if (RefusalParity.ReportDirectory() is { } directory)
 		{
@@ -84,9 +84,9 @@ public sealed class RefusalParityTests
 		Assert.True(result.Cells > 0);
 		Assert.True(result.Broken.Count == 0, string.Join("\n", result.Broken));
 
-		var risen = RefusalParityCorpus.Risen(result.Counts);
+		var moved = RefusalParityCorpus.Moved(result.Counts);
 
-		Assert.True(risen.Count == 0, string.Join("\n", risen));
+		Assert.True(moved.Count == 0, string.Join("\n", moved));
 	}
 
 	/// <summary>
@@ -153,16 +153,27 @@ public sealed class RefusalParityTests
 	}
 
 	/// <summary>
+	/// A census row's counts as the table lists them: the refusals the model could not interpret beside those it did, so
+	/// that what changed is read against how many were asked.
+	/// </summary>
+	static string Columns(int[] counts)
+	{
+		return string.Join("\t", counts.Take(3).Append(counts[1] - counts[2]).Concat(counts.Skip(3)));
+	}
+
+	/// <summary>
 	/// For each publication of the web package, how many of the messages it ships (the build as it is) the model words
-	/// otherwise, split by shape, and how many of those begin to name spacing. Written to <c>CENSUS_REPORT</c> where it is
-	/// set, as <c>refusal-census.tsv</c> with the readings beside it in <c>refusal-census-rows.tsv</c>.
+	/// otherwise, split by shape, and how many of those begin to name spacing; beside them, how many refusals the model
+	/// interpreted and how many it could not (a guard it cannot ask that the refusal depends on), which is what "changed"
+	/// is out of. Written to <c>CENSUS_REPORT</c> where it is set, as <c>refusal-census.tsv</c> with the readings beside it
+	/// in <c>refusal-census-rows.tsv</c>.
 	/// </summary>
 	[Fact]
 	public void The_census_of_what_the_rule_would_change_in_the_web_messages()
 	{
 		var report = RefusalParity.ReportDirectory();
 		var most   = report is null ? 300 : 5000;
-		var lines  = new List<string> { "entry\treadings\trefused\tinterpreted\tchanged\tspacing\t" + string.Join("\t", RefusalParity.Shapes) + "\tguards taken to hold" };
+		var lines  = new List<string> { "entry\treadings\trefused\tinterpreted\tnot interpreted\tchanged\tspacing\t" + string.Join("\t", RefusalParity.Shapes) + "\tguards taken to hold" };
 		var rows   = new List<string> { "entry\tinput\tshipped\tmodel\tshapes" };
 		var totals = new int[6 + RefusalParity.Shapes.Length];
 
@@ -226,13 +237,13 @@ public sealed class RefusalParityTests
 				rows.Add($"{entry.File}.{entry.Method}\t{RefusalParity.Escape(input)}\t{RefusalParity.Escape($"{shipped.Outcome}@{shipped.Position} {shipped.Error}")}\t{RefusalParity.Escape(model.ToString())}\t{string.Join(", ", shapes)}{(space ? ", spacing" : "")}");
 			}
 
-			lines.Add($"{entry.File}.{entry.Method}\t" + string.Join("\t", counts));
+			lines.Add($"{entry.File}.{entry.Method}\t" + Columns(counts));
 
 			for (var i = 0; i < counts.Length; i++)
 				totals[i] += counts[i];
 		}
 
-		lines.Add("total\t" + string.Join("\t", totals));
+		lines.Add("total\t" + Columns(totals));
 
 		if (report is not null)
 		{

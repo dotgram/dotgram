@@ -48,36 +48,46 @@ static class RefusalParityExhaustive
 	}
 
 	/// <summary>
-	/// <paramref name="grammars"/> grammars of a seed swept, with the table switches of <paramref name="tables"/> and the
-	/// buffer sizes of <paramref name="bufferSizes"/>, into <paramref name="into"/> under <paramref name="scope"/>.
+	/// The first <paramref name="draws"/> grammars a seed draws, each swept with the table switches of
+	/// <paramref name="tables"/> and the buffer sizes of <paramref name="bufferSizes"/>, into <paramref name="into"/> under
+	/// <paramref name="scope"/>.
 	/// </summary>
+	/// <remarks>
+	/// A grammar is known by its seed and the number of its draw, which no compiler change moves: a draw some machine's
+	/// compiler refuses is a row of its own (<c>not compiled</c>, naming the builds that refused it), held by the ratchet as
+	/// exactly as the cells a machine reads, so that a grammar that starts or stops compiling for one machine is seen.
+	/// </remarks>
 	public static RefusalParityCorpus.Result Sweep(
-		string scope, int seed, int grammars, IReadOnlyList<(bool Prefix, bool Words)> tables, IReadOnlyList<int?> bufferSizes, int longest,
+		string scope, int seed, int draws, IReadOnlyList<(bool Prefix, bool Words)> tables, IReadOnlyList<int?> bufferSizes, int longest,
 		RefusalParityCorpus.Result into)
 	{
 		var random = new Random(seed * 7919 + 1);
 		var inputs = Inputs(longest);
-		var swept  = 0;
-		var drawn  = 0;
 
-		while (swept < grammars && drawn < grammars * 20)
+		for (var draw = 1; draw <= draws; draw++)
 		{
-			drawn++;
-
 			var grammar = ReferenceDifferentialTests.Generate(random);
 			var builds  = new List<RefusalParityMatrix.Build>();
+			var refused = new List<string>();
 
 			foreach (var machine in RefusalParityMatrix.Machines)
 				foreach (var (prefix, words) in tables)
+				{
 					if (RefusalParityMatrix.Compile(grammar, machine, prefix, words) is { } build)
 						builds.Add(build);
+					else
+						refused.Add(RefusalParityMatrix.LabelOf(machine, prefix, words));
+				}
 
-			if (builds.Count != RefusalParityMatrix.Machines.Length * tables.Count)
+			var entry = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []) { Label = $"seed {seed} draw {draw}" };
+
+			if (refused.Count > 0)
+			{
+				into.Counts[$"{scope}\t{entry.Name}\t{string.Join(", ", refused)}\tnot compiled"] = 1;
+
 				continue;
+			}
 
-			swept++;
-
-			var entry = new RefusalParityCorpus.Entry("Grammar", "ParseStart", []) { Label = $"seed {seed} grammar {swept}" };
 			var count = into.Broken.Count;
 
 			into = RefusalParityCorpus.Read(scope, builds, [entry], _ => inputs, bufferSizes, holdToModel: true, into);
