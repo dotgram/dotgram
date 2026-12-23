@@ -134,8 +134,13 @@ namespace DotGram.ExpressionLanguage;
 //     a `string`, and a `FormattableString` or an `IFormattable` where one of those is wanted,
 //     made as C# makes one. What is made of it — `$"a" + "b"` — is a string and nothing else.
 //   * A lambda may be written inside an expression, with the types of its parameters said or
-//     not: `(int y) => y * 2` and `y => y * 2`. The second takes them from the parameter of the
-//     overload it is handed to, as C#'s does, and its body is read again once they are known.
+//     not: `(int y) => y * 2` and `y => y * 2`. The second takes them from the delegate type it
+//     is converted to, as C#'s does: the parameter of the overload it is handed to, a variable
+//     it is declared with or assigned to (`Func<int, int> f = y => y * 2;`), an element of an
+//     array it is assigned to, or the element type of an array it is written in
+//     (`new Func<int, int>[] { y => y * 2 }`). Its body is read again once they are known. Put
+//     where nothing names a delegate type — an `object`, a `Delegate` — it is refused, and so
+//     it is in an `Expression<…>`, which no lambda here converts to.
 //     A `return` inside a lambda leaves that lambda, as it does in C#.
 //   * `?.` guards the whole chain after it, as C#'s does, and is worth the nullable of what
 //     the chain is worth: `s?.Length` is an `int?`. Written as `?` and `.`, which is what
@@ -6538,7 +6543,8 @@ public static partial class ExpressionParser
 
 		/// <summary>The whole lambda, with no lambda left in it still waiting for its types.</summary>
 		/// <remarks>
-		/// One that was handed to a call was built there. One that was not — kept in a
+		/// One that was handed to a call was built there, and one put in a variable or an array of
+		/// a delegate type where it was converted to it. One that was neither — kept in a
 		/// <c>var</c>, returned, compared — has nothing to take its types from, and C# refuses
 		/// it where this refuses it (CS8917). Asked only of a reading that made one, so a text
 		/// without such a lambda is not walked at all.
@@ -6548,7 +6554,8 @@ public static partial class ExpressionParser
 			if (_deferred && Unbuilt.Remains(lambda ?? throw new ArgumentNullException(nameof(lambda))))
 				throw new InvalidOperationException(
 					"The delegate type could not be inferred: a lambda whose parameters say no types " +
-					"takes them from the parameter it is handed to, and this one is handed to none.");
+					"takes them from the parameter it is handed to or the delegate it is put in, " +
+					"and this one has neither.");
 
 			if (!_untargeted)
 				return lambda ?? throw new ArgumentNullException(nameof(lambda));
