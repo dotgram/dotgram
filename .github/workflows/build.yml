@@ -1,6 +1,6 @@
 ﻿name: build
 
-# The push tier: what every push to main and every pull request has to pass, in about forty minutes.
+# The push tier: what every push to main and every pull request has to pass, in about half an hour (26 minutes with every job, 22.12).
 # Everything else this repository checks runs every night, in nightly.yml, at full depth: DotGram.Tests.Slow
 # on Linux and on Windows, the build with the walk's invariant compiled in (`checked`), the whole of
 # DotGram.Tests on Windows, the native executables on six platforms, and every matrix in full. A tag

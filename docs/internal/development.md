@@ -135,8 +135,8 @@ parsers to be cached and verified for each framework.
 
 The tests are paid for in three tiers, and CI is split the same way.
 
-- **Push** (`.github/workflows/build.yml`, every push to main and every pull request, about forty
-  minutes): the solution built and packed, the package smokes, every small test project, and
+- **Push** (`.github/workflows/build.yml`, every push to main and every pull request, about half
+  an hour): the solution built and packed, the package smokes, every small test project, and
   `DotGram.Tests` in four shards of its classes (`.github/scripts/test-shard.sh`), its costly
   matrices at push depth (below). On Windows: the build (the extension is built nowhere else), the
   editor's, the language server's, the tool's and the extension's tests, and every test marked
