@@ -106,7 +106,9 @@ Conversions, operators and overloads follow C#'s rules: `x + 1.5` over an `int` 
 `double`, `byte b = 1` fits, and `Math.Sqrt(x)` finds the `double` overload. A generic
 method takes its type arguments from its arguments, an extension method is found through a
 `using`, and a lambda that says no types takes them from the overload it is handed to, so
-`a.Where(n => n > 1).Sum()` reads as it does in C#. The lambda a text IS takes them the same
+`a.Where(n => n > 1).Sum()` reads as it does in C#, and from the delegate type of the variable
+or array element it is put in, or of the array it is written in: `Func<int, int> f = y => y * 2;`
+and `new Func<int, int>[] { y => y * 2 }` read too. The lambda a text IS takes them the same
 way from the delegate it is compiled to, so `Compile<Func<int, int>>("x => x * x")` reads
 with no types written at all. Such a lambda is read once for each type the overloads could give
 it, and a lambda inside it once for each reading of the one around it; past a limit on lambdas
