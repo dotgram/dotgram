@@ -207,6 +207,16 @@ internal static class RefusalLadders
 		yield return R("GramGrammar.TryParseFile", "C# guards with a message, then a bad tail", "guards", 4096, n => "R = 'a'" + Copies(" & when @(x) on fail \"m\"", n) + " & )", static t => GramGrammar.TryParseFile(t).IsSuccess);
 		yield return R("GramGrammar.TryParseFile", "conditions joined by and, then a bad tail", "conditions", 4096, n => "R = 'a' & when @(x)" + Copies(" and @(x)", n) + " and )", static t => GramGrammar.TryParseFile(t).IsSuccess);
 
+		// ── the grammars whose rules a refusal can read again from the same place (the places a generation reports): a nest, closed and then refused, and a nest never closed ──
+		yield return R("EmailAddress.TryParseStrictList", "comments nested, closed, then a bad tail", "levels", 512, n => new string('(', n) + new string(')', n) + "a@@", static t => EmailAddress.TryParseStrictList(t, out _));
+		yield return R("EmailAddress.TryParseStrictList", "comments nested and unclosed", "levels", 512, n => new string('(', n) + "a@b", static t => EmailAddress.TryParseStrictList(t, out _));
+		yield return R("XmlParser.TryParseXml", "elements nested, closed, then a bad tail", "levels", 300, n => Copies("<a>", n) + Copies("</a>", n) + "!", static t => DotGram.Examples.Formats.XmlParser.TryParseXml(t).IsSuccess);
+		yield return R("XmlParser.TryParseXml", "elements nested and never closed", "levels", 300, n => Copies("<a>", n) + "!", static t => DotGram.Examples.Formats.XmlParser.TryParseXml(t).IsSuccess);
+		yield return R("Calculator.TryEvaluateInt", "parentheses nested, closed, then a bad tail", "levels", 300, n => new string('(', n) + "1" + new string(')', n) + " )", static t => DotGram.Examples.Expressions.Calculator.TryEvaluateInt(t).IsSuccess);
+		yield return R("Calculator.TryEvaluateInt", "parentheses nested and never closed", "levels", 300, n => new string('(', n) + "1", static t => DotGram.Examples.Expressions.Calculator.TryEvaluateInt(t).IsSuccess);
+		yield return R("Filter.TryParseFilter", "parentheses nested, closed, then a bad tail", "levels", 300, n => new string('(', n) + "a" + new string(')', n) + " )", static t => Filter.TryParseFilter(t).IsSuccess);
+		yield return R("Filter.TryParseFilter", "parentheses nested and never closed", "levels", 300, n => new string('(', n) + "a", static t => Filter.TryParseFilter(t).IsSuccess);
+
 		// ── the feeds ──
 		yield return R("FeedReader", "records, then a cut record", "records", 4096, n => "H|2026-08-13|ACME\n" + Copies("R|AAPL|100|2026-08-12\n", n) + "R|AAPL|100|", static t => FeedAccepts(t));
 		yield return R("StockCountReader", "lines, then no closing count", "lines", 4096, n => string.Concat(Enumerable.Range(0, n).Select(static i => $"{StockItem(i)}: {i % 100}\n")), static t => StockCountReader.TryParseCount(t).IsSuccess);
