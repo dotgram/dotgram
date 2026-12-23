@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 using DotGram.Grammar.Binding;
 using DotGram.Grammar.Model;
@@ -40,17 +42,18 @@ namespace DotGram.Grammar.Emit;
 sealed partial class Machine
 {
 	/// <summary>
-	/// For a test that a machine over kinds is never looked at: how many machines on this thread went
-	/// past that first test into the search for places. Not a setting; nothing printed depends on it.
+	/// For a test that a machine over kinds is never looked at: a count of the machines that went past
+	/// that first test into the search for places, told while the work set it flows to. Async-local and
+	/// not thread-static, since a generator's work may move to another thread (a driver, DeepStack). Not
+	/// a setting; null counts nothing, and nothing printed depends on it.
 	/// </summary>
-	internal static int DoomAnalyses
+	internal static StrongBox<int>? DoomAnalysesTold
 	{
-		get { return _doomAnalyses; }
-		set { _doomAnalyses = value; }
+		get { return _doomAnalysesTold.Value; }
+		set { _doomAnalysesTold.Value = value; }
 	}
 
-	[ThreadStatic]
-	static int _doomAnalyses;
+	static readonly AsyncLocal<StrongBox<int>?> _doomAnalysesTold = new();
 
 	/// <summary>
 	/// The places of this machine, or null where it has none.
@@ -84,7 +87,8 @@ sealed partial class Machine
 		if (OverKinds)
 			return null;
 
-		_doomAnalyses++;
+		if (_doomAnalysesTold.Value is { } told)
+			Interlocked.Increment(ref told.Value);
 
 		if (opens.Count == 0 || !DoomGrammar())
 			return null;
