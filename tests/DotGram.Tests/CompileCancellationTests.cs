@@ -19,25 +19,43 @@ public sealed class CompileCancellationTests
 {
 	/// <summary>
 	/// How long a compile may go on after it was told to stop. Generous, for a loaded machine: the
-	/// compile it is held to takes tens of seconds to the end, and a checkpoint is a moment apart.
+	/// compile it is held to takes several seconds to the end, and a checkpoint is a moment apart.
 	/// </summary>
 	internal static readonly TimeSpan Bound = TimeSpan.FromSeconds(5);
 
 	/// <summary>
-	/// A tower of left-recursive precedence levels, each its own operator, over parentheses, digits
-	/// and a word nobody else spells, so that no compile kept from another test can answer for it. At
-	/// twelve levels it compiles for over a minute: what a stop that is not asked for looks like.
+	/// A statement list of that many statements, each its own keyword, in groups of forty, over values
+	/// that end in a word nobody else spells, so that no compile kept from another test can answer for
+	/// it. Every statement is a rule of its own, emitted as code of its own, so the compile is long for
+	/// what it has to write and not for some analysis that a later generator may make fast: three
+	/// thousand statements write over fifteen million characters and take seconds. A compile that ends
+	/// before it is told to stop fails the tests that read this one: make the list longer, then.
 	/// </summary>
-	internal static string Tower(int levels)
+	internal static string Statements(int count)
 	{
-		const string Operators = "+-*/%^&|<>=!";
+		const int Group = 40;
 
-		var text = new StringBuilder();
+		var text = new StringBuilder("Start = Statement*\nStatement = ");
 
-		for (var level = 0; level < levels; level++)
-			text.Append($"E{level} = E{level} & '{Operators[level]}' & E{level + 1} | E{level + 1}\n");
+		for (var group = 0; group * Group < count; group++)
+			text.Append(group == 0 ? $"G{group}" : $" | G{group}");
 
-		text.Append($"E{levels} = '(' & E0 & ')' | ['0'..'9']+ | \"w{Guid.NewGuid():N}\"\nparse E0\n");
+		text.Append('\n');
+
+		for (var group = 0; group * Group < count; group++)
+		{
+			text.Append($"G{group} = ");
+
+			for (var statement = group * Group; statement < Math.Min(count, (group + 1) * Group); statement++)
+				text.Append(statement == group * Group ? $"S{statement}" : $" | S{statement}");
+
+			text.Append('\n');
+		}
+
+		for (var statement = 0; statement < count; statement++)
+			text.Append($"S{statement} = \"kw{statement}\" & ' ' & Value & (',' & Value)* & ';' | \"op{statement}\" & '(' & Value & ')' & ';'\n");
+
+		text.Append($"Value = ['0'..'9']+ | ['a'..'z']+ | \"w{Guid.NewGuid():N}\"\nparse Start\n");
 
 		return text.ToString();
 	}
@@ -47,7 +65,7 @@ public sealed class CompileCancellationTests
 	{
 		using var cancellation = new CancellationTokenSource();
 
-		var grammar = Tower(12);
+		var grammar = Statements(3000);
 		var stopped = Stopwatch.StartNew();
 
 		cancellation.CancelAfter(TimeSpan.FromMilliseconds(500));
@@ -60,7 +78,8 @@ public sealed class CompileCancellationTests
 		Assert.True(cancellation.IsCancellationRequested);
 		Assert.True(stopped.Elapsed < Bound, $"The compile went on for {stopped.Elapsed.TotalSeconds:F1} s after it was told to stop.");
 
-		// Stopped inside the emitter, which leaves nothing of the file it was writing on the thread.
+		// Wherever it stopped, in an analysis or in the emitter, nothing of the file being written or of
+		// the compile's token is left on the thread.
 		Assert.Null(Ambient.Current.Emission);
 		Assert.False(Ambient.Current.Cancellation.CanBeCanceled);
 	}

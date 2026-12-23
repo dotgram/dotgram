@@ -221,7 +221,7 @@ public sealed class CompileCacheTests
 	public void A_cancelled_compile_ends_within_the_bound_and_keeps_nothing()
 	{
 		var name    = Unique();
-		var grammar = CompileCancellationTests.Tower(12).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+		var grammar = CompileCancellationTests.Statements(3000).Replace("\n", "\\n", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
 		var source  = $"[DotGram.Gram(\"{grammar}\")] public partial class {name};";
 
 		using var cancellation = new CancellationTokenSource();
