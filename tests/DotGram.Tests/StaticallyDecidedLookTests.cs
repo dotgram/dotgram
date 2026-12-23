@@ -34,6 +34,10 @@ public sealed class StaticallyDecidedLookTests
 		// After the refusing alternative, the alternatives and the look that follow it in the choice.
 		"C = { 'a' | ?!any & any | ?!any & 'q' }\nStart = C* & ';'\npositional parse Start\n",
 		"C = { 'a' | ?!(any) & 'b' | 'c' }\nStart = C* & ';'\npositional parse Start\n",
+		// The look that always holds, with a refusal nothing can reach.
+		"Never = ?!none & any\nStart = Never\nparse Start\n",
+		"Never = ?!none & any\nC = 'a' | Never\nStart = C* & ';'\npositional parse Start\n",
+		"C = { 'a' | ?!none & any }\nStart = C* & ';'\npositional parse Start\n",
 		// A refusal in a body that is repeated, and one that is followed by more.
 		"C = { ('a' | ?!any & any) & 'z' }\nStart = C* & ';'\npositional parse Start\n",
 		"C = { ('a' | ?!any & any)* & 'z' }\nStart = C & eof\npositional parse Start\n",
