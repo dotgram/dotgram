@@ -28,9 +28,3 @@ HtmlSpace = Std.Blank & (TagLineEnd & Std.Space*)? | TagLineEnd & Std.Space*
 TagLineEnd = '\n'
 
 AsciiLetter = ['a'..'z' | 'A'..'Z']
-
-// Published only so that the grammar publishes something: the grammars that include it read the
-// rules themselves. One that publishes nothing is not yet generated into code that compiles, and
-// every rule must be reached from a publication.
-positional parse OpenTag
-positional parse ClosingTag

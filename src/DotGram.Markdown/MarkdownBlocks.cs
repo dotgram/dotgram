@@ -173,7 +173,9 @@ static partial class MarkdownBlocks
 		{
 			var start = position;
 
-			if (!MarkdownInlines.TryParseLinkLabel(text, ref position, out var label) || position == text.Length || text[position] != ':')
+			if (!MarkdownInlines.TryParseLinkLabel(text, ref position, out var label) ||
+				position == text.Length ||
+				text[position] != ':')
 				break;
 
 			position = Whitespace(text, position + 1);
@@ -186,7 +188,9 @@ static partial class MarkdownBlocks
 			var title  = (string?)null;
 			var titled = Whitespace(text, position);
 
-			if (titled > position && MarkdownInlines.TryParseLinkTitle(text, ref titled, out var read) && LineEnd(text, titled) is var after and >= 0)
+			if (titled > position &&
+				MarkdownInlines.TryParseLinkTitle(text, ref titled, out var read) &&
+				LineEnd(text, titled) is var after and >= 0)
 			{
 				title = read;
 				end   = titled;
@@ -218,7 +222,9 @@ static partial class MarkdownBlocks
 		return definitions;
 	}
 
-	/// <summary>Past the spaces and tabs at <paramref name="position"/>, at most one line ending among them.</summary>
+	/// <summary>
+	/// Past the spaces and tabs at <paramref name="position"/>, at most one line ending among them.
+	/// </summary>
 	static int Whitespace(string text, int position)
 	{
 		while (position < text.Length && text[position] is ' ' or '\t')
@@ -235,7 +241,9 @@ static partial class MarkdownBlocks
 		return position;
 	}
 
-	/// <summary>Where the line ends that has nothing but spaces and tabs left at <paramref name="position"/>, or -1.</summary>
+	/// <summary>
+	/// Where the line ends that has nothing but spaces and tabs left at <paramref name="position"/>, or -1.
+	/// </summary>
 	static int LineEnd(string text, int position)
 	{
 		while (position < text.Length && text[position] is ' ' or '\t')
@@ -280,7 +288,11 @@ static partial class MarkdownBlocks
 			index = Line(literal, body, index);
 		}
 
-		return new CodeBlock(span.Start, span.Length, MarkdownInlines.TryParseLiteral(info.Trim(' ', '\t')).Value, literal.ToString());
+		return new CodeBlock(
+			span.Start,
+			span.Length,
+			MarkdownInlines.TryParseLiteral(info.Trim(' ', '\t')).Value,
+			literal.ToString());
 	}
 
 	/// <summary>Lines as they were written, each ending in a line feed whatever ended it.</summary>
@@ -295,7 +307,10 @@ static partial class MarkdownBlocks
 		return literal.ToString();
 	}
 
-	/// <summary>The line of <paramref name="text"/> at <paramref name="index"/> appended with a line feed for its line ending, and where the next line begins.</summary>
+	/// <summary>
+	/// The line of <paramref name="text"/> at <paramref name="index"/> appended with a line feed for its
+	/// line ending, and where the next line begins.
+	/// </summary>
 	static int Line(StringBuilder literal, string text, int index)
 	{
 		var end = index;
