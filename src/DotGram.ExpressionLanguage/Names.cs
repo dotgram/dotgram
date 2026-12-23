@@ -202,7 +202,7 @@ public static partial class ExpressionParser
 		static readonly ConcurrentDictionary<(ResolutionScope, string), Type[]> _types = new();
 
 		/// <summary>The same, for the names of that shape that are not there.</summary>
-		static readonly ConcurrentDictionary<(ResolutionScope, string), Type[]> _typesAbsent = new();
+		static readonly Absent<(ResolutionScope, string), Type[]> _typesAbsent = new();
 
 		static readonly ConcurrentDictionary<ResolutionScope, HashSet<string>> _namespaces = new();
 
@@ -216,7 +216,7 @@ public static partial class ExpressionParser
 		static readonly ConcurrentDictionary<(ResolutionScope, string), Type[]> _holders = new();
 
 		/// <summary>The same, for the names of that shape that are not there.</summary>
-		static readonly ConcurrentDictionary<(ResolutionScope, string), Type[]> _holdersAbsent = new();
+		static readonly Absent<(ResolutionScope, string), Type[]> _holdersAbsent = new();
 
 		static readonly ConcurrentDictionary<(ResolutionScope, string), Type[]> _holdersInside = new();
 
@@ -468,7 +468,7 @@ public static partial class ExpressionParser
 		static readonly ConcurrentDictionary<(ResolutionScope, string), Type?> _inside = new();
 
 		/// <summary>The same, for the names of that shape that are not there.</summary>
-		static readonly ConcurrentDictionary<(ResolutionScope, string), Type?> _insideAbsent = new();
+		static readonly Absent<(ResolutionScope, string), Type?> _insideAbsent = new();
 
 		static readonly ConcurrentDictionary<ResolutionScope, HashSet<string>> _insideNamespaces = new();
 
