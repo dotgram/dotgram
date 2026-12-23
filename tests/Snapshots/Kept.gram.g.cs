@@ -1950,6 +1950,10 @@ namespace DotGram.Snapshots
 
 			var known = Known_DotGram ??= new global::System.Collections.Generic.HashSet<string>(global::System.StringComparer.Ordinal);
 
+			// Emptied at the start as well as at the end: a refusal interrupted between the two (an
+			// out-of-memory while the set grew) would leave strings that every later refusal here would leave out.
+			known.Clear();
+
 			for (var i = 0; i < expected.Length; i++)
 			{
 				#if DOTGRAM_COUNTS
@@ -1960,8 +1964,12 @@ namespace DotGram.Snapshots
 					unique[kept++] = expected[i];
 			}
 
-			// Emptied so that the set keeps none of the strings; the room it grew to is kept for the next refusal.
+			// Emptied so that the set keeps none of the strings. The room it grew to is kept for the next refusal,
+			// bounded by the distinct items of the largest list this thread has refused with; past a few thousand it is let go.
 			known.Clear();
+
+			if (kept > 4096)
+				Known_DotGram = null;
 
 			return unique;
 		}

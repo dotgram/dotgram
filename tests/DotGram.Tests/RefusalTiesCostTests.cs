@@ -334,8 +334,15 @@ public sealed class RefusalTiesCostTests
 		var (_, _, message) = TieShapes.Ask(parser, "TryParseT", "x");
 
 		var said = (long)steps.GetValue(null)!;
+		var wants = "Expected " + string.Join(", ", names.Take(words - 1)) + " or " + names[^1] + ".";
 
-		Assert.Equal("Expected " + string.Join(", ", names.Take(words - 1)) + " or " + names[^1] + ".", message);
+		Assert.Equal(wants, message);
+
+		// The set is kept per thread and the parser is the same: a refusal after it says the same, which it would
+		// not if the set still held the words of the first.
+		var (_, _, again) = TieShapes.Ask(parser, "TryParseT", "x");
+
+		Assert.Equal(wants, again);
 
 		return said;
 	}
