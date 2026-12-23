@@ -74,8 +74,8 @@ public sealed class BorrowedTypeScalingTests
 	}
 
 	/// <summary>
-	/// A nest deep enough to have a type written into it answers as it is written, and the parser
-	/// written by hand builds the same tree.
+	/// A nest deep enough to have a type written into it answers as it is written, compiled and
+	/// interpreted, and the parser written by hand builds the same tree.
 	/// </summary>
 	[Fact]
 	public void A_nest_that_keeps_a_type_inside_it_answers_as_it_is_written()
@@ -86,49 +86,66 @@ public sealed class BorrowedTypeScalingTests
 		DeepCallGraphs.OnThread(
 			() =>
 			{
-				var chosen = Both.Compile<Func<bool, int>>(Nested("(bool b) => ", "b ? ", "1", " : 2", "", levels));
+				foreach (var chosen in Run<Func<bool, int>>(Nested("(bool b) => ", "b ? ", "1", " : 2", "", levels)))
+				{
+					Assert.Equal(1, chosen(true));
+					Assert.Equal(2, chosen(false));
+				}
 
-				Assert.Equal(1, chosen(true));
-				Assert.Equal(2, chosen(false));
+				foreach (var typed in Run<Func<bool, object>>(
+					Nested("(bool b) => { object o = ", "b ? ", "null", " : new()", "; return o; }", levels)))
+				{
+					Assert.Null(typed(true));
+					Assert.NotNull(typed(false));
+				}
 
-				var typed = Both.Compile<Func<bool, object>>(
-					Nested("(bool b) => { object o = ", "b ? ", "null", " : new()", "; return o; }", levels));
+				foreach (var plain in Run<Func<bool, int, int>>(
+					Nested("(bool b, int x) => { ", "if (b) ", "x = 1;", "", " return x; }", levels)))
+				{
+					Assert.Equal(1, plain(true, 5));
+					Assert.Equal(5, plain(false, 5));
+				}
 
-				Assert.Null(typed(true));
-				Assert.NotNull(typed(false));
+				foreach (var blocks in Run<Func<bool, int, int>>(
+					Nested("(bool b, int x) => { ", "if (b) { ", "x = 1;", " }", " return x; }", levels)))
+				{
+					Assert.Equal(1, blocks(true, 5));
+					Assert.Equal(5, blocks(false, 5));
+				}
 
-				var plain = Both.Compile<Func<bool, int, int>>(
-					Nested("(bool b, int x) => { ", "if (b) ", "x = 1;", "", " return x; }", levels));
+				foreach (var either in Run<Func<bool, int, int>>(
+					Nested("(bool b, int x) => { ", "if (b) ", "x = 1;", " else x = 2;", " return x; }", levels)))
+				{
+					Assert.Equal(1, either(true, 5));
+					Assert.Equal(2, either(false, 5));
+				}
 
-				Assert.Equal(1, plain(true, 5));
-				Assert.Equal(5, plain(false, 5));
+				foreach (var valued in Run<Func<bool, int>>(Nested("(bool b) => ", "if (b) { ", "1", " } else { 2 }", "", levels)))
+				{
+					Assert.Equal(1, valued(true));
+					Assert.Equal(2, valued(false));
+				}
 
-				var blocks = Both.Compile<Func<bool, int, int>>(
-					Nested("(bool b, int x) => { ", "if (b) { ", "x = 1;", " }", " return x; }", levels));
+				foreach (var chain in Run<Action<Stepped?>>(Nested(Chain, "?.Next()", "?.End()", "", "", levels)))
+				{
+					var stepped = new Stepped();
 
-				Assert.Equal(1, blocks(true, 5));
-				Assert.Equal(5, blocks(false, 5));
+					chain(stepped);
+					chain(null);
 
-				var either = Both.Compile<Func<bool, int, int>>(
-					Nested("(bool b, int x) => { ", "if (b) ", "x = 1;", " else x = 2;", " return x; }", levels));
-
-				Assert.Equal(1, either(true, 5));
-				Assert.Equal(2, either(false, 5));
-
-				var valued = Both.Compile<Func<bool, int>>(Nested("(bool b) => ", "if (b) { ", "1", " } else { 2 }", "", levels));
-
-				Assert.Equal(1, valued(true));
-				Assert.Equal(2, valued(false));
-
-				var chain   = Both.Compile<Action<Stepped?>>(Nested(Chain, "?.Next()", "?.End()", "", "", levels));
-				var stepped = new Stepped();
-
-				chain(stepped);
-				chain(null);
-
-				Assert.Equal(1, stepped.Ended);
+					Assert.Equal(1, stepped.Ended);
+				}
 			},
 			16 << 20);
+	}
+
+	/// <summary>The text as a delegate twice over: compiled, and interpreted as it is where nothing compiles.</summary>
+	static TDelegate[] Run<TDelegate>(string text)
+		where TDelegate : Delegate
+	{
+		var tree = (Expression<TDelegate>)Both.Parse(text);
+
+		return [tree.Compile(), tree.Compile(preferInterpretation: true)];
 	}
 
 	/// <summary>
