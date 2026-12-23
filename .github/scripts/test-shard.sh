@@ -19,8 +19,13 @@ name=$(basename "$project" .csproj)
 assembly=".build/bin/$name/release/$name"
 weights="$(dirname "$0")/test-shard-weights.txt"
 
-classes=$("$assembly" -list classes | grep -E '^[A-Za-z_][A-Za-z0-9_.+]*$' || true)
+# The listing is the runner's banner, then one class a line. Only the banner, blank lines and colour codes are left
+# out; any other line that is not a class name stops the run, rather than leaving that class out of every shard.
+listing=$("$assembly" -list classes | sed 's/\x1b\[[0-9;]*m//g' | tr -d '\r')
+classes=$(printf '%s\n' "$listing" | grep -vE '^(xUnit\.net .*Runner.*|[[:space:]]*)$' || true)
+strange=$(printf '%s\n' "$classes" | grep -vE '^[A-Za-z_][A-Za-z0-9_.+]*$' || true)
 
+[ -z "$strange" ] || { printf '::error::%s listed a line that is no class name test-shard.sh can deal out: %s\n' "$assembly" "$strange"; exit 1; }
 [ -n "$classes" ] || { echo "::error::$assembly listed no test classes"; exit 1; }
 
 mine=$(

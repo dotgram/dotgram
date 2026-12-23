@@ -1,4 +1,4 @@
-# Working on this
+﻿# Working on this
 
 How the project is built, checked and measured. Standing process rather than plans —
 [`next.md`](next.md) says what to do next, this says what to do every time.
@@ -45,7 +45,7 @@ input (`ExpressionScalingTests`: ten times the terms within fifteen times the ti
 `SqlConditionScalingTests`, `StockCountScalingTests`), and the round trip over somebody else's
 SQL — the 1,086 files of `tests/Corpus/ScriptDom` read by T-SQL, written back and put to
 ScriptDom again, held per file to `CorpusBaseline.txt` (`CorpusRoundTripTests`, three seconds).
-`dotnet test DotGram.slnx` and the nightly CI run run it;
+Both `dotnet test DotGram.slnx` and the nightly CI run include it;
 `dotnet test` over `DotGram.Tests` does not, and nothing is filtered to leave it out. Run it
 before any change in the list of risky areas under *The test tiers* below.
 The examples are compiled by the real generator during that build, so a member the
@@ -139,13 +139,15 @@ The tests are paid for in three tiers, and CI is split the same way.
   an hour): the solution built and packed, the package smokes, every small test project, and
   `DotGram.Tests` in four shards of its classes (`.github/scripts/test-shard.sh`), its costly
   matrices at push depth (below). On Windows: the build (the extension is built nowhere else), the
-  editor's, the language server's, the tool's and the extension's tests, and every test marked
-  `[Trait("Stack", "small")]` in `DotGram.Tests` and `DotGram.Tests.Slow` — a walk on a small stack,
-  whose frames are wider on Windows: the one defect only CI ever found was such a walk overflowing
-  256 KB on Windows and not on Linux. The prototype of the execution tree, the analysis of the
+  editor's, the language server's, the tool's, the extension's and the SQL parsers' tests, and every
+  test marked `[Trait("Stack", "small")]` in `DotGram.Tests`, `DotGram.Tests.Slow` and
+  `DotGram.Language.Tests.Slow` — a walk on a thread of 1 MB or less, whose frames are wider on
+  Windows: the one defect only CI ever found was such a walk overflowing 256 KB on Windows and not on
+  Linux. A new test that reads on such a thread takes the trait; the costly ones among them (the chain
+  matrix, the long chains) read a part at push depth. The prototype of the execution tree, the analysis of the
   generator's output and the VS Code extension run when what they check changed. A newer push to a
-  branch cancels the run of the older one; on main every push keeps its own run, so that a red belongs
-  to the commit that made it. A change to `docs/internal/` alone runs nothing.
+  branch cancels the run of the older one; on main every commit has a run of its own (the concurrency
+  group is the commit), so that a red belongs to the commit that made it. A change to `docs/internal/` alone runs nothing.
 - **Full** (`.github/workflows/nightly.yml`, every night on main when it changed, and on request on
   any commit): everything, at full depth — `DotGram.Tests.Slow` on Linux and on Windows,
   `DotGram.Language.Tests.Slow`, the `checked` build, the whole of every suite on Windows, the native
@@ -158,9 +160,10 @@ The tests are paid for in three tiers, and CI is split the same way.
 `tests/DotGram.Tests`): `full`, the default, reads all of it; `push`, which the push tier and the
 pre-push scripts set, reads a part that still holds every value of every dimension and every pair of
 values of two dimensions — every carrier with every reading, every grammar with every carrier — or a
-smaller count of inputs, rounds or seeds. Which part is drawn from `DOTGRAM_TEST_SEED`, which CI sets
-to the commit, so that another commit reads other cells and a week of pushes reads them all, as every
-night does. Every reduced test says what it read (`depth push, seed …: 6 of 12 cells`) in its output
+smaller count of inputs, rounds or seeds. Every push holds every value and every pair; which cells
+make the part is drawn from `DOTGRAM_TEST_SEED`, which CI sets to the commit (on a pull request, its merge
+commit), so that another commit is likely to read others. A cut count is not drawn: the longest inputs,
+the largest lengths and the remaining rounds are read only at night. Every reduced test says what it read (`depth push, seed …: 6 of 12 cells`) in its output
 and in `TestDepth.txt` beside the assembly, which the shards print. To read a push run's cells again:
 
 ```sh

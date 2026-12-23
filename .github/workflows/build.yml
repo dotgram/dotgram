@@ -7,10 +7,11 @@
 # is published only from a commit a nightly run passed on (publish.yml). Which changes need the full
 # tier before they are pushed is in docs/internal/development.md, "The test tiers".
 #
-# The push tier reads the costly matrices at push depth (DOTGRAM_TEST_DEPTH=push): a part of each that
-# still holds every pair of its dimensions' values, drawn from the commit (DOTGRAM_TEST_SEED), so that
-# another commit reads other cells; every night reads them all. Each reduced test says what it read, and
-# the jobs print it (TestDepth.txt).
+# The push tier reads the costly matrices at push depth (DOTGRAM_TEST_DEPTH=push): of a matrix, a part that
+# holds every value and every pair of values of its dimensions, drawn from the commit (DOTGRAM_TEST_SEED;
+# on a pull request its merge commit), so that another commit is likely to read other cells; of a count of
+# inputs or lengths, the smaller ones only — the longest are read only at night. Each reduced test says
+# what it read, and the jobs print it (TestDepth.txt).
 
 on:
   push:
@@ -26,11 +27,11 @@ on:
   workflow_dispatch:
 
 # A newer push to a branch or a pull request makes the run of the older one moot: it is cancelled. Not on
-# main: every commit there keeps a verdict of its own, so a red is pinned to the commit that made it, not
-# to the next one, and the watcher of main reads one run per push. Pushes to main come minutes apart at
-# most a few times a day, and a run of this tier holds eight jobs of the twenty the plan runs at once.
+# main: there the group is the commit's own, so every commit runs at once and keeps a verdict of its own,
+# and a red is pinned to the commit that made it, not to the next one. (One group for main would not do:
+# GitHub keeps one run pending per group and cancels it for a newer one, and runs one at a time.)
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -232,11 +233,13 @@ jobs:
       - name: Build
         run: dotnet build DotGram.slnx --no-restore --configuration Release -warnaserror
 
-      # The assemblies named run; the others report no test, exit code 8, which is ignored.
-      - name: Test the editor, the language server, the tool and the extension
-        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-query "/(DotGram.Language.Tests)|(DotGram.LanguageServer.Tests)|(DotGram.Cli.Tests)|(DotGram.VisualStudio.Tests)/*/*/*" --ignore-exit-code 8 --long-running 600 --hangdump --hangdump-timeout 30m
+      # The assemblies named run; the others report no test, exit code 8, which is ignored. DotGram.Sql.Tests
+      # runs whole: its deep trees and nesting limits are read on threads of 256 KB and 1 MB.
+      - name: Test the editor, the language server, the tool, the extension and the SQL parsers
+        run: dotnet test DotGram.slnx --no-build --configuration Release --filter-query "/(DotGram.Language.Tests)|(DotGram.LanguageServer.Tests)|(DotGram.Cli.Tests)|(DotGram.VisualStudio.Tests)|(DotGram.Sql.Tests)/*/*/*" --ignore-exit-code 8 --long-running 600 --hangdump --hangdump-timeout 30m
 
-      # Those of DotGram.Tests.Slow are `windows-stack`'s.
+      # Those of DotGram.Tests.Slow and DotGram.Language.Tests.Slow are `windows-stack`'s. No exit code is
+      # ignored: a filter that selected no test would fail here rather than pass.
       - name: Test the walks on a small stack
         run: dotnet test --project tests/DotGram.Tests/DotGram.Tests.csproj --no-build --configuration Release --filter-trait "Stack=small" --hangdump --hangdump-timeout 30m
 
@@ -274,14 +277,26 @@ jobs:
           name: vsix
           path: ${{ env.VSIX }}
 
-  # The walks on a small stack of DotGram.Tests.Slow, on a runner of their own: the chain matrix among
-  # them, the test that found the overflow above, compiles one chain after another (it runs alone, so
-  # as not to time other tests' stacks), some twenty minutes at push depth, which beside the rest of
-  # `windows` would double that job.
+  # The walks on a small stack of DotGram.Tests.Slow and DotGram.Language.Tests.Slow, on runners of their
+  # own: the chain matrix among them, the test that found the overflow above, compiles one chain after
+  # another (it runs alone, so as not to time other tests' stacks), some fifteen minutes at push depth,
+  # and the long chains of DeepChainTests some ten more; beside the rest of `windows` they would double
+  # that job. Two halves: the chain matrix, and everything else with the trait.
   windows-stack:
     runs-on: windows-latest
 
     timeout-minutes: 120
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: matrix
+            filter: --filter-class DotGram.Tests.DeepChainMatrixTests
+          - part: rest
+            filter: --filter-trait "Stack=small" --filter-not-class DotGram.Tests.DeepChainMatrixTests
+
+    name: windows-stack (${{ matrix.part }})
 
     steps:
       - uses: actions/checkout@v4
@@ -290,23 +305,32 @@ jobs:
         with:
           global-json-file: global.json
 
-      - run: dotnet restore tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj
-
       - name: Build
-        run: dotnet build tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-restore --configuration Release -warnaserror
+        shell: bash
+        run: |
+          projects=tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj
+          [ "${{ matrix.part }}" = rest ] && projects="$projects tests/DotGram.Language.Tests.Slow/DotGram.Language.Tests.Slow.csproj"
+          for project in $projects; do
+            dotnet build "$project" --configuration Release -warnaserror
+          done
 
+      # No exit code is ignored: a filter that selected no test fails the job rather than passing it.
       - name: Test the walks on a small stack
-        run: dotnet test --project tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-build --configuration Release --filter-trait "Stack=small" --long-running 600 --hangdump --hangdump-timeout 30m
+        run: dotnet test --project tests/DotGram.Tests.Slow/DotGram.Tests.Slow.csproj --no-build --configuration Release ${{ matrix.filter }} --long-running 600 --hangdump --hangdump-timeout 30m
+
+      - name: Test the editor's walks on a small stack
+        if: matrix.part == 'rest'
+        run: dotnet test --project tests/DotGram.Language.Tests.Slow/DotGram.Language.Tests.Slow.csproj --no-build --configuration Release --filter-trait "Stack=small" --long-running 600 --hangdump --hangdump-timeout 30m
 
       - name: Show what the reduced tests read
         if: always()
         shell: bash
-        run: sort .build/bin/DotGram.Tests.Slow/release/TestDepth.txt || echo "no TestDepth.txt"
+        run: sort .build/bin/DotGram.Tests.Slow/release/TestDepth.txt .build/bin/DotGram.Language.Tests.Slow/release/TestDepth.txt 2> /dev/null || echo "no TestDepth.txt"
 
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
-          name: hangdumps-windows-stack
+          name: hangdumps-windows-stack-${{ matrix.part }}
           path: |
             TestResults
             .build/bin/**/TestResults
