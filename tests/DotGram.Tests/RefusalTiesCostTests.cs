@@ -302,6 +302,44 @@ public sealed class RefusalTiesCostTests
 		Assert.True(found.Count == 0, "the list of ties changed outside Added_DotGram, Removed_DotGram and Untied_DotGram:\n" + string.Join("\n", found));
 	}
 
+	/// <summary>
+	/// Leaving the repeats out of what a refusal wanted costs a step an item, not an item for each one kept
+	/// before it: a language with a thousand key words that all tied once said so in milliseconds, where
+	/// quadratic comparing took tens of them. The sets are two rules that name the same words, so that
+	/// half of the list is repeats, and the message is the words once each in the order they were named.
+	/// </summary>
+	[Theory]
+	[InlineData(false)]
+	[InlineData(true)]
+	public void A_refusal_that_wanted_very_many_things_leaves_out_repeats_in_steps_of_its_length(bool direct)
+	{
+		var steps = typeof(RefusalTiesCostTests).GetMethod(nameof(StepsOf), BindingFlags.NonPublic | BindingFlags.Static)!;
+		var small = (long)steps.Invoke(null, [direct, 25])!;
+		var large = (long)steps.Invoke(null, [direct, 100])!;
+
+		// Four times the words, about four times the steps: not sixteen.
+		Assert.True(large < 5 * small, $"{small} steps for 25 words, {large} for 100.");
+		Assert.True(large <= 2L * 2 * 100, $"{large} steps for 100 words named twice.");
+	}
+
+	/// <summary>The steps a refusal's list took to leave its repeats out, and the check that what it said is each word once.</summary>
+	static long StepsOf(bool direct, int words)
+	{
+		var names  = Enumerable.Range(0, words).Select(static one => "\"w" + one.ToString("D4") + "\"").ToList();
+		var parser = Counted("T = " + string.Join(" | ", names) + " | " + string.Join(" | ", names) + "\nparse T\n", direct);
+		var steps  = parser.GetField("DistinctSteps_DotGram", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+		steps.SetValue(null, 0L);
+
+		var (_, _, message) = TieShapes.Ask(parser, "TryParseT", "x");
+
+		var said = (long)steps.GetValue(null)!;
+
+		Assert.Equal("Expected " + string.Join(", ", names.Take(words - 1)) + " or " + names[^1] + ".", message);
+
+		return said;
+	}
+
 	static readonly ConcurrentDictionary<(string, bool), Type> Built = new();
 
 	/// <summary>A grammar compiled with the counters of <c>DOTGRAM_COUNTS</c>, over a string, without buffering.</summary>
