@@ -612,9 +612,16 @@ static partial class CSharpEmitter
 		// Where the ends of measured tokens are remembered (MeasuredEnds): a grammar whose lexer measures
 		// tokens by rules, read where nothing the measuring reads depends on more than the text. That
 		// machine then says where a reading ran into the end of what it was handed, as a streaming one does.
-		var remembers = lexical is not null && tracing is null && ValuingAsksOf(lexical) == default && Measuring(lexical).Count > 0
+		// Only a rule that builds a value is told apart by the engine where it returns, and a climbing one is
+		// entered with a strength the table does not hold.
+		var remembered = lexical is not null && tracing is null && ValuingAsksOf(lexical) == default
 			? Measuring(lexical)
+				.Where(rule => (lexical.Source.Results[rule].Count > 0 || lexical.Source.Types.ContainsKey(rule)) &&
+					!lexical.Source.Climbing.ContainsKey(rule))
+				.ToList()
 			: null;
+
+		var remembers = remembered is { Count: > 0 } ? remembered : null;
 
 		var valuing = lexical is not null && (lexical.Valued.Count > 0 || Measuring(lexical).Count > 0)
 			? new Machine(

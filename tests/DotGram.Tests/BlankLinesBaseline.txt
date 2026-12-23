@@ -92,7 +92,7 @@ src/DotGram/Grammar/Emit/Machine.Scan.cs short-if-group 10
 src/DotGram/Grammar/Emit/Machine.Words.cs control 1
 src/DotGram/Grammar/Emit/Machine.cs control 28
 src/DotGram/Grammar/Emit/Machine.cs declarations 9
-src/DotGram/Grammar/Emit/Machine.cs short-if-group 12
+src/DotGram/Grammar/Emit/Machine.cs short-if-group 11
 src/DotGram/Grammar/Emit/StepCalls.cs control 1
 src/DotGram/Grammar/Emit/StreamingEmitter.cs control 3
 src/DotGram/Grammar/Emit/StreamingEmitter.cs declarations 2
