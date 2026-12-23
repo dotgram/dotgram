@@ -36,6 +36,13 @@ namespace DotGram.Grammar.Emit;
 /// a refusal says was expected.
 /// </para>
 /// <para>
+/// Nor is a rule a place, though it opens a way and reaches itself, where its readings are shown to
+/// end apart: no two of them, from one position, end at the same position. The cost above is paid
+/// where a rule's next reading answers what its last one did, and such a rule never does
+/// (Machine.Doom.Apart.cs). An expression written with binding powers, or as a tower of rules,
+/// with its brackets, is the common case.
+/// </para>
+/// <para>
 /// Found once the readers know which rules open a way (<see cref="Settle"/>), and only said: the
 /// carriers report names them (sites). Nothing written depends on them. What is the grammar's and
 /// not the machine's — the bars of the whole grammar, the calls, the barred rules — is found once a
@@ -64,7 +71,8 @@ sealed partial class Machine
 	HashSet<RuleSymbol>? _doomPlaces;
 
 	/// <summary>
-	/// The places of this machine: rules it reads that open a way and can reach themselves.
+	/// The places of this machine: rules it reads that open a way and can reach themselves, less those
+	/// whose readings are shown to end apart.
 	/// </summary>
 	internal IReadOnlyCollection<RuleSymbol> DoomPlaces =>
 		_doomPlaces ?? (IReadOnlyCollection<RuleSymbol>)Array.Empty<RuleSymbol>();
@@ -111,6 +119,11 @@ sealed partial class Machine
 				return null;
 
 			places.ExceptWith(facts.Barred ??= DoomBarred(facts.Calls));
+
+			// Last, since it walks the bodies: a rule whose readings end apart answers no position
+			// twice, and nothing after it is read again for one answer (Machine.Doom.Apart.cs).
+			if (places.Count > 0 && !KeepsPlacesEndingApart.Value)
+				places.ExceptWith(EndingApart(places, opens));
 
 			return places.Count == 0 ? null : places;
 		}
