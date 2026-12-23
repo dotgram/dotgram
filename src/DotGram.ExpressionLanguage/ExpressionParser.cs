@@ -1339,7 +1339,7 @@ namespace DotGram.ExpressionLanguage;
 	// a lambda's parameter: `limit => 1` in an arm is a constant and an arrow, not a lambda.
 	// A name followed by a name can only be `limit or …`, since nothing else puts two names
 	// side by side; asked as a name so that the lookahead holds no guard.
-	Constant : @Expression = n: Name & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
+	Constant : @Expression = n: Known & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
 
 	Jump : @Expression
 		= "break"                     => @(Expression.Break(context.Exit(parserState, parserMarks)))
@@ -1769,8 +1769,20 @@ namespace DotGram.ExpressionLanguage;
 	// threw for a name the next alternative reads perfectly well would only work because
 	// it runs after the parse; a `when` refuses while it is being read, which is what the
 	// rule means anyway — a name is a name where something declares it.
-	Name : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	//
+	// A word with `=>` after it is no name here, and is not asked about: it is the parameter of
+	// a lambda, which is about to declare it. Asked — an assignment's target is read before
+	// anything else an expression could begin with — it was written down as a name nothing
+	// declares, and the furthest such name is what a refused text is answered with: any
+	// mistake after such a lambda, in its body or lines later, was told as "nothing named 'a'
+	// is declared here", of a parameter declared right there.
+	Name : @Expression = ?!Keyword & name: Word & ?!"=>" & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
 	                   => @(context.Named(name, parserSpan))
+
+	// The same where a `=>` after it is no lambda's: the constant an arm of a switch holds its
+	// value against, `limit => 20`.
+	Known : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	                    => @(context.Named(name, parserSpan))
 
 	// Internal, like everything below: what a scope has is `Parse`, `TryParse` and
 	// `Compile`, which make the reading's state themselves.
@@ -4894,7 +4906,7 @@ public static partial class ExpressionParser
 			if (Find(name, at) is not null)
 				return true;
 
-			Refuse(at.Start, NothingNamed(name));
+			Refuse(at.Start, NothingNamed(name), name);
 
 			return false;
 		}
@@ -4924,17 +4936,44 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>Why a guard refused, kept where it is the furthest refusal yet.</summary>
-		void Refuse(int at, string why)
+		/// <param name="at">Where what was refused begins.</param>
+		/// <param name="why">What to say about it.</param>
+		/// <param name="name">The word, where what was refused is a word as a name; null for any other refusal.</param>
+		void Refuse(int at, string why, string? name = null)
 		{
 			if (at >= _refusedAt)
 			{
 				_refusedAt = at;
 				_refusal   = why;
+
+				if (name is not null)
+				{
+					_nameRefusal = why;
+					_nameRefused = name;
+				}
 			}
 		}
 
 		int     _refusedAt = -1;
 		string? _refusal;
+
+		/// <summary>The last refusal of a word as a name, and the word: the refusal kept is of a name where it is this very string.</summary>
+		/// <remarks>
+		/// Beside the refusal rather than in the <see cref="Checkpoint"/>, which is what a test records
+		/// of every refusal: a reading given up puts back a refusal of its own, which is then no
+		/// longer this one and is told as it is.
+		/// </remarks>
+		string? _nameRefusal;
+		string? _nameRefused;
+
+		/// <summary>Where the last <c>var</c> was read as the beginning of a declaration (<see cref="Typed"/>).</summary>
+		/// <remarks>
+		/// A fact about the text rather than about a reading, so a reading given up takes nothing
+		/// back of it. One place is enough: a declaration reads its <c>var</c> before a statement
+		/// reads the same word as an expression, and what it reads between the two holds no other
+		/// declaration outside the block of a lambda.
+		/// </remarks>
+		int _inferredAt = -1;
 
 		/// <summary>How much a reading had written down, to go back to.</summary>
 		internal readonly record struct Checkpoint(
@@ -5038,7 +5077,73 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal string? Refused()
 		{
-			return Overread ?? _refusal;
+			if (Overread is { } overread)
+				return overread;
+
+			var named = _refusal is not null && ReferenceEquals(_refusal, _nameRefusal);
+
+			return named && Means(_nameRefused!, _refusedAt) ? null : _refusal;
+		}
+
+		/// <summary>Whether a word refused as a name means something else where it is written.</summary>
+		/// <remarks>
+		/// <para>
+		/// A word is asked about as a name before anything else it could be: an assignment's target
+		/// is read before any other expression, and a type's member after it. So a type, a namespace
+		/// or a static class at the head of an expression is refused as a name first and then read
+		/// as what it is, and the refusal stayed the one a refused text was answered with:
+		/// `Math.Abs(xs.Select(v => v +).Sum())` was told "nothing named 'Math'", of a type, where
+		/// what the text lacks is an operand after `+`. Such a word is no name nothing declares,
+		/// and the parser's own answer, at the place it gave up, is the one to give.
+		/// </para>
+		/// <para>
+		/// Asked of a refused text alone, once, of the one word its refusal is of, so nothing is
+		/// asked of a text that is read. What it means is asked again here rather than noted while
+		/// the text is read: the reading that took it for a type may have come before the refusal or
+		/// after it, with any number of other types read between the two, and a generic type is not
+		/// asked about until it is built. The number of a generic type's arguments is read off the
+		/// text after the word, as <c>NamedType</c> read them: the commas inside its angle brackets
+		/// and outside any bracket nested in them. A <c>var</c> means something where a declaration
+		/// read it as its own.
+		/// </para>
+		/// </remarks>
+		bool Means(string word, int at)
+		{
+			if (at == _inferredAt || Resolves(word) || Loaded.Has(Reach, word) || Loaded.HasInside(Reach, word))
+				return true;
+
+			for (var one = 0; one < (_statics?.Count ?? 0); one++)
+				if (HasStatic(_statics![one], word, Reach) || Offers(_statics[one], word, Reach))
+					return true;
+
+			if (Text is not { } text)
+				return false;
+
+			var index = at + word.Length;
+
+			while (index < text.Length && text[index] is ' ' or '\t' or '\r' or '\n')
+				index++;
+
+			if (index >= text.Length || text[index] != '<')
+				return false;
+
+			var depth     = 0;
+			var arguments = 1;
+
+			for (; index < text.Length; index++)
+			{
+				switch (text[index])
+				{
+					case '<' or '(' or '[':   depth++;     break;
+					case '>' or ')' or ']':   depth--;     break;
+					case ',' when depth == 1: arguments++; break;
+				}
+
+				if (depth == 0)
+					return Resolves(word + "`" + arguments.ToString(CultureInfo.InvariantCulture));
+			}
+
+			return false;
 		}
 
 		/// <summary>Where what <see cref="Refused"/> speaks of was written.</summary>
@@ -5405,6 +5510,10 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Typed(string name, SourceSpan at)
 		{
+			// Asked only of `var`, and from where the declaration begins, which is the word in a
+			// declaration (and `foreach` in a loop, which no name is refused at).
+			_inferredAt = at.Start;
+
 			return !Binds(name, at) && Resolves(name);
 		}
 
