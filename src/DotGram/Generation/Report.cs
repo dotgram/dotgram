@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
+using System.Globalization;
 
 using DotGram.Grammar;
 
@@ -154,6 +155,11 @@ readonly record struct Site(
 /// where that attribute is: a report is made by the compile, and the compile is reused across
 /// edits that move the attribute (D145).
 /// </para>
+/// <para>
+/// <see cref="Suppressed"/> is a diagnostic a <c>#pragma warning</c> of the grammar covers: delivered
+/// as suppressed, so that Roslyn shows it nowhere and fails no build over it, and a SARIF log still
+/// lists it, as it lists a C# warning under a <c>#pragma</c>.
+/// </para>
 /// </remarks>
 readonly record struct Report(
 	string                 Id,
@@ -167,7 +173,8 @@ readonly record struct Report(
 	int                    Anchor,
 	EquatableArray<string> Arguments,
 	string?                Written = null,
-	string?                Grammar = null)
+	string?                Grammar = null,
+	bool                   Suppressed = false)
 {
 	/// <summary>A diagnostic the shell raises about the host, from a fixed descriptor.</summary>
 	/// <param name="at">Which attribute it is about, as a <see cref="Site"/> anchor.</param>
@@ -210,14 +217,15 @@ readonly record struct Report(
 				GramSeverity.Info  => DiagnosticSeverity.Info,
 				_                  => DiagnosticSeverity.Warning,
 			},
-			FilePath:  filePath,
-			Position:  diagnostic.Position,
-			Length:    diagnostic.Length,
-			Lines:     filePath is null ? default : Diagnostics.LinesOf(grammarText, span),
-			Anchor:    anchor,
-			Arguments: new EquatableArray<string>([diagnostic.Message]),
-			Written:   written,
-			Grammar:   filePath is null ? grammarText : null);
+			FilePath:   filePath,
+			Position:   diagnostic.Position,
+			Length:     diagnostic.Length,
+			Lines:      filePath is null ? default : Diagnostics.LinesOf(grammarText, span),
+			Anchor:     anchor,
+			Arguments:  new EquatableArray<string>([diagnostic.Message]),
+			Written:    written,
+			Grammar:    filePath is null ? grammarText : null,
+			Suppressed: diagnostic.Suppressed);
 	}
 
 	/// <summary>
@@ -275,10 +283,26 @@ readonly record struct Report(
 			? Inline(treeOf, site) ?? site.PlaceOf(Anchor)?.ToLocation(treeOf) ?? Location.None
 			: Location.Create(FilePath, new TextSpan(Position, Length), Lines);
 
+		var descriptor = Diagnostics.DescriptorFor(Id, Title, MessageFormat, Severity);
+
+		if (!Suppressed)
+			return Diagnostic.Create(descriptor, location, [.. Arguments.Items]);
+
+		// The one overload that takes whether it is suppressed, and so the descriptor's parts one by one.
 		return Diagnostic.Create(
-			Diagnostics.DescriptorFor(Id, Title, MessageFormat, Severity),
-			location,
-			[.. Arguments.Items]);
+			descriptor.Id,
+			descriptor.Category,
+			string.Format(CultureInfo.InvariantCulture, MessageFormat, [.. Arguments.Items]),
+			descriptor.DefaultSeverity,
+			descriptor.DefaultSeverity,
+			descriptor.IsEnabledByDefault,
+			descriptor.DefaultSeverity == DiagnosticSeverity.Error ? 0 : 1,
+			isSuppressed: true,
+			title:        descriptor.Title,
+			description:  descriptor.Description,
+			helpLink:     descriptor.HelpLinkUri,
+			location:     location,
+			customTags:   descriptor.CustomTags);
 	}
 }
 

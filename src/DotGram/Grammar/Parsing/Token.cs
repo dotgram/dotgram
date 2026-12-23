@@ -48,6 +48,12 @@ sealed class TokenList(
 	/// </summary>
 	public required TargetWording Wording { get; init; }
 
+	/// <summary>
+	/// The <c>#pragma warning</c> lines of the text, in order: read by the lexer as a comment is, from
+	/// between the tokens, and kept for what decides which diagnostics they cover (<see cref="GramSuppressions"/>).
+	/// </summary>
+	public IReadOnlyList<GramPragma> Pragmas { get; init; } = [];
+
 	public int     Count           => Tokens.Count;
 	public Token   this[int index] => Tokens[index];
 	public bool    HasErrors       => Diagnostics.Count > 0;

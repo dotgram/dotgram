@@ -226,6 +226,14 @@ parse A
 === GRAM2027
 A = @Op:*
 parse A
+=== GRAM2030
+#pragma warning enable GRAM4018
+A = 'a'
+parse A
+=== GRAM4076
+#pragma warning disable GRAM9999
+A = 'a'
+parse A
 === GRAM3024
 @using R = Ns.A;
 @using R = Ns.B;

@@ -165,7 +165,7 @@ sealed class GramParser
 		var parser = new GramParser(tokens);
 		var file   = parser.ParseFile();
 
-		return new ParseResult(file, [.. tokens.Diagnostics, .. parser._diagnostics]);
+		return new ParseResult(file, [.. tokens.Diagnostics, .. parser._diagnostics]) { Pragmas = tokens.Pragmas };
 	}
 
 	// ── Token access ─────────────────────────────────────────────────────────────
@@ -2621,6 +2621,9 @@ sealed class ParseResult(GrammarFile file, IReadOnlyList<GramDiagnostic> diagnos
 {
 	public GrammarFile                   File        { get; } = file;
 	public IReadOnlyList<GramDiagnostic> Diagnostics { get; } = diagnostics;
+
+	/// <inheritdoc cref="TokenList.Pragmas"/>
+	public IReadOnlyList<GramPragma> Pragmas { get; init; } = [];
 
 	public bool HasErrors => Diagnostics.Count > 0;
 

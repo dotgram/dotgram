@@ -954,6 +954,105 @@ public sealed class ProjectInputTests
 			Equality.Same(built, scratch.Path("out"));
 	}
 
+	/// <summary>The same grammar, the repetition silenced by a line of the grammar's own (docs/syntax.md §1.1).</summary>
+	const string CutTwoWaysSilenced =
+		"Pair = key: Word & '=' & value: Word\n\nWord = ['a'..'z']+\n\n" +
+		"#pragma warning disable once GRAM4052 // fixed-width records: a run of 'x' is never long\n" +
+		"Runs = ('x'+)* & 'b'\n\nparse Pair\nparse Runs\n";
+
+	/// <summary>
+	/// What a grammar's <c>#pragma warning</c> covers wins over the project as a C# <c>#pragma</c> does: shown
+	/// by neither the build nor the tool, and no error whatever the project makes errors of — warnings as
+	/// errors, the number as an error, a configured <c>error</c> — in a grammar file and in the attribute alike.
+	/// </summary>
+	[Theory]
+	[InlineData(false, "", "", "")]
+	[InlineData(false, "", "", "<WarningsAsErrors>$(WarningsAsErrors);GRAM4052</WarningsAsErrors>")]
+	[InlineData(false, "", "", AllAsErrors)]
+	[InlineData(false, "", "", "<NoWarn>$(NoWarn);GRAM4052</NoWarn>")]
+	[InlineData(false, "", "error", "")]
+	[InlineData(false, "", "warning", AllAsErrors)]
+	[InlineData(true, "", "", "")]
+	[InlineData(true, "[*.cs]\ndotnet_diagnostic.GRAM4052.severity = error", "", "")]
+	[InlineData(true, "", "", "<WarningsAsErrors>$(WarningsAsErrors);GRAM4052</WarningsAsErrors>")]
+	[InlineData(true, "", "", AllAsErrors)]
+	public void A_repetition_a_line_of_the_grammar_silences_is_shown_by_nothing(bool inline, string editorConfig, string globalSeverity, string settings)
+	{
+		using var scratch = new Scratch();
+
+		var host = inline
+			? "using DotGram;\n\nnamespace Demo\n{\n\t[Gram(@\"" + CutTwoWaysSilenced.Replace("\"", "\"\"", StringComparison.Ordinal) + "\")]\n\tpublic static partial class Pairs { }\n}\n"
+			: PlainHost;
+
+		var project = App(
+			scratch,
+			"p",
+			host,
+			items: globalSeverity.Length > 0 ? "<GlobalAnalyzerConfigFiles Include=\"severities.globalconfig\" />" : "",
+			settings: settings,
+			grammar: inline ? Pairs : CutTwoWaysSilenced);
+
+		if (editorConfig.Length > 0)
+			scratch.Write("p/.editorconfig", "root = true\n\n" + editorConfig + "\n");
+
+		if (globalSeverity.Length > 0)
+			scratch.Write("p/severities.globalconfig", $"is_global = true\n\ndotnet_diagnostic.GRAM4052.severity = {globalSeverity}\n");
+
+		var (exit, text, built) = Build.TryGenerated(project);
+
+		var run = Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out"), "--line-paths", "absolute");
+
+		Assert.True(exit == 0, "the build:\n" + text);
+		Assert.True(SeverityOf(text, "GRAM4052") == "none", "the build:\n" + text);
+		Assert.True(SeverityOf(run.Output, "GRAM4052") == "none", run.ToString());
+		Assert.Equal(ExitCode.Done, run.Exit);
+		Equality.Same(built, scratch.Path("out"));
+	}
+
+	/// <summary>
+	/// A SARIF log lists what a line of the grammar silences, as suppressed in source, at its place in the
+	/// grammar file, as it lists a C# warning under a <c>#pragma</c>; what no line covers it lists as it always
+	/// did, and the build and the tool show that one alone.
+	/// </summary>
+	[Fact]
+	public void A_SARIF_log_lists_what_a_line_of_the_grammar_silences_as_suppressed()
+	{
+		using var scratch = new Scratch();
+
+		var grammar = CutTwoWaysSilenced + "More = ('y'+)* & 'c'\n\nparse More\n";
+		var project = App(scratch, "p", settings: "<ErrorLog>p.sarif,version=2.1</ErrorLog>", grammar: grammar);
+
+		var (exit, text, _) = Build.TryGenerated(project);
+
+		var run = Tool.Run(scratch.Root, "generate", project, "-o", scratch.Path("out"), "--line-paths", "absolute");
+
+		Assert.True(exit == 0, "the build:\n" + text);
+
+		using var log = System.Text.Json.JsonDocument.Parse(File.ReadAllText(scratch.Path("p/p.sarif")));
+
+		var results = log.RootElement.GetProperty("runs")[0].GetProperty("results").EnumerateArray()
+			.Where(static one => one.GetProperty("ruleId").GetString() == "GRAM4052")
+			.Select(static one => (
+				Line:       one.GetProperty("locations")[0].GetProperty("physicalLocation").GetProperty("region").GetProperty("startLine").GetInt32(),
+				File:       one.GetProperty("locations")[0].GetProperty("physicalLocation").GetProperty("artifactLocation").GetProperty("uri").GetString()!,
+				Suppressed: one.TryGetProperty("suppressions", out var suppressions)
+					? string.Join(",", suppressions.EnumerateArray().Select(static each => each.GetProperty("kind").GetString()))
+					: ""))
+			.OrderBy(static one => one.Line)
+			.ToList();
+
+		var lines = grammar.Split('\n');
+
+		Assert.Equal(2, results.Count);
+		Assert.Equal(("inSource", Array.FindIndex(lines, static line => line.StartsWith("Runs", StringComparison.Ordinal)) + 1), (results[0].Suppressed, results[0].Line));
+		Assert.Equal(("", Array.FindIndex(lines, static line => line.StartsWith("More", StringComparison.Ordinal)) + 1), (results[1].Suppressed, results[1].Line));
+		Assert.All(results, static one => Assert.EndsWith("Pairs.gram", one.File, StringComparison.Ordinal));
+
+		Assert.Equal("warning", SeverityOf(text, "GRAM4052"));
+		Assert.Single(System.Text.RegularExpressions.Regex.Matches(run.Output, @"\bGRAM4052:"));
+		Assert.Contains("Pairs.gram(" + results[1].Line + ",", run.Output, StringComparison.Ordinal);
+	}
+
 	/// <summary>
 	/// A diagnostic the source silences with <c>#pragma warning disable</c> is not an error, whatever the
 	/// project does with warnings: the build generates, and so does the tool.

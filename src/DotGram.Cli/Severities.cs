@@ -12,13 +12,20 @@ namespace DotGram.Cli;
 /// </summary>
 static class Severities
 {
-	/// <summary>The diagnostics at the severities the build would report them at, those it suppresses dropped.</summary>
+	/// <summary>
+	/// The diagnostics at the severities the build would report them at, those it suppresses dropped: by
+	/// its options, and those the generator reports as suppressed, which a <c>#pragma warning</c> of the
+	/// grammar covers and the build shows nowhere either.
+	/// </summary>
 	public static ImmutableArray<Diagnostic> Apply(ImmutableArray<Diagnostic> diagnostics, ConfiguredOptions configured, Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions options)
 	{
 		var result = ImmutableArray.CreateBuilder<Diagnostic>(diagnostics.Length);
 
 		foreach (var diagnostic in diagnostics)
 		{
+			if (diagnostic.IsSuppressed)
+				continue;
+
 			var (forFile, global) = configured.SeveritiesFor(TreePathOf(diagnostic));
 
 			// The compiler's own order: /nowarn and /warnaserror:id first, then the sections that apply to the

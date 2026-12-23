@@ -36,6 +36,7 @@ Every word and sign of the notation on one page, each with the chapter that tell
 | `;` | ends a `using`; optional after a `switch` body | [the grammar and its host](01-grammar-and-host.md#imports-using-and-using) |
 | `-` | a negative `switch` label | [guards](11-guards-and-switch.md#computed-choice-switch) |
 | `//`, `/* … */` | comments in a grammar | [the grammar and its host](01-grammar-and-host.md#layout-and-comments) |
+| `#pragma warning disable`, `#pragma warning restore`, `#pragma warning disable once` | a line that silences warnings: up to a `restore`, or for the rule after it | [the grammar and its host](01-grammar-and-host.md#silencing-a-warning-pragma-warning) |
 
 ## Words
 

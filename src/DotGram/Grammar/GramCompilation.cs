@@ -132,9 +132,15 @@ sealed record GramDiagnostic(string Id, string Message, int Position, int Length
 	/// <summary>The severity the identifier is reported with (<see cref="DiagnosticCatalog"/>).</summary>
 	public GramSeverity Severity { get; init; } = DiagnosticCatalog.SeverityOf(Id, Severity);
 
+	/// <summary>
+	/// Whether a <c>#pragma warning</c> of the grammar covers it (<see cref="GramSuppressions"/>): still
+	/// reported, as suppressed, and shown by nothing.
+	/// </summary>
+	public bool Suppressed { get; init; }
+
 	public override string ToString()
 	{
-		return $"{Id} at {Position}..{Position + Length}: {Message}";
+		return $"{Id} at {Position}..{Position + Length}: {Message}{(Suppressed ? " (suppressed)" : "")}";
 	}
 }
 

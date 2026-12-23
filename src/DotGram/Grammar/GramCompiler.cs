@@ -377,7 +377,7 @@ static partial class GramCompiler
 		for (var part = 0; part < sourceParts.Count; part++)
 			sources.Add(new GeneratedSource(language.SourceName(options, part + 1), sourceParts[part]));
 
-		return new GramCompilation(sources, OnePerPosition(diagnostics))
+		return new GramCompilation(sources, GramSuppressions.Apply(OnePerPosition(diagnostics), parsed))
 		{
 			NormalizedRuleCount = graph.Rules.Count,
 			UsesLexical = lexical is not null,
