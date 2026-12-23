@@ -39,6 +39,17 @@ public static partial class ExpressionParser
 		if (value is Targetless targetless)
 			return targetless.Builds(to) ? targetless.Built(to) : null;
 
+		// A lambda not yet built is built for the delegate it is converted to, where it fits one:
+		// what a variable of a delegate type is declared with, `Func<int, int> f = y => y + x;`,
+		// and what is assigned to one. A call builds the lambdas it is handed where it is chosen;
+		// a declaration and an assignment say what delegate is wanted through here. Whether the
+		// lambda fits is asked of `Converts`, so the two cannot answer differently. Asked before
+		// the types are compared, because the type such a lambda answers with is `Delegate`,
+		// which is no type of its own; converted to `Delegate` itself, which names no parameters,
+		// it stays as it is, as it did.
+		if (value is Unbuilt lambda && Unbuilt.Taken(to) is not null)
+			return !to.ContainsGenericParameters && Converts(value, to) ? lambda.Built(to) : null;
+
 		if (from == to)
 			return value;
 
