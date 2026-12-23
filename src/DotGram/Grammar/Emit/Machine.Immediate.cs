@@ -64,13 +64,13 @@ sealed partial class Machine
 		// that Return empties those alone and reads no mark of the rest, as the direct store does; and the room of every
 		// stack kept as one sum, raised where a stack grows, so that Return reads no length of the rest either.
 		var ordered = stacks.OrderBy(stack => stack, StringComparer.Ordinal).ToList();
-		var listed  = ordered.Count >= CSharpEmitter.ListedTables;
+		var written = ordered.Count >= CSharpEmitter.ListedTables;
 		var ids     = ordered.Select((stack, i) => (stack, i)).ToDictionary(one => one.stack, one => one.i, StringComparer.Ordinal);
 
 		text.Append("/// <summary>The stacks used by immediate readers in this class (Machine.Immediate.cs).</summary>\n");
 		text.Append("sealed class ImmediateValues_DotGram\n{\n");
 
-		if (listed)
+		if (written)
 		{
 			text.Append("\t/// <summary>The stacks this parse has pushed onto, each once.</summary>\n");
 			text.Append("\tinternal int[] Written = new int[").Append(ordered.Count).Append("];\n");
@@ -114,7 +114,7 @@ sealed partial class Machine
 				.OrderBy(stack => stack, StringComparer.Ordinal)
 				.Select(stack => "values.High" + stack).ToList();
 
-			if (listed)
+			if (written)
 			{
 				text.Append("\t\tvar used = 0L;\n\n");
 				text.Append("\t\tfor (var k = 0; k < values.WrittenCount; k++)\n\t\t\tswitch (values.Written[k])\n\t\t\t{\n");
@@ -147,7 +147,7 @@ sealed partial class Machine
 			// a store kept past the bound reaches no line below it, and one parked with its
 			// stacks still full kept every value of the last parse alive for as long as the
 			// thread kept the store - which is the sentence above this method, unmet.
-			var capacities = listed
+			var capacities = written
 				? new List<string> { "values.Room" }
 				: stacks
 					.OrderBy(stack => stack, StringComparer.Ordinal)
@@ -218,7 +218,7 @@ sealed partial class Machine
 			text.Append("\tinternal void Push").Append(tag).Append('(').Append(type).Append(" item)\n\t{\n");
 			text.Append("\t\tif (Count").Append(tag).Append(" == Stack").Append(tag).Append(".Length)\n");
 
-			if (listed)
+			if (written)
 			{
 				text.Append("\t\t{\n\t\t\tRoom += Stack").Append(tag).Append(".Length;\n");
 				text.Append("\t\t\tglobal::System.Array.Resize(ref Stack").Append(tag).Append(", Count").Append(tag).Append(" * 2);\n\t\t}\n\n");
@@ -245,7 +245,7 @@ sealed partial class Machine
 				text.Append("\t\tStack").Append(tag).Append("[Count").Append(tag).Append("++] = item;\n\n");
 			}
 
-			if (listed)
+			if (written)
 			{
 				text.Append("\t\tif (Count").Append(tag).Append(" > High").Append(tag).Append(")\n\t\t{\n");
 				text.Append("\t\t\tif (High").Append(tag).Append(" == 0)\n\t\t\t\tWritten[WrittenCount++] = ").Append(ids[tag]).Append(";\n\n");
