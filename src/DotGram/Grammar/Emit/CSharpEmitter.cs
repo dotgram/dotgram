@@ -433,6 +433,9 @@ static partial class CSharpEmitter
 				if (!jumps)
 					return $"{graph.Language.Wording.Name} as it is targeted here has no jumps";
 
+				if (!options.Flat)
+					return "flat methods are not asked for";
+
 				if (group.Publications.Count == 0)
 					return "there is nothing published";
 

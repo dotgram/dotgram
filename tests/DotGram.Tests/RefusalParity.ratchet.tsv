@@ -1,0 +1,2318 @@
+scope	entry	machine	shape	count
+exhaustive	seed 1 grammar 1	refused		1364
+exhaustive	seed 1 grammar 2	refused		1364
+exhaustive	seed 1 grammar 3	all machines	stop outside a lexeme	1
+exhaustive	seed 1 grammar 3	engine	starts naming spacing	1
+exhaustive	seed 1 grammar 3	engine	stop outside a lexeme	1
+exhaustive	seed 1 grammar 3	methods	starts naming spacing	1
+exhaustive	seed 1 grammar 3	methods	stop outside a lexeme	1
+exhaustive	seed 1 grammar 3	refused		1320
+exhaustive	seed 1 grammar 4	all machines	stop outside a lexeme	118
+exhaustive	seed 1 grammar 4	engine	forms word otherwise	414
+exhaustive	seed 1 grammar 4	engine	stop outside a lexeme	532
+exhaustive	seed 1 grammar 4	flat	stop outside a lexeme	532
+exhaustive	seed 1 grammar 4	machines	word otherwise	414
+exhaustive	seed 1 grammar 4	methods	order	136
+exhaustive	seed 1 grammar 4	methods	stop outside a lexeme	396
+exhaustive	seed 1 grammar 4	refused		1128
+exhaustive	seed 2 grammar 1	all machines	stop outside a lexeme	6
+exhaustive	seed 2 grammar 1	engine	forms word otherwise	5
+exhaustive	seed 2 grammar 1	engine	starts naming spacing	6
+exhaustive	seed 2 grammar 1	engine	stop outside a lexeme	6
+exhaustive	seed 2 grammar 1	flat	starts naming spacing	6
+exhaustive	seed 2 grammar 1	flat	stop outside a lexeme	6
+exhaustive	seed 2 grammar 1	methods	starts naming spacing	6
+exhaustive	seed 2 grammar 1	methods	stop outside a lexeme	6
+exhaustive	seed 2 grammar 1	refused		1350
+exhaustive	seed 2 grammar 2	refused		1365
+exhaustive	seed 2 grammar 3	all machines	order	37
+exhaustive	seed 2 grammar 3	engine	order	37
+exhaustive	seed 2 grammar 3	methods	order	37
+exhaustive	seed 2 grammar 3	refused		1195
+exhaustive	seed 2 grammar 4	refused		1358
+exhaustive	seed 3 grammar 1	all machines	order	94
+exhaustive	seed 3 grammar 1	all machines	other added	610
+exhaustive	seed 3 grammar 1	all machines	stop outside a lexeme	642
+exhaustive	seed 3 grammar 1	engine	order	94
+exhaustive	seed 3 grammar 1	engine	other added	610
+exhaustive	seed 3 grammar 1	engine	stop outside a lexeme	642
+exhaustive	seed 3 grammar 1	methods	order	94
+exhaustive	seed 3 grammar 1	methods	other added	610
+exhaustive	seed 3 grammar 1	methods	stop outside a lexeme	642
+exhaustive	seed 3 grammar 1	refused		1292
+exhaustive	seed 3 grammar 2	refused		1364
+exhaustive	seed 3 grammar 3	machines	word otherwise	906
+exhaustive	seed 3 grammar 3	methods	forms word otherwise	906
+exhaustive	seed 3 grammar 3	methods	look-only rule	906
+exhaustive	seed 3 grammar 3	refused		1359
+exhaustive	seed 3 grammar 4	refused		1360
+exhaustive	seed 4 grammar 1	all machines	order	472
+exhaustive	seed 4 grammar 1	all machines	stop outside a lexeme	36
+exhaustive	seed 4 grammar 1	engine	order	472
+exhaustive	seed 4 grammar 1	engine	starts naming spacing	36
+exhaustive	seed 4 grammar 1	engine	stop outside a lexeme	36
+exhaustive	seed 4 grammar 1	methods	order	472
+exhaustive	seed 4 grammar 1	methods	starts naming spacing	36
+exhaustive	seed 4 grammar 1	methods	stop outside a lexeme	36
+exhaustive	seed 4 grammar 1	refused		1200
+exhaustive	seed 4 grammar 2	all machines	stop outside a lexeme	200
+exhaustive	seed 4 grammar 2	engine	starts naming spacing	200
+exhaustive	seed 4 grammar 2	engine	stop outside a lexeme	200
+exhaustive	seed 4 grammar 2	methods	starts naming spacing	200
+exhaustive	seed 4 grammar 2	methods	stop outside a lexeme	200
+exhaustive	seed 4 grammar 2	refused		1361
+exhaustive	seed 4 grammar 3	all machines	stop outside a lexeme	6
+exhaustive	seed 4 grammar 3	engine	forms word otherwise	5
+exhaustive	seed 4 grammar 3	engine	starts naming spacing	6
+exhaustive	seed 4 grammar 3	engine	stop outside a lexeme	6
+exhaustive	seed 4 grammar 3	flat	starts naming spacing	6
+exhaustive	seed 4 grammar 3	flat	stop outside a lexeme	6
+exhaustive	seed 4 grammar 3	methods	starts naming spacing	6
+exhaustive	seed 4 grammar 3	methods	stop outside a lexeme	6
+exhaustive	seed 4 grammar 3	refused		1355
+exhaustive	seed 4 grammar 4	refused		1359
+exhaustive slow	seed 1 grammar 1	refused		1364
+exhaustive slow	seed 1 grammar 2	refused		1364
+exhaustive slow	seed 1 grammar 3	all machines	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	engine	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	engine	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	engine -prefix	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	engine -prefix	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	engine -prefix -words	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	engine -prefix -words	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	engine -words	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	engine -words	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	methods	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	methods	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	methods -prefix	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	methods -prefix	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	methods -prefix -words	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	methods -prefix -words	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	methods -words	starts naming spacing	1
+exhaustive slow	seed 1 grammar 3	methods -words	stop outside a lexeme	1
+exhaustive slow	seed 1 grammar 3	refused		1320
+exhaustive slow	seed 1 grammar 4	all machines	stop outside a lexeme	118
+exhaustive slow	seed 1 grammar 4	engine	forms word otherwise	414
+exhaustive slow	seed 1 grammar 4	engine	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	engine -prefix	forms word otherwise	414
+exhaustive slow	seed 1 grammar 4	engine -prefix	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	engine -prefix -words	forms word otherwise	414
+exhaustive slow	seed 1 grammar 4	engine -prefix -words	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	engine -words	forms word otherwise	414
+exhaustive slow	seed 1 grammar 4	engine -words	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	flat	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	flat -prefix	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	flat -prefix -words	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	flat -words	stop outside a lexeme	532
+exhaustive slow	seed 1 grammar 4	machines	word otherwise	414
+exhaustive slow	seed 1 grammar 4	methods	order	136
+exhaustive slow	seed 1 grammar 4	methods	stop outside a lexeme	396
+exhaustive slow	seed 1 grammar 4	methods -prefix	order	136
+exhaustive slow	seed 1 grammar 4	methods -prefix	stop outside a lexeme	396
+exhaustive slow	seed 1 grammar 4	methods -prefix -words	order	136
+exhaustive slow	seed 1 grammar 4	methods -prefix -words	stop outside a lexeme	396
+exhaustive slow	seed 1 grammar 4	methods -words	order	136
+exhaustive slow	seed 1 grammar 4	methods -words	stop outside a lexeme	396
+exhaustive slow	seed 1 grammar 4	refused		1128
+exhaustive slow	seed 1 grammar 5	refused		1364
+exhaustive slow	seed 1 grammar 6	all machines	order	379
+exhaustive slow	seed 1 grammar 6	all machines	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	engine	order	379
+exhaustive slow	seed 1 grammar 6	engine	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	engine	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	engine -prefix	order	379
+exhaustive slow	seed 1 grammar 6	engine -prefix	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	engine -prefix	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	engine -prefix -words	order	379
+exhaustive slow	seed 1 grammar 6	engine -prefix -words	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	engine -prefix -words	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	engine -words	order	379
+exhaustive slow	seed 1 grammar 6	engine -words	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	engine -words	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	methods	order	379
+exhaustive slow	seed 1 grammar 6	methods	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	methods	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	methods -prefix	order	379
+exhaustive slow	seed 1 grammar 6	methods -prefix	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	methods -prefix	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	methods -prefix -words	order	379
+exhaustive slow	seed 1 grammar 6	methods -prefix -words	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	methods -prefix -words	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	methods -words	order	379
+exhaustive slow	seed 1 grammar 6	methods -words	starts naming spacing	127
+exhaustive slow	seed 1 grammar 6	methods -words	stop outside a lexeme	127
+exhaustive slow	seed 1 grammar 6	refused		1204
+exhaustive slow	seed 1 grammar 7	all machines	order	292
+exhaustive slow	seed 1 grammar 7	all machines	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	engine	order	292
+exhaustive slow	seed 1 grammar 7	engine	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	engine	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	engine -prefix	order	292
+exhaustive slow	seed 1 grammar 7	engine -prefix	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	engine -prefix	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	engine -prefix -words	order	292
+exhaustive slow	seed 1 grammar 7	engine -prefix -words	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	engine -prefix -words	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	engine -words	order	292
+exhaustive slow	seed 1 grammar 7	engine -words	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	engine -words	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	methods	order	292
+exhaustive slow	seed 1 grammar 7	methods	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	methods	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	methods -prefix	order	292
+exhaustive slow	seed 1 grammar 7	methods -prefix	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	methods -prefix	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	methods -prefix -words	order	292
+exhaustive slow	seed 1 grammar 7	methods -prefix -words	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	methods -prefix -words	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	methods -words	order	292
+exhaustive slow	seed 1 grammar 7	methods -words	starts naming spacing	15
+exhaustive slow	seed 1 grammar 7	methods -words	stop outside a lexeme	15
+exhaustive slow	seed 1 grammar 7	refused		1289
+exhaustive slow	seed 1 grammar 8	refused		1363
+exhaustive slow	seed 10 grammar 1	refused		1347
+exhaustive slow	seed 10 grammar 2	all machines	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	engine	forms word otherwise	19
+exhaustive slow	seed 10 grammar 2	engine	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	engine	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	engine -prefix	forms word otherwise	19
+exhaustive slow	seed 10 grammar 2	engine -prefix	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	engine -prefix	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	engine -prefix -words	forms word otherwise	19
+exhaustive slow	seed 10 grammar 2	engine -prefix -words	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	engine -prefix -words	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	engine -words	forms word otherwise	19
+exhaustive slow	seed 10 grammar 2	engine -words	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	engine -words	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	methods	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	methods	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	methods -prefix	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	methods -prefix	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	methods -prefix -words	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	methods -prefix -words	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	methods -words	starts naming spacing	32
+exhaustive slow	seed 10 grammar 2	methods -words	stop outside a lexeme	32
+exhaustive slow	seed 10 grammar 2	refused		1340
+exhaustive slow	seed 10 grammar 3	refused		1359
+exhaustive slow	seed 10 grammar 4	all machines	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	engine	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	engine -prefix	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	engine -prefix -words	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	engine -words	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	methods	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	methods -prefix	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	methods -prefix -words	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	methods -words	lexeme that read nothing	1365
+exhaustive slow	seed 10 grammar 4	refused		1365
+exhaustive slow	seed 10 grammar 5	all machines	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	engine	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	engine	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	engine -prefix	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	engine -prefix	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	engine -prefix -words	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	engine -prefix -words	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	engine -words	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	engine -words	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	machines	word otherwise	341
+exhaustive slow	seed 10 grammar 5	methods	forms word otherwise	341
+exhaustive slow	seed 10 grammar 5	methods	look-only rule	341
+exhaustive slow	seed 10 grammar 5	methods	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	methods	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	methods -prefix	forms word otherwise	341
+exhaustive slow	seed 10 grammar 5	methods -prefix	look-only rule	341
+exhaustive slow	seed 10 grammar 5	methods -prefix	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	methods -prefix	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	methods -prefix -words	forms word otherwise	341
+exhaustive slow	seed 10 grammar 5	methods -prefix -words	look-only rule	341
+exhaustive slow	seed 10 grammar 5	methods -prefix -words	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	methods -prefix -words	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	methods -words	forms word otherwise	341
+exhaustive slow	seed 10 grammar 5	methods -words	look-only rule	341
+exhaustive slow	seed 10 grammar 5	methods -words	starts naming spacing	31
+exhaustive slow	seed 10 grammar 5	methods -words	stop outside a lexeme	31
+exhaustive slow	seed 10 grammar 5	refused		1305
+exhaustive slow	seed 10 grammar 6	all machines	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	engine	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	engine	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	engine -prefix	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	engine -prefix	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	engine -prefix -words	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	engine -prefix -words	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	engine -words	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	engine -words	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	methods	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	methods	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	methods -prefix	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	methods -prefix	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	methods -prefix -words	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	methods -prefix -words	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	methods -words	starts naming spacing	174
+exhaustive slow	seed 10 grammar 6	methods -words	stop outside a lexeme	174
+exhaustive slow	seed 10 grammar 6	refused		1357
+exhaustive slow	seed 10 grammar 7	all machines	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	engine	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	engine -prefix	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	engine -prefix -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	engine -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	flat	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	flat -prefix	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	flat -prefix -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	flat -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	methods	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	methods -prefix	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	methods -prefix -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	methods -words	stop outside a lexeme	1359
+exhaustive slow	seed 10 grammar 7	refused		1359
+exhaustive slow	seed 10 grammar 8	refused		1364
+exhaustive slow	seed 11 grammar 1	all machines	other added	1
+exhaustive slow	seed 11 grammar 1	engine	other added	1
+exhaustive slow	seed 11 grammar 1	engine -prefix	other added	1
+exhaustive slow	seed 11 grammar 1	engine -prefix -words	other added	1
+exhaustive slow	seed 11 grammar 1	engine -words	other added	1
+exhaustive slow	seed 11 grammar 1	flat	other added	1
+exhaustive slow	seed 11 grammar 1	flat -prefix	other added	1
+exhaustive slow	seed 11 grammar 1	flat -prefix -words	other added	1
+exhaustive slow	seed 11 grammar 1	flat -words	other added	1
+exhaustive slow	seed 11 grammar 1	methods	other added	1
+exhaustive slow	seed 11 grammar 1	methods -prefix	other added	1
+exhaustive slow	seed 11 grammar 1	methods -prefix -words	other added	1
+exhaustive slow	seed 11 grammar 1	methods -words	other added	1
+exhaustive slow	seed 11 grammar 1	refused		1362
+exhaustive slow	seed 11 grammar 2	all machines	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	engine	forms word otherwise	65
+exhaustive slow	seed 11 grammar 2	engine	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	engine	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	engine -prefix	forms word otherwise	65
+exhaustive slow	seed 11 grammar 2	engine -prefix	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	engine -prefix	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	engine -prefix -words	forms word otherwise	65
+exhaustive slow	seed 11 grammar 2	engine -prefix -words	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	engine -prefix -words	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	engine -words	forms word otherwise	65
+exhaustive slow	seed 11 grammar 2	engine -words	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	engine -words	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	methods	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	methods	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	methods -prefix	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	methods -prefix	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	methods -prefix -words	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	methods -prefix -words	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	methods -words	starts naming spacing	116
+exhaustive slow	seed 11 grammar 2	methods -words	stop outside a lexeme	116
+exhaustive slow	seed 11 grammar 2	refused		1345
+exhaustive slow	seed 11 grammar 3	all machines	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	engine	forms word otherwise	15
+exhaustive slow	seed 11 grammar 3	engine	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	engine	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	engine -prefix	forms word otherwise	15
+exhaustive slow	seed 11 grammar 3	engine -prefix	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	engine -prefix	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	engine -prefix -words	forms word otherwise	15
+exhaustive slow	seed 11 grammar 3	engine -prefix -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	engine -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	engine -words	forms word otherwise	15
+exhaustive slow	seed 11 grammar 3	engine -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	engine -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	flat	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	flat	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	flat -prefix	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	flat -prefix	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	flat -prefix -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	flat -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	flat -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	flat -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	methods	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	methods	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	methods -prefix	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	methods -prefix	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	methods -prefix -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	methods -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	methods -words	starts naming spacing	21
+exhaustive slow	seed 11 grammar 3	methods -words	stop outside a lexeme	21
+exhaustive slow	seed 11 grammar 3	refused		1325
+exhaustive slow	seed 11 grammar 4	all machines	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	engine	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	engine	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	engine -prefix	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	engine -prefix	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	engine -prefix -words	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	engine -prefix -words	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	engine -words	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	engine -words	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	methods	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	methods	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	methods -prefix	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	methods -prefix	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	methods -prefix -words	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	methods -prefix -words	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	methods -words	starts naming spacing	1
+exhaustive slow	seed 11 grammar 4	methods -words	stop outside a lexeme	1
+exhaustive slow	seed 11 grammar 4	refused		1345
+exhaustive slow	seed 11 grammar 5	all machines	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	engine	forms word otherwise	5
+exhaustive slow	seed 11 grammar 5	engine	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	engine	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 11 grammar 5	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 11 grammar 5	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	engine -words	forms word otherwise	5
+exhaustive slow	seed 11 grammar 5	engine -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	flat	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	flat	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	flat -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	methods	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	methods	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	methods -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 5	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 5	refused		1335
+exhaustive slow	seed 11 grammar 6	all machines	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	engine	forms word otherwise	10
+exhaustive slow	seed 11 grammar 6	engine	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	engine	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	engine -prefix	forms word otherwise	10
+exhaustive slow	seed 11 grammar 6	engine -prefix	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	engine -prefix	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	engine -prefix -words	forms word otherwise	10
+exhaustive slow	seed 11 grammar 6	engine -prefix -words	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	engine -prefix -words	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	engine -words	forms word otherwise	10
+exhaustive slow	seed 11 grammar 6	engine -words	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	engine -words	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	methods	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	methods	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	methods -prefix	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	methods -prefix	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	methods -prefix -words	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	methods -prefix -words	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	methods -words	starts naming spacing	15
+exhaustive slow	seed 11 grammar 6	methods -words	stop outside a lexeme	15
+exhaustive slow	seed 11 grammar 6	refused		1339
+exhaustive slow	seed 11 grammar 7	all machines	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	engine	forms word otherwise	5
+exhaustive slow	seed 11 grammar 7	engine	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	engine	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 11 grammar 7	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 11 grammar 7	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	engine -words	forms word otherwise	5
+exhaustive slow	seed 11 grammar 7	engine -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	flat	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	flat	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	flat -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	methods	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	methods	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	methods -words	starts naming spacing	6
+exhaustive slow	seed 11 grammar 7	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 11 grammar 7	refused		1350
+exhaustive slow	seed 11 grammar 8	all machines	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	engine	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	engine	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	engine -prefix	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	engine -prefix	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	engine -prefix -words	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	engine -prefix -words	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	engine -words	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	engine -words	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	methods	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	methods	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	methods -prefix	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	methods -prefix	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	methods -prefix -words	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	methods -prefix -words	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	methods -words	starts naming spacing	36
+exhaustive slow	seed 11 grammar 8	methods -words	stop outside a lexeme	36
+exhaustive slow	seed 11 grammar 8	refused		1045
+exhaustive slow	seed 12 grammar 1	all machines	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	engine	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	engine	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	engine -prefix	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	engine -prefix	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	engine -prefix -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	engine -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	engine -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	engine -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	flat	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	flat	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	flat -prefix	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	flat -prefix	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	flat -prefix -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	flat -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	flat -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	flat -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	methods	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	methods	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	methods -prefix	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	methods -prefix	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	methods -prefix -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	methods -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	methods -words	starts naming spacing	21
+exhaustive slow	seed 12 grammar 1	methods -words	stop outside a lexeme	21
+exhaustive slow	seed 12 grammar 1	refused		1345
+exhaustive slow	seed 12 grammar 2	all machines	order	255
+exhaustive slow	seed 12 grammar 2	engine	order	255
+exhaustive slow	seed 12 grammar 2	engine -prefix	order	255
+exhaustive slow	seed 12 grammar 2	engine -prefix -words	order	255
+exhaustive slow	seed 12 grammar 2	engine -words	order	255
+exhaustive slow	seed 12 grammar 2	methods	order	255
+exhaustive slow	seed 12 grammar 2	methods -prefix	order	255
+exhaustive slow	seed 12 grammar 2	methods -prefix -words	order	255
+exhaustive slow	seed 12 grammar 2	methods -words	order	255
+exhaustive slow	seed 12 grammar 2	refused		1362
+exhaustive slow	seed 12 grammar 3	all machines	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	engine	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	engine	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	engine -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	flat	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	flat	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	flat -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	methods	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	methods	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	methods -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 3	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 3	refused		1335
+exhaustive slow	seed 12 grammar 4	all machines	other added	1
+exhaustive slow	seed 12 grammar 4	engine	other added	1
+exhaustive slow	seed 12 grammar 4	engine -prefix	other added	1
+exhaustive slow	seed 12 grammar 4	engine -prefix -words	other added	1
+exhaustive slow	seed 12 grammar 4	engine -words	other added	1
+exhaustive slow	seed 12 grammar 4	flat	other added	1
+exhaustive slow	seed 12 grammar 4	flat -prefix	other added	1
+exhaustive slow	seed 12 grammar 4	flat -prefix -words	other added	1
+exhaustive slow	seed 12 grammar 4	flat -words	other added	1
+exhaustive slow	seed 12 grammar 4	methods	other added	1
+exhaustive slow	seed 12 grammar 4	methods -prefix	other added	1
+exhaustive slow	seed 12 grammar 4	methods -prefix -words	other added	1
+exhaustive slow	seed 12 grammar 4	methods -words	other added	1
+exhaustive slow	seed 12 grammar 4	refused		1365
+exhaustive slow	seed 12 grammar 5	refused		1363
+exhaustive slow	seed 12 grammar 6	all machines	order	248
+exhaustive slow	seed 12 grammar 6	all machines	stop outside a lexeme	104
+exhaustive slow	seed 12 grammar 6	engine	order	248
+exhaustive slow	seed 12 grammar 6	engine	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	engine	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	engine -prefix	order	248
+exhaustive slow	seed 12 grammar 6	engine -prefix	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	engine -prefix	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	engine -prefix -words	order	248
+exhaustive slow	seed 12 grammar 6	engine -prefix -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	engine -prefix -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	engine -words	order	248
+exhaustive slow	seed 12 grammar 6	engine -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	engine -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	flat	order	248
+exhaustive slow	seed 12 grammar 6	flat	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	flat	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	flat -prefix	order	248
+exhaustive slow	seed 12 grammar 6	flat -prefix	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	flat -prefix	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	flat -prefix -words	order	248
+exhaustive slow	seed 12 grammar 6	flat -prefix -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	flat -prefix -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	flat -words	order	248
+exhaustive slow	seed 12 grammar 6	flat -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	flat -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	machines	word otherwise	114
+exhaustive slow	seed 12 grammar 6	methods	order	248
+exhaustive slow	seed 12 grammar 6	methods	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	methods	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	methods -prefix	order	248
+exhaustive slow	seed 12 grammar 6	methods -prefix	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	methods -prefix	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	methods -prefix -words	order	248
+exhaustive slow	seed 12 grammar 6	methods -prefix -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	methods -prefix -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	methods -words	order	248
+exhaustive slow	seed 12 grammar 6	methods -words	starts naming spacing	218
+exhaustive slow	seed 12 grammar 6	methods -words	stop outside a lexeme	218
+exhaustive slow	seed 12 grammar 6	refused		1233
+exhaustive slow	seed 12 grammar 7	all machines	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	engine	forms word otherwise	5
+exhaustive slow	seed 12 grammar 7	engine	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	engine	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 12 grammar 7	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 12 grammar 7	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	engine -words	forms word otherwise	5
+exhaustive slow	seed 12 grammar 7	engine -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	flat	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	flat	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	flat -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	methods	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	methods	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	methods -words	starts naming spacing	6
+exhaustive slow	seed 12 grammar 7	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 12 grammar 7	refused		1335
+exhaustive slow	seed 12 grammar 8	all machines	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	all machines	other added	31
+exhaustive slow	seed 12 grammar 8	engine	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	engine	other added	31
+exhaustive slow	seed 12 grammar 8	engine -prefix	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	engine -prefix	other added	31
+exhaustive slow	seed 12 grammar 8	engine -prefix -words	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	engine -prefix -words	other added	31
+exhaustive slow	seed 12 grammar 8	engine -words	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	engine -words	other added	31
+exhaustive slow	seed 12 grammar 8	methods	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	methods	other added	31
+exhaustive slow	seed 12 grammar 8	methods -prefix	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	methods -prefix	other added	31
+exhaustive slow	seed 12 grammar 8	methods -prefix -words	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	methods -prefix -words	other added	31
+exhaustive slow	seed 12 grammar 8	methods -words	lexeme that read nothing	1363
+exhaustive slow	seed 12 grammar 8	methods -words	other added	31
+exhaustive slow	seed 12 grammar 8	refused		1365
+exhaustive slow	seed 2 grammar 1	all machines	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	engine	forms word otherwise	5
+exhaustive slow	seed 2 grammar 1	engine	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	engine	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 2 grammar 1	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 2 grammar 1	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	engine -words	forms word otherwise	5
+exhaustive slow	seed 2 grammar 1	engine -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	flat	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	flat	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	flat -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	methods	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	methods	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	methods -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 1	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 1	refused		1350
+exhaustive slow	seed 2 grammar 2	refused		1365
+exhaustive slow	seed 2 grammar 3	all machines	order	37
+exhaustive slow	seed 2 grammar 3	engine	order	37
+exhaustive slow	seed 2 grammar 3	engine -prefix	order	37
+exhaustive slow	seed 2 grammar 3	engine -prefix -words	order	37
+exhaustive slow	seed 2 grammar 3	engine -words	order	37
+exhaustive slow	seed 2 grammar 3	methods	order	37
+exhaustive slow	seed 2 grammar 3	methods -prefix	order	37
+exhaustive slow	seed 2 grammar 3	methods -prefix -words	order	37
+exhaustive slow	seed 2 grammar 3	methods -words	order	37
+exhaustive slow	seed 2 grammar 3	refused		1195
+exhaustive slow	seed 2 grammar 4	refused		1358
+exhaustive slow	seed 2 grammar 5	all machines	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	engine	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	engine	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	engine -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	flat	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	flat	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	flat -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	methods	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	methods	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	methods -words	starts naming spacing	6
+exhaustive slow	seed 2 grammar 5	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 2 grammar 5	refused		1320
+exhaustive slow	seed 2 grammar 6	all machines	other added	2
+exhaustive slow	seed 2 grammar 6	engine	other added	1026
+exhaustive slow	seed 2 grammar 6	engine -prefix	other added	1026
+exhaustive slow	seed 2 grammar 6	engine -prefix -words	other added	1026
+exhaustive slow	seed 2 grammar 6	engine -words	other added	1026
+exhaustive slow	seed 2 grammar 6	flat	other added	1026
+exhaustive slow	seed 2 grammar 6	flat -prefix	other added	1026
+exhaustive slow	seed 2 grammar 6	flat -prefix -words	other added	1026
+exhaustive slow	seed 2 grammar 6	flat -words	other added	1026
+exhaustive slow	seed 2 grammar 6	machines	word otherwise	1024
+exhaustive slow	seed 2 grammar 6	methods	other added	2
+exhaustive slow	seed 2 grammar 6	methods -prefix	other added	2
+exhaustive slow	seed 2 grammar 6	methods -prefix -words	other added	2
+exhaustive slow	seed 2 grammar 6	methods -words	other added	2
+exhaustive slow	seed 2 grammar 6	refused		1365
+exhaustive slow	seed 2 grammar 7	machines	word otherwise	341
+exhaustive slow	seed 2 grammar 7	methods	lexeme that read nothing	341
+exhaustive slow	seed 2 grammar 7	methods -prefix	lexeme that read nothing	341
+exhaustive slow	seed 2 grammar 7	methods -prefix -words	lexeme that read nothing	341
+exhaustive slow	seed 2 grammar 7	methods -words	lexeme that read nothing	341
+exhaustive slow	seed 2 grammar 7	refused		1353
+exhaustive slow	seed 2 grammar 8	all machines	order	340
+exhaustive slow	seed 2 grammar 8	all machines	stop outside a lexeme	370
+exhaustive slow	seed 2 grammar 8	engine	order	340
+exhaustive slow	seed 2 grammar 8	engine	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	engine -prefix	order	340
+exhaustive slow	seed 2 grammar 8	engine -prefix	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	engine -prefix -words	order	340
+exhaustive slow	seed 2 grammar 8	engine -prefix -words	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	engine -words	order	340
+exhaustive slow	seed 2 grammar 8	engine -words	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	flat	order	340
+exhaustive slow	seed 2 grammar 8	flat	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	flat -prefix	order	340
+exhaustive slow	seed 2 grammar 8	flat -prefix	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	flat -prefix -words	order	340
+exhaustive slow	seed 2 grammar 8	flat -prefix -words	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	flat -words	order	340
+exhaustive slow	seed 2 grammar 8	flat -words	stop outside a lexeme	829
+exhaustive slow	seed 2 grammar 8	machines	word otherwise	459
+exhaustive slow	seed 2 grammar 8	methods	order	682
+exhaustive slow	seed 2 grammar 8	methods	stop outside a lexeme	370
+exhaustive slow	seed 2 grammar 8	methods -prefix	order	682
+exhaustive slow	seed 2 grammar 8	methods -prefix	stop outside a lexeme	370
+exhaustive slow	seed 2 grammar 8	methods -prefix -words	order	682
+exhaustive slow	seed 2 grammar 8	methods -prefix -words	stop outside a lexeme	370
+exhaustive slow	seed 2 grammar 8	methods -words	order	682
+exhaustive slow	seed 2 grammar 8	methods -words	stop outside a lexeme	370
+exhaustive slow	seed 2 grammar 8	refused		1291
+exhaustive slow	seed 3 grammar 1	all machines	order	94
+exhaustive slow	seed 3 grammar 1	all machines	other added	610
+exhaustive slow	seed 3 grammar 1	all machines	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	engine	order	94
+exhaustive slow	seed 3 grammar 1	engine	other added	610
+exhaustive slow	seed 3 grammar 1	engine	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	engine -prefix	order	94
+exhaustive slow	seed 3 grammar 1	engine -prefix	other added	610
+exhaustive slow	seed 3 grammar 1	engine -prefix	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	engine -prefix -words	order	94
+exhaustive slow	seed 3 grammar 1	engine -prefix -words	other added	610
+exhaustive slow	seed 3 grammar 1	engine -prefix -words	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	engine -words	order	94
+exhaustive slow	seed 3 grammar 1	engine -words	other added	610
+exhaustive slow	seed 3 grammar 1	engine -words	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	methods	order	94
+exhaustive slow	seed 3 grammar 1	methods	other added	610
+exhaustive slow	seed 3 grammar 1	methods	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	methods -prefix	order	94
+exhaustive slow	seed 3 grammar 1	methods -prefix	other added	610
+exhaustive slow	seed 3 grammar 1	methods -prefix	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	methods -prefix -words	order	94
+exhaustive slow	seed 3 grammar 1	methods -prefix -words	other added	610
+exhaustive slow	seed 3 grammar 1	methods -prefix -words	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	methods -words	order	94
+exhaustive slow	seed 3 grammar 1	methods -words	other added	610
+exhaustive slow	seed 3 grammar 1	methods -words	stop outside a lexeme	642
+exhaustive slow	seed 3 grammar 1	refused		1292
+exhaustive slow	seed 3 grammar 2	refused		1364
+exhaustive slow	seed 3 grammar 3	machines	word otherwise	906
+exhaustive slow	seed 3 grammar 3	methods	forms word otherwise	906
+exhaustive slow	seed 3 grammar 3	methods	look-only rule	906
+exhaustive slow	seed 3 grammar 3	methods -prefix	forms word otherwise	906
+exhaustive slow	seed 3 grammar 3	methods -prefix	look-only rule	906
+exhaustive slow	seed 3 grammar 3	methods -prefix -words	forms word otherwise	906
+exhaustive slow	seed 3 grammar 3	methods -prefix -words	look-only rule	906
+exhaustive slow	seed 3 grammar 3	methods -words	forms word otherwise	906
+exhaustive slow	seed 3 grammar 3	methods -words	look-only rule	906
+exhaustive slow	seed 3 grammar 3	refused		1359
+exhaustive slow	seed 3 grammar 4	refused		1360
+exhaustive slow	seed 3 grammar 5	refused		1364
+exhaustive slow	seed 3 grammar 6	refused		1326
+exhaustive slow	seed 3 grammar 7	machines	word otherwise	8
+exhaustive slow	seed 3 grammar 7	methods	forms word otherwise	8
+exhaustive slow	seed 3 grammar 7	methods	look-only rule	7
+exhaustive slow	seed 3 grammar 7	methods	other dropped	1
+exhaustive slow	seed 3 grammar 7	methods -prefix	forms word otherwise	8
+exhaustive slow	seed 3 grammar 7	methods -prefix	look-only rule	7
+exhaustive slow	seed 3 grammar 7	methods -prefix	other dropped	1
+exhaustive slow	seed 3 grammar 7	methods -prefix -words	forms word otherwise	8
+exhaustive slow	seed 3 grammar 7	methods -prefix -words	look-only rule	7
+exhaustive slow	seed 3 grammar 7	methods -prefix -words	other dropped	1
+exhaustive slow	seed 3 grammar 7	methods -words	forms word otherwise	8
+exhaustive slow	seed 3 grammar 7	methods -words	look-only rule	7
+exhaustive slow	seed 3 grammar 7	methods -words	other dropped	1
+exhaustive slow	seed 3 grammar 7	refused		1359
+exhaustive slow	seed 3 grammar 8	refused		1363
+exhaustive slow	seed 4 grammar 1	all machines	order	472
+exhaustive slow	seed 4 grammar 1	all machines	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	engine	order	472
+exhaustive slow	seed 4 grammar 1	engine	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	engine	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	engine -prefix	order	472
+exhaustive slow	seed 4 grammar 1	engine -prefix	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	engine -prefix	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	engine -prefix -words	order	472
+exhaustive slow	seed 4 grammar 1	engine -prefix -words	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	engine -prefix -words	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	engine -words	order	472
+exhaustive slow	seed 4 grammar 1	engine -words	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	engine -words	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	methods	order	472
+exhaustive slow	seed 4 grammar 1	methods	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	methods	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	methods -prefix	order	472
+exhaustive slow	seed 4 grammar 1	methods -prefix	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	methods -prefix	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	methods -prefix -words	order	472
+exhaustive slow	seed 4 grammar 1	methods -prefix -words	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	methods -prefix -words	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	methods -words	order	472
+exhaustive slow	seed 4 grammar 1	methods -words	starts naming spacing	36
+exhaustive slow	seed 4 grammar 1	methods -words	stop outside a lexeme	36
+exhaustive slow	seed 4 grammar 1	refused		1200
+exhaustive slow	seed 4 grammar 2	all machines	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	engine	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	engine	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	engine -prefix	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	engine -prefix	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	engine -prefix -words	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	engine -prefix -words	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	engine -words	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	engine -words	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	methods	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	methods	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	methods -prefix	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	methods -prefix	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	methods -prefix -words	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	methods -prefix -words	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	methods -words	starts naming spacing	200
+exhaustive slow	seed 4 grammar 2	methods -words	stop outside a lexeme	200
+exhaustive slow	seed 4 grammar 2	refused		1361
+exhaustive slow	seed 4 grammar 3	all machines	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	engine	forms word otherwise	5
+exhaustive slow	seed 4 grammar 3	engine	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	engine	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 4 grammar 3	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 4 grammar 3	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	engine -words	forms word otherwise	5
+exhaustive slow	seed 4 grammar 3	engine -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	flat	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	flat	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	flat -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	methods	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	methods	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	methods -words	starts naming spacing	6
+exhaustive slow	seed 4 grammar 3	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 4 grammar 3	refused		1355
+exhaustive slow	seed 4 grammar 4	refused		1359
+exhaustive slow	seed 4 grammar 5	refused		1362
+exhaustive slow	seed 4 grammar 6	all machines	order	465
+exhaustive slow	seed 4 grammar 6	all machines	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	engine	order	465
+exhaustive slow	seed 4 grammar 6	engine	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	engine	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	engine -prefix	order	465
+exhaustive slow	seed 4 grammar 6	engine -prefix	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	engine -prefix	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	engine -prefix -words	order	465
+exhaustive slow	seed 4 grammar 6	engine -prefix -words	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	engine -prefix -words	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	engine -words	order	465
+exhaustive slow	seed 4 grammar 6	engine -words	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	engine -words	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	methods	order	465
+exhaustive slow	seed 4 grammar 6	methods	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	methods	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	methods -prefix	order	465
+exhaustive slow	seed 4 grammar 6	methods -prefix	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	methods -prefix	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	methods -prefix -words	order	465
+exhaustive slow	seed 4 grammar 6	methods -prefix -words	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	methods -prefix -words	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	methods -words	order	465
+exhaustive slow	seed 4 grammar 6	methods -words	starts naming spacing	122
+exhaustive slow	seed 4 grammar 6	methods -words	stop outside a lexeme	122
+exhaustive slow	seed 4 grammar 6	refused		1305
+exhaustive slow	seed 4 grammar 7	all machines	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	engine	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	engine	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	engine -prefix	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	engine -prefix	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	engine -prefix -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	engine -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	engine -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	engine -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	flat	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	flat	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	flat -prefix	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	flat -prefix	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	flat -prefix -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	flat -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	flat -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	flat -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	methods	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	methods	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	methods -prefix	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	methods -prefix	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	methods -prefix -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	methods -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	methods -words	starts naming spacing	21
+exhaustive slow	seed 4 grammar 7	methods -words	stop outside a lexeme	21
+exhaustive slow	seed 4 grammar 7	refused		1355
+exhaustive slow	seed 4 grammar 8	all machines	order	1196
+exhaustive slow	seed 4 grammar 8	engine	order	1196
+exhaustive slow	seed 4 grammar 8	engine -prefix	order	1196
+exhaustive slow	seed 4 grammar 8	engine -prefix -words	order	1196
+exhaustive slow	seed 4 grammar 8	engine -words	order	1196
+exhaustive slow	seed 4 grammar 8	methods	order	1196
+exhaustive slow	seed 4 grammar 8	methods -prefix	order	1196
+exhaustive slow	seed 4 grammar 8	methods -prefix -words	order	1196
+exhaustive slow	seed 4 grammar 8	methods -words	order	1196
+exhaustive slow	seed 4 grammar 8	refused		1363
+exhaustive slow	seed 5 grammar 1	all machines	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	engine	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	engine	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	engine -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	flat	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	flat	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	flat -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	methods	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	methods	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	methods -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 1	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 1	refused		1350
+exhaustive slow	seed 5 grammar 2	refused		1349
+exhaustive slow	seed 5 grammar 3	all machines	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	engine	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	engine	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	engine -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	flat	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	flat	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	flat -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	methods	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	methods	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	methods -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 3	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 3	refused		1335
+exhaustive slow	seed 5 grammar 4	all machines	other added	255
+exhaustive slow	seed 5 grammar 4	engine	other added	255
+exhaustive slow	seed 5 grammar 4	engine -prefix	other added	255
+exhaustive slow	seed 5 grammar 4	engine -prefix -words	other added	255
+exhaustive slow	seed 5 grammar 4	engine -words	other added	255
+exhaustive slow	seed 5 grammar 4	flat	other added	255
+exhaustive slow	seed 5 grammar 4	flat -prefix	other added	255
+exhaustive slow	seed 5 grammar 4	flat -prefix -words	other added	255
+exhaustive slow	seed 5 grammar 4	flat -words	other added	255
+exhaustive slow	seed 5 grammar 4	methods	other added	255
+exhaustive slow	seed 5 grammar 4	methods -prefix	other added	255
+exhaustive slow	seed 5 grammar 4	methods -prefix -words	other added	255
+exhaustive slow	seed 5 grammar 4	methods -words	other added	255
+exhaustive slow	seed 5 grammar 4	refused		1363
+exhaustive slow	seed 5 grammar 5	refused		1364
+exhaustive slow	seed 5 grammar 6	refused		1365
+exhaustive slow	seed 5 grammar 7	all machines	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	engine	forms word otherwise	5
+exhaustive slow	seed 5 grammar 7	engine	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	engine	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 5 grammar 7	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 5 grammar 7	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	engine -words	forms word otherwise	5
+exhaustive slow	seed 5 grammar 7	engine -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	flat	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	flat	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	flat -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	methods	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	methods	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	methods -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 7	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 7	refused		1350
+exhaustive slow	seed 5 grammar 8	all machines	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	engine	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	engine	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	engine -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	flat	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	flat	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	flat -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	methods	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	methods	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	methods -words	starts naming spacing	6
+exhaustive slow	seed 5 grammar 8	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 5 grammar 8	refused		1335
+exhaustive slow	seed 6 grammar 1	refused		1363
+exhaustive slow	seed 6 grammar 2	all machines	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	all machines	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	engine	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	engine	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	engine -prefix	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	engine -prefix	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	engine -prefix -words	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	engine -prefix -words	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	engine -words	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	engine -words	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	methods	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	methods	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	methods -prefix	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	methods -prefix	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	methods -prefix -words	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	methods -prefix -words	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	methods -words	end of a matched lexeme	14
+exhaustive slow	seed 6 grammar 2	methods -words	stop inside a lexeme	72
+exhaustive slow	seed 6 grammar 2	refused		1337
+exhaustive slow	seed 6 grammar 3	all machines	order	584
+exhaustive slow	seed 6 grammar 3	all machines	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	engine	order	584
+exhaustive slow	seed 6 grammar 3	engine	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	engine	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	engine -prefix	order	584
+exhaustive slow	seed 6 grammar 3	engine -prefix	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	engine -prefix	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	engine -prefix -words	order	584
+exhaustive slow	seed 6 grammar 3	engine -prefix -words	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	engine -prefix -words	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	engine -words	order	584
+exhaustive slow	seed 6 grammar 3	engine -words	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	engine -words	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	methods	order	584
+exhaustive slow	seed 6 grammar 3	methods	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	methods	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	methods -prefix	order	584
+exhaustive slow	seed 6 grammar 3	methods -prefix	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	methods -prefix	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	methods -prefix -words	order	584
+exhaustive slow	seed 6 grammar 3	methods -prefix -words	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	methods -prefix -words	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	methods -words	order	584
+exhaustive slow	seed 6 grammar 3	methods -words	starts naming spacing	103
+exhaustive slow	seed 6 grammar 3	methods -words	stop outside a lexeme	103
+exhaustive slow	seed 6 grammar 3	refused		1234
+exhaustive slow	seed 6 grammar 4	all machines	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	engine	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	engine -prefix	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	engine -prefix -words	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	engine -words	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	methods	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	methods -prefix	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	methods -prefix -words	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	methods -words	stop outside a lexeme	200
+exhaustive slow	seed 6 grammar 4	refused		1365
+exhaustive slow	seed 6 grammar 5	all machines	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	engine	forms word otherwise	5
+exhaustive slow	seed 6 grammar 5	engine	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	engine	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 6 grammar 5	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 6 grammar 5	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	engine -words	forms word otherwise	5
+exhaustive slow	seed 6 grammar 5	engine -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	flat	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	flat	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	flat -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	methods	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	methods	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	methods -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 5	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 5	refused		1350
+exhaustive slow	seed 6 grammar 6	all machines	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	engine	forms word otherwise	5
+exhaustive slow	seed 6 grammar 6	engine	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	engine	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 6 grammar 6	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 6 grammar 6	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	engine -words	forms word otherwise	5
+exhaustive slow	seed 6 grammar 6	engine -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	flat	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	flat	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	flat -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	methods	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	methods	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	methods -words	starts naming spacing	6
+exhaustive slow	seed 6 grammar 6	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 6 grammar 6	refused		1335
+exhaustive slow	seed 6 grammar 7	all machines	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	all machines	other added	683
+exhaustive slow	seed 6 grammar 7	all machines	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	engine	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	engine	other added	683
+exhaustive slow	seed 6 grammar 7	engine	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	engine -prefix	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	engine -prefix	other added	683
+exhaustive slow	seed 6 grammar 7	engine -prefix	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	engine -prefix -words	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	engine -prefix -words	other added	683
+exhaustive slow	seed 6 grammar 7	engine -prefix -words	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	engine -words	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	engine -words	other added	683
+exhaustive slow	seed 6 grammar 7	engine -words	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	methods	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	methods	other added	683
+exhaustive slow	seed 6 grammar 7	methods	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	methods -prefix	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	methods -prefix	other added	683
+exhaustive slow	seed 6 grammar 7	methods -prefix	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	methods -prefix -words	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	methods -prefix -words	other added	683
+exhaustive slow	seed 6 grammar 7	methods -prefix -words	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	methods -words	lexeme that read nothing	682
+exhaustive slow	seed 6 grammar 7	methods -words	other added	683
+exhaustive slow	seed 6 grammar 7	methods -words	stop outside a lexeme	514
+exhaustive slow	seed 6 grammar 7	refused		1365
+exhaustive slow	seed 6 grammar 8	refused		1355
+exhaustive slow	seed 7 grammar 1	all machines	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	engine	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	engine	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	engine -prefix	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	engine -prefix	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	engine -prefix -words	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	engine -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	engine -words	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	engine -words	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	methods	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	methods	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	methods -prefix	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	methods -prefix	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	methods -prefix -words	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	methods -prefix -words	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	methods -words	starts naming spacing	21
+exhaustive slow	seed 7 grammar 1	methods -words	stop outside a lexeme	21
+exhaustive slow	seed 7 grammar 1	refused		1331
+exhaustive slow	seed 7 grammar 2	all machines	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	engine	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	engine	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	engine -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	flat	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	flat	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	flat -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	methods	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	methods	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	methods -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 2	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 2	refused		1335
+exhaustive slow	seed 7 grammar 3	all machines	order	2
+exhaustive slow	seed 7 grammar 3	all machines	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	engine	order	52
+exhaustive slow	seed 7 grammar 3	engine	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	engine -prefix	order	52
+exhaustive slow	seed 7 grammar 3	engine -prefix	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	engine -prefix -words	order	52
+exhaustive slow	seed 7 grammar 3	engine -prefix -words	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	engine -words	order	52
+exhaustive slow	seed 7 grammar 3	engine -words	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	machines	word otherwise	166
+exhaustive slow	seed 7 grammar 3	methods	look-only rule	166
+exhaustive slow	seed 7 grammar 3	methods	order	2
+exhaustive slow	seed 7 grammar 3	methods	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	methods -prefix	look-only rule	166
+exhaustive slow	seed 7 grammar 3	methods -prefix	order	2
+exhaustive slow	seed 7 grammar 3	methods -prefix	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	methods -prefix -words	look-only rule	166
+exhaustive slow	seed 7 grammar 3	methods -prefix -words	order	2
+exhaustive slow	seed 7 grammar 3	methods -prefix -words	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	methods -words	look-only rule	166
+exhaustive slow	seed 7 grammar 3	methods -words	order	2
+exhaustive slow	seed 7 grammar 3	methods -words	stop outside a lexeme	2
+exhaustive slow	seed 7 grammar 3	refused		1299
+exhaustive slow	seed 7 grammar 4	all machines	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	engine	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	engine	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	engine -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	flat	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	flat	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	flat -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	methods	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	methods	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	methods -words	starts naming spacing	6
+exhaustive slow	seed 7 grammar 4	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 7 grammar 4	refused		1335
+exhaustive slow	seed 7 grammar 5	refused		1363
+exhaustive slow	seed 7 grammar 6	all machines	other added	683
+exhaustive slow	seed 7 grammar 6	engine	other added	683
+exhaustive slow	seed 7 grammar 6	engine -prefix	other added	683
+exhaustive slow	seed 7 grammar 6	engine -prefix -words	other added	683
+exhaustive slow	seed 7 grammar 6	engine -words	other added	683
+exhaustive slow	seed 7 grammar 6	flat	other added	683
+exhaustive slow	seed 7 grammar 6	flat -prefix	other added	683
+exhaustive slow	seed 7 grammar 6	flat -prefix -words	other added	683
+exhaustive slow	seed 7 grammar 6	flat -words	other added	683
+exhaustive slow	seed 7 grammar 6	methods	other added	683
+exhaustive slow	seed 7 grammar 6	methods -prefix	other added	683
+exhaustive slow	seed 7 grammar 6	methods -prefix -words	other added	683
+exhaustive slow	seed 7 grammar 6	methods -words	other added	683
+exhaustive slow	seed 7 grammar 6	refused		1361
+exhaustive slow	seed 7 grammar 7	all machines	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	engine	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	engine -prefix	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	engine -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	engine -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	flat	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	flat -prefix	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	flat -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	flat -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	methods	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	methods -prefix	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	methods -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	methods -words	stop outside a lexeme	508
+exhaustive slow	seed 7 grammar 7	refused		1350
+exhaustive slow	seed 7 grammar 8	engine	other added	1280
+exhaustive slow	seed 7 grammar 8	engine -prefix	other added	1280
+exhaustive slow	seed 7 grammar 8	engine -prefix -words	other added	1280
+exhaustive slow	seed 7 grammar 8	engine -words	other added	1280
+exhaustive slow	seed 7 grammar 8	flat	other added	1280
+exhaustive slow	seed 7 grammar 8	flat -prefix	other added	1280
+exhaustive slow	seed 7 grammar 8	flat -prefix -words	other added	1280
+exhaustive slow	seed 7 grammar 8	flat -words	other added	1280
+exhaustive slow	seed 7 grammar 8	machines	word otherwise	1280
+exhaustive slow	seed 7 grammar 8	methods	forms word otherwise	1280
+exhaustive slow	seed 7 grammar 8	methods	other added	1280
+exhaustive slow	seed 7 grammar 8	methods	other dropped	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix	forms word otherwise	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix	other added	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix	other dropped	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix -words	forms word otherwise	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix -words	other added	1280
+exhaustive slow	seed 7 grammar 8	methods -prefix -words	other dropped	1280
+exhaustive slow	seed 7 grammar 8	methods -words	forms word otherwise	1280
+exhaustive slow	seed 7 grammar 8	methods -words	other added	1280
+exhaustive slow	seed 7 grammar 8	methods -words	other dropped	1280
+exhaustive slow	seed 7 grammar 8	refused		1365
+exhaustive slow	seed 8 grammar 1	all machines	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	engine	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	engine -prefix	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	engine -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	engine -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	flat	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	flat -prefix	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	flat -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	flat -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	methods	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	methods -prefix	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	methods -prefix -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	methods -words	stop outside a lexeme	508
+exhaustive slow	seed 8 grammar 1	refused		1351
+exhaustive slow	seed 8 grammar 2	machines	word otherwise	682
+exhaustive slow	seed 8 grammar 2	methods	forms word otherwise	682
+exhaustive slow	seed 8 grammar 2	methods	look-only rule	682
+exhaustive slow	seed 8 grammar 2	methods -prefix	forms word otherwise	682
+exhaustive slow	seed 8 grammar 2	methods -prefix	look-only rule	682
+exhaustive slow	seed 8 grammar 2	methods -prefix -words	forms word otherwise	682
+exhaustive slow	seed 8 grammar 2	methods -prefix -words	look-only rule	682
+exhaustive slow	seed 8 grammar 2	methods -words	forms word otherwise	682
+exhaustive slow	seed 8 grammar 2	methods -words	look-only rule	682
+exhaustive slow	seed 8 grammar 2	refused		1364
+exhaustive slow	seed 8 grammar 3	all machines	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	engine	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	engine	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	engine -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	flat	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	flat	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	flat -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	methods	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	methods	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	methods -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 3	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 3	refused		1350
+exhaustive slow	seed 8 grammar 4	all machines	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	engine	forms word otherwise	5
+exhaustive slow	seed 8 grammar 4	engine	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	engine	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 8 grammar 4	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 4	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	engine -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 4	engine -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	flat	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	flat	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	flat -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	methods	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	methods	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	methods -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 4	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 4	refused		1355
+exhaustive slow	seed 8 grammar 5	all machines	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	engine	forms word otherwise	5
+exhaustive slow	seed 8 grammar 5	engine	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	engine	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 8 grammar 5	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 5	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	engine -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 5	engine -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	flat	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	flat	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	flat -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	methods	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	methods	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	methods -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 5	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 5	refused		1335
+exhaustive slow	seed 8 grammar 6	refused		1357
+exhaustive slow	seed 8 grammar 7	all machines	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	engine	forms word otherwise	5
+exhaustive slow	seed 8 grammar 7	engine	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	engine	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 8 grammar 7	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 7	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	engine -words	forms word otherwise	5
+exhaustive slow	seed 8 grammar 7	engine -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	flat	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	flat	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	flat -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	methods	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	methods	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	methods -words	starts naming spacing	6
+exhaustive slow	seed 8 grammar 7	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 8 grammar 7	refused		1350
+exhaustive slow	seed 8 grammar 8	all machines	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	all machines	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	all machines	order	383
+exhaustive slow	seed 8 grammar 8	engine	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	engine	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	engine	order	393
+exhaustive slow	seed 8 grammar 8	engine -prefix	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	engine -prefix	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	engine -prefix	order	393
+exhaustive slow	seed 8 grammar 8	engine -prefix -words	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	engine -prefix -words	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	engine -prefix -words	order	393
+exhaustive slow	seed 8 grammar 8	engine -words	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	engine -words	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	engine -words	order	393
+exhaustive slow	seed 8 grammar 8	machines	word otherwise	13
+exhaustive slow	seed 8 grammar 8	methods	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	methods	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	methods	order	383
+exhaustive slow	seed 8 grammar 8	methods	stop outside a lexeme	13
+exhaustive slow	seed 8 grammar 8	methods -prefix	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	methods -prefix	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	methods -prefix	order	383
+exhaustive slow	seed 8 grammar 8	methods -prefix	stop outside a lexeme	13
+exhaustive slow	seed 8 grammar 8	methods -prefix -words	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	methods -prefix -words	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	methods -prefix -words	order	383
+exhaustive slow	seed 8 grammar 8	methods -prefix -words	stop outside a lexeme	13
+exhaustive slow	seed 8 grammar 8	methods -words	end of a matched lexeme	550
+exhaustive slow	seed 8 grammar 8	methods -words	lexeme that read nothing	338
+exhaustive slow	seed 8 grammar 8	methods -words	order	383
+exhaustive slow	seed 8 grammar 8	methods -words	stop outside a lexeme	13
+exhaustive slow	seed 8 grammar 8	refused		1330
+exhaustive slow	seed 9 grammar 1	all machines	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	engine	forms word otherwise	5
+exhaustive slow	seed 9 grammar 1	engine	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	engine	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 9 grammar 1	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 1	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	engine -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 1	engine -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	flat	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	flat	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	flat -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	methods	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	methods	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	methods -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 1	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 1	refused		1350
+exhaustive slow	seed 9 grammar 2	refused		1365
+exhaustive slow	seed 9 grammar 3	all machines	order	85
+exhaustive slow	seed 9 grammar 3	all machines	other added	341
+exhaustive slow	seed 9 grammar 3	all machines	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	engine	order	85
+exhaustive slow	seed 9 grammar 3	engine	other added	341
+exhaustive slow	seed 9 grammar 3	engine	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	engine -prefix	order	85
+exhaustive slow	seed 9 grammar 3	engine -prefix	other added	341
+exhaustive slow	seed 9 grammar 3	engine -prefix	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	engine -prefix -words	order	85
+exhaustive slow	seed 9 grammar 3	engine -prefix -words	other added	341
+exhaustive slow	seed 9 grammar 3	engine -prefix -words	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	engine -words	order	85
+exhaustive slow	seed 9 grammar 3	engine -words	other added	341
+exhaustive slow	seed 9 grammar 3	engine -words	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	methods	order	85
+exhaustive slow	seed 9 grammar 3	methods	other added	341
+exhaustive slow	seed 9 grammar 3	methods	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	methods -prefix	order	85
+exhaustive slow	seed 9 grammar 3	methods -prefix	other added	341
+exhaustive slow	seed 9 grammar 3	methods -prefix	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	methods -prefix -words	order	85
+exhaustive slow	seed 9 grammar 3	methods -prefix -words	other added	341
+exhaustive slow	seed 9 grammar 3	methods -prefix -words	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	methods -words	order	85
+exhaustive slow	seed 9 grammar 3	methods -words	other added	341
+exhaustive slow	seed 9 grammar 3	methods -words	stop outside a lexeme	938
+exhaustive slow	seed 9 grammar 3	refused		1363
+exhaustive slow	seed 9 grammar 4	all machines	other added	683
+exhaustive slow	seed 9 grammar 4	engine	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	engine	other added	683
+exhaustive slow	seed 9 grammar 4	engine -prefix	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	engine -prefix	other added	683
+exhaustive slow	seed 9 grammar 4	engine -prefix -words	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	engine -prefix -words	other added	683
+exhaustive slow	seed 9 grammar 4	engine -words	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	engine -words	other added	683
+exhaustive slow	seed 9 grammar 4	machines	word otherwise	40
+exhaustive slow	seed 9 grammar 4	methods	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	methods	other added	683
+exhaustive slow	seed 9 grammar 4	methods	stop outside a lexeme	40
+exhaustive slow	seed 9 grammar 4	methods -prefix	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	methods -prefix	other added	683
+exhaustive slow	seed 9 grammar 4	methods -prefix	stop outside a lexeme	40
+exhaustive slow	seed 9 grammar 4	methods -prefix -words	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	methods -prefix -words	other added	683
+exhaustive slow	seed 9 grammar 4	methods -prefix -words	stop outside a lexeme	40
+exhaustive slow	seed 9 grammar 4	methods -words	lexeme that read nothing	40
+exhaustive slow	seed 9 grammar 4	methods -words	other added	683
+exhaustive slow	seed 9 grammar 4	methods -words	stop outside a lexeme	40
+exhaustive slow	seed 9 grammar 4	refused		1361
+exhaustive slow	seed 9 grammar 5	all machines	other added	1323
+exhaustive slow	seed 9 grammar 5	all machines	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	engine	forms word otherwise	5
+exhaustive slow	seed 9 grammar 5	engine	other added	1323
+exhaustive slow	seed 9 grammar 5	engine	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	engine	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 9 grammar 5	engine -prefix	other added	1323
+exhaustive slow	seed 9 grammar 5	engine -prefix	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	engine -prefix	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 5	engine -prefix -words	other added	1323
+exhaustive slow	seed 9 grammar 5	engine -prefix -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	engine -prefix -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	engine -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 5	engine -words	other added	1323
+exhaustive slow	seed 9 grammar 5	engine -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	engine -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	flat	other added	1323
+exhaustive slow	seed 9 grammar 5	flat	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	flat	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	flat -prefix	other added	1323
+exhaustive slow	seed 9 grammar 5	flat -prefix	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	flat -prefix	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	flat -prefix -words	other added	1323
+exhaustive slow	seed 9 grammar 5	flat -prefix -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	flat -prefix -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	flat -words	other added	1323
+exhaustive slow	seed 9 grammar 5	flat -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	flat -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	methods	other added	1323
+exhaustive slow	seed 9 grammar 5	methods	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	methods	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	methods -prefix	other added	1323
+exhaustive slow	seed 9 grammar 5	methods -prefix	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	methods -prefix	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	methods -prefix -words	other added	1323
+exhaustive slow	seed 9 grammar 5	methods -prefix -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	methods -prefix -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	methods -words	other added	1323
+exhaustive slow	seed 9 grammar 5	methods -words	starts naming spacing	41
+exhaustive slow	seed 9 grammar 5	methods -words	stop outside a lexeme	41
+exhaustive slow	seed 9 grammar 5	refused		1365
+exhaustive slow	seed 9 grammar 6	all machines	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	engine	forms word otherwise	5
+exhaustive slow	seed 9 grammar 6	engine	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	engine	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	engine -prefix	forms word otherwise	5
+exhaustive slow	seed 9 grammar 6	engine -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	engine -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	engine -prefix -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 6	engine -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	engine -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	engine -words	forms word otherwise	5
+exhaustive slow	seed 9 grammar 6	engine -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	engine -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	flat	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	flat	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	flat -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	flat -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	flat -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	flat -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	flat -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	flat -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	methods	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	methods	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	methods -prefix	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	methods -prefix	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	methods -prefix -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	methods -prefix -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	methods -words	starts naming spacing	6
+exhaustive slow	seed 9 grammar 6	methods -words	stop outside a lexeme	6
+exhaustive slow	seed 9 grammar 6	refused		1355
+exhaustive slow	seed 9 grammar 7	refused		1364
+exhaustive slow	seed 9 grammar 8	refused		1364
+main	Rfc3339.ParseTimestamp	all machines	stop outside a lexeme	14
+main	Rfc3339.ParseTimestamp	engine	stop outside a lexeme	14
+main	Rfc3339.ParseTimestamp	methods	stop outside a lexeme	14
+main	Rfc3339.ParseTimestamp	model	cannot read	7
+main	Rfc3339.ParseTimestamp	refused		146
+main	Rfc3986.ParseReference	all machines	order	5
+main	Rfc3986.ParseReference	all machines	stop outside a lexeme	62
+main	Rfc3986.ParseReference	engine	end of a matched lexeme	1
+main	Rfc3986.ParseReference	engine	order	5
+main	Rfc3986.ParseReference	engine	stop outside a lexeme	77
+main	Rfc3986.ParseReference	machines	word otherwise	17
+main	Rfc3986.ParseReference	methods	order	5
+main	Rfc3986.ParseReference	methods	stop inside a lexeme	1
+main	Rfc3986.ParseReference	methods	stop outside a lexeme	77
+main	Rfc3986.ParseReference	refused		113
+main	Rfc3986.ParseUri	all machines	order	2
+main	Rfc3986.ParseUri	all machines	stop outside a lexeme	45
+main	Rfc3986.ParseUri	engine	order	2
+main	Rfc3986.ParseUri	engine	stop outside a lexeme	65
+main	Rfc3986.ParseUri	machines	word otherwise	20
+main	Rfc3986.ParseUri	methods	order	2
+main	Rfc3986.ParseUri	methods	stop outside a lexeme	65
+main	Rfc3986.ParseUri	refused		95
+main	Rfc5322.ParseAddrSpec	all machines	order	28
+main	Rfc5322.ParseAddrSpec	all machines	stop outside a lexeme	4
+main	Rfc5322.ParseAddrSpec	engine	order	28
+main	Rfc5322.ParseAddrSpec	engine	starts naming spacing	4
+main	Rfc5322.ParseAddrSpec	engine	stop outside a lexeme	4
+main	Rfc5322.ParseAddrSpec	methods	order	28
+main	Rfc5322.ParseAddrSpec	methods	starts naming spacing	4
+main	Rfc5322.ParseAddrSpec	methods	stop outside a lexeme	4
+main	Rfc5322.ParseAddrSpec	refused		87
+main	Rfc5322.ParseAddressList	all machines	order	34
+main	Rfc5322.ParseAddressList	all machines	stop outside a lexeme	7
+main	Rfc5322.ParseAddressList	engine	order	34
+main	Rfc5322.ParseAddressList	engine	starts naming spacing	7
+main	Rfc5322.ParseAddressList	engine	stop outside a lexeme	7
+main	Rfc5322.ParseAddressList	methods	order	34
+main	Rfc5322.ParseAddressList	methods	starts naming spacing	7
+main	Rfc5322.ParseAddressList	methods	stop outside a lexeme	7
+main	Rfc5322.ParseAddressList	refused		92
+main	Rfc5322.ParseStrictAddrSpec	all machines	order	3
+main	Rfc5322.ParseStrictAddrSpec	engine	Never	5
+main	Rfc5322.ParseStrictAddrSpec	engine	order	3
+main	Rfc5322.ParseStrictAddrSpec	machines	word otherwise	9
+main	Rfc5322.ParseStrictAddrSpec	methods	Never	5
+main	Rfc5322.ParseStrictAddrSpec	methods	order	3
+main	Rfc5322.ParseStrictAddrSpec	methods	starts naming spacing	4
+main	Rfc5322.ParseStrictAddrSpec	methods	stop outside a lexeme	4
+main	Rfc5322.ParseStrictAddrSpec	refused		100
+main	Rfc5646.ParseTag	all machines	order	35
+main	Rfc5646.ParseTag	all machines	stop outside a lexeme	32
+main	Rfc5646.ParseTag	engine	order	37
+main	Rfc5646.ParseTag	engine	stop outside a lexeme	32
+main	Rfc5646.ParseTag	machines	word otherwise	2
+main	Rfc5646.ParseTag	methods	order	35
+main	Rfc5646.ParseTag	methods	stop outside a lexeme	34
+main	Rfc5646.ParseTag	refused		139
+main	Rfc6265.ParseCookies	engine	other added	2
+main	Rfc6265.ParseCookies	engine	starts naming spacing	53
+main	Rfc6265.ParseCookies	engine	stop outside a lexeme	53
+main	Rfc6265.ParseCookies	refused		96
+main	Rfc6265.ParseSetCookie	all machines	stop inside a lexeme	1
+main	Rfc6265.ParseSetCookie	engine	stop inside a lexeme	1
+main	Rfc6265.ParseSetCookie	methods	stop inside a lexeme	1
+main	Rfc6265.ParseSetCookie	refused		1
+main	Rfc6266.ParseContentDisposition	all machines	stop outside a lexeme	39
+main	Rfc6266.ParseContentDisposition	engine	starts naming spacing	39
+main	Rfc6266.ParseContentDisposition	engine	stop inside a lexeme	9
+main	Rfc6266.ParseContentDisposition	engine	stop outside a lexeme	39
+main	Rfc6266.ParseContentDisposition	machines	word otherwise	9
+main	Rfc6266.ParseContentDisposition	methods	order	9
+main	Rfc6266.ParseContentDisposition	methods	starts naming spacing	39
+main	Rfc6266.ParseContentDisposition	methods	stop outside a lexeme	39
+main	Rfc6266.ParseContentDisposition	model	cannot read	67
+main	Rfc6266.ParseContentDisposition	refused		116
+main	Rfc6570.ParseTemplate	all machines	stop outside a lexeme	35
+main	Rfc6570.ParseTemplate	engine	order	33
+main	Rfc6570.ParseTemplate	engine	stop outside a lexeme	35
+main	Rfc6570.ParseTemplate	machines	word otherwise	33
+main	Rfc6570.ParseTemplate	methods	lexeme that read nothing	33
+main	Rfc6570.ParseTemplate	methods	stop outside a lexeme	35
+main	Rfc6570.ParseTemplate	refused		110
+main	Rfc6901.ParseFragment	model	cannot read	76
+main	Rfc6901.ParseFragment	refused		113
+main	Rfc6901.ParsePointer	refused		27
+main	Rfc7239.ParseForwarded	engine	stop inside a lexeme	16
+main	Rfc7239.ParseForwarded	machines	word otherwise	16
+main	Rfc7239.ParseForwarded	methods	order	16
+main	Rfc7239.ParseForwarded	model	cannot read	77
+main	Rfc7239.ParseForwarded	refused		133
+main	Rfc8259.ParseJson	all machines	order	14
+main	Rfc8259.ParseJson	all machines	stop inside a lexeme	1
+main	Rfc8259.ParseJson	all machines	stop outside a lexeme	60
+main	Rfc8259.ParseJson	engine	order	14
+main	Rfc8259.ParseJson	engine	starts naming spacing	60
+main	Rfc8259.ParseJson	engine	stop inside a lexeme	1
+main	Rfc8259.ParseJson	engine	stop outside a lexeme	60
+main	Rfc8259.ParseJson	methods	order	14
+main	Rfc8259.ParseJson	methods	starts naming spacing	60
+main	Rfc8259.ParseJson	methods	stop inside a lexeme	1
+main	Rfc8259.ParseJson	methods	stop outside a lexeme	60
+main	Rfc8259.ParseJson	refused		101
+main	Rfc8288.ParseLinks	all machines	stop outside a lexeme	21
+main	Rfc8288.ParseLinks	engine	starts naming spacing	21
+main	Rfc8288.ParseLinks	engine	stop inside a lexeme	8
+main	Rfc8288.ParseLinks	engine	stop outside a lexeme	21
+main	Rfc8288.ParseLinks	machines	word otherwise	8
+main	Rfc8288.ParseLinks	methods	order	8
+main	Rfc8288.ParseLinks	methods	starts naming spacing	21
+main	Rfc8288.ParseLinks	methods	stop outside a lexeme	21
+main	Rfc8288.ParseLinks	model	cannot read	84
+main	Rfc8288.ParseLinks	refused		114
+main	Rfc9110.ParseAccept	engine	starts naming spacing	7
+main	Rfc9110.ParseAccept	engine	stop outside a lexeme	7
+main	Rfc9110.ParseAccept	model	cannot read	48
+main	Rfc9110.ParseAccept	refused		131
+main	Rfc9110.ParseContentType	all machines	stop outside a lexeme	42
+main	Rfc9110.ParseContentType	engine	starts naming spacing	42
+main	Rfc9110.ParseContentType	engine	stop inside a lexeme	9
+main	Rfc9110.ParseContentType	engine	stop outside a lexeme	42
+main	Rfc9110.ParseContentType	machines	word otherwise	9
+main	Rfc9110.ParseContentType	methods	order	9
+main	Rfc9110.ParseContentType	methods	starts naming spacing	42
+main	Rfc9110.ParseContentType	methods	stop outside a lexeme	42
+main	Rfc9110.ParseContentType	refused		118
+main	Rfc9651.ParseDictionary	all machines	stop inside a lexeme	9
+main	Rfc9651.ParseDictionary	all machines	stop outside a lexeme	101
+main	Rfc9651.ParseDictionary	engine	lexeme that read nothing	1
+main	Rfc9651.ParseDictionary	engine	starts naming spacing	69
+main	Rfc9651.ParseDictionary	engine	stop inside a lexeme	17
+main	Rfc9651.ParseDictionary	engine	stop outside a lexeme	101
+main	Rfc9651.ParseDictionary	machines	word otherwise	9
+main	Rfc9651.ParseDictionary	methods	order	8
+main	Rfc9651.ParseDictionary	methods	starts naming spacing	69
+main	Rfc9651.ParseDictionary	methods	stop inside a lexeme	9
+main	Rfc9651.ParseDictionary	methods	stop outside a lexeme	101
+main	Rfc9651.ParseDictionary	model	cannot read	3
+main	Rfc9651.ParseDictionary	refused		136
+main	Rfc9651.ParseItem	all machines	stop inside a lexeme	11
+main	Rfc9651.ParseItem	all machines	stop outside a lexeme	91
+main	Rfc9651.ParseItem	engine	lexeme that read nothing	1
+main	Rfc9651.ParseItem	engine	starts naming spacing	91
+main	Rfc9651.ParseItem	engine	stop inside a lexeme	24
+main	Rfc9651.ParseItem	engine	stop outside a lexeme	92
+main	Rfc9651.ParseItem	machines	word otherwise	14
+main	Rfc9651.ParseItem	methods	order	13
+main	Rfc9651.ParseItem	methods	starts naming spacing	91
+main	Rfc9651.ParseItem	methods	stop inside a lexeme	11
+main	Rfc9651.ParseItem	methods	stop outside a lexeme	91
+main	Rfc9651.ParseItem	refused		128
+main	Rfc9651.ParseList	all machines	stop inside a lexeme	11
+main	Rfc9651.ParseList	all machines	stop outside a lexeme	99
+main	Rfc9651.ParseList	engine	lexeme that read nothing	2
+main	Rfc9651.ParseList	engine	starts naming spacing	72
+main	Rfc9651.ParseList	engine	stop inside a lexeme	15
+main	Rfc9651.ParseList	engine	stop outside a lexeme	101
+main	Rfc9651.ParseList	machines	word otherwise	6
+main	Rfc9651.ParseList	methods	order	4
+main	Rfc9651.ParseList	methods	starts naming spacing	72
+main	Rfc9651.ParseList	methods	stop inside a lexeme	11
+main	Rfc9651.ParseList	methods	stop outside a lexeme	99
+main	Rfc9651.ParseList	model	cannot read	5
+main	Rfc9651.ParseList	refused		132
+slow	Rfc3339.ParseTimestamp	all machines	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	engine	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	engine -prefix	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	engine -prefix -words	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	engine -words	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	methods	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	methods -prefix	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	methods -prefix -words	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	methods -words	stop outside a lexeme	205
+slow	Rfc3339.ParseTimestamp	model	cannot read	91
+slow	Rfc3339.ParseTimestamp	refused		2051
+slow	Rfc3986.ParseReference	all machines	end of a matched lexeme	38
+slow	Rfc3986.ParseReference	all machines	order	210
+slow	Rfc3986.ParseReference	all machines	stop outside a lexeme	2137
+slow	Rfc3986.ParseReference	engine	end of a matched lexeme	65
+slow	Rfc3986.ParseReference	engine	order	210
+slow	Rfc3986.ParseReference	engine	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	engine -prefix	end of a matched lexeme	65
+slow	Rfc3986.ParseReference	engine -prefix	order	210
+slow	Rfc3986.ParseReference	engine -prefix	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	engine -prefix -words	end of a matched lexeme	65
+slow	Rfc3986.ParseReference	engine -prefix -words	order	210
+slow	Rfc3986.ParseReference	engine -prefix -words	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	engine -words	end of a matched lexeme	65
+slow	Rfc3986.ParseReference	engine -words	order	210
+slow	Rfc3986.ParseReference	engine -words	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	machines	word otherwise	559
+slow	Rfc3986.ParseReference	methods	end of a matched lexeme	38
+slow	Rfc3986.ParseReference	methods	order	210
+slow	Rfc3986.ParseReference	methods	stop inside a lexeme	43
+slow	Rfc3986.ParseReference	methods	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	methods -prefix	end of a matched lexeme	38
+slow	Rfc3986.ParseReference	methods -prefix	order	210
+slow	Rfc3986.ParseReference	methods -prefix	stop inside a lexeme	43
+slow	Rfc3986.ParseReference	methods -prefix	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	methods -prefix -words	end of a matched lexeme	38
+slow	Rfc3986.ParseReference	methods -prefix -words	order	210
+slow	Rfc3986.ParseReference	methods -prefix -words	stop inside a lexeme	43
+slow	Rfc3986.ParseReference	methods -prefix -words	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	methods -words	end of a matched lexeme	38
+slow	Rfc3986.ParseReference	methods -words	order	210
+slow	Rfc3986.ParseReference	methods -words	stop inside a lexeme	43
+slow	Rfc3986.ParseReference	methods -words	stop outside a lexeme	2626
+slow	Rfc3986.ParseReference	refused		3876
+slow	Rfc3986.ParseUri	all machines	order	50
+slow	Rfc3986.ParseUri	all machines	stop outside a lexeme	737
+slow	Rfc3986.ParseUri	engine	order	50
+slow	Rfc3986.ParseUri	engine	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	engine -prefix	order	50
+slow	Rfc3986.ParseUri	engine -prefix	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	engine -prefix -words	order	50
+slow	Rfc3986.ParseUri	engine -prefix -words	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	engine -words	order	50
+slow	Rfc3986.ParseUri	engine -words	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	machines	word otherwise	324
+slow	Rfc3986.ParseUri	methods	order	50
+slow	Rfc3986.ParseUri	methods	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	methods -prefix	order	50
+slow	Rfc3986.ParseUri	methods -prefix	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	methods -prefix -words	order	50
+slow	Rfc3986.ParseUri	methods -prefix -words	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	methods -words	order	50
+slow	Rfc3986.ParseUri	methods -words	stop outside a lexeme	1061
+slow	Rfc3986.ParseUri	refused		1478
+slow	Rfc5322.ParseAddrSpec	all machines	order	402
+slow	Rfc5322.ParseAddrSpec	all machines	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	engine	order	402
+slow	Rfc5322.ParseAddrSpec	engine	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	engine	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	engine -prefix	order	402
+slow	Rfc5322.ParseAddrSpec	engine -prefix	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	engine -prefix	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	engine -prefix -words	order	402
+slow	Rfc5322.ParseAddrSpec	engine -prefix -words	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	engine -prefix -words	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	engine -words	order	402
+slow	Rfc5322.ParseAddrSpec	engine -words	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	engine -words	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	methods	order	402
+slow	Rfc5322.ParseAddrSpec	methods	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	methods	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	methods -prefix	order	402
+slow	Rfc5322.ParseAddrSpec	methods -prefix	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	methods -prefix	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	methods -prefix -words	order	402
+slow	Rfc5322.ParseAddrSpec	methods -prefix -words	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	methods -prefix -words	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	methods -words	order	402
+slow	Rfc5322.ParseAddrSpec	methods -words	starts naming spacing	67
+slow	Rfc5322.ParseAddrSpec	methods -words	stop outside a lexeme	67
+slow	Rfc5322.ParseAddrSpec	refused		1282
+slow	Rfc5322.ParseAddressList	all machines	order	911
+slow	Rfc5322.ParseAddressList	all machines	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	engine	order	911
+slow	Rfc5322.ParseAddressList	engine	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	engine	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	engine -prefix	order	911
+slow	Rfc5322.ParseAddressList	engine -prefix	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	engine -prefix	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	engine -prefix -words	order	911
+slow	Rfc5322.ParseAddressList	engine -prefix -words	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	engine -prefix -words	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	engine -words	order	911
+slow	Rfc5322.ParseAddressList	engine -words	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	engine -words	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	methods	order	911
+slow	Rfc5322.ParseAddressList	methods	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	methods	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	methods -prefix	order	911
+slow	Rfc5322.ParseAddressList	methods -prefix	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	methods -prefix	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	methods -prefix -words	order	911
+slow	Rfc5322.ParseAddressList	methods -prefix -words	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	methods -prefix -words	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	methods -words	order	911
+slow	Rfc5322.ParseAddressList	methods -words	starts naming spacing	287
+slow	Rfc5322.ParseAddressList	methods -words	stop outside a lexeme	287
+slow	Rfc5322.ParseAddressList	refused		2738
+slow	Rfc5322.ParseStrictAddrSpec	all machines	order	27
+slow	Rfc5322.ParseStrictAddrSpec	engine	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	engine	order	27
+slow	Rfc5322.ParseStrictAddrSpec	engine -prefix	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	engine -prefix	order	27
+slow	Rfc5322.ParseStrictAddrSpec	engine -prefix -words	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	engine -prefix -words	order	27
+slow	Rfc5322.ParseStrictAddrSpec	engine -words	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	engine -words	order	27
+slow	Rfc5322.ParseStrictAddrSpec	machines	word otherwise	64
+slow	Rfc5322.ParseStrictAddrSpec	methods	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	methods	order	27
+slow	Rfc5322.ParseStrictAddrSpec	methods	starts naming spacing	38
+slow	Rfc5322.ParseStrictAddrSpec	methods	stop outside a lexeme	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix	order	27
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix	starts naming spacing	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix	stop outside a lexeme	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix -words	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix -words	order	27
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix -words	starts naming spacing	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -prefix -words	stop outside a lexeme	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -words	Never	26
+slow	Rfc5322.ParseStrictAddrSpec	methods -words	order	27
+slow	Rfc5322.ParseStrictAddrSpec	methods -words	starts naming spacing	38
+slow	Rfc5322.ParseStrictAddrSpec	methods -words	stop outside a lexeme	38
+slow	Rfc5322.ParseStrictAddrSpec	refused		745
+slow	Rfc5646.ParseTag	all machines	order	498
+slow	Rfc5646.ParseTag	all machines	stop outside a lexeme	494
+slow	Rfc5646.ParseTag	engine	order	536
+slow	Rfc5646.ParseTag	engine	stop outside a lexeme	494
+slow	Rfc5646.ParseTag	engine -prefix	order	536
+slow	Rfc5646.ParseTag	engine -prefix	stop outside a lexeme	494
+slow	Rfc5646.ParseTag	engine -prefix -words	order	536
+slow	Rfc5646.ParseTag	engine -prefix -words	stop outside a lexeme	494
+slow	Rfc5646.ParseTag	engine -words	order	536
+slow	Rfc5646.ParseTag	engine -words	stop outside a lexeme	494
+slow	Rfc5646.ParseTag	machines	word otherwise	54
+slow	Rfc5646.ParseTag	methods	look-only rule	16
+slow	Rfc5646.ParseTag	methods	order	498
+slow	Rfc5646.ParseTag	methods	stop outside a lexeme	532
+slow	Rfc5646.ParseTag	methods -prefix	look-only rule	16
+slow	Rfc5646.ParseTag	methods -prefix	order	498
+slow	Rfc5646.ParseTag	methods -prefix	stop outside a lexeme	532
+slow	Rfc5646.ParseTag	methods -prefix -words	look-only rule	16
+slow	Rfc5646.ParseTag	methods -prefix -words	order	498
+slow	Rfc5646.ParseTag	methods -prefix -words	stop outside a lexeme	532
+slow	Rfc5646.ParseTag	methods -words	look-only rule	16
+slow	Rfc5646.ParseTag	methods -words	order	498
+slow	Rfc5646.ParseTag	methods -words	stop outside a lexeme	532
+slow	Rfc5646.ParseTag	refused		2104
+slow	Rfc6265.ParseCookies	all machines	order	10
+slow	Rfc6265.ParseCookies	all machines	other added	80
+slow	Rfc6265.ParseCookies	all machines	stop outside a lexeme	1688
+slow	Rfc6265.ParseCookies	engine	order	10
+slow	Rfc6265.ParseCookies	engine	other added	80
+slow	Rfc6265.ParseCookies	engine	starts naming spacing	1688
+slow	Rfc6265.ParseCookies	engine	stop outside a lexeme	1688
+slow	Rfc6265.ParseCookies	engine -prefix	order	10
+slow	Rfc6265.ParseCookies	engine -prefix	other added	80
+slow	Rfc6265.ParseCookies	engine -prefix	starts naming spacing	1688
+slow	Rfc6265.ParseCookies	engine -prefix	stop outside a lexeme	1688
+slow	Rfc6265.ParseCookies	engine -prefix -words	order	10
+slow	Rfc6265.ParseCookies	engine -prefix -words	other added	80
+slow	Rfc6265.ParseCookies	engine -prefix -words	starts naming spacing	1688
+slow	Rfc6265.ParseCookies	engine -prefix -words	stop outside a lexeme	1688
+slow	Rfc6265.ParseCookies	engine -words	order	10
+slow	Rfc6265.ParseCookies	engine -words	other added	80
+slow	Rfc6265.ParseCookies	engine -words	starts naming spacing	1688
+slow	Rfc6265.ParseCookies	engine -words	stop outside a lexeme	1688
+slow	Rfc6265.ParseCookies	refused		3139
+slow	Rfc6265.ParseSetCookie	all machines	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	engine	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	engine -prefix	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	engine -prefix -words	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	engine -words	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	methods	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	methods -prefix	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	methods -prefix -words	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	methods -words	stop inside a lexeme	43
+slow	Rfc6265.ParseSetCookie	refused		46
+slow	Rfc6266.ParseContentDisposition	all machines	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	engine	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	engine	stop inside a lexeme	224
+slow	Rfc6266.ParseContentDisposition	engine	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	engine -prefix	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	engine -prefix	stop inside a lexeme	224
+slow	Rfc6266.ParseContentDisposition	engine -prefix	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	engine -prefix -words	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	engine -prefix -words	stop inside a lexeme	224
+slow	Rfc6266.ParseContentDisposition	engine -prefix -words	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	engine -words	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	engine -words	stop inside a lexeme	224
+slow	Rfc6266.ParseContentDisposition	engine -words	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	machines	word otherwise	224
+slow	Rfc6266.ParseContentDisposition	methods	order	224
+slow	Rfc6266.ParseContentDisposition	methods	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	methods	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	methods -prefix	order	224
+slow	Rfc6266.ParseContentDisposition	methods -prefix	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	methods -prefix	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	methods -prefix -words	order	224
+slow	Rfc6266.ParseContentDisposition	methods -prefix -words	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	methods -prefix -words	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	methods -words	order	224
+slow	Rfc6266.ParseContentDisposition	methods -words	starts naming spacing	839
+slow	Rfc6266.ParseContentDisposition	methods -words	stop outside a lexeme	839
+slow	Rfc6266.ParseContentDisposition	model	cannot read	1527
+slow	Rfc6266.ParseContentDisposition	refused		2614
+slow	Rfc6570.ParseTemplate	all machines	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	engine	order	593
+slow	Rfc6570.ParseTemplate	engine	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	engine -prefix	order	593
+slow	Rfc6570.ParseTemplate	engine -prefix	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	engine -prefix -words	order	593
+slow	Rfc6570.ParseTemplate	engine -prefix -words	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	engine -words	order	593
+slow	Rfc6570.ParseTemplate	engine -words	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	machines	word otherwise	593
+slow	Rfc6570.ParseTemplate	methods	lexeme that read nothing	593
+slow	Rfc6570.ParseTemplate	methods	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	methods -prefix	lexeme that read nothing	593
+slow	Rfc6570.ParseTemplate	methods -prefix	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	methods -prefix -words	lexeme that read nothing	593
+slow	Rfc6570.ParseTemplate	methods -prefix -words	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	methods -words	lexeme that read nothing	593
+slow	Rfc6570.ParseTemplate	methods -words	stop outside a lexeme	604
+slow	Rfc6570.ParseTemplate	refused		1900
+slow	Rfc6901.ParseFragment	model	cannot read	270
+slow	Rfc6901.ParseFragment	refused		399
+slow	Rfc6901.ParsePointer	refused		136
+slow	Rfc7239.ParseForwarded	engine	stop inside a lexeme	376
+slow	Rfc7239.ParseForwarded	engine -prefix	stop inside a lexeme	376
+slow	Rfc7239.ParseForwarded	engine -prefix -words	stop inside a lexeme	376
+slow	Rfc7239.ParseForwarded	engine -words	stop inside a lexeme	376
+slow	Rfc7239.ParseForwarded	machines	word otherwise	376
+slow	Rfc7239.ParseForwarded	methods	order	376
+slow	Rfc7239.ParseForwarded	methods -prefix	order	376
+slow	Rfc7239.ParseForwarded	methods -prefix -words	order	376
+slow	Rfc7239.ParseForwarded	methods -words	order	376
+slow	Rfc7239.ParseForwarded	model	cannot read	2070
+slow	Rfc7239.ParseForwarded	refused		3258
+slow	Rfc8259.ParseJson	all machines	order	417
+slow	Rfc8259.ParseJson	all machines	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	all machines	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	engine	order	417
+slow	Rfc8259.ParseJson	engine	starts naming spacing	2129
+slow	Rfc8259.ParseJson	engine	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	engine	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	engine -prefix	order	417
+slow	Rfc8259.ParseJson	engine -prefix	starts naming spacing	2129
+slow	Rfc8259.ParseJson	engine -prefix	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	engine -prefix	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	engine -prefix -words	order	417
+slow	Rfc8259.ParseJson	engine -prefix -words	starts naming spacing	2129
+slow	Rfc8259.ParseJson	engine -prefix -words	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	engine -prefix -words	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	engine -words	order	417
+slow	Rfc8259.ParseJson	engine -words	starts naming spacing	2129
+slow	Rfc8259.ParseJson	engine -words	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	engine -words	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	methods	order	417
+slow	Rfc8259.ParseJson	methods	starts naming spacing	2129
+slow	Rfc8259.ParseJson	methods	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	methods	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	methods -prefix	order	417
+slow	Rfc8259.ParseJson	methods -prefix	starts naming spacing	2129
+slow	Rfc8259.ParseJson	methods -prefix	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	methods -prefix	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	methods -prefix -words	order	417
+slow	Rfc8259.ParseJson	methods -prefix -words	starts naming spacing	2129
+slow	Rfc8259.ParseJson	methods -prefix -words	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	methods -prefix -words	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	methods -words	order	417
+slow	Rfc8259.ParseJson	methods -words	starts naming spacing	2129
+slow	Rfc8259.ParseJson	methods -words	stop inside a lexeme	42
+slow	Rfc8259.ParseJson	methods -words	stop outside a lexeme	2129
+slow	Rfc8259.ParseJson	refused		3419
+slow	Rfc8288.ParseLinks	all machines	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	engine	starts naming spacing	650
+slow	Rfc8288.ParseLinks	engine	stop inside a lexeme	224
+slow	Rfc8288.ParseLinks	engine	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	engine -prefix	starts naming spacing	650
+slow	Rfc8288.ParseLinks	engine -prefix	stop inside a lexeme	224
+slow	Rfc8288.ParseLinks	engine -prefix	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	engine -prefix -words	starts naming spacing	650
+slow	Rfc8288.ParseLinks	engine -prefix -words	stop inside a lexeme	224
+slow	Rfc8288.ParseLinks	engine -prefix -words	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	engine -words	starts naming spacing	650
+slow	Rfc8288.ParseLinks	engine -words	stop inside a lexeme	224
+slow	Rfc8288.ParseLinks	engine -words	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	machines	word otherwise	226
+slow	Rfc8288.ParseLinks	methods	order	224
+slow	Rfc8288.ParseLinks	methods	starts naming spacing	650
+slow	Rfc8288.ParseLinks	methods	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	methods -prefix	order	224
+slow	Rfc8288.ParseLinks	methods -prefix	starts naming spacing	650
+slow	Rfc8288.ParseLinks	methods -prefix	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	methods -prefix -words	order	224
+slow	Rfc8288.ParseLinks	methods -prefix -words	starts naming spacing	650
+slow	Rfc8288.ParseLinks	methods -prefix -words	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	methods -words	order	224
+slow	Rfc8288.ParseLinks	methods -words	starts naming spacing	650
+slow	Rfc8288.ParseLinks	methods -words	stop outside a lexeme	650
+slow	Rfc8288.ParseLinks	model	cannot read	2372
+slow	Rfc8288.ParseLinks	refused		3270
+slow	Rfc9110.ParseAccept	all machines	stop inside a lexeme	4
+slow	Rfc9110.ParseAccept	all machines	stop outside a lexeme	323
+slow	Rfc9110.ParseAccept	engine	starts naming spacing	323
+slow	Rfc9110.ParseAccept	engine	stop inside a lexeme	4
+slow	Rfc9110.ParseAccept	engine	stop outside a lexeme	323
+slow	Rfc9110.ParseAccept	engine -prefix	starts naming spacing	323
+slow	Rfc9110.ParseAccept	engine -prefix	stop inside a lexeme	4
+slow	Rfc9110.ParseAccept	engine -prefix	stop outside a lexeme	323
+slow	Rfc9110.ParseAccept	engine -prefix -words	starts naming spacing	323
+slow	Rfc9110.ParseAccept	engine -prefix -words	stop inside a lexeme	4
+slow	Rfc9110.ParseAccept	engine -prefix -words	stop outside a lexeme	323
+slow	Rfc9110.ParseAccept	engine -words	starts naming spacing	323
+slow	Rfc9110.ParseAccept	engine -words	stop inside a lexeme	4
+slow	Rfc9110.ParseAccept	engine -words	stop outside a lexeme	323
+slow	Rfc9110.ParseAccept	model	cannot read	1473
+slow	Rfc9110.ParseAccept	refused		4167
+slow	Rfc9110.ParseContentType	all machines	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	engine	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	engine	stop inside a lexeme	178
+slow	Rfc9110.ParseContentType	engine	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	engine -prefix	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	engine -prefix	stop inside a lexeme	178
+slow	Rfc9110.ParseContentType	engine -prefix	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	engine -prefix -words	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	engine -prefix -words	stop inside a lexeme	178
+slow	Rfc9110.ParseContentType	engine -prefix -words	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	engine -words	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	engine -words	stop inside a lexeme	178
+slow	Rfc9110.ParseContentType	engine -words	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	machines	word otherwise	178
+slow	Rfc9110.ParseContentType	methods	order	178
+slow	Rfc9110.ParseContentType	methods	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	methods	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	methods -prefix	order	178
+slow	Rfc9110.ParseContentType	methods -prefix	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	methods -prefix	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	methods -prefix -words	order	178
+slow	Rfc9110.ParseContentType	methods -prefix -words	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	methods -prefix -words	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	methods -words	order	178
+slow	Rfc9110.ParseContentType	methods -words	starts naming spacing	1077
+slow	Rfc9110.ParseContentType	methods -words	stop outside a lexeme	1077
+slow	Rfc9110.ParseContentType	refused		2686
+slow	Rfc9651.ParseDictionary	all machines	stop inside a lexeme	117
+slow	Rfc9651.ParseDictionary	all machines	stop outside a lexeme	1318
+slow	Rfc9651.ParseDictionary	engine	lexeme that read nothing	6
+slow	Rfc9651.ParseDictionary	engine	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	engine	stop inside a lexeme	232
+slow	Rfc9651.ParseDictionary	engine	stop outside a lexeme	1321
+slow	Rfc9651.ParseDictionary	engine -prefix	lexeme that read nothing	6
+slow	Rfc9651.ParseDictionary	engine -prefix	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	engine -prefix	stop inside a lexeme	232
+slow	Rfc9651.ParseDictionary	engine -prefix	stop outside a lexeme	1321
+slow	Rfc9651.ParseDictionary	engine -prefix -words	lexeme that read nothing	6
+slow	Rfc9651.ParseDictionary	engine -prefix -words	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	engine -prefix -words	stop inside a lexeme	232
+slow	Rfc9651.ParseDictionary	engine -prefix -words	stop outside a lexeme	1321
+slow	Rfc9651.ParseDictionary	engine -words	lexeme that read nothing	6
+slow	Rfc9651.ParseDictionary	engine -words	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	engine -words	stop inside a lexeme	232
+slow	Rfc9651.ParseDictionary	engine -words	stop outside a lexeme	1321
+slow	Rfc9651.ParseDictionary	machines	word otherwise	121
+slow	Rfc9651.ParseDictionary	methods	order	115
+slow	Rfc9651.ParseDictionary	methods	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	methods	stop inside a lexeme	117
+slow	Rfc9651.ParseDictionary	methods	stop outside a lexeme	1318
+slow	Rfc9651.ParseDictionary	methods -prefix	order	115
+slow	Rfc9651.ParseDictionary	methods -prefix	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	methods -prefix	stop inside a lexeme	117
+slow	Rfc9651.ParseDictionary	methods -prefix	stop outside a lexeme	1318
+slow	Rfc9651.ParseDictionary	methods -prefix -words	order	115
+slow	Rfc9651.ParseDictionary	methods -prefix -words	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	methods -prefix -words	stop inside a lexeme	117
+slow	Rfc9651.ParseDictionary	methods -prefix -words	stop outside a lexeme	1318
+slow	Rfc9651.ParseDictionary	methods -words	order	115
+slow	Rfc9651.ParseDictionary	methods -words	starts naming spacing	894
+slow	Rfc9651.ParseDictionary	methods -words	stop inside a lexeme	117
+slow	Rfc9651.ParseDictionary	methods -words	stop outside a lexeme	1318
+slow	Rfc9651.ParseDictionary	model	cannot read	45
+slow	Rfc9651.ParseDictionary	refused		1733
+slow	Rfc9651.ParseItem	all machines	stop inside a lexeme	79
+slow	Rfc9651.ParseItem	all machines	stop outside a lexeme	613
+slow	Rfc9651.ParseItem	engine	lexeme that read nothing	1
+slow	Rfc9651.ParseItem	engine	starts naming spacing	610
+slow	Rfc9651.ParseItem	engine	stop inside a lexeme	170
+slow	Rfc9651.ParseItem	engine	stop outside a lexeme	614
+slow	Rfc9651.ParseItem	engine -prefix	lexeme that read nothing	1
+slow	Rfc9651.ParseItem	engine -prefix	starts naming spacing	610
+slow	Rfc9651.ParseItem	engine -prefix	stop inside a lexeme	170
+slow	Rfc9651.ParseItem	engine -prefix	stop outside a lexeme	614
+slow	Rfc9651.ParseItem	engine -prefix -words	lexeme that read nothing	1
+slow	Rfc9651.ParseItem	engine -prefix -words	starts naming spacing	610
+slow	Rfc9651.ParseItem	engine -prefix -words	stop inside a lexeme	170
+slow	Rfc9651.ParseItem	engine -prefix -words	stop outside a lexeme	614
+slow	Rfc9651.ParseItem	engine -words	lexeme that read nothing	1
+slow	Rfc9651.ParseItem	engine -words	starts naming spacing	610
+slow	Rfc9651.ParseItem	engine -words	stop inside a lexeme	170
+slow	Rfc9651.ParseItem	engine -words	stop outside a lexeme	614
+slow	Rfc9651.ParseItem	machines	word otherwise	92
+slow	Rfc9651.ParseItem	methods	order	91
+slow	Rfc9651.ParseItem	methods	starts naming spacing	610
+slow	Rfc9651.ParseItem	methods	stop inside a lexeme	79
+slow	Rfc9651.ParseItem	methods	stop outside a lexeme	613
+slow	Rfc9651.ParseItem	methods -prefix	order	91
+slow	Rfc9651.ParseItem	methods -prefix	starts naming spacing	610
+slow	Rfc9651.ParseItem	methods -prefix	stop inside a lexeme	79
+slow	Rfc9651.ParseItem	methods -prefix	stop outside a lexeme	613
+slow	Rfc9651.ParseItem	methods -prefix -words	order	91
+slow	Rfc9651.ParseItem	methods -prefix -words	starts naming spacing	610
+slow	Rfc9651.ParseItem	methods -prefix -words	stop inside a lexeme	79
+slow	Rfc9651.ParseItem	methods -prefix -words	stop outside a lexeme	613
+slow	Rfc9651.ParseItem	methods -words	order	91
+slow	Rfc9651.ParseItem	methods -words	starts naming spacing	610
+slow	Rfc9651.ParseItem	methods -words	stop inside a lexeme	79
+slow	Rfc9651.ParseItem	methods -words	stop outside a lexeme	613
+slow	Rfc9651.ParseItem	refused		858
+slow	Rfc9651.ParseList	all machines	stop inside a lexeme	232
+slow	Rfc9651.ParseList	all machines	stop outside a lexeme	2237
+slow	Rfc9651.ParseList	engine	lexeme that read nothing	54
+slow	Rfc9651.ParseList	engine	starts naming spacing	1635
+slow	Rfc9651.ParseList	engine	stop inside a lexeme	296
+slow	Rfc9651.ParseList	engine	stop outside a lexeme	2291
+slow	Rfc9651.ParseList	engine -prefix	lexeme that read nothing	54
+slow	Rfc9651.ParseList	engine -prefix	starts naming spacing	1635
+slow	Rfc9651.ParseList	engine -prefix	stop inside a lexeme	296
+slow	Rfc9651.ParseList	engine -prefix	stop outside a lexeme	2291
+slow	Rfc9651.ParseList	engine -prefix -words	lexeme that read nothing	54
+slow	Rfc9651.ParseList	engine -prefix -words	starts naming spacing	1635
+slow	Rfc9651.ParseList	engine -prefix -words	stop inside a lexeme	296
+slow	Rfc9651.ParseList	engine -prefix -words	stop outside a lexeme	2291
+slow	Rfc9651.ParseList	engine -words	lexeme that read nothing	54
+slow	Rfc9651.ParseList	engine -words	starts naming spacing	1635
+slow	Rfc9651.ParseList	engine -words	stop inside a lexeme	296
+slow	Rfc9651.ParseList	engine -words	stop outside a lexeme	2291
+slow	Rfc9651.ParseList	machines	word otherwise	118
+slow	Rfc9651.ParseList	methods	order	64
+slow	Rfc9651.ParseList	methods	starts naming spacing	1635
+slow	Rfc9651.ParseList	methods	stop inside a lexeme	232
+slow	Rfc9651.ParseList	methods	stop outside a lexeme	2237
+slow	Rfc9651.ParseList	methods -prefix	order	64
+slow	Rfc9651.ParseList	methods -prefix	starts naming spacing	1635
+slow	Rfc9651.ParseList	methods -prefix	stop inside a lexeme	232
+slow	Rfc9651.ParseList	methods -prefix	stop outside a lexeme	2237
+slow	Rfc9651.ParseList	methods -prefix -words	order	64
+slow	Rfc9651.ParseList	methods -prefix -words	starts naming spacing	1635
+slow	Rfc9651.ParseList	methods -prefix -words	stop inside a lexeme	232
+slow	Rfc9651.ParseList	methods -prefix -words	stop outside a lexeme	2237
+slow	Rfc9651.ParseList	methods -words	order	64
+slow	Rfc9651.ParseList	methods -words	starts naming spacing	1635
+slow	Rfc9651.ParseList	methods -words	stop inside a lexeme	232
+slow	Rfc9651.ParseList	methods -words	stop outside a lexeme	2237
+slow	Rfc9651.ParseList	model	cannot read	112
+slow	Rfc9651.ParseList	refused		2900
