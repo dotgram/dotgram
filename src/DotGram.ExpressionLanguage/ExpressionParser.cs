@@ -4081,6 +4081,27 @@ public static partial class ExpressionParser
 
 		int _closed;
 
+		/// <summary>How many times something a guard or a construction reads of this reading has been written anew.</summary>
+		/// <remarks>
+		/// <para>
+		/// What a parser that remembers where its rules failed remembers them under: a rule that failed while this
+		/// stood still read a reading that did not change, and fails again wherever it is entered at that place
+		/// while this still says the same. So it is counted up by every write of what the guards and the
+		/// constructions ask: a block, a declaration, a body waiting for its types and its end, a parameter
+		/// given its type, an import, an alias, a label, the end of an <c>if</c>, where a long name was cut, a
+		/// lambda read again, a reading taken back. Nothing that only works an answer out again from those counts:
+		/// the order of the blocks, the index of the declarations, what a lookup passed over.
+		/// </para>
+		/// <para>
+		/// Where a write leaves what was there (<see cref="Ended"/>, <see cref="Indexes"/>, <see cref="Nests"/>),
+		/// nothing changed and nothing is counted. Two things written here are read by no guard and count
+		/// nothing: the furthest refusal (<see cref="Refuse"/>), which keeps the first one told of a place so that
+		/// a rule not read again changes nothing of it, and the place of the last construction
+		/// (<see cref="Here"/>).
+		/// </para>
+		/// </remarks>
+		internal int Version;
+
 		/// <remarks>
 		/// <para>
 		/// A block RECORDED throws nothing away, and that is the whole of why a text of blocks
@@ -4102,6 +4123,8 @@ public static partial class ExpressionParser
 		internal bool Scoped(SourceSpan span)
 		{
 			var scope = new Scope(span.Start, span.Start + span.Length);
+
+			Version++;
 
 			if (scope.From < _opened)
 				_opened = scope.From;
@@ -4190,6 +4213,8 @@ public static partial class ExpressionParser
 			var unsettled = _unsettled ??= [];
 			var pending   = new Pending(unsettled.Count, at.Start + at.Length, Array.ConvertAll(parameters, static one => one.At));
 
+			Version++;
+
 			unsettled.Add(pending);
 			(_open ??= []).Add(pending.Key);
 
@@ -4267,6 +4292,8 @@ public static partial class ExpressionParser
 			var one = _unsettled![Pending.Index(key)];
 
 			one.To = end;
+
+			Version++;
 
 			if (!one.Known)
 				Cover(end, -1);
@@ -4447,6 +4474,8 @@ public static partial class ExpressionParser
 		/// </remarks>
 		void Rebind(Awaited parameter, ParameterExpression typed)
 		{
+			Version++;
+
 			if (_waiting is not null && _waiting.TryGetValue(parameter.At, out var those))
 			{
 				foreach (var one in those)
@@ -4495,6 +4524,8 @@ public static partial class ExpressionParser
 
 		bool Holds(ParameterExpression variable, string name, SourceSpan at)
 		{
+			Version++;
+
 			(_declared ??= []).Add(new Declaration(at.Start, name, variable, _made++));
 
 			if (_byPlace is not null)
@@ -4770,8 +4801,21 @@ public static partial class ExpressionParser
 		/// <summary>Why a guard refused, kept where it is the furthest refusal yet.</summary>
 		void Refuse(int at, string why)
 		{
+#if DOTGRAM_VERSIONED_MEMO
+			// The first refusal told of the furthest place is the one kept, where the reader remembers under the
+			// version: a rule it does not read again tells its refusal once, and the last one told of a place is
+			// then no longer the last one a reading without the memory would have told. The first is the same
+			// either way. No guard reads what is kept here, so it is no change of the version.
+			if (at > _refusedAt)
+			{
+#else
 			if (at >= _refusedAt)
 			{
+				// The furthest refusal is what a refused text says: the same one written again changes nothing.
+				if (at != _refusedAt || !string.Equals(why, _refusal, StringComparison.Ordinal))
+					Version++;
+
+#endif
 				_refusedAt = at;
 				_refusal   = why;
 			}
@@ -4804,6 +4848,8 @@ public static partial class ExpressionParser
 		/// <summary>Everything written since <paramref name="at"/> taken back.</summary>
 		internal void Rollback(Checkpoint at)
 		{
+			Version++;
+
 			// The blocks are what the answers above were worked out from, so an answer cannot
 			// outlive a reading that took one back.
 			if (_scopes is not null && _scopes.Count > at.Scopes)
@@ -4936,6 +4982,8 @@ public static partial class ExpressionParser
 
 			if (_statics is null)
 			{
+				Version++;
+
 				_statics = [];
 
 				// The resolver was handed the list that was not there yet, so it is made again now
@@ -4945,7 +4993,11 @@ public static partial class ExpressionParser
 			}
 
 			if (!_statics.Contains(type))
+			{
+				Version++;
+
 				_statics.Add(type);
+			}
 
 			return true;
 		}
@@ -4975,7 +5027,7 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Trails(SourceSpan span)
 		{
-			_ending = new Ending(span.End, Bare: true, Owned: false, Statement: false);
+			Ended = new Ending(span.End, Bare: true, Owned: false, Statement: false);
 
 			return true;
 		}
@@ -4988,7 +5040,7 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Closes(SourceSpan span, bool shadowed)
 		{
-			_ending = new Ending(span.End, Bare: false, Owned: false, Statement: shadowed);
+			Ended = new Ending(span.End, Bare: false, Owned: false, Statement: shadowed);
 
 			return true;
 		}
@@ -5000,7 +5052,7 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Stands(SourceSpan span)
 		{
-			_ending = new Ending(span.End, _ending.Bare, Owned: _ending.Bare, Statement: false);
+			Ended = new Ending(span.End, _ending.Bare, Owned: _ending.Bare, Statement: false);
 
 			return true;
 		}
@@ -5037,7 +5089,15 @@ public static partial class ExpressionParser
 		internal Ending Ended
 		{
 			get { return _ending; }
-			set { _ending = value; }
+
+			set
+			{
+				// The same record written again is no change: the guards after it answer as they did.
+				if (value != _ending)
+					Version++;
+
+				_ending = value;
+			}
 		}
 
 		Ending _ending = new(-1, Bare: false, Owned: false, Statement: false);
@@ -5155,6 +5215,8 @@ public static partial class ExpressionParser
 				return false;
 			}
 
+			Version++;
+
 			(_aliases ??= []).Add(new Alias(name, type, space));
 
 			return true;
@@ -5235,6 +5297,8 @@ public static partial class ExpressionParser
 			if (!_imports.Contains(@namespace, StringComparer.Ordinal) &&
 				(_defaults is null || !_defaults.Contains(@namespace, StringComparer.Ordinal)))
 			{
+				Version++;
+
 				_imports.Add(@namespace);
 			}
 
@@ -5304,6 +5368,21 @@ public static partial class ExpressionParser
 		/// </para>
 		/// </remarks>
 		internal bool Nests(SourceSpan read)
+		{
+			var (cutAfter, cutAt, asked, binds) = (_cutAfter, _cutAt, _headAsked, _headBinds);
+			var nests = Nesting(read);
+
+			// What a later reading of a name finds here: where a long name was cut, and what its head was asked.
+			// The count of the parts and where the last one ends are the name's own being read, begun again by
+			// every reading of it from its head, and nothing a reading after this one answers from.
+			if (cutAfter != _cutAfter || cutAt != _cutAt || asked != _headAsked || binds != _headBinds)
+				Version++;
+
+			return nests;
+		}
+
+		/// <summary>What <see cref="Nests"/> answers, with what it keeps of the name written down.</summary>
+		bool Nesting(SourceSpan read)
 		{
 			if (read.Start != _dottedFrom)
 			{
@@ -6100,7 +6179,11 @@ public static partial class ExpressionParser
 			var key = (label, of.Kind, of.At);
 
 			if (!(_labels ??= []).TryGetValue(key, out var target))
+			{
+				Version++;
+
 				_labels[key] = target = type is null ? Expression.Label(label) : Expression.Label(type, label);
+			}
 
 			return target;
 		}
@@ -6182,6 +6265,8 @@ public static partial class ExpressionParser
 				"A lambda whose parameters say no types is read again once they have one, " +
 				"and this reading was not given its text.");
 
+			Version++;
+
 			_deferred = true;
 
 			return new Unbuilt(parameters.Length, types =>
@@ -6192,6 +6277,8 @@ public static partial class ExpressionParser
 					Rebind(parameters[index], taken[index] = Expression.Parameter(types[index], parameters[index].Name));
 
 				var own = (Reading.Lambda, body.At);
+
+				Version++;
 
 				_labels?.Remove(("return", own.Lambda, own.At));
 
@@ -6260,6 +6347,8 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal void Reread(int at, int read, int length)
 		{
+			Version++;
+
 			if (_overreadAt < 0)
 			{
 				_rereads++;
@@ -6349,6 +6438,9 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Indexes(SourceSpan at)
 		{
+			if (at.Start != _indexed.Start || at.Length != _indexed.Length)
+				Version++;
+
 			_indexed = at;
 
 			return true;
@@ -6434,6 +6526,8 @@ public static partial class ExpressionParser
 				Holds(given[at2], one.Name, new SourceSpan(one.At, one.Name.Length));
 			}
 
+			Version++;
+
 			_given = given;
 
 			return true;
@@ -6458,6 +6552,9 @@ public static partial class ExpressionParser
 		/// <summary>Said once a value with no type of its own was made, so the walk below is worth taking.</summary>
 		internal void Waiting()
 		{
+			if (!_untargeted)
+				Version++;
+
 			_untargeted = true;
 		}
 
