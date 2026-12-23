@@ -15,7 +15,8 @@ namespace DotGram.Tests.SlowShapes;
 /// <param name="Sizes">The sizes reached, in characters of input.</param>
 /// <param name="Entries">The rule entries of one reading at each size.</param>
 /// <param name="Milliseconds">The time of that reading at each size: directional, since it is taken beside the counters; for a row held by its time, the fewest of settled rounds.</param>
-sealed record SlowLadder(int[] Sizes, long[] Entries, double[] Milliseconds)
+/// <param name="Notes">For a row held by its time, what the machine did at each size, in words, so that a red run says why.</param>
+sealed record SlowLadder(int[] Sizes, long[] Entries, double[] Milliseconds, string[] Notes)
 {
 	/// <summary>The exponent of the entries between the first size and the last: 1 is linear, 2 is quadratic.</summary>
 	public double Exponent
@@ -46,6 +47,12 @@ static class SlowShapeLadder
 	/// <summary>How far the exponent may be from the one recorded for a shape not yet fixed before the record is out of date, in either direction.</summary>
 	public const double Tolerance = 0.25;
 
+	/// <summary>
+	/// The exponent up to which the time of a row held against a control may grow faster than the control's: a cost the machine adds per
+	/// level of depth is in both and cancels, and the square of the depth that a seal costs would show as about 1.
+	/// </summary>
+	public const double PairedBound = 0.2;
+
 	/// <summary>The same for a shape held by its time, which a clock reads less closely.</summary>
 	public const double TimeTolerance = 0.5;
 
@@ -74,31 +81,52 @@ static class SlowShapeLadder
 		var sizes   = new List<int>();
 		var entries = new List<long>();
 		var times   = new List<double>();
+		var notes   = new List<string>();
 
 		for (var i = 0; i < Doublings; i++)
 		{
 			var size = input.First << i;
 
-			var (count, milliseconds) = input.ByTime
+			var (count, milliseconds, note) = input.ByTime
 				? Settled(parser, entry, input.Text(size), input.Accepted)
 				: Once(parser, entry, input.Text(size), input.Accepted);
 
 			sizes.Add(size);
 			entries.Add(count);
 			times.Add(milliseconds);
+			notes.Add(note);
 
 			if (input.ByTime ? milliseconds > GiveUpMilliseconds : count > GiveUpEntries)
 				break;
 		}
 
-		return new SlowLadder([.. sizes], [.. entries], [.. times]);
+		return new SlowLadder([.. sizes], [.. entries], [.. times], [.. notes]);
 	}
 
-	static (long Entries, double Milliseconds) Once(Type parser, string entry, string text, bool accepted)
+	/// <summary>The control of a row held against one: the same sizes of the control's input, each settled as the row's are.</summary>
+	public static SlowLadder Match(Type parser, string entry, SlowInput input, int[] sizes)
 	{
-		var (count, milliseconds, _) = Count(parser, entry, text, accepted);
+		var entries = new List<long>();
+		var times   = new List<double>();
+		var notes   = new List<string>();
 
-		return (count, milliseconds);
+		foreach (var size in sizes)
+		{
+			var (count, milliseconds, note) = Settled(parser, entry, input.Text(size), input.Accepted);
+
+			entries.Add(count);
+			times.Add(milliseconds);
+			notes.Add(note);
+		}
+
+		return new SlowLadder(sizes, [.. entries], [.. times], [.. notes]);
+	}
+
+	static (long Entries, double Milliseconds, string Note) Once(Type parser, string entry, string text, bool accepted)
+	{
+		var (count, milliseconds, _, _) = Count(parser, entry, text, accepted);
+
+		return (count, milliseconds, "");
 	}
 
 	/// <summary>
@@ -128,41 +156,53 @@ static class SlowShapeLadder
 	/// before: the fewest of the rounds is still the reading's cost.
 	/// </para>
 	/// </remarks>
-	static (long Entries, double Milliseconds) Settled(Type parser, string entry, string text, bool accepted)
+	static (long Entries, double Milliseconds, string Note) Settled(Type parser, string entry, string text, bool accepted)
 	{
 		var before = GC.GetTotalAllocatedBytes(precise: true);
 
-		var (count, best, _) = Count(parser, entry, text, accepted);
+		var (count, best, bestSpent, bestCollections) = Count(parser, entry, text, accepted);
+
+		var rounds = 1;
+		var held   = 0;
 
 		var region = (GC.GetTotalAllocatedBytes(precise: true) - before) * 2 + RegionMargin;
 		var steady = 0;
 
 		for (var round = 1; round < MaxRounds && steady < 3 && best <= GiveUpMilliseconds; round++)
 		{
-			bool held;
+			bool started;
 
 			try
 			{
-				held = GC.TryStartNoGCRegion(region);
+				started = GC.TryStartNoGCRegion(region);
 			}
 			catch (ArgumentOutOfRangeException)
 			{
 				// More than the runtime can set aside: the round is timed with the collector free to run.
-				held = false;
+				started = false;
 			}
 
-			long   again;
-			double milliseconds;
+			long           again;
+			double         milliseconds;
+			OwnClock.Spent   spent;
+			int            collections;
+			var            stillHeld = false;
 
 			try
 			{
-				(again, milliseconds, _) = Count(parser, entry, text, accepted);
+				(again, milliseconds, spent, collections) = Count(parser, entry, text, accepted);
+				stillHeld = started && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion;
 			}
 			finally
 			{
-				if (held && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion)
+				if (started && GCSettings.LatencyMode == GCLatencyMode.NoGCRegion)
 					GC.EndNoGCRegion();
 			}
+
+			rounds++;
+
+			if (stillHeld)
+				held++;
 
 			Assert.Equal(count, again);
 
@@ -171,10 +211,21 @@ static class SlowShapeLadder
 			else
 				steady++;
 
-			best = Math.Min(best, milliseconds);
+			if (milliseconds < best)
+			{
+				best            = milliseconds;
+				bestSpent       = spent;
+				bestCollections = collections;
+			}
 		}
 
-		return (count, best);
+		var note = string.Create(
+			CultureInfo.InvariantCulture,
+			$"no-GC region held at the end in {held} of {rounds - 1} rounds after the first; fewest round: {bestCollections} collections, " +
+			$"{bestSpent.Wall.TotalMilliseconds:F1} ms wall, {bestSpent.Ran.TotalMilliseconds:F1} ms run by the thread, " +
+			$"{bestSpent.Paused.TotalMilliseconds:F1} ms paused, {bestSpent.Queued.TotalMilliseconds:F1} ms queued");
+
+		return (count, best, note);
 	}
 
 	/// <summary>The most readings a size of a row held by its time is read for.</summary>
@@ -184,7 +235,7 @@ static class SlowShapeLadder
 	const long RegionMargin = 16 * 1024 * 1024;
 
 	/// <summary>Checks a ladder against what is held of its input, and says what it found.</summary>
-	public static void Hold(SlowShape shape, SlowInput input, SlowLadder ladder, Action<string> write)
+	public static void Hold(SlowShape shape, SlowInput input, SlowLadder ladder, SlowLadder? control, Action<string> write)
 	{
 		var label    = $"{shape.Id} | {input.Name}";
 		var exponent = input.ByTime ? ladder.TimeExponent : ladder.Exponent;
@@ -192,13 +243,34 @@ static class SlowShapeLadder
 		write($"{label}: {(input.ByTime ? "time exponent" : "exponent")} {exponent.ToString("F2", CultureInfo.InvariantCulture)} over {ladder.Sizes[0]:N0} to {ladder.Sizes[^1]:N0} characters ({input.Item ?? shape.Item})");
 
 		for (var i = 0; i < ladder.Sizes.Length; i++)
+		{
 			write($"    {ladder.Sizes[i],7:N0}  {ladder.Entries[i],14:N0} rule entries  {ladder.Milliseconds[i],9:F1} ms");
+
+			if (ladder.Notes[i].Length > 0)
+				write($"             {ladder.Notes[i]}");
+
+			if (control is not null)
+				write($"             control {control.Milliseconds[i],9:F1} ms, ratio {ladder.Milliseconds[i] / control.Milliseconds[i]:F2}; control: {control.Notes[i]}");
+		}
 
 		Assert.True(
 			ladder.Sizes.Length >= LeastSizes,
 			input.ByTime
 				? $"{label}: only {ladder.Sizes.Length} sizes reached before a reading took over {GiveUpMilliseconds:N0} ms; give the input a lower First."
 				: $"{label}: only {ladder.Sizes.Length} sizes reached before a reading made over {GiveUpEntries:N0} rule entries; give the input a lower First.");
+
+		if (control is not null)
+		{
+			var last  = ladder.Sizes.Length - 1;
+			var ratio = Math.Log(ladder.Milliseconds[last] / control.Milliseconds[last] / (ladder.Milliseconds[last - 2] / control.Milliseconds[last - 2]))
+				/ Math.Log((double)ladder.Sizes[last] / ladder.Sizes[last - 2]);
+
+			write($"    exponent of the time against its control {ratio.ToString("F2", CultureInfo.InvariantCulture)}");
+
+			Assert.True(ratio <= PairedBound, $"{label}: the time grows against its control with exponent {ratio:F2}, over {PairedBound}; the raw exponent is {exponent:F2}.");
+
+			return;
+		}
 
 		if (input.Linear)
 		{
@@ -226,7 +298,7 @@ static class SlowShapeLadder
 	}
 
 	/// <summary>Operations of one reading by a counted parser's entry from a fresh zero (every rule entry, and the records the materialising walks listed), and its time.</summary>
-	static (long Entries, double Milliseconds, bool Accepted) Count(Type parser, string entry, string text, bool accepted)
+	static (long Entries, double Milliseconds, OwnClock.Spent Spent, int Collections) Count(Type parser, string entry, string text, bool accepted)
 	{
 		var counters = parser.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public)
 			.SelectMany(static type => type.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static))
@@ -243,7 +315,9 @@ static class SlowShapeLadder
 
 		object?    match   = null;
 		Exception? error   = null;
-		var        elapsed = TimeSpan.Zero;
+		var        spent   = default(OwnClock.Spent);
+		var        before  = GC.CollectionCount(0);
+		var        after   = before;
 
 		// On a stack with room for a nest thousands deep, so that no reading is carried onto another thread.
 		var thread = new Thread(() =>
@@ -253,7 +327,8 @@ static class SlowShapeLadder
 				var mark = OwnClock.Start();
 
 				match   = read.Invoke(null, [text]);
-				elapsed = OwnClock.Since(mark).Own;
+				spent = OwnClock.Since(mark);
+				after = GC.CollectionCount(0);
 			}
 			catch (Exception e)
 			{
@@ -271,6 +346,6 @@ static class SlowShapeLadder
 
 		Assert.Equal(accepted, ok);
 
-		return (counters.Sum(static counter => (long)counter.GetValue(null)!), elapsed.TotalMilliseconds, ok);
+		return (counters.Sum(static counter => (long)counter.GetValue(null)!), spent.Own.TotalMilliseconds, spent, after - before);
 	}
 }

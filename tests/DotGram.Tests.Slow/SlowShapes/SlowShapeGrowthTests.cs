@@ -44,9 +44,18 @@ public sealed class SlowShapeGrowthTests(Xunit.ITestOutputHelper output)
 		var ladder = SlowShapeLadder.Climb(SlowShapeCompiler.Parser(shape), shape.Entry, input);
 		var lines  = new List<string>();
 
+		SlowLadder? control = null;
+
+		if (input.Control is not null)
+		{
+			var other = SlowShapes.All.Single(one => one.Id == input.Control);
+
+			control = SlowShapeLadder.Match(SlowShapeCompiler.Parser(other), other.Entry, other.Inputs.Single(one => one.Name == inputName), ladder.Sizes);
+		}
+
 		try
 		{
-			SlowShapeLadder.Hold(shape, input, ladder, lines.Add);
+			SlowShapeLadder.Hold(shape, input, ladder, control, lines.Add);
 		}
 		finally
 		{

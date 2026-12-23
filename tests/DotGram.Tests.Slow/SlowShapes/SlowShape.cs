@@ -49,11 +49,15 @@ enum GeneratorItem
 /// its group. The exponent is then read over the last three sizes, and is as loose as a clock is.
 /// </param>
 /// <param name="Item">The generator work this input waits for where it is not its shape's.</param>
+/// <param name="Control">
+/// For a row held by its time: the id of the shape whose input of the same name is read at the same sizes beside it, and the row is held to
+/// the exponent of the ratio of the two times, so that what the machine adds per level of depth cancels.
+/// </param>
 /// <param name="Linear">
 /// Whether the exponent is held to <see cref="SlowShapeLadder.LinearBound"/>. A shape is flipped to it by setting this, once the
 /// generator work it belongs to has landed, and then <see cref="Today"/> is not needed.
 /// </param>
-sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null);
+sealed record SlowInput(string Name, Func<int, string> Text, bool Accepted, double Today, int First = 2048, bool Linear = false, bool ByTime = false, GeneratorItem? Item = null, string? Control = null);
 
 /// <summary>A grammar kept as it was written before a rewrite made it fast, and the inputs that make it slow.</summary>
 /// <param name="Id">The namespace-safe name, which is also the file under <c>Sources</c> and the type's namespace.</param>
@@ -135,7 +139,7 @@ static class SlowShapes
 		[
 			new("children with attributes, the element never closed", n => "<a>" + Repeated("<b k=\"v\"/>", n), false, 1.0, Linear: true),
 			new("children with attributes, closed by another name", n => "<a>" + Repeated("<b k=\"v\"/>", n) + "</b>", false, 1.0, Linear: true),
-			new("elements nested to a depth, accepted", n => Nest(n), true, 1.0, First: 8192, Linear: true, ByTime: true),
+			new("elements nested to a depth, accepted", n => Nest(n), true, 1.0, First: 8192, Linear: true, ByTime: true, Control: "Xml"),
 			new("a long name, then a character that is none", n => "<" + Run('a', n) + "!", false, 1.0, Linear: true, Item: GeneratorItem.LexemeSplit),
 		]),
 
