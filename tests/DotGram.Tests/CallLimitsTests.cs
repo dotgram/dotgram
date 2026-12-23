@@ -36,17 +36,18 @@ public sealed class CallLimitsTests
 
 		Assert.True(taken >= 2, $"the nest took {taken} extra stacks");
 
-		// The class allows any number; the call too few: half of what the nest takes, so that a frame a little smaller
-		// than the one counted does not let it through.
+		// What a reading takes is not held to as a figure: how many stacks it takes moves with the size of the frames
+		// the runtime has compiled by then, which moves with how loaded the machine is. So what is held to is the
+		// side of it the nest is on, however many it takes: at least two, so that one stack is too few, and far
+		// fewer than the most a call may be handed, so that that is enough.
 		Call(host, "SetStacks", 0);
-		Assert.Equal("deep", Run(host, form, taken / 2));
+		Assert.Equal("deep", Run(host, form, TooFew));
 		Assert.Equal(Depth, Run(host, form, null));
 
-		// The class too few; the call any number, and then enough: twice what it took, the headroom the half above
-		// gives the other way.
-		Call(host, "SetStacks", taken / 2);
+		// The class too few; the call any number, and then enough.
+		Call(host, "SetStacks", TooFew);
 		Assert.Equal(Depth, Run(host, form, 0));
-		Assert.Equal(Depth, Run(host, form, taken * 2));
+		Assert.Equal(Depth, Run(host, form, Enough));
 		Assert.Equal("deep", Run(host, form, null));
 	}
 
@@ -121,6 +122,12 @@ public sealed class CallLimitsTests
 
 	/// <summary>How deep the nest is: deeper than one extra stack holds.</summary>
 	const int Depth = 400_000;
+
+	/// <summary>Fewer stacks than any reading of the nest takes, since it takes at least two.</summary>
+	const int TooFew = 1;
+
+	/// <summary>More stacks than any reading of the nest could take: it takes a handful.</summary>
+	const int Enough = 1000;
 
 	static readonly string Nest = new string('(', Depth) + "a" + new string(')', Depth);
 
@@ -197,7 +204,7 @@ public sealed class CallLimitsTests
 	/// <para>
 	/// The highest of three readings: with tests running beside it, the stacks one reading takes vary slightly from
 	/// the next (a warmed reading has taken four where the others took five), for a reason not pinned down. So the
-	/// bounds the test holds a reading to have headroom both ways: half of this stops it, twice this lets it through.
+	/// test holds no limit to this figure: it only asks that it is not one, so that a limit of one stops the reading.
 	/// </para>
 	/// </remarks>
 	static int Taken(Type host, string form)
