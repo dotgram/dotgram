@@ -142,6 +142,10 @@ public static partial class ExpressionParser
 	/// <summary>A type as C# writes it in a message: <c>N.Outer.G&lt;X&gt;</c>, not <c>N.Outer+G`1[X]</c>.</summary>
 	internal static string Spelled(Type type)
 	{
+		// One level for every type argument inside another, as deep as the text wrote them.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(type, static state => Spelled(state));
+
 		return type.IsGenericParameter ? type.Name : Spelled(type, type.GetGenericArguments());
 	}
 
@@ -151,6 +155,9 @@ public static partial class ExpressionParser
 	/// </summary>
 	static string Spelled(Type type, Type[] arguments)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((type, arguments), static state => Spelled(state.type, state.arguments));
+
 		var outer = type.DeclaringType;
 		var from  = outer is null ? 0 : outer.GetGenericArguments().Length;
 		var to    = type.GetGenericArguments().Length;
@@ -457,6 +464,9 @@ public static partial class ExpressionParser
 		/// <summary>The same for a type and, deepest, what is nested in it: a forwarded type's own assembly may be nowhere in the scope.</summary>
 		static int Nesting(Type type)
 		{
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper(type, static state => Nesting(state));
+
 			var deepest = Parts(type);
 
 			foreach (var nested in type.GetNestedTypes(BindingFlags.Public))

@@ -133,6 +133,9 @@ readonly struct ScalarType(QueryValueType type, Type core, bool nullable)
 	/// <summary>A CLR type's name without its namespace or assembly, generic arguments by their short names too.</summary>
 	public static string ShortName(Type type)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(type, static state => ShortName(state));
+
 		if (type.IsArray)
 			return ShortName(type.GetElementType()!) + "[]";
 

@@ -5,6 +5,10 @@ BREAKING CHANGES, and what to write instead
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 
+SECURITY
+
+- A text nested a few thousand levels deep ended the process with a stack overflow, which nothing can catch, on the 1 MiB stack Windows gives a process's main thread and sooner on a smaller one: a chain of ?. (about 2,300 levels), member initializers inside member initializers (2,150), conditionals whose branches meet in no type (4,300), and a deep expression in a text that also has a lambda or a switch waiting for its type (between 5,000 and 20,000). The generated parser already carried such a reading onto stacks of its own; the package's own walks of what it read did not. They do now, so these texts are read on any stack, as deep as the parser lets them through: ExpressionParser.Limits.WithMaxExtraStacks(n) is still what bounds that depth. 0.4.0 and earlier are affected.
+
 FASTER
 
 - Blocks, loops and try blocks one inside another are read in time that grows with their number. Each block was put among the blocks read so far by moving every block inside it, and what it declares was looked for among everything declared inside it, so the time grew with the square of the depth: 65,536 blocks one inside another, each declaring a variable (1.3 MB of text), took 27 s and take 0.2 s, and as many try blocks with a handler each (2.5 MB) took 25 s and take 0.2 s. Lambdas that say no types, nested in one another, wrote the same blocks down again at every reading, and a nest too deep for the limit on lambdas read again is refused in time that grows with the text: 4,000 of them (105 KB) took 14 s to refuse and take 2.4 s, with braces around each body 37 s and 1.6 s. What is left is the reading the limit allows.

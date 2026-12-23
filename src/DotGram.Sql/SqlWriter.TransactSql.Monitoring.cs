@@ -610,9 +610,9 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutEventPredicate(EventPredicate predicate)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, predicate, static (into, node) => into.PutEventPredicate(node));
+				WalkStack.Deeper(this, predicate, static (into, node) => into.PutEventPredicate(node));
 
 				return;
 			}

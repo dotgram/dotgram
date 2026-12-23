@@ -333,6 +333,9 @@ sealed partial class Binder
 	/// <summary>Where an expression starts in the text: its first operand's start, where its own position is its operator's.</summary>
 	static int Start(ExprSyntax value)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(value, static state => Start(state));
+
 		return value switch
 		{
 			BinaryExpr binary     => Start(binary.Left),
@@ -500,6 +503,13 @@ sealed partial class Binder
 	/// <summary>Checks that every field <paramref name="value"/> reads may be used for <paramref name="right"/>, and marks the columns it reads used.</summary>
 	void Use(BoundExpr value, QueryUse right)
 	{
+		if (!WalkStack.Enough())
+		{
+			WalkStack.Deeper(this, (value, right), static (binder, state) => binder.Use(state.value, state.right));
+
+			return;
+		}
+
 		switch (value)
 		{
 			case BoundField field:

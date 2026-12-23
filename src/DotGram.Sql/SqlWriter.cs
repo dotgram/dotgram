@@ -34,7 +34,7 @@ namespace DotGram.Sql;
 /// </para>
 /// <para>
 /// <b>Any depth the parser reads is written</b>: every method that can reach a node of its own kind
-/// checks the stack first and, where it runs low, goes on on a thread of its own (<c>SqlStack</c>).
+/// checks the stack first and, where it runs low, goes on on a thread of its own (<c>WalkStack</c>).
 /// </para>
 /// </remarks>
 public static partial class SqlWriter
@@ -650,9 +650,9 @@ public static partial class SqlWriter
 
 		void PutType(DataType type)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, type, static (into, node) => into.PutType(node));
+				WalkStack.Deeper(this, type, static (into, node) => into.PutType(node));
 
 				return;
 			}
@@ -1208,11 +1208,11 @@ public static partial class SqlWriter
 		/// <summary>The towers an operand written as it would be written can still be, as the parser asks them (`Towers.cs`).</summary>
 		int Roles(Expression expression)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
 				var made = new int[1];
 
-				SqlStack.Deeper(this, expression, made, static (into, node, result) => result[0] = into.Roles(node));
+				WalkStack.Deeper(this, expression, made, static (into, node, result) => result[0] = into.Roles(node));
 
 				return made[0];
 			}
@@ -1539,9 +1539,9 @@ public static partial class SqlWriter
 
 		void PutExpression(Expression expression)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, expression, static (into, node) => into.PutExpression(node));
+				WalkStack.Deeper(this, expression, static (into, node) => into.PutExpression(node));
 
 				return;
 			}
@@ -3387,9 +3387,9 @@ public static partial class SqlWriter
 
 		void PutPath(JsonPathExpression path)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, path, static (into, node) => into.PutPath(node));
+				WalkStack.Deeper(this, path, static (into, node) => into.PutPath(node));
 
 				return;
 			}
@@ -3485,9 +3485,9 @@ public static partial class SqlWriter
 
 		void PutPathPredicate(JsonPathPredicate predicate)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, predicate, static (into, node) => into.PutPathPredicate(node));
+				WalkStack.Deeper(this, predicate, static (into, node) => into.PutPathPredicate(node));
 
 				return;
 			}

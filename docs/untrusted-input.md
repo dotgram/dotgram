@@ -15,6 +15,13 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   fails with `InsufficientExecutionStackException`
   ([§6.5](syntax.md#65-maxextrastacks-how-deep-a-reading-may-go)). A reading over a window — a
   `TextReader` or a `Stream` — cannot move to another stack, and fails where the stack runs low.
+- **So do the packages' own walks of what was read.** What moves is the generated reader; the C# around
+  it — an action that walks what it was handed, a walk of the finished value — recurses on whatever
+  stack it is called on, and a stack overflow ends the process. The packages carry each such walk onto a
+  stack of its own where the one it is on runs low, as the reader does: the SQL writers and builders, the
+  expression language's conversions, `?.` chains, initializers and searches of the tree it built, and
+  the query language's checks, binding and translation. Those stacks are not counted by
+  `MaxExtraStacks`; what bounds them is the depth the reader let through.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
   `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
@@ -94,6 +101,11 @@ Plainly, as of this version:
   recursive grammar that faces input it did not write, so a nest past what any real input holds fails
   rather than taking stacks for as long as there is memory. For the packages: `WebParsers.Limits`, set once
   at start-up, and the `SqlParserOptions.Limits` a SQL parser is made with.
+- **Give a recursive walk of your own the same check.** Where code of yours recurses over what a
+  grammar read — an action that walks its operands, a printer or a visitor over the result — ask
+  `RuntimeHelpers.TryEnsureSufficientExecutionStack()` at every level and, where it says no, go on
+  on a thread of your own with a larger stack and wait for it, or refuse the input. Without that, the
+  depth the parser accepts on extra stacks is a depth your walk overflows on.
 - **Treat every `GRAM4051`, `GRAM4052`, `GRAM4016`, `GRAM4054`, `GRAM5022` and `GRAM5023`** in a grammar that reads untrusted
   text as a defect to fix, not a warning to silence.
 - **Keep business checks out of the parser.** What it accepts is what is *written* correctly; whether

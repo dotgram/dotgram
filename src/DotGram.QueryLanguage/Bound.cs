@@ -165,6 +165,10 @@ abstract class BoundExpr(ScalarType type, int position)
 	public int        Position { get; } = position;
 
 	/// <summary>Whether the value reads a row; one that does not is the caller's, computed before the query runs.</summary>
+	/// <remarks>
+	/// Settled as a node is made, from the nodes it is made of, which are made first: an answer worked
+	/// out on every asking went down the whole nest on the stack, as deep as the host's bounds allow.
+	/// </remarks>
 	public abstract bool ReadsRow { get; }
 }
 
@@ -209,7 +213,7 @@ sealed class BoundConvert(BoundExpr operand, ScalarType type) : BoundExpr(type, 
 {
 	public BoundExpr Operand { get; } = operand;
 
-	public override bool ReadsRow => Operand.ReadsRow;
+	public override bool ReadsRow { get; } = operand.ReadsRow;
 }
 
 sealed class BoundUnary(ExpressionType kind, BoundExpr operand, ScalarType type, int position) : BoundExpr(type, position)
@@ -218,7 +222,7 @@ sealed class BoundUnary(ExpressionType kind, BoundExpr operand, ScalarType type,
 	public ExpressionType Kind    { get; } = kind;
 	public BoundExpr      Operand { get; } = operand;
 
-	public override bool ReadsRow => Operand.ReadsRow;
+	public override bool ReadsRow { get; } = operand.ReadsRow;
 }
 
 sealed class BoundBinary(ExpressionType kind, BoundExpr left, BoundExpr right, ScalarType type, int position) : BoundExpr(type, position)
@@ -231,7 +235,7 @@ sealed class BoundBinary(ExpressionType kind, BoundExpr left, BoundExpr right, S
 	/// <summary>Strings are ordered by <c>string.Compare(left, right) op 0</c>, which providers read as the comparison.</summary>
 	public bool ComparesStrings => Left.Type.Type == QueryValueType.String && Kind is ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual;
 
-	public override bool ReadsRow => Left.ReadsRow || Right.ReadsRow;
+	public override bool ReadsRow { get; } = left.ReadsRow || right.ReadsRow;
 }
 
 /// <summary><c>x in (a, b)</c> or <c>x in @list</c>.</summary>
@@ -241,7 +245,7 @@ sealed class BoundIn(BoundExpr operand, BoundExpr[]? items, BoundParameter? list
 	public BoundExpr[]?    Items   { get; } = items;
 	public BoundParameter? List    { get; } = list;
 
-	public override bool ReadsRow => Operand.ReadsRow;
+	public override bool ReadsRow { get; } = operand.ReadsRow;
 }
 
 /// <summary><c>x like p</c>: the host's LIKE, its lambda's parameters to be replaced by the two strings.</summary>

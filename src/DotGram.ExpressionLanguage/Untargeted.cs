@@ -48,6 +48,12 @@ public static partial class ExpressionParser
 		/// </remarks>
 		public bool Builds(Type target)
 		{
+			// The question goes down the nest by way of Answers, which C# dispatches, and a nest of
+			// these is as deep as the text: so it checks the stack, as every walk the text can make
+			// deep does (WalkStack).
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper((node: this, target), static state => state.node.Builds(state.target));
+
 			if (target is not null && ReferenceEquals(target, _asked))
 				return _answer;
 
@@ -67,7 +73,20 @@ public static partial class ExpressionParser
 		bool  _answer;
 
 		/// <summary>What it is, built as that type.</summary>
-		public abstract Expression Built(Type target);
+		/// <remarks>
+		/// Building one builds what it holds, which may be another of these, as deep as the text nests
+		/// them: so the stack is checked here, once for every kind, before <see cref="Formed"/>.
+		/// </remarks>
+		public Expression Built(Type target)
+		{
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper((node: this, target), static state => state.node.Built(state.target));
+
+			return Formed(target);
+		}
+
+		/// <summary>What <see cref="Built"/> answers, worked out.</summary>
+		protected abstract Expression Formed(Type target);
 
 		/// <summary>What it is refused with where nothing gave it a type.</summary>
 		public abstract InvalidOperationException Refusal();
@@ -93,6 +112,10 @@ public static partial class ExpressionParser
 
 			public override Expression? Visit(Expression? node)
 			{
+				// As deep as the tree, which is as deep as the text.
+				if (!WalkStack.Enough())
+					return WalkStack.Deeper((finder: this, node), static state => state.finder.Visit(state.node));
+
 				return Found is not null ? node : base.Visit(node);
 			}
 
@@ -155,7 +178,7 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>The switch this is, every arm converted to that type.</summary>
-		public override Expression Built(Type target)
+		protected override Expression Formed(Type target)
 		{
 			if (target is null)
 				throw new ArgumentNullException(nameof(target));

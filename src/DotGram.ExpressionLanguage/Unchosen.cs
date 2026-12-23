@@ -36,7 +36,7 @@ public static partial class ExpressionParser
 		}
 
 		/// <summary>The conditional this is, both branches converted to that type.</summary>
-		public override Expression Built(Type target)
+		protected override Expression Formed(Type target)
 		{
 			if (!Builds(target))
 				throw new InvalidOperationException(

@@ -2589,6 +2589,10 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static Expression Tested(Expression value, Step[] steps, int at, State context)
 	{
+		// One level for every `?.`, and a text may write a hundred thousand.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((value, steps, at, context), static state => Tested(state.value, state.steps, state.at, state.context));
+
 		if (!CanBeNull(value.Type))
 			throw new FormatException(
 				$"Operator '?' cannot be applied to '{value.Type.Name}', which is never null.");
@@ -2848,6 +2852,16 @@ public static partial class ExpressionParser
 	static void Unrolled(
 		Expression target, Setting[] settings, ResolutionScope scope, List<ParameterExpression> temps, List<Expression> steps)
 	{
+		// One level for every initializer inside another, which a type that holds its own kind lets a text nest.
+		if (!WalkStack.Enough())
+		{
+			WalkStack.Deeper(
+				(target, settings, scope), (temps, steps),
+				static (place, into) => Unrolled(place.target, place.settings, place.scope, into.temps, into.steps));
+
+			return;
+		}
+
 		for (var at = 0; at < settings.Length; at++)
 		{
 			var setting = settings[at];

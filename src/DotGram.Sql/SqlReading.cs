@@ -11,7 +11,7 @@ namespace DotGram.Sql;
 /// <para>
 /// <b>Carried by hand onto another stack.</b> The state is the current thread's, and a reading that runs its stack low
 /// is handed to a thread with a stack of its own: by the generated reader, and by a deep walk of the builders'
-/// (<see cref="SqlStack"/>). Neither takes a thread-static field across, so both are told to: the reader through the
+/// (<see cref="WalkStack"/>). Neither takes a thread-static field across, so both are told to: the reader through the
 /// hooks it calls on either side of a hand-off (<c>OnHandingOff</c> and <c>OnTakingOver</c> of
 /// <c>TransactSqlParser</c>), the walk by the builder that starts it. The thread that takes the reading makes the
 /// carriage it is handed current for as long as it reads, and puts its own back after (<see cref="Swap"/>). Nothing

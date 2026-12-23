@@ -17,6 +17,10 @@ sealed partial class Binder
 	/// </summary>
 	BoundExpr BindValue(ExprSyntax syntax, ScalarType? expected, bool nullable = true)
 	{
+		// As deep as the text, which the options bound and a host may raise as far as it likes.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((binder: this, syntax, expected, nullable), static state => state.binder.BindValue(state.syntax, state.expected, state.nullable));
+
 		switch (syntax)
 		{
 			case ParenthesizedExpr parenthesized:
@@ -78,6 +82,9 @@ sealed partial class Binder
 	/// <summary>A value that takes its type from the other side: a parameter, <c>null</c> or a number.</summary>
 	static bool IsUntyped(ExprSyntax syntax)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(syntax, static state => IsUntyped(state));
+
 		return syntax switch
 		{
 			ParenthesizedExpr parenthesized                                             => IsUntyped(parenthesized.Inner),
@@ -373,6 +380,9 @@ sealed partial class Binder
 	/// <summary>A list of conditions as a balanced tree: its depth is the logarithm of its length, not the length.</summary>
 	static BoundExpr Balanced(ExpressionType kind, BoundExpr[] items, int start, int end)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((kind, items, start, end), static state => Balanced(state.kind, state.items, state.start, state.end));
+
 		if (end - start == 1)
 			return items[start];
 

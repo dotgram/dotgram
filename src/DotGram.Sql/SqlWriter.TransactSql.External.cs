@@ -622,9 +622,9 @@ public static partial class SqlWriter
 		{
 			// A bracketed list of settings holds settings, so the walk goes a level deeper with each; the catalogues are shallow, but
 			// the cycle is there to be checked.
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, option, (catalogue, place, seen), static (into, node, state) => into.PutExternalEntry(node, state.catalogue, state.place, state.seen));
+				WalkStack.Deeper(this, option, (catalogue, place, seen), static (into, node, state) => into.PutExternalEntry(node, state.catalogue, state.place, state.seen));
 
 				return;
 			}

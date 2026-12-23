@@ -130,12 +130,12 @@ static partial class Build
 	/// <remarks>
 	/// Every record that can hold another of its kind passes here — a source a pivot turns, the joins hung on a source —
 	/// so this is where a deep one's conversion checks its stack: where it runs low, the rest goes on with a stack of its
-	/// own (<see cref="SqlStack"/>), as the reader that read it did, rather than overflowing it.
+	/// own (<see cref="WalkStack"/>), as the reader that read it did, rather than overflowing it.
 	/// </remarks>
 	static T Convert<T>(object read)
 		where T : Ast.ISqlNode
 	{
-		if (!SqlStack.Enough())
+		if (!WalkStack.Enough())
 			return Deeper(read, static node => Convert<T>(node));
 
 		foreach (var family in Families)
@@ -164,7 +164,7 @@ static partial class Build
 
 		// The walk's thread takes the context and not the reading, which is carried by hand, as the parser's hand-off
 		// carries it (TransactSqlParser.OnHandingOff).
-		SqlStack.Deeper(read, (reading: SqlReading.Current, convert), made, static (node, state, result) =>
+		WalkStack.Deeper(read, (reading: SqlReading.Current, convert), made, static (node, state, result) =>
 		{
 			var outer = SqlReading.Swap(state.reading);
 
