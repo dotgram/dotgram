@@ -213,6 +213,9 @@ sealed partial class GramCompilerOptions
 	/// <inheritdoc cref="TargetTuning.Direct"/>
 	public bool Direct { get => Target.Direct; set => Target.Direct = value; }
 
+	/// <inheritdoc cref="TargetTuning.Flat"/>
+	public bool Flat { get => Target.Flat; set => Target.Flat = value; }
+
 	/// <inheritdoc cref="AuthorOptions.Portable"/>
 	public bool Portable { get => Author.Portable; set => Author.Portable = value; }
 
@@ -812,4 +815,11 @@ sealed class TargetTuning
 	/// against it, asks for.
 	/// </summary>
 	public bool Direct { get; set; } = true;
+
+	/// <summary>
+	/// Whether a publication the flat machine can read is lowered into a flat method, as it is wherever it can be. On by
+	/// default and not offered in the attribute; off, such a publication is read by methods or by the engine, as
+	/// <see cref="Direct"/> says — what a test that holds the machines to one another over one grammar asks for.
+	/// </summary>
+	public bool Flat { get; set; } = true;
 }

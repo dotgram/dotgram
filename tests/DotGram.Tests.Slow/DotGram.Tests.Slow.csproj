@@ -79,6 +79,17 @@
 		<Compile Include="..\DotGram.Tests\TestDepth.cs" Link="Shared\TestDepth.cs" />
 	</ItemGroup>
 
+	<!-- The refusal-parity matrix: the diagnostic model and the readers of every machine and form, whose spread runs in
+	     DotGram.Tests and whose full sweep runs here. -->
+	<ItemGroup>
+		<Compile Include="..\DotGram.Tests\DiagnosticModel.cs" Link="Shared\DiagnosticModel.cs" />
+		<Compile Include="..\DotGram.Tests\RefusalParity.cs" Link="Shared\RefusalParity.cs" />
+		<Compile Include="..\DotGram.Tests\RefusalParityMatrix.cs" Link="Shared\RefusalParityMatrix.cs" />
+		<Compile Include="..\DotGram.Tests\RefusalParityCorpus.cs" Link="Shared\RefusalParityCorpus.cs" />
+		<Compile Include="..\DotGram.Tests\RefusalParityExhaustive.cs" Link="Shared\RefusalParityExhaustive.cs" />
+		<Compile Include="..\DotGram.Tests\ReferenceDifferentialTests.Generator.cs" Link="Shared\ReferenceDifferentialTests.Generator.cs" />
+	</ItemGroup>
+
 	<!-- Written once, in the benchmarks (which prints every series as an audit), and read here as a guard held to a baseline (D57). -->
 	<ItemGroup>
 		<Compile Include="..\..\benchmarks\DotGram.Benchmarks\RefusalLadders.cs" Link="Shared\RefusalLadders.cs" />
