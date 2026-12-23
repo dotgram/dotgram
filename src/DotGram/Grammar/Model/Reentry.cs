@@ -252,9 +252,10 @@ static class Reentry
 			told.Add(new GramDiagnostic(
 				Reenters,
 				$"'{cycle.Rule}' can come back to itself{through} without reading anything where {standing} " +
-				$"{succeed} without moving, which a recognizer may do (docs/syntax.md §7.2). {said} Written as a " +
-				"repetition — 'Frames = @ReadFrame* & eof' for 'Frames = @ReadFrame & Frames | eof' — the rule needs " +
-				$"no such check.{MarkedElsewhere(marked, null)}",
+				$"{succeed} without moving, which a recognizer may do (docs/syntax.md §7.2). {said} Where the recognizer " +
+				"reads something whenever it succeeds, its site marked so and the rule written as a repetition — " +
+				"'Frames = @{ReadFrame:+}* & eof' for 'Frames = @ReadFrame & Frames | eof' — needs no such check; an " +
+				$"unmarked recognizer in a repetition is GRAM4001.{MarkedElsewhere(marked, null)}",
 				at?.Position ?? 0,
 				at?.Length ?? 0,
 				GramSeverity.Info));

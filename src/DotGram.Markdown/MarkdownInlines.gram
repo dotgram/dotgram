@@ -30,8 +30,9 @@ AsciiPunctuation = ['!'..'/' | ':'..'@' | '['..'`' | '{'..'~']
 
 // A code span closes on a backtick run exactly as long as the one that opened it; a run with no
 // such closer is literal text. Where the closer is is looked up (ClosedCodeSpan, MarkdownInlines.cs):
-// written as a rule, every run without one would read the rest of the leaf.
-CodeSpan : @InlineToken = @ClosedCodeSpan => @(InlineToken.Code(parserSpan.Start, parserText))
+// written as a rule, every run without one would read the rest of the leaf. It reads the run it
+// opens with whenever it succeeds, and says so with ':+', which lets Inline* repeat it.
+CodeSpan : @InlineToken = @ClosedCodeSpan:+ => @(InlineToken.Code(parserSpan.Start, parserText))
                         | { '`'+ } => @(InlineToken.Raw(parserSpan.Start, parserSpan.Length))
 
 // A line ending, hard where two spaces or a backslash stand before it. The spaces after it, which

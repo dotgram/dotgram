@@ -59,23 +59,25 @@ public sealed class FormAgreementTests
 	}
 
 	/// <summary>
-	/// <c>X{3}</c> is "exactly three" (§3.3) and unrolls to <c>X &amp; X &amp; X</c>: a bounded count over a
-	/// recognizer that does not move is three values, as the unrolled sequence builds, not one.
+	/// <c>X{3}</c> and <c>X{2,}</c> take more than one turn, and a turn over a recognizer that may not move may read
+	/// nothing: such a count is refused, as one over a body the grammar spells empty is (GRAM4001, §3.3, §7.2).
 	/// </summary>
 	[Theory]
-	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E{3} & eof => @(xs.Length)", "", "ok@0 3")]
-	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E{3} & eof => @(xs[2])", "", "ok@0 1")]
-	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E{2,} & eof => @(xs.Length)", "", "ok@0 2")]
-	public void A_bounded_count_of_a_standing_element_holds_its_declared_turns(string grammar, string input, string expected)
+	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E{3} & eof => @(xs.Length)")]
+	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E{2,} & eof => @(xs.Length)")]
+	public void A_count_of_an_element_that_may_stand_is_refused(string grammar)
 	{
-		foreach (var config in Configs)
+		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
 		{
-			var parser = BuildHosted(grammar, config);
+			ClassName      = "Probe",
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
 
-			parser.GetType("Probe")!.GetMethod("Reset")!.Invoke(null, null);
+		var refused = Assert.Single(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
 
-			Assert.Equal(expected, Said(parser.GetType("Probe")!.GetMethod("TryParseT", [typeof(string)])!.Invoke(null, [input])!));
-		}
+		Assert.Equal("GRAM4001", refused.Id);
+		Assert.Contains("'@Nothing'", refused.Message, StringComparison.Ordinal);
 	}
 
 	// --- Refusal places over shapes and carriers RefusalPlaceTests does not hold ------------------

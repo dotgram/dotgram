@@ -275,8 +275,9 @@ Notes:
   instance, an array of a run above all, not a copy: a guard that sorts the list it was given changes what
   is built from it, and so does one that keeps the value to change later.
 - **A recognizer restores the position on failure**, and may succeed without moving it, unless its site is
-  marked `@M:+`, where a success that stood throws: inside a repetition,
-  past its fewest turns, a turn that does not move ends the repetition. A rule that comes back to itself
+  marked `@M:+`, where a success that stood throws. So inside a repetition not bounded at one turn
+  (`*`, `+`, `{n,m}`, the steps of a left recursion) an unmarked recognizer that can be the whole of a turn is `GRAM4001`, as `('a'?)*` is: mark
+  the site, `@{M:+}*`, where it always moves, or read it outside the repetition, `@Ws & ('a' & @Ws)*`. A rule that comes back to itself
   through such a recognizer, `Frames = @ReadFrame & Frames | eof`, compiles (`GRAM5021` says so), and an entry
   of it where it already stands is cut as an alternative that did not match. Where something is read after
   the call back, as in `Sum = Num | @Ws & Sum & '+' & Num`, the rule is read, where `@Ws` does not move at its
@@ -285,8 +286,8 @@ Notes:
   without `@Ws` is no left recursion the language folds). A rule that has to be read as it is written there
   compiles only where its cycle is a chain — it comes back from one place, read past one way, and what follows
   the call back reads nothing or always reads something — and is an error (`GRAM5021`) otherwise
-  ([syntax §7.2](../../syntax.md#72-what-the-c-side-must-guarantee)). The repetition,
-  `Frames = @ReadFrame* & eof`, needs no check at all.
+  ([syntax §7.2](../../syntax.md#72-what-the-c-side-must-guarantee)). The repetition over a marked site,
+  `Frames = @{ReadFrame:+}* & eof`, needs no check at all.
 - **Nothing is caught.** An exception from the C# leaves the parse, from `TryParse…` too.
 
 ## Names the generated code keeps

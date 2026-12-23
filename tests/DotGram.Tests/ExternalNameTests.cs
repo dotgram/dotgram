@@ -166,7 +166,7 @@ public sealed class ExternalNameTests
 				{
 					[Gram(@"
 						using Std;
-						Start : @int = @text+ & eof => @(1)
+						Start : @int = @{text:+}+ & eof => @(1)
 						parse Start
 						")]
 					public static partial class G<T>

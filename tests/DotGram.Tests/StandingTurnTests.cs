@@ -14,16 +14,20 @@ using Xunit;
 namespace DotGram.Tests;
 
 /// <summary>
-/// A recognizer of the host that succeeds without moving, inside a repetition (docs/syntax.md §7.2):
-/// the turn that ended where it began ends the repetition, in every reading.
+/// A recognizer of the host that may succeed without moving, inside a repetition (docs/syntax.md §3.3,
+/// §7.2): where the repetition may take more than one turn, a turn it may be the whole of is refused
+/// (GRAM4001); marked to read something, or read outside the repetition, it is read alike in every
+/// reading.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Nothing in the contract asks a recognizer to move when it succeeds, and a repetition of one is
-/// not refused when it is generated (GRAM4001 sees grammar, not C#). Every turn after one that stood
+/// Nothing in the contract asks a recognizer to move when it succeeds. Every turn after one that stood
 /// still would stand still the same way, since a recognizer's answer depends only on its arguments
 /// and the text, so the loop went round for ever — and, where its turns build values, grew until the
-/// machine ran out of memory.
+/// machine ran out of memory. A site that may stand is therefore a body that may read nothing, as
+/// <c>('a'?)*</c> is; a site marked <c>:+</c> is taken to move, and throws where it does not. What is
+/// left of a turn that stands is a repetition in a recovery's synchronization, which is not asked, and
+/// a turn there that stood still ends the repetition.
 /// </para>
 /// <para>
 /// Bounded by count and not by a clock: the recognizers count their calls and throw past a bound no
@@ -43,6 +47,8 @@ public sealed class StandingTurnTests
 		static bool Nothing(ParserInput<byte> input, ref int p) { Count(); return true; }
 		static bool Half(ParserInput<char> input, ref int p) { Count(); if (input.Peek(p, out var c) && c == 'x') p++; return true; }
 		static bool Half(ParserInput<byte> input, ref int p) { Count(); if (input.Peek(p, out var c) && c == (byte)'x') p++; return true; }
+		static bool Ex(ParserInput<char> input, ref int p) { Count(); if (input.Peek(p, out var c) && c == 'x') { p++; return true; } return false; }
+		static bool Ex(ParserInput<byte> input, ref int p) { Count(); if (input.Peek(p, out var c) && c == (byte)'x') { p++; return true; } return false; }
 		""";
 
 	/// <summary>The same recognizers over a span, which have no buffered forms.</summary>
@@ -53,49 +59,131 @@ public sealed class StandingTurnTests
 		static bool ToEnd(System.ReadOnlySpan<char> input, ref int p) { Count(); p = input.Length; return true; }
 		static bool Nothing(System.ReadOnlySpan<char> input, ref int p) { Count(); return true; }
 		static bool Half(System.ReadOnlySpan<char> input, ref int p) { Count(); if (p < input.Length && input[p] == 'x') p++; return true; }
+		static bool Ex(System.ReadOnlySpan<char> input, ref int p) { Count(); if (p < input.Length && input[p] == 'x') { p++; return true; } return false; }
 		""";
+
+	/// <summary>
+	/// The repetitions that went round for ever, or ended at a turn that stood still: each is refused now, at the
+	/// repetition, naming the recognizer the turn stands through and not another one in it. As written, spaced by trivia,
+	/// as the steps of a left recursion, or through the text a back-reference repeats: wherever the pure twin is refused
+	/// (<see cref="A_pure_twin_is_refused"/>).
+	/// </summary>
+	[Theory]
+	[InlineData("T = (@ToEnd)+ & eof",                                  "ToEnd")]
+	[InlineData("T = (@ToEnd)* & eof",                                  "ToEnd")]
+	[InlineData("E = @ToEnd\nT = E* & eof",                             "ToEnd")]
+	[InlineData("T = (@Nothing)* & 'a'",                                "Nothing")]
+	[InlineData("T = @{Nothing:*}* & 'a'",                              "Nothing")]
+	[InlineData("T = (@Nothing){3,} & 'a'",                             "Nothing")]
+	[InlineData("T = (@Nothing){2,4} & 'a'",                            "Nothing")]
+	[InlineData("T = (@Nothing){3} & 'a'",                              "Nothing")]
+	[InlineData("T = (@Half)+ & eof",                                   "Half")]
+	[InlineData("T = ('b' | @Nothing)* & 'a'",                          "Nothing")]
+	[InlineData("T = (@Nothing | 'b')* & 'a'",                          "Nothing")]
+	[InlineData("T = {(@Nothing | 'b')*} & 'b' & eof",                  "Nothing")]
+	[InlineData("T = (@Nothing & 'b'?)* & 'a'",                         "Nothing")]
+	[InlineData("T = ((@Half)* & ';')* & eof",                          "Half")]
+	[InlineData("E : @int = @Nothing => @(1)\nT : @int = xs: E+ & 'a' => @(xs.Length)", "Nothing")]
+	[InlineData("T = $q: \"bb\" & (@Nothing){#q,} & 'a'",               "Nothing")]
+	[InlineData("T = $q: \"bb\" & (@Nothing){#q,1} & eof",              "Nothing")]
+	[InlineData("T = (?!'a' & @Nothing)+ & eof",                        "Nothing")]
+	[InlineData("T = (?='a' & @Nothing)+ & 'a' & eof",                  "Nothing")]
+	[InlineData("T = (@Nothing & 'a'?)* recover ';' & eof",             "Nothing")]
+	[InlineData("trivia = [' ']*\nE : @int = @Nothing => @(1) | 'a' => @(2)\nT : @int = xs: E* & eof => @(xs.Length)", "Nothing")]
+	[InlineData("trivia = [' ']*\nE : @int = @Nothing => @(1) | 'a' => @(2)\nT : @int = xs: (E)* & eof => @(xs.Length)", "Nothing")]
+	[InlineData("trivia = [' ']*\nE : @int = @Nothing => @(1) | 'a' => @(2)\nT : @int[] = E* & eof", "Nothing")]
+	[InlineData("trivia = [' ']*\nE : @int = @Nothing => @(1) | 'a' => @(2)\nT : @int = xs: E{2,} & eof => @(xs.Length)", "Nothing")]
+	[InlineData("trivia = [' ']*\nT = (@Nothing | 'b')* & eof", "Nothing")]
+	[InlineData("E = E & (@Nothing | 'b') | 'a'\nT = E & eof", "Nothing")]
+	[InlineData("E = E & @Nothing | E & 'b' | 'a'\nT = E & eof", "Nothing")]
+	[InlineData("T = E & eof\nE = E & @Half | 'a'", "Half")]
+	[InlineData("T = $q: @Nothing & ($q | 'b')* & eof", "Nothing")]
+	[InlineData("T = ('x' & @Ws | @M)* & eof", "M")]
+	[InlineData("T = ((?='q' & @Ws) & 'x' | @M)* & eof", "M")]
+	public void A_repetition_whose_turn_a_recognizer_may_stand_is_refused(string grammar, string hook)
+	{
+		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		var refused = Assert.Single(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+
+		Assert.Equal("GRAM4001", refused.Id);
+		Assert.Contains($"'@{hook}' succeeds without moving", refused.Message, StringComparison.Ordinal);
+		Assert.Contains($"'@{{{hook}:+}}'", refused.Message, StringComparison.Ordinal);
+	}
+
+	/// <summary>The pure twins of the spaced, folded and back-referenced rows above, refused before recognizers were.</summary>
+	[Theory]
+	[InlineData("trivia = [' ']*\nE : @int = 'z'? => @(1) | 'a' => @(2)\nT : @int = xs: E* & eof => @(xs.Length)")]
+	[InlineData("E = E & ('z'? | 'b') | 'a'\nT = E & eof")]
+	[InlineData("T = $q: ('z'?) & ($q | 'b')* & eof")]
+	public void A_pure_twin_is_refused(string grammar)
+	{
+		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.Contains(result.Diagnostics, static one => one.Id == "GRAM4001");
+	}
+
+	/// <summary>
+	/// What is not refused: a repetition bounded at one turn, which may read nothing (§3.3), and a repetition in a recovery's
+	/// synchronization, which is not asked (§8.2).
+	/// </summary>
+	[Theory]
+	[InlineData("T = (@Nothing)? & 'a'")]
+	[InlineData("T = (@Nothing | 'b'){0,1} & 'a'")]
+	[InlineData("T = (@Nothing | 'b'){1} & 'a'")]
+	[InlineData("T = ('a')* recover ((@Nothing)+ & ';') & eof")]
+	public void A_bounded_turn_or_a_synchronization_is_not_refused(string grammar)
+	{
+		var result = GramCompiler.Compile(grammar + "\nparse T", new GramCompilerOptions
+		{
+			ClassName      = "Probe",
+			SymbolResolver = PermissiveSymbolResolver.Instance,
+			CSharpScanner  = RoslynCSharpScanner.Instance,
+		});
+
+		Assert.DoesNotContain(result.Diagnostics, static one => one.Severity == GramSeverity.Error);
+	}
 
 	static readonly (string Name, string Grammar, string Inputs)[] Table =
 	[
-		// The repetitions that went round for ever, and what each reads.
-		("plus",       "T = (@ToEnd)+ & eof",            "|a|ab"),
-		("star",       "T = (@ToEnd)* & eof",            "|a|ab"),
-		("rule",       "E = @ToEnd\nT = E* & eof",       "|a|ab"),
-		("nothing",    "T = (@Nothing)* & 'a'",          "|a|b|aa"),
+		// The same repetitions, written so that every turn moves: the site marked to read something.
+		("plus",       "T = @{Ex:+}+ & eof",             "|x|xx|xy"),
+		("star",       "T = @{Ex:+}* & eof",             "|x|xx|xy"),
+		("rule",       "E = @Ex:+\nT = E* & eof",        "|x|xx|xy"),
+		("least",      "T = @{Ex:+}{3,} & 'a'",          "|xxa|xxxa|xxxxa"),
+		("bounded",    "T = @{Ex:+}{2,4} & 'a'",         "|xa|xxa|xxxxa|xxxxxa"),
 
-		// Turns short of the fewest are counted however far they read; one past them that stands still ends the repetition.
-		("least",      "T = (@Nothing){3,} & 'a'",       "|a|b"),
-		("bounded",    "T = (@Nothing){2,4} & 'a'",      "|a|b"),
-		("half",       "T = (@Half)+ & eof",             "|x|xx|xy"),
+		// Or the recognizer that may stand read outside the repetition, before it and after each turn.
+		("before",     "T = @Nothing & ('b' & @Nothing)* & 'a'", "|a|ba|bba|bb"),
+		("braced",     "T = {@Nothing & ('b' & @Nothing)*} & 'b' & eof", "|b|bb"),
+		("half",       "T = @Half & (';' & @Half)* & eof", "|x|;|x;xx|x;y"),
 
-		// Ordered choice: a turn that moves where it can, and one that stood still, which ends the
-		// repetition without its other alternatives asked for, also where what follows refuses.
-		("after",      "T = ('b' | @Nothing)* & 'a'",    "|a|ba|bba|bb"),
-		("before",     "T = (@Nothing | 'b')* & 'a'",    "|a|ba"),
-		("braced",     "T = {(@Nothing | 'b')*} & 'b' & eof", "|b|bb"),
-
-		// Inside a sequence of the turn, and a turn that moves on some inputs and not on others.
-		("sequence",   "T = (@Nothing & 'b'?)* & 'a'",   "|a|ba|bba|bb"),
-		("nested",     "T = ((@Half)* & ';')* & eof",    "|;|x;|x;xx;|x"),
-
-		// Values: a value for every turn counted, none for the turn past the fewest that stood still.
-		("values",     "E : @int = @Nothing => @(1)\nT : @int = xs: E+ & 'a' => @(xs.Length)", "|a|b"),
-		("owed",       "E : @int = @Nothing => @(1)\nT : @int = xs: E{3,} & 'a' => @(xs.Length)", "|a"),
-		("counted",    "E : @int = @Half => @(1)\nT : @int = xs: E* & eof => @(xs.Length)", "|x|xx|xy"),
+		// Values: a value for every turn.
+		("values",     "E : @int = @Ex:+ => @(1)\nT : @int = xs: E+ & 'a' => @(xs.Length)", "|a|xa|xxa"),
+		("counted",    "E : @int = @Ex:+ => @(1)\nT : @int = xs: E* & eof => @(xs.Length)", "|x|xx|xy"),
 
 		// A count by a length: the turns owed are read where the count is reached.
-		("length",     "T = $q: \"bb\" & (@Nothing){#q,} & 'a'", "|bb|bba|ba"),
-		("lengths",    "E : @int = @Half => @(1)\nT : @int = $q: \"bb\" & xs: E{#q,} & eof => @(xs.Length)", "|bb|bbx|bbxxx"),
-		("exact",      "T = $q: \"bb\" & (@Nothing){#q} & eof", "|bb|bbx"),
-		("crossed",    "T = $q: \"bb\" & (@Nothing){#q,1} & eof", "|bb|bbx"),
+		("length",     "T = $q: \"bb\" & @{Ex:+}{#q,} & 'a'", "|bba|bbxxa|bbxxxa|bbxa"),
+		("lengths",    "E : @int = @Ex:+ => @(1)\nT : @int = $q: \"bb\" & xs: E{#q,} & eof => @(xs.Length)", "|bb|bbxx|bbxxx"),
+		("exact",      "T = $q: \"bb\" & @{Ex:+}{#q} & eof", "|bb|bbxx|bbxxx"),
 
-		// A recognizer met only in a recovery's synchronization.
+		// A recognizer met only in a recovery's synchronization, which is not asked: a turn of it that stands still
+		// ends the repetition.
 		("sync",       "T = 'a'* recover ((@Nothing)+ & ';') & eof", "|x;|a|ax;|x"),
 
-		// A negative lookahead in the turn that stood still, met at the end of the input.
-		("notahead",   "T = (?!'a' & @Nothing)+ & eof", "|x"),
-		("notahead2",  "T = (?!'a' & @Half){2} & eof", "|x|xx"),
-		("lookedfor",  "T = (?='a' & @Nothing)+ & 'a' & eof", "|a|b|aa"),
+		// A lookahead in the turn.
+		("notahead",   "T = (?!'a' & @Ex:+)+ & eof",    "|x|xx|xa"),
+		("lookedfor",  "T = (?='x' & @Ex:+)+ & 'a' & eof", "|a|xa|xxa"),
 	];
 
 	public static TheoryData<string, string, string> Rows()
@@ -114,7 +202,7 @@ public sealed class StandingTurnTests
 	/// </summary>
 	[Theory]
 	[MemberData(nameof(Rows))]
-	public void A_turn_that_stands_still_ends_the_repetition(string name, string grammar, string inputs)
+	public void Every_reading_answers_alike(string name, string grammar, string inputs)
 	{
 		var answers = new List<(string Reading, string Input, string Answer)>();
 
@@ -146,30 +234,31 @@ public sealed class StandingTurnTests
 
 	/// <summary>What the rows answer, so that agreeing on a wrong answer is not passing.</summary>
 	[Theory]
-	[InlineData("plus",    "",    "ok@0")]
-	[InlineData("plus",    "ab",  "ok@2")]
-	[InlineData("star",    "ab",  "ok@2")]
-	[InlineData("rule",    "",    "ok@0")]
-	[InlineData("nothing", "a",   "ok@1")]
-	[InlineData("nothing", "",    "no@0")]
-	[InlineData("least",   "a",   "ok@1")]
-	[InlineData("bounded", "a",   "ok@1")]
-	[InlineData("half",    "xy",  "no@1")]
-	[InlineData("after",   "bba", "ok@3")]
-	[InlineData("before",  "ba",  "no@0")]
-	[InlineData("braced",  "b",   "ok@1")]
-	[InlineData("values",  "a",   "ok@1 1")]
-	[InlineData("owed",    "a",   "ok@1 3")]
-	[InlineData("counted", "",    "ok@0 0")]
-	[InlineData("counted", "xx",  "ok@2 2")]
-	[InlineData("length",  "bba", "ok@3")]
-	[InlineData("lengths", "bb",  "ok@2 2")]
+	[InlineData("plus",    "",      "no@0")]
+	[InlineData("plus",    "xx",    "ok@2")]
+	[InlineData("plus",    "xy",    "no@1")]
+	[InlineData("star",    "",      "ok@0")]
+	[InlineData("star",    "xx",    "ok@2")]
+	[InlineData("rule",    "x",     "ok@1")]
+	[InlineData("least",   "xxxa",  "ok@4")]
+	[InlineData("least",   "xxa",   "no@2")]
+	[InlineData("bounded", "xxa",   "ok@3")]
+	[InlineData("bounded", "xxxxa", "ok@5")]
+	[InlineData("before",  "bba",   "ok@3")]
+	[InlineData("before",  "a",     "ok@1")]
+	[InlineData("braced",  "b",     "no@1")]
+	[InlineData("half",    "x;x",   "ok@3")]
+	[InlineData("half",    "x;xx",  "no@3")]
+	[InlineData("values",  "xxa",   "ok@3 2")]
+	[InlineData("counted", "",      "ok@0 0")]
+	[InlineData("counted", "xx",    "ok@2 2")]
+	[InlineData("length",  "bbxxa", "ok@5")]
 	[InlineData("lengths", "bbxxx", "ok@5 3")]
-	[InlineData("exact",   "bb",  "ok@2")]
-	[InlineData("crossed", "bb",  "no@2")]
-	[InlineData("sync",    "x;",  "ok@2")]
-	[InlineData("notahead",  "",   "ok@0")]
-	[InlineData("notahead2", "x",  "ok@1")]
+	[InlineData("exact",   "bbxx",  "ok@4")]
+	[InlineData("exact",   "bbxxx", "no@4")]
+	[InlineData("sync",    "x;",    "ok@2")]
+	[InlineData("notahead",  "xx",  "ok@2")]
+	[InlineData("lookedfor", "xxa", "ok@3")]
 	public void The_answers_are_the_rule_s(string name, string input, string expected)
 	{
 		var grammar = Table.Single(row => row.Name == name).Grammar;
@@ -184,14 +273,14 @@ public sealed class StandingTurnTests
 		}
 	}
 
-	/// <summary>The segments of a grammar that names <c>eos</c>, read through the same repetition.</summary>
+	/// <summary>The segments of a grammar that names <c>eos</c>, read through a repetition of a marked site.</summary>
 	[Theory]
-	[InlineData("T : @int = (@ToEnd)* & eos & eof => @(0)", new[] { "ab" }, "ok@3 0")]
-	[InlineData("T : @int = (@ToEnd)* & eos & eof => @(0)", new[] { "" }, "ok@1 0")]
-	[InlineData("T : @int = ((@Half)* & eos)* & eof => @(0)", new[] { "x", "", "xx" }, "ok@6 0")]
-	[InlineData("T : @int = (@Nothing)+ & eos & eof => @(0)", new[] { "a" }, "no@0")]
-	[InlineData("E : @int = @Half => @(1)\nT : @int = xs: E* & eos & eof => @(xs.Length)", new[] { "xx" }, "ok@3 2")]
-	public void A_turn_that_stands_still_in_a_segment_ends_the_repetition(string grammar, string[] segments, string expected)
+	[InlineData("T : @int = @{Ex:+}* & eos & eof => @(0)", new[] { "xx" }, "ok@3 0")]
+	[InlineData("T : @int = @{Ex:+}* & eos & eof => @(0)", new[] { "" }, "ok@1 0")]
+	[InlineData("T : @int = (@{Ex:+}* & eos)* & eof => @(0)", new[] { "x", "", "xx" }, "ok@6 0")]
+	[InlineData("T : @int = @{Ex:+}+ & eos & eof => @(0)", new[] { "a" }, "no@0")]
+	[InlineData("E : @int = @Ex:+ => @(1)\nT : @int = xs: E* & eos & eof => @(xs.Length)", new[] { "xx" }, "ok@3 2")]
+	public void A_segment_is_read_through_a_repetition_of_a_marked_site(string grammar, string[] segments, string expected)
 	{
 		foreach (var direct in new[] { true, false })
 		{
@@ -205,15 +294,15 @@ public sealed class StandingTurnTests
 		}
 	}
 
-	/// <summary>A repetition marked <c>recover</c> whose element may stand still, and a search for one.</summary>
+	/// <summary>A repetition marked <c>recover</c> over a recognizer read outside its turns, and over a marked one.</summary>
 	[Theory]
-	[InlineData("T = (@Nothing & 'a'?)* recover ';' & eof", "", "ok@0")]
-	[InlineData("T = (@Nothing & 'a'?)* recover ';' & eof", "aa", "ok@2")]
-	[InlineData("T = (@Nothing & 'a'?)* recover ';' & eof", "ab;a", "no@1")]
-	[InlineData("T = (@Half & ?!'z')* recover ';' & eof", "xx", "ok@2")]
-	[InlineData("T = (@Half & ?!'z')* recover ';' & eof", "xxz;x", "ok@5")]
-	[InlineData("T = (@Half & ?!'z')* recover ';' & eof", "xxy", "no@2")]
-	public void A_recovering_repetition_ends_at_a_turn_that_stands_still(string grammar, string input, string expected)
+	[InlineData("T = @Nothing & ('a' & @Nothing)* recover ';' & eof", "", "ok@0")]
+	[InlineData("T = @Nothing & ('a' & @Nothing)* recover ';' & eof", "aa", "ok@2")]
+	[InlineData("T = @Nothing & ('a' & @Nothing)* recover ';' & eof", "ab;a", "ok@4")]
+	[InlineData("T = (@Ex:+ & ?!'z')* recover ';' & eof", "xx", "ok@2")]
+	[InlineData("T = (@Ex:+ & ?!'z')* recover ';' & eof", "xxz;x", "ok@5")]
+	[InlineData("T = (@Ex:+ & ?!'z')* recover ';' & eof", "xxy", "ok@3")]
+	public void A_recovering_repetition_reads_a_recognizer_that_moves(string grammar, string input, string expected)
 	{
 		foreach (var direct in new[] { true, false })
 		{
@@ -224,15 +313,15 @@ public sealed class StandingTurnTests
 	}
 
 	[Fact]
-	public void A_search_for_a_repetition_that_stands_still_finds_each_occurrence()
+	public void A_search_for_a_repetition_of_a_marked_site_finds_each_occurrence()
 	{
 		foreach (var direct in new[] { true, false })
 		{
-			var parser = Build("T = (@Nothing)* & 'a'\nfind T", SpanHost, direct, tape: false, buffered: false, publish: false);
+			var parser = Build("T = @{Ex:+}* & 'a'\nfind T", SpanHost, direct, tape: false, buffered: false, publish: false);
 
 			Reset(parser);
 
-			Assert.Equal([1L, 3L], EmittedCode.FoundAt(parser, "Probe", "FindT", "xaya"));
+			Assert.Equal([0L, 3L], EmittedCode.FoundAt(parser, "Probe", "FindT", "xaya"));
 		}
 	}
 

@@ -175,10 +175,10 @@ public sealed class ReentryTests
 
 	/// <summary>
 	/// A counted cycle that is not a chain is refused at compile time (GRAM5021, an error), naming what keeps it from one:
-	/// a recognizer in a repetition before the recursion, which may be read in more than one way at a position.
+	/// a repetition beside a recognizer before the recursion, which may be read in more than one way at a position.
 	/// </summary>
 	[Theory]
-	[InlineData("T = (@Dot)+ & n: T & 'b' | 'x'", "'@Dot+', may be read in more than one way")]
+	[InlineData("T = @Dot & '.'* & n: T & 'b' | 'x'", "''.'*', may be read in more than one way")]
 	public void A_cycle_that_is_no_chain_is_refused_at_compile_time(string grammar, string why)
 	{
 		var refused = Assert.Single(Reported(grammar), static one => one.Severity == GramSeverity.Error);
@@ -690,7 +690,7 @@ public sealed class ReentryTests
 	}
 
 	[Theory]
-	[InlineData("T = @Still* & 'x'")]
+	[InlineData("T = @{Still:+}* & 'x'")]
 	[InlineData("T = 'a' & @Still & T | 'x'")]
 	[InlineData("T = @Still & 'a' & T | 'x'")]
 	[InlineData("T = E\nE = E & '+' & @Still & 'n' | 'n'")]
