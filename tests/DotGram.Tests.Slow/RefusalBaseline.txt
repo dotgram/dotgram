@@ -124,3 +124,7 @@ expression, immediate | an interpolated string with holes, then no closing quote
 expression, immediate | an unclosed character literal = Linear
 expression, immediate | member accesses, then a dangling . = Linear
 expression, immediate | conditionals, then a cut one = Linear
+# Three series added 2026-12-22 for the notation's own grammar, where a C# guard was read twice over by two alternatives of its rule that ended in the same place (2^k readings of k guards, 24.6 s for a 2,338-character grammar); written once those alternatives ended in different places. They measured Quadratic: a straight line in the guards was not reached, and the exponential was.
+GramGrammar.TryParseFile | C# guards in a sequence, then a bad tail = Quadratic
+GramGrammar.TryParseFile | C# guards with a message, then a bad tail = Quadratic
+GramGrammar.TryParseFile | conditions joined by and, then a bad tail = Quadratic

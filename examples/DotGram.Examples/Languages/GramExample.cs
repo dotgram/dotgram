@@ -203,9 +203,16 @@ namespace DotGram.Examples.Languages;
 	Guard : @GramExpr = "when" & g: GuardBody => @(g)
 
 	// A C# guard may say what its refusal says, as a rule may (§7.5): `on fail "…"` after it.
+	//
+	// No two alternatives read the same text to the same end. A lone `@(…)` used to be read as a
+	// test by the first alternative and again as a guard by the second, and a refusal after a
+	// run of k guards then walked 2^k of those pairs. Now the first refuses a test with `on fail`
+	// after it, the second is the one with the message, and the third takes what is no test
+	// and does not begin with `@(`: a name or a call.
 	GuardBody : @GramExpr
-		= test: AnyTest => @(test)
-		| value: Value & ("on" & "fail" & fail: String)? => @(new GramGuard(value, fail))
+		= test: AnyTest & ?!("on" & "fail")              => @(test)
+		| value: Value & "on" & "fail" & fail: String    => @(new GramGuard(value, fail))
+		| ?!"@(" & value: Value                          => @(new GramGuard(value))
 
 	// `and` binds tighter than `or`, as in C#, and brackets say the rest.
 	AnyTest : @GramExpr

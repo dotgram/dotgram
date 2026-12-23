@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 using DotGram.Examples.Languages;
 using DotGram.Grammar.Parsing;
@@ -232,6 +233,52 @@ public sealed class SelfHostingTests(Xunit.ITestOutputHelper output)
 			GramParser.Parse(GramLexer.Tokenize(text, RoslynCSharpScanner.Instance)).HasErrors,
 			"hand-written");
 	}
+
+	/// <summary>
+	/// Every guard, with a message or without, before everything that may follow it, held against the
+	/// hand-written parser, as is each of them with one character changed.
+	/// </summary>
+	/// <remarks>
+	/// The guard's rule reads the same text for a test and for a guard with a message and tells them apart
+	/// by what follows, so a change that makes its alternatives end in different places can part from the
+	/// hand-written parser only in the places this lists: a message after a comment or a line break, a
+	/// word that merely begins like one of the two, a rule after it with the name of one of them.
+	/// </remarks>
+	[Fact]
+	public void Both_implementations_agree_on_every_shape_of_a_guard()
+	{
+		var texts  = 0;
+		var left   = 0;
+		var parted = new System.Collections.Generic.List<string>();
+
+		foreach (var text in GuardShapes.Whole().Concat(GuardShapes.OneCharacterAway()))
+		{
+			var handed    = GramParser.Parse(GramLexer.Tokenize(text, RoslynCSharpScanner.Instance));
+			var generated = GramGrammar.TryParseFile(text);
+
+			texts++;
+
+			// A guard cut off after `when`, `is` or `is not` is read by the generated parser with the next
+			// word taken for its operand, where the hand-written one refuses it. That is older than this
+			// rule's alternatives (the same sixteen texts part on either shape of it) and is not what is
+			// held here.
+			if (CutShort.IsMatch(text))
+			{
+				left++;
+
+				continue;
+			}
+
+			if (!handed.HasErrors != generated.IsSuccess)
+				parted.Add($"{text.Replace("\n", "\\n")}: the hand-written parser says {(handed.HasErrors ? "no" : "yes")}.");
+		}
+
+		Assert.True(texts > 10_000, $"Only {texts} texts were made.");
+		Assert.True(left <= 40, $"{left} texts were left out as cut short; the exception has grown.");
+		Assert.True(parted.Count == 0, $"{parted.Count} of {texts} texts are read differently:\n" + string.Join("\n", parted.Take(20)));
+	}
+
+	static readonly Regex CutShort = new(@"\b(when|is|not)[ ]*@?[ ]*(\r?\n|&|$)", RegexOptions.CultureInvariant);
 
 	/// <summary>The checked-in grammars, the same way the corpus test finds them.</summary>
 	static (string Name, string Text)[] Corpus()
