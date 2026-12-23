@@ -798,9 +798,9 @@ static class Determinism
 	/// it. What a rule's question goes on to ask depends on the rule and its continuation alone,
 	/// so a second asking of it asks nothing the first did not, and the walk's one answer is
 	/// the same either way. Asked once a path, a tower of left-recursive rules — each a loop
-	/// that reads the rule below once in front of the loop and once inside it — asked the rule
-	/// below twice from every level, which is two to the depth for every rule of the tower: the
-	/// generator took minutes at twelve levels and did not finish at sixteen.
+	/// that reads the rule below once in front of the loop and once inside it — had the cycle
+	/// below every level walked again from each of its callers, four times the questions at
+	/// each level: the generator took minutes at twelve levels and did not finish at sixteen.
 	/// </para>
 	/// </remarks>
 	static bool Of(
@@ -974,9 +974,9 @@ static class Determinism
 		// the way down, the question is the one being answered. Met again after it was answered,
 		// it is the same question again: what it asks below depends on the rule and the
 		// continuation alone, and every one of those was asked the first time, or is still on
-		// the stack to be asked. Taken off at the way back up, as it once was, the pair is
+		// the stack to be asked. Taken off on the way back up, as it once was, the pair is
 		// walked again from every caller, and a tower of rules that each read the one below
-		// twice is walked two to its depth times.
+		// twice is walked a number of times exponential in its depth.
 		//
 		// Followed by something else, it is a different question about the same rule, and it is
 		// asked. It used to be refused instead, and that refusal is what a real grammar runs
