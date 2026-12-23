@@ -10,8 +10,8 @@
 | Query language | 67 | 61 (91.0 %) | 15 | 6 |
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
 | Examples | 266 | 251 (94.4 %) | 100 | 15 |
-| Std | 8 | 0 (0.0 %) | 0 | 8 |
-| All | 4669 | 3927 (84.1 %) | 1063 | 742 |
+| Std | 12 | 8 (66.7 %) | 8 | 4 |
+| All | 4673 | 3935 (84.2 %) | 1071 | 738 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -31,9 +31,10 @@
 | RecursivePattern | 14 | 12 | T-SQL 5, SQL standard 4, PostgreSQL 1, Expression language 4 |
 | ImplicitArrayCreationExpression | 13 | 12 | T-SQL 8, SQL standard 1, Web 3, Expression language 1 |
 | NotPattern | 13 | 6 | T-SQL 11, PostgreSQL 2 |
-| AliasQualifiedName | 8 | 4 | Std 8 |
 | IsExpression | 7 | 7 | T-SQL 2, PostgreSQL 5 |
 | OutArgument | 6 | 1 | Web 1, Examples 1, Std 4 |
+| UnaryMinusExpression | 5 | 1 | Examples 1, Std 4 |
+| AliasQualifiedName | 4 | 0 | Std 4 |
 | InterpolatedStringExpression | 3 | 3 | Examples 3 |
 | SimpleLambdaExpression | 3 | 3 | Query language 3 |
 | BitwiseNotExpression | 2 | 0 | SQL standard 2 |
@@ -44,6 +45,5 @@
 | DefaultExpression | 1 | 0 | T-SQL 1 |
 | NumericSuffix | 1 | 0 | Examples 1 |
 | SwitchExpression | 1 | 0 | SQL standard 1 |
-| UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: e024fc069841ebd5
+Verdicts: f32a23cefee087af
