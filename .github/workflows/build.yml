@@ -243,6 +243,9 @@ jobs:
       - name: Test the walks on a small stack
         run: dotnet test --project tests/DotGram.Tests/DotGram.Tests.csproj --no-build --configuration Release --filter-trait "Stack=small" --hangdump --hangdump-timeout 30m
 
+      - name: Test the query language's walks on a small stack
+        run: dotnet test --project tests/DotGram.QueryLanguage.Tests/DotGram.QueryLanguage.Tests.csproj --no-build --configuration Release --filter-trait "Stack=small" --hangdump --hangdump-timeout 30m
+
       # The tool is the one package whose install and run differ by platform, so it is packed and
       # smoked here too; it depends on no other package of this repository.
       - name: Pack the tool

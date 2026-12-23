@@ -89,7 +89,7 @@ public static partial class ExpressionParser
 					? Expression.Convert(made.Body, returned)
 					: made.Body;
 
-				made = Expression.Lambda(delegated, body, made.Parameters);
+				made = ExpressionParser.Lambda(delegated, body, made.Parameters, null);
 			}
 
 			return _built[delegated] = made;

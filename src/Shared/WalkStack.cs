@@ -19,9 +19,9 @@ namespace DotGram;
 /// actions that build a value from what was read, and whatever walks the value afterwards — recurses
 /// on whatever stack it is called on, and a deep enough input ends the process. A stack overflow is
 /// not an exception and nothing catches it, so a walk that recurses as deep as its input has to do
-/// what the reader does. The SQL writers and builders, the expression language's conversions, chains,
-/// initializers and searches of the tree it built, and the query language's checks, binding and
-/// translation do it through this class.
+/// what the reader does. The recursive walks of DotGram.Sql, DotGram.ExpressionLanguage and
+/// DotGram.QueryLanguage do it through this class, and a test of each package's sources fails on a
+/// cycle of calls that does not pass a check.
 /// </para>
 /// <para>
 /// One source, compiled into every package that sets <c>DotGramWalksDeep</c>
@@ -98,6 +98,30 @@ static class WalkStack
 		return result;
 	}
 
+	/// <summary>
+	/// Runs <paramref name="step"/> over <paramref name="state"/> on a stack of at least <paramref name="stack"/> bytes,
+	/// waits for it and answers with what it answered, throwing what it threw.
+	/// </summary>
+	/// <remarks>
+	/// For a step that is not a walk of ours and cannot check as it goes — the runtime's own, which recurses in native
+	/// code over the depth of what it is handed — and whose need the caller has measured before it starts. Up to the
+	/// usual size it goes to the usual thread; past that to a thread made for it alone, which ends once it is done.
+	/// </remarks>
+	public static TResult Deeper<TState, TResult>(TState state, Func<TState, TResult> step, long stack)
+	{
+		var result = default(TResult)!;
+
+		if (stack <= Size)
+			Hand(() => result = step(state));
+		else
+			new Worker((int)Math.Min(stack, Largest)).Run(() => result = step(state));
+
+		return result;
+	}
+
+	/// <summary>The most a thread is asked for: what its size can say, in whole 64 KiB.</summary>
+	const int Largest = int.MaxValue & ~0xFFFF;
+
 	/// <summary>The thread this one hands its walks to, while it is still there to take them.</summary>
 	[ThreadStatic]
 	static Worker? _worker;
@@ -139,11 +163,18 @@ static class WalkStack
 	/// thread that is reused is what they are for. Nothing here assumes a fresh thread.
 	/// </para>
 	/// <para>
+	/// <b>What the walk cannot count on.</b> The thread it was called on: thread-static state the caller set
+	/// is not there, and a lock the caller holds is not held there — the caller waits for the walk while
+	/// holding it, so a walk that waits for that lock waits for ever. That reaches whatever the walk calls,
+	/// a host's code among it, as it reaches the code a generated reader runs after carrying a reading over.
+	/// </para>
+	/// <para>
 	/// <b>How many there are.</b> One for every thread that has handed a walk off in the last
 	/// <see cref="Linger"/> milliseconds, and one more for every level of hand-off below that: threads
 	/// walking at once times the depth of their trees in stacks, each with 16 MiB of address space and
-	/// as much of it in use as the walk touched. There is no cap; a reading or a walk this deep is rare,
-	/// and each such thread ends a tenth of a second after its last.
+	/// as much of it in use as the walk touched, and one more, larger, for a step that asked for more. There
+	/// is no cap; a reading or a walk this deep is rare, and each such thread ends a tenth of a second
+	/// after its last.
 	/// </para>
 	/// <para>
 	/// <b>A wait interrupted.</b> The thread that handed a walk off waits for it to end however the wait
@@ -184,8 +215,13 @@ static class WalkStack
 		static readonly ContextCallback Walk = static worker => ((Worker)worker!).Walked();
 
 		public Worker()
+			: this(Size)
 		{
-			var thread = new Thread(Loop, Size)
+		}
+
+		public Worker(int size)
+		{
+			var thread = new Thread(Loop, size)
 			{
 				IsBackground = true,
 				Name         = "DotGram deep walk",

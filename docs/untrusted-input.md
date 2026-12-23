@@ -17,11 +17,13 @@ grammar names (`=>`, `when`, recognizers of the host) with the caller's rights, 
   `TextReader` or a `Stream` — cannot move to another stack, and fails where the stack runs low.
 - **So do the packages' own walks of what was read.** What moves is the generated reader; the C# around
   it — an action that walks what it was handed, a walk of the finished value — recurses on whatever
-  stack it is called on, and a stack overflow ends the process. The packages carry each such walk onto a
-  stack of its own where the one it is on runs low, as the reader does: the SQL writers and builders, the
-  expression language's conversions, `?.` chains, initializers and searches of the tree it built, and
-  the query language's checks, binding and translation. Those stacks are not counted by
-  `MaxExtraStacks`; what bounds them is the depth the reader let through.
+  stack it is called on, and a stack overflow ends the process. DotGram.Sql, DotGram.ExpressionLanguage
+  and DotGram.QueryLanguage carry each such walk onto a stack of their own where the one it is on runs
+  low, as the reader does, and a test of each package fails on a cycle of its calls that does not check
+  first. Those stacks are not counted by `MaxExtraStacks`; what bounds them is the depth the reader let
+  through. The expression language also makes its lambdas on a stack with room for their types: the
+  runtime binds a delegate by recursing in native code over the nesting of its signature's types, and
+  `(x, (x, …))` nests a tuple as deep as the text.
 - **A `stream` publication can bound what it holds.** The buffered `TextReader` and `Stream` forms take
   `maxBufferedInputLength` per call, with the class's `Limits.MaxBufferedInputLength` as the default; input held
   past it throws `IOException`, apart from a mismatch of the grammar
@@ -86,6 +88,18 @@ Plainly, as of this version:
   RFC 8259 §9 lets a parser set a limit; this one leaves it to the caller. `WebParsers.Limits` bounds
   the stacks, which bounds depth coarsely — a stack holds some thousands of levels, how many depending
   on the runtime — and not in levels.
+- **Code the parse calls may run on another thread.** A host's code that a reading or a walk calls — an
+  action of your grammar, a user-defined operator the expression language folds — runs on whichever
+  stack the reading is on at the time, which may be one of those threads. The caller's execution context
+  (every `AsyncLocal`) and cultures go with it; its thread-static state does not, and a lock the calling
+  thread holds is not held there, so such code waiting for that lock waits for ever.
+- **Compiling a deep result is the runtime's recursion.** The runtime recurses over a type's nesting outside
+  the packages' walks: compiling an expression tree — `ExpressionParser.Compile`, or `LambdaExpression.Compile`
+  on what `Parse` gave — or naming its type (`Type.FullName`, `ToString`) can overflow on a type nested a
+  few thousand deep anywhere in the tree (between two and four thousand on a 1 MiB stack), and running a compiled
+  lambda that builds a value type nested as deep — `(x, (x, …))` — takes stack that grows with the square
+  of the nesting: a thousand levels is past a megabyte. Do it on a thread with a larger stack, or cap the
+  text's length.
 - **No timeout and no cancellation.** A parse runs until it accepts or refuses.
 - **A FIX stream stops at the first thing that is not a message.** `ReadMessages` throws
   `FormatException` there: it does not look for the next `8=` and go on.

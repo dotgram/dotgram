@@ -500,7 +500,7 @@ namespace DotGram.ExpressionLanguage;
 
 	Function : @LambdaExpression
 		= '(' & (first: Parameter & (',' & rest: Parameter)*)? & ')' & "=>" & body: Body
-		=> @(Expression.Lambda(context.Returning(body, parserState, parserMarks), ExpressionParser.Taking(first, rest)))
+		=> @(ExpressionParser.Lambda(null, context.Returning(body, parserState, parserMarks), ExpressionParser.Taking(first, rest), context.Text))
 
 		// The same lambda with the types left out — `(tag, value) => …`, and `tag => …` with
 		// no brackets at all — as C# writes one for the delegate it is being converted to. Only
@@ -520,7 +520,7 @@ namespace DotGram.ExpressionLanguage;
 		| when @(context.Compiling())
 		& (only: Awaiting | '(' & head: Awaiting & (',' & tail: Awaiting)* & ')') & "=>"
 		& when @(context.Given(Awaited.Of(only, head, tail), parserSpan))
-		& given: Body => @(Expression.Lambda(context.Returning(given, parserState, parserMarks), context.Given()))
+		& given: Body => @(ExpressionParser.Lambda(null, context.Returning(given, parserState, parserMarks), context.Given(), context.Text))
 
 	// The same thing written inside an expression, where it is an operand like any other.
 	//
@@ -2065,7 +2065,7 @@ public static partial class ExpressionParser
 		var lambda  = Parse(text, scope, returns == typeof(void) ? null : returns, typeof(TDelegate));
 		var body    = returns == typeof(void) ? lambda.Body : Converted(lambda.Body, returns);
 
-		return (TDelegate)Expression.Lambda(typeof(TDelegate), body, lambda.Parameters).Compile();
+		return (TDelegate)Lambda(typeof(TDelegate), body, lambda.Parameters, null).Compile();
 	}
 
 	/// <summary>What a piece of the text is being read under — the grammar's `state` (§7.8).</summary>
@@ -6422,7 +6422,7 @@ public static partial class ExpressionParser
 						"Expected the end of the lambda at " +
 						(body.At + match.Length).ToString(CultureInfo.InvariantCulture));
 
-				return Expression.Lambda(Returned(match.Value!, own), taken);
+				return Lambda(null, Returned(match.Value!, own), taken, text);
 			});
 		}
 
@@ -6687,7 +6687,7 @@ public static partial class ExpressionParser
 			// inside the text passes through: nothing converts the body, because the body is
 			// what the lambda is worth.
 			if (Target is not null && lambda!.Body is Targetless body)
-				lambda = Expression.Lambda(body.Built(Target), lambda.Parameters);
+				lambda = Lambda(null, body.Built(Target), lambda.Parameters, Text);
 
 			// Anything still waiting had no target anywhere — refused in the words it would have
 			// been refused in before a target was ever asked for.
@@ -6721,7 +6721,7 @@ public static partial class ExpressionParser
 				return new Unreturned(waiting, parameters);
 			}
 
-			return Expression.Lambda(returned, parameters);
+			return Lambda(null, returned, parameters, Text);
 		}
 
 		/// <summary>The body with the place its returns go to, where any of them do.</summary>

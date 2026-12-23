@@ -842,6 +842,10 @@ static partial class Build
 			/// <summary>One setting: its words, and after <c>=</c> a value of one token, or after nothing a bracketed list of its own.</summary>
 			public Ast.Option Setting()
 			{
+				// A bracket of settings inside a setting, as deep as the text nests them.
+				if (!WalkStack.Enough())
+					return Deeper(this, static reader => ((Reader)reader).Setting());
+
 				var words = new List<SqlTokens.Token>();
 
 				while (_at < _tokens.Count && _tokens[_at].Kind == SqlTokens.Kind.Word)

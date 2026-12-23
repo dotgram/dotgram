@@ -1099,6 +1099,10 @@ static partial class Build
 
 		static Ast.Option Option(Clause old, bool generic)
 		{
+			// An option's options, as deep as the text nests them.
+			if (!WalkStack.Enough())
+				return Deeper((old, generic), static state => Option((((Clause, bool))state).Item1, (((Clause, bool))state).Item2));
+
 			if (old is not Clause.Option(var name, var value, var options, var partitions, var bare))
 				throw BuildGap.Open(old, $"inventory Clause.Option (an option that is a {NameOf(old)})");
 

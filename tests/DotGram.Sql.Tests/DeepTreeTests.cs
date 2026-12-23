@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 
+using DotGram.Sql.PostgreSql;
 using DotGram.Sql.Standard;
 using DotGram.Sql.TransactSql;
 
@@ -202,6 +203,22 @@ public sealed class DeepTreeTests
 
 		Assert.True(thrown is null, $"{shape}: {thrown}");
 		Assert.NotEmpty(written);
+	}
+
+	/// <summary>
+	/// A column default of signs before signs is written by the PostgreSQL writer, which asks of a default whether it may
+	/// stand bare: the question recursed a level a sign, outside the types <c>WriterRecursionTests</c> held the writer to,
+	/// and ended the process at about five thousand on a quarter of a megabyte.
+	/// </summary>
+	[Fact]
+	public void PostgreSql_writes_a_default_of_twenty_thousand_signs()
+	{
+		var text = Nested("CREATE TABLE t (c int DEFAULT ", "- ", "1", "", ")", 20_000);
+
+		var (written, thrown) = OnStack(() => PostgreSqlWriter.Write(PostgreSqlParser.ParseStatement(text)));
+
+		Assert.Null(thrown);
+		Assert.Contains("DEFAULT", written, StringComparison.Ordinal);
 	}
 
 	/// <summary>
