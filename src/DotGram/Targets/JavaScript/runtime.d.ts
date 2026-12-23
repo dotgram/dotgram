@@ -1,8 +1,12 @@
-// The types of runtime.js: what a JavaScript parser dotgram writes answers with. A parser's own
-// .d.ts imports these and names its publications over them, for example
+// The types of runtime.js that a user of a parser dotgram writes in JavaScript holds: the match a
+// publication answers with and the error its throwing form throws. A parser's own .d.ts imports
+// these and names its publications over them, for example
 //
 //     export function parseJson(text: string): Json;              // throws ParseError
 //     export function tryParseJson(text: string): Match<Json>;
+//
+// runtime.js exports more, for the printed parsers that import it; that is not declared here and is
+// no contract with users.
 
 /** What kind of answer a publication gave: the value, input that did not fit, or input that ran out. */
 export type Outcome = "Success" | "NoMatch" | "Starved";
@@ -28,39 +32,19 @@ export interface Refusal
 	readonly position: number;
 	readonly length: 0;
 
-	/** Why nothing was recognized, as the C# parser says it; built on each ask. */
+	/** Why nothing was recognized, as the C# parser says it; built on the first ask. */
 	readonly error: string;
 	toString(): string;
 }
 
-/** What a publication answers with: the value, or why there is none. Tell them apart by `isSuccess` or `outcome`. */
+/** What a publication answers with: the value, or why there is none. `isSuccess` or `outcome` tells which, and narrows `value`. */
 export type Match<T> = Success<T> | Refusal;
-
-export declare const Match: {
-	success<T>(value: T, position: number, length: number): Success<T>;
-	refused(outcome: "NoMatch" | "Starved", position: number, sets: ReadonlyArray<ReadonlyArray<string>> | null, otherwise: string): Refusal;
-};
 
 /** What a publication's throwing form throws: the refusal's sentence, with where it was said. */
 export declare class ParseError extends SyntaxError
 {
-	constructor(match: Refusal);
+	private constructor();
 	readonly name: "ParseError";
 	readonly outcome: "NoMatch" | "Starved";
 	readonly position: number;
 }
-
-/** The value of a match, or the refusal thrown as a ParseError. */
-export declare function valueOrThrow<T>(match: Match<T>): T;
-
-/** The input at a publication's door: a string, or a TypeError. */
-export declare function textOf(input: unknown): string;
-
-/** The number a reading records for the mark of a list cut at its cap. */
-export declare const CUT_SET: -3;
-
-/** A refusal as a reading recorded it, made a match. Called by printed parsers. */
-export declare function refusal(position: number, starved: boolean, said: ReadonlyArray<number>, sets: ReadonlyArray<ReadonlyArray<string>>, rule: string): Refusal;
-
-/** The sentence a refusal is said in, over the sets recorded where it stopped. */
-export declare function refusalWords(sets: ReadonlyArray<ReadonlyArray<string>> | null, otherwise: string): string;

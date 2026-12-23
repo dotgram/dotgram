@@ -8,7 +8,9 @@
    reads char16_t, and what it accepts is what the C# parser accepts, unit for unit. A program that
    holds UTF-8 calls a publication's _utf8 form: the text is checked and turned into UTF-16 once, in
    the reading's arena, and every position the match gives is a byte offset into the UTF-8 it was
-   given. Ill-formed UTF-8 is refused where it begins, before the parser reads anything.
+   given. Ill-formed UTF-8 is refused at the first ill-formed byte the reading reaches: this form
+   checks the whole text before the parser reads it, so that is the first in the text; a reading
+   that decodes as it goes would refuse at the first it comes to.
 
    Ownership. A match owns its arena, and the arena holds everything the reading made: the value
    and all it points to, the UTF-16 copy of a UTF-8 input, the sentence of a refusal. One call,

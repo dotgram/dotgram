@@ -154,5 +154,7 @@ test("a cut mark is one per said, and the table is not changed by a refusal", ()
 
 test("what runtime.d.ts declares is there, of the kind it says", () =>
 {
-	consume((condition, what) => assert.ok(condition, what));
+	const refused = refusal(3, false, [0, CUT_SET], [["','"]], "Numbers");
+
+	consume((condition, what) => assert.ok(condition, what), [Match.success([1, 2], 0, 5), refused], () => valueOrThrow(refused));
 });

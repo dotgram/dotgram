@@ -7,7 +7,9 @@
 // same number the C# parser gives for the same text.
 //
 // Plain JavaScript, an ES module, no dependency and no top-level await: it loads in a browser from
-// a <script type="module">, and in node by import or by require. runtime.d.ts says its types.
+// a <script type="module">, and in node by import or by require. runtime.d.ts says the types of what
+// a user holds: Match, its outcomes and ParseError. The rest is exported for the printed parsers
+// beside it, which import it, and is not declared there: no contract with users.
 
 // The marks an expected item may carry, as the C# parser's tables write them: characters no grammar
 // can write. A rule's own words (`on fail "…"`) begin with OWN_WORDS; a guard that said no begins
@@ -28,6 +30,9 @@ export class Match
 
 	// What `error` says where the sets name nothing.
 	#otherwise;
+
+	// The sentence, once asked for: a frozen match keeps it here.
+	#error = null;
 
 	constructor(outcome, value, position, length, sets, otherwise)
 	{
@@ -62,13 +67,16 @@ export class Match
 		return this.outcome === "Success";
 	}
 
-	/** Why nothing was recognized, or null: built on each ask, so a caller that only tests pays for none of it. */
+	/** Why nothing was recognized, or null: built on the first ask, so a caller that only tests pays for none of it. */
 	get error()
 	{
 		if (this.isSuccess)
 			return null;
 
-		return refusalWords(this.#sets, this.#otherwise);
+		if (this.#error === null)
+			this.#error = refusalWords(this.#sets, this.#otherwise);
+
+		return this.#error;
 	}
 
 	/** The outcome and where, then the value or why there is none: `Success at 0: …`, `NoMatch at 7: Expected …`. */

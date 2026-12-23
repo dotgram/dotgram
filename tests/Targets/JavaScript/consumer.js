@@ -1,28 +1,27 @@
 // @ts-check
 //
-// A user of the runtime in plain JavaScript with JSDoc types, as a TypeScript-checked project would
-// write one. Two checks hold runtime.d.ts to runtime.js through it: tsc reads it against the .d.ts
-// (run.sh, where a pinned tsc is given), and runtime.test.js runs it against the .js, asserting that
-// every field the .d.ts declares is there and of the kind it says.
+// A user of a parser's answers in plain JavaScript with JSDoc types, as a TypeScript-checked project
+// would write one, using only what runtime.d.ts declares. Two checks hold runtime.d.ts to runtime.js
+// through it: tsc reads it against the .d.ts (run.sh, where a pinned tsc is given), and
+// runtime.test.js runs it over matches and an error runtime.js made, asserting that every field the
+// .d.ts declares is there and of the kind it says.
 
-import { CUT_SET, Match, ParseError, refusal, textOf, valueOrThrow } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
+import { ParseError } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
 
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Match<number[]>} Numbers */
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Outcome} Outcome */
 
-/** @param {(condition: boolean, what: string) => void} ok */
-export function consume(ok)
+/**
+ * @param {(condition: boolean, what: string) => void} ok
+ * @param {Numbers[]} matches a success and a refusal, as a publication answers
+ * @param {() => number[]} parse a throwing form that throws
+ */
+export function consume(ok, matches, parse)
 {
-	/** @type {Numbers} */
-	const read = Match.success([1, 2], 0, 5);
-
-	/** @type {Numbers} */
-	const refused = refusal(3, false, [0, CUT_SET], [["','"]], "Numbers");
-
 	/** @type {Outcome[]} */
 	const outcomes = ["Success", "NoMatch", "Starved"];
 
-	for (const match of [read, refused])
+	for (const match of matches)
 	{
 		ok(outcomes.includes(match.outcome), "outcome is one of three");
 		ok(typeof match.isSuccess === "boolean", "isSuccess is a boolean");
@@ -53,7 +52,7 @@ export function consume(ok)
 
 	try
 	{
-		valueOrThrow(refused);
+		parse();
 		ok(false, "a refusal is thrown");
 	}
 	catch (thrown)
@@ -68,15 +67,7 @@ export function consume(ok)
 			/** @type {"NoMatch" | "Starved"} */
 			const outcome = thrown.outcome;
 
-			ok(at === 3 && outcome === "NoMatch" && thrown.name === "ParseError" && typeof thrown.message === "string", "it says where and why");
+			ok(typeof at === "number" && (outcome === "NoMatch" || outcome === "Starved") && thrown.name === "ParseError" && typeof thrown.message === "string", "it says where and why");
 		}
 	}
-
-	/** @type {number[]} */
-	const values = valueOrThrow(read);
-
-	/** @type {string} */
-	const text = textOf("[1, 2]");
-
-	ok(values.length === 2 && text.length === 6, "the throwing form returns the value; the door, the text");
 }

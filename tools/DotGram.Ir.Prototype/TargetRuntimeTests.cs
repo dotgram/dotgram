@@ -250,8 +250,16 @@ public sealed class TargetRuntimeTests
 			File.WriteAllText(Path.Combine(directory, "parser.h"), SlicePrinter.PrintHeaderInC(Json));
 			File.WriteAllText(Path.Combine(directory, "sets.h"), SetsInC(Json, "json_sets"));
 
-			// The last input is not UTF-8, which only the C parser can be given.
-			WriteBytes(Path.Combine(directory, "batch.bin"), [.. corpus.Select(static one => Strict.GetBytes(one.Text)), [(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']']]);
+			// After the corpus, input that is not UTF-8, which only the C parser can be given: one written here,
+			// then the suite's own files that the corpus leaves out for it.
+			var broken = InvalidUtf8();
+
+			Assert.True(broken.Count >= 24, "JSONTestSuite's files that are not UTF-8: " + broken.Count.ToString(CultureInfo.InvariantCulture));
+
+			WriteBytes(Path.Combine(directory, "batch.bin"), [
+				.. corpus.Select(static one => Strict.GetBytes(one.Text)),
+				[(byte)'[', (byte)'"', 0xC3, 0x28, (byte)'"', (byte)']'],
+				.. broken.Select(static one => one.Bytes)]);
 
 			var (built, _, complaints) = Slices.Run(gcc, ["-std=gnu11", "-O2", "-D_GNU_SOURCE", "-o", "target", "target.c", "parser.c", "json.c", "dotgram.c"], directory);
 
@@ -264,8 +272,18 @@ public sealed class TargetRuntimeTests
 			var fromUtf8  = Answers(output, "", Utf8, Written).Answers;
 			var fromUtf16 = Answers(output, "U", Utf8, Written).Answers;
 
-			Assert.Equal(corpus.Count + 1, fromUtf8.Count);
-			Assert.Equal(new Answer("NoMatch", 2, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at 2."), fromUtf8[^1]);
+			Assert.Equal(corpus.Count + 1 + broken.Count, fromUtf8.Count);
+			Assert.Equal(new Answer("NoMatch", 2, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at 2."), fromUtf8[corpus.Count]);
+
+			// Each refused where .NET's strict decoder stops: the byte where the input stops being UTF-8.
+			for (var i = 0; i < broken.Count; i++)
+			{
+				var at = broken[i].At.ToString(CultureInfo.InvariantCulture);
+
+				Assert.True(
+					new Answer("NoMatch", broken[i].At, 0, null, "Input is not UTF-8.", "Input is not UTF-8 at " + at + ".") == fromUtf8[corpus.Count + 1 + i],
+					$"{broken[i].Name}: expected a refusal at {at}, answered {fromUtf8[corpus.Count + 1 + i]}");
+			}
 
 			// The words: the JavaScript runtime's over the same sets, in the C parser's own positions.
 			for (var i = 0; i < corpus.Count; i++)
@@ -293,12 +311,37 @@ public sealed class TargetRuntimeTests
 				});
 			}
 
-			Same(corpus, inBytes, fromUtf8[..^1], "C from UTF-8");
+			Same(corpus, inBytes, fromUtf8[..corpus.Count], "C from UTF-8");
 		}
 		finally
 		{
 			Directory.Delete(directory, recursive: true);
 		}
+	}
+
+	/// <summary>
+	/// JSONTestSuite's files that are not UTF-8 (the corpus leaves them out: a C# string cannot hold them), each with
+	/// the byte where .NET's strict decoder stops.
+	/// </summary>
+	static List<(string Name, byte[] Bytes, long At)> InvalidUtf8()
+	{
+		var broken = new List<(string, byte[], long)>();
+
+		foreach (var file in Directory.GetFiles(Path.Combine(Graphs.Repository, "tests", "DotGram.Tests", "Web", "JsonTestSuite"), "*.json").Order(StringComparer.Ordinal))
+		{
+			var bytes = File.ReadAllBytes(file);
+
+			try
+			{
+				Strict.GetString(bytes);
+			}
+			catch (DecoderFallbackException refused)
+			{
+				broken.Add((Path.GetFileName(file), bytes, refused.Index));
+			}
+		}
+
+		return broken;
 	}
 
 	/// <summary>The inputs as the C driver reads them: a count, then each input's length in bytes and its bytes.</summary>
