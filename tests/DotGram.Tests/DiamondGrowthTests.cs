@@ -168,7 +168,7 @@ public sealed class DiamondGrowthTests
 	}
 
 	/// <summary>Climbs a ladder and stops at the first rung past the degree, which is then what it says.</summary>
-	static string? Climb(IReadOnlyList<int> ladder, Func<int, long> count)
+	internal static string? Climb(IReadOnlyList<int> ladder, Func<int, long> count)
 	{
 		var depths = new List<int>();
 		var counts = new List<long>();
