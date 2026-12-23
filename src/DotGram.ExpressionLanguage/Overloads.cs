@@ -514,6 +514,9 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static int Specific(Type first, Type second)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((first, second), static state => Specific(state.first, state.second));
+
 		if (first.IsGenericParameter != second.IsGenericParameter)
 			return first.IsGenericParameter ? -1 : 1;
 

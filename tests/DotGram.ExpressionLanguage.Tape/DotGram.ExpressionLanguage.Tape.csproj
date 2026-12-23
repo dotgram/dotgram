@@ -19,6 +19,9 @@
 		<RootNamespace>DotGram.ExpressionLanguage</RootNamespace>
 		<DefineConstants>$(DefineConstants);DOTGRAM_EL_TAPE</DefineConstants>
 
+		<!-- The package's own walk of deep trees, which its sources call (Directory.Build.targets). -->
+		<DotGramWalksDeep>true</DotGramWalksDeep>
+
 		<!-- As the package has them, so that a reader can open what the grammar became beside the
 		     package's own and see that the immediate reading is the same text. -->
 		<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>

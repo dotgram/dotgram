@@ -105,6 +105,10 @@ public static partial class ExpressionParser
 	/// <summary>The tuple of the elements from that one on, nesting past the seventh.</summary>
 	static Expression Nested(Expression[] elements, int from)
 	{
+		// One level for every seven elements.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((elements, from), static state => Nested(state.elements, state.from));
+
 		var left = elements.Length - from;
 		var held = left > Flat ? Flat : left;
 		var made = new Expression[held + (left > Flat ? 1 : 0)];

@@ -5,6 +5,10 @@ BREAKING CHANGES, and what to write instead
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 
+SECURITY
+
+- A text nested a few thousand levels deep ended the process with a stack overflow, which nothing can catch, on the 1 MiB stack Windows gives a process's main thread and sooner on a smaller one: a chain of ?. (about 2,300 levels), member initializers inside member initializers (2,150), conditionals whose branches meet in no type (4,300), and a deep expression in a text that also has a lambda or a switch waiting for its type (between 5,000 and 20,000). The generated parser already carried such a reading onto stacks of its own; the package's own walks of what it read did not. They do now, so these texts are read on any stack, as deep as the parser lets them through: ExpressionParser.Limits.WithMaxExtraStacks(n) is still what bounds that depth. 0.4.0 and earlier are affected.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.

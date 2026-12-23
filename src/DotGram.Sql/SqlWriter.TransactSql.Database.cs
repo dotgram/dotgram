@@ -1242,9 +1242,9 @@ public static partial class SqlWriter
 		/// </summary>
 		void PutSetting(Option option, Dictionary<string, Setting[]> catalogue, string rule)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, option, (catalogue, rule), static (into, node, place) => into.PutSetting(node, place.catalogue, place.rule));
+				WalkStack.Deeper(this, option, (catalogue, rule), static (into, node, place) => into.PutSetting(node, place.catalogue, place.rule));
 
 				return;
 			}

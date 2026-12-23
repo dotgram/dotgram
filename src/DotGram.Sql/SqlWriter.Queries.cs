@@ -26,9 +26,9 @@ public static partial class SqlWriter
 		// clauses of its own. A tree read from text needs none of them.
 		void PutQuery(Query query)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, query, static (into, node) => into.PutQuery(node));
+				WalkStack.Deeper(this, query, static (into, node) => into.PutQuery(node));
 
 				return;
 			}
@@ -730,9 +730,9 @@ public static partial class SqlWriter
 
 		void PutGrouping(GroupingElement element)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, element, static (into, node) => into.PutGrouping(node));
+				WalkStack.Deeper(this, element, static (into, node) => into.PutGrouping(node));
 
 				return;
 			}
@@ -1025,9 +1025,9 @@ public static partial class SqlWriter
 
 		void PutPattern(RowPattern pattern)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, pattern, static (into, node) => into.PutPattern(node));
+				WalkStack.Deeper(this, pattern, static (into, node) => into.PutPattern(node));
 
 				return;
 			}
@@ -1127,9 +1127,9 @@ public static partial class SqlWriter
 
 		void PutSource(TableSource source)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, source, static (into, node) => into.PutSource(node));
+				WalkStack.Deeper(this, source, static (into, node) => into.PutSource(node));
 
 				return;
 			}
@@ -1720,9 +1720,9 @@ public static partial class SqlWriter
 
 		void PutPlan(JsonTablePlan plan)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, plan, static (into, node) => into.PutPlan(node));
+				WalkStack.Deeper(this, plan, static (into, node) => into.PutPlan(node));
 
 				return;
 			}
@@ -1780,9 +1780,9 @@ public static partial class SqlWriter
 
 		void PutJsonColumn(JsonTableColumn column)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, column, static (into, node) => into.PutJsonColumn(node));
+				WalkStack.Deeper(this, column, static (into, node) => into.PutJsonColumn(node));
 
 				return;
 			}
@@ -1881,9 +1881,9 @@ public static partial class SqlWriter
 
 		void PutStatement(Statement statement)
 		{
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 			{
-				SqlStack.Deeper(this, statement, static (into, node) => into.PutStatement(node));
+				WalkStack.Deeper(this, statement, static (into, node) => into.PutStatement(node));
 
 				return;
 			}

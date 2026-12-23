@@ -226,7 +226,7 @@ public sealed class DeepTreeTests
 			Assert.Contains(nameof(Unwritable), caught.Message, StringComparison.Ordinal);
 
 			// Thrown again by the thread that handed the walk over, which is what says it crossed.
-			Assert.Contains("SqlStack", caught.StackTrace, StringComparison.Ordinal);
+			Assert.Contains("WalkStack", caught.StackTrace, StringComparison.Ordinal);
 
 			return TransactSqlWriter.Write(TransactSqlParser.ParseStatement(deep));
 		});

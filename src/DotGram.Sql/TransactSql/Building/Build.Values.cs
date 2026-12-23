@@ -42,7 +42,7 @@ static partial class Build
 				return value;
 
 			// A held shape may hold others, a call's arguments its own calls: deep, the rest goes on with a stack of its own.
-			if (!SqlStack.Enough())
+			if (!WalkStack.Enough())
 				return Deeper(value, static node => Of((Ast.Expression)node));
 
 			var made = held.Resolved();

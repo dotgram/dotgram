@@ -108,6 +108,13 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static int RawEnd(ReadOnlySpan<char> text, int from, int dollars, int quotes, List<Segment>? parts, int origin)
 	{
+		// A hole may hold another raw string, as deep as the text nests them. A span cannot go to another
+		// thread, so the text goes as a copy, made once for every stack this runs out of.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(
+				(text: text.ToString(), from, dollars, quotes, parts, origin),
+				static state => RawEnd(state.text.AsSpan(), state.from, state.dollars, state.quotes, state.parts, state.origin));
+
 		var literal = new StringBuilder();
 		var p       = from;
 
@@ -204,6 +211,12 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static (int Length, string? Format, int Next) HoleEnd(ReadOnlySpan<char> text, int start, int dollars)
 	{
+		// The same: a hole may hold a string that holds another.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(
+				(text: text.ToString(), start, dollars),
+				static state => HoleEnd(state.text.AsSpan(), state.start, state.dollars));
+
 		var depth = 0;
 		var colon = -1;
 		var p     = start;

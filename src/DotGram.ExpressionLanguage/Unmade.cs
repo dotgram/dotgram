@@ -48,7 +48,7 @@ public static partial class ExpressionParser
 			return target is not null && target != typeof(void);
 		}
 
-		public override Expression Built(Type target)
+		protected override Expression Formed(Type target)
 		{
 			if (target is null)
 				throw new ArgumentNullException(nameof(target));

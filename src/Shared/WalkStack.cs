@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
-namespace DotGram.Sql;
+namespace DotGram;
 
 /// <summary>
 /// The stack a walk of a deep tree runs on: whether it has room for one more level, and a stack of
@@ -12,21 +12,28 @@ namespace DotGram.Sql;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The parsers read a tree of any depth — a chain of a hundred thousand <c>+</c>, ten thousand
-/// <c>CASE</c> one inside the next — because a generated reader that runs its stack low carries the
-/// reading onto a thread of its own and goes on there. Whatever walks the tree afterwards by
-/// recursion has to do the same, or the tree a parser gave back ends the process that asks for it
-/// as SQL: a stack overflow is not an exception and nothing catches it. The writers do this; the
-/// equality of the nodes throws <see cref="InsufficientExecutionStackException"/> instead
-/// (<c>SqlLocation</c>), because comparing two trees has no output to go on writing.
+/// The generated parsers read a nest of any depth — a chain of a hundred thousand <c>+</c>, ten
+/// thousand <c>CASE</c> one inside the next, a <c>?.</c> after every member — because a generated
+/// reader that runs its stack low carries the reading onto a thread of its own and goes on there.
+/// What the generator writes is all that does: the code a library writes around a parser — the
+/// actions that build a value from what was read, and whatever walks the value afterwards — recurses
+/// on whatever stack it is called on, and a deep enough input ends the process. A stack overflow is
+/// not an exception and nothing catches it, so a walk that recurses as deep as its input has to do
+/// what the reader does. The SQL writers and builders, the expression language's conversions, chains,
+/// initializers and searches of the tree it built, and the query language's checks, binding and
+/// translation do it through this class.
+/// </para>
+/// <para>
+/// One source, compiled into every package that sets <c>DotGramWalksDeep</c>
+/// (Directory.Build.targets), internal to each.
 /// </para>
 /// <para>
 /// The check is the runtime's, and what it leaves is the 128 KiB it asks for, which is a good deal
-/// more than one level of a writer costs, so checking at every node that can hold another of its
+/// more than one level of such a walk costs, so checking at every node that can hold another of its
 /// kind is enough: no cycle of calls goes round without passing one.
 /// </para>
 /// </remarks>
-static class SqlStack
+static class WalkStack
 {
 	/// <summary>The stack a walk is carried onto, as much as a generated reader takes for its own.</summary>
 	const int Size = 16 * 1024 * 1024;
@@ -74,6 +81,23 @@ static class SqlStack
 		Hand(() => walk(first, second, third));
 	}
 
+	/// <summary>
+	/// Runs <paramref name="walk"/> over <paramref name="state"/> on a stack of its own, waits for it and
+	/// answers with what it answered, throwing what it threw.
+	/// </summary>
+	/// <remarks>
+	/// For a walk that gives back a value. Its arguments travel as one <paramref name="state"/> — a tuple
+	/// where there are several — so that the caller's lambda is <c>static</c>, as above.
+	/// </remarks>
+	public static TResult Deeper<TState, TResult>(TState state, Func<TState, TResult> walk)
+	{
+		var result = default(TResult)!;
+
+		Hand(() => result = walk(state));
+
+		return result;
+	}
+
 	/// <summary>The thread this one hands its walks to, while it is still there to take them.</summary>
 	[ThreadStatic]
 	static Worker? _worker;
@@ -111,7 +135,7 @@ static class SqlStack
 	/// <c>AsyncLocal</c> — and its cultures are captured at every hand-off and the walk runs under
 	/// them, and the thread goes back to its own afterwards, so nothing one caller set is seen by the
 	/// next. What does stay with the thread from one walk to the next is its thread-static state, which
-	/// in DotGram.Sql is the generated parsers' spare stores — kept per thread for reuse by design, so a
+	/// in these libraries is the generated parsers' spare stores — kept per thread for reuse by design, so a
 	/// thread that is reused is what they are for. Nothing here assumes a fresh thread.
 	/// </para>
 	/// <para>
@@ -164,7 +188,7 @@ static class SqlStack
 			var thread = new Thread(Loop, Size)
 			{
 				IsBackground = true,
-				Name         = "DotGram.Sql deep walk",
+				Name         = "DotGram deep walk",
 			};
 
 			thread.Start();

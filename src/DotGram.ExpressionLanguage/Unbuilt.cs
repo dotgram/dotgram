@@ -114,6 +114,10 @@ public static partial class ExpressionParser
 				if (Same(had, types))
 					return made;
 
+			// Its body is read again here, and a lambda in it is built from within that reading.
+			if (!WalkStack.Enough())
+				return WalkStack.Deeper((lambda: this, types), static state => state.lambda.Built(state.types));
+
 			var built = _build(types);
 
 			_natural.Add((types, built));
@@ -151,6 +155,10 @@ public static partial class ExpressionParser
 
 			public override Expression? Visit(Expression? node)
 			{
+				// As deep as the tree, which is as deep as the text.
+				if (!WalkStack.Enough())
+					return WalkStack.Deeper((finder: this, node), static state => state.finder.Visit(state.node));
+
 				return Found ? node : base.Visit(node);
 			}
 

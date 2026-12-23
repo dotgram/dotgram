@@ -97,6 +97,9 @@ static class JsonProjection
 	/// <summary>Whether a value reads the row, through the columns it names too: a column computed from a literal does not.</summary>
 	static bool DependsOnRow(BoundExpr value)
 	{
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(value, static state => DependsOnRow(state));
+
 		return value switch
 		{
 			BoundColumn column             => DependsOnRow(column.Column.Value),
