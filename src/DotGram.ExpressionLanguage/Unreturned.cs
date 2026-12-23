@@ -38,7 +38,7 @@ public static partial class ExpressionParser
 			var returned = Returned(target) ?? throw new InvalidOperationException(
 				$"The lambda converts to no '{target.Name}': it takes {_parameters.Length} parameter(s) of its own types.");
 
-			return Expression.Lambda(target, _body.Built(returned), _parameters);
+			return ExpressionParser.Lambda(target, _body.Built(returned), _parameters, null);
 		}
 
 		public override InvalidOperationException Refusal()

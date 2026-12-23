@@ -895,6 +895,10 @@ static partial class Build
 			/// </summary>
 			public Ast.Expression EventValue()
 			{
+				// One level for every bracket the text opens.
+				if (!WalkStack.Enough())
+					return Deeper(this, static reader => ((Tail)reader).EventValue());
+
 				if (TakePunctuation("("))
 				{
 					var inner = EventValue();
@@ -945,6 +949,10 @@ static partial class Build
 
 			Ast.EventPredicate Factor()
 			{
+				// Every way back into a predicate — a NOT, a bracket — passes here.
+				if (!WalkStack.Enough())
+					return Deeper(this, static reader => ((Tail)reader).Factor());
+
 				return Take("NOT") ? new Ast.EventPredicate.Not(Factor()) : Term();
 			}
 

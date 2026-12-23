@@ -244,7 +244,17 @@ static partial class Build
 			internal Func<object, DotGram.Sql.Ast.Statement>? Pending { get; init; }
 
 			/// <summary>The record the rule gathered, under which a gap in the statement is said.</summary>
-			public string Record => Given is Build.Given given ? given.Record : NameOf(Given);
+			public string Record
+			{
+				get
+				{
+					// What it was given may be named by what that was given in turn.
+					if (!WalkStack.Enough())
+						return Deeper(this, static built => ((Built)built).Record);
+
+					return Given is Build.Given given ? given.Record : NameOf(Given);
+				}
+			}
 
 			/// <summary>
 			/// Equal where both hold equal statements, or gaps that say the same; one held until it is carried

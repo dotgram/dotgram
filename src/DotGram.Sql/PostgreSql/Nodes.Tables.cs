@@ -298,6 +298,10 @@ static partial class Nodes
 
 	static bool IsArithmetic(Expression value)
 	{
+		// A sign before a sign before a value, as many as the text writes: `DEFAULT - - - 1`.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper(value, static state => IsArithmetic(state));
+
 		return value switch
 		{
 			Expression.AtTimeZone or Expression.Collate or Expression.Comparison or Expression.IsDistinct or Expression.IsDocument or Expression.IsNull

@@ -416,7 +416,7 @@ public sealed class StackDepthTests
 	{
 		var deeper = typeof(SqlStandardParser).Assembly.GetType("DotGram.WalkStack")!
 			.GetMethods(BindingFlags.Public | BindingFlags.Static)
-			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters().Length == 3)
+			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters() is [_, _, { ParameterType.Name: "Action`2" }])
 			.MakeGenericMethod(typeof(ManualResetEventSlim), typeof(ManualResetEventSlim));
 
 		var reached  = new ManualResetEventSlim();
@@ -842,7 +842,7 @@ public sealed class StackDepthTests
 	{
 		return SqlStackType
 			.GetMethods(BindingFlags.Public | BindingFlags.Static)
-			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters().Length == 3)
+			.Single(method => method.Name == "Deeper" && method.GetGenericArguments().Length == 2 && method.GetParameters() is [_, _, { ParameterType.Name: "Action`2" }])
 			.MakeGenericMethod(first, second);
 	}
 

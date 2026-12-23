@@ -73,19 +73,44 @@ public sealed class WriterRecursionTests
 	[Theory]
 	[InlineData("DotGram.ExpressionLanguage")]
 	[InlineData("DotGram.QueryLanguage")]
+	[InlineData("DotGram.Sql")]
 	public void Every_cycle_of_calls_in_a_package_passes_a_stack_check(string package)
 	{
-		var token = TestContext.Current.CancellationToken;
-
 		var (compilation, trees) = Compiled(package);
 		var (cycling, methods)   = Scan(compilation, trees, static type => type is { DeclaringSyntaxReferences.Length: > 0 });
+
+		var bounded = Bounded.GetValueOrDefault(package, []);
 
 		Assert.True(methods > 100, $"{methods} methods found in {package}: the scan is reading the wrong thing");
 
 		Assert.True(
-			cycling.Count == 0,
-			$"{package} can reach these again without a stack check: {string.Join(", ", cycling)}");
+			cycling.Count == bounded.Length && cycling.All(bounded.Contains),
+			$"{package} can reach these again without a stack check: {string.Join(", ", cycling.Except(bounded))}; " +
+			$"no longer cycling, to be taken off the list: {string.Join(", ", bounded.Except(cycling))}");
 	}
+
+	/// <summary>
+	/// The cycles a package may keep without a stack check, because something other than the text's depth bounds them.
+	/// </summary>
+	static readonly Dictionary<string, string[]> Bounded = new()
+	{
+		["DotGram.Sql"] =
+		[
+			// A script's `:r` includes: the reader refuses an include more than 32 files deep.
+			"Command(ScriptOrigin, Int32, Int32)",
+			"Include(Line, Int32)",
+			"ReadSource(ScriptOrigin, Int32)",
+
+			// The walker over the shapes of the tree's own types — a list of lists of nodes — not over a tree read.
+			"Gather(Object, List)",
+			"Holds(Type)",
+
+			// A column's tail as the grammar reads it holds options and constraints, never another column: one level.
+			"Kept(Clause)",
+			"Nameless(Clause)",
+			"Typed(Clause)",
+		],
+	};
 
 	/// <summary>
 	/// The scan finds a cycle wherever one can be written: through a local function calling itself or

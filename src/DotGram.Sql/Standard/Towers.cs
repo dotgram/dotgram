@@ -319,6 +319,10 @@ static class Towers
 
 	static Expression Follow(Expression value, Expression? after)
 	{
+		// One level for every COLLATE written after another.
+		if (!WalkStack.Enough())
+			return WalkStack.Deeper((value, after), static state => Follow(state.value, state.after));
+
 		return after switch
 		{
 			null => value,

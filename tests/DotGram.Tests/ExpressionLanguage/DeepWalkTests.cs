@@ -55,6 +55,44 @@ public sealed class DeepWalkTests
 		Assert.Equal(worth, match.Value!.ReturnType);
 	}
 
+	/// <summary>
+	/// A type nested as deep as the text, which the runtime walks in native code when it binds the lambda's delegate, is
+	/// bound on a thread with 256 KiB of stack. Each row ended the process there at five thousand levels; the flat tuple
+	/// nests its twenty thousand elements seven to a level.
+	/// </summary>
+	/// <remarks>
+	/// The type is never named here and the lambda never compiled: both are the runtime's recursion over the type too.
+	/// </remarks>
+	[Theory]
+	[InlineData("tuples inside tuples")]
+	[InlineData("lists inside lists")]
+	[InlineData("a flat tuple of twenty thousand")]
+	public void A_deep_type_is_bound_on_a_small_stack(string nest)
+	{
+		var text  = Typed(nest);
+		var match = default(ExpressionParser.Match<LambdaExpression>);
+
+		var failed = OnSmallStack(() => match = ExpressionParser.TryParse(text, typeof(Box).Assembly));
+
+		Assert.Null(failed);
+		Assert.True(match.IsSuccess, $"{nest}: refused: {(match.IsSuccess ? "" : match.Error)}");
+		Assert.True(match.Value!.ReturnType.IsGenericType, nest);
+	}
+
+	/// <summary>The text of a type nest: five thousand levels, or twenty thousand elements in one tuple.</summary>
+	static string Typed(string nest)
+	{
+		const int levels = 5_000;
+
+		return nest switch
+		{
+			"tuples inside tuples"            => "(int x) => " + Repeated("(x, ", levels) + "x" + Repeated(")", levels),
+			"lists inside lists"              => "using System.Collections.Generic; (int x) => default(" + Repeated("List<", levels) + "int" + Repeated(">", levels) + ")",
+			"a flat tuple of twenty thousand" => "(int x) => (x" + Repeated(", x", Depth - 1) + ")",
+			_                                 => throw new ArgumentOutOfRangeException(nameof(nest), nest, null),
+		};
+	}
+
 	/// <summary>The text of a nest, <see cref="Depth"/> levels deep.</summary>
 	static string Text(string nest)
 	{
