@@ -1578,7 +1578,7 @@ sealed partial class Machine
 			if (!extent)
 			{
 				yield return machine.Materializing(
-					$"{machine.DirectMaterializer}(ways, text, values, ways.Last, default" +
+					$"{machine.WholeMaterializer}(ways, text, values, ways.Last, default" +
 					$"{machine.InputArgument}{machine.TokensArgument}{machine.ContextArgument}{machine.ReadingArgument});");
 			}
 

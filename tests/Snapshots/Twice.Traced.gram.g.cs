@@ -1707,7 +1707,7 @@ namespace DotGram.Snapshots
 						return end;
 					}
 
-					MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+					MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 					value = values.V0[ways.Last].Value;
 
 					return end;
@@ -1743,7 +1743,7 @@ namespace DotGram.Snapshots
 						return end;
 					}
 
-					MaterializeDirect_DotGram(ways, text, values, ways.Last, default);
+					MaterializeDirectWhole_DotGram(ways, text, values, ways.Last, default);
 					value = values.V0[ways.Last].Value;
 
 					return end;
@@ -1756,6 +1756,217 @@ namespace DotGram.Snapshots
 			}
 
 			static void MaterializeDirect_DotGram(Ways_DotGram ways, global::System.ReadOnlySpan<char> text, DirectValues_DotGram values, int root, Ways_DotGram.Snapshot since, int roots = -1, long rootSlots = 0)
+			{
+				var from  = since.LogCount;
+				var first = since.Records;
+
+				if (values.Indexed > ways.Built)
+				{
+					values.Indexed   = ways.Built;
+					values.IndexedAt = values.Starts[ways.Built];
+				}
+
+				values.Room(ways.Records, live: false, from: first);
+
+				var log   = ways.Log;
+				var built = values.Built;
+
+				global::System.Array.Clear(built, ways.Built, ways.Records - ways.Built);
+
+				var starts  = values.Starts;
+				var pending = values.Pending;
+				var listed  = values.Indexed;
+
+				for (var at = values.IndexedAt; at < ways.LogCount; at += log[at])
+					starts[listed++] = at;
+				#if DOTGRAM_COUNTS
+				Ways_DotGram.CountListed += listed - values.Indexed;
+				#endif
+				values.Indexed   = listed;
+				values.IndexedAt = ways.LogCount;
+
+				var count = 0;
+
+				if (roots < 0)
+					MaterializeDirectReach_DotGram(built, pending, ref count, root);
+				else
+				{
+					for (var at = roots; at < ways.RefsCount; at += 3)
+						if ((rootSlots & (1L << ways.Refs[at])) != 0) MaterializeDirectReach_DotGram(built, pending, ref count, ways.Refs[at + 1]);
+				}
+
+				for (var next = 0; next < count; next++)
+				{
+					var at   = starts[pending[next]];
+					var read = at + 2;
+
+					switch (log[at + 1])
+					{
+						case 0:
+						{
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							for (var item = 0; item < log[read]; item++)
+							{
+								MaterializeDirectReach_DotGram(built, pending, ref count, log[read + 1 + item]);
+							}
+							read += 1 + log[read];
+							break;
+						}
+						case 1:
+						{
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 2:
+						{
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 3:
+						{
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+						case 4:
+						{
+							read += 2;
+							break;
+						}
+						case 5:
+						{
+							if (log[read] >= 0) MaterializeDirectReach_DotGram(built, pending, ref count, log[read]);
+							read++;
+							break;
+						}
+					}
+				}
+
+				#if DOTGRAM_COUNTS
+				Ways_DotGram.CountListed += count;
+				Ways_DotGram.CountWalks++;
+				#endif
+
+				if (count > 1)
+				{
+					var low  = pending[0];
+					var high = low;
+
+					for (var next = 1; next < count; next++)
+					{
+						var slot = pending[next];
+
+						if (slot < low)
+							low = slot;
+						else if (slot > high)
+							high = slot;
+					}
+
+					if (high - low < count * 16)
+					{
+						var live = values.Live;
+
+						global::System.Array.Clear(live, low, high - low + 1);
+
+						for (var next = 0; next < count; next++)
+							live[pending[next]] = true;
+
+						var placed = 0;
+
+						for (var slot = low; slot <= high; slot++)
+						{
+							if (live[slot])
+								pending[placed++] = slot;
+						}
+					}
+					else
+						global::System.Array.Sort(pending, 0, count);
+				}
+
+				var values0 = values.V0;
+
+				for (var next = 0; next < count; next++)
+				{
+					var slot = pending[next];
+					var at   = starts[slot];
+
+					var read  = at + 2;
+
+					switch (log[at + 1])
+					{
+						case 0:
+						{
+							var record0 = log[read++];
+							var captured0 = values0[record0].Value;
+
+							var count1 = log[read++];
+							var captured1 = (count1 == 0 ? global::System.Array.Empty<int>() : new int[count1]);
+
+							for (var item = 0; item < count1; item++)
+							{
+								var record1 = log[read++];
+								captured1[item] = values0[record1].Value;
+							}
+
+							values0[slot].Value = New_DotGram_Sum(captured0!, captured1!);
+							break;
+						}
+						case 1:
+						{
+							var record0 = log[read++];
+							int? captured0 = record0 < 0 ? default(int?) : values0[record0].Value;
+
+							values0[slot].Value = New_DotGram_Term((int)captured0!);
+							break;
+						}
+						case 2:
+						{
+							var record1 = log[read++];
+							int? captured1 = record1 < 0 ? default(int?) : values0[record1].Value;
+
+							var record2 = log[read++];
+							int? captured2 = record2 < 0 ? default(int?) : values0[record2].Value;
+
+							values0[slot].Value = New1_DotGram_Term((int)captured1!, (int)captured2!);
+							break;
+						}
+						case 3:
+						{
+							var record1 = log[read++];
+							int? captured1 = record1 < 0 ? default(int?) : values0[record1].Value;
+
+							values0[slot].Value = New2_DotGram_Term((int)captured1!);
+							break;
+						}
+						case 4:
+						{
+							var from0 = log[read++];
+							var to0   = log[read++];
+							var captured0 = from0 < 0 ? string.Empty : text.Slice(from0, to0 - from0).ToString();
+
+							values0[slot].Value = New_DotGram_Digits(captured0!);
+							break;
+						}
+						case 5:
+						{
+							var record0 = log[read++];
+							var captured0 = values0[record0].Value;
+
+							values0[slot].Value = New_DotGram_More(captured0!);
+							break;
+						}
+					}
+				}
+
+				ways.Built = ways.Records;
+			}
+
+			static void MaterializeDirectWhole_DotGram(Ways_DotGram ways, global::System.ReadOnlySpan<char> text, DirectValues_DotGram values, int root, Ways_DotGram.Snapshot since, int roots = -1, long rootSlots = 0)
 			{
 				var from  = since.LogCount;
 				var first = since.Records;
@@ -1924,6 +2135,15 @@ namespace DotGram.Snapshots
 				}
 
 				ways.Built = ways.Records;
+			}
+
+			static void MaterializeDirectReach_DotGram(bool[] built, int[] pending, ref int count, int slot)
+			{
+				if (built[slot])
+					return;
+
+				built[slot] = true;
+				pending[count++] = slot;
 			}
 
 			static bool RecognizeGuard0_DotGram(int first) =>
@@ -5187,6 +5407,9 @@ namespace DotGram.Snapshots
 				internal bool[] Live   = new bool[16];
 				internal int[]  Starts = new int[16];
 				internal bool[] Built  = new bool[16];
+				internal int[]  Pending = new int[16];
+				internal int Indexed;
+				internal int IndexedAt;
 				int _used;
 
 				[global::System.ThreadStatic]
@@ -5256,12 +5479,14 @@ namespace DotGram.Snapshots
 					global::System.Array.Clear(values.V0, 0, global::System.Math.Min(values._used, values.V0.Length));
 					global::System.Array.Clear(values.Built, 0, global::System.Math.Min(values._used, values.Built.Length));
 					values._used = 0;
+					values.Indexed   = 0;
+					values.IndexedAt = 0;
 
 					// Past the bound the store is not thrown away - that was a cliff
 					// and not a bound - it is kept while the work keeps wanting it, and handed
 					// to the collector once it stops (CSharpEmitter.Outsized). It is emptied
 					// first, above: what is kept is the room, never what was built in it.
-					if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length > 1048576)
+					if (0L + values.V0.Length + values.Live.Length + values.Starts.Length + values.Built.Length + values.Pending.Length > 1048576)
 					{
 						// The same question the ordinary slot asks below: is the room far larger than
 						// the use. The bound decides WHICH slot holds the store; it does not decide
@@ -5316,7 +5541,10 @@ namespace DotGram.Snapshots
 					if (Live.Length < count)
 					{
 						Live   = new bool[global::System.Math.Max(count, Live.Length * 2)];
-						Starts = new int[Live.Length];
+						var starts = new int[Live.Length];
+						global::System.Array.Copy(Starts, starts, Starts.Length);
+						Starts  = starts;
+						Pending = new int[Live.Length];
 						var built = new bool[Live.Length];
 						global::System.Array.Copy(Built, built, Built.Length);
 						Built  = built;
