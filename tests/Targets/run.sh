@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The target runtimes' own tests: the JavaScript runtime under node's test runner, its .d.ts checked by
 # tsc through a plain-JavaScript consumer, the C runtime built with every warning an error and the
-# sanitizers on, and the C header compiled as C++ too, as a C++ wrapper will include it. Needs node 22
-# and gcc/g++; CI runs it in the ir-prototype job.
+# sanitizers on (threads asking one match at once under the thread sanitizer), and the C header compiled as C++ too, as a C++ wrapper will include it. Needs node 22
+# and gcc/g++; CI runs it in the ir-prototype job, on every push that touches it and every night.
 #
 #     [DOTGRAM_TSC=<typescript>/bin/tsc] tests/Targets/run.sh
 #
@@ -32,6 +32,9 @@ flags=(-std=c11 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror -g -O1 -f
 
 gcc "${flags[@]}" -I "$c" -o "$out/runtime_test" "$here/C/runtime_test.c" "$c/dotgram.c"
 "$out/runtime_test" "$here/refusal-words.txt"
+
+gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -g -O1 -fsanitize=thread -I "$c" -o "$out/threads_test" "$here/C/threads_test.c" "$c/dotgram.c" -lpthread
+"$out/threads_test"
 
 printf '#include "dotgram.h"\nint main() { dotgram_match_free(nullptr); return 0; }\n' > "$out/header.cpp"
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -I "$c" -c -o "$out/header.o" "$out/header.cpp"

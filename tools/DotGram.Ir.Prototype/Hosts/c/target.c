@@ -96,7 +96,7 @@ static dotgram_match *try_parse_utf8(Parser *P, const char *bytes, size_t length
 
 	if (!dotgram_text_from_utf8(arena, bytes, length, &text, &bad))
 	{
-		if (bad > length)
+		if (bad == SIZE_MAX)
 		{
 			dotgram_arena_free(arena);
 			return NULL;

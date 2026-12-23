@@ -7,13 +7,13 @@
 //   node <strip types> target.ts <parser.ts> <host.ts> <entry> <rule> <batch>
 //
 // Of each input: O the outcome, P the position, N the length, then V the value as the host writes
-// it, or E the error, W what the prototype's own renderer says over the same sets, and X the thrown
+// it, or E the error, S the sets said by number (the mark of a cut list as -3), and X the thrown
 // message - each text as its UTF-16 code units in hex.
 
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { Runtime, message } from "./runtime.ts";
+import { Runtime } from "./runtime.ts";
 
 const [parserPath, hostPath, entry, rule, batchPath] = process.argv.slice(2);
 
@@ -23,8 +23,8 @@ const target = await import(pathToFileURL(process.cwd() + "/dotgram-runtime.js")
 
 const P = new Runtime();
 
-// What the prototype's own renderer says of the last refusal: the words the runtime's are held to.
-let prototypeWords = "";
+// The sets the last refusal said, by number: TargetRuntimeTests has the C# parser's renderer say them.
+let lastSaid: number[] = [];
 
 // What the printed entry of a publication does: the door, a quiet reading, and where it refuses a
 // second reading for what the refusal says, with nothing built.
@@ -50,7 +50,7 @@ function tryParse(input: unknown): any
 	const starved = P.outOfInput === P.refusedAt + 1 || P.refusedAt >= text.length;
 	const said    = P.said.filter((one: number) => one !== -2);
 
-	prototypeWords = message(said, parser.items, starved ? "Expected more input." : "Input does not match '" + rule + "'.");
+	lastSaid = said;
 
 	return target.refusal(P.refusedAt, starved, said, parser.items, rule);
 }
@@ -93,7 +93,7 @@ for (let i = 0; i < count; i++)
 		out.push("V " + hex(render(match.value)));
 	else
 	{
-		out.push("E " + hex(match.error), "W " + hex(prototypeWords));
+		out.push("E " + hex(match.error), "S " + lastSaid.join(","));
 
 		try
 		{

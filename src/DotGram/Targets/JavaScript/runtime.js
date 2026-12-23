@@ -10,6 +10,9 @@
 // a <script type="module">, and in node by import or by require. runtime.d.ts says the types of what
 // a user holds: Match, its outcomes and ParseError. The rest is exported for the printed parsers
 // beside it, which import it, and is not declared there: no contract with users.
+//
+// In node, a .js ES module under a package.json without "type": "module" loads with a warning, and
+// under "type": "commonjs" not at all; there the generator writes the same files as .mjs.
 
 // The marks an expected item may carry, as the C# parser's tables write them: characters no grammar
 // can write. A rule's own words (`on fail "…"`) begin with OWN_WORDS; a guard that said no begins
@@ -79,7 +82,10 @@ export class Match
 		return this.#error;
 	}
 
-	/** The outcome and where, then the value or why there is none: `Success at 0: …`, `NoMatch at 7: Expected …`. */
+	/**
+	 * The outcome and where, then the value or why there is none: `Success at 0: …`, `NoMatch at 7: Expected …`.
+	 * The value is written as JavaScript's String writes it (`true`, `1e+21`), not as C# formats it (`True`, `1E+21`).
+	 */
 	toString()
 	{
 		const said = this.outcome + " at " + this.position;
@@ -130,7 +136,8 @@ export function textOf(input)
 /**
  * A refusal as the reading recorded it, made a match: where it stopped, whether it ran out of input
  * there, the sets said there by number (CUT_SET for the mark of a cut list), the parser's sets by
- * number, and the rule a refusal that names nothing is said not to match.
+ * number, and the rule a refusal that names nothing is said not to match. Trusts its caller, a
+ * printed parser: every number is in the table or is CUT_SET.
  */
 export function refusal(position, starved, said, sets, rule)
 {
@@ -172,12 +179,10 @@ export function refusalWords(sets, otherwise)
 			return item.substring(1);
 
 	// The mark of a cut list is no thing wanted: the sentence says there were more.
+	// Each thing once, in the order first said; a Set keeps it linear, as the C# parser's hash set does
+	// for a refusal where every keyword of a language tied.
 	const cut   = expected.includes(CUT);
-	const named = [];
-
-	for (const item of expected)
-		if (item !== CUT && !named.includes(item))
-			named.push(item);
+	const named = [...new Set(expected.filter(item => item !== CUT))];
 
 	if (named.length === 0)
 		return "Expected many alternatives, among others.";
@@ -213,11 +218,7 @@ function unguarded(expected)
 		if (item.length > 1 && item[0] === GUARD && item[1] === OWN_WORDS)
 			return [item.substring(1)];
 
-	const seen = [];
-
-	for (const item of expected)
-		if (item.length > 0 && item[0] === GUARD && !seen.includes(item))
-			seen.push(item);
+	const seen = [...new Set(expected.filter(item => item.length > 0 && item[0] === GUARD))];
 
 	return [OWN_WORDS + seen.map(item => item.substring(1)).join(" or ") + " said no."];
 }

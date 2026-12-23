@@ -17,7 +17,12 @@
    dotgram_match_free, releases all of it; nothing a match hands out outlives it. The input itself
    is the caller's and is not kept: a value that wants text copies it into the arena.
 
-   C11; no compiler extension in this header. */
+   Threads. A match may be read from several threads at once, error and message included: they are
+   built by the first thread that asks and published atomically, so the getters take a pointer that
+   is not const only because of that first build. Distinct matches share nothing. Freeing a match
+   while another thread reads it is the caller's to prevent, as with any object.
+
+   C11 with its atomics (<stdatomic.h>, in dotgram.c only); no compiler extension in this header. */
 
 #ifndef DOTGRAM_H
 #define DOTGRAM_H
@@ -75,7 +80,7 @@ typedef struct dotgram_text
 
 /* UTF-8 turned into UTF-16 in the arena. 1 where it is well-formed (RFC 3629: no overlong form, no
    surrogate, nothing past U+10FFFF); 0 where it is not, with *bad the byte offset where it stops
-   being so, or where there is no memory, with *bad set to length + 1. */
+   being so (always below length), or where there is no memory, with *bad set to SIZE_MAX. */
 int dotgram_text_from_utf8(dotgram_arena *arena, const char *bytes, size_t length, dotgram_text *text, size_t *bad);
 
 /* How many bytes the first `position` units of a text take in UTF-8: a position given back to a
@@ -142,7 +147,11 @@ typedef struct dotgram_set
 /* A success, taking the arena. NULL where there is no memory; the arena is freed then. */
 dotgram_match *dotgram_match_success(dotgram_arena *arena, void *value, size_t position, size_t length);
 
-/* A refusal as the reading recorded it, taking the arena: where it stopped (in the caller's units),
+/* What these trust, being called by printed parsers only: the table of sets and the rule outlive the
+   match (they are the printed parser's own constants), every number said is in the table or is
+   DOTGRAM_CUT_SET, and the rule is not NULL. Nothing here checks it.
+
+   A refusal as the reading recorded it, taking the arena: where it stopped (in the caller's units),
    whether it ran out of input there, the sets said there by number in the parser's table (the
    numbers are copied; DOTGRAM_CUT_SET for the mark of a cut list), and the rule a refusal that names
    nothing is said not to match (a string that outlives the match: a literal of the printed parser).

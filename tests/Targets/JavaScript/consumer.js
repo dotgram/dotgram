@@ -6,7 +6,7 @@
 // runtime.test.js runs it over matches and an error runtime.js made, asserting that every field the
 // .d.ts declares is there and of the kind it says.
 
-import { ParseError } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
+import { Match, ParseError } from "../../../src/DotGram/Targets/JavaScript/runtime.js";
 
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Match<number[]>} Numbers */
 /** @typedef {import("../../../src/DotGram/Targets/JavaScript/runtime.js").Outcome} Outcome */
@@ -23,6 +23,7 @@ export function consume(ok, matches, parse)
 
 	for (const match of matches)
 	{
+		ok(match instanceof Match, "a match is a Match");
 		ok(outcomes.includes(match.outcome), "outcome is one of three");
 		ok(typeof match.isSuccess === "boolean", "isSuccess is a boolean");
 		ok(typeof match.position === "number", "position is a number");

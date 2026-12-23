@@ -40,6 +40,12 @@ export interface Refusal
 /** What a publication answers with: the value, or why there is none. `isSuccess` or `outcome` tells which, and narrows `value`. */
 export type Match<T> = Success<T> | Refusal;
 
+/** The class of every match: `m instanceof Match` holds for what a publication answers. Not constructed by users. */
+export declare const Match: {
+	readonly prototype: Match<unknown>;
+	[Symbol.hasInstance](value: unknown): value is Match<unknown>;
+};
+
 /** What a publication's throwing form throws: the refusal's sentence, with where it was said. */
 export declare class ParseError extends SyntaxError
 {

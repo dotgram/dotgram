@@ -13,10 +13,15 @@ namespace DotGram.Ir.Prototype;
 /// <summary>
 /// The product's target runtimes (src/DotGram/Targets) end to end: the JSON grammar of DotGram.Web
 /// lowered and printed by this prototype, in JavaScript (as TypeScript with its types stripped) and
-/// in C, its readings answered through the runtimes' match, refusal sentence and thrown message, and
-/// every answer held to the shipped C# parser's: outcome, position, length, value, <c>Error</c> and
-/// the <c>FormatException</c> message, over nst/JSONTestSuite and inputs with text beyond ASCII. The
-/// C parser is read from UTF-8, its positions in bytes, and from UTF-16, in units.
+/// in C, its readings answered through the runtimes' match, refusal sentence and thrown message, over
+/// nst/JSONTestSuite and inputs with text beyond ASCII. Outcome, position, length and value are held
+/// to the shipped C# parser's everywhere. The words of a refusal are held to what the C# parser's own
+/// <c>Match&lt;T&gt;.Error</c> says over the sets the reading recorded, everywhere; to the shipped parser's
+/// words where the tree records the sets that parser does (all but <see cref="WordedOtherwise"/>); and
+/// the thrown message to the words with where. The C parser is read from UTF-8, its positions in bytes,
+/// and from UTF-16, in units; the suite's files that are not UTF-8 are refused where .NET's strict
+/// decoder stops. The cases of tests/Targets/refusal-words.txt, which the runtimes' own tests read, are
+/// held to the C# parser's words too.
 /// </summary>
 /// <remarks>
 /// What prints and reads here is the prototype's: its printer and its runtime under the product's
@@ -121,12 +126,12 @@ public sealed class TargetRuntimeTests
 
 	/// <summary>
 	/// The answers a driver wrote, an input each, from its lines that begin with <paramref name="prefix"/> and one letter;
-	/// the words the prototype's own renderer said beside each, where the driver says them (W).
+	/// the sets each refusal said, by number, where the driver says them (S).
 	/// </summary>
-	static (List<Answer> Answers, List<string?> Words) Answers(string output, string prefix, Func<string, string> text, Func<string, string> value)
+	static (List<Answer> Answers, List<int[]?> Said) Answers(string output, string prefix, Func<string, string> text, Func<string, string> value)
 	{
 		var answers = new List<Answer>();
-		var words   = new List<string?>();
+		var said    = new List<int[]?>();
 		var fields  = new Dictionary<char, string>();
 
 		foreach (var line in output.Split('\n'))
@@ -145,14 +150,37 @@ public sealed class TargetRuntimeTests
 					fields.TryGetValue('E', out var error) ? text(error) : null,
 					fields.TryGetValue('X', out var message) ? text(message) : null));
 
-				words.Add(fields.TryGetValue('W', out var said) ? text(said) : null);
+				said.Add(fields.TryGetValue('S', out var sets)
+					? [.. sets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(static one => int.Parse(one, CultureInfo.InvariantCulture))]
+					: null);
 				fields.Clear();
 			}
 			else if (line.Length > prefix.Length + 2 && line.StartsWith(prefix, StringComparison.Ordinal) && line[prefix.Length + 1] == ' ' && (prefix.Length > 0 || line[0] != 'U'))
 				fields[line[prefix.Length]] = line[(prefix.Length + 2)..];
 		}
 
-		return (answers, words);
+		return (answers, said);
+	}
+
+	/// <summary>The C# parser's Match&lt;T&gt;, as DotGram.Web's generated code declares it (internal), and its refusal's factory.</summary>
+	static readonly MethodInfo Failed =
+		typeof(JsonValue).Assembly.GetTypes().First(static type => type.Name == "Match`1" && type.Namespace == "DotGram.Web")
+			.MakeGenericType(typeof(object))
+			.GetMethod("Failed", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+
+	/// <summary>What the C# parser's <c>Match&lt;T&gt;.Error</c> says over sets as its tables write them, said in this order.</summary>
+	static string CSharpWords(bool starved, string rule, IEnumerable<string[]> sets)
+	{
+		var outcome = Enum.Parse(Failed.GetParameters()[0].ParameterType, starved ? "Starved" : "NoMatch");
+		var match   = Failed.Invoke(null, [outcome, starved ? "Expected more input." : "Input does not match '" + rule + "'.", 0L, null, sets.ToArray()])!;
+
+		return (string)match.GetType().GetProperty("Error")!.GetValue(match)!;
+	}
+
+	/// <summary>The sets a reading said, by number in the program's table, as the C# parser's tables write them.</summary>
+	static IEnumerable<string[]> SetsOf(IrProgram program, int[] said)
+	{
+		return said.Select(one => one == -3 ? ["\u0001"] : program.ExpectedItems[one].ToArray());
 	}
 
 	/// <summary>
@@ -167,7 +195,10 @@ public sealed class TargetRuntimeTests
 
 		for (var i = 0; i < expected.Count; i++)
 		{
-			var held = words is null || words(i) ? expected[i] : expected[i] with { Error = actual[i].Error, Message = actual[i].Message };
+			// Where the words are not held, the thrown message still is: the words said, with where.
+			var held = words is null || words(i) || actual[i].Error is null
+				? expected[i]
+				: expected[i] with { Error = actual[i].Error, Message = Said(actual[i].Error!, expected[i].Position) };
 
 			if (held != actual[i])
 				wrong.Add($"{target}, {corpus[i].Name}: expected {held}, answered {actual[i]}");
@@ -182,14 +213,14 @@ public sealed class TargetRuntimeTests
 	/// (StringText, NumberText, Hexdig) and keeps quiet about trivia and a lexeme's optional tail. The
 	/// decisions that word it are the C# printer's (its reader and engine machines) and reach the tree with
 	/// the reader printed through it and the first families printed from it; then this goes to 0. Until then
-	/// the runtimes are held to the prototype's own renderer over the same sets, and the count is pinned.
+	/// these words are held to the C# parser's renderer over the tree's sets, and the count is pinned.
 	/// </summary>
 	const int WordedOtherwise = 134;
 
 	/// <summary>The JavaScript answers, read once for both tests: the C runtime's words are held to them.</summary>
-	static readonly Lazy<(List<Answer> Answers, List<string?> Words)> JavaScript = new(ReadInJavaScript);
+	static readonly Lazy<(List<Answer> Answers, List<int[]?> Said)> JavaScript = new(ReadInJavaScript);
 
-	static (List<Answer> Answers, List<string?> Words) ReadInJavaScript()
+	static (List<Answer> Answers, List<int[]?> Said) ReadInJavaScript()
 	{
 		var (node, environment) = Slices.Node;
 		var corpus    = Corpus();
@@ -219,17 +250,83 @@ public sealed class TargetRuntimeTests
 	{
 		var corpus            = Corpus();
 		var expected          = corpus.Select(static one => Reference(one.Text)).ToList();
-		var (answers, words)  = JavaScript.Value;
+		var (answers, said)   = JavaScript.Value;
+		var refusals          = 0;
 
-		// The runtime's words over the sets the reading recorded: the prototype's renderer's, every one.
+		// The runtime's words over the sets the reading recorded: the C# parser's renderer's over the same, every one.
 		for (var i = 0; i < corpus.Count; i++)
-			Assert.True(answers[i].Error == words[i], $"{corpus[i].Name}: the runtime says {answers[i].Error}, the prototype {words[i]}");
+		{
+			if (answers[i].Error is null)
+				continue;
+
+			var words = CSharpWords(answers[i].Outcome == "Starved", Rule, SetsOf(Json, said[i]!));
+
+			Assert.True(answers[i].Error == words, $"{corpus[i].Name}: the runtime says {answers[i].Error}, C# says {words}");
+			refusals++;
+		}
+
+		Assert.True(refusals > 150, "refusals in the corpus: " + refusals.ToString(CultureInfo.InvariantCulture));
 
 		// And everything else the shipped parser's; its words where the tree records the sets it does.
 		var otherwise = Enumerable.Range(0, corpus.Count).Where(i => answers[i].Error != expected[i].Error).ToList();
 
 		Same(corpus, expected, answers, "JavaScript", i => !otherwise.Contains(i));
 		Assert.Equal(WordedOtherwise, otherwise.Count);
+	}
+
+	/// <summary>
+	/// The cases the runtimes' own tests read (tests/Targets/refusal-words.txt: guards, a rule's and a guard's own
+	/// words, cut lists, repeats) said by the C# parser's renderer: the words they hold the runtimes to are C#'s.
+	/// </summary>
+	[Fact]
+	public void TheRuntimesRefusalCasesAreTheCSharpParsersWords()
+	{
+		var lines = File.ReadAllLines(Path.Combine(Graphs.Repository, "tests", "Targets", "refusal-words.txt"));
+		var sets  = new List<string[]>();
+		var cases = 0;
+
+		string? rule    = null;
+		var     starved = false;
+
+		for (var at = 0; at < lines.Length; at++)
+		{
+			var line = lines[at];
+
+			if (line.StartsWith('#') || line.Length == 0)
+				continue;
+
+			var fields = line.Split('\t');
+
+			switch (fields[0])
+			{
+				case "set":
+					sets.Add([.. fields.Skip(1).Select(static item => item.Replace("\\2", "\u0002").Replace("\\0", "\u0000"))]);
+					break;
+
+				case "cut":     sets.Add(["\u0001"]); break;
+				case "rule":    rule    = fields[1];   break;
+				case "starved": starved = true;        break;
+
+				case "words":
+				{
+					var words = CSharpWords(starved, rule ?? "", sets);
+
+					Assert.True(words == fields[1], $"refusal-words.txt line {at + 1}: C# says {words}");
+
+					sets    = [];
+					rule    = null;
+					starved = false;
+					cases++;
+					break;
+				}
+
+				default:
+					Assert.Fail($"refusal-words.txt line {at + 1}: {line}");
+					break;
+			}
+		}
+
+		Assert.True(cases >= 17, "cases: " + cases.ToString(CultureInfo.InvariantCulture));
 	}
 
 	[Fact]

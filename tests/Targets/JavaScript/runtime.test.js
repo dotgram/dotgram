@@ -158,3 +158,14 @@ test("what runtime.d.ts declares is there, of the kind it says", () =>
 
 	consume((condition, what) => assert.ok(condition, what), [Match.success([1, 2], 0, 5), refused], () => valueOrThrow(refused));
 });
+
+test("past sixteen items each is said once, in the order first said, in linear time", () =>
+{
+	const texts  = Array.from({ length: 16000 }, (_, i) => "k" + i);
+	const twice  = texts.flatMap(text => [text, text]);
+	const named  = refusal(0, false, [0], [twice], "R").error;
+	const guards = refusal(0, false, [0], [twice.map(text => "\u0002" + text)], "R").error;
+
+	assert.equal(named, "Expected " + texts.slice(0, -1).join(", ") + " or " + texts[texts.length - 1] + ".");
+	assert.equal(guards, texts.join(" or ") + " said no.");
+});

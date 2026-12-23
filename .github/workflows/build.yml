@@ -370,6 +370,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The job runs a tool fetched from npm (The target runtimes): no token left in .git/config.
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:

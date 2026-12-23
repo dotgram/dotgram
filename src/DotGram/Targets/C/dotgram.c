@@ -1,6 +1,7 @@
 /* The C runtime of dotgram's parsers: what dotgram.h declares. Hand-written, once for every grammar.
    C11, the standard library only. */
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -126,7 +127,7 @@ int dotgram_text_from_utf8(dotgram_arena *arena, const char *bytes, size_t lengt
 
 	if (units == NULL)
 	{
-		*bad = length + 1;
+		*bad = SIZE_MAX;
 		return 0;
 	}
 
@@ -264,9 +265,10 @@ struct dotgram_match
 	const char        *rule;
 	int                notText;
 
-	/* The sentences, once asked for. */
-	char *error;
-	char *message;
+	/* The sentences, once asked for: built apart from the arena by whichever thread asks first, and
+	   published with one compare-and-swap, so that threads asking one match at once are safe. */
+	_Atomic(char *) error;
+	_Atomic(char *) message;
 };
 
 static dotgram_match *made(dotgram_arena *arena, dotgram_outcome outcome, size_t position, size_t length, void *value)
@@ -280,6 +282,8 @@ static dotgram_match *made(dotgram_arena *arena, dotgram_outcome outcome, size_t
 	}
 
 	memset(match, 0, sizeof(dotgram_match));
+	atomic_init(&match->error, NULL);
+	atomic_init(&match->message, NULL);
 
 	match->arena    = arena;
 	match->outcome  = outcome;
@@ -359,26 +363,36 @@ void *dotgram_match_value(const dotgram_match *match)
 
 void dotgram_match_free(dotgram_match *match)
 {
-	if (match != NULL)
-		dotgram_arena_free(match->arena);
+	if (match == NULL)
+		return;
+
+	free(atomic_load_explicit(&match->error, memory_order_acquire));
+	free(atomic_load_explicit(&match->message, memory_order_acquire));
+	dotgram_arena_free(match->arena);
 }
 
 /* -- The sentence ------------------------------------------------------------------------------- */
 
-/* A string being written into the arena: grown by doubling, the old copies left to the arena. */
+/* A string being written: malloc'd and grown by doubling, never in the arena, which a thread may not
+   write while another reads the match. */
 typedef struct words
 {
-	dotgram_arena *arena;
-	char          *text;
-	size_t         length;
-	size_t         capacity;
-	int            failed;
+	char   *text;
+	size_t  length;
+	size_t  capacity;
+	int     failed;
 } words;
 
 static void say(words *out, const char *text, size_t length)
 {
 	if (out->failed)
 		return;
+
+	if (length > SIZE_MAX / 2 - out->length - 1)
+	{
+		out->failed = 1;
+		return;
+	}
 
 	if (out->length + length + 1 > out->capacity)
 	{
@@ -387,16 +401,13 @@ static void say(words *out, const char *text, size_t length)
 		while (capacity < out->length + length + 1)
 			capacity *= 2;
 
-		char *grown = dotgram_arena_alloc(out->arena, capacity);
+		char *grown = realloc(out->text, capacity);
 
 		if (grown == NULL)
 		{
 			out->failed = 1;
 			return;
 		}
-
-		if (out->length > 0)
-			memcpy(grown, out->text, out->length);
 
 		out->text     = grown;
 		out->capacity = capacity;
@@ -410,6 +421,18 @@ static void say(words *out, const char *text, size_t length)
 static void sayz(words *out, const char *text)
 {
 	say(out, text, strlen(text));
+}
+
+/* The string written, or NULL where memory ran out (and nothing kept). */
+static char *written(words *out)
+{
+	if (out->failed || out->text == NULL)
+	{
+		free(out->text);
+		return NULL;
+	}
+
+	return out->text;
 }
 
 static int same(const dotgram_item *one, const dotgram_item *other)
@@ -429,16 +452,97 @@ static int isCut(const dotgram_item *item)
 
 static const dotgram_item cutItem = { "", 0, DOTGRAM_ITEM_CUT };
 
+/* FNV-1a over an item's marks and text. */
+static size_t hashOf(const dotgram_item *item)
+{
+	uint64_t hash = 14695981039346656037u ^ item->marks;
+
+	for (uint32_t i = 0; i < item->length; i++)
+		hash = (hash ^ (unsigned char)item->text[i]) * 1099511628211u;
+
+	return (size_t)hash;
+}
+
+/* Of the items picked by `wanted`, each once, in the order they stand, moved to the front; how many.
+   A few are compared item by item; past that a hash table keeps it linear, as the C# parser does for
+   a refusal where every keyword of a language tied. 0 and *failed where there is no memory. */
+static size_t distinct(const dotgram_item **expected, size_t n, int (*wanted)(const dotgram_item *), int *failed)
+{
+	size_t kept = 0;
+
+	if (n <= 16)
+	{
+		for (size_t i = 0; i < n; i++)
+		{
+			if (!wanted(expected[i]))
+				continue;
+
+			int seen = 0;
+
+			for (size_t j = 0; j < kept && !seen; j++)
+				seen = same(expected[j], expected[i]);
+
+			if (!seen)
+				expected[kept++] = expected[i];
+		}
+
+		return kept;
+	}
+
+	size_t size = 32;
+
+	while (size < n * 2)
+		size *= 2;
+
+	const dotgram_item **table = calloc(size, sizeof(dotgram_item *));
+
+	if (table == NULL)
+	{
+		*failed = 1;
+		return 0;
+	}
+
+	for (size_t i = 0; i < n; i++)
+	{
+		if (!wanted(expected[i]))
+			continue;
+
+		size_t at   = hashOf(expected[i]) & (size - 1);
+		int    seen = 0;
+
+		while (table[at] != NULL && !seen)
+		{
+			seen = same(table[at], expected[i]);
+			at   = (at + 1) & (size - 1);
+		}
+
+		if (!seen)
+		{
+			table[at]        = expected[i];
+			expected[kept++] = expected[i];
+		}
+	}
+
+	free(table);
+
+	return kept;
+}
+
+static int isNamed(const dotgram_item *item)
+{
+	return !isCut(item);
+}
+
 /* The sentence a refusal is said in, over the sets recorded where it stopped: what the C# parser's
    Match<T>.Error says over the same items, word for word. NULL where there is no memory. */
-static char *spoken(dotgram_match *match)
+static char *spoken(const dotgram_match *match)
 {
-	words out = { match->arena, NULL, 0, 0, 0 };
+	words out = { NULL, 0, 0, 0 };
 
 	if (match->notText)
 	{
 		sayz(&out, "Input is not UTF-8.");
-		return out.failed ? NULL : out.text;
+		return written(&out);
 	}
 
 	/* The items of every set said, in order. */
@@ -447,7 +551,7 @@ static char *spoken(dotgram_match *match)
 	for (size_t i = 0; i < match->count; i++)
 		total += match->said[i] == DOTGRAM_CUT_SET ? 1 : match->sets[match->said[i]].count;
 
-	const dotgram_item **expected = total == 0 ? NULL : dotgram_arena_alloc(match->arena, total * sizeof(dotgram_item *));
+	const dotgram_item **expected = total == 0 ? NULL : malloc(total * sizeof(dotgram_item *));
 
 	if (total > 0 && expected == NULL)
 		return NULL;
@@ -488,32 +592,23 @@ static char *spoken(dotgram_match *match)
 			if (isGuard(expected[i]) && (expected[i]->marks & DOTGRAM_ITEM_OWN_WORDS) != 0)
 			{
 				say(&out, expected[i]->text, expected[i]->length);
-				return out.failed ? NULL : out.text;
+				free(expected);
+				return written(&out);
 			}
 
-		size_t said = 0;
+		size_t said = distinct(expected, n, isGuard, &out.failed);
 
-		for (size_t i = 0; i < n; i++)
+		for (size_t i = 0; i < said; i++)
 		{
-			if (!isGuard(expected[i]))
-				continue;
-
-			int seen = 0;
-
-			for (size_t j = 0; j < i && !seen; j++)
-				seen = isGuard(expected[j]) && same(expected[j], expected[i]);
-
-			if (seen)
-				continue;
-
-			if (said++ > 0)
+			if (i > 0)
 				sayz(&out, " or ");
 
 			say(&out, expected[i]->text, expected[i]->length);
 		}
 
 		sayz(&out, " said no.");
-		return out.failed ? NULL : out.text;
+		free(expected);
+		return written(&out);
 	}
 
 	if (n == 0)
@@ -527,7 +622,8 @@ static char *spoken(dotgram_match *match)
 			sayz(&out, "'.");
 		}
 
-		return out.failed ? NULL : out.text;
+		free(expected);
+		return written(&out);
 	}
 
 	/* A rule's own words are the whole answer: the author took the wording. */
@@ -535,29 +631,17 @@ static char *spoken(dotgram_match *match)
 		if ((expected[i]->marks & DOTGRAM_ITEM_OWN_WORDS) != 0)
 		{
 			say(&out, expected[i]->text, expected[i]->length);
-			return out.failed ? NULL : out.text;
+			free(expected);
+			return written(&out);
 		}
 
 	/* The mark of a cut list is no thing wanted: the sentence says there were more. Each thing once. */
-	int    cut   = 0;
-	size_t named = 0;
+	int cut = 0;
 
-	for (size_t i = 0; i < n; i++)
-	{
-		if (isCut(expected[i]))
-		{
-			cut = 1;
-			continue;
-		}
+	for (size_t i = 0; i < n && !cut; i++)
+		cut = isCut(expected[i]);
 
-		int seen = 0;
-
-		for (size_t j = 0; j < named && !seen; j++)
-			seen = same(expected[j], expected[i]);
-
-		if (!seen)
-			expected[named++] = expected[i];
-	}
+	size_t named = distinct(expected, n, isNamed, &out.failed);
 
 	if (named == 0)
 		sayz(&out, "Expected many alternatives, among others.");
@@ -576,7 +660,25 @@ static char *spoken(dotgram_match *match)
 		sayz(&out, cut ? ", among others." : ".");
 	}
 
-	return out.failed ? NULL : out.text;
+	free(expected);
+	return written(&out);
+}
+
+/* A sentence published once: the first thread to finish one keeps it; another frees its own and
+   answers with the one kept. */
+static const char *published(_Atomic(char *) *slot, char *made)
+{
+	char *none = NULL;
+
+	if (made == NULL)
+		return NULL;
+
+	if (atomic_compare_exchange_strong_explicit(slot, &none, made, memory_order_acq_rel, memory_order_acquire))
+		return made;
+
+	free(made);
+
+	return none;
 }
 
 const char *dotgram_match_error(dotgram_match *match)
@@ -584,16 +686,17 @@ const char *dotgram_match_error(dotgram_match *match)
 	if (match->outcome == DOTGRAM_SUCCESS)
 		return NULL;
 
-	if (match->error == NULL)
-		match->error = spoken(match);
+	char *kept = atomic_load_explicit(&match->error, memory_order_acquire);
 
-	return match->error;
+	return kept != NULL ? kept : published(&match->error, spoken(match));
 }
 
 const char *dotgram_match_message(dotgram_match *match)
 {
-	if (match->message != NULL)
-		return match->message;
+	char *kept = atomic_load_explicit(&match->message, memory_order_acquire);
+
+	if (kept != NULL)
+		return kept;
 
 	const char *error = dotgram_match_error(match);
 
@@ -617,14 +720,12 @@ const char *dotgram_match_message(dotgram_match *match)
 	}
 	while (position > 0);
 
-	words out = { match->arena, NULL, 0, 0, 0 };
+	words out = { NULL, 0, 0, 0 };
 
 	say(&out, error, length);
 	sayz(&out, " at ");
 	say(&out, digits + at, sizeof digits - at);
 	sayz(&out, ".");
 
-	match->message = out.failed ? NULL : out.text;
-
-	return match->message;
+	return published(&match->message, written(&out));
 }

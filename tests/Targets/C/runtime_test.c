@@ -241,6 +241,53 @@ static void messages(void)
 	dotgram_match_free(match);
 }
 
+/* Past sixteen items each is said once still, in the order first said: the hash table's path. */
+static void many(void)
+{
+	enum { COUNT = 16000 };
+
+	static dotgram_item named[COUNT * 2];
+	static dotgram_item guards[COUNT * 2];
+	static char         texts[COUNT][16];
+
+	for (int i = 0; i < COUNT; i++)
+	{
+		int length = snprintf(texts[i], sizeof texts[i], "k%d", i);
+
+		/* Each twice: k0 k0 k1 k1 ..., so every second is a repeat. */
+		for (int twice = 0; twice < 2; twice++)
+		{
+			named[i * 2 + twice]  = (dotgram_item){ texts[i], (uint32_t)length, 0 };
+			guards[i * 2 + twice] = (dotgram_item){ texts[i], (uint32_t)length, DOTGRAM_ITEM_GUARD };
+		}
+	}
+
+	static const int32_t said[] = { 0 };
+
+	for (int kind = 0; kind < 2; kind++)
+	{
+		dotgram_set    set   = { kind == 0 ? named : guards, COUNT * 2 };
+		dotgram_match *match = dotgram_match_refused(dotgram_arena_new(), DOTGRAM_NO_MATCH, 0, &set, said, 1, "R");
+		const char    *error = dotgram_match_error(match);
+
+		/* The sentence, written out the long way. */
+		size_t  room     = (size_t)COUNT * 16 + 64;
+		char   *expected = malloc(room);
+		size_t  at       = (size_t)snprintf(expected, room, "%s", kind == 0 ? "Expected " : "");
+
+		for (int i = 0; i < COUNT; i++)
+			at += (size_t)snprintf(expected + at, room - at, "%s%s",
+				i == 0 ? "" : kind == 1 || i < COUNT - 1 ? (kind == 1 ? " or " : ", ") : " or ", texts[i]);
+
+		snprintf(expected + at, room - at, "%s", kind == 0 ? "." : " said no.");
+
+		CHECK(error != NULL && strcmp(error, expected) == 0, kind == 0 ? "16,000 things, each once, in order" : "16,000 guards, each once, in order");
+
+		free(expected);
+		dotgram_match_free(match);
+	}
+}
+
 /* -- The arena and lists ------------------------------------------------------------------------ */
 
 static void arenas(void)
@@ -329,6 +376,9 @@ static void utf8(void)
 		CHECK(at == ill[i].bad, "where it stops being UTF-8");
 	}
 
+	/* A length no copy can be made for is no memory, never an offset. */
+	CHECK(!dotgram_text_from_utf8(arena, "", SIZE_MAX, &text, &bad) && bad == SIZE_MAX, "no memory is SIZE_MAX");
+
 	/* A NUL is a character like any other: the length is given, not found. */
 	CHECK(dotgram_text_from_utf8(arena, "a\0b", 3, &text, &bad) && text.length == 3 && text.units[1] == 0, "NUL is read");
 
@@ -346,6 +396,7 @@ int main(int argc, char **argv)
 	refusalWords(argv[1]);
 	successes();
 	messages();
+	many();
 	arenas();
 	utf8();
 
