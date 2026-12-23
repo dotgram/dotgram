@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Threading;
 
 namespace DotGram.ExpressionLanguage;
 
@@ -50,16 +52,17 @@ public static partial class ExpressionParser
 	/// </remarks>
 	static TValue Cached<TKey, TValue>(
 		ConcurrentDictionary<TKey, TValue> kept,
-		ConcurrentDictionary<TKey, TValue> absent,
+		Absent<TKey, TValue> absent,
 		TKey key,
 		Func<TKey, TValue> answer,
 		Func<TValue, bool> nothing)
 		where TKey : notnull
 	{
-		// Asked only where the answer is not here yet. `ConcurrentDictionary.Count` takes every
-		// bucket lock and adds the buckets up, so asking it on the way in makes each lookup
-		// cost what the cache has grown to — and a lookup is what this is for. A process that
-		// has read one rich text paid that on every parse after it.
+		// Nothing is counted on the way in, and nothing by the dictionary on the way out either
+		// (<see cref="Absent{TKey, TValue}"/>): `ConcurrentDictionary.Count` takes every bucket
+		// lock and adds the buckets up, so a lookup that asks it costs what the cache has grown
+		// to — and a lookup is what this is for. A process that has read one rich text paid
+		// that on every parse after it.
 		if (kept.TryGetValue(key, out var found) || absent.TryGetValue(key, out found))
 			return found;
 
@@ -68,10 +71,55 @@ public static partial class ExpressionParser
 		if (!nothing(made))
 			return kept.GetOrAdd(key, made);
 
-		if (absent.Count >= Remembered)
-			absent.Clear();
+		return absent.Kept(key, made);
+	}
 
-		return absent.GetOrAdd(key, made);
+	/// <summary>The answers that found nothing, kept up to <see cref="Remembered"/> of them and then forgotten whole.</summary>
+	/// <remarks>
+	/// <para>
+	/// Counted here as each is kept, and not by asking the dictionary how many it holds.
+	/// <c>ConcurrentDictionary.Count</c> takes every lock the dictionary has, and one that has
+	/// ever grown to the bound has a thousand of them, which it keeps when it is emptied. Asked
+	/// before each answer kept, that made a name nothing declares cost twenty microseconds in
+	/// every table it was looked for in, several times what looking for it had cost, and it cost
+	/// that in every reading after the first text rich enough to fill a table: where 256 lambdas
+	/// each naming its own parameter were refused in 3 ms, 1,024 took 830.
+	/// </para>
+	/// <para>
+	/// The count is near rather than exact where two threads keep an answer at once, which is all
+	/// a bound on what texts can make a process hold has to be: it is out by no more than the
+	/// answers kept while another thread was emptying.
+	/// </para>
+	/// </remarks>
+	sealed class Absent<TKey, TValue>
+		where TKey : notnull
+	{
+		readonly ConcurrentDictionary<TKey, TValue> _answers = new();
+
+		int _kept;
+
+		public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value)
+		{
+			return _answers.TryGetValue(key, out value);
+		}
+
+		/// <summary>The answer the key has from now on: this one, or the one another thread kept first.</summary>
+		public TValue Kept(TKey key, TValue value)
+		{
+			if (Volatile.Read(ref _kept) >= Remembered)
+			{
+				_answers.Clear();
+
+				Volatile.Write(ref _kept, 0);
+			}
+
+			if (!_answers.TryAdd(key, value))
+				return _answers.TryGetValue(key, out var first) ? first : value;
+
+			Interlocked.Increment(ref _kept);
+
+			return value;
+		}
 	}
 
 	/// <summary>Whether an answer found nothing, for each of the shapes an answer has.</summary>
@@ -97,7 +145,7 @@ public static partial class ExpressionParser
 	static readonly ConcurrentDictionary<(Type, string, bool, ResolutionScope), Overload[]> _methods = new();
 
 	/// <summary>The same, for the names of that shape that are not there.</summary>
-	static readonly ConcurrentDictionary<(Type, string, bool, ResolutionScope), Overload[]> _methodsAbsent = new();
+	static readonly Absent<(Type, string, bool, ResolutionScope), Overload[]> _methodsAbsent = new();
 
 	// An extension method is looked for in every static class an imported namespace holds, on
 	// every call that finds nothing of its own: `Enumerable` alone is two hundred methods, and
@@ -109,7 +157,7 @@ public static partial class ExpressionParser
 	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), Overload[]> _extensions = new();
 
 	/// <summary>The same, for the names of that shape that are not there.</summary>
-	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), Overload[]> _extensionsAbsent = new();
+	static readonly Absent<(Type, string, ResolutionScope), Overload[]> _extensionsAbsent = new();
 
 	static readonly ConcurrentDictionary<(Type, ResolutionScope), Overload[]> _constructors = new();
 
@@ -121,12 +169,12 @@ public static partial class ExpressionParser
 	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), MemberInfo?> _instanceMembers = new();
 
 	/// <summary>The same, for the names of that shape that are not there.</summary>
-	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), MemberInfo?> _instanceMembersAbsent = new();
+	static readonly Absent<(Type, string, ResolutionScope), MemberInfo?> _instanceMembersAbsent = new();
 
 	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), MemberInfo?> _staticMembers = new();
 
 	/// <summary>The same, for the names of that shape that are not there.</summary>
-	static readonly ConcurrentDictionary<(Type, string, ResolutionScope), MemberInfo?> _staticMembersAbsent = new();
+	static readonly Absent<(Type, string, ResolutionScope), MemberInfo?> _staticMembersAbsent = new();
 
 	static readonly ConcurrentDictionary<(Type, Type), MethodInfo?> _operators = new();
 
@@ -143,5 +191,5 @@ public static partial class ExpressionParser
 	static readonly ConcurrentDictionary<(string? Space, string Name, ResolutionScope Scope), Type[]> _qualified = new();
 
 	/// <summary>The same, for the names of that shape that are not there.</summary>
-	static readonly ConcurrentDictionary<(string? Space, string Name, ResolutionScope Scope), Type[]> _qualifiedAbsent = new();
+	static readonly Absent<(string? Space, string Name, ResolutionScope Scope), Type[]> _qualifiedAbsent = new();
 }
