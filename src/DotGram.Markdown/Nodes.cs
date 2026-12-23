@@ -115,7 +115,10 @@ sealed class CodeBlock(int start, int length, string? info, string literal) : No
 	public string Literal { get; } = literal;
 }
 
-/// <summary>An HTML block: its lines as they were written, each ending in a line feed, which the HTML is given unescaped.</summary>
+/// <summary>
+/// An HTML block: its lines as they were written, each ending in a line feed, which the HTML is
+/// given unescaped.
+/// </summary>
 sealed class HtmlBlock(int start, int length, string literal) : Node(NodeKind.HtmlBlock, start, length)
 {
 	public string Literal { get; } = literal;
