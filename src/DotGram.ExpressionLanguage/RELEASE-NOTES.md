@@ -14,10 +14,12 @@ FASTER
 FIXED
 
 - A lambda that says no types takes them from the variable of a delegate type it is declared with or assigned to, from the array element it is assigned to, and from the element type of the array it is written in: Func<int, int> f = y => y + x; was refused with "Expression of type 'System.Delegate' cannot be used for assignment to type 'System.Func`2[System.Int32,System.Int32]'", and new Func<int, int>[] { y => y + x } with "An expression of type 'System.Delegate' cannot be used to initialize an array of type 'System.Func`2[System.Int32,System.Int32]'". Put in an object, a Delegate or an Expression<...>, it is refused as before.
+- A refused text was answered with "nothing named 'x' is declared here." of a word that means something where it is written: the parameter of a lambda that says no types, xs.Select(a => a +), and a type, a namespace, a member a using static gives or the var of a declaration, read as such after it was asked about as a name, Math.Abs(xs.Select(v => v +).Sum()). Neither is told any more; the text is refused where the parse gave up, here with "Expected an expression." after the +. A word that is a name nothing declares is told as before.
 
 CHANGED
 
 - The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a node of its own type at every 32nd level, so that no node's type is asked across more than 32 others: a Convert to that type where it gives a value, and where it gives nothing, which has no conversion, a block that ends in an empty expression. It compiles to the same code and answers the same; code that walks the tree meets the node.
+- A word with => after it is no longer told as a name nothing declares, since it may be the parameter of a lambda. A switch arm whose pattern ends in such a word and is not that word alone, -limit => 1 or 1 + limit => 1 with no limit declared, is refused where the parse gave up, with "Expected a name." after the arm, where it said "nothing named 'limit' is declared here." at the word; with limit declared it was refused so already. A pattern that is one name, limit => 1, is told as before.
 
 LEFT OUT OF THE 0.4.0 NOTES
 

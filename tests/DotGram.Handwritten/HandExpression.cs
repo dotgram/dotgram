@@ -2801,7 +2801,8 @@ public static class HandExpression
 			if (!IsWord(Kind(i)))
 				return -1;
 
-			if (!IsVar(i) || !_context.Unsettled(Span(i, i + 1)))
+			if (!IsVar(i) || !_context.Unsettled(Span(i, i + 1)) ||
+				_context.Typed("var", Span(i, i + 1)))
 				return Refuse(i + 1);
 
 			if (Kind(i + 1) != Identifier || Kind(i + 2) != Assign)
@@ -2841,7 +2842,9 @@ public static class HandExpression
 			if (!IsWord(Kind(i)))
 				return -1;
 
-			if (!IsVar(i))
+			// The grammar's guard asks whether `var` names a type here, which is also where the reading
+			// notes that the word was read as the beginning of a declaration.
+			if (!IsVar(i) || _context.Typed("var", Span(i, i + 1)))
 				return Refuse(i + 1);
 
 			if (Kind(i + 1) != Identifier || Kind(i + 2) != Assign)
@@ -3238,7 +3241,8 @@ public static class HandExpression
 			if (Kind(i + 1) != LeftParen || !IsWord(Kind(i + 2)))
 				return -1;
 
-			if (!IsVar(i + 2) || !_context.Unsettled(Span(i, i + 3)))
+			if (!IsVar(i + 2) || !_context.Unsettled(Span(i, i + 3)) ||
+				_context.Typed("var", Span(i, i + 3)))
 				return Refuse(i + 3);
 
 			if (Kind(i + 3) != Identifier || Kind(i + 4) != KwIn)
@@ -3286,7 +3290,7 @@ public static class HandExpression
 			if (Kind(i + 1) != LeftParen || !IsWord(Kind(i + 2)))
 				return -1;
 
-			if (!IsVar(i + 2))
+			if (!IsVar(i + 2) || _context.Typed("var", Span(i, i + 3)))
 				return Refuse(i + 3);
 
 			if (Kind(i + 3) != Identifier || Kind(i + 4) != KwIn)
@@ -3952,7 +3956,7 @@ public static class HandExpression
 		/// </remarks>
 		int Constant(int i, out Expression? node)
 		{
-			var name = Name(i, out node);
+			var name = Name(i, out node, constant: true);
 
 			if (name >= 0)
 			{
@@ -4975,12 +4979,20 @@ public static class HandExpression
 		}
 
 		/// <summary>A word that names a variable, which is what makes it a name at all.</summary>
-		int Name(int i, out Expression? node, bool build = true, bool always = false)
+		/// <remarks>
+		/// A word with an arrow after it is a lambda's parameter and is not asked about, as the
+		/// grammar's `Name` does not ask; the constant of a switch's arm is the one name an arrow
+		/// follows, the grammar's `Known`.
+		/// </remarks>
+		int Name(int i, out Expression? node, bool build = true, bool always = false, bool constant = false)
 		{
 			node = null;
 
 			if (Kind(i) != Identifier)
 				return -1;
+
+			if (!constant && Kind(i + 1) == Arrow)
+				return Refuse(i + 1);
 
 			var name = Cut(i);
 			var span = Span(i, i + 1);
