@@ -26899,3 +26899,40 @@ more where it seals.
 `docs/untrusted-input.md` said that with `MaxExtraStacks` set a long refusal of such a rule ends in
 `InsufficientExecutionStackException`. That is the reader by methods; the engine keeps its levels in its
 arena and refuses the input whatever the limit, and the page now says which does what.
+
+## A replay steps over the turns of a repetition that open ways of their own
+
+An open tag whose attributes may have a value, `'<' & Name & Attr* & ' '? & '>'` with
+`Attr = ' ' & Name & (' '? & '=' & Name)?`, refused where the tag never reaches its `>`, entered `Attr`
+n(n+1)/2 times: 2,001,000 at two thousand attributes, 128,008,000 at sixteen thousand. The value begins
+with the space the next attribute begins with, so a turn may end two ways, the loop keeps a way per turn,
+and the turn opens a way of its own. Each turn is given back in turn, and each give-back replayed the rule
+from its start and called every turn before it again. The replay already stepped over the turns of a
+repetition that only recognizes, but only where a turn opens no way: there the turns are ways side by side
+and the one to stand at is a subtraction. With the turn's own ways between one turn's way and the next,
+it is not.
+
+Now a turn's way keeps beside its place the way of the turn before it, and the first turn's keeps the last
+turn's; a replay walks back from the last turn to the first one still on the tape. Entries of the attribute
+rule went to 3,999 / 7,999 / 15,999 / 31,999 at two to sixteen thousand attributes, the same with the m3
+inline grammar's own `OpenTag` rules, and 256,016,000 to 47,999 with quoted values.
+
+**Written down by the first replay, not by the first reading.** The first version wrote every turn down as
+it was opened. It changed one shipped grammar's output, RFC 5322's address list (a quoted string's
+`(Fws? & Qcontent)*` and a domain literal's `(Fws? & Dtext)*`), and cost it, process against process in a
+shared window: +13% on a 180-character domain literal, +10% on an unclosed quoted string of 4,096
+characters, +24% on an unclosed domain literal, against an A/A of 0-3%. Writing it once a turn, in one
+call, did not help. Those turns are read once and almost never replayed, so the first reading now writes
+only that nothing is written down (-1 beside the first turn's place), and the first replay, which calls
+every turn again anyway, writes each down as it reads it. The same rows then read -5% to +1.5%, inside
+their A/A. The refusal costs 2n entries instead of n, which is still the first reading plus one.
+
+**Not proved futile and settled instead.** The narrower fix was to prove a give-back can never succeed
+(after a turn is given back, what follows the loop cannot match where that turn began, a two-character
+check here) and read the loop as `{ Attr* }` would. It removes the quadratic only where the give-back is
+futile: `'<' & Name & Attr* & ' ' & Name & '!'` gives turns back to a tail that reads them, and it would
+still have been quadratic on a refusal. The step covers both and decides nothing about the language.
+
+**What it does not cover.** A turn that writes a record, runs a guard, keeps a mark or looks ahead is
+still called again, as before: stepping over it would need the log, the gathered captures and the marks
+written down beside each turn too. So is any turn in a trace build, and a repetition with a most.
