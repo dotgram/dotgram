@@ -4276,6 +4276,13 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Awaits(Awaited[] parameters, SourceSpan at)
 		{
+			// Past the limit nothing read is kept: the answer is the limit's, whatever the parse
+			// makes of the rest (<see cref="Overread"/>). So no lambda is read after it, and the
+			// readings still open — every body around the one that went past, each read to its end
+			// and then once more to say what it wanted — stop at the first one they come to.
+			if (_overreadAt >= 0)
+				return false;
+
 			foreach (var one in parameters ?? throw new ArgumentNullException(nameof(parameters)))
 				Holds(Expression.Parameter(typeof(object), one.Name), one.Name, new SourceSpan(one.At, one.Name.Length));
 
