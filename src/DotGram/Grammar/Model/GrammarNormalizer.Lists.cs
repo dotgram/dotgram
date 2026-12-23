@@ -68,6 +68,8 @@ sealed partial class GrammarNormalizer
 					var spaced = new Node.Repeat(
 						new Node.Sequence([seam, Spaced(turn, seam)]), min, max);
 
+					Placed(node, spaced);
+
 					// `recover` was recorded against the node being replaced, and
 					// everything downstream looks it up by identity.
 					if (_recoveries.TryGetValue(node, out var recovery))

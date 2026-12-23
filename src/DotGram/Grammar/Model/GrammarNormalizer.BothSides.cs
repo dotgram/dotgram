@@ -209,8 +209,9 @@ sealed partial class GrammarNormalizer
 		{
 			changed = false;
 
+			// A Std.Nested refused for its arguments (GRAM4037) is taken to read something, as ComputeNullability takes it.
 			foreach (var rule in _rules)
-				if (!standing.Contains(rule) && _bodies.TryGetValue(rule, out var body) &&
+				if (!standing.Contains(rule) && !_refusedPairs.Contains(rule) && _bodies.TryGetValue(rule, out var body) &&
 					FirstSets.Nullable(body, standing.Contains, _boundBodies, hosts: true))
 					changed |= standing.Add(rule);
 		}

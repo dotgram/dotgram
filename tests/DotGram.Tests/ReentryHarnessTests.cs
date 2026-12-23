@@ -113,7 +113,11 @@ public sealed class ReentryHarnessTests
 		"T = ?=(('.')* & (A & T)?) & 'a'\nA = @OnB & A",
 
 		// The breaker's fuzzer findings.
-		"T = @Dot | B | @Dot & A\nA = (@Still | 'a') & B & @Dot & @Still | @OnB & T & @Still & (A)*\nB = (@Half)* & 'b' & @Half | @Half & T & T | 'b' & A & '.'",
+		// Rewritten since a recognizer that may stand is refused as the whole of a turn (GRAM4001): @Dot, which moves
+		// whenever it succeeds, marked so, and (@Half)* read as @Half & ('.' & @Half)*.
+		"T = @Dot:+ | B | @Dot:+ & A\nA = (@Still | 'a') & B & @Dot:+ & @Still | @OnB & T & @Still & (A)*\nB = @Half & ('.' & @Half)* & 'b' & @Half | @Half & T & T | 'b' & A & '.'",
+		// And the first as found, @Dot left unmarked, its repetitions bounded at one turn, which may read nothing.
+		"T = @Dot | B | @Dot & A\nA = (@Still | 'a') & B & @Dot & @Still | @OnB & T & @Still & (A)?\nB = (@Half)? & 'b' & @Half | @Half & T & T | 'b' & A & '.'",
 		"T = A & ?=(?=('b')) | @Dot | @Still & T & @Dot & 'a'\nA = '.' & ?!(?!(A & @Dot & B))\nB = (@Half & A)* & @OnB & T | @OnB & B & @Dot & T",
 
 		// Recursion first, and the base first: a cut entry fails as an alternative does.

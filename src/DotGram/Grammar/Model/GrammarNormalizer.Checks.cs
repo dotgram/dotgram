@@ -1090,6 +1090,7 @@ sealed partial class GrammarNormalizer
 		// told (Refused). Where the body matches nothing without it, it is told as ever.
 		if (looped is not null && IsNullable(looped) &&
 			(_refused.Count == 0 || IsNullable(WithoutRefused(looped))))
+		{
 			Report(
 				NullableRepetition,
 				rule.IsBuiltIn && rule.Name == "word"
@@ -1097,9 +1098,119 @@ sealed partial class GrammarNormalizer
 						"not terminate: a boundary names the characters that continue a word (docs/syntax.md §4.6)."
 					: $"The body of a repetition in '{rule.Name}' can match without consuming input, so the repetition would not terminate.",
 				_repetitionsAt.TryGetValue(node, out var at) ? at : rule.Declaration?.At ?? default);
+		}
+		else if (looped is not null && TurnMayStand(looped) && (_refused.Count == 0 || TurnMayStand(WithoutRefused(looped))))
+		{
+			// A recognizer of the host may succeed without moving (§7.2) unless its site is marked to read something, so a
+			// body that reads nothing where one stands is a body that may read nothing, as one the grammar spells is: in a
+			// repetition as written, as trivia spaces it, or as a left recursion is folded into it, the same as the pure
+			// branch above asks them all.
+			ReportStandingTurn(node, looped, rule);
+		}
 
 		foreach (var child in node.Children)
 			CheckRepetitions(child, rule);
+	}
+
+	/// <summary>
+	/// Tells a repetition whose turn may read nothing only where a recognizer of the host stands: which recognizer, in
+	/// which rule, and the two ways out.
+	/// </summary>
+	void ReportStandingTurn(Node repetition, Node turn, RuleSymbol rule)
+	{
+		var authored = Authored(rule);
+		var at       = _repetitionsAt.TryGetValue(repetition, out var written) ? written : authored.Declaration?.At ?? rule.Declaration?.At ?? default;
+		var what     = _folds.TryGetValue(rule, out var fold) && ReferenceEquals(fold.Loop, repetition)
+			? $"The steps of the left recursion in '{authored.Name}' can match without consuming input"
+			: $"The body of a repetition in '{authored.Name}' can match without consuming input";
+
+		if (StandingHook(turn, rule, []) is not var (hook, site))
+		{
+			Report(NullableRepetition, what + " where a recognizer of the host succeeds without moving, so the repetition would not terminate.", at);
+
+			return;
+		}
+
+		var held = ReferenceEquals(site, rule) || ReferenceEquals(Authored(site), authored) ? "" : $" (its site is in '{Authored(site).Name}')";
+
+		Report(
+			NullableRepetition,
+			$"{what} where the recognizer '@{hook}' succeeds without moving{held}, so the repetition would not terminate. " +
+			$"Where '@{hook}' reads something whenever it succeeds, mark its site so, '@{{{hook}:+}}' (docs/syntax.md §3.3); " +
+			"where it may read nothing, read it outside the repetition, before it and after each turn: for example " +
+			"'@Ws & ('a' & @Ws)*' for '(@Ws | 'a')*'.",
+			at);
+	}
+
+	/// <summary>
+	/// The rules that may read nothing where a recognizer of the host may stand, for the bodies as the checks find them:
+	/// worked out once, when a repetition first asks.
+	/// </summary>
+	HashSet<RuleSymbol>? _repetitionStanding;
+
+	/// <summary>
+	/// Whether <paramref name="node"/> may read nothing, a recognizer of the host whose site is not marked to read
+	/// counted as reading nothing.
+	/// </summary>
+	bool TurnMayStand(Node node)
+	{
+		_repetitionStanding ??= StandingForBothSides();
+
+		return FirstSets.Nullable(node, _repetitionStanding.Contains, _boundBodies, hosts: true);
+	}
+
+	/// <summary>Whether <paramref name="node"/> may read nothing only where a recognizer of the host stands.</summary>
+	bool StandsThroughHook(Node node)
+	{
+		return TurnMayStand(node) && !IsNullable(node);
+	}
+
+	/// <summary>
+	/// A recognizer of the host that <paramref name="node"/> may read nothing through, and the rule its site is in, found
+	/// along the parts that may stand and only where they read nothing through a recognizer: the one to mark, or to move
+	/// out of the repetition. Null where there is none.
+	/// </summary>
+	(string Name, RuleSymbol Site)? StandingHook(Node node, RuleSymbol rule, HashSet<RuleSymbol> seen)
+	{
+		// Follows calls, so a chain of them is as deep as the grammar makes it (DeepStack).
+		if (DeepStack.Low)
+			return DeepStack.Run(() => StandingHook(node, rule, seen));
+
+		switch (node)
+		{
+			case Node.External { MayStand: true } external:
+				return (external.Name, rule);
+
+			case Node.Call(var called, _):
+				return seen.Add(called) && _bodies.TryGetValue(called, out var callee) && StandsThroughHook(callee)
+					? StandingHook(callee, called, seen)
+					: null;
+
+			case Node.Same(var binding, _):
+				foreach (var body in _boundBodies(binding))
+					if (StandsThroughHook(body) && StandingHook(body, rule, seen) is { } bound)
+						return bound;
+
+				return null;
+
+			case Node.Counted(var body, CountBound.Length(var binding, _), _):
+				foreach (var measured in _boundBodies(binding))
+					if (StandsThroughHook(measured) && StandingHook(measured, rule, seen) is { } length)
+						return length;
+
+				return StandsThroughHook(body) ? StandingHook(body, rule, seen) : null;
+
+			// Lookaheads and the like read nothing whatever stands in them: no path through them.
+			case Node.Lookahead or Node.Behind:
+				return null;
+
+			default:
+				foreach (var child in node.Children)
+					if (StandsThroughHook(child) && StandingHook(child, rule, seen) is { } found)
+						return found;
+
+				return null;
+		}
 	}
 
 	/// <summary>

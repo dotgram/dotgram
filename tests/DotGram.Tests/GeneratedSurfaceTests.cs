@@ -113,7 +113,7 @@ public sealed class GeneratedSurfaceTests
 	public void A_view_a_recognizer_takes_is_internal_unless_the_host_raises_it(string declared, string options, bool recognizerPublic, bool @public)
 	{
 		var assembly = Host(
-			"W = @Digit+\nparse W",
+			"W = @{Digit:+}+\nparse W",
 			declared + "\n" + (recognizerPublic ? "public " : "") + "static bool Digit(ParserInput<char> input, ref int position) " +
 				"{ return input.Peek(position, out var c) && c >= '0' && c <= '9' && input.TryAdvance(ref position, 1); }",
 			options);
@@ -137,7 +137,7 @@ public sealed class GeneratedSurfaceTests
 	public void A_view_of_a_host_with_readings_of_its_own_is_the_host_s(string variant, string declared, bool @public)
 	{
 		var assembly = GeneratorDriverTests.Build(
-			"[DotGram.Gram(\"W = @Digit+\\nparse W\"" + (variant.Length == 0 ? ", Name = \"Fast\"" : "") + ")]\n" + variant + "\n" +
+			"[DotGram.Gram(\"W = @{Digit:+}+\\nparse W\"" + (variant.Length == 0 ? ", Name = \"Fast\"" : "") + ")]\n" + variant + "\n" +
 			"public static partial class Probe\n{\n" + declared + "\n" + (@public ? "public " : "") +
 			"static bool Digit(ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
 		var view     = assembly.GetType("Probe+ParserInput`1")!;
@@ -157,7 +157,7 @@ public sealed class GeneratedSurfaceTests
 	public void A_view_declared_in_the_class_of_a_reading_is_written_there(string form)
 	{
 		var assembly = GeneratorDriverTests.Build(
-			"[DotGram.Gram(\"W = @Digit+\\nparse W" + form + "\", Name = \"Fast\")]\n" +
+			"[DotGram.Gram(\"W = @{Digit:+}+\\nparse W" + form + "\", Name = \"Fast\")]\n" +
 			"public static partial class Probe\n{\npublic static partial class Fast\n{\npublic ref partial struct ParserInput<T> { }\n}\n" +
 			"public static bool Digit(Fast.ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
 
@@ -165,7 +165,7 @@ public sealed class GeneratedSurfaceTests
 		Assert.Null(assembly.GetType("Probe+ParserInput`1"));
 
 		var run = GeneratorDriverTests.RunGenerator(
-			"[DotGram.Gram(\"W = @Digit+\\nparse W\")]\n[DotGram.GramParserVariant(\"Slow\", Carrier = DotGram.GramCarrier.Deferred)]\n" +
+			"[DotGram.Gram(\"W = @{Digit:+}+\\nparse W\")]\n[DotGram.GramParserVariant(\"Slow\", Carrier = DotGram.GramCarrier.Deferred)]\n" +
 			"public static partial class Probe\n{\npublic static partial class Slow\n{\npublic ref partial struct ParserInput<T> { }\n}\n" +
 			"static bool Digit(ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
 
@@ -254,7 +254,7 @@ public sealed class GeneratedSurfaceTests
 		Assert.True(assembly.GetType("Probe+SourceSpan")!.IsNestedPublic);
 
 		var view = GeneratorDriverTests.Build(
-			"[DotGram.Gram(\"W = @Digit+\\nparse W stream\", Name = \"Fast\")]\n" +
+			"[DotGram.Gram(\"W = @{Digit:+}+\\nparse W stream\", Name = \"Fast\")]\n" +
 			"public static partial class Probe\n{\npublic static partial class Fast\n{\nref partial struct ParserInput<T> { }\n}\n" +
 			"static bool Digit(Fast.ParserInput<char> input, ref int position) { return input.TryAdvance(ref position, 1); }\n}\n");
 
