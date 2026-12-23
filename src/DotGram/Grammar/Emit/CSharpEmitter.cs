@@ -1634,6 +1634,7 @@ static partial class CSharpEmitter
 				carriers.Add($"carrier: {carrier.ToString().ToLowerInvariant()}{(given ? "" : " refused")}, the author's" +
 					Points(graph, null));
 				Memoised(carriers, [.. machines.Where(static one => one.Direct)]);
+				Sites(carriers, [.. machines.Where(static one => one.Direct)]);
 			}
 		}
 
@@ -7158,6 +7159,22 @@ file.Line("return spare;");
 	}
 
 	/// <summary>
+	/// The places of each machine (<c>Machine.Doom.cs</c>): the rules a refusal could read the same
+	/// continuation through once for every reading of the nest below them. A line a machine that has any.
+	/// </summary>
+	static void Sites(ICollection<string> lines, List<Compiled> direct)
+	{
+		foreach (var one in direct)
+		{
+			var places = one.Machine.DoomPlaces.Select(static rule => rule.Name)
+				.OrderBy(static name => name, StringComparer.Ordinal).ToList();
+
+			if (places.Count > 0)
+				lines.Add($"sites {Read(one)}: {places.Count}: {string.Join(", ", places)}");
+		}
+	}
+
+	/// <summary>
 	/// Which carrier each machine of a grammar left to choose took, as lines of the report a build
 	/// writes on request: the immediate one, or the tape where it refused the machine; what the
 	/// tape would have held back (the gates) and what of that a diagnostic says (GRAM5016, GRAM5012);
@@ -7232,6 +7249,7 @@ file.Line("return spare;");
 		}
 
 		Memoised(lines, direct);
+		Sites(lines, direct);
 
 		foreach (var one in refused)
 		{

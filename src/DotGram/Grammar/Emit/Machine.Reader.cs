@@ -413,6 +413,9 @@ sealed partial class Machine
 		// And where their units fail, where the machine was asked to (Machine.MemoUnits.cs).
 		ChooseUnits(rules);
 
+		// The places, knowing which rules open a way and which are remembered (Machine.Doom.cs).
+		_doomPlaces = DoomPlacesOf(_opens);
+
 		// The first pass asked the carrier about its calls, and the carrier asked demand — before the
 		// rules that give back were known, so without them (GivingBack). Forgotten here, on both
 		// sides, so that the readers are written against the report that has them.
