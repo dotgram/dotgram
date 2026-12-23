@@ -114,11 +114,16 @@ public sealed class RefusalPlaceTests
 		Assert.Equal(text.LastIndexOf(part, StringComparison.Ordinal), match.Position);
 	}
 
-	/// <summary>A name nothing declares is still told as one, in a lambda's body and before a lambda that declares it.</summary>
+	/// <summary>
+	/// A name nothing declares is still told as one: in a lambda's body, before a lambda that
+	/// declares it, and where the arrow after it is that of a switch's arm, whose constant it is.
+	/// </summary>
 	[Theory]
 	[InlineData("(int[] xs) => xs.Select(a => a + q)", "q)", "nothing named 'q'")]
 	[InlineData("(int[] xs) => a + xs.Select(a => a).Count()", "a + xs", "nothing named 'a'")]
-	public void A_name_nothing_declares_is_still_told_beside_a_lambda(string body, string part, string message)
+	[InlineData("(int n) => n switch { 1 => 10, lim => 20, _ => 0 }", "lim =>", "nothing named 'lim'")]
+	[InlineData("(int n) => n switch { 1 or lim => 10, _ => 0 }", "lim =>", "nothing named 'lim'")]
+	public void A_name_nothing_declares_is_still_told_as_one(string body, string part, string message)
 	{
 		var text  = "using System.Linq; " + body;
 		var match = Both.TryParse(text);
