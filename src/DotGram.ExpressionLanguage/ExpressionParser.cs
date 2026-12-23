@@ -777,11 +777,25 @@ namespace DotGram.ExpressionLanguage;
 	// `args` is the `<` alone, which says that there are arguments and is all the rule asks of
 	// it. Captured as the whole of `<…>`, it was the text of every nest inside it, copied again at
 	// every level: `List<List<…>>` of n levels built the square of n in characters, accepted or not.
+	//
+	// The arguments are begun from a name once. `a < b < c < … > z` reads from `a` as a generic
+	// type whose argument is a generic type whose argument is one more, to the end of the chain,
+	// where it turns out to be none; `a` is then a name and `<` a comparison, and `b` is read the
+	// same way to the same end, and `c` after it: the square of the chain, 16,000 operands in
+	// eighteen seconds, and of 3,000 written `Type.Member` in forty. Each of those readings but
+	// the first begins at a name an earlier one went through, and what it finds there is known.
+	// So the reading says where arguments begin (`Opens`) and where they closed (`Matched`), and a
+	// name whose arguments were begun and did not close is not read for them again. The reader
+	// remembers by itself a rule that failed where it is entered again, but not this one, which
+	// asks the reading's state; what that state may change of the answer is the state's own to
+	// know, and it forgets where it does (`State.Opens`).
 	NamedType? : @Type
 		= ?!Keyword & head: Word & ('.' & part: Identifier & when @(context.Nests(parserSpan)))*
 		  & ( '.' & when @(context.Deepest(parserSpan)) & more: Further
-		      & args: '<' & first: Type & (',' & rest: Type)* & '>'
-		    | args: '<' & first: Type & (',' & rest: Type)* & '>')?
+		      & args: '<' & when @(context.Opens(parserSpan))
+		      & first: Type & (',' & rest: Type)* & '>' & when @(context.Matched(parserSpan))
+		    | args: '<' & when @(context.Opens(parserSpan))
+		      & first: Type & (',' & rest: Type)* & '>' & when @(context.Matched(parserSpan)))?
 		  & when @(!context.Binds(head, parserSpan) &&
 		           (args != null || context.Resolves(ExpressionParser.Dotted(head, part)))) on fail "Expected a known type."
 		  => @(args is null
@@ -2396,9 +2410,12 @@ public static partial class ExpressionParser
 			}
 
 			// What a hole is read with is the reading's own state, so what that says of the last
-			// `if` read is put back after it (State.Ended).
+			// `if` read is put back after it (State.Ended), and what it knows of arguments that did
+			// not close is neither brought into the hole nor taken out of it (State.Reopen).
 			var ended = context.Ended;
 			Match<Expression> match;
+
+			context.Reopen();
 
 			try
 			{
@@ -2407,6 +2424,7 @@ public static partial class ExpressionParser
 			finally
 			{
 				context.Ended = ended;
+				context.Reopen();
 			}
 
 			if (!match.IsSuccess && context.Overread is { } overread)
@@ -4225,6 +4243,13 @@ public static partial class ExpressionParser
 			if (known != 0)
 				_passed++;
 
+			// And a name declared in this block may have been in reach of a place it is out of reach
+			// of now: one past the end the block has, where a declared name was already met, or one
+			// the block reached at its other end. Arguments that did not close for such a name are
+			// begun again.
+			if (known != 0 || to <= _boundAt)
+				Reopen();
+
 			(_scopes ??= []).Add(new Recorded(from, to, known));
 
 			Ends(from, to);
@@ -4923,6 +4948,11 @@ public static partial class ExpressionParser
 			if (_scopes is not null && _scopes.Count > at.Scopes || _declared is not null && _declared.Count > at.Declared)
 				_passed++;
 
+			// And so was which arguments of a generic type did not close. Forgotten whatever is taken
+			// back: the reading that follows is the one a refusal is told from, and it tells what it
+			// read itself.
+			Reopen();
+
 			// The places of declarations that are going come off the tail of the index of them: a
 			// reading given up takes the last of the text back, and those are the last places.
 			// What a rollback leaves behind is read where it is read, never rebuilt here.
@@ -5546,7 +5576,112 @@ public static partial class ExpressionParser
 		/// </remarks>
 		internal bool Binds(string name, SourceSpan at)
 		{
-			return Find(name, at) is not null;
+			if (Find(name, at) is null)
+				return false;
+
+			if (at.Start > _boundAt)
+				_boundAt = at.Start;
+
+			return true;
+		}
+
+		/// <summary>The furthest place a name was found to be one the text declared, since <see cref="Reopen"/>.</summary>
+		int _boundAt = -1;
+
+		/// <summary>
+		/// The names whose arguments were begun and did not close, by where each name begins. Begun
+		/// again from one of them, the arguments would be read to the same end and not close there
+		/// either, so they are not read (<see cref="Opens"/>).
+		/// </summary>
+		/// <remarks>
+		/// <para>
+		/// Whether arguments close is decided by the text after the name, by how much of that text
+		/// the reading may see, by the types in reach, and by which names the text declares, a
+		/// declared name being no type. The text does not change. The types in reach change only
+		/// where a <c>using</c> ends, and nothing written after a <c>using</c> is read before it has
+		/// ended. A name not declared may come to be, and arguments that did not close without it do
+		/// not close with it. What is left is forgotten where it comes about (<see cref="Reopen"/>).
+		/// A name declared where it stands may no longer be: a reading given up takes its
+		/// declarations back (<see cref="Rollback"/>), a block is read again to another end, or a
+		/// block is written down that ends at or before a place where a declared name was already
+		/// met (<see cref="_boundAt"/>), which is a block an earlier reading went past without
+		/// writing it down (<see cref="Scoped"/>); a name is declared at a place for as long as the
+		/// innermost block around its declaration holds the place, and those are the ways that block
+		/// changes. And a piece of the text read on its own, the body of a lambda or the hole of an
+		/// interpolated string, is read only to its end, where arguments that go on past it close
+		/// for a reading of the text around it.
+		/// </para>
+		/// <para>
+		/// A refusal is told from what a reading recorded, so what is remembered is one reading's
+		/// own as well. The second reading of a text refused begins after a <see cref="Rollback"/>,
+		/// and a piece read on its own begins and ends with nothing remembered: what a reading does
+		/// not read again, it has read and recorded once itself.
+		/// </para>
+		/// <para>
+		/// Arguments that did not close hand no type on, so nothing a reading of them built is kept,
+		/// and not reading them again changes no tree. Two things it can change, both in a text that
+		/// is refused. A type among such arguments that cannot be built, <c>Missing&lt;int&gt;</c>
+		/// inside the arguments of another type, refuses the text where the reading that met it was
+		/// one that builds, and the same arguments are read by ways that build and ways that do not:
+		/// read once, they are read by the first of those ways only, and the text may be refused for
+		/// what stands wrong in it next. And the place a refusal that has none of its own is told at
+		/// is the place of the last type built (<see cref="Here"/>), which a reading not made again
+		/// does not move. Neither happens in a text short of <see cref="Unremembered"/> such
+		/// arguments, where nothing is remembered.
+		/// </para>
+		/// <para>
+		/// Not kept from the first: <c>i &lt; n</c> begins arguments at <c>i</c> and ends them at the
+		/// next word, in every text that compares two names, and a set made for that costs more than
+		/// its few readings ever did. Only what is begun after <see cref="Unremembered"/> have gone
+		/// unclosed is kept, which a chain long enough to matter passes at once and is then read to
+		/// its end the one time: the names before that are each read on from only as far as the
+		/// first one kept. Dropped and not emptied, because emptying costs what the largest chain so
+		/// far took to keep, at every lambda after it.
+		/// </para>
+		/// </remarks>
+		HashSet<int>? _unclosed;
+
+		/// <summary>How many arguments have been begun and not closed, counted until they are kept.</summary>
+		int _begun;
+
+		/// <summary>How many arguments may go unclosed before the names they began at are kept.</summary>
+		const int Unremembered = 16;
+
+		/// <summary>How many times the arguments of a generic type were begun, for a test to count.</summary>
+		internal long Angles;
+
+		/// <summary>Whether the arguments of a generic type are to be read after the name this span begins with.</summary>
+		/// <returns>False where they were begun from this name before and did not close.</returns>
+		internal bool Opens(SourceSpan named)
+		{
+			if (_unclosed is null && ++_begun > Unremembered)
+				_unclosed = [];
+
+			if (_unclosed is { } unclosed && !unclosed.Add(named.Start))
+				return false;
+
+			Angles++;
+
+			return true;
+		}
+
+		/// <summary>The arguments begun after the name this span begins with closed.</summary>
+		internal bool Matched(SourceSpan named)
+		{
+			if (_unclosed is { } unclosed)
+				unclosed.Remove(named.Start);
+			else if (_begun > 0)
+				_begun--;
+
+			return true;
+		}
+
+		/// <summary>Lets every name begin its arguments again: what did not close is no longer known.</summary>
+		internal void Reopen()
+		{
+			_unclosed = null;
+			_begun    = 0;
+			_boundAt  = -1;
 		}
 
 		/// <summary>The type that name means.</summary>
@@ -6231,6 +6366,10 @@ public static partial class ExpressionParser
 				var ended = Ended;
 				Match<Expression> match;
 
+				// The body is read to its own end and records its own refusals, so what is known of
+				// arguments that did not close is neither brought into it nor taken out of it.
+				Reopen();
+
 				try
 				{
 					match = read(text, body.At, body.Length, this);
@@ -6238,6 +6377,7 @@ public static partial class ExpressionParser
 				finally
 				{
 					Ended = ended;
+					Reopen();
 				}
 
 				// A body refused because a lambda inside it went past the limit says so, and not
