@@ -3719,32 +3719,6 @@ static partial class CSharpEmitter
 			/// written since — the log was put back past it and has grown again.
 			/// </summary>
 			internal int Built;
-
-			/// <summary>
-			/// How far up the log every record is already built, so that a guard asking again
-			/// need not read the flags at all.
-			/// </summary>
-			/// <remarks>
-			/// Stronger than <see cref="Built"/>, and not the same question. <c>Built</c> says the
-			/// flags below it are not stale — a record below it may still be false. This says every
-			/// record below it is true, which is what lets the scan be skipped rather than shortened.
-			/// <para>
-			/// It never runs ahead of <see cref="Built"/>, which is what keeps the clearing honest:
-			/// the flags are cleared from <c>Built</c> upwards, so a watermark above it would claim
-			/// records whose flags had just been wiped. It is raised only where <c>Built</c> is raised
-			/// with it and lowered wherever <c>Built</c> is lowered, so the two move together.
-			/// </para>
-			/// </remarks>
-			internal int AllBuilt;
-
-			/// <summary>Where <see cref="AllBuilt"/> is in the log: the position its record begins at.</summary>
-			/// <remarks>
-			/// The two are one fact in two units, and a walk needs both — the record number to index the
-			/// flags and the tables, the position to start stepping from. They move together and only
-			/// together: raised where the fast path raises the watermark, lowered wherever a give-back
-			/// lowers it, and the snapshot a give-back restores carries both.
-			/// </remarks>
-			internal int AllBuiltAt;
 			// <snap>
 
 			/// <summary>Where the log stood: what a reading given back puts it back to.</summary>
@@ -3788,8 +3762,8 @@ static partial class CSharpEmitter
 			// <rewindbuilt>
 
 			/// <summary>
-			/// The log put back, and the watermarks of what a guard built with it: a record above
-			/// them is one written since, and a value built in a derivation that was then abandoned is
+			/// The log put back, and the watermark of what a guard built with it: a record above
+			/// it is one written since, and a value built in a derivation that was then abandoned is
 			/// not the value of the record the next derivation writes at the same place. A method of its
 			/// own rather than a flag, so that the give-back where nothing builds has no branch.
 			/// </summary>
@@ -3802,12 +3776,6 @@ static partial class CSharpEmitter
 
 				if (Built > mark.Records)
 					Built = mark.Records;
-
-				if (AllBuilt > mark.Records)
-				{
-					AllBuilt   = mark.Records;
-					AllBuiltAt = mark.LogCount;
-				}
 			}
 			// </rewindbuilt>
 			// </snap>
@@ -4031,13 +3999,7 @@ static partial class CSharpEmitter
 			/// <summary>How much of the side stack is in use.</summary>
 			internal int RefsCount;
 
-			/// <summary>Where the record being written begins, and which record it is.</summary>
-			/// <remarks>
-			/// Once it is closed, where the last one begins: a guard asking for the record it just
-			/// captured is handed its place without a walk of the log to find it. A give-back does not
-			/// put it back, so where the last record opened was discarded it stands at or past the end
-			/// of the log, which is how the one reader of it tells that it names nothing.
-			/// </remarks>
+			/// <summary>Where the record being written begins: where its length is written when it closes.</summary>
 			internal int Opened;
 			int _number;
 
@@ -4117,8 +4079,6 @@ static partial class CSharpEmitter
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 				// <expectations>
 				spare.Expectations?.Clear();
 				// </expectations>

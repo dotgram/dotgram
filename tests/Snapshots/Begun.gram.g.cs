@@ -631,12 +631,6 @@ namespace DotGram.Snapshots
 			var from  = since.LogCount;
 			var first = since.Records;
 
-			if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)
-			{
-				first = ways.AllBuilt;
-				from  = ways.AllBuiltAt;
-			}
-
 			values.Room(ways.Records, live: false, from: first);
 
 			var log   = ways.Log;
@@ -4583,10 +4577,6 @@ namespace DotGram.Snapshots
 
 			internal int Built;
 
-			internal int AllBuilt;
-
-			internal int AllBuiltAt;
-
 			internal struct Snapshot
 			{
 				internal int LogCount;
@@ -4702,8 +4692,6 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 
 				return spare;
 			}

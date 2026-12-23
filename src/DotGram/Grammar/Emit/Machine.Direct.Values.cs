@@ -1040,7 +1040,7 @@ sealed partial class Machine
 					.ToList())
 				.ToList();
 
-			// Which arm builds the record at `at`, into `slot`: the loop's, and the one-record path's.
+			// Which arm builds the record at `at`, into `slot`.
 			void Dispatch(Writer file)
 			{
 				using (file.Block("switch (log[at + 1])"))
@@ -1084,31 +1084,6 @@ sealed partial class Machine
 				file.Line("var from  = since.LogCount;");
 				file.Line("var first = since.Records;");
 				file.Line();
-
-				// THE WALK STARTS ABOVE WHAT IS ALREADY BUILT. Everything below the watermark is built, so
-				// there is nothing down there for any of the three passes to do; starting at it is what a
-				// collapsed record would have bought, without rewriting the log. All three are expressed in
-				// `from` and `first`, so none of them changes, and `Room` below then clears `Live` from the
-				// raised `first` rather than the caller's, which is what keeps the built values.
-				//
-				// Only for a single root, and never past it: a root below `first` would fall through every
-				// test that asks `root >= first` and reach the walk with nothing to do. It is built, so that
-				// answers correctly, but it answers by doing the whole walk to build nothing.
-				//
-				// A walk that follows references (`selected`, below) starts nowhere: what it reads is what
-				// its root reaches. Nor does anything there raise the watermark.
-				if (!selected)
-				{
-					file.Line("if (roots < 0 && ways.AllBuilt > first && ways.AllBuilt <= root)");
-
-					using (file.Block(""))
-					{
-						file.Line("first = ways.AllBuilt;");
-						file.Line("from  = ways.AllBuiltAt;");
-					}
-
-					file.Line();
-				}
 
 				// THE INDEX STANDS FOR NOTHING THAT WAS PUT BACK. Where each record begins is kept from one
 				// walk to the next, and a give-back that discarded records lowers `ways.Built` to the first

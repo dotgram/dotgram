@@ -2438,10 +2438,6 @@ namespace DotGram.Snapshots
 
 			internal int Built;
 
-			internal int AllBuilt;
-
-			internal int AllBuiltAt;
-
 
 
 
@@ -2529,8 +2525,6 @@ namespace DotGram.Snapshots
 				spare.RefsCount = 0;
 				spare.Last      = -1;
 				spare.Built     = 0;
-				spare.AllBuilt  = 0;
-				spare.AllBuiltAt = 0;
 
 				return spare;
 			}
