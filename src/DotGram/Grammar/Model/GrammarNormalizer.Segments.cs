@@ -218,6 +218,7 @@ sealed partial class GrammarNormalizer
 		["GrammarNormalizer._recoveries"]         = "Index",
 		// A call of the trivia rule, with no arguments: that rule's body is walked with the rest.
 		["GrammarNormalizer._trivia"]             = "Index",
+		["GrammarNormalizer._alternativesAt"]     = "Index",
 		["GrammarNormalizer._annotations"]        = "Index",
 		["GrammarNormalizer._argumentOrigins"]    = "Index",
 		["GrammarNormalizer._boundBodies"]        = "Index",

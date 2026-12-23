@@ -256,6 +256,10 @@ sealed partial class GrammarNormalizer
 		// question about the routes the author wrote, and every pass below may reshape them.
 		normalizer.CheckBoundTexts();
 
+		// And whether braces keep an alternative that leaves the ones after it never chosen: a question about the choices
+		// the author wrote, which the passes below fold, space and copy.
+		normalizer.CheckKeptAlternatives();
+
 		// And for the same reason, whether a `recover` sits where no recovery is planned for it: a
 		// pass that rebuilds a repetition may leave it without the recovery it had.
 		normalizer.CheckLookaheadRecoveries();

@@ -255,6 +255,9 @@ sealed partial class GrammarNormalizer
 			// Where a repetition was written, for a diagnostic about it.
 			Moving(_repetitionsAt),
 
+			// Where an alternative was written, for a diagnostic about it.
+			Moving(_alternativesAt),
+
 			// The node of a rule a node of its settled copy stands for: a node rebuilt stands for it too.
 			Moving(_settledNodes),
 

@@ -2013,6 +2013,10 @@ sealed partial class GrammarNormalizer
 	{
 		var nodes = alternatives.Select(a => Lower(a, ns)).ToList();
 
+		for (var i = 0; i < nodes.Count; i++)
+			if (!_alternativesAt.ContainsKey(nodes[i]))
+				_alternativesAt[nodes[i]] = alternatives[i].At;
+
 		var merged = MergeAdjacentElements(nodes);
 
 		// A choice of one is that one: merging alternatives into a set routinely leaves

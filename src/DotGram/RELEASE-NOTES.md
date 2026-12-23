@@ -10,6 +10,7 @@ BREAKING CHANGES, and what to write instead
 
 NEW
 
+- New warning GRAM4069: inside braces, an alternative after one that cannot fail is never chosen. Braces keep the first reading, and an alternative that succeeds wherever it is tried, reading nothing if it must ('a'?, 'a'*, ()), is that reading wherever nothing after the choice up to the closing brace can fail: { 'a'? | 'b' } reads nothing on b, and so does { ('a'? | 'b')? }. Put the alternative that may read nothing last, { 'b' | 'a'? }, or take the braces off where a later alternative should be tried (docs/diagnostics.md, docs/syntax.md section 3.3).
 - New information GRAM5024: a grammar that does not name its carrier, part or all of which the immediate carrier cannot carry, is told that it is carried deferred - the slower carrier, which builds the values once the parse is accepted - and why, at the rule the reason names. Where no part of the grammar is read by methods, it is told why: most often a recognizer of the host that keeps a value (bool M(ReadOnlySpan<char> input, ref int p, out T value), captured as v: @M); one that only moves the position keeps the immediate carrier. Before, the fallback was silent and was seen only by naming Carrier = GramCarrier.Immediate, which warns GRAM5007. Write Carrier = GramCarrier.Deferred to stay deferred and silence it. The generated parsers do not change.
 
 FIXED (each takes effect once the parser is generated again)

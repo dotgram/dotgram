@@ -419,7 +419,9 @@ A repetition bounded at one turn — `X?`, `X{0,1}`, `X{1}` — may have a body 
 and a reading of the body that reads nothing is a reading like any other, in its place among the
 body's readings and with what it bound: `X?` is `X | ()` and `X{1}` is `X`, so the first reading of
 `X?` is the first reading of `X`, even where that one reads nothing. Braces keep it:
-`{ ('a'? | 'b')? }` reads nothing on `b`, and `{ ('a'? | 'b')? } & 'b'` accepts `b`.
+`{ ('a'? | 'b')? }` reads nothing on `b`, and `{ ('a'? | 'b')? } & 'b'` accepts `b`. Inside
+braces an alternative after one that cannot fail, with nothing after it there that can, is never
+chosen, and the build warns of it (`GRAM4069`): put the alternative that may read nothing last.
 
 A bound may also be the length of a text bound earlier in the rule, `#q` (§3.5.1): `X{#q}`,
 `X{#q,}`, `X{n,#q}`. That count is read when it is reached, in input items, like the others.

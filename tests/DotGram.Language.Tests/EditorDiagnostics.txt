@@ -554,6 +554,9 @@ Key   : @string   = k: ['a'..'z']+ => @(k)
 Item  : @string?  = Key | '-'
 Items : @string[] = Item & (';' & Item)*
 parse Items
+=== GRAM4069
+Start = { 'a'? | 'b' } & eof
+parse Start
 === GRAM5001
 A = 'a' & any* & 'b'
 find A
