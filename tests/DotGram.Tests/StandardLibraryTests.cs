@@ -375,6 +375,149 @@ public sealed class StandardLibraryTests
 	}
 
 	/// <summary>
+	/// The number rules convert their text once, and read what they read when they converted it twice
+	/// — a guard's <c>TryParse</c>, then the construction's <c>Parse</c>. Held against a copy of those
+	/// rules over a corpus of number texts, on both carriers and over spans: the same value, scale and
+	/// sign included, or the same refusal, at the same place, in the same words.
+	/// </summary>
+	[Theory]
+	[InlineData("Immediate", false)]
+	[InlineData("Deferred",  false)]
+	[InlineData("Immediate", true)]
+	public void The_number_rules_read_what_they_read_when_they_converted_twice(string carrier, bool spans)
+	{
+		const string Styles    = "global::System.Globalization.NumberStyles";
+		const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
+		const string Uses      = """
+			I      : @int     = n: Integer & eof => @(n)
+			L      : @long    = n: Long    & eof => @(n)
+			M      : @decimal = n: Decimal & eof => @(n)
+			D      : @double  = n: Double  & eof => @(n)
+			ItemD  : @double  = v: Double  & ',' => @(v)
+			ItemsD : @double  = xs: ItemD* & eof => @(xs.Length == 0 ? -1 : xs[xs.Length - 1])
+			parse I
+			parse L
+			parse M
+			parse D
+			parse ItemsD
+			""";
+
+		var uses    = Uses.Replace("\n", "\n\t");
+		var options = $"Carrier = GramCarrier.{carrier}, UseSpanCaptures = {(spans ? "true" : "false")}";
+		var built   = GeneratorDriverTests.Build($$""""
+			using DotGram;
+
+			[Gram("""
+				using Std;
+				{{uses}}
+				""", {{options}})]
+			public static partial class Once;
+
+			[Gram("""
+				Digits  = { ['0'..'9']+ }
+				Integer : int     = n: Digits
+					& when @(n.Length <= 9 || int.TryParse(n, {{Styles}}.Integer, {{Invariant}}, out _)) on fail "Expected a number that fits in an int."
+					=> @(int.Parse(n, {{Invariant}}))
+				Long    : long    = n: Digits
+					& when @(n.Length <= 18 || long.TryParse(n, {{Styles}}.Integer, {{Invariant}}, out _)) on fail "Expected a number that fits in a long."
+					=> @(long.Parse(n, {{Invariant}}))
+				Decimal : decimal = n: { Digits & ('.' & Digits)? }
+					& when @(n.Length <= 28 || decimal.TryParse(n, {{Styles}}.AllowDecimalPoint, {{Invariant}}, out _)) on fail "Expected a number that fits in a decimal."
+					=> @(decimal.Parse(n, {{Styles}}.AllowDecimalPoint, {{Invariant}}))
+				Double  : double  = n: { Digits & ('.' & Digits)? & (['e' | 'E'] & ['+' | '-']? & Digits)? }
+					& when @(n.Length <= 4 || double.TryParse(n, {{Styles}}.Float, {{Invariant}}, out var d) && !double.IsInfinity(d) && !double.IsNaN(d)) on fail "Expected a number a double holds."
+					=> @(double.Parse(n, {{Styles}}.Float, {{Invariant}}))
+				{{uses}}
+				""", {{options}})]
+			public static partial class Twice;
+			"""");
+
+		var once  = built.GetType("Once")!;
+		var twice = built.GetType("Twice")!;
+
+		string Read(Type type, string rule, string input)
+		{
+			var read  = type.GetMethod("TryParse" + rule, [typeof(string)])!.Invoke(null, [input])!;
+			var match = read.GetType();
+
+			if (!(bool)match.GetProperty("IsSuccess")!.GetValue(read)!)
+				return $"{match.GetProperty("Outcome")!.GetValue(read)} at {match.GetProperty("Position")!.GetValue(read)}" +
+					$"+{match.GetProperty("Length")!.GetValue(read)}: {match.GetProperty("Error")!.GetValue(read)}";
+
+			return match.GetProperty("Value")!.GetValue(read) switch
+			{
+				decimal value => string.Join(",", decimal.GetBits(value)),
+				double  value => BitConverter.DoubleToInt64Bits(value).ToString(System.Globalization.CultureInfo.InvariantCulture),
+				var     value => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)!,
+			};
+		}
+
+		var corpus = new List<string>
+		{
+			"", "0", "00", "9", "12345", "999999999", "1000000000", "2147483647", "2147483648", "2147483700",
+			"00000000002147483647", "00000000002147483648", "9223372036854775807", "9223372036854775808",
+			"9999999999999999999", "000000000000000000009223372036854775807",
+			"7922816251426433759354395033.5", "79228162514264337593543950335", "79228162514264337593543950336",
+			"79228162514264337593543950335.4", "79228162514264337593543950335.5", "0.1234567890123456789012345678",
+			"0.12345678901234567890123456789", "1.00000000000000000000000000001", "3.250", "0.000",
+			"1e308", "1e309", "1e+309", "1e-400", "1e0000", "4.9e-324", "1.7976931348623157e308",
+			"1.7976931348623158e308", "1.7976931348623159e308", "1e", "1e+", "3.", ".5", "1.5e3x", "12a", "-1", "+1",
+			" 1", "1e99e5", "1e999", new string('9', 400), new string('9', 400) + ".5", "1" + new string('0', 309),
+			"0." + new string('0', 400) + "1",
+		};
+
+		var random = new Random(20261223);
+
+		for (var i = 0; i < 1500; i++)
+		{
+			var text = new System.Text.StringBuilder();
+
+			text.Append('0', random.Next(6) == 0 ? random.Next(1, 25) : 0);
+
+			for (var digits = random.Next(5) == 0 ? random.Next(20, 45) : random.Next(1, 22); digits > 0; digits--)
+				text.Append((char)('0' + random.Next(10)));
+
+			if (random.Next(3) == 0)
+			{
+				text.Append('.');
+
+				for (var digits = random.Next(5) == 0 ? 0 : random.Next(1, 35); digits > 0; digits--)
+					text.Append((char)('0' + random.Next(10)));
+			}
+
+			if (random.Next(3) == 0)
+			{
+				text.Append(random.Next(2) == 0 ? 'e' : 'E');
+
+				if (random.Next(3) != 0)
+					text.Append(random.Next(2) == 0 ? '+' : '-');
+
+
+				for (var digits = random.Next(8) == 0 ? 0 : random.Next(1, 5); digits > 0; digits--)
+					text.Append((char)('0' + random.Next(10)));
+			}
+
+			if (random.Next(10) == 0)
+				text.Insert(random.Next(text.Length + 1), "x.e+-, 9"[random.Next(8)]);
+
+			corpus.Add(text.ToString());
+		}
+
+		foreach (var text in corpus)
+		{
+			var list = text + "," + text + ",";
+
+			foreach (var (rule, input) in new[] { ("I", text), ("L", text), ("M", text), ("D", text), ("ItemsD", list) })
+			{
+				var expected = Read(twice, rule, input);
+				var actual   = Read(once,  rule, input);
+
+				Assert.True(expected == actual, $"{rule} \"{input}\": {expected} / {actual}");
+			}
+		}
+	}
+
+	/// <summary>
 	/// A run of the library reads to the end of what it recognizes and never hands a character
 	/// back: what follows it is read from there, so a run that is followed by a character it
 	/// could itself have read is a refusal, not a reading one character shorter.

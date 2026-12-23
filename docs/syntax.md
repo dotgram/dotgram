@@ -2389,8 +2389,8 @@ name resolves to it from inside the namespace the included grammar was spliced i
 There is no class behind the library, and that decides what it can mean. Its values are
 what the .NET parsers make of the text, in the invariant culture — `Std.Integer` is
 what `int.Parse` makes of its digits. A number too wide for its type is not a number of
-that rule: `Integer`, `Long`, `Decimal` and `Double` check the text with the type's
-`TryParse` in a guard (§3.4) and **refuse** what does not fit, as they refuse a letter —
+that rule: `Integer`, `Long`, `Decimal` and `Double` convert the text once, with the type's
+`TryParse`, and a guard (§3.6) **refuses** what does not fit, as they refuse a letter —
 the `Try` method returns false and the other throws the `FormatException` every refusal
 throws, and neither lets an `OverflowException` out. `Integer` reads `0` to `2147483647`,
 `Long` `0` to `9223372036854775807`, `Decimal` up to `79228162514264337593543950335`, and

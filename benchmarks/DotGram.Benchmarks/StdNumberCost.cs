@@ -36,10 +36,12 @@ namespace DotGram.Benchmarks;
 /// <c>AtomicOnly</c> does.
 /// </para>
 /// <para>
-/// What remains is the guard's own work, and it is the grammar's, not the generator's. A number
-/// the guard cannot clear from its length — ten digits for <c>int</c>, nineteen for <c>long</c>, a
-/// <c>double</c> longer than four characters — is converted twice, <c>TryParse</c> in the guard and
-/// <c>Parse</c> in the construction.
+/// What remained was the guard's own work, and it was the grammar's, not the generator's. A number
+/// the guard could not clear from its length — ten digits for <c>int</c>, nineteen for <c>long</c>, a
+/// <c>double</c> longer than four characters — was converted twice, <c>TryParse</c> in the guard and
+/// <c>Parse</c> in the construction. The rules now convert once: a group converts the text with
+/// <c>TryParse</c> and the guard reads the value it built (syntax.md §3.6). <c>Twice</c> holds a copy
+/// of the rules as they were before that, and <c>New</c> is the library.
 /// </para>
 /// <para>
 /// Measured 2026-11-13 (BDN short job, a shared window, the generator with the out-of-line cut):
@@ -90,6 +92,36 @@ public partial class StdNumberCost
 		parse Items
 		""")]
 	public static partial class New;
+
+	/// <summary>The rules as they were while they converted a number twice: a guard's <c>TryParse</c>, then the construction's <c>Parse</c>.</summary>
+	[Gram("""
+		Digits  = { Std.Digit+ }
+		Integer : int     = n: Digits
+			& when @(n.Length <= 9 || int.TryParse(n, global::System.Globalization.NumberStyles.Integer, global::System.Globalization.CultureInfo.InvariantCulture, out _))
+			=> @(int.Parse(n, global::System.Globalization.CultureInfo.InvariantCulture))
+		Long    : long    = n: Digits
+			& when @(n.Length <= 18 || long.TryParse(n, global::System.Globalization.NumberStyles.Integer, global::System.Globalization.CultureInfo.InvariantCulture, out _))
+			=> @(long.Parse(n, global::System.Globalization.CultureInfo.InvariantCulture))
+		Decimal : decimal = n: { Digits & ('.' & Digits)? }
+			& when @(n.Length <= 28 || decimal.TryParse(n, global::System.Globalization.NumberStyles.AllowDecimalPoint, global::System.Globalization.CultureInfo.InvariantCulture, out _))
+			=> @(decimal.Parse(n, global::System.Globalization.NumberStyles.AllowDecimalPoint, global::System.Globalization.CultureInfo.InvariantCulture))
+		Double  : double  = n: { Digits & ('.' & Digits)? & (['e' | 'E'] & ['+' | '-']? & Digits)? }
+			& when @(n.Length <= 4 || double.TryParse(n, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture, out var d) && !double.IsInfinity(d) && !double.IsNaN(d))
+			=> @(double.Parse(n, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture))
+
+		I     : @int     = n: Integer & eof => @(n)
+		L     : @long    = n: Long    & eof => @(n)
+		M     : @decimal = n: Decimal & eof => @(n)
+		D     : @double  = n: Double  & eof => @(n)
+		Item  : @int     = v: Integer & ',' => @(v)
+		Items : @int     = xs: Item* & eof => @(xs.Length)
+		parse I
+		parse L
+		parse M
+		parse D
+		parse Items
+		""")]
+	public static partial class Twice;
 
 	/// <summary>One piece of the new <c>Integer</c> at a time, over a plain and an atomic run.</summary>
 	[Gram("""
@@ -145,6 +177,12 @@ public partial class StdNumberCost
 	}
 
 	[Benchmark]
+	public int Twice_Integer10()
+	{
+		return Twice.ParseI(_integer10);
+	}
+
+	[Benchmark]
 	public long Old_Long19()
 	{
 		return Old.ParseL(_long19);
@@ -157,6 +195,12 @@ public partial class StdNumberCost
 	}
 
 	[Benchmark]
+	public long Twice_Long19()
+	{
+		return Twice.ParseL(_long19);
+	}
+
+	[Benchmark]
 	public decimal Old_Decimal()
 	{
 		return Old.ParseM(_decimal);
@@ -166,6 +210,12 @@ public partial class StdNumberCost
 	public decimal New_Decimal()
 	{
 		return New.ParseM(_decimal);
+	}
+
+	[Benchmark]
+	public decimal Twice_Decimal()
+	{
+		return Twice.ParseM(_decimal);
 	}
 
 	[Benchmark]
@@ -193,6 +243,12 @@ public partial class StdNumberCost
 	}
 
 	[Benchmark]
+	public double Twice_DoubleExponent()
+	{
+		return Twice.ParseD(_exponent);
+	}
+
+	[Benchmark]
 	public int Old_Items20()
 	{
 		return Old.ParseItems(_items);
@@ -202,6 +258,12 @@ public partial class StdNumberCost
 	public int New_Items20()
 	{
 		return New.ParseItems(_items);
+	}
+
+	[Benchmark]
+	public int Twice_Items20()
+	{
+		return Twice.ParseItems(_items);
 	}
 
 	[Benchmark]
