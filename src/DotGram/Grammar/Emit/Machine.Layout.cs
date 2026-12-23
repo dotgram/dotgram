@@ -468,7 +468,7 @@ sealed partial class Machine
 			var all = new SortedSet<int>();
 
 			for (var i = 0; i < _states.Count; i++)
-				if (Resolved(i + First) is var landed && Written(landed))
+				if (Resolved(i + First) is var landed && landed >= First && Written(landed))
 					all.Add(landed);
 
 			foreach (var state in all)
