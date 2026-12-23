@@ -18,6 +18,11 @@ FIXED (each takes effect once the parser is generated again)
 - Under trivia written without braces, braces that may read nothing standing between two seams no longer refuse text the grammar accepts where the space has to be read by the later seam: X = 'b' & { 'a'* } before & 'a' refused "b  a", read by methods.
 - An optional whose first character decides whether it is read no longer hands a failure of what it holds to another alternative, where the place it would have read nothing is kept: at the end of braces, and over tokens also at the end of an alternative of a choice and of a rule marked ?. 'a' & { ('b' & 'c' & Start?)? | 'b' } accepted ab, and { 'b' & ('b' & c: ?='b')? | 'b'* } accepted bb, where the optional read as nothing is kept and the input goes on past it; over tokens, with A, B and C rules of one character each, A & ((B & C & Start?)? | B) accepted ab without braces. The engine read them so, and so did the reader where it leaves a rule to the engine.
 
+FASTER
+
+- A repetition of a choice whose turns are mostly characters of a class reads such a turn straight through a call of a rule that only recognizes, as it read a class written in place: (Pchar | '/' | '?')*, with Pchar a choice of classes, a percent escape and single characters, reads a run of path or query characters in one loop instead of a call a character. A URL with a long path or query reads in 25 to 73 % fewer instructions (DotGram.Web Rfc3986). Answers, places and messages are unchanged.
+- Where every character that ends such a run is ASCII and more than five of them do, as a JSON string's text ends at a control character, the quote or the backslash, the end is found with one vectorized search (SearchValues) on .NET 8 and later; it was looked for a character at a time. A JSON document of long strings reads in 77 % fewer instructions, a large mixed one in 5 % fewer. netstandard2.0 and .NET Framework keep the loop. Answers, places and messages are unchanged.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0, except where a line names what 0.4.0 itself brought, such as GRAM5021 and the counted rules, which 0.3.0 did not have. A CORRECTED line says what holds where a published 0.4.0 entry does not.
