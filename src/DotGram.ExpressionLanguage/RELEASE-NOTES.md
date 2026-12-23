@@ -5,6 +5,24 @@ BREAKING CHANGES, and what to write instead
 - ResolutionScope.ImportsDefault is ResolutionScope.UsesDefaultImports, the pair of WithoutDefaultImports(): scope.ImportsDefault is scope.UsesDefaultImports.
 - ExpressionParser.ParserLimits has MaxExtraStacks alone: MaxBufferedInputLength and WithMaxBufferedInputLength are gone. ExpressionParser reads whole strings, which it holds in no buffer, and the limit bounded nothing. Drop the call: ExpressionParser.Limits = ExpressionParser.Limits.WithMaxExtraStacks(n) is as it was.
 
+FASTER
+
+- Blocks, loops and try blocks one inside another are read in time that grows with their number. Each block was put among the blocks read so far by moving every block inside it, and what it declares was looked for among everything declared inside it, so the time grew with the square of the depth: 65,536 blocks one inside another, each declaring a variable (1.3 MB of text), took 28 s and take 0.2 s, and as many try blocks with a handler each (2.5 MB) took 27 s and take 0.25 s. Lambdas that say no types, nested in one another, wrote the same blocks down again at every reading, and a nest too deep for the limit on lambdas read again is refused in time that grows with the text: 4,000 of them (105 KB) took 14 s to refuse and take 2 s, with braces around each body 36 s and 1.7 s. What is left is the reading the limit allows.
+- A conditional in the first branch of another, b ? b ? b ? 1 : 2 : 2 : 2, an if in an if, and a chain of ?. that ends in a call giving nothing are built in time that grows with the nesting, where building each level asked its type across every level inside it: 16,384 levels of ?: (128 KB) took 1.3 s and take 13 ms, 65,536 levels took 22 s and take 40 ms, and 65,536 levels of an if with a block (0.7 MB) took 15 s and take 70 ms.
+- A name that is neither declared nor a type costs the same however many such names the process has been asked, where each of them counted all the ones remembered: 1,000 lambdas nested in one another, each naming its parameter differently, with a mistake after them (25 KB) took 0.5 s to refuse and take 0.2 s.
+- A chain of comparisons written as generics, a < a < a < … > b, is read in time that grows with its length; this was a known issue of 0.4.0. Every name with a < after it began the arguments of a generic type, which ran to the end of the chain and closed nowhere, once for every name before it; a name's arguments are begun once in a reading. 16,000 operands (64 KB) took 18 s and take 40 ms; 4,000 static members compared, Type.Member < Type.Member < … (56 KB), took 31 s and take 20 ms; and a chain that ends in a mistake is refused as fast: 3,000 static members with nothing after the last < (41 KB) took 48 s and take half a second.
+
+FIXED
+
+- A lambda that says no types takes them from the variable of a delegate type it is declared with or assigned to: Func<int, int> f = y => y + x; was refused with "Expression of type 'System.Delegate' cannot be used for assignment to type 'System.Func`2[System.Int32,System.Int32]'".
+- A mistake after a lambda whose parameter is a bare name, xs.Select(a => a +), was answered with "nothing named 'a' is declared here." at the parameter, which is declared; it is told where it stands, "Expected an expression.".
+
+CHANGED
+
+- The tree of conditionals nested in the branch taken more than 32 deep - a ?: in the first branch of another, an if in an if, a chain of ?. that ends in a call giving nothing, a block that ends in one of them - holds a Convert to its own type at every 32nd level, so that no node's type is asked across more than 32 others. It compiles to the same code and answers the same; code that walks the tree meets the node.
+- A word with => after it is no longer told as a name nothing declares, since it may be the parameter of a lambda. A switch arm whose pattern ends in such a word and is not that word alone, -limit => 1 or 1 + limit => 1 with no limit declared, is refused with "Expected a name." after the arm, where it said "nothing named 'limit' is declared here." at the word; with limit declared it was refused so already. A pattern that is one name, limit => 1, is told as before.
+- A text that is refused and has seventeen or more names in a row whose < opens no arguments that close, a < b < c < … , may be refused in other words where a generic type inside such a chain cannot be built (Missing<int>, a type of the scope given arguments it does not take): the arguments are not read a second time, so the text is refused for what stands wrong in it next, or the same refusal names another place. Texts that are accepted read as they did, and so does every shorter chain.
+
 LEFT OUT OF THE 0.4.0 NOTES
 
 0.4.0 made these changes too, and its notes did not say so; none of them is new in 0.5.0. They are said against 0.3.0.
