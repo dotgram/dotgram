@@ -3018,7 +3018,7 @@ public static class HandExpression
 				return -1;
 
 			if (_build)
-				node = Expression.IfThen(read!, whenTrue!);
+				node = Expression.IfThen(read!, ExpressionParser.Unchained(whenTrue!));
 
 			return then;
 		}
