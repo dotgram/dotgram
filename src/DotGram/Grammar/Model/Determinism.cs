@@ -158,27 +158,23 @@ static class Determinism
 			read is Node.Sequence(var parts) && parts.Count > 1 &&
 			parts[0] is Node.Call(var called, _) && ReferenceEquals(called, seam))
 		{
-			var contained = Contained(seam, graph);
-			var rest      = parts.Count == 2 ? parts[1] : new Node.Sequence([.. parts.Skip(1)]);
-			var decides   = FirstSets.Of(rest, graph);
+			var rest    = parts.Count == 2 ? parts[1] : new Node.Sequence([.. parts.Skip(1)]);
+			var decides = FirstSets.Of(rest, graph);
 
 			return !FirstSets.Nullable(rest, graph) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained) &&
-				!decides.Overlaps(contained);
+				!BeginsInsideSeam(decides, following.AfterSeam, seam, graph);
 		}
 
 		// A turn that is a choice whose every alternative leads with the seam — an operator
 		// loop, and what left recursion is rewritten into — is compared past it the same way.
 		if (seam is not null && read is Node.Choice(var alternatives) && Rests(alternatives, seam) is { } rests)
 		{
-			var contained = Contained(seam, graph);
-			var decides   = rests.Aggregate(FirstSets.First.None, (set, rest) => set.Or(FirstSets.Of(rest, graph)));
+			var decides = rests.Aggregate(FirstSets.First.None, (set, rest) => set.Or(FirstSets.Of(rest, graph)));
 
 			return !rests.Exists(rest => FirstSets.Nullable(rest, graph)) &&
 				!decides.Overlaps(following.AfterSeam) &&
-				!following.AfterSeam.Overlaps(contained) &&
-				!decides.Overlaps(contained);
+				!BeginsInsideSeam(decides, following.AfterSeam, seam, graph);
 		}
 
 		var first = FirstSets.Of(body, graph);
@@ -692,6 +688,27 @@ static class Determinism
 	}
 
 	/// <summary>
+	/// Whether a turn that leads with the seam, or what follows the repetition past the same seam,
+	/// may begin inside the run the seam read rather than where it ends: then what each begins
+	/// with past the seam does not tell them apart.
+	/// </summary>
+	/// <remarks>
+	/// Trivia without braces gives back, and a side that begins with what the run is made of may
+	/// begin at any split of it (<see cref="Contained"/>). Under <c>trivia = [' ']*</c>,
+	/// <c>S = S &amp; 'c' | 'b'</c> before <c>' ' &amp; 'c'</c> reads <c>b c</c> either as a turn of
+	/// the seam and <c>c</c> or as <c>b</c> and a continuation of the space and <c>c</c>. Asked by
+	/// every proof that compares a turn with its continuation past the seam: whether a repetition
+	/// gives a turn back (<see cref="Possessive(Node, FollowSets.Continuation, RecognitionGraph, RuleSymbol?)"/>,
+	/// <see cref="NeverGivesBack"/>) and whether a failed turn is replaced (<see cref="Replay.TurnReplaced"/>).
+	/// </remarks>
+	internal static bool BeginsInsideSeam(FirstSets.First turn, FirstSets.First afterSeam, RuleSymbol seam, RecognitionGraph graph)
+	{
+		var contained = Contained(seam, graph);
+
+		return turn.Overlaps(contained) || afterSeam.Overlaps(contained);
+	}
+
+	/// <summary>
 	/// What a continuation could meet where it began inside a span the seam consumed: the characters before which
 	/// a reading of the seam other than the one taken could stop.
 	/// </summary>
@@ -780,14 +797,8 @@ static class Determinism
 		if (decides.Overlaps(Against(body, following, seam)))
 			return false;
 
-		// Past the seam, either side may begin inside the run where the seam gives back.
-		if (Past(body, seam) is not null)
-		{
-			var contained = Contained(seam!, graph);
-
-			if (decides.Overlaps(contained) || following.AfterSeam.Overlaps(contained))
-				return false;
-		}
+		if (Past(body, seam) is not null && BeginsInsideSeam(decides, following.AfterSeam, seam!, graph))
+			return false;
 
 		within = following.Or(new FollowSets.Continuation(FirstSets.Of(body, graph), FirstSets.Of(body, graph)));
 
@@ -807,13 +818,8 @@ static class Determinism
 	/// recommends is nearly every loop there is.
 	/// </para>
 	/// <para>
-	/// What each reads next begins where the run ends only where it cannot begin inside it.
-	/// Trivia without braces gives back, and a side that begins with what the run is made of
-	/// may begin at any split of it (<see cref="Contained"/>), so <see cref="Turns"/> asks that
-	/// of both. Under <c>trivia = [' ']*</c>, <c>S = S &amp; 'c' | 'b'</c> before
-	/// <c>' ' &amp; 'c'</c> read <c>b c</c> as a turn of the seam and <c>c</c> and never gave
-	/// it back to the continuation, which reads it as the space and <c>c</c>; the same with
-	/// the turn <c>' ' &amp; 'c'</c> before <c>'c'</c>.
+	/// What each reads next begins where the run ends only where neither may begin inside it,
+	/// which <see cref="Turns"/> asks of <see cref="BeginsInsideSeam"/>.
 	/// </para>
 	/// </remarks>
 	static FirstSets.First Decides(Node body, RecognitionGraph graph, RuleSymbol? seam)
