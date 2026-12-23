@@ -1334,7 +1334,7 @@ namespace DotGram.ExpressionLanguage;
 	// a lambda's parameter: `limit => 1` in an arm is a constant and an arrow, not a lambda.
 	// A name followed by a name can only be `limit or …`, since nothing else puts two names
 	// side by side; asked as a name so that the lookahead holds no guard.
-	Constant : @Expression = n: Name & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
+	Constant : @Expression = n: Known & ?=("=>" | ':' | Identifier) => @(n) | e: Binary => @(e)
 
 	Jump : @Expression
 		= "break"                     => @(Expression.Break(context.Exit(parserState, parserMarks)))
@@ -1764,8 +1764,20 @@ namespace DotGram.ExpressionLanguage;
 	// threw for a name the next alternative reads perfectly well would only work because
 	// it runs after the parse; a `when` refuses while it is being read, which is what the
 	// rule means anyway — a name is a name where something declares it.
-	Name : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	//
+	// A word with `=>` after it is no name here, and is not asked about: it is the parameter of
+	// a lambda, which is about to declare it. Asked — an assignment's target is read before
+	// anything else an expression could begin with — it was written down as a name nothing
+	// declares, and the furthest such name is what a refused text is answered with: any
+	// mistake after such a lambda, in its body or lines later, was told as "nothing named 'a'
+	// is declared here", of a parameter declared right there.
+	Name : @Expression = ?!Keyword & name: Word & ?!"=>" & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
 	                   => @(context.Named(name, parserSpan))
+
+	// The same where a `=>` after it is no lambda's: the constant an arm of a switch holds its
+	// value against, `limit => 20`.
+	Known : @Expression = ?!Keyword & name: Word & when @(context.Knows(name, parserSpan)) on fail "Expected a known name."
+	                    => @(context.Named(name, parserSpan))
 
 	// Internal, like everything below: what a scope has is `Parse`, `TryParse` and
 	// `Compile`, which make the reading's state themselves.

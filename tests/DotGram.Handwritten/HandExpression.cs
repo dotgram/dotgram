@@ -3952,7 +3952,7 @@ public static class HandExpression
 		/// </remarks>
 		int Constant(int i, out Expression? node)
 		{
-			var name = Name(i, out node);
+			var name = Name(i, out node, constant: true);
 
 			if (name >= 0)
 			{
@@ -4975,12 +4975,20 @@ public static class HandExpression
 		}
 
 		/// <summary>A word that names a variable, which is what makes it a name at all.</summary>
-		int Name(int i, out Expression? node, bool build = true, bool always = false)
+		/// <remarks>
+		/// A word with an arrow after it is a lambda's parameter and is not asked about, as the
+		/// grammar's `Name` does not ask; the constant of a switch's arm is the one name an arrow
+		/// follows, the grammar's `Known`.
+		/// </remarks>
+		int Name(int i, out Expression? node, bool build = true, bool always = false, bool constant = false)
 		{
 			node = null;
 
 			if (Kind(i) != Identifier)
 				return -1;
+
+			if (!constant && Kind(i + 1) == Arrow)
+				return Refuse(i + 1);
 
 			var name = Cut(i);
 			var span = Span(i, i + 1);
