@@ -9,10 +9,10 @@
 | Expression language | 385 | 335 (87.0 %) | 109 | 50 |
 | Query language | 67 | 61 (91.0 %) | 15 | 6 |
 | CLI | 4 | 4 (100.0 %) | 2 | 0 |
-| Examples | 266 | 251 (94.4 %) | 100 | 15 |
+| Examples | 267 | 252 (94.4 %) | 100 | 15 |
 | Std | 8 | 0 (0.0 %) | 0 | 8 |
 | Markdown | 40 | 40 (100.0 %) | 5 | 0 |
-| All | 4709 | 3967 (84.2 %) | 1068 | 742 |
+| All | 4710 | 3968 (84.2 %) | 1068 | 742 |
 
 | Form | Fragments holding it | Alone | Where |
 | --- | ---: | ---: | --- |
@@ -47,4 +47,4 @@
 | SwitchExpression | 1 | 0 | SQL standard 1 |
 | UnaryMinusExpression | 1 | 1 | Examples 1 |
 
-Verdicts: 0e071bfeb18d93ca
+Verdicts: 34e08a0abe2ef455
